@@ -1,0 +1,11 @@
+# Worktrees of the work-package subagents (docs/05-work-packages.md §5).
+.claude/worktrees/
+.claude/settings.local.json
+
+# The static web build copied next to the edge Dockerfile by the deploy workflow.
+/infra/prod/web/
+
+.DS_Store
+.idea/
+.vscode/
+*.iml

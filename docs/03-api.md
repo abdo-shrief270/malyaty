@@ -1,0 +1,208 @@
+# 03 — API
+
+REST over JSON, versioned under `/api/v1`. The per-module OpenAPI files in
+`/contracts/openapi/` are the binding contract. This file fixes the
+conventions and lists the endpoint map so contracts stay consistent across
+modules.
+
+## Conventions
+
+| Topic | Rule |
+|---|---|
+| Workspace | Header `X-Workspace-Id` on every tenant route. Missing or not a member: `403 workspace_forbidden` |
+| Auth | Web: Sanctum cookie. Mobile and public API: `Authorization: Bearer` |
+| Language | `Accept-Language: ar` or `en` for messages |
+| Ids | ULID strings |
+| Money | `{ "amount": 125050, "currency": "EGP" }`, minor units, never a float |
+| Dates | `YYYY-MM-DD` for business dates, ISO 8601 UTC for timestamps |
+| Lists | Cursor pagination: `?cursor=&limit=` (default 25, max 100). Response `{ data, meta: { next_cursor } }` |
+| Filters | `?filter[field]=value`, ranges as `filter[occurred_on][from]` and `[to]` |
+| Sorting | `?sort=-occurred_on` |
+| Includes | `?include=lines,contact` for allowed relations only |
+| Idempotency | `Idempotency-Key` header accepted on every POST that creates money movement |
+| Errors | `{ "error": { "code", "message", "details" } }`. Validation is `422` with `details.fields` |
+| Module off | Calling a route of a disabled module returns `403 module_disabled` |
+| Quota | `429 quota_exceeded` with `details.metric` and `details.resets_on` |
+| Rate limit | Per token and per IP, limits from the plan |
+
+Standard verbs per resource: `GET /x`, `POST /x`, `GET /x/{id}`,
+`PATCH /x/{id}`, `DELETE /x/{id}`. The map below lists only resources and
+non-CRUD actions. "CRUD" means those five routes.
+
+## Endpoint map
+
+### Auth and user (no workspace header)
+
+```
+POST /auth/register | /auth/login | /auth/logout
+POST /auth/token                      mobile: issue device token
+POST /auth/password/forgot | /auth/password/reset
+POST /auth/email/verify | /auth/email/resend
+POST /auth/2fa/enable | /auth/2fa/confirm | /auth/2fa/disable | /auth/2fa/challenge
+GET  /me        PATCH /me        DELETE /me
+GET  /me/devices        DELETE /me/devices/{id}
+GET  /me/workspaces
+GET  /me/consolidated                 totals across workspaces
+POST /me/data-export
+```
+
+### Workspace, members, entitlements
+
+```
+workspaces                 CRUD (create needs no header)
+GET   /me/capabilities
+members                    CRUD + POST /members/invite, POST /invites/{token}/accept
+roles                      CRUD + GET /permissions
+GET   /modules             PATCH /modules/{key}  { enabled }
+GET   /me/ui-prefs         PUT /me/ui-prefs
+GET   /activity
+GET   /usage
+onboarding                 GET /onboarding/personas, POST /onboarding/preview,
+                           POST /onboarding/ai-suggest, POST /onboarding/complete
+suggestions                GET /suggestions, POST /suggestions/{id}/accept|dismiss|never
+```
+
+### Core ledger
+
+```
+accounts                   CRUD + POST /accounts/{id}/archive
+                           POST /accounts/{id}/reconcile, GET /accounts/{id}/reconciliations
+categories                 CRUD + POST /categories/reorder
+tags                       CRUD
+contacts                   CRUD + GET /contacts/{id}/balance
+dues                       CRUD + POST /dues/{id}/settle
+transactions               CRUD + POST /transactions/transfer
+                           POST /transactions/{id}/post | /submit | /void
+                           POST /transactions/bulk
+templates                  CRUD + POST /templates/{id}/use
+attachments                POST /attachments (multipart), GET /attachments/{id}, DELETE
+currencies                 GET /currencies
+exchange-rates             GET /exchange-rates?on=, PUT /exchange-rates/override
+```
+
+### Commitments and cards
+
+```
+scheduled-items            CRUD + POST /scheduled-items/{id}/pause | /resume
+                           POST /scheduled-items/preview   (schedule before saving)
+                           POST /scheduled-items/{id}/early-settle
+scheduled-occurrences      GET (filter by range, status)
+                           POST /scheduled-occurrences/{id}/confirm | /skip
+credit-cards               GET/PUT /accounts/{id}/card
+card-statements            GET /accounts/{id}/statements, GET /card-statements/{id}
+card-rewards               CRUD under /accounts/{id}/rewards
+```
+
+### Net worth and people
+
+```
+holdings                   CRUD + POST /holdings/{id}/valuations
+metal-prices               GET /metal-prices?on=, PUT /metal-prices/override
+GET /net-worth             current breakdown
+GET /net-worth/history
+loans                      thin wrapper: POST /loans (creates a due of kind loan + transaction)
+shared-expenses            CRUD
+zakat                      GET/PUT /zakat/profile, POST /zakat/calculate,
+                           GET /zakat/calculations, POST /zakat/calculations/{id}/pay
+```
+
+### Freelance
+
+```
+projects                   CRUD + GET /projects/{id}/profitability
+milestones                 CRUD under /projects/{id}/milestones
+invoices                   CRUD + POST /invoices/{id}/send | /void, GET /invoices/{id}/pdf
+time-entries               CRUD
+```
+
+### Planning
+
+```
+cost-centers               CRUD + GET /cost-centers/{id}/summary
+asset-logs                 CRUD under /cost-centers/{id}/logs
+asset-reminders            CRUD under /cost-centers/{id}/reminders + POST .../{id}/done
+budgets                    CRUD + GET /budgets/status?month=
+envelopes                  GET/PUT /envelopes?month=
+PUT  /workspace/budget-mode
+goals                      CRUD + POST /goals/{id}/contributions
+GET  /dashboard            widget data for the caller's layout
+GET  /forecast?months=     GET /safe-to-spend
+scenarios                  CRUD + GET /scenarios/{id}/forecast
+GET  /debt-plan?method=snowball|avalanche&extra=
+GET  /calendar?from=&to=
+calendar-feeds             CRUD; public GET /ics/{token}
+```
+
+### Reports
+
+```
+GET  /reports/by-category | /trend | /cash-flow | /net-worth
+GET  /reports/projects | /cost-centers | /departments | /branches
+POST /reports/custom
+POST /reports/export       returns an export id
+GET  /exports/{id}
+```
+
+### Business
+
+```
+branches                   CRUD
+departments                CRUD
+vendor-bills               CRUD + POST /vendor-bills/{id}/pay
+approval-policies          CRUD
+approvals                  GET (inbox), POST /approvals/{id}/approve | /reject
+custodies                  POST /custodies (create account + issue),
+                           POST /custodies/{id}/top-up | /settle
+expense-claims             CRUD + POST /expense-claims/{id}/submit | /reimburse
+POST /cross-workspace/transfers        (no workspace header; body names both)
+```
+
+### Ingestion and integrations
+
+```
+rules                      CRUD + POST /rules/test
+webhook-sources            CRUD + POST /webhook-sources/{id}/rotate-secret
+GET  /source-templates
+webhook-events             GET, POST /webhook-events/{id}/replay
+POST /hooks/{token}        public inbound endpoint (no auth, signature checked)
+imports                    POST /imports (upload), PUT /imports/{id}/mapping,
+                           GET /imports/{id}/preview, POST /imports/{id}/commit
+POST /ai/receipt | /ai/text | /ai/voice      each returns a draft transaction
+assistant                  conversations CRUD, POST /assistant/conversations/{id}/messages
+GET  /assistant/insights?month=
+webhook-endpoints          CRUD + GET /webhook-endpoints/{id}/deliveries,
+                           POST /webhook-deliveries/{id}/retry
+api-tokens                 GET, POST, DELETE
+```
+
+### Engagement
+
+```
+notifications              GET, POST /notifications/{id}/read, POST /notifications/read-all
+GET/PUT /notification-preferences
+POST /events               client-side product events (batched)
+feedback                   GET, POST, POST /feedback/{id}/vote
+GET  /referral
+```
+
+## Response shape notes
+
+- Every transaction response includes `status`, `lines[]`, `visibility`, and
+  `can` (a map of allowed actions for the caller) so clients never recompute
+  permissions.
+- Every list of money rows includes `meta.totals` in the workspace base
+  currency, already filtered by visibility.
+- `GET /dashboard` returns `{ widgets: [{ key, data }] }` only for widgets
+  present in the caller's capabilities, in the caller's layout order.
+
+## Public API
+
+The public API is the same set of routes. Differences:
+
+- Tokens are bound to one workspace, so `X-Workspace-Id` is optional and must
+  match if sent.
+- A token's abilities are a subset of the creating user's permissions at
+  creation time and are re-checked against current permissions on each call.
+- Auth, member management, role management, token management and
+  cross-workspace routes are not available to tokens.
+- Documentation is rendered from the merged OpenAPI files.
