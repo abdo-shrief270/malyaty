@@ -1,0 +1,10 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 8
+    paths:
+        - app
+    excludePaths:
+        # Module tests are Pest files; they are run, not analysed.
+        - app/Modules/*/Tests/* (?)
