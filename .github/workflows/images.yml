@@ -1,0 +1,134 @@
+# Builds the production images without pushing whenever their inputs change, so a broken Dockerfile shows up on the
+# branch, not in the deploy from main. The edge image is built with placeholder static files.
+# `dev-stack` runs `make up` and checks every service is healthy.
+name: Images
+
+on:
+  # main only ever receives commits that already passed here (develop is merged into it; Dependabot PRs are checked
+  # as pull requests), so a second run on main or on a Dependabot branch would repeat the same check.
+  push:
+    branches-ignore: [main, "dependabot/**"]
+    paths:
+      - "api/Dockerfile"
+      - "api/docker/**"
+      - "api/.dockerignore"
+      - "api/composer.lock"
+      - "infra/prod/**"
+      - "infra/dev/**"
+      - "compose.yaml"
+      - "Makefile"
+      - ".github/workflows/images.yml"
+      - ".github/workflows/deploy*.yml"
+  pull_request:
+    paths:
+      - "api/Dockerfile"
+      - "api/docker/**"
+      - "api/.dockerignore"
+      - "api/composer.lock"
+      - "infra/prod/**"
+      - "infra/dev/**"
+      - "compose.yaml"
+      - "Makefile"
+      - ".github/workflows/images.yml"
+      - ".github/workflows/deploy*.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read # the deploy workflow's layer cache in GHCR
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            context: api
+            file: api/Dockerfile
+            target: prod
+          - name: web
+            context: infra/prod
+            file: infra/prod/web.Dockerfile
+            target: ""
+    steps:
+      - uses: actions/checkout@v7
+      - name: Placeholder static build
+        if: matrix.name == 'web'
+        run: |
+          mkdir -p infra/prod/web
+          echo '<!doctype html><title>site</title>' > infra/prod/web/index.html
+          echo '<!doctype html><title>app</title>' > infra/prod/web/200.html
+      - uses: docker/setup-buildx-action@v4
+      # Reuse the layers the deploy workflow pushes (…:buildcache), so unchanged layers are pulled instead of rebuilt.
+      # Read-only; without access (forks, or before the first deploy) the build just runs cold.
+      - uses: docker/login-action@v4
+        if: matrix.name == 'api'
+        continue-on-error: true
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Cache reference
+        id: cache
+        if: matrix.name == 'api'
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/malyaty-api:buildcache" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          push: false
+          load: true
+          tags: malyaty-${{ matrix.name }}:check
+          cache-from: ${{ steps.cache.outputs.ref && format('type=registry,ref={0}', steps.cache.outputs.ref) || '' }}
+      # The API image starts, caches its config and answers /up with a minimal environment (no database needed).
+      - name: Smoke-run the API image
+        if: matrix.name == 'api'
+        run: |
+          docker run -d --name api -p 8080:8080 \
+            -e APP_KEY="base64:$(openssl rand -base64 32)" -e APP_URL=http://localhost -e DB_HOST=127.0.0.1 \
+            -e SESSION_DRIVER=array -e CACHE_STORE=array -e QUEUE_CONNECTION=sync malyaty-api:check
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/up > /dev/null && break; sleep 2; done
+          curl -fsS http://localhost:8080/up > /dev/null
+          docker exec api php -v | head -1
+          docker exec api php -m | grep -E '^(pdo_pgsql|redis|intl|sodium|pcntl)$'
+          docker exec api sh -c 'id -un'
+      # The edge image serves the site, falls back to 200.html for the client-rendered app, and proxies the API host.
+      - name: Smoke-run the edge image
+        if: matrix.name == 'web'
+        run: |
+          docker run -d --name edge -p 8081:80 \
+            -e CADDY_SITE_PREFIX=http:// -e API_HOST=api.example.test -e SITE_HOST=example.test \
+            -e ACME_EMAIL=ops@example.test malyaty-web:check
+          for i in $(seq 1 15); do curl -fsS -H 'Host: example.test' http://localhost:8081/ > /dev/null && break; sleep 1; done
+          curl -fsS -H 'Host: example.test' http://localhost:8081/ | grep -q '<title>site</title>'
+          curl -fsS -H 'Host: example.test' http://localhost:8081/app/accounts | grep -q '<title>app</title>'
+      - name: Logs on failure
+        if: failure()
+        run: docker logs api || docker logs edge || true
+
+  dev-stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: make up
+        run: make up
+      - name: Health
+        run: |
+          curl -fsS http://localhost:8000/up > /dev/null && echo "api ok"
+          curl -fsS http://localhost:8025 > /dev/null && echo "mailpit ok"
+          docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
+          test -z "$(docker compose ps --format '{{.Service}} {{.Health}}' | grep -v -E ' (healthy|)$')"
+      - name: API tests inside the stack
+        run: make test
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 80

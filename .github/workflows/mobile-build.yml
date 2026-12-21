@@ -1,0 +1,69 @@
+# Compiles the Android and iOS projects with the release script (mobile/tool/build_release.sh), unsigned, whenever a
+# pull request touches the native projects, the dependencies or the script. mobile.yml runs the Dart checks on every
+# change; this catches a Gradle, CocoaPods or Xcode break before a store release does.
+name: Mobile build
+
+on:
+  pull_request:
+    paths:
+      - "mobile/android/**"
+      - "mobile/ios/**"
+      - "mobile/pubspec.yaml"
+      - "mobile/pubspec.lock"
+      - "mobile/tool/**"
+      - ".github/workflows/mobile-build.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      # JDK 21 runs Gradle and Android Lint; the app still targets Java 17.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # No keystore here, so Gradle signs with the debug key: enough to prove both flavors build.
+      - name: Build the staging APK
+        run: API_BASE_URL=https://api.example.test tool/build_release.sh staging apk
+      - name: Build the production App Bundle
+        run: API_BASE_URL=https://api.example.test tool/build_release.sh prod appbundle
+
+  ios:
+    # macos-15 has far more free machines than macos-26 and ships Xcode 26.x, which App Store uploads require.
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build the archive without signing
+        run: API_BASE_URL=https://api.example.test IOS_NO_CODESIGN=1 tool/build_release.sh prod ipa

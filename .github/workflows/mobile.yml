@@ -1,0 +1,44 @@
+# Flutter app: format, analysis and tests on every change under mobile/ (mobile-build.yml compiles the Android and
+# iOS projects when they change; store-release.yml builds the store releases on a v* tag).
+name: Mobile
+
+on:
+  # main only ever receives commits that already passed here (develop is merged into it; Dependabot PRs are checked
+  # as pull requests), so a second run on main or on a Dependabot branch would repeat the same check.
+  push:
+    branches-ignore: [main, "dependabot/**"]
+    paths:
+      - "mobile/**"
+      - "!mobile/store/**"
+      - ".github/workflows/mobile.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "!mobile/store/**"
+      - ".github/workflows/mobile.yml"
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test test

@@ -1,0 +1,71 @@
+# Laravel API: style, static analysis and tests against PostgreSQL and Redis, on every change under api/.
+name: API
+
+on:
+  # main only ever receives commits that already passed here (develop is merged into it; Dependabot PRs are checked
+  # as pull requests), so a second run on main or on a Dependabot branch would repeat the same check.
+  push:
+    branches-ignore: [main, "dependabot/**"]
+    paths:
+      - "api/**"
+      - ".github/workflows/api.yml"
+  pull_request:
+    paths:
+      - "api/**"
+      - ".github/workflows/api.yml"
+
+concurrency:
+  group: api-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: api
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: malyaty
+          POSTGRES_PASSWORD: malyaty
+          POSTGRES_DB: malyaty_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U malyaty"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USERNAME: malyaty
+      DB_PASSWORD: malyaty
+      REDIS_HOST: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: pdo_pgsql, redis, intl, sodium, zip, pcntl, gd, bcmath
+          coverage: none
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ hashFiles('api/composer.lock') }}
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      # .env.testing names the test database; the tests refuse to run on any database without "test" in its name.
+      - run: cp .env.example .env && cp .env.testing.example .env.testing && php artisan key:generate
+      - name: Style (Pint)
+        run: composer lint
+      - name: Static analysis (Larastan level 8)
+        run: composer analyse
+      - name: Tests
+        run: composer test
+      - name: Audit dependencies
+        run: composer audit --no-interaction

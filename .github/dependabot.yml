@@ -1,0 +1,83 @@
+# Dependency updates. Weekly, minor and patch updates grouped into one PR per ecosystem so review stays small; major
+# versions arrive one by one. Security updates are raised as soon as GitHub knows of them. Pull requests target
+# develop, like every other change.
+#
+# The stack in CLAUDE.md is locked (PHP 8.5, Laravel 13, Filament 5, PostgreSQL 17, Nuxt 4, Vue 3.5, Tailwind 4,
+# Node 22), so major versions of those are ignored here: moving one is a decision, not a routine update.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /api
+    target-branch: develop
+    schedule: { interval: weekly, day: sunday, time: "06:00", timezone: Africa/Cairo }
+    open-pull-requests-limit: 5
+    groups:
+      api-minor:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: laravel/framework
+        update-types: ["version-update:semver-major"]
+      - dependency-name: filament/filament
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: develop
+    schedule: { interval: weekly, day: sunday, time: "06:00", timezone: Africa/Cairo }
+    open-pull-requests-limit: 5
+    groups:
+      web-minor:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: nuxt
+        update-types: ["version-update:semver-major"]
+      - dependency-name: vue
+        update-types: ["version-update:semver-major"]
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@tailwindcss/vite"
+        update-types: ["version-update:semver-major"]
+      # Node 22 LTS is the locked runtime; its types follow it.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # TypeScript 7 (native compiler) isn't supported by vue-tsc / typescript-eslint yet.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: pub
+    directory: /mobile
+    target-branch: develop
+    schedule: { interval: weekly, day: sunday, time: "06:00", timezone: Africa/Cairo }
+    open-pull-requests-limit: 5
+    groups:
+      mobile-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directory: /tools/store
+    target-branch: develop
+    schedule: { interval: weekly, day: sunday, time: "06:00", timezone: Africa/Cairo }
+    open-pull-requests-limit: 3
+    groups:
+      store-tools:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: [/api, /infra/prod]
+    target-branch: develop
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    ignore:
+      # PHP 8.5 is the locked runtime (CLAUDE.md).
+      - dependency-name: php
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: dunglas/frankenphp
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]
