@@ -1,0 +1,12 @@
+{
+  "app": {
+    "name": "Malyaty",
+    "tagline": "Know where your money goes and what you owe."
+  },
+  "home": {
+    "open_app": "Open the app"
+  },
+  "shell": {
+    "placeholder": "The product shell is built here."
+  }
+}

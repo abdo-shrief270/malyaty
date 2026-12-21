@@ -1,0 +1,13 @@
+packages:
+  - .
+
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - esbuild
+
+# Advisories in build-time tooling only (Nitro's archiver and file tracer), as of Dec 2026: minimatch < 11.0.8 and
+# tar < 8.0.2. Neither is in the static output. readdir-glob uses just the Minimatch class, which 11.x keeps;
+# @mapbox/node-pre-gyp uses tar only to locate native binaries, never to unpack.
+overrides:
+  readdir-glob>minimatch: ">=11.0.10 <12"
+  "@mapbox/node-pre-gyp>tar": ">=8.0.4"
