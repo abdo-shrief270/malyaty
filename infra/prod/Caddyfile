@@ -1,0 +1,60 @@
+# Edge server: TLS for the two hosts, the static web app and the API.
+#   {$API_HOST}   -> Laravel (FrankenPHP in the `app` container): the API under /api and the super-admin at /admin
+#   {$SITE_HOST}  -> the Nuxt build: pre-rendered marketing pages, and the product under /app (client-only)
+#
+# On a shared host (compose.shared-host.yaml) the host's edge proxy terminates TLS and forwards these hosts here:
+# CADDY_SITE_PREFIX=http:// serves them over plain HTTP inside Docker, and EDGE_TRUSTED_PROXIES lets the forwarded
+# client address and https scheme through (rate limits, secure cookies). Standalone, both stay at their defaults.
+{
+	email {$ACME_EMAIL}
+	servers {
+		trusted_proxies static {$EDGE_TRUSTED_PROXIES:127.0.0.1/32}
+	}
+}
+
+(common) {
+	encode zstd gzip
+	# Its own line: a header block that deletes a field is deferred to the end of the response, and would then
+	# overwrite what a site sets after `import common`.
+	header -Server
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=()"
+	}
+}
+
+{$CADDY_SITE_PREFIX}{$API_HOST} {
+	import common
+	# Receipts, attachments and statement imports. Keep in step with api/docker/php.prod.ini.
+	request_body {
+		max_size 30MB
+	}
+	reverse_proxy app:8080
+}
+
+{$CADDY_SITE_PREFIX}{$SITE_HOST} {
+	import common
+	header {
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+	}
+	root * /srv/web
+	# Nuxt's build files carry a hash in their names.
+	@assets path /_nuxt/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	# no-cache: a new deploy is picked up on the next load. no-transform: a CDN in front must not rewrite the pages.
+	@pages not path /_nuxt/*
+	header @pages Cache-Control "no-cache, no-transform"
+	# The product is for signed-in users only; search engines index the marketing pages.
+	@product path /app /app/* /en/app /en/app/*
+	header @product X-Robots-Tag "noindex, nofollow"
+	# A pre-rendered page if there is one, else the client-only shell (every /app route starts from it).
+	try_files {path} {path}/index.html /200.html
+	file_server
+}
+
+{$CADDY_SITE_PREFIX}www.{$SITE_HOST} {
+	redir https://{$SITE_HOST}{uri} 308
+}

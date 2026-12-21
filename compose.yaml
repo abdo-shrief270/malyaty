@@ -1,0 +1,82 @@
+# Local development stack: `make up`, then the API on http://localhost:8000 (super-admin at /admin) and Mailpit on
+# http://localhost:8025. The web app runs beside it with `pnpm dev` in web/, the mobile app with `flutter run` in
+# mobile/. Production uses infra/prod, not this file.
+name: malyaty
+
+x-api: &api
+  build: { context: ./api, target: dev }
+  volumes: ["./api:/app"]
+  # Optional: the entrypoint creates api/.env from .env.example on first start; the values below win.
+  env_file: [{ path: ./api/.env, required: false }]
+  environment: &api-env
+    APP_ENV: local
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    DB_DATABASE: malyaty
+    DB_USERNAME: malyaty
+    DB_PASSWORD: malyaty
+    REDIS_HOST: redis
+    QUEUE_CONNECTION: redis
+    SESSION_DRIVER: redis
+    CACHE_STORE: redis
+    MAIL_MAILER: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: "1025"
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: malyaty
+      POSTGRES_PASSWORD: malyaty
+      POSTGRES_DB: malyaty
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/dev/postgres-init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U malyaty -d malyaty"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ["8025:8025"]
+
+  api:
+    <<: *api
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 10s
+      start_period: 120s
+      retries: 10
+
+  # Queues through Horizon, as in production.
+  horizon:
+    <<: *api
+    command: ["php", "artisan", "horizon"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  # The scheduled jobs (docs/01-architecture.md §19).
+  scheduler:
+    <<: *api
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
