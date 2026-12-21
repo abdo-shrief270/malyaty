@@ -1,0 +1,4 @@
+# Runtime: signs the App Store Connect token (ES256) and the Google service-account assertion (RS256).
+# Everything else (HTTP, PNG checks) is the standard library.
+PyJWT[crypto]==2.12.1
+cryptography==46.0.7

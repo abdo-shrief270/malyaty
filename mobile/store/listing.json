@@ -1,0 +1,128 @@
+{
+  "$comment": "Malyaty's store listing in Arabic and English, pushed by Actions → Store listing (tools/store). Paths are relative to this folder; image entries are glob patterns, matched in natural order. The full description of each language is shared by both stores.",
+  "google_play": {
+    "package": "com.malyaty.app",
+    "default_language": "ar",
+    "contact_website": "https://malyaty.com",
+    "images_ai_generated": false,
+    "listings": {
+      "ar": {
+        "title": "ماليّاتي: مصاريفك والتزاماتك",
+        "short_description": "تابع حساباتك ومصاريفك وأقساطك، واعرف كم تصرف بأمان قبل دخلك القادم.",
+        "full_description_file": "google-play/ar/full-description.txt",
+        "images": {
+          "icon": [
+            "google-play/icon-512.png"
+          ],
+          "featureGraphic": [
+            "google-play/ar/feature-graphic-1024x500.png"
+          ],
+          "phoneScreenshots": [
+            "google-play/ar/phone-*.png"
+          ],
+          "sevenInchScreenshots": [
+            "google-play/ar/tablet-7-*.png"
+          ],
+          "tenInchScreenshots": [
+            "google-play/ar/tablet-10-*.png"
+          ]
+        }
+      },
+      "en-US": {
+        "title": "Malyaty: Money & Commitments",
+        "short_description": "Track accounts, spending and installments, and know what is safe to spend.",
+        "full_description_file": "google-play/en-US/full-description.txt",
+        "images": {
+          "icon": [
+            "google-play/icon-512.png"
+          ],
+          "featureGraphic": [
+            "google-play/en-US/feature-graphic-1024x500.png"
+          ],
+          "phoneScreenshots": [
+            "google-play/en-US/phone-*.png"
+          ],
+          "sevenInchScreenshots": [
+            "google-play/en-US/tablet-7-*.png"
+          ],
+          "tenInchScreenshots": [
+            "google-play/en-US/tablet-10-*.png"
+          ]
+        }
+      }
+    }
+  },
+  "app_store": {
+    "bundle_id": "com.malyaty.app",
+    "primary_category": "FINANCE",
+    "content_rights_declaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
+    "copyright": "{year} Malyaty",
+    "localizations": {
+      "ar-SA": {
+        "name": "ماليّاتي",
+        "subtitle": "مصاريفك والتزاماتك بوضوح",
+        "privacy_policy_url": "https://malyaty.com/privacy",
+        "description_file": "google-play/ar/full-description.txt",
+        "version_localization_file": "app-store/ar-SA.json",
+        "screenshots": {
+          "APP_IPHONE_67": [
+            "app-store/ar-SA/iphone-69-*.png"
+          ],
+          "APP_IPAD_PRO_3GEN_129": [
+            "app-store/ar-SA/ipad-13-*.png"
+          ]
+        }
+      },
+      "en-US": {
+        "name": "Malyaty",
+        "subtitle": "Cash flow and commitments",
+        "privacy_policy_url": "https://malyaty.com/en/privacy",
+        "description_file": "google-play/en-US/full-description.txt",
+        "version_localization_file": "app-store/en-US.json",
+        "screenshots": {
+          "APP_IPHONE_67": [
+            "app-store/en-US/iphone-69-*.png"
+          ],
+          "APP_IPAD_PRO_3GEN_129": [
+            "app-store/en-US/ipad-13-*.png"
+          ]
+        }
+      }
+    },
+    "age_rating": {
+      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+      "contests": "NONE",
+      "gamblingSimulated": "NONE",
+      "gunsOrOtherWeapons": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+      "advertising": false,
+      "ageAssurance": false,
+      "datingAndRelationships": false,
+      "gambling": false,
+      "healthOrWellnessTopics": false,
+      "lootBox": false,
+      "messagingAndChat": false,
+      "parentalControls": false,
+      "sharedLocation": false,
+      "socialMedia": false,
+      "socialMediaAgeRestricted": false,
+      "unrestrictedWebAccess": false,
+      "userGeneratedContent": false,
+      "ageRatingOverrideV2": "NONE"
+    }
+  },
+  "notes": [
+    "The texts are a first draft written from docs/00-scope.md, before product design and branding. Review them before the first store submission.",
+    "malyaty.com has to be registered and the privacy, support and marketing pages published before a submission: both stores open these URLs.",
+    "No images yet: the icon, feature graphic and screenshots come with the branding and the finished screens. Until then the image groups are skipped with a warning.",
+    "age_rating: the 2025 App Store questionnaire (AgeRatingDeclaration attributes); the app has none of the listed content. Review the answers before the first submission and change them here, not in App Store Connect."
+  ]
+}
