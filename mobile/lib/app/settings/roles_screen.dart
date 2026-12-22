@@ -136,14 +136,6 @@ class _RoleEditorScreenState extends ConsumerState<RoleEditorScreen> {
 
   String _errorText(BuildContext context, Object error) {
     if (error is ApiFailure && error.code == 'role_in_use') return context.t('roles.in_use');
-    if (error is ForbiddenFailure && error.code == 'cannot_grant_more') {
-      // Name the missing rights in words rather than as keys.
-      return context.t('error.cannot_grant_more', {
-        'permissions': error.missingPermissions
-            .map((key) => permissionName(context.strings, key))
-            .join(context.t('common.list_separator')),
-      });
-    }
     return failureMessage(context.strings, error);
   }
 

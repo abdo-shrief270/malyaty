@@ -1,5 +1,7 @@
 import '../../app/app_strings.dart';
+import '../../app/settings/module_names.dart';
 import '../api/api_failure.dart';
+import 'dates.dart';
 
 /// The sentence to show for something that was thrown. The API already writes its messages in the request
 /// language, so they are used as they are; the failures that need a clearer explanation than the API's one line,
@@ -19,11 +21,15 @@ String failureMessage(AppStrings strings, Object error) {
           ? strings.t('error.rate_limited')
           : strings.t('error.rate_limited_seconds', {'seconds': retryAfterSeconds});
     case QuotaExceededFailure(:final resetsOn):
-      return resetsOn == null ? apiOr('error.quota') : strings.t('error.quota_until', {'date': resetsOn});
+      return resetsOn == null
+          ? apiOr('error.quota')
+          : strings.t('error.quota_until', {'date': formatIsoDay(strings, resetsOn)});
     case ForbiddenFailure():
       return switch (error.code) {
         'cannot_grant_more' => strings.t('error.cannot_grant_more', {
-          'permissions': error.missingPermissions.join(strings.t('common.list_separator')),
+          'permissions': error.missingPermissions
+              .map((key) => permissionName(strings, key))
+              .join(strings.t('common.list_separator')),
         }),
         'email_not_verified' => strings.t('error.email_not_verified'),
         'invite_email_mismatch' => strings.t('error.invite_email_mismatch'),

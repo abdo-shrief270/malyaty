@@ -121,7 +121,7 @@ class FakeApi {
   Map<String, dynamic> lastBody(String route) => jsonDecode(sent(route).last.body) as Map<String, dynamic>;
 
   static http.Response jsonResponse(Object? body, [int status = 200]) => http.Response.bytes(
-    utf8.encode(jsonEncode(body)),
+    body == null ? const <int>[] : utf8.encode(jsonEncode(body)),
     status,
     headers: {'content-type': 'application/json; charset=utf-8'},
   );

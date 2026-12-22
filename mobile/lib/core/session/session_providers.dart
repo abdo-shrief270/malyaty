@@ -148,14 +148,15 @@ class WorkspacesController extends AsyncNotifier<Owned<List<Workspace>>> {
     return workspace;
   }
 
-  /// `PATCH /workspaces/{id}` for the current workspace.
-  Future<Workspace> updateCurrent({
+  /// `PATCH /workspaces/{id}`. The id comes from the caller: this controller cannot read the current workspace,
+  /// which is worked out from its own list.
+  Future<Workspace> save(
+    String id, {
     required String name,
     required String country,
     required String timezone,
     required String locale,
   }) async {
-    final id = ref.read(currentWorkspaceIdProvider)!;
     final workspace = await ref
         .read(workspaceApiProvider)
         .update(id, name: name, country: country, timezone: timezone, locale: locale);
@@ -163,9 +164,8 @@ class WorkspacesController extends AsyncNotifier<Owned<List<Workspace>>> {
     return workspace;
   }
 
-  /// `DELETE /workspaces/{id}` for the current workspace. The next one in the list becomes the current one.
-  Future<void> deleteCurrent() async {
-    final id = ref.read(currentWorkspaceIdProvider)!;
+  /// `DELETE /workspaces/{id}`. If it was the current one, the next one in the list becomes current.
+  Future<void> delete(String id) async {
     await ref.read(workspaceApiProvider).delete(id);
     if (!ref.mounted) return;
     _show([..._shown.where((w) => w.id != id)]);

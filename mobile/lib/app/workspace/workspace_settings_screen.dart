@@ -73,7 +73,7 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
     try {
       await ref
           .read(workspacesLoaderProvider.notifier)
-          .updateCurrent(name: name, country: _country, timezone: _timezone, locale: _locale);
+          .save(_initial!.id, name: name, country: _country, timezone: _timezone, locale: _locale);
       if (mounted) showAppMessage(context, context.t('common.saved'));
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure);
@@ -225,7 +225,7 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
                 : () => showAppSheet<void>(
                     context,
                     title: context.t('workspace.delete_title', {'name': workspace.name}),
-                    builder: (_) => _DeleteForm(name: workspace.name),
+                    builder: (_) => _DeleteForm(workspace: workspace),
                   ),
           ),
         ],
@@ -237,9 +237,9 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
 /// Closing asks for the workspace's name, and for a user with two-factor authentication for a fresh code when the API
 /// wants one (`403 two_factor_required`): `POST /auth/2fa/challenge` without a challenge, then the same call again.
 class _DeleteForm extends ConsumerStatefulWidget {
-  const _DeleteForm({required this.name});
+  const _DeleteForm({required this.workspace});
 
-  final String name;
+  final Workspace workspace;
 
   @override
   ConsumerState<_DeleteForm> createState() => _DeleteFormState();
@@ -261,7 +261,7 @@ class _DeleteFormState extends ConsumerState<_DeleteForm> {
 
   Future<void> _delete() async {
     final local = <String, String>{
-      if (_name.text.trim() != widget.name) 'name': context.t('workspace.delete_name_wrong'),
+      if (_name.text.trim() != widget.workspace.name) 'name': context.t('workspace.delete_name_wrong'),
       if (_needsCode && _code.text.trim().isEmpty) 'code': context.t('validation.required'),
     };
     if (local.isNotEmpty) {
@@ -274,7 +274,7 @@ class _DeleteFormState extends ConsumerState<_DeleteForm> {
     });
     try {
       if (_needsCode) await ref.read(authApiProvider).answerChallenge(code: _code.text.trim());
-      await ref.read(workspacesLoaderProvider.notifier).deleteCurrent();
+      await ref.read(workspacesLoaderProvider.notifier).delete(widget.workspace.id);
       if (!mounted) return;
       final message = context.t('workspace.deleted');
       final messenger = ScaffoldMessenger.of(context);
@@ -303,7 +303,7 @@ class _DeleteFormState extends ConsumerState<_DeleteForm> {
           key: const Key('workspace-delete-name'),
           controller: _name,
           label: context.t('workspace.delete_name'),
-          hint: widget.name,
+          hint: widget.workspace.name,
           error: fieldError(_error, 'name'),
         ),
         if (_needsCode) ...[

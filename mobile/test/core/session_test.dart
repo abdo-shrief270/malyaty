@@ -149,7 +149,7 @@ void main() {
       expect(h.api.sent('POST /auth/logout').single.headers['Authorization'], 'Bearer device-token');
       expect(session(h).status, SessionStatus.signedOut);
       expect(h.secure.values, isEmpty);
-      expect(h.prefs.values, isEmpty);
+      expect(h.prefs.values, {'app.locale': 'ar'}, reason: 'only the language stays');
       expect(h.container.read(appLockProvider).enabled, isFalse);
     });
 
@@ -222,7 +222,7 @@ void main() {
         }),
       );
       await settle();
-      expect(h.prefs.values, isEmpty);
+      expect(h.prefs.values, {'app.locale': 'ar'}, reason: 'only the language stays');
     });
   });
 

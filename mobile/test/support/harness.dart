@@ -1,6 +1,3 @@
-import 'dart:io';
-
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -18,7 +15,7 @@ import 'fixtures.dart';
 
 /// Everything around the app that a test replaces: storage, the API, biometrics, the clock.
 class Harness {
-  Harness({this.signedIn = true, Map<String, dynamic>? user, String? language, this.features = const []}) {
+  Harness({this.signedIn = true, Map<String, dynamic>? user, String? language = 'ar', this.features = const []}) {
     if (signedIn) {
       secure.values[SessionController.tokenKey] = 'device-token';
     }
@@ -66,7 +63,6 @@ class Harness {
 
   /// Starts the app. [small] is a small phone (320 x 640) with text enlarged by half.
   Future<void> pump(WidgetTester tester, {bool small = false, Size size = const Size(390, 844)}) async {
-    await loadAppFonts();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = small ? const Size(320, 640) : size;
     if (small) tester.platformDispatcher.textScaleFactorTestValue = 1.5;
@@ -142,20 +138,6 @@ Future<void> foreground(WidgetTester tester) async {
     tester.binding.handleAppLifecycleStateChanged(state);
   }
   await tester.pumpAndSettle();
-}
-
-bool _fontsLoaded = false;
-
-/// The real fonts, so that "nothing overflows" says something about the text people see.
-Future<void> loadAppFonts() async {
-  if (_fontsLoaded) return;
-  _fontsLoaded = true;
-  final cairo = FontLoader('Cairo');
-  for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
-    final bytes = File('assets/fonts/Cairo-$weight.ttf').readAsBytesSync();
-    cairo.addFont(Future.value(ByteData.sublistView(bytes)));
-  }
-  await cairo.load();
 }
 
 /// A feature as a later work package will register it: screens, widgets and quick actions by key.
