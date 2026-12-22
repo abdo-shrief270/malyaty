@@ -250,7 +250,7 @@ const Map<String, String> placesEn = {
   'currency.AFN': 'Afghan Afghani',
   'currency.ALL': 'Albanian Lek',
   'currency.AMD': 'Armenian Dram',
-  'currency.ANG': 'Netherlands Antillean Guilder',
+  'currency.XCG': 'Caribbean Guilder',
   'currency.AOA': 'Angolan Kwanza',
   'currency.ARS': 'Argentine Peso',
   'currency.AUD': 'Australian Dollar',
