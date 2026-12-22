@@ -4,6 +4,7 @@ namespace App\Modules\Contacts\Support;
 
 use App\Modules\Contacts\Events\DueCreated;
 use App\Modules\Contacts\Events\DueSettled;
+use App\Modules\Contacts\Events\DueSettledAmountChanged;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Currency\Support\Currencies;
 use App\Modules\Kernel\Activity\ActivityLogger;
@@ -64,6 +65,9 @@ final class DueBook
             }
             PrivateQuery::run(fn () => $due->unsetRelation('contact')->save());
             $this->activity->record('due.updated', $due, $changes);
+            if ($due->settled->amount !== $before['settled']) {
+                event(new DueSettledAmountChanged($due));
+            }
             if ($due->status === Due::SETTLED && $before['status'] !== Due::SETTLED) {
                 event(new DueSettled($due->workspace_id, $due->id, $due->contact_id, $due->kind, $due->direction));
             }

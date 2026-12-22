@@ -261,4 +261,8 @@ it('puts contacts into the navigation of everybody who may see them', function (
 
     expect($nav($this->workspace->owner))->toBe(['key' => 'contacts', 'route' => '/app/contacts', 'icon' => 'users'])
         ->and($nav(Tenants::member($this->workspace, Tenants::role($this->workspace, 'Nothing', []))))->toBeNull();
+
+    // A role may have the dues without the contacts, and needs a way in.
+    $keeper = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Dues only', ['dues.view']));
+    expect(collect(($this->client)($keeper)->getJson('/api/v1/me/capabilities')->json('nav'))->pluck('key')->all())->toContain('dues')->not->toContain('contacts');
 });

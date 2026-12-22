@@ -41,6 +41,10 @@ final class UpdateAccount
 
             $visibility = $data['visibility'] ?? $account->visibility;
             $turns = $visibility !== $account->visibility;
+            if ($turns && $visibility === Account::VISIBILITY_WORKSPACE) {
+                // Its place among the owner's private accounts would tell the others how many there are.
+                $data['sort'] ??= AccountRules::lastPosition(null);
+            }
             // An entry in the activity log is for everybody or for the owner, as the account is at that moment. So what
             // else changes is written down while the account is private: nobody reads its name from then in the log.
             if ($turns && $visibility === Account::VISIBILITY_PRIVATE) {

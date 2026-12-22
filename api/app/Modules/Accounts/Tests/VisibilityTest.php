@@ -60,6 +60,19 @@ it('leaves no trace of itself in the position of a new account or the activity l
     expect(($this->client)($this->owner)->getJson('/api/v1/activity')->assertOk()->getContent())->not->toContain($this->private->id);
 });
 
+it('does not show how many there are in the position of what their owner shares', function () {
+    foreach (['One', 'Two', 'Three'] as $name) {
+        $last = Accounts::make($this->workspace, ['name' => $name, 'visibility' => 'private'], as: $this->member);
+    }
+    expect($last->sort)->toBeGreaterThan(3);
+
+    $shared = Accounts::make($this->workspace, ['name' => 'Joint'], as: $this->member);
+    expect($shared->sort)->toBe(2);
+
+    ($this->client)($this->member)->patchJson("/api/v1/accounts/{$last->id}", ['visibility' => 'workspace'])->assertOk()->assertJsonPath('data.sort', 3);
+    ($this->client)($this->member)->patchJson("/api/v1/accounts/{$this->private->id}", ['visibility' => 'workspace', 'sort' => 1])->assertOk()->assertJsonPath('data.sort', 1);
+});
+
 it('is made private by who created it only', function () {
     $made = Accounts::make($this->workspace, ['name' => 'Joint'], as: $this->member);
     $hide = fn ($user) => ($this->client)($user)->patchJson("/api/v1/accounts/{$made->id}", ['visibility' => 'private']);

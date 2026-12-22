@@ -53,8 +53,7 @@ final class CreateAccount
                 'owner_user_id' => $private ? $userId : null,
                 'holder_user_id' => $data['holder_user_id'] ?? null,
                 'include_in_safe_to_spend' => $data['include_in_safe_to_spend'] ?? in_array($type, Account::SPENDABLE, true),
-                // After what this member sees. The highest position of all would tell them about private accounts.
-                'sort' => min((int) Account::query()->visibleTo((string) $userId)->max('sort') + 1, Account::MAX_SORT),
+                'sort' => AccountRules::lastPosition($private ? $userId : null),
                 'created_by' => $userId,
             ]);
             $this->activity->record('account.created', $account, [

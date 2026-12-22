@@ -101,6 +101,10 @@ final class SwitchModule
         if ($manifest->alwaysOn() || $wanted === []) {
             return [];
         }
+        // Somebody may have switched it off while this waited for its turn, and what a person decided stays.
+        if ($via === 'auto' && WorkspaceModule::query()->whereIn('module_key', $wanted)->where('enabled', false)->exists()) {
+            return [];
+        }
 
         foreach ($wanted as $key) {
             $row = WorkspaceModule::query()->firstOrNew(['module_key' => $key]);

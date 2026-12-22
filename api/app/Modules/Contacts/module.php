@@ -27,6 +27,8 @@ return [
     ],
     'nav' => [
         ['key' => 'contacts', 'route' => '/app/contacts', 'icon' => 'users', 'order' => 70, 'permission' => 'contacts.view'],
+        // A role may have the dues without the contacts.
+        ['key' => 'dues', 'route' => '/app/dues', 'icon' => 'hand-coins', 'order' => 75, 'permission' => 'dues.view'],
     ],
     'providers' => [ContactsServiceProvider::class],
 ];

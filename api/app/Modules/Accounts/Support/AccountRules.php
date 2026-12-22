@@ -33,6 +33,22 @@ final class AccountRules
         return bccomp($amount, (string) self::MAX_AMOUNT) <= 0 && bccomp($amount, (string) -self::MAX_AMOUNT) >= 0;
     }
 
+    /**
+     * The end of the list, for a new account or one that is being shared.
+     *
+     * A shared account goes after the shared ones only. Everybody reads its position, and one that counted private
+     * accounts would tell the others how many there are.
+     *
+     * @param  string|null  $ownerId  whose private account it is, or null for a shared one
+     */
+    public static function lastPosition(?string $ownerId): int
+    {
+        $accounts = Account::query();
+        $ownerId === null ? $accounts->where('visibility', Account::VISIBILITY_WORKSPACE) : $accounts->visibleTo($ownerId);
+
+        return min((int) $accounts->max('sort') + 1, Account::MAX_SORT);
+    }
+
     /** `422 validation_failed` on a field, with a message of this module. */
     public static function invalid(string $field, string $message): ApiException
     {

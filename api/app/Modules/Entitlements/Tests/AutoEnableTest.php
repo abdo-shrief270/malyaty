@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Entitlements\Actions\AutoEnableModules;
+use App\Modules\Entitlements\Actions\SwitchModule;
 use App\Modules\Entitlements\Models\WorkspaceModule;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Activity\ActivityLog;
@@ -54,6 +55,12 @@ it('leaves a module alone that this workspace switched off, or whose requirement
     Features::disable($workspace, 'fx_abroad', 'fx_ledger');
 
     expect(thingCreated($workspace, 'thing.created', ['type' => 'card', 'currency' => 'foreign']))->toBe([]);
+
+    // Asked again in the switch itself: the module may have been switched off after AutoEnableModules looked.
+    $switch = fn (string $key, string $via): array => Tenants::within($workspace, fn () => app(SwitchModule::class)->enable($key, $via), $workspace->owner);
+    expect($switch('fx_abroad', 'auto'))->toBe([])
+        ->and($switch('fx_cards', 'auto'))->toBe([])
+        ->and($switch('fx_abroad', 'manual'))->toBe(['fx_abroad']);
 });
 
 it('skips what the plan or the type of workspace does not have, without an error', function () {

@@ -24,8 +24,9 @@ use InvalidArgumentException;
  * Hold your own record while you call it: nothing here stops a record from making its due twice, because some records
  * make several.
  *
- * With an origin only your module changes the due (ChangeModuleDue, CancelModuleDue, ReopenModuleDue). Only a loan may go
- * without one: members then change it at the dues endpoints like one of kind `other`.
+ * With an origin only your module changes the due (ChangeModuleDue, CancelModuleDue, ReopenModuleDue). Only a loan and a
+ * vendor's bill may go without one, because a bill has no table of its own (docs/02-data-model.md §L): members then
+ * change it at the dues endpoints like one of kind `other`, and DeleteDue deletes it.
  *
  * It checks no permission: the acting member needs those of your module.
  */
@@ -53,7 +54,7 @@ final class CreateModuleDue
         if ($kind === Due::OTHER || ! in_array($direction, Due::KINDS[$kind] ?? [], true)) {
             throw new InvalidArgumentException("No module makes a due of kind [{$kind}] that is [{$direction}].");
         }
-        if ($origin === null && $kind !== Due::LOAN) {
+        if ($origin === null && ! in_array($kind, [Due::LOAN, Due::VENDOR_BILL], true)) {
             throw new InvalidArgumentException("A due of kind [{$kind}] needs the record that made it.");
         }
         if ($origin !== null && ($origin->getMorphClass() === $origin::class || $origin->getAttribute('workspace_id') !== $this->context->id())) {

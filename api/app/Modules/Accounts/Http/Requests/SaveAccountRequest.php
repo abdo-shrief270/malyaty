@@ -40,15 +40,15 @@ final class SaveAccountRequest extends FormRequest
             'visibility' => ['filled', Rule::in([Account::VISIBILITY_WORKSPACE, Account::VISIBILITY_PRIVATE])],
             'include_in_safe_to_spend' => ['filled', 'boolean'],
             // Not the client's to set. Branches come with WP-207.
-            'current_balance' => ['prohibited'],
-            'owner_user_id' => ['prohibited'],
-            'branch_id' => ['prohibited'],
+            'current_balance' => ['missing'],
+            'owner_user_id' => ['missing'],
+            'branch_id' => ['missing'],
             ...($creating ? [
                 'type' => ['required', Rule::in(Account::TYPES)],
                 'holder_user_id' => ['nullable', 'bail', 'string', 'ulid'],
             ] : [
-                'type' => ['prohibited'],
-                'holder_user_id' => ['prohibited'],
+                'type' => ['missing'],
+                'holder_user_id' => ['missing'],
                 // Restoring only: POST /accounts/{id}/archive archives.
                 'is_archived' => ['sometimes', 'filled', 'boolean', 'declined'],
                 'sort' => ['filled', 'integer', 'min:0', 'max:'.Account::MAX_SORT],
@@ -74,7 +74,7 @@ final class SaveAccountRequest extends FormRequest
      */
     public function fields(): array
     {
-        $data = $this->safe()->except(['current_balance', 'owner_user_id', 'branch_id']);
+        $data = $this->validated();
         if (isset($data['opening_balance'])) {
             $data['opening_balance'] = Money::fromArray($data['opening_balance']);
         }

@@ -6,6 +6,7 @@ use App\Modules\Contacts\Actions\ChangeSettledAmount;
 use App\Modules\Contacts\Actions\CreateModuleDue;
 use App\Modules\Contacts\Actions\ReopenModuleDue;
 use App\Modules\Contacts\Events\DueSettled;
+use App\Modules\Contacts\Events\DueSettledAmountChanged;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Support\ContactUsage;
@@ -73,10 +74,30 @@ it('leaves the due of a record to its module', function () {
     ], ['Accept' => 'application/json'])->assertCreated();
 });
 
-it('lets members change a loan that has no record of its own', function () {
-    $loan = ($this->in)(fn () => app(CreateModuleDue::class)->handle(Due::LOAN, null, $this->contact->id, Due::PAYABLE, 'From Ahmed', Money::of(100, 'EGP')));
+it('lets members change and delete a loan and a bill that have no record of their own', function (string $kind) {
+    $due = ($this->in)(fn () => app(CreateModuleDue::class)->handle($kind, null, $this->contact->id, Due::PAYABLE, 'From Ahmed', Money::of(100, 'EGP')));
 
-    ($this->client)()->patchJson("/api/v1/dues/{$loan->id}", ['title' => 'Loan from Ahmed'])->assertOk()->assertContract()->assertJsonPath('data.kind', 'loan')->assertJsonPath('data.can.update', true);
+    ($this->client)()->patchJson("/api/v1/dues/{$due->id}", ['title' => 'Of Ahmed'])->assertOk()->assertContract()->assertJsonPath('data.kind', $kind)->assertJsonPath('data.can.update', true);
+    ($this->client)()->deleteJson("/api/v1/dues/{$due->id}")->assertNoContent();
+})->with(['loan', 'vendor_bill']);
+
+it('tells the module that made the due about every payment, in the same transaction', function () {
+    $due = ($this->invoice)(10000);
+    $seen = [];
+    Event::listen(DueSettledAmountChanged::class, function (DueSettledAmountChanged $event) use (&$seen) {
+        $seen[] = [$event->due->origin_id, $event->due->status, $event->due->settled->amount];
+        if ($event->due->settled->amount === 7000) {
+            throw new RuntimeException('Not with me');
+        }
+    });
+
+    ($this->settle)($due, 4000);
+    ($this->settle)($due, 6000);
+    ($this->settle)($due, -5000);
+    ($this->in)(fn () => app(ChangeModuleDue::class)->handle($due, ['title' => 'Another title']));
+    expect($seen)->toBe([[$due->origin_id, 'partial', 4000], [$due->origin_id, 'settled', 10000], [$due->origin_id, 'partial', 5000]])
+        ->and(fn () => ($this->settle)($due, 2000))->toThrow(RuntimeException::class, 'Not with me');
+    expect(($this->in)(fn () => $due->refresh()->settled->amount))->toBe(5000);
 });
 
 it('refuses a due no module makes', function (string $kind, bool $withOrigin, string $direction) {
@@ -86,7 +107,7 @@ it('refuses a due no module makes', function (string $kind, bool $withOrigin, st
     'kind other' => ['other', true, 'payable'],
     'an unknown kind' => ['gift', true, 'payable'],
     'the wrong way' => ['invoice', true, 'payable'],
-    'without its record' => ['vendor_bill', false, 'payable'],
+    'without its record' => ['invoice', false, 'receivable'],
 ]);
 
 it('takes an archived contact for a record that has it already, and no unknown one', function () {

@@ -229,6 +229,24 @@ it('writes what happened to a due into the activity log, without its notes', fun
         ->and(json_encode($log->pluck('changes')))->not->toContain('job')->not->toContain('found');
 });
 
+it('takes its files with it when it is deleted, and keeps them when it may not be', function () {
+    Storage::fake('local');
+    $id = ($this->make)();
+    ($this->client)()->post('/api/v1/attachments', [
+        'file' => UploadedFile::fake()->createWithContent('note.pdf', "%PDF-1.4\nsigned"), 'attachable_type' => 'due', 'attachable_id' => $id, 'kind' => 'contract',
+    ], ['Accept' => 'application/json'])->assertCreated();
+    $files = fn (): int => count(Storage::disk('local')->allFiles());
+    $rows = fn (): int => Tenants::within($this->workspace, fn () => Attachment::query()->count());
+
+    ($this->settle)($id, 100);
+    ($this->client)()->deleteJson("/api/v1/dues/{$id}")->assertApiError(409, 'due_has_payments');
+    expect([$rows(), $files()])->toBe([1, 1]);
+
+    ($this->settle)($id, -100);
+    ($this->client)()->deleteJson("/api/v1/dues/{$id}")->assertNoContent();
+    expect([$rows(), $files()])->toBe([0, 0]);
+});
+
 it('carries attachments', function () {
     Storage::fake('local');
     $id = ($this->make)();

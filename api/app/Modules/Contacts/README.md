@@ -30,8 +30,9 @@ through these Actions and never to the table:
 | It was voided, rejected or deleted, and back | `Actions\CancelModuleDue`, `Actions\ReopenModuleDue` |
 | The dues of a record | `Due::query()->ofOrigin($invoice)` |
 
-A due with an origin is not changed or deleted at `/dues` (`409 due_has_origin`): your endpoints do that. Only a loan may
-have none; members then change it at `/dues`, and what else belongs to it (its transaction) is not followed.
+A due with an origin is not changed or deleted at `/dues` (`409 due_has_origin`): your endpoints do that. Only a loan and
+a vendor's bill may have none, because a bill has no table of its own; members then change and delete it at `/dues`, and
+what else belongs to it (its transaction) is not followed.
 
 None of these checks a permission. All of them keep the rules below, write the activity log and raise the events. They
 answer `422 validation_failed` on `amount` and `contact_id`, and `409 due_has_payments`: declare what your endpoint can
@@ -44,6 +45,13 @@ transaction that writes or deletes the `due_payments` row, before or after it. I
 never settle more than is owed. It refuses with `409 due_over_settled` (`details.remaining`), `409 due_cancelled` and
 `422 due_currency_mismatch` (`details.currency`); no endpoint here answers these, so they go into your contract. The table
 `dues` has a unique key `(id, workspace_id)` for the foreign key of `due_payments`.
+
+When a payment is edited, call it **once with the difference**, and not at all when that is zero. Taking the old amount
+back and adding the new one passes through statuses that never existed, and announces `due.settled` again.
+
+`Events\DueSettledAmountChanged` tells the module that made the due about every payment, in the same transaction: use it
+for a status you store yourself (`invoices.status`, `project_milestones.status`), which `due.settled` alone does not
+keep right when a part is paid or a payment is taken back.
 
 ## Rules
 

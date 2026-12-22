@@ -171,6 +171,8 @@ it('refuses to change what is fixed', function (array $change, string $field) {
 })->with([
     'the type' => [['type' => 'bank'], 'type'],
     'the holder' => [['holder_user_id' => '01jabcdefghjkmnpqrstvwxyz0'], 'holder_user_id'],
+    'the type, left empty' => [['type' => null], 'type'],
+    'the holder, left empty' => [['holder_user_id' => ''], 'holder_user_id'],
     'the current balance' => [['current_balance' => ['amount' => 5, 'currency' => 'EGP']], 'current_balance'],
     'archiving here' => [['is_archived' => true], 'is_archived'],
     'an empty name' => [['name' => null], 'name'],
