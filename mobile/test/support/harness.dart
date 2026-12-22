@@ -88,11 +88,32 @@ String lockJson(String pin, {bool biometric = false, int timeoutSeconds = 60, in
 String text(String key, {String language = 'ar', Map<String, Object?> params = const {}}) =>
     AppStrings(Locale(language)).t(key, params);
 
-/// Scrolls [finder] into view and taps it.
-Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+/// Scrolls the screen in front until [finder] is there and in view. A list builds only the rows near the screen, so it
+/// goes up first and then down step by step.
+Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+  if (finder.evaluate().isEmpty) {
+    final list = find.byType(ListView).hitTestable().last;
+    await tester.fling(list, const Offset(0, 3000), 5000);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 40 && finder.evaluate().isEmpty; i++) {
+      await tester.drag(list, const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
+  }
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
+}
+
+/// Scrolls [finder] into view and taps it.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await scrollTo(tester, finder);
   await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// The back button of the page in front.
+Future<void> goBack(WidgetTester tester) async {
+  await tester.tap(find.byType(BackButton).hitTestable());
   await tester.pumpAndSettle();
 }
 

@@ -135,15 +135,22 @@ class _BottomBar extends StatelessWidget {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 56),
                         child: Column(
+                          // As high as its content: the bar must not take the height of the screen.
+                          mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(item.icon, color: item.key == selected ? AppColors.primary : AppColors.muted),
                             const SizedBox(height: 2),
-                            Text(
-                              item.label,
-                              style: item.key == selected ? AppText.navLabelActive : AppText.navLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            // Five words share the width of a phone. They keep their size when the phone's text is
+                            // enlarged, and a long one shrinks to fit instead of being cut.
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                item.label,
+                                style: item.key == selected ? AppText.navLabelActive : AppText.navLabel,
+                                maxLines: 1,
+                                textScaler: TextScaler.noScaling,
+                              ),
                             ),
                           ],
                         ),

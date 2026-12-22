@@ -65,12 +65,10 @@ class ActionTile extends StatelessWidget {
               children: [
                 Icon(icon, color: foreground),
                 const SizedBox(height: AppSpacing.sm),
-                Text(
-                  label,
-                  style: AppText.button.copyWith(color: foreground),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                // One line: enlarged text shrinks to fit rather than breaking a word in two.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, style: AppText.button.copyWith(color: foreground), maxLines: 1),
                 ),
               ],
             ),
