@@ -5,11 +5,14 @@ namespace App\Modules\Auth;
 use App\Modules\Auth\Http\Middleware\RequireRecentTwoFactor;
 use App\Modules\Auth\Http\Middleware\TrackDevice;
 use App\Modules\Auth\Models\User;
+use App\Modules\Auth\Support\RememberedUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
@@ -18,6 +21,8 @@ final class AuthServiceProvider extends ServiceProvider
 {
     public function boot(Router $router): void
     {
+        Auth::provider(RememberedUserProvider::DRIVER, fn (Application $app, array $config) => new RememberedUserProvider($app->make('hash'), $config['model']));
+
         $kernel = $this->app->make(HttpKernel::class);
 
         // The web app signs in with a cookie session on the same site; everything else sends a bearer token.

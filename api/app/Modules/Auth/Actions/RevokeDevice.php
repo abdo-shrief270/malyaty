@@ -8,7 +8,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Signs a device out from the devices screen. A mobile token stops working at once; a browser session is refused
- * on its next request.
+ * on its next request, and its "remember me" cookie no longer signs it in (Support\RememberCookie).
  */
 final class RevokeDevice
 {
