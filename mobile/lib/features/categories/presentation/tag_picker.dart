@@ -108,12 +108,12 @@ class _TagPickerState extends ConsumerState<_TagPicker> {
       padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.gutter),
       child: child,
     );
-    final value = feed.isReloading ? null : feed.value;
+    final value = feed.value;
     if (value == null) {
       return [
         inset(
-          feed.hasError && !feed.isLoading
-              ? LoadError(feed.error!, onRetry: () => ref.invalidate(tagFeedProvider(_query)))
+          feed.hasError
+              ? LoadError(feed.error!, onRetry: () => ref.invalidate(tagFeedLoaderProvider(_query)))
               : const LoadingBlocks(rows: 4),
         ),
       ];
@@ -136,7 +136,7 @@ class _TagPickerState extends ConsumerState<_TagPicker> {
           onTap: _busy ? null : () => _create(_query),
         ),
       // The name is not in a field of its own here, so the API's message about it stands under the row.
-      if (error != null) inset(CategoryError(error)),
+      if (error != null) inset(CategoryError(error, adding: true)),
       if (tags.isEmpty && !canCreate)
         inset(EmptyState(message: context.t(_query.isEmpty ? 'tags.empty' : 'common.no_match'))),
       for (final tag in tags)

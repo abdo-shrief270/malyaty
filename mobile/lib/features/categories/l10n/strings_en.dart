@@ -78,6 +78,7 @@ const Map<String, String> categoriesEn = {
   'categories.in_archive': 'In the archive',
 
   // What the API refuses
+  'categories.error.maybe_added': 'The connection was lost and it may have been added. Look at the list first: if it is there, do not add it again.',
   'categories.error.has_children':
       'There are categories inside this one, archived ones included. Move or delete them first.',
   'categories.error.in_use': 'It cannot be deleted because something is recorded in it. It stays in the archive.',

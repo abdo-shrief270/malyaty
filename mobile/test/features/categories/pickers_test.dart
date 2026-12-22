@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:malyaty/core/session/session_providers.dart';
 import 'package:malyaty/features/categories/categories_feature.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
+import '../../support/fixtures.dart';
 import '../../support/harness.dart';
 import 'support.dart';
 
@@ -152,6 +154,28 @@ void main() {
         expect(result()?.map((tag) => tag.id), ['t2', 't8']);
       });
     }
+
+    testWidgets('another workspace never sees the tags of the last one, also when its own do not load', (tester) async {
+      final (h, _) = await open<List<TagSummary>>(
+        tester,
+        (context) => pickTags(context),
+        prepare: (api) => api
+          ..json('GET /me/workspaces', {
+            'data': [workspaceJson(), workspaceJson(id: '01WSSHOP', name: 'Shop')],
+          })
+          ..on(
+            'GET /tags',
+            (r) => r.headers['X-Workspace-Id'] == '01WSSHOP'
+                ? FakeApi.error(500, 'server_error', '')
+                : FakeApi.jsonResponse(tagsJson([tagJson('t1', 'المدرسة')])),
+          ),
+      );
+      expect(tag('t1'), findsOneWidget);
+      h.container.read(selectedWorkspaceIdProvider.notifier).set('01WSSHOP');
+      await tester.pumpAndSettle();
+      expect(find.text(t('error.generic')), findsOneWidget);
+      expect(tag('t1'), findsNothing);
+    });
 
     testWidgets('without the right to add nothing is offered; closing changes nothing', (tester) async {
       final (_, result) = await open<List<TagSummary>>(

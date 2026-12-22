@@ -146,6 +146,19 @@ void main() {
     expect(find.text(t('error.network')), findsOneWidget);
   });
 
+  testWidgets('what was saved stays when the list cannot load again after it', (tester) async {
+    final h = await openCategories(tester);
+    await tapVisible(tester, category('home'));
+    await type(tester, 'category-name', 'بيتنا');
+    h.api
+      ..json('PATCH /categories/home', {'data': categoryJson('home', 'بيتنا')})
+      ..fails('GET /categories', 500, 'server_error');
+    await tapVisible(tester, find.byKey(const Key('category-save')));
+    await scrollTo(tester, find.text(t('home.offline')));
+    await scrollTo(tester, find.text('بيتنا'));
+    expect(find.text('البيت'), findsNothing);
+  });
+
   testWidgets('what somebody else added is there the next time the screen opens', (tester) async {
     final h = await openCategories(tester);
     await goBack(tester);

@@ -67,13 +67,16 @@ class Segments<T> extends StatelessWidget {
 /// The sentence under a form for [error], in the feature's own words where the API's one line needs more. Shows
 /// nothing when one of the form's [fields] says it already.
 class CategoryError extends StatelessWidget {
-  const CategoryError(this.error, {super.key, this.fields = const [], this.deleting = false});
+  const CategoryError(this.error, {super.key, this.fields = const [], this.deleting = false, this.adding = false});
 
   final Object? error;
   final List<String> fields;
 
   /// `category_in_use` means another thing when deleting than when saving.
   final bool deleting;
+
+  /// A new one was sent. After a lost answer it may be there already, and a second try would add it twice.
+  final bool adding;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +88,7 @@ class CategoryError extends StatelessWidget {
       child: Semantics(
         liveRegion: true,
         child: Text(
-          categoryFailureMessage(context.strings, error, deleting: deleting),
+          categoryFailureMessage(context.strings, error, deleting: deleting, adding: adding),
           key: const Key('form-error'),
           style: AppText.body.copyWith(color: AppColors.danger),
         ),
@@ -94,7 +97,10 @@ class CategoryError extends StatelessWidget {
   }
 }
 
-String categoryFailureMessage(AppStrings strings, Object error, {bool deleting = false}) {
+String categoryFailureMessage(AppStrings strings, Object error, {bool deleting = false, bool adding = false}) {
+  if (adding && (error is NetworkFailure || error is ServerFailure)) {
+    return strings.t('categories.error.maybe_added');
+  }
   // A field no form shows by itself, such as the icon: its own message says more than "check what you entered".
   if (error is ValidationFailure && error.fields.isNotEmpty) return error.first(error.fields.keys.first)!;
   return switch (error is ApiFailure ? error.code : '') {

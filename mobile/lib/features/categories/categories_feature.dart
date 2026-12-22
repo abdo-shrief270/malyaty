@@ -7,7 +7,7 @@ import 'presentation/categories_screen.dart';
 
 export 'domain/category.dart';
 export 'domain/tag.dart';
-export 'presentation/categories_providers.dart' show categoriesProvider, tagChangesProvider;
+export 'presentation/categories_providers.dart' show TagChange, categoriesProvider, tagChangesProvider;
 export 'presentation/category_looks.dart' show CategoryIcon;
 export 'presentation/category_picker.dart';
 export 'presentation/tag_picker.dart';

@@ -22,7 +22,7 @@ class TagsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return AsyncBody<TagFeed>(
       value: ref.watch(tagFeedProvider(query)),
-      onRetry: () => ref.invalidate(tagFeedProvider(query)),
+      onRetry: () => ref.invalidate(tagFeedLoaderProvider(query)),
       builder: (context, feed) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -73,7 +73,7 @@ class MoreTags extends ConsumerWidget {
           label: context.t(feed.moreError == null ? 'common.show_more' : 'common.try_again'),
           kind: AppButtonKind.secondary,
           loading: feed.loadingMore,
-          onPressed: () => ref.read(tagFeedProvider(query).notifier).loadMore(),
+          onPressed: () => ref.read(tagFeedLoaderProvider(query).notifier).loadMore(),
         ),
       ],
     );
@@ -168,7 +168,7 @@ class _TagFormState extends ConsumerState<_TagForm> {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _busy ? null : _save(),
         ),
-        FormError(_error, fields: const ['name']),
+        CategoryError(_error, fields: const ['name'], adding: widget.tag == null),
         if (canSave) ...[
           const SizedBox(height: AppSpacing.lg),
           AppButton(key: const Key('tag-save'), label: context.t('common.save'), loading: _busy, onPressed: _save),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_failure.dart';
 import '../../../core/api/json.dart';
 import '../../../core/session/session_providers.dart';
 import '../domain/category.dart';
@@ -30,7 +31,13 @@ class CategoriesApi {
   /// [ids] names every category of one group, archived ones included.
   Future<void> reorder(List<String> ids) => _api.post('/categories/reorder', body: {'ids': ids});
 
-  static Category _category(Json json) => Category.fromJson(asJson(json['data']));
+  static Category _category(Json json) => Category.fromJson(_saved(json));
+
+  /// What a write answers with. Without an id nobody knows what became of it: the same as no answer.
+  static Json _saved(Json json) {
+    final data = asJson(json['data']);
+    return asString(data['id']).isEmpty ? throw const ServerFailure(code: 'unexpected_response') : data;
+  }
 
   // Tags ---------------------------------------------------------------------------------------------------------
 
@@ -43,11 +50,10 @@ class CategoriesApi {
     nextCursor: asStringOrNull(asJson(json['meta'])['next_cursor']),
   );
 
-  Future<Tag> createTag(String name) async =>
-      Tag.fromJson(asJson((await _api.post('/tags', body: {'name': name}))['data']));
+  Future<Tag> createTag(String name) async => Tag.fromJson(_saved(await _api.post('/tags', body: {'name': name})));
 
   Future<Tag> renameTag(String id, String name) async =>
-      Tag.fromJson(asJson((await _api.patch('/tags/$id', body: {'name': name}))['data']));
+      Tag.fromJson(_saved(await _api.patch('/tags/$id', body: {'name': name})));
 
   Future<void> deleteTag(String id) => _api.delete('/tags/$id');
 }
