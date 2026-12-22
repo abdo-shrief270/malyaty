@@ -1,0 +1,203 @@
+# 06 — Design system
+
+How Malyaty looks and reads on web and mobile. WP-005 (web shell) and WP-006
+(mobile shell) turn the tokens below into code; every later work package
+builds its screens from them. The reference screenshots are in
+`docs/design/`. If a screenshot and this file disagree, this file wins. If
+this file and another doc in `docs/` disagree, stop and report.
+
+## 1. Direction
+
+The direction is **Simple** (called "D" during the design rounds), chosen by
+the owner on 2026-12-22 with one requirement: the same design must suit every
+account type, from one salaried person to a small company.
+
+Principles:
+
+1. **One number first.** Every home screen opens with one large figure and
+   one plain sentence that says what it means.
+2. **Plain words.** Labels say what a person would say, not what a ledger
+   would. "You can spend", not "Safe-to-spend balance".
+3. **Named actions.** The main actions are large buttons with an icon and a
+   word. No icon-only primary actions.
+4. **One shell, different content.** Layout, type and colour never change
+   between account types. Only the content does, and it comes from
+   `GET /me/capabilities` (golden rule 6).
+5. **Calm surface.** White ground, one blue, no gradients, no shadows, no
+   decorative borders.
+
+## 2. Colour
+
+Light theme. Tokens are named by role so a dark theme can map them later.
+
+| Token | Hex | Use |
+|---|---|---|
+| `ground` | `#FFFFFF` | Page background |
+| `surface` | `#F2F5FA` | Cards, stat tiles, side navigation, icon buttons |
+| `line` | `#E2E7F0` | Row dividers, top border of the bottom bar, outline of secondary buttons |
+| `ink` | `#0F1B2D` | Primary text and figures |
+| `muted` | `#525E76` | Secondary text, currency codes, inactive navigation |
+| `primary` | `#1D55E8` | Primary button, active navigation, links, progress |
+| `primary-strong` | `#1642B8` | Text and icons on `primary-soft`, link hover |
+| `primary-soft` | `#E4ECFF` | Secondary action tiles, active navigation background, avatars |
+| `positive` | `#0B6B45` | Incoming amounts (always with a `+` sign) |
+| `attention` | `#8A4B00` | Late, due soon, waiting for approval |
+| `danger` | `#B3261E` | Destructive actions and errors |
+
+Rules:
+
+- Text pairs above all pass WCAG AA (4.5:1) on `ground` and on `surface`;
+  white on `primary` is 5.97:1. Do not introduce a text colour without
+  checking it on both backgrounds.
+- Colour never carries meaning alone: incoming money has a `+`, a late item
+  says "late", a status has a word.
+- Category colours (the data model allows a colour per category) are chosen
+  by the user and appear only as small dots or icon tints, never as card
+  backgrounds.
+
+## 3. Type
+
+One family for Arabic and Latin: **Cairo** (Google Fonts, SIL Open Font
+License), weights 400, 500, 600, 700, 800. Bundle the font files with the
+apps; do not load them from a third-party host at runtime.
+
+| Role | Size / weight | Where |
+|---|---|---|
+| Hero figure | 62 / 800 mobile, 72 / 800 web, line height 1.15, letter spacing -1px | The one number on a home screen |
+| Page title | 26 / 800 | Web page heading |
+| Workspace name | 21 / 700 | Header of the mobile home |
+| Section title | 18 / 700 | "Coming up", card headings |
+| Stat figure | 20 / 700 mobile, 24 / 700 web | Stat tiles |
+| Row title | 16.5 / 600 | List rows |
+| Amount in a row | 17.5 / 700 | List rows |
+| Body | 15.5 / 400 | Sentences |
+| Button | 16 / 700 | All buttons and action tiles |
+| Caption | 13.5 / 400 | Row subtitles, tile labels |
+| Navigation label | 12 / 600, 700 when active | Mobile bottom bar |
+
+- Line height 1.5 everywhere except the hero figure.
+- Nothing below 12px. Body text is never below 15px on mobile.
+- Figures use tabular numerals (`font-variant-numeric: tabular-nums`,
+  `FontFeature.tabularFigures()`).
+
+## 4. Shape, space and touch
+
+| Token | Value |
+|---|---|
+| Radius: card, action tile | 22 |
+| Radius: stat tile | 18 |
+| Radius: button, workspace switcher | 16 |
+| Radius: small button | 14 |
+| Radius: navigation item | 12 |
+| Radius: chip, badge | 999 |
+| Icon button | Circle, 48 |
+| Spacing unit | 4 |
+| Page gutter | 20 mobile, 32 web |
+| Gap between sections | 18 mobile, 22 web |
+| Card padding | 18 to 22 |
+| Minimum touch target | 44, primary actions 48 or more |
+
+Cards are a `surface` fill on the `ground`, with no border and no shadow.
+Rows inside a card are separated by a 1px `line`.
+
+Icons are 24px outline icons with a 1.75px stroke and round caps and joins.
+Use one outline icon set across web and mobile (WP-005 picks it; the
+mockups are drawn in the style of Lucide). Never use emoji as icons.
+
+## 5. Numbers, money and language
+
+- Western digits (0-9) in both languages.
+- Arabic: number, then the currency: `4,250 ج.م`. English: code, then the
+  number: `EGP 4,250`. The currency is smaller and `muted`.
+- Amounts are always laid out left to right, also inside Arabic text.
+- Incoming amounts are `positive` with a leading `+`. Outgoing amounts in a
+  list are `ink` with no sign. A minus sign is used only where incoming and
+  outgoing sit in one signed column (timelines, statements).
+- Arabic copy is simple Modern Standard Arabic that reads naturally in
+  Egypt: short verbs, second person, no finance jargon. English copy follows
+  the same tone. Examples:
+
+| Key idea | Arabic | English |
+|---|---|---|
+| Safe-to-spend label | تقدر تصرف | You can spend |
+| Its sentence | حتى راتبك يوم 28 ديسمبر | until payday on Dec 28 |
+| Upcoming list | القادم | Coming up |
+| Quick actions | صرفت · استلمت · حوّلت | Spent · Received · Moved |
+| Business hero | السيولة المتاحة | Available cash |
+| Approvals inbox | بانتظار موافقتك | Waiting for you |
+
+  These are examples of tone, not hardcoded strings: every string is an i18n
+  key in both languages (golden rule 9).
+- Layout uses logical properties only, so Arabic (RTL) and English (LTR)
+  share one implementation. Time-series charts keep time running left to
+  right in both languages.
+
+## 6. Components
+
+| Component | Description |
+|---|---|
+| Header (mobile) | Greeting in `muted`, workspace switcher (name plus chevron) under it, member initials when the workspace has more than one member, bell icon button |
+| Hero | Label (17 / 500, `muted`), hero figure with currency, one sentence (`muted`). No card around it |
+| Stat tile | `surface` tile: caption label, stat figure. Two per row on mobile, up to four on web |
+| Action tile | Icon over a word. The first is `primary` with white text; the others are `primary-soft` with `primary-strong` text. Three per row on mobile, minimum height 100 |
+| List card | Section title with a "See all" link, then a `surface` card of rows: title, caption, amount at the end. Row height 68 or more |
+| Bottom bar (mobile) | The first four `nav` entries plus "More" (docs/04, section 6). Icon over label, active entry in `primary` |
+| Side navigation (web) | `surface` column: logo, workspace switcher card, `nav` entries (active entry on `primary-soft`), group captions, count badges in `primary`. It stacks above the content on narrow screens |
+| Buttons | Primary: `primary` fill, white text. Secondary: `ground` fill, `line` border, `ink` text. Both 44 high or more |
+| Status text | A word in `attention` or `positive` at caption size and weight 600. Chips are used only for filters |
+
+Every screen also needs its empty, loading and error states (definition of
+done). Empty states use one sentence and one action tile; loading uses
+`surface` skeleton blocks in the shape of the content; errors use one
+sentence in `ink` with a secondary "Try again" button.
+
+## 7. Home screen by account type
+
+The layout is fixed: header, hero, stat tiles, action tiles, list. The
+content is what the capabilities response gives for the workspace. The
+defaults below match the personas in `docs/04-modules-and-onboarding.md`.
+
+| Account type | Hero | Stat tiles | Action tiles | List | Bar entries after Home and Transactions |
+|---|---|---|---|---|---|
+| Individual | Safe-to-spend, "until payday on …" | Balance, commitments | Spent, Received, Moved | Upcoming commitments | Commitments, Budgets |
+| Freelancer | Safe-to-spend, "after your commitments to …" | Clients owe you, overdue invoices | Spent, Received, Invoice | Receivables and commitments, incoming marked `+` | Clients, Commitments |
+| Household | Safe-to-spend, "after the home commitments to …" | Budget left, shared goal | Spent, Received, Moved | Upcoming commitments | Budgets, Commitments |
+| Company | Cash position ("Available cash"), "after vendor bills due this month" | Waiting for you (approvals), open custody | Expense, Vendor bill, Custody | Payables, and approvals marked in `attention` | Vendors, Approvals |
+
+On web the company home adds a cash forecast card beside the hero and an
+approvals inbox with Approve and Reject on each row
+(`docs/design/web-home-company-*.png`).
+
+Reference screenshots: `docs/design/home-<type>-<ar|en>.png` (390 x 844
+points, rendered at 2x) and `docs/design/web-home-company-<ar|en>.png`
+(1440 wide). All figures and names in them are sample data.
+
+## 8. Token names in code
+
+WP-005 declares the tokens in the Tailwind v4 theme and WP-006 in one
+Flutter theme file. Feature code uses the tokens and never a raw hex value.
+
+| Token | Tailwind v4 (`@theme`) | Flutter |
+|---|---|---|
+| `ground` | `--color-ground` | `AppColors.ground` |
+| `surface` | `--color-surface` | `AppColors.surface` |
+| `line` | `--color-line` | `AppColors.line` |
+| `ink` | `--color-ink` | `AppColors.ink` |
+| `muted` | `--color-muted` | `AppColors.muted` |
+| `primary` | `--color-primary` | `AppColors.primary` |
+| `primary-strong` | `--color-primary-strong` | `AppColors.primaryStrong` |
+| `primary-soft` | `--color-primary-soft` | `AppColors.primarySoft` |
+| `positive` | `--color-positive` | `AppColors.positive` |
+| `attention` | `--color-attention` | `AppColors.attention` |
+| `danger` | `--color-danger` | `AppColors.danger` |
+| Font family | `--font-sans: 'Cairo', system-ui, sans-serif` | `fontFamily: 'Cairo'` |
+| Radii | `--radius-card: 22px`, `--radius-tile: 18px`, `--radius-button: 16px`, `--radius-button-sm: 14px`, `--radius-nav: 12px` | `AppRadius.card`, `.tile`, `.button`, `.buttonSm`, `.nav` |
+
+## 9. Open points
+
+| Point | State |
+|---|---|
+| Logo | Three options drawn (`docs/design/logo-options.png`): Coin, Smile, Letter. Not chosen yet. The app icon, the store graphics in `mobile/store/` and the favicon wait for the choice. Until then the shells use the Letter mark |
+| Dark theme | Not designed. Launch is light only unless the owner asks for it |
+| Digits and wording | Western digits and the simple wording above are the designer's defaults, shown in the approved screens. The owner has not ruled on them separately |
+| Other key screens | Add transaction, onboarding, transaction list, reports and invoices are not drawn yet. Each work package designs its screens from this file; ask before inventing a new pattern |
