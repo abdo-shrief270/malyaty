@@ -121,6 +121,8 @@ it('counts members and open invitations against the plan', function () {
     {
         public function consume(string $metric, int $amount = 1): void {}
 
+        public function release(string $metric, int $amount = 1): void {}
+
         public function ensureRoom(string $metric, int $current, int $adding = 1): void
         {
             if ($metric === 'members' && $current + $adding > 2) {

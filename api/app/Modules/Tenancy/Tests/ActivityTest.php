@@ -52,7 +52,9 @@ it('lists the activity of this workspace, newest first, with who did it', functi
     $client = Tenants::as($this, $workspace->owner, $workspace);
     $client->patchJson("/api/v1/workspaces/{$workspace->id}", ['name' => 'Renamed'])->assertOk();
 
-    $response = $client->getJson('/api/v1/activity')->assertOk()->assertContract();
+    // Other modules log what they do when a workspace is created, so this looks at the workspace's own entries.
+    $own = '/api/v1/activity?filter[subject_id]='.$workspace->id;
+    $response = $client->getJson($own)->assertOk()->assertContract();
 
     expect($response->json('data.*.action'))->toBe(['workspace.updated', 'workspace.created'])
         ->and($response->json('data.0.user'))->toBe(['id' => $workspace->owner_id, 'name' => 'Mona'])
@@ -62,9 +64,9 @@ it('lists the activity of this workspace, newest first, with who did it', functi
         ->and($response->json('data.0'))->not->toHaveKeys(['ip', 'user_agent', 'user_name'])
         ->and($response->json('meta.next_cursor'))->toBeNull();
 
-    $page = $client->getJson('/api/v1/activity?limit=1')->assertOk()->assertContract();
+    $page = $client->getJson($own.'&limit=1')->assertOk()->assertContract();
     expect($page->json('data.*.action'))->toBe(['workspace.updated']);
-    expect($client->getJson('/api/v1/activity?limit=1&cursor='.$page->json('meta.next_cursor'))->json('data.*.action'))->toBe(['workspace.created']);
+    expect($client->getJson($own.'&limit=1&cursor='.$page->json('meta.next_cursor'))->json('data.*.action'))->toBe(['workspace.created']);
 });
 
 it('filters the activity', function () {

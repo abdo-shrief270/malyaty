@@ -4,7 +4,7 @@ The API contract, written before the implementation and merged with it (CLAUDE.m
 against these files, not against a running API.
 
 - `openapi/<module>.yaml`: one OpenAPI file per module, owned by that module's work package.
-- The capabilities schema (`GET /me/capabilities`) arrives with WP-004.
+- The capabilities schema (`GET /me/capabilities`) is `schemas/capabilities.schema.json`, used by `openapi/entitlements.yaml`.
 
 - `openapi/kernel.yaml`: the shared pieces every module file points at with `#/components/...` (the error format,
   Money, the workspace header, pagination). The references resolve once the files are merged.

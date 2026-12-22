@@ -13,4 +13,6 @@ final class Unlimited implements ModuleGate, Quota
     public function consume(string $metric, int $amount = 1): void {}
 
     public function ensureRoom(string $metric, int $current, int $adding = 1): void {}
+
+    public function release(string $metric, int $amount = 1): void {}
 }

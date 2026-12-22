@@ -24,4 +24,7 @@ interface Quota
      * @throws ApiException `429 quota_exceeded`
      */
     public function ensureRoom(string $metric, int $current, int $adding = 1): void;
+
+    /** Gives usage back, for metrics that keep a running total such as storage_bytes when a file is deleted. */
+    public function release(string $metric, int $amount = 1): void;
 }

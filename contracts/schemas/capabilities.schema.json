@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Capabilities",
+  "description": "The answer of GET /me/capabilities: the only source web and mobile build their UI from (docs/04-modules-and-onboarding.md §3). Clients render what they are given and ignore keys they do not know.",
+  "type": "object",
+  "required": ["workspace", "role", "permissions", "modules", "nav", "nav_more", "widgets", "quick_actions", "fields", "limits"],
+  "additionalProperties": false,
+  "properties": {
+    "workspace": {
+      "type": "object",
+      "required": ["id", "type", "base_currency", "budget_mode"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "ULID" },
+        "type": { "type": "string", "enum": ["personal", "business"] },
+        "base_currency": { "type": "string", "description": "ISO 4217" },
+        "budget_mode": { "type": "string", "enum": ["none", "category_limit", "envelope", "percentage"] }
+      }
+    },
+    "role": {
+      "type": "string",
+      "description": "The key of the member's role: owner, admin, member, viewer, or a custom role's key. For display only; decide by `permissions`."
+    },
+    "permissions": {
+      "type": "array",
+      "description": "The permission keys the member holds, as `<module>.<action>`.",
+      "items": { "type": "string" }
+    },
+    "modules": {
+      "type": "object",
+      "description": "Every feature module by key.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["state"],
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["enabled", "available", "hidden", "unavailable"],
+            "description": "enabled: in the navigation. available: off, could be switched on by someone with rights; shown faded under More. hidden: on, but this member hid it; listed on the features page only. unavailable: not shown."
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["plan", "workspace_type", "role"],
+            "description": "Only with `unavailable`: what forbids the module."
+          }
+        }
+      }
+    },
+    "nav": {
+      "type": "array",
+      "description": "The navigation, in order. Mobile shows the first four entries plus More.",
+      "items": {
+        "type": "object",
+        "required": ["key", "route", "icon"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string" },
+          "route": { "type": "string" },
+          "icon": { "type": "string" }
+        }
+      }
+    },
+    "nav_more": {
+      "type": "array",
+      "description": "Entries of modules that are `available`, for the collapsed More section.",
+      "items": {
+        "type": "object",
+        "required": ["key", "module"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string" },
+          "module": { "type": "string" }
+        }
+      }
+    },
+    "widgets": {
+      "type": "array",
+      "description": "The dashboard, in the member's order, without the widgets they hid.",
+      "items": {
+        "type": "object",
+        "required": ["key", "size"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string" },
+          "size": { "type": "string" }
+        }
+      }
+    },
+    "quick_actions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "fields": {
+      "type": "object",
+      "description": "Optional form fields by key, such as `transaction.project`: true when the module behind the field is on. A field that is false stays visible, read-only, on a record that already has a value.",
+      "additionalProperties": { "type": "boolean" }
+    },
+    "limits": {
+      "type": "object",
+      "description": "Usage against the plan, by metric.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["used", "limit", "period"],
+        "additionalProperties": false,
+        "properties": {
+          "used": { "type": "integer" },
+          "limit": { "type": ["integer", "null"], "description": "Null when the plan does not limit the metric." },
+          "period": { "type": ["string", "null"], "description": "`YYYY-MM` or `YYYY-MM-DD` for the running period; null for a metric that does not reset." }
+        }
+      }
+    }
+  }
+}

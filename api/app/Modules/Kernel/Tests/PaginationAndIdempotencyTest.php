@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Kernel\Entitlements\ModuleGate;
+use App\Modules\Kernel\Entitlements\Unlimited;
 use App\Modules\Kernel\Idempotency\IdempotencyKey;
 use App\Modules\Kernel\Modules\ModuleLoader;
 use App\Modules\Kernel\Modules\ModuleRegistry;
@@ -11,6 +13,8 @@ use Illuminate\Support\Str;
 beforeEach(function () {
     $registry = ModuleRegistry::discover(__DIR__.'/Fixtures/Modules', 'App\\Modules\\Kernel\\Tests\\Fixtures\\Modules');
     app(ModuleLoader::class)->load($registry->get('kernel_notes'));
+    // The Kernel on its own: every module counts as on, as it does before Entitlements binds its gate.
+    app()->bind(ModuleGate::class, Unlimited::class);
     TenantFixtureTable::create();
     app(WorkspaceContext::class)->bindId(strtolower((string) Str::ulid()));
 });

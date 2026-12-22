@@ -18,6 +18,15 @@ it('discovers every module.php under a folder', function () {
         ->and($registry->ownerOnlyPermissions())->toBe(['kernel_notes.manage']);
 });
 
+it('has a fingerprint that changes with any manifest', function () {
+    $manifest = fn (array $data) => Manifest::fromArray(['key' => 'notes', ...$data], __DIR__, 'App\\Modules\\Notes');
+    $registry = new ModuleRegistry([$manifest(['quick_actions' => ['note.create']])]);
+
+    expect($registry->fingerprint())->toBe((new ModuleRegistry([$manifest(['quick_actions' => ['note.create']])]))->fingerprint())
+        ->not->toBe((new ModuleRegistry([$manifest(['quick_actions' => ['note.add']])]))->fingerprint())
+        ->not->toBe((new ModuleRegistry)->fingerprint());
+});
+
 it('loads the real modules of the application without a complaint', function () {
     $registry = app(ModuleRegistry::class);
 

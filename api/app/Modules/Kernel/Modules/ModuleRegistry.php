@@ -12,6 +12,8 @@ final class ModuleRegistry
     /** @var array<string, Manifest> */
     private array $modules = [];
 
+    private ?string $fingerprint = null;
+
     /**
      * @param  iterable<Manifest>  $manifests
      */
@@ -75,6 +77,12 @@ final class ModuleRegistry
     public function features(): array
     {
         return array_filter($this->modules, fn (Manifest $manifest) => ! $manifest->system);
+    }
+
+    /** Changes whenever a manifest changes, for caches of what is built from the manifests. */
+    public function fingerprint(): string
+    {
+        return $this->fingerprint ??= hash('xxh128', serialize(array_map(fn (Manifest $manifest) => get_object_vars($manifest), $this->modules)));
     }
 
     public function has(string $key): bool

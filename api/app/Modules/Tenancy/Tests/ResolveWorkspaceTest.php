@@ -2,15 +2,21 @@
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Concerns\WorkspaceAware;
+use App\Modules\Kernel\Http\Middleware\EnsureModuleEnabled;
+use App\Modules\Kernel\Http\Middleware\Idempotent;
 use App\Modules\Kernel\Tenancy\NoWorkspaceBound;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Tenancy\Http\Middleware\ResolveWorkspace;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Auth\Middleware\Authorize;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -40,11 +46,22 @@ beforeEach(function () {
             'type' => $context->requireWorkspace()->workspaceType(),
             'user' => $context->userId(),
             'role' => $context->role(),
-            'permissions' => $context->permissions(),
+            // Only this module's keys, so the test does not change with every module that is added.
+            'permissions' => array_values(array_filter($context->permissions(), fn (string $key) => str_starts_with($key, 'tenancy.'))),
             'setting' => DB::scalar("select current_setting('app.workspace_id', true)"),
             'gate' => Gate::allows('tenancy.manage'),
         ]);
     });
+});
+
+it('binds the workspace after authentication and before everything that reads it', function () {
+    $order = array_flip(app('router')->middlewarePriority);
+
+    expect($order[ResolveWorkspace::class])->toBeGreaterThan($order[AuthenticatesRequests::class])
+        ->and($order[ResolveWorkspace::class])->toBeLessThan($order[EnsureModuleEnabled::class])
+        ->and($order[ResolveWorkspace::class])->toBeLessThan($order[Idempotent::class])
+        ->and($order[ResolveWorkspace::class])->toBeLessThan($order[SubstituteBindings::class])
+        ->and($order[ResolveWorkspace::class])->toBeLessThan($order[Authorize::class]);
 });
 
 it('binds the workspace of the header with the member\'s role and permissions', function () {

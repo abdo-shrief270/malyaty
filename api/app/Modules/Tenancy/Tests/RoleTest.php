@@ -8,7 +8,7 @@ use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Support\PermissionResolver;
 use App\Modules\Tenancy\Testing\Tenants;
 
-/** The real modules plus the Kernel's fixture module, which is a feature module with an owner-only key. */
+/** This module, what it requires, and the Kernel's fixture module, which is a feature module with an owner-only key. */
 function resolverWithFeatureModule(): PermissionResolver
 {
     $fixtures = ModuleRegistry::discover(
@@ -16,7 +16,20 @@ function resolverWithFeatureModule(): PermissionResolver
         'App\\Modules\\Kernel\\Tests\\Fixtures\\Modules',
     );
 
-    return new PermissionResolver(new ModuleRegistry([...array_values(app(ModuleRegistry::class)->all()), ...array_values($fixtures->all())]));
+    $modules = app(ModuleRegistry::class);
+
+    return new PermissionResolver(new ModuleRegistry([$modules->get('auth'), $modules->get('tenancy'), ...array_values($fixtures->all())]));
+}
+
+/**
+ * Only this module's keys, so the tests do not change with every module that is added.
+ *
+ * @param  list<string>  $permissions
+ * @return list<string>
+ */
+function tenancyKeys(array $permissions): array
+{
+    return array_values(array_filter($permissions, fn (string $key) => str_starts_with($key, 'tenancy.')));
 }
 
 it('derives what the system roles may do from the modules that exist', function () {
@@ -60,9 +73,9 @@ it('lists the system roles first, then the workspace\'s own', function () {
     $response = Tenants::as($this, $viewer, $workspace)->getJson('/api/v1/roles')->assertOk()->assertContract();
 
     expect($response->json('data.*.key'))->toBe(['owner', 'admin', 'member', 'viewer', 'accountant', 'zed'])
-        ->and($response->json('data.0.permissions'))->toBe(['tenancy.view', 'tenancy.manage', 'tenancy.delete'])
-        ->and($response->json('data.1.permissions'))->toBe(['tenancy.view', 'tenancy.manage'])
-        ->and($response->json('data.3.permissions'))->toBe(['tenancy.view'])
+        ->and(tenancyKeys($response->json('data.0.permissions')))->toBe(['tenancy.view', 'tenancy.manage', 'tenancy.delete'])
+        ->and(tenancyKeys($response->json('data.1.permissions')))->toBe(['tenancy.view', 'tenancy.manage'])
+        ->and(tenancyKeys($response->json('data.3.permissions')))->toBe(['tenancy.view'])
         ->and($response->json('data.4.is_system'))->toBeFalse();
     expect($this->withHeader('Accept-Language', 'ar')->getJson('/api/v1/roles')->json('data.*.name'))
         ->toBe(['المالك', 'مدير', 'عضو', 'مشاهد', 'accountant', 'Zed']);
@@ -71,11 +84,13 @@ it('lists the system roles first, then the workspace\'s own', function () {
 it('lists every permission key for the role editor', function () {
     $workspace = Tenants::workspace();
 
-    Tenants::as($this, $workspace->owner, $workspace)->getJson('/api/v1/permissions')->assertOk()->assertContract()->assertExactJson(['data' => [
+    $response = Tenants::as($this, $workspace->owner, $workspace)->getJson('/api/v1/permissions')->assertOk()->assertContract();
+
+    expect(array_values(array_filter($response->json('data'), fn (array $row) => $row['module'] === 'tenancy')))->toBe([
         ['key' => 'tenancy.view', 'module' => 'tenancy', 'action' => 'view', 'owner_only' => false],
         ['key' => 'tenancy.manage', 'module' => 'tenancy', 'action' => 'manage', 'owner_only' => false],
         ['key' => 'tenancy.delete', 'module' => 'tenancy', 'action' => 'delete', 'owner_only' => true],
-    ]]);
+    ])->and(array_column($response->json('data'), 'key'))->toBe(array_keys(app(ModuleRegistry::class)->permissions()));
 });
 
 it('creates, changes and deletes a custom role', function () {
