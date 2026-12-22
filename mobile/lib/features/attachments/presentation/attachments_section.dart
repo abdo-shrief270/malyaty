@@ -301,6 +301,26 @@ class _UploadScreen extends ConsumerStatefulWidget {
 class _UploadScreenState extends ConsumerState<_UploadScreen> {
   var _attachments = const <Attachment>[];
 
+  /// Whose record it is: a user in one workspace.
+  late final String _owner;
+
+  /// The user or the workspace changed. That stays so after a switch back: some files may have arrived before it, and
+  /// sending all of them again would add those twice.
+  bool _left = false;
+
+  static final _ownerProvider = Provider.autoDispose<String>(
+    (ref) => CapabilitiesLoader.owner(
+      ref.watch(currentUserProvider.select((user) => user?.id)) ?? '',
+      ref.watch(currentWorkspaceIdProvider),
+    ),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _owner = ref.read(_ownerProvider);
+  }
+
   Future<bool> _reload() async {
     final attachments = await widget.load();
     if (mounted) setState(() => _attachments = attachments);
@@ -312,27 +332,32 @@ class _UploadScreenState extends ConsumerState<_UploadScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => AppPage(
-    title: context.t('attachments.adding'),
-    bottom: AppButton(
-      key: const Key('attachments-done'),
-      label: context.t('attachments.go_on'),
-      kind: AppButtonKind.secondary,
-      // Asks first while files are on their way.
-      onPressed: () => Navigator.of(context).maybePop(),
-    ),
-    children: [
-      Text(context.t('attachments.saved_adding'), style: AppText.body),
-      const SectionGap(),
-      AttachmentsSection(
-        recordType: widget.recordType,
-        recordId: widget.recordId,
-        attachments: _attachments,
-        canChange: true,
-        onReload: _reload,
-        files: widget.files,
-        onQueueChanged: _changed,
+  Widget build(BuildContext context) {
+    if (ref.watch(_ownerProvider) != _owner) _left = true;
+    return AppPage(
+      title: context.t('attachments.adding'),
+      bottom: AppButton(
+        key: const Key('attachments-done'),
+        label: context.t('attachments.go_on'),
+        kind: AppButtonKind.secondary,
+        // Asks first while files are on their way.
+        onPressed: () => Navigator.of(context).maybePop(),
       ),
-    ],
-  );
+      children: [
+        Text(context.t(_left ? 'attachments.left_workspace' : 'attachments.saved_adding'), style: AppText.body),
+        if (!_left) ...[
+          const SectionGap(),
+          AttachmentsSection(
+            recordType: widget.recordType,
+            recordId: widget.recordId,
+            attachments: _attachments,
+            canChange: true,
+            onReload: _reload,
+            files: widget.files,
+            onQueueChanged: _changed,
+          ),
+        ],
+      ],
+    );
+  }
 }
