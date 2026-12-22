@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, buildQuery, createApiClients, isApiError, type ApiClientEvents } from '../../app/utils/api-client'
+import type { ApiError, ApiClientEvents} from '../../app/utils/api-client';
+import { buildQuery, createApiClients, isApiError } from '../../app/utils/api-client'
 
 type Answer = { status?: number; body?: unknown; text?: string; headers?: Record<string, string> }
 
