@@ -20,7 +20,7 @@ submission.
 For the whole app, `listing.json` also sets the primary category (`FINANCE`), the content rights declaration, the
 copyright line and every age rating answer (Apple's 2025 questionnaire; none of the listed content applies).
 
-No screenshots are in the repository yet: they come with the branding and the finished screens. Until then **Store
+No screenshots are in the repository yet: they are taken from the finished screens. Until then **Store
 listing** skips each empty set with a warning, and a submission for review (which runs with `--strict`) stops.
 
 ## What Store listing sets

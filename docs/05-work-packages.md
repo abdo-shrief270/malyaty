@@ -103,8 +103,8 @@ after 004.
 | 002 | Auth | Register, login, email verify, password reset, TOTP 2FA, devices, tokens | api | 001 | A17, D-A |
 | 003 | Tenancy | Workspaces, members, invites, roles, permission keys, policies base, RLS, `visibleTo` scope | api | 002 | A2, A3, D-A |
 | 004 | Entitlements | Plans, usage counters, module registry, `workspace_modules`, UI prefs, capabilities endpoint | api | 003 | M1-M3, M7, D-B |
-| 005 | Web shell | Nuxt shell, auth screens, i18n and RTL, design tokens, capability-driven navigation, workspace switcher, members, roles and features pages | web | 004 | M6 |
-| 006 | Mobile shell | Same shell in Flutter, secure token storage, biometric or PIN lock, balance hiding | mobile | 004 | M6 |
+| 005 | Web shell | Nuxt shell, auth screens, i18n and RTL, design tokens, capability-driven navigation, workspace switcher, members, roles and features pages | web | 004 | M6, docs/06-design-system.md |
+| 006 | Mobile shell | Same shell in Flutter, secure token storage, biometric or PIN lock, balance hiding | mobile | 004 | M6, docs/06-design-system.md |
 | 007 | Admin shell | Filament: users, workspaces, plans and quotas (plan limits, usage per workspace), module flags, impersonation with audit | api | 004 | — |
 
 ### Wave 1 — Core ledger
