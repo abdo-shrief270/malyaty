@@ -137,6 +137,9 @@ class AsyncBody<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Loading again because something it depends on changed, such as the workspace: the last answer belongs to
+    // another question and is not shown. A refresh of the same question keeps it on the screen.
+    if (value.isReloading) return loading ?? const LoadingBlocks();
     if (value.hasValue) return builder(context, value.requireValue);
     if (value.hasError) return ErrorState.of(context, value.error!, onRetry: onRetry);
     return loading ?? const LoadingBlocks();
