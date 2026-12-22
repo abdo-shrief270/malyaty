@@ -1,0 +1,434 @@
+# Auth and the signed-in user (WP-002). No workspace header on these routes.
+#
+# Two ways in:
+#   - Web: GET /sanctum/csrf-cookie, then POST /auth/login. The session cookie carries every later request.
+#   - Mobile: POST /auth/token. The answer holds a device token, sent as `Authorization: Bearer <token>`.
+# With two-factor authentication on, both answer `two_factor_required: true` with a `challenge`, and the client
+# finishes at POST /auth/2fa/challenge.
+openapi: 3.1.0
+info:
+  title: Auth
+  version: 1.0.0
+paths:
+  /auth/register:
+    post:
+      operationId: register
+      summary: Create an account
+      description: >-
+        Sends the email verification link. The web app is signed in by the answer (session cookie). A mobile app
+        sends `device_name` and `platform` and gets its device token in the same answer.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, maxLength: 100 }
+                email: { type: string, format: email, maxLength: 255 }
+                password: { type: string, minLength: 8, maxLength: 200 }
+                phone: { type: [string, "null"], maxLength: 32 }
+                locale: { type: [string, "null"], enum: [ar, en, null], description: Defaults to the request language. }
+                timezone: { type: [string, "null"], description: "IANA name. Defaults to Africa/Cairo." }
+                display_currency: { type: [string, "null"], description: "ISO 4217. Defaults to EGP." }
+                referral_code: { type: [string, "null"], maxLength: 32 }
+                device_name: { type: string, maxLength: 100, description: Mobile only. }
+                platform: { type: string, enum: [android, ios], description: Mobile only. }
+                push_token: { type: [string, "null"] }
+      responses:
+        "201":
+          description: The account exists and the caller is signed in.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AuthResultResponse" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/login:
+    post:
+      operationId: login
+      summary: Sign in on the web (cookie session)
+      description: Five attempts a minute per account and address. `400 session_unavailable` without the web app's cookie setup.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                remember: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Signed in, or the second factor is owed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AuthResultResponse" } } }
+        "400":
+          description: "`session_unavailable`: this client has no cookie session. Mobile apps use /auth/token."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`, or `invalid_credentials`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/token:
+    post:
+      operationId: issueDeviceToken
+      summary: Sign in on a mobile device (bearer token)
+      description: The token is shown once. It is revoked by POST /auth/logout or from the devices screen.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, device_name, platform]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                device_name: { type: string, maxLength: 100, description: "Shown on the devices screen, e.g. the phone model." }
+                platform: { type: string, enum: [android, ios] }
+                push_token: { type: [string, "null"] }
+      responses:
+        "200":
+          description: Signed in with `token`, or the second factor is owed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AuthResultResponse" } } }
+        "422":
+          description: "`validation_failed`, or `invalid_credentials`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Sign out of this session or device
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Signed out. A device token no longer works. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      summary: Email a password reset link
+      description: Answers 204 whether or not the address has an account. The link opens `/auth/reset-password?token=&email=` in the web app.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "204": { description: Accepted. }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/password/reset:
+    post:
+      operationId: resetPassword
+      summary: Set a new password from a reset link
+      description: Signs the user out of every session and device.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, token, password]
+              properties:
+                email: { type: string, format: email }
+                token: { type: string }
+                password: { type: string, minLength: 8, maxLength: 200 }
+      responses:
+        "204": { description: The password is changed. }
+        "422":
+          description: "`validation_failed`, or `reset_link_invalid` (wrong or expired link)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/email/verify:
+    post:
+      operationId: verifyEmail
+      summary: Confirm the email address with the token from the link
+      description: Open to guests, since the link may be opened in a browser that is not signed in. The link opens `/auth/verify-email?token=` in the web app.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        "200":
+          description: The address is confirmed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/UserResponse" } } }
+        "422":
+          description: "`validation_failed`, or `verification_link_invalid` (wrong or expired link, or the email changed since)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/email/resend:
+    post:
+      operationId: resendEmailVerification
+      summary: Send the verification link again
+      description: Six an hour. Does nothing when the address is already confirmed.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Accepted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/2fa/enable:
+    post:
+      operationId: enableTwoFactor
+      summary: Start switching two-factor authentication on
+      description: Returns a new secret for an authenticator app. Nothing is enforced until POST /auth/2fa/confirm.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: The secret, shown until it is confirmed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [secret, otpauth_url]
+                    additionalProperties: false
+                    properties:
+                      secret: { type: string, description: "Base32, for typing in by hand." }
+                      otpauth_url: { type: string, description: "The `otpauth://totp/...` address to show as a QR code." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409":
+          description: "`two_factor_already_enabled`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /auth/2fa/confirm:
+    post:
+      operationId: confirmTwoFactor
+      summary: Confirm the authenticator app with a first code
+      description: Two-factor authentication is on from here. The recovery codes are shown once.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, description: The six digits from the app. }
+      responses:
+        "200":
+          description: On. Each recovery code works once in place of a code.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [recovery_codes]
+                    additionalProperties: false
+                    properties:
+                      recovery_codes: { type: array, items: { type: string } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409":
+          description: "`two_factor_already_enabled`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`, or `two_factor_invalid`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/2fa/disable:
+    post:
+      operationId: disableTwoFactor
+      summary: Switch two-factor authentication off
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TwoFactorCode" } } }
+      responses:
+        "204": { description: Off. The secret and the recovery codes are deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422":
+          description: "`validation_failed`, or `two_factor_invalid`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/2fa/challenge:
+    post:
+      operationId: answerTwoFactorChallenge
+      summary: Prove the second factor
+      description: >-
+        With `challenge` (from /auth/login or /auth/token): finishes that sign-in; five wrong codes end the challenge.
+        Without `challenge`, signed in: proves the second factor again, which opens sensitive actions for 15 minutes.
+        Those actions answer `403 two_factor_required` until then.
+      security: [{}, { session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/TwoFactorCode"
+                - type: object
+                  properties:
+                    challenge: { type: [string, "null"] }
+      responses:
+        "200":
+          description: Signed in (with `token` for a mobile sign-in), or confirmed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AuthResultResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422":
+          description: "`validation_failed`, `two_factor_invalid`, or `two_factor_challenge_expired` (sign in again)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /me:
+    get:
+      operationId: showMe
+      summary: The signed-in user
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/UserResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    patch:
+      operationId: updateMe
+      summary: Change the profile or the password
+      description: A new password needs `current_password` and signs every other session and device out.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100 }
+                phone: { type: [string, "null"], maxLength: 32 }
+                locale: { type: string, enum: [ar, en] }
+                display_currency: { type: string, description: ISO 4217. }
+                timezone: { type: string, description: IANA name. }
+                password: { type: string, minLength: 8, maxLength: 200 }
+                current_password: { type: string, description: Required with `password`. }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/UserResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /me/devices:
+    get:
+      operationId: listMyDevices
+      summary: Browser sessions and mobile devices that are signed in
+      description: Latest seen first. Not paged.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Device" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /me/devices/{id}:
+    delete:
+      operationId: revokeMyDevice
+      summary: Sign a device out
+      description: A mobile token stops working at once; a browser session is refused on its next request.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      responses:
+        "204": { description: Signed out. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    User:
+      type: object
+      required: [id, name, email, phone, locale, display_currency, timezone, email_verified, two_factor_enabled, last_workspace_id, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: [string, "null"] }
+        locale: { type: string, enum: [ar, en] }
+        display_currency: { type: string, description: "ISO 4217. The currency of totals across workspaces." }
+        timezone: { type: string }
+        email_verified: { type: boolean }
+        two_factor_enabled: { type: boolean }
+        last_workspace_id:
+          type: [string, "null"]
+          description: The workspace to open after sign-in.
+        created_at: { type: string, format: date-time }
+    UserResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/User" }
+    Device:
+      type: object
+      required: [id, platform, name, current, last_seen_at, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        platform: { type: string, enum: [web, android, ios] }
+        name: { type: string, description: "The device name the app sent, or the browser and system for the web." }
+        current: { type: boolean, description: True for the session or token that made this request. }
+        last_seen_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    AuthResult:
+      type: object
+      required: [two_factor_required, challenge, user, token, device]
+      additionalProperties: false
+      properties:
+        two_factor_required:
+          type: boolean
+          description: True when the password was right and the second factor is owed. Then only `challenge` is set.
+        challenge:
+          type: [string, "null"]
+          description: Send back to POST /auth/2fa/challenge with a code. Valid for 10 minutes.
+        user:
+          oneOf: [{ $ref: "#/components/schemas/User" }, { type: "null" }]
+        token:
+          type: [string, "null"]
+          description: The device token of a mobile sign-in. Shown once.
+        device:
+          oneOf: [{ $ref: "#/components/schemas/Device" }, { type: "null" }]
+    AuthResultResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/AuthResult" }
+    TwoFactorCode:
+      type: object
+      description: One of the two.
+      properties:
+        code: { type: [string, "null"], description: The six digits from the authenticator app. }
+        recovery_code: { type: [string, "null"], description: A recovery code. Works once. }

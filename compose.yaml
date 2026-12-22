@@ -5,7 +5,9 @@ name: malyaty
 
 x-api: &api
   build: { context: ./api, target: dev }
-  volumes: ["./api:/app"]
+  # The contracts sit next to /app, where the API looks for them (config/kernel.php): the contract check and the
+  # contract assertions of the test suite read them.
+  volumes: ["./api:/app", "./contracts:/contracts:ro"]
   # Optional: the entrypoint creates api/.env from .env.example on first start; the values below win.
   env_file: [{ path: ./api/.env, required: false }]
   environment: &api-env

@@ -87,10 +87,12 @@ it('reports a route without a contract entry and a contract entry without a rout
     Route::prefix('api/v1')->get('/notes/{note}', fn () => 'x');
     $checker = new ContractChecker(contractsIn(['notes.yaml' => NOTES_CONTRACT]), app('router'));
 
-    expect($checker->problems())->toBe([
-        'GET /undocumented/{} is a route without a contract entry.',
-        'GET /notes is in the contract but has no route.',
-    ]);
+    // The real modules' routes are reported too, since this contract holds only the notes.
+    expect($checker->problems())
+        ->toContain('GET /undocumented/{} is a route without a contract entry.')
+        ->toContain('GET /notes is in the contract but has no route.')
+        ->not->toContain('GET /notes/{} is a route without a contract entry.')
+        ->not->toContain('GET /notes/{} is in the contract but has no route.');
 });
 
 it('refuses two files that define the same operation or component', function () {

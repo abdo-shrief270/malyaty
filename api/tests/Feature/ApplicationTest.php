@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\User;
+use App\Modules\Auth\Models\User;
 use Illuminate\Support\Facades\DB;
 
 it('answers the health check', function () {

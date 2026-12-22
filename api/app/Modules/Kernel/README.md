@@ -5,7 +5,7 @@ small kernel package, it is not made from another work package.
 
 | Need | Use |
 |---|---|
-| A new module | A folder under `app/Modules/` with a `module.php`. The Kernel finds it and loads `routes/api.php` (under `/api/v1`), `database/migrations/`, `lang/` (as `<key>::file.line`), `Policies/` (`Models\Thing` is guarded by `Policies\ThingPolicy`) and the `providers` it names. No shared file is edited |
+| A new module | A folder under `app/Modules/` with a `module.php`. The Kernel finds it and loads `routes/api.php` (under `/api/v1`), `database/migrations/`, `lang/` (as `<key>::file.line`), `resources/views/` (as `<key>::view`), `Policies/` (`Models\Thing` is guarded by `Policies\ThingPolicy`) and the `providers` it names. No shared file is edited |
 | A manifest | `Modules\Manifest` lists the entries. `core` = always on, `system` = platform module that is never shown as a feature. Permissions are `<module>.<action>` with the actions in `Manifest::ACTIONS`; `owner_only_permissions` names the ones only the owner holds |
 | A ULID key | `Concerns\HasUlid` on the model, `$table->ulid('id')->primary()` in the migration |
 | A tenant table | `Database\TenantTable::workspaceColumn($table)` and, after `Schema::create`, `TenantTable::secure('table')` for the row-level security policy. The model uses `Concerns\BelongsToWorkspace` |
