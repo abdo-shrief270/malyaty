@@ -311,6 +311,37 @@ describe("the workspace's own rate", () => {
     expect(source(view, 'USD')).toContain('Daily rate')
   })
 
+  it('shows the rate as it is now when no answer came back', async () => {
+    const api = new CurrencyApi()
+    api.own = [{ on: data.today, base: 'USD', quote: 'EGP', rate: '60' }]
+    const view = await open(path, api)
+    api.on('PUT', '/exchange-rates/override', ({ body }) => {
+      api.own = [{ on: data.today, base: 'USD', quote: 'EGP', rate: String(body?.rate) }]
+      throw new TypeError('Failed to fetch')
+    })
+    await click(view, 'rate-edit-USD')
+    await write(view, '61')
+    await save(view)
+    expect(dialog(view).text()).toContain('We could not reach the service.')
+    expect((dialog(view).get('[data-testid="rate-input"]').element as HTMLInputElement).value).toBe('61')
+    expect(said(view, 'USD')[0]).toBe('1 USD = 61 EGP')
+    await dialog(view).findAll('button').find((button) => button.text() === 'Cancel')!.trigger('click')
+    await settle()
+
+    api.on('DELETE', '/exchange-rates/override', () => {
+      api.own = []
+      return fail(504, 'server_error')
+    })
+    ;(view.get('rate-remove-USD').element as HTMLElement).focus()
+    await click(view, 'rate-remove-USD')
+    await dialog(view).get('[data-testid="confirm"]').trigger('click')
+    await settle()
+    expect(said(view, 'USD')[0]).toBe('1 USD = 54.23 EGP')
+    await dialog(view).get('[data-testid="cancel"]').trigger('click')
+    await settle()
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('rate-edit-USD')
+  })
+
   it('does not keep a removed rate on screen when the list cannot be loaded again', async () => {
     const api = new CurrencyApi()
     api.own = [{ on: data.today, base: 'USD', quote: 'EGP', rate: '60' }]

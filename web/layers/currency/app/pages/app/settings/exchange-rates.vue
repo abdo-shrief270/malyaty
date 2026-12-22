@@ -92,9 +92,15 @@ function onSaved(code: string): void {
 const target = ref<Row | null>(null)
 const askOpen = ref(false)
 const ask = useFormSubmit()
+// The button that opened the question goes away with the rate, also when that was removed without an answer.
+let giveBack: ReturnType<typeof rowPlace>
+watch(askOpen, (isOpen) => {
+  if (!isOpen) void giveBack()
+})
 
 function question(row: Row): void {
   target.value = row
+  giveBack = rowPlace('data-currency', row.code, '[data-testid="add-rate"], [data-testid="day"]')
   ask.clear()
   askOpen.value = true
 }
@@ -107,9 +113,6 @@ async function remove(): Promise<void> {
   if (!ok) return
   askOpen.value = false
   toasts.success(t('currency.own.removed', { name: row.name }))
-  // The button that opened the question went away with the rate.
-  await nextTick()
-  document.querySelector<HTMLElement>(`[data-testid="rate-edit-${row.code}"]`)?.focus()
 }
 </script>
 
