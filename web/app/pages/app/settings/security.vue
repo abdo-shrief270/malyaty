@@ -53,7 +53,7 @@ async function startSetup(): Promise<void> {
 }
 
 async function confirmSetup(): Promise<void> {
-  const { ok, value } = await twoFactorForm.run(() => api.post<ApiData<{ recovery_codes: string[] }>>('/auth/2fa/confirm', { code: code.value.trim() }))
+  const { ok, value } = await twoFactorForm.run(() => api.post<ApiData<{ recovery_codes: string[] }>>('/auth/2fa/confirm', twoFactorAnswer(code.value)))
   if (ok) {
     recoveryCodes.value = value.data.recovery_codes
     setup.value = null
@@ -93,8 +93,7 @@ function openDisable(): void {
 }
 
 async function disable(): Promise<void> {
-  const input = disableWithRecovery.value ? { recovery_code: disableCode.value.trim() } : { code: disableCode.value.trim() }
-  const { ok } = await disableForm.run(() => api.post('/auth/2fa/disable', input))
+  const { ok } = await disableForm.run(() => api.post('/auth/2fa/disable', twoFactorAnswer(disableCode.value, disableWithRecovery.value)))
   if (!ok) return
   disableOpen.value = false
   recoveryCodes.value = null
@@ -139,7 +138,7 @@ async function disable(): Promise<void> {
           <span class="ltr-run font-bold tracking-wider break-all" data-testid="two-factor-secret">{{ setup.secret }}</span>
         </p>
         <UiNotice v-if="twoFactorForm.error.value" kind="danger" data-testid="form-error">{{ twoFactorForm.error.value }}</UiNotice>
-        <UiInput v-model="code" :label="t('auth.two_factor.code')" name="code" autocomplete="one-time-code" inputmode="numeric" dir="ltr" :maxlength="6" required :error="twoFactorForm.fieldError('code')" />
+        <UiCodeInput v-model="code" required :error="twoFactorForm.fieldError('code')" />
         <div class="flex flex-wrap gap-3">
           <UiButton type="submit" :loading="twoFactorForm.pending.value" data-testid="two-factor-confirm">{{ t('security.two_factor.confirm') }}</UiButton>
           <UiButton variant="secondary" @click="cancelSetup">{{ t('common.cancel') }}</UiButton>
@@ -167,14 +166,7 @@ async function disable(): Promise<void> {
       :confirm-disabled="!disableCode.trim()"
       @confirm="disable"
     >
-      <UiInput
-        v-model="disableCode"
-        :label="disableWithRecovery ? t('auth.two_factor.recovery_code') : t('auth.two_factor.code')"
-        :name="disableWithRecovery ? 'recovery_code' : 'code'"
-        :autocomplete="disableWithRecovery ? 'off' : 'one-time-code'"
-        :inputmode="disableWithRecovery ? 'text' : 'numeric'"
-        dir="ltr"
-      />
+      <UiCodeInput v-model="disableCode" :recovery="disableWithRecovery" />
       <div>
         <UiButton variant="link" @click="((disableWithRecovery = !disableWithRecovery), (disableCode = ''))">
           {{ disableWithRecovery ? t('auth.two_factor.use_code') : t('auth.two_factor.use_recovery') }}

@@ -53,6 +53,23 @@ describe('sign in', () => {
     expect(view.wrapper.get(`#${email.attributes('aria-describedby')}`).text()).toBe('The email is required.')
   })
 
+  it('says that the session ended when that is why they are here', async () => {
+    const view = await open('/en/auth/sign-in?redirect=/en/app&session=ended', new FakeApi(null))
+    expect(view.get('sign-in-notice').text()).toContain('You were signed out.')
+  })
+
+  it('takes a pasted code with a space and Arabic digits', async () => {
+    const api = new FakeApi(null).on('POST', '/auth/login', ok({ data: challenged('ch-1') })).on('POST', '/auth/2fa/challenge', fail(422, 'two_factor_invalid'))
+    const view = await open('/en/auth/sign-in', api)
+    await fill(view, 'sign-in-form', credentials)
+    const code = view.get('two-factor-form').get('input[name="code"]')
+    // A length limit of 6 would cut "123 456" short.
+    expect(code.attributes('maxlength')).toBeUndefined()
+    await fill(view, 'two-factor-form', { code: '123 456' })
+    await fill(view, 'two-factor-form', { code: '١٢٣٤٥٦' })
+    expect(api.calls('POST', '/auth/2fa/challenge').map((call) => call.body?.code)).toEqual(['123456', '123456'])
+  })
+
   it('says how long to wait after too many attempts', async () => {
     const view = await open('/en/auth/sign-in', new FakeApi(null).on('POST', '/auth/login', fail(429, 'rate_limited', { retry_after: 45 })))
     await fill(view, 'sign-in-form', credentials)
@@ -94,10 +111,15 @@ describe('sign in', () => {
 describe('register and the emailed links', () => {
   it('creates the account in the language of the page', async () => {
     const api = new FakeApi(null)
+    const zone = Intl.DateTimeFormat.prototype.resolvedOptions
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...zone.call(this), timeZone: 'Asia/Calcutta' }
+    })
     const view = await open('/auth/register', api)
     await fill(view, 'register-form', { name: 'Mona', ...credentials })
     await arrives(view, '/app')
-    expect(api.calls('POST', '/auth/register')[0]?.body).toMatchObject({ name: 'Mona', email: credentials.email, locale: 'ar' })
+    expect(api.calls('POST', '/auth/register')[0]?.body).toMatchObject({ name: 'Mona', email: credentials.email, locale: 'ar', timezone: 'Asia/Kolkata' })
+    vi.restoreAllMocks()
   })
 
   it('asks for a reset link', async () => {
