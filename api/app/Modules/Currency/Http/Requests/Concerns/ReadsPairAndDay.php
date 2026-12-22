@@ -2,8 +2,9 @@
 
 namespace App\Modules\Currency\Http\Requests\Concerns;
 
-use App\Modules\Currency\Support\Currencies;
+use App\Modules\Currency\Rules\KnownCurrency;
 use App\Modules\Currency\Support\ExchangeRates;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -14,9 +15,6 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 trait ReadsPairAndDay
 {
-    /** Older days have no rates worth asking for, and a mistyped year is caught. */
-    public const string FIRST_DAY = '2000-01-01';
-
     /**
      * A day up to today in the workspace's timezone: nobody knows a rate of tomorrow.
      *
@@ -24,17 +22,20 @@ trait ReadsPairAndDay
      */
     private function dayRules(): array
     {
-        return ['bail', 'string', 'date_format:Y-m-d', 'after_or_equal:'.self::FIRST_DAY, 'before_or_equal:'.app(ExchangeRates::class)->today()];
+        return ['bail', 'string', 'date_format:Y-m-d', 'after_or_equal:'.ExchangeRates::FIRST_DAY, 'before_or_equal:'.app(ExchangeRates::class)->today()];
     }
 
     /**
+     * Two currencies, one of them the base currency of the workspace: nothing else is listed or converted to, so the
+     * rate of another pair would be set and never seen.
+     *
      * @return array<string, list<mixed>>
      */
     private function pairRules(): array
     {
         return [
-            'base' => ['bail', 'required', 'string', self::currency(...)],
-            'quote' => ['bail', 'required', 'string', self::currency(...), 'different:base'],
+            'base' => ['bail', 'required', 'string', new KnownCurrency],
+            'quote' => ['bail', 'required', 'string', new KnownCurrency, 'different:base', $this->againstBaseCurrency(...)],
         ];
     }
 
@@ -48,10 +49,11 @@ trait ReadsPairAndDay
         return $this->string('quote')->toString();
     }
 
-    private static function currency(string $attribute, mixed $value, Closure $fail): void
+    private function againstBaseCurrency(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! is_string($value) || ! app(Currencies::class)->exists($value)) {
-            $fail(__('multi_currency::errors.currency_unknown'));
+        $currency = app(WorkspaceContext::class)->requireWorkspace()->baseCurrency();
+        if (! in_array($currency, [$value, $this->input('base')], true)) {
+            $fail((string) __('multi_currency::errors.base_currency_required', ['currency' => $currency]));
         }
     }
 }

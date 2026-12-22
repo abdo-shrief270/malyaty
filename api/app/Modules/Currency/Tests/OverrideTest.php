@@ -113,6 +113,7 @@ it('refuses an override that cannot be', function (array $change, string $field)
     'lower case' => [['quote' => 'egp'], 'quote'],
     'a list' => [['base' => ['USD']], 'base'],
     'the same currency' => [['base' => 'EGP'], 'quote'],
+    'a pair without the base currency' => [['quote' => 'EUR'], 'quote'],
     'no rate' => [['rate' => null], 'rate'],
     'an empty rate' => [['rate' => ''], 'rate'],
     'a JSON number' => [['rate' => 60.5], 'rate'],
@@ -129,6 +130,7 @@ it('refuses an override that cannot be', function (array $change, string $field)
 it('names what is wrong with a removal', function () {
     ($this->client)()->deleteJson('/api/v1/exchange-rates/override')->assertValidationFailed(['on', 'base', 'quote'])->assertContract();
     ($this->client)()->deleteJson('/api/v1/exchange-rates/override?on=x&base=ZZZ&quote=EGP')->assertValidationFailed(['on', 'base'])->assertContract();
+    ($this->client)()->deleteJson('/api/v1/exchange-rates/override?on=2026-03-05&base=USD&quote=EUR')->assertValidationFailed(['quote'])->assertContract();
 });
 
 it('lets only those who manage the rates set them', function (string $role) {

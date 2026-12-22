@@ -24,7 +24,7 @@ beforeEach(function () {
     );
 });
 
-/** @return array{string, string, string, string|null, bool} */
+/** @return array{string, string|null, string, string|null, bool} */
 function summary(Rate $rate): array
 {
     return [$rate->rate, $rate->rateOn, $rate->source, $rate->provider, $rate->derived];
@@ -170,6 +170,77 @@ it('converts at a rate somebody typed', function () {
         ->and(fn () => $convertAt(Money::of(1000, 'USD'), 'EGP', '0'))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $convertAt(Money::of(1000, 'USD'), 'EGP', '-3'))->toThrow(InvalidArgumentException::class);
 });
+
+it('keeps every digit of a weak currency, which the rate at eight decimals does not', function (string $weak, int $amount, string $to, int $exact, string $fxRate, int $fromFxRate) {
+    Rates::feed('2026-03-01', ['IRR' => '1400000', 'LBP' => '89500', 'KWD' => '0.307']);
+    $money = Money::of($amount, $weak);
+
+    Tenants::within($this->workspace, function () use ($money, $to, $exact, $fxRate, $fromFxRate) {
+        $rates = app(ExchangeRates::class);
+        $rate = $rates->rate($money->currency, $to, '2026-03-01');
+
+        // What a transaction stores: the result of the whole fraction, and the rounded rate to show.
+        expect($rate->convert($money)->toArray())->toBe(['amount' => $exact, 'currency' => $to])
+            ->and($rates->convert($money, $to, '2026-03-01')->amount)->toBe($exact)
+            ->and($rate->rate)->toBe($fxRate)
+            // Why base_amount is not calculated from fx_rate.
+            ->and($rates->convertAt($money, $to, $fxRate)->amount)->toBe($fromFxRate);
+    });
+})->with([
+    '1.4bn IRR is 1,000.00 USD' => ['IRR', 140_000_000_000, 'USD', 100_000, '0.00000071', 99_400],
+    '1.4bn IRR is 307.000 KWD' => ['IRR', 140_000_000_000, 'KWD', 307_000, '0.00000022', 308_000],
+    '89.5m LBP is 1,000.00 USD' => ['LBP', 8_950_000_000, 'USD', 100_000, '0.00001117', 99_972],
+    '89.5m LBP is 307.000 KWD' => ['LBP', 8_950_000_000, 'KWD', 307_000, '0.00000343', 306_985],
+]);
+
+it('takes a typed rate in either direction without losing digits', function () {
+    Tenants::within($this->workspace, function () {
+        $rates = app(ExchangeRates::class);
+
+        // "1 USD = 89,500 LBP" on an amount in LBP.
+        $natural = $rates->typed('LBP', 'USD', '89500', per: 'USD');
+        expect(summary($natural))->toBe(['0.00001117', null, 'typed', null, true])
+            ->and($natural->convert(Money::of(8_950_000_000, 'LBP'))->toArray())->toBe(['amount' => 100_000, 'currency' => 'USD'])
+            ->and($rates->convertAt(Money::of(8_950_000_000, 'LBP'), 'USD', '89500', per: 'USD')->amount)->toBe(100_000);
+
+        // The same rate on an amount in USD, named or not.
+        expect(summary($rates->typed('USD', 'LBP', '89500')))->toBe(['89500.00000000', null, 'typed', null, false])
+            ->and($rates->convertAt(Money::of(100_000, 'USD'), 'LBP', '89500', per: 'USD')->amount)->toBe(8_950_000_000)
+            // Three decimals on one side.
+            ->and($rates->convertAt(Money::of(140_000_000_000, 'IRR'), 'KWD', '4560260.58631922', per: 'KWD')->amount)->toBe(307_000)
+            // The ends of the range turn round as well.
+            ->and($rates->typed('IRR', 'USD', '100000000', per: 'USD')->rate)->toBe('0.00000001')
+            ->and($rates->typed('IRR', 'USD', '0.00000001', per: 'USD')->rate)->toBe('100000000.00000000')
+            ->and(summary($rates->typed('EGP', 'EGP', '1.00000000')))->toBe(['1.00000000', null, 'same', null, false]);
+
+        foreach (['0', '-3', '1e3', '0.123456789', '100000001', '89,500', '', ' 5'] as $wrong) {
+            expect(fn () => $rates->typed('LBP', 'USD', $wrong, per: 'USD'))->toThrow(InvalidArgumentException::class);
+        }
+        expect(fn () => $rates->typed('LBP', 'USD', '89500', per: 'EUR'))->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $rates->typed('EGP', 'EGP', '5'))->toThrow(InvalidArgumentException::class);
+    });
+});
+
+it('converts a changed amount at the rate the row was saved with', function (Closure $savedAt, int $old, int $new, string $from, string $to, int $expected) {
+    Rates::feed('2026-03-01', ['IRR' => '1400000', 'KWD' => '0.307', 'JPY' => '150']);
+
+    Tenants::within($this->workspace, function () use ($savedAt, $old, $new, $from, $to, $expected) {
+        $rates = app(ExchangeRates::class);
+        $saved = $savedAt($rates);
+        $was = Money::of($old, $from);
+
+        expect($rates->reconvert(Money::of($new, $from), $was, $saved->convert($was), $saved->rate, '2026-03-01')->toArray())
+            ->toBe(['amount' => $expected, 'currency' => $to]);
+    });
+})->with([
+    'the rate of the day, from a small amount' => [fn ($rates) => $rates->rate('IRR', 'USD', '2026-03-01'), 100_000, 140_000_000_000, 'IRR', 'USD', 100_000],
+    'a typed rate' => [fn ($rates) => $rates->typed('JPY', 'KWD', '0.0021'), 1, 1000, 'JPY', 'KWD', 2100],
+    'a rate typed the other way round' => [fn ($rates) => $rates->typed('IRR', 'USD', '1300000', per: 'USD'), 130_000_000_000, -260_000_000_000, 'IRR', 'USD', -200_000],
+    // 0.00000071 as well, but it is not the rate this row was saved with.
+    'a rate that looks like the one of the day' => [fn ($rates) => $rates->typed('IRR', 'USD', '1410000', per: 'USD'), 141_000_000_000, 282_000_000_000, 'IRR', 'USD', 200_000],
+    'from nothing' => [fn ($rates) => $rates->typed('JPY', 'KWD', '0.0021'), 0, 1000, 'JPY', 'KWD', 2100],
+    'the base currency itself' => [fn ($rates) => $rates->rate('KWD', 'KWD', '2026-03-01'), 5, 7, 'KWD', 'KWD', 7],
+]);
 
 it('does not give a rate that is too small to write down', function () {
     Rates::feed('2026-03-01', ['EGP' => '0.00000002', 'EUR' => '90000000']);

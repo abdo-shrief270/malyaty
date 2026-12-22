@@ -9,9 +9,10 @@ use InvalidArgumentException;
 /**
  * What one unit of `base` costs in `quote`, with where that comes from. Made by ExchangeRates.
  *
- * It is kept as a fraction of the stored numbers. `$rate` is that fraction rounded to eight decimals, for showing and
- * for `transactions.fx_rate`; `convert()` uses the fraction itself, so a rate that was derived (1 LBP in USD is
- * 1/89500) does not lose digits on a large amount.
+ * It is kept as a fraction of the numbers it was made from. `convert()` uses the fraction itself, and its result is
+ * what `base_amount` stores. `$rate` is the fraction rounded to eight decimals, for showing and for the history in
+ * `transactions.fx_rate`; never calculate with it: 1 IRR is 1/1400000 USD, at eight decimals 0.00000071, which is
+ * 0.6% off.
  */
 final readonly class Rate
 {
@@ -24,13 +25,17 @@ final readonly class Rate
     /** A currency to itself: always 1. */
     public const string SAME = 'same';
 
+    /** A rate a person typed, see ExchangeRates::typed(). */
+    public const string TYPED = 'typed';
+
     /** Eight decimals, e.g. "54.23000000". */
     public string $rate;
 
     /**
      * @param  numeric-string  $numerator
      * @param  numeric-string  $denominator
-     * @param  string  $rateOn  the day the rate is of, YYYY-MM-DD: the day asked for or an earlier one
+     * @param  string|null  $rateOn  the day the rate is of, YYYY-MM-DD: the day asked for or an earlier one; null for a
+     *                               typed rate, which has none
      * @param  string  $source  one of the constants
      * @param  string|null  $provider  the feed that published it, null unless the source is the feed
      * @param  bool  $derived  calculated from the opposite direction or from two rows of the feed
@@ -40,7 +45,7 @@ final readonly class Rate
         public string $quote,
         private string $numerator,
         private string $denominator,
-        public string $rateOn,
+        public ?string $rateOn,
         public string $source,
         public ?string $provider,
         public bool $derived,
