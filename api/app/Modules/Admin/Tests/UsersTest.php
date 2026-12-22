@@ -5,11 +5,12 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 
 require_once __DIR__.'/Helpers.php';
 
 /** The ids of a list answer, in the order they came. */
-function idsOf(Illuminate\Testing\TestResponse $response): array
+function idsOf(TestResponse $response): array
 {
     return array_column($response->json('data'), 'id');
 }

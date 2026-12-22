@@ -6,15 +6,17 @@ use App\Modules\Entitlements\Models\Plan;
 use App\Modules\Entitlements\Models\UsageCounter;
 use App\Modules\Entitlements\Models\WorkspaceModule;
 use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Testing\TestResponse;
 
 require_once __DIR__.'/Helpers.php';
 
 beforeEach(fn () => registerAdminFixtureModules());
 
-function workspaceIds(Illuminate\Testing\TestResponse $response): array
+function workspaceIds(TestResponse $response): array
 {
     return array_column($response->assertOk()->json('data'), 'id');
 }
@@ -111,7 +113,7 @@ it('shows one workspace: owner, members and roles, plan, usage of every metric a
     $bookkeeper = Tenants::member($workspace, $role);
     $plan = Features::plan($workspace, ['fx_ledger', 'fx_projects'], ['ai_credits' => 100, 'members' => 5]);
     Features::enable($workspace, 'fx_ledger');
-    Tenants::within($workspace, function () use ($workspace) {
+    Tenants::within($workspace, function () {
         UsageCounter::query()->create(['metric' => 'ai_credits', 'period' => now()->format('Y-m'), 'value' => 40]);
         UsageCounter::query()->create(['metric' => 'api_requests', 'period' => now()->format('Y-m-d'), 'value' => 7]);
     });
@@ -156,8 +158,8 @@ it('shows one workspace: owner, members and roles, plan, usage of every metric a
 it('shows a closed workspace, a suspended owner and a pending invitation as they are', function () {
     $workspace = Tenants::workspace();
     Tenants::within($workspace, fn () => WorkspaceMember::query()->create([
-        'invited_email' => 'new@example.com', 'role_id' => App\Modules\Tenancy\Models\Role::system('member')->id, 'status' => WorkspaceMember::INVITED,
-        'invite_token_hash' => hash('sha256', 'secret-invite-token'), 'invite_expires_at' => now()->addWeek(),
+        'invited_email' => 'new@example.com', 'role_id' => Role::system('member')->id, 'status' => WorkspaceMember::INVITED,
+        'invite_token' => hash('sha256', 'secret-invite-token'), 'invite_expires_at' => now()->addWeek(),
     ]));
     $workspace->owner->delete();
     $workspace->delete();
@@ -302,7 +304,7 @@ it('passes the module rules through as they are', function () {
     panel()->patchJson("/api/v1/admin/workspaces/{$personal->id}/modules/no_such_module", ['enabled' => true])->assertApiError(404, 'not_found')->assertContract();
     // A system module is not a switch.
     panel()->patchJson("/api/v1/admin/workspaces/{$personal->id}/modules/admin", ['enabled' => true])->assertApiError(404, 'not_found');
-    panel()->patchJson("/api/v1/admin/workspaces/01jabcdefghjkmnpqrstvwxyz0/modules/fx_ledger", ['enabled' => true])->assertApiError(404, 'not_found');
+    panel()->patchJson('/api/v1/admin/workspaces/01jabcdefghjkmnpqrstvwxyz0/modules/fx_ledger', ['enabled' => true])->assertApiError(404, 'not_found');
 
     panel()->patchJson("/api/v1/admin/workspaces/{$personal->id}/modules/fx_ledger")->assertValidationFailed(['enabled'])->assertContract();
     panel()->patchJson("/api/v1/admin/workspaces/{$personal->id}/modules/fx_ledger", ['enabled' => 'sometimes'])->assertValidationFailed(['enabled']);

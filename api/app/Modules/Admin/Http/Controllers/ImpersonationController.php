@@ -44,6 +44,8 @@ final class ImpersonationController
 
     public function destroy(Request $request, StopImpersonation $stop): Response
     {
-        return response()->noContent()->header(GuardImpersonation::ENDED_HEADER, $stop->handle($request));
+        $stop->handle($request);
+
+        return response()->noContent()->header(GuardImpersonation::ENDED_HEADER, GuardImpersonation::ENDED_ADMIN);
     }
 }

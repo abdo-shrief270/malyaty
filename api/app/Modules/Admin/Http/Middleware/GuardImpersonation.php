@@ -8,19 +8,21 @@ use App\Modules\Admin\Support\ImpersonationSession;
 use App\Modules\Auth\Http\Middleware\RequireRecentTwoFactor;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Http\Errors\ErrorResponse;
+use App\Modules\Tenancy\Http\Middleware\ResolveWorkspace;
 use App\Modules\Tenancy\Models\Role;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * On every API route of every module, right after authentication. It only acts on a browser session that a
+ * On every API route of every module, right before authentication. It only acts on a browser session that a
  * super-admin turned into a user's (Support\ImpersonationSession); every other request passes untouched.
  *
  * - Past the time limit, or when the session can no longer be that user's, the impersonation ends and the session
  *   is signed out: `401 impersonation_expired`.
- * - Sensitive actions are refused with `403 impersonation_forbidden`: the routes listed in
- *   `admin.impersonation.refused`, every route that asks for a recent second factor, and handing a workspace over.
+ * - Sensitive actions are refused with `403 impersonation_forbidden`: every change outside a workspace that
+ *   `admin.impersonation.allowed` does not name, every route that asks for a recent second factor, handing a
+ *   workspace over, and the routes in `admin.impersonation.refused`.
  * - Every answer says that the session is impersonated, in two headers the web app can read:
  *   `X-Impersonation: active` and `X-Impersonation-Expires-At: <UTC time>`.
  */
@@ -32,6 +34,12 @@ final class GuardImpersonation
 
     /** On the answer of DELETE /impersonation: who the session belongs to now. */
     public const string ENDED_HEADER = 'X-Impersonation-Ended';
+
+    /** The session is the admin's again. */
+    public const string ENDED_ADMIN = 'admin';
+
+    /** Nobody is signed in any more. */
+    public const string ENDED_SIGNED_OUT = 'signed_out';
 
     /**
      * The request attribute that says who really acts: `{ id, admin_id, user_id, expires_at }`. For code that wants
@@ -58,10 +66,16 @@ final class GuardImpersonation
         $impersonation = $this->sessions->current($request);
         if ($impersonation === null) {
             $stale = $this->sessions->marked($request);
+            $expired = $stale === null || $stale->expires_at->isPast();
             if ($stale !== null) {
-                $this->close->handle($stale, $stale->expires_at->isPast() ? Impersonation::EXPIRED : Impersonation::SESSION_ENDED);
+                $this->close->handle($stale, $expired ? Impersonation::EXPIRED : Impersonation::SESSION_ENDED);
             }
             $this->sessions->signOut($request);
+
+            // The admin asked to stop, but the session cannot go back to them: it ended, and nobody is signed in.
+            if (! $expired && $request->isMethod('DELETE') && $request->is('api/v1/impersonation')) {
+                return response()->noContent()->header(self::ENDED_HEADER, self::ENDED_SIGNED_OUT);
+            }
 
             throw ApiException::make(401, 'impersonation_expired', __('admin::errors.impersonation_expired'));
         }
@@ -106,21 +120,33 @@ final class GuardImpersonation
 
     private function refuses(Request $request): bool
     {
-        /** @var list<array{0: string, 1: string}> $refused */
-        $refused = (array) config('admin.impersonation.refused', []);
-        foreach ($refused as [$method, $path]) {
-            if (($method === '*' || $request->isMethod($method)) && $request->is('api/v1/'.$path)) {
-                return true;
-            }
+        if ($this->listed($request, 'refused')) {
+            return true;
         }
 
-        // Whatever a module guards with a recent second factor (export, deletion, token creation) is sensitive.
         $middleware = $request->route()?->gatherMiddleware() ?? [];
+
+        // Whatever a module guards with a recent second factor (export, deletion, token creation) is sensitive.
         if (array_intersect(['two-factor.recent', RequireRecentTwoFactor::class], $middleware) !== []) {
             return true;
         }
 
+        // Outside a workspace a change touches the user's own account: refused unless it is known to be harmless.
+        $insideWorkspace = array_intersect(['tenant', 'workspace', ResolveWorkspace::class], $middleware) !== [];
+        if (! $insideWorkspace && ! $request->isMethodSafe() && ! $this->listed($request, 'allowed')) {
+            return true;
+        }
+
         return $this->handsWorkspaceOver($request);
+    }
+
+    /** Whether `admin.impersonation.<list>` names the request, as `[method, path]`. */
+    private function listed(Request $request, string $list): bool
+    {
+        /** @var list<array{0: string, 1: string}> $entries */
+        $entries = (array) config('admin.impersonation.'.$list, []);
+
+        return array_any($entries, fn (array $entry): bool => ($entry[0] === '*' || $request->isMethod($entry[0])) && $request->is('api/v1/'.$entry[1]));
     }
 
     /** Giving a member the owner role hands the workspace over: as final as deleting it. */

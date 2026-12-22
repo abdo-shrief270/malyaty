@@ -19,7 +19,8 @@ use Laravel\Sanctum\TransientToken;
  * While it lasts, the session's signed-in user is the impersonated user, so the web app and the API see exactly what
  * that user sees. A marker in the session says that it is impersonated and points at its `admin_impersonations` row;
  * of the admin the session keeps only which of their devices it was. The marker is trusted only together with its
- * row: the row must be open, for this user, started by somebody who still is a super-admin.
+ * row: the row must be open, for this user, started by somebody who still is a super-admin, and neither of them
+ * has signed the session's device out.
  */
 final class ImpersonationSession
 {
@@ -53,9 +54,32 @@ final class ImpersonationSession
         $user = $this->guard()->user();
         $admin = User::query()->find($impersonation->admin_id);
 
-        return $user instanceof User && $user->id === $impersonation->user_id && $admin !== null && SuperAdmins::isActive($admin)
+        return $user instanceof User && $user->id === $impersonation->user_id
+            && $admin !== null && SuperAdmins::isActive($admin)
+            && $this->devicesSignedIn($request, $impersonation)
             ? $impersonation
             : null;
+    }
+
+    /**
+     * The user may sign the support session out from their devices screen, and the admin (or a change of the admin's
+     * password) may sign out the browser this started in: either ends it.
+     */
+    private function devicesSignedIn(Request $request, Impersonation $impersonation): bool
+    {
+        $adminDevice = $this->adminDevice($request);
+        $devices = [$impersonation->device_id, ...($adminDevice === null ? [] : [$adminDevice])];
+
+        return UserDevice::query()->whereIn('id', $devices)->whereNull('revoked_at')->count() === count($devices);
+    }
+
+    /** The device row the admin's own session had before it became the user's. */
+    private function adminDevice(Request $request): ?string
+    {
+        $marker = $request->session()->get(self::KEY);
+        $device = is_array($marker) ? ($marker['admin_device'] ?? null) : null;
+
+        return is_string($device) ? $device : null;
     }
 
     /** Makes the session the user's and marks it. Nothing else of the admin's session is carried over. */
@@ -77,13 +101,13 @@ final class ImpersonationSession
     public function giveBack(Request $request, User $admin): void
     {
         $session = $request->session();
-        $marker = $session->get(self::KEY);
-        $adminDevice = is_array($marker) ? ($marker['admin_device'] ?? null) : null;
+        $adminDevice = $this->adminDevice($request);
 
+        // Nothing of the user's session stays, and the admin proves the second factor again before a change.
         $session->flush();
         $this->signIn($request, $admin);
 
-        if (is_string($adminDevice)) {
+        if ($adminDevice !== null) {
             $session->put(CompleteSignIn::SESSION_DEVICE, $adminDevice);
         }
     }

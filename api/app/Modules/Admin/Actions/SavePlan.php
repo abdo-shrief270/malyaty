@@ -76,7 +76,7 @@ final class SavePlan
                 foreach ($after as $attribute => $new) {
                     if ($creating) {
                         $changes[$attribute] = $new;
-                    } elseif ($before[$attribute] != $new) {
+                    } elseif (! self::same($before[$attribute], $new)) {
                         $changes[$attribute] = ['old' => $before[$attribute], 'new' => $new];
                     }
                 }
@@ -94,6 +94,20 @@ final class SavePlan
         $this->entitlements->forget();
 
         return $plan;
+    }
+
+    /**
+     * Strict, because "not limited" (null) and a limit of zero are opposites. The order of keys and of modules says
+     * nothing: PostgreSQL does not keep the first and the panel does not mean the second.
+     */
+    private static function same(mixed $before, mixed $after): bool
+    {
+        if (is_array($before) && is_array($after)) {
+            array_is_list($before) ? sort($before) : ksort($before);
+            array_is_list($after) ? sort($after) : ksort($after);
+        }
+
+        return $before === $after;
     }
 
     /**

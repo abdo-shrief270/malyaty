@@ -25,6 +25,9 @@ final class SignOutUserEverywhere
                 $this->revoke->handle($device);
             }
 
+            // Tokens that belong to no device go too, as they do after a password reset.
+            $user->tokens()->delete();
+
             // A browser that never called the API has no device row. Its "remember me" cookie dies with the token,
             // and where sessions are rows in the database the session itself goes too.
             $user->forceFill(['remember_token' => Str::random(60)])->saveQuietly();

@@ -7,6 +7,7 @@ use App\Modules\Admin\Support\Platform;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Actions\SubscribeWorkspace;
 use App\Modules\Entitlements\Models\Plan;
+use App\Modules\Entitlements\Support\CapabilitiesCache;
 use App\Modules\Entitlements\Support\WorkspaceEntitlements;
 use App\Modules\Tenancy\Models\Workspace;
 use Illuminate\Support\Facades\DB;
@@ -21,13 +22,14 @@ final class ChangeWorkspacePlan
         private readonly Platform $platform,
         private readonly SubscribeWorkspace $subscribe,
         private readonly WorkspaceEntitlements $entitlements,
+        private readonly CapabilitiesCache $capabilities,
         private readonly AdminAudit $audit,
     ) {}
 
     /** @return bool false when the workspace was on this plan already */
     public function handle(User $admin, Workspace $workspace, Plan $plan): bool
     {
-        return $this->platform->within($workspace, $admin, fn (): bool => DB::transaction(function () use ($admin, $workspace, $plan): bool {
+        $changed = $this->platform->within($workspace, $admin, fn (): bool => DB::transaction(function () use ($admin, $workspace, $plan): bool {
             $before = $this->entitlements->plan();
             if ($before->id === $plan->id) {
                 return false;
@@ -38,5 +40,13 @@ final class ChangeWorkspacePlan
 
             return true;
         }));
+
+        // The Entitlements action drops the cached capabilities before this transaction commits, so a member's request
+        // in between could cache the old state again. Dropped once more now that the change is there to read.
+        if ($changed) {
+            $this->capabilities->forgetWorkspace($workspace->id);
+        }
+
+        return $changed;
     }
 }

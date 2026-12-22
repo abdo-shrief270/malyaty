@@ -12,14 +12,20 @@
 #     request again.
 #
 # Impersonation. POST /admin/impersonations turns the browser session into the user's. While that lasts:
-#   - every API response carries `X-Impersonation: active` and `X-Impersonation-Expires-At: <ISO 8601 UTC>`
-#     (both readable by the web app across origins);
+#   - every response of an API route, errors included, carries `X-Impersonation: active` and
+#     `X-Impersonation-Expires-At: <ISO 8601 UTC>` (both readable by the web app across origins);
 #   - GET /impersonation says who is acting as whom, DELETE /impersonation ends it;
-#   - sensitive requests answer `403 impersonation_forbidden`: PATCH /me, every POST /auth/* except /auth/logout,
-#     DELETE /me, DELETE /me/devices/{id}, DELETE /workspaces/{id}, POST /invites/{token}/accept, PATCH
-#     /members/{id} with the owner role, POST /api-tokens, every route that asks for a recent second factor, and
-#     every `/admin/*` route;
-#   - past the time limit any request answers `401 impersonation_expired` and the session is signed out.
+#   - sensitive requests answer `403 impersonation_forbidden`:
+#       - every change outside a workspace: PATCH /me, DELETE /me, DELETE /me/devices/{id}, every POST /auth/*, POST
+#         /invites/{token}/accept, and what later modules add at user level. The exceptions are DELETE /impersonation,
+#         POST /workspaces and POST /auth/logout;
+#       - every route that asks for a recent second factor, DELETE /workspaces/{id}, POST /api-tokens, and PATCH
+#         /members/{id} with the owner role;
+#       - every `/admin/*` route, reads too;
+#   - POST /auth/logout ends the impersonation and signs the browser out; it does not go back to the admin;
+#   - once the session can no longer be the user's, the next request to any API route answers `401
+#     impersonation_expired` and the browser is signed out: the time limit passed, the user was suspended or signed
+#     the support session out from their devices, or the admin was suspended, lost the super-admin or was signed out.
 openapi: 3.1.0
 info:
   title: Admin
@@ -580,7 +586,7 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Impersonation" }
         "401":
-          description: "`unauthenticated`, or `impersonation_expired`: the time limit passed and the session was signed out."
+          description: "`unauthenticated`, or `impersonation_expired`: the time limit passed (or the session ended another way) and the browser was signed out."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404":
           description: "`not_impersonating`: an ordinary session."
@@ -589,9 +595,9 @@ paths:
       operationId: stopImpersonation
       summary: End the impersonation
       description: >-
-        The session goes back to the admin. When that is no longer possible (the admin is no longer a super-admin, or
-        was suspended) the session is signed out instead. The header `X-Impersonation-Ended` says which. The stop
-        is in the audit log.
+        The session goes back to the admin, who proves the second factor again before the next change. When that is
+        no longer possible (the admin is no longer a super-admin, was suspended, or was signed out meanwhile) the
+        session is signed out instead. The header `X-Impersonation-Ended` says which. The stop is in the audit log.
       security: [{ session: [] }]
       responses:
         "204":
@@ -601,7 +607,7 @@ paths:
               description: "`admin`: the session is the admin's again. `signed_out`: nobody is signed in."
               schema: { type: string, enum: [admin, signed_out] }
         "401":
-          description: "`unauthenticated`, or `impersonation_expired`: the time limit passed and the session was signed out."
+          description: "`unauthenticated`, or `impersonation_expired`: the time limit passed (or the session ended another way) and the browser was signed out."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404":
           description: "`not_impersonating`: an ordinary session."

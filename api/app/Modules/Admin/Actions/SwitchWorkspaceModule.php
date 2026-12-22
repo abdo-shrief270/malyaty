@@ -6,6 +6,7 @@ use App\Modules\Admin\Support\AdminAudit;
 use App\Modules\Admin\Support\Platform;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Actions\SwitchModule;
+use App\Modules\Entitlements\Support\CapabilitiesCache;
 use App\Modules\Tenancy\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 
@@ -26,13 +27,14 @@ final class SwitchWorkspaceModule
     public function __construct(
         private readonly Platform $platform,
         private readonly SwitchModule $switch,
+        private readonly CapabilitiesCache $capabilities,
         private readonly AdminAudit $audit,
     ) {}
 
     /** @return list<string> the module keys that changed now; empty when nothing had to change */
     public function handle(User $admin, Workspace $workspace, string $moduleKey, bool $enabled): array
     {
-        return $this->platform->within($workspace, $admin, fn (): array => DB::transaction(function () use ($admin, $workspace, $moduleKey, $enabled): array {
+        $changed = $this->platform->within($workspace, $admin, fn (): array => DB::transaction(function () use ($admin, $workspace, $moduleKey, $enabled): array {
             $changed = $enabled ? $this->switch->enable($moduleKey, self::VIA) : $this->switch->disable($moduleKey);
 
             if ($changed !== []) {
@@ -44,5 +46,13 @@ final class SwitchWorkspaceModule
 
             return $changed;
         }));
+
+        // The Entitlements action drops the cached capabilities before this transaction commits, so a member's request
+        // in between could cache the old state again. Dropped once more now that the change is there to read.
+        if ($changed !== []) {
+            $this->capabilities->forgetWorkspace($workspace->id);
+        }
+
+        return $changed;
     }
 }

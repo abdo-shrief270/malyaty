@@ -12,19 +12,22 @@ return [
         // Where the web app goes once the session is the user's: a path in the web app.
         'redirect_to' => env('ADMIN_IMPERSONATION_REDIRECT_TO', '/app'),
 
-        // Refused while impersonating, as `[method, path under /api/v1]`; `*` stands for any method. Every route
-        // that asks for a recent second factor (`two-factor.recent`) and handing a workspace to another owner are
-        // refused as well. Signing out and ending the impersonation are always possible. A module that adds a
-        // sensitive route either guards it with `two-factor.recent` or is named here.
+        // What the admin may not do as the user, `403 impersonation_forbidden` (Http\Middleware\GuardImpersonation).
+        // Everything that changes something outside a workspace is refused unless it is in `allowed`: the profile,
+        // the password, two-factor, devices, invitations, and whatever a later module adds at user level. Inside a
+        // workspace the admin works as the user would, except for `refused`, handing the workspace over, and every
+        // route that asks for a recent second factor (`two-factor.recent`). So a module that adds a sensitive
+        // workspace route guards it with `two-factor.recent`, or is named in `refused`.
+        //
+        // Entries are `[method, path under /api/v1]`; `*` stands for any method, or any part of a path.
+        'allowed' => [
+            ['DELETE', 'impersonation'],
+            ['POST', 'workspaces'],          // helping a user through creating one is support work
+        ],
         'refused' => [
-            ['*', 'admin/*'],                // the panel belongs to the admin, not to the user
-            ['PATCH', 'me'],                 // the profile, the password and, later, the email
-            ['DELETE', 'me'],                // deleting the account
-            ['POST', 'auth/*'],              // two-factor changes, password resets, verification, another sign-in
-            ['DELETE', 'me/devices/*'],      // the user's devices are signed out from the panel, with an audit row
+            ['*', 'admin/*'],                // reads too: the panel belongs to the admin, not to the user
             ['DELETE', 'workspaces/*'],
-            ['POST', 'invites/*/accept'],
-            ['POST', 'api-tokens'],
+            ['POST', 'api-tokens*'],
         ],
     ],
 ];

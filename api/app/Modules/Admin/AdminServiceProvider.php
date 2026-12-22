@@ -42,8 +42,9 @@ final class AdminServiceProvider extends ServiceProvider
     /**
      * A session in which a super-admin acts as a user is watched on every API route, whichever module owns it.
      * Placed once every provider has booted, because the order is relative to the Auth module's middleware:
-     * the impersonation guard runs directly behind authentication, before the workspace is bound and before the
-     * device is tracked, and the admin gate runs before the check of the recent second factor, so somebody who is
+     * the impersonation guard runs once the session is open and right before authentication, so a session that can
+     * no longer be the user's (the time is up, the user was suspended) always ends with the same answer, and the
+     * refusals of everything behind it carry the impersonation headers; the admin gate runs before the check of the recent second factor, so somebody who is
      * not a super-admin is told that and nothing else.
      */
     private function guardImpersonatedSessions(): void
@@ -52,7 +53,7 @@ final class AdminServiceProvider extends ServiceProvider
             $kernel = $this->app->make(HttpKernel::class);
 
             $kernel->appendMiddlewareToGroup('api', GuardImpersonation::class);
-            $kernel->addToMiddlewarePriorityAfter(AuthenticatesRequests::class, GuardImpersonation::class);
+            $kernel->addToMiddlewarePriorityBefore(AuthenticatesRequests::class, GuardImpersonation::class);
             $kernel->addToMiddlewarePriorityBefore(RequireRecentTwoFactor::class, EnsureSuperAdmin::class);
         });
     }
