@@ -30,6 +30,11 @@ final class ChangeWorkspacePlan
     public function handle(User $admin, Workspace $workspace, Plan $plan): bool
     {
         $changed = $this->platform->within($workspace, $admin, fn (): bool => DB::transaction(function () use ($admin, $workspace, $plan): bool {
+            // As in SubscribeWorkspace, and already here: the plan it was on is read for the audit log, and has to be the
+            // one that this change ends.
+            Workspace::withTrashed()->lockForUpdate()->findOrFail($workspace->id);
+            $this->entitlements->forget();
+
             $before = $this->entitlements->plan();
             if ($before->id === $plan->id) {
                 return false;

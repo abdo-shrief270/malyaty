@@ -8,6 +8,7 @@ use App\Modules\Admin\Support\PlanDirectory;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Models\Plan;
 use App\Modules\Entitlements\Support\WorkspaceEntitlements;
+use App\Modules\Kernel\Http\Errors\ApiException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,8 +18,10 @@ use Illuminate\Validation\ValidationException;
  *
  * There is always exactly one default plan, the one a new workspace starts on. Making a plan the default takes the
  * flag from the plan that had it, in the same transaction; taking the flag off the default plan is refused, because
- * no plan would be left to start on. A plan's key never changes once it exists. Where the database enforces a rule
- * (one default, unique key) and two admins meet, the loser gets the same validation error the request would give.
+ * no plan would be left to start on. A plan's key never changes once it exists. Two admins who change plans at the
+ * same moment take turns: the plans are locked and read again before anything is decided. Where the database enforces
+ * a rule on a plan that was not there to lock (one default, unique key), the loser gets the same validation error the
+ * request would give.
  *
  * A change reaches the plan's workspaces at once: the capabilities are cached under the plan's module list, limits
  * are read on every request, and what this process remembered about the plan is forgotten here.
@@ -42,13 +45,40 @@ final class SavePlan
      */
     public function handle(User $admin, ?Plan $plan, array $data): Plan
     {
-        $creating = $plan === null;
-        $plan ??= new Plan(['name' => '', 'is_default' => false, 'modules' => [], 'limits' => []]);
-        foreach ($creating ? ['key', 'name'] : [] as $field) {
+        foreach ($plan === null ? ['key', 'name'] : [] as $field) {
             if (trim((string) ($data[$field] ?? '')) === '') {
                 throw ValidationException::withMessages([$field => __('validation.required', ['attribute' => $field])]);
             }
         }
+
+        try {
+            $saved = DB::transaction(fn (): Plan => $this->save($admin, $plan, $data));
+        } catch (UniqueConstraintViolationException $e) {
+            throw ValidationException::withMessages(str_contains($e->getMessage(), 'plans_default_unique')
+                ? ['is_default' => __('admin::validation.default_plan_conflict')]
+                : ['key' => __('admin::validation.plan_key_taken')]);
+        }
+
+        $this->plans->forget();
+        $this->entitlements->forget();
+
+        return $saved;
+    }
+
+    /**
+     * @param  array{key?: string, name?: string, is_default?: bool, all_modules?: bool, modules?: list<string>, limits?: array<string, int|null>}  $data
+     */
+    private function save(User $admin, ?Plan $plan, array $data): Plan
+    {
+        // Every plan (a handful of rows), always in the same order, so a default that changes hands, a deletion and
+        // another save never interleave and never wait for each other in a circle.
+        $plans = Plan::query()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+        $creating = $plan === null;
+        // The plan may be gone since the caller read it.
+        $plan = $creating
+            ? new Plan(['name' => '', 'is_default' => false, 'modules' => [], 'limits' => []])
+            : $plans->get($plan->id) ?? throw ApiException::notFound();
 
         $before = ['name' => $plan->name, 'is_default' => $plan->is_default, 'modules' => $plan->modules, 'limits' => $plan->limits];
         $after = [
@@ -62,36 +92,25 @@ final class SavePlan
             throw ValidationException::withMessages(['is_default' => __('admin::validation.default_plan_required')]);
         }
 
-        try {
-            DB::transaction(function () use ($admin, $plan, $creating, $data, $before, $after): void {
-                if ($after['is_default'] && ! $before['is_default']) {
-                    Plan::query()->where('is_default', true)->update(['is_default' => false]);
-                }
-                if ($creating) {
-                    $plan->key = (string) ($data['key'] ?? '');
-                }
-                $plan->fill($after)->save();
-
-                $changes = [];
-                foreach ($after as $attribute => $new) {
-                    if ($creating) {
-                        $changes[$attribute] = $new;
-                    } elseif (! self::same($before[$attribute], $new)) {
-                        $changes[$attribute] = ['old' => $before[$attribute], 'new' => $new];
-                    }
-                }
-                if ($changes !== []) {
-                    $this->audit->record($admin, $creating ? 'plan.created' : 'plan.updated', $plan, $changes);
-                }
-            });
-        } catch (UniqueConstraintViolationException $e) {
-            throw ValidationException::withMessages(str_contains($e->getMessage(), 'plans_default_unique')
-                ? ['is_default' => __('admin::validation.default_plan_conflict')]
-                : ['key' => __('admin::validation.plan_key_taken')]);
+        if ($after['is_default'] && ! $before['is_default']) {
+            Plan::query()->where('is_default', true)->update(['is_default' => false]);
         }
+        if ($creating) {
+            $plan->key = (string) ($data['key'] ?? '');
+        }
+        $plan->fill($after)->save();
 
-        $this->plans->forget();
-        $this->entitlements->forget();
+        $changes = [];
+        foreach ($after as $attribute => $new) {
+            if ($creating) {
+                $changes[$attribute] = $new;
+            } elseif (! self::same($before[$attribute], $new)) {
+                $changes[$attribute] = ['old' => $before[$attribute], 'new' => $new];
+            }
+        }
+        if ($changes !== []) {
+            $this->audit->record($admin, $creating ? 'plan.created' : 'plan.updated', $plan, $changes);
+        }
 
         return $plan;
     }

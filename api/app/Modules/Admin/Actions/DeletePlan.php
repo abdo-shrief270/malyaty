@@ -27,15 +27,18 @@ final class DeletePlan
 
     public function handle(User $admin, Plan $plan): void
     {
-        if ($plan->is_default) {
-            throw ApiException::conflict('plan_is_default', __('admin::errors.plan_is_default'));
-        }
-        if ($this->facts->planWasEverUsed($plan->id)) {
-            throw $this->inUse($plan);
-        }
-
         try {
             DB::transaction(function () use ($admin, $plan): void {
+                // Read again under a lock: since the caller read the plan, another admin may have made it the default,
+                // and a workspace may have been put on it. Both wait for this lock, or this waits for them.
+                $plan = Plan::query()->lockForUpdate()->findOrFail($plan->id);
+                if ($plan->is_default) {
+                    throw ApiException::conflict('plan_is_default', __('admin::errors.plan_is_default'));
+                }
+                if ($this->facts->planWasEverUsed($plan->id)) {
+                    throw $this->inUse($plan);
+                }
+
                 $this->audit->record($admin, 'plan.deleted', $plan, ['name' => $plan->name]);
                 $plan->delete();
             });

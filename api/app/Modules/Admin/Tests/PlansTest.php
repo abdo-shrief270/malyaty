@@ -1,12 +1,15 @@
 <?php
 
+use App\Modules\Admin\Actions\DeletePlan;
 use App\Modules\Admin\Actions\SavePlan;
 use App\Modules\Admin\Models\AdminAuditLog;
 use App\Modules\Entitlements\Models\Plan;
 use App\Modules\Entitlements\Models\WorkspaceSubscription;
 use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Modules\ModuleRegistry;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 require_once __DIR__.'/Helpers.php';
@@ -263,4 +266,52 @@ it('shows every feature module with the plans that include it and the workspaces
         ->and($modules['fx_ledger']['plans'])->toEqualCanonicalizing(['free', $plan->key])
         ->and($modules['fx_projects'])->toMatchArray(['workspaces_enabled' => 1, 'plans' => ['free'], 'requires' => ['fx_ledger']])
         ->and($modules['fx_custody'])->toMatchArray(['workspaces_enabled' => 1, 'workspace_types' => ['business']]);
+});
+
+/** The SQL of the queries the callback runs. */
+function queriesOf(Closure $callback): array
+{
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+    $callback();
+
+    return $queries;
+}
+
+it('looks at the plan again, under a lock, before it deletes it', function () {
+    $admin = superAdmin();
+    $plan = Plan::query()->create(['key' => 'old', 'name' => 'Old', 'modules' => [], 'limits' => []]);
+    // Another admin made it the default after this one read it.
+    app(SavePlan::class)->handle($admin, Plan::query()->findOrFail($plan->id), ['is_default' => true]);
+
+    $queries = queriesOf(fn () => expect(fn () => app(DeletePlan::class)->handle($admin, $plan))
+        ->toThrow(fn (ApiException $e) => expect($e->errorCode)->toBe('plan_is_default')));
+
+    expect(defaultPlan()->id)->toBe($plan->id)
+        ->and($queries[0])->toContain('from "plans"')->toEndWith('for update')
+        ->and(lastAudit('plan.deleted'))->toBeNull();
+});
+
+it('makes nothing the default that was deleted or changed since it was read', function () {
+    $admin = superAdmin();
+    $free = defaultPlan();
+    $gone = Plan::query()->create(['key' => 'gone', 'name' => 'Gone', 'modules' => [], 'limits' => []]);
+    $stale = Plan::query()->findOrFail($gone->id);
+    app(DeletePlan::class)->handle($admin, $gone);
+
+    $queries = queriesOf(fn () => expect(fn () => app(SavePlan::class)->handle($admin, $stale, ['is_default' => true]))
+        ->toThrow(fn (ApiException $e) => expect($e->status)->toBe(404)));
+    // The one default there was is still there.
+    expect(defaultPlan()->id)->toBe($free->id)
+        ->and($queries[0])->toContain('from "plans"')->toEndWith('for update');
+
+    // A save that read the plan before it became the default does not take the flag away unseen.
+    $pro = Plan::query()->create(['key' => 'pro', 'name' => 'Pro', 'modules' => [], 'limits' => []]);
+    $stale = Plan::query()->findOrFail($pro->id);
+    app(SavePlan::class)->handle($admin, $pro, ['is_default' => true]);
+    app(SavePlan::class)->handle($admin, $stale, ['name' => 'Pro plus']);
+    expect(defaultPlan()->name)->toBe('Pro plus')
+        ->and(fn () => app(SavePlan::class)->handle($admin, $stale, ['is_default' => false]))->toThrow(ValidationException::class);
 });

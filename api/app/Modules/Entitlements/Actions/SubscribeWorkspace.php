@@ -8,6 +8,7 @@ use App\Modules\Entitlements\Support\CapabilitiesCache;
 use App\Modules\Entitlements\Support\WorkspaceEntitlements;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Tenancy\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,6 +27,10 @@ final class SubscribeWorkspace
     public function handle(Plan $plan): WorkspaceSubscription
     {
         $subscription = DB::transaction(function () use ($plan): WorkspaceSubscription {
+            // Two changes at once take turns. Without the lock both would end the same plan and start one of their own,
+            // and the database allows one active plan. A closed workspace changes plan too.
+            Workspace::withTrashed()->lockForUpdate()->findOrFail($this->context->requireId());
+
             $current = WorkspaceSubscription::query()->where('status', WorkspaceSubscription::ACTIVE)->first();
             if ($current !== null && $current->plan_id === $plan->id) {
                 return $current;
