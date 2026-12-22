@@ -6,7 +6,503 @@
   "home": {
     "open_app": "Open the app"
   },
+  "languages": {
+    "ar": "العربية",
+    "en": "English"
+  },
+  "common": {
+    "save": "Save",
+    "saved": "Saved.",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "view": "View",
+    "back": "Back",
+    "dismiss": "Dismiss",
+    "load_more": "Show more"
+  },
+  "states": {
+    "loading": "Loading",
+    "empty": "Nothing here yet.",
+    "error": "We could not load this.",
+    "retry": "Try again"
+  },
+  "errors": {
+    "unknown": "Something went wrong. Try again.",
+    "server": "We could not reach the service. Check your connection and try again.",
+    "not_found_title": "Page not found",
+    "not_found_text": "This address does not lead anywhere. It may have been moved or removed.",
+    "unreachable_title": "We could not open the app",
+    "unreachable_text": "The service did not answer. Check your connection and try again.",
+    "go_home": "Go to the start page",
+    "codes": {
+      "network_error": "We could not reach the service. Check your connection and try again.",
+      "invalid_response": "We could not reach the service. Check your connection and try again.",
+      "workspace_missing": "Choose a workspace first.",
+      "rate_limited": "Too many attempts. Wait a moment and try again.",
+      "rate_limited_wait": "Too many attempts. Try again in {wait}.",
+      "quota_exceeded": "You have reached the limit of your plan for: {metric}.",
+      "quota_exceeded_resets": "You have reached the limit of your plan for: {metric}. It starts again on {date}.",
+      "cannot_grant_more": "You cannot give or change a role that holds more than your own.",
+      "cannot_grant_more_list": "You cannot give or change a role that holds more than your own. You do not hold: {permissions}.",
+      "module_required": "Other features that are on need this one. Switch them off first.",
+      "module_required_list": "Still needed by: {modules}. Switch those off first.",
+      "module_unavailable": "This feature is not available for this workspace.",
+      "module_unavailable_plan": "Your plan does not include this feature.",
+      "module_unavailable_workspace_type": "This feature is not available for this type of workspace.",
+      "module_unavailable_role": "Your role does not include this feature.",
+      "impersonation_forbidden": "This action is not allowed while support is viewing the account.",
+      "impersonation_expired": "The support session has ended."
+    }
+  },
   "shell": {
-    "placeholder": "The product shell is built here."
+    "skip_to_content": "Skip to content",
+    "menu": "Menu",
+    "nav_label": "Main menu",
+    "home": "Home",
+    "settings": "Settings",
+    "more": "More",
+    "more_hint": "Switched off. Open one to see how to turn it on."
+  },
+  "auth": {
+    "sign_out": "Sign out",
+    "session_ended": "You were signed out. Sign in again to continue.",
+    "back_to_sign_in": "Back to sign in",
+    "fields": {
+      "name": "Your name",
+      "email": "Email",
+      "password": "Password",
+      "password_hint": "8 characters or more.",
+      "password_mismatch": "The two passwords are not the same."
+    },
+    "sign_in": {
+      "title": "Sign in",
+      "text": "Welcome back.",
+      "remember": "Keep me signed in",
+      "forgot": "Forgot your password?",
+      "submit": "Sign in",
+      "no_account": "New here?",
+      "register": "Create an account"
+    },
+    "two_factor": {
+      "title": "One more step",
+      "text": "Enter the 6-digit code from your authenticator app.",
+      "recovery_text": "Enter one of your recovery codes. Each code works once.",
+      "code": "Code from the app",
+      "recovery_code": "Recovery code",
+      "submit": "Continue",
+      "use_recovery": "Use a recovery code",
+      "use_code": "Use a code from the app",
+      "start_over": "Start over"
+    },
+    "register": {
+      "title": "Create an account",
+      "text": "It takes a minute. We will email you a link to confirm your address.",
+      "submit": "Create account",
+      "have_account": "Already have an account?",
+      "sign_in": "Sign in"
+    },
+    "forgot": {
+      "title": "Forgot your password?",
+      "text": "Enter your email and we will send you a link to choose a new one.",
+      "submit": "Send the link",
+      "sent": "If {email} has an account, a link is on its way. It works for 60 minutes."
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "text": "For the account {email}.",
+      "new_password": "New password",
+      "confirm_password": "New password again",
+      "submit": "Save the new password",
+      "done": "Your password is changed. Every device was signed out, so sign in with the new one.",
+      "invalid": "This link is not valid or has expired.",
+      "ask_again": "Ask for a new link"
+    },
+    "verify": {
+      "title": "Confirm your email",
+      "done": "Your email address is confirmed.",
+      "continue": "Open the app",
+      "invalid": "This link is not valid or has expired.",
+      "waiting": "We sent a link to {email}. Open it to confirm your address.",
+      "waiting_guest": "Open the link we emailed you to confirm your address.",
+      "sign_in_to_resend": "Sign in to get a new link.",
+      "resend": "Send the link again",
+      "resent": "A new link is on its way.",
+      "reminder_title": "Confirm your email",
+      "reminder": "We sent a link to {email}. Until you open it, you cannot accept invitations."
+    }
+  },
+  "invites": {
+    "title": "You are invited",
+    "text": "You are invited to join as {role}.",
+    "text_by": "{inviter} invited you to join as {role}.",
+    "sent_to": "Sent to",
+    "guest_text": "Sign in or create an account with that email to accept.",
+    "signed_in_as": "You are signed in as",
+    "accept": "Accept and join",
+    "accept_after_verifying": "I confirmed it, join now",
+    "open_app": "Open the app",
+    "gone": "This invitation is not valid any more. Ask the person who invited you for a new one.",
+    "already_member": "You are already in this workspace.",
+    "not_verified_title": "Confirm your email first",
+    "not_verified": "Open the link we sent to {email}, then come back and accept.",
+    "mismatch_title": "This invitation is for another email",
+    "mismatch": "It was sent to {invited}, and you are signed in as {current}. Sign in with the invited email to accept it.",
+    "mismatch_unknown": "It was sent to another email, and you are signed in as {current}. Sign in with the invited email to accept it.",
+    "use_other_account": "Sign in with another email"
+  },
+  "impersonation": {
+    "label": "Support session",
+    "viewing": "Support is viewing this account: {name} ({email})",
+    "viewing_unknown": "Support is viewing this account",
+    "by": "Opened by {admin}",
+    "time_left": "Time left:",
+    "end": "End",
+    "expired": "The support session ran out of time.",
+    "back_to_admin": "Back to the admin panel",
+    "forbidden": "This action is not allowed while support is viewing the account."
+  },
+  "dashboard": {
+    "title": "Home",
+    "greeting": "Hi {name}",
+    "quick_actions": "Quick actions",
+    "empty": "Your home is empty for now. It fills up with the features you turn on.",
+    "empty_action": "See features",
+    "widget_failed": "This card could not be shown."
+  },
+  "workspaces": {
+    "switcher_label": "Workspace: {name}. Switch workspace",
+    "none": "No workspace",
+    "yours": "Your workspaces",
+    "new": "New workspace",
+    "types": {
+      "personal": "Personal",
+      "business": "Business"
+    },
+    "type_hints": {
+      "personal": "For you, your family or your freelance work.",
+      "business": "For a company with a team, vendors and approvals."
+    },
+    "create": {
+      "title": "New workspace",
+      "text": "A workspace keeps one set of accounts and the people who share them.",
+      "first_text": "Start with a workspace: it keeps your accounts, and later the people you share them with.",
+      "submit": "Create workspace"
+    },
+    "fields": {
+      "type": "Type",
+      "name": "Name",
+      "base_currency": "Main currency",
+      "base_currency_hint": "Reports are in this currency. It cannot be changed later.",
+      "country": "Country",
+      "timezone": "Timezone",
+      "timezone_hint": "Dates such as due dates are read in this timezone.",
+      "locale": "Language",
+      "locale_hint": "Used for the starting categories and for emails about this workspace.",
+      "default_choice": "Use the default"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "nav_label": "Settings",
+    "no_access": "Your role in this workspace does not include this page.",
+    "groups": {
+      "account": "Your account"
+    },
+    "sections": {
+      "profile": "Profile",
+      "security": "Security",
+      "devices": "Devices",
+      "workspace": "Workspace",
+      "members": "Members",
+      "roles": "Roles",
+      "features": "Features",
+      "usage": "Usage",
+      "activity": "Activity"
+    }
+  },
+  "profile": {
+    "text": "Your name and how the app talks to you.",
+    "phone": "Phone",
+    "language": "Language",
+    "language_hint": "The language of the app and of the emails we send you.",
+    "display_currency": "Currency for totals",
+    "display_currency_hint": "Totals across your workspaces are shown in this currency.",
+    "email_verified": "Confirmed.",
+    "email_unverified": "Not confirmed yet."
+  },
+  "security": {
+    "password": {
+      "title": "Password",
+      "text": "Changing it signs out every other device.",
+      "current": "Current password",
+      "submit": "Change password",
+      "changed": "Your password is changed."
+    },
+    "two_factor": {
+      "title": "Two-step sign-in",
+      "text": "A code from an authenticator app is asked after your password.",
+      "on": "On",
+      "off": "Off",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "scan": "Scan this code with your authenticator app.",
+      "qr_label": "QR code for your authenticator app",
+      "secret": "Or type this key into the app:",
+      "confirm": "Confirm",
+      "enabled_title": "Two-step sign-in is on",
+      "recovery_text": "Keep these recovery codes somewhere safe. Each one signs you in once if you lose your phone. They are shown only now.",
+      "copy": "Copy the codes",
+      "copied": "Copied.",
+      "copy_failed": "Could not copy. Select the codes and copy them by hand.",
+      "saved_them": "I saved them",
+      "disable_title": "Turn off two-step sign-in?",
+      "disable_text": "Your account will be protected by the password alone. Enter a code to confirm.",
+      "disabled": "Two-step sign-in is off."
+    }
+  },
+  "devices": {
+    "text": "Browsers and phones that are signed in to your account.",
+    "empty": "No devices are signed in.",
+    "platforms": {
+      "web": "Browser",
+      "android": "Android",
+      "ios": "iPhone"
+    },
+    "last_seen": "last used {when}",
+    "current": "This device",
+    "revoke": "Sign out",
+    "revoke_title": "Sign this device out?",
+    "revoke_text": "{name} will need the password to sign in again.",
+    "revoked": "The device was signed out."
+  },
+  "workspace": {
+    "text": "The name, and how dates and language work here.",
+    "read_only": "Only members who manage the workspace can change these.",
+    "delete": {
+      "title": "Close the workspace",
+      "text": "Nobody will be able to open it any more, you included.",
+      "action": "Close workspace",
+      "confirm_title": "Close {name}?",
+      "confirm_text": "Every member loses access at once. This cannot be undone from the app.",
+      "type_name": "Type the workspace name to confirm",
+      "needs_code": "Enter a code from your authenticator app to confirm.",
+      "done": "The workspace is closed."
+    }
+  },
+  "members": {
+    "text": "The people who share this workspace, and what each may do.",
+    "empty": "Nobody here matches.",
+    "filter": "Show",
+    "you": "You",
+    "role_of": "Role of {name}",
+    "role_changed": "The role is changed.",
+    "suspend": "Suspend",
+    "restore": "Restore",
+    "suspended": "The member is suspended and cannot open the workspace.",
+    "restored": "The member can open the workspace again.",
+    "columns": {
+      "member": "Member",
+      "role": "Role",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "all": "Everyone",
+      "active": "Active",
+      "invited": "Invited",
+      "suspended": "Suspended"
+    },
+    "invite": {
+      "action": "Invite",
+      "title": "Invite someone",
+      "text": "We email them a link. It works for 7 days and only for that address.",
+      "choose_role": "Choose a role",
+      "submit": "Send invitation",
+      "sent": "Invitation sent to {email}.",
+      "expires": "Invitation valid until {when}"
+    },
+    "remove": {
+      "action": "Remove",
+      "title": "Remove {name}?",
+      "text": "They lose access to this workspace. What they recorded stays.",
+      "done": "The member was removed."
+    },
+    "withdraw": {
+      "action": "Withdraw",
+      "title": "Withdraw the invitation to {name}?",
+      "text": "The link we sent stops working.",
+      "done": "The invitation was withdrawn."
+    },
+    "leave": {
+      "action": "Leave",
+      "title": "Leave this workspace?",
+      "text": "You lose access until somebody invites you again.",
+      "done": "You left the workspace."
+    },
+    "hand_over": {
+      "choice": "{role} (hand the workspace over)",
+      "title": "Hand the workspace over to {name}?",
+      "text": "They become the owner and you become an admin. Only the new owner can undo this.",
+      "action": "Hand over",
+      "done": "{name} is the owner now."
+    }
+  },
+  "roles": {
+    "text": "A role is a set of permissions. Give each member the role that fits what they do.",
+    "empty": "No roles.",
+    "system": "Built in",
+    "custom": "Your own",
+    "permission_count": "Permissions: {count}",
+    "create": "New role",
+    "created": "The role is created.",
+    "deleted": "The role is deleted.",
+    "delete_title": "Delete the role {name}?",
+    "delete_text": "A role can be deleted only when nobody holds it.",
+    "editor": {
+      "name": "Role name",
+      "permissions": "What this role may do",
+      "permissions_text": "Tick what members with this role are allowed to do.",
+      "no_permissions": "There are no permissions to choose from.",
+      "system": "This is a built-in role. It cannot be changed, but you can see what it may do.",
+      "own": "This is your own role, so you cannot change it.",
+      "owner_only": "Owner only",
+      "not_yours": "You do not hold this yourself"
+    }
+  },
+  "permissions": {
+    "label": "{module}: {action}",
+    "actions": {
+      "view": "View",
+      "create": "Add",
+      "update": "Edit",
+      "delete": "Delete",
+      "approve": "Approve",
+      "export": "Export",
+      "manage": "Manage"
+    }
+  },
+  "features": {
+    "text": "What this workspace uses. You can hide a feature for yourself without changing it for others.",
+    "text_manage": "Turn on what this workspace needs. Turning a feature off hides it and never deletes its data. You can also hide a feature just for yourself.",
+    "empty": "There are no optional features yet. They appear here as they are added.",
+    "switch_workspace": "On for the workspace",
+    "switch_hide": "Hide for me",
+    "requires": "Needs: {modules}",
+    "required_by": "Needed by: {modules}",
+    "switched_on": "{name} is on.",
+    "switched_on_with": "{name} is on. Also turned on: {others}.",
+    "switched_off": "{name} is off. Its data is kept.",
+    "hidden_for_you": "{name} is hidden for you.",
+    "shown_for_you": "{name} is shown for you again.",
+    "state": {
+      "core": "Always on",
+      "enabled": "On",
+      "available": "Off",
+      "hidden": "On, hidden for you"
+    },
+    "unavailable": {
+      "plan": "Not in your plan",
+      "workspace_type": "Not for this type of workspace",
+      "role": "Not included in your role",
+      "other": "Not available"
+    }
+  },
+  "usage": {
+    "plan": "Your plan: {plan}",
+    "empty": "Nothing is counted yet.",
+    "of": "of",
+    "unlimited": "no limit",
+    "reached": "Limit reached",
+    "resets_on": "Starts again on {date}",
+    "metrics": {
+      "ai_credits": "AI credits",
+      "storage_bytes": "Storage",
+      "webhook_events": "Events received from other systems",
+      "api_requests": "API requests",
+      "members": "Members"
+    }
+  },
+  "activity": {
+    "text": "Who changed what in this workspace, newest first.",
+    "empty": "Nothing has been recorded yet.",
+    "system": "The system",
+    "someone": "A former member",
+    "columns": {
+      "when": "When",
+      "who": "Who",
+      "what": "What"
+    },
+    "actions": {
+      "member": {
+        "invited": "Invited a member",
+        "joined": "Joined the workspace",
+        "removed": "Removed a member",
+        "updated": "Changed a member"
+      },
+      "module": {
+        "enabled": "Turned a feature on",
+        "disabled": "Turned a feature off"
+      },
+      "role": {
+        "created": "Created a role",
+        "updated": "Changed a role",
+        "deleted": "Deleted a role"
+      },
+      "subscription": {
+        "started": "Started a plan"
+      },
+      "ui_prefs": {
+        "updated": "Rearranged their own app"
+      },
+      "workspace": {
+        "created": "Created the workspace",
+        "updated": "Changed the workspace settings",
+        "deleted": "Closed the workspace",
+        "ownership_transferred": "Handed the workspace over"
+      }
+    }
+  },
+  "modules": {
+    "auth": { "name": "Account", "description": "Signing in and your profile." },
+    "tenancy": { "name": "Workspace and members", "description": "The workspace, its members and their roles." },
+    "entitlements": { "name": "Features and plan", "description": "Which features are on, and usage against the plan." },
+    "accounts": { "name": "Accounts", "description": "Cash, bank accounts and wallets." },
+    "categories": { "name": "Categories", "description": "How transactions are grouped." },
+    "contacts": { "name": "Contacts", "description": "People and companies you deal with." },
+    "transactions": { "name": "Transactions", "description": "What you spent, received and moved." },
+    "attachments": { "name": "Attachments", "description": "Receipts and files on your records." },
+    "dashboard": { "name": "Home", "description": "The cards on your home screen." },
+    "reports": { "name": "Reports", "description": "Where the money went, over time." },
+    "notifications": { "name": "Notifications", "description": "Reminders and alerts." },
+    "multi_currency": { "name": "More than one currency", "description": "Accounts and income in other currencies, converted to your main one." },
+    "scheduled": { "name": "Commitments", "description": "Bills, installments, subscriptions and income that repeat." },
+    "credit_cards": { "name": "Credit cards", "description": "Statements, due dates, limits and installment plans." },
+    "holdings": { "name": "Savings and assets", "description": "Gold, certificates, deposits and what else you own." },
+    "people_ledger": { "name": "People", "description": "What you lent and what you borrowed, person by person." },
+    "shared_expenses": { "name": "Shared expenses", "description": "Split a cost and see who still owes." },
+    "projects": { "name": "Clients and projects", "description": "Income and costs per project, and what each client owes." },
+    "invoicing": { "name": "Invoices", "description": "Make an invoice, send it and follow its payment." },
+    "time_tracking": { "name": "Time tracking", "description": "Log hours on projects you bill by the hour." },
+    "cost_centers": { "name": "Running costs", "description": "What a car or another asset costs you, and its upkeep." },
+    "budgets": { "name": "Budgets", "description": "Decide what to spend each month and follow it." },
+    "goals": { "name": "Goals", "description": "Save for something and watch your progress." },
+    "forecast": { "name": "Forecast", "description": "Your balance in the coming months, and what you can spend." },
+    "planning": { "name": "Debt plan", "description": "Order your debts, and try what-if scenarios." },
+    "calendar": { "name": "Calendar", "description": "What you pay and receive, on one calendar." },
+    "zakat": { "name": "Zakat", "description": "Work out zakat on your savings and gold." },
+    "ai_entry": { "name": "Smart entry", "description": "Add a transaction from a receipt photo, a sentence or your voice." },
+    "assistant": { "name": "Assistant", "description": "Ask about your money and get an answer." },
+    "imports": { "name": "Statement import", "description": "Upload a bank statement and add its transactions in one go." },
+    "rules": { "name": "Rules", "description": "Categorise transactions automatically." },
+    "webhooks_in": { "name": "Receive from other systems", "description": "Let other systems send transactions in." },
+    "webhooks_out": { "name": "Notify other systems", "description": "Tell other systems when something happens." },
+    "api_tokens": { "name": "API tokens", "description": "Connect your own tools to your data." },
+    "branches": { "name": "Branches", "description": "Follow each branch on its own." },
+    "departments": { "name": "Departments", "description": "Follow spending per department." },
+    "vendors": { "name": "Vendors", "description": "Vendor bills and what you owe them." },
+    "approvals": { "name": "Approvals", "description": "Spending above a limit waits for approval." },
+    "custody": { "name": "Custody", "description": "Cash handed to an employee, and how it was spent." },
+    "claims": { "name": "Expense claims", "description": "Employees ask to be paid back for what they spent." }
   }
 }

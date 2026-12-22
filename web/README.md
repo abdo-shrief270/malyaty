@@ -3,10 +3,9 @@
 Nuxt 4 (Vue 3.5, Tailwind v4, pnpm, Node 22). One app serves the marketing pages at `/` and the product under `/app`.
 Arabic is the default language and has no prefix; English lives under `/en`.
 
-This is the scaffold (WP-000): a home page and a placeholder for the product. The web shell (WP-005) adds sign-in,
-design tokens and the navigation that renders from `GET /me/capabilities`. Each module then ships as a Nuxt layer in
-`layers/<module>/` with its own `pages/`, `components/`, `composables/` and `i18n/`; layers there are registered
-automatically.
+The shell (WP-005) holds sign-in, the design tokens and base components, the API client, and the `/app` frame that
+renders from `GET /me/capabilities`. Every feature module, and the super-admin panel, is a Nuxt layer in
+`layers/<module>/`; layers there are registered automatically.
 
 ## Run it
 
@@ -25,19 +24,117 @@ pnpm dev          # http://localhost:3000, expects the API on http://localhost:8
 | `pnpm test` | Vitest: unit tests (`tests/unit`) and Nuxt component tests (`*.nuxt.test.ts`, also in `layers/*/tests`) |
 | `pnpm build` | the static build in `.output/public` (`nuxt generate`) |
 | `pnpm preview` | serves that build the way production does |
-| `pnpm test:e2e` | Playwright smoke test of the build (run `pnpm build` first; `E2E_BASE_URL` points it at a deployed site) |
+| `pnpm test:e2e` | Playwright against the build with a stubbed API (run `pnpm build` first). `E2E_BASE_URL` points it at a deployed site, `E2E_CHROMIUM` at a browser that is already installed |
 
 ## How it is built and served
 
 The site is generated to static files. The marketing pages are pre-rendered for search engines; everything under
-`/app` renders in the browser only and starts from `200.html`. Production serves the files from the edge Caddy image
+`/app`, `/auth`, `/invites` and `/admin` renders in the browser only and starts from `200.html`. Production serves the files from the edge Caddy image
 (`infra/prod`); `scripts/serve-static.mjs` does the same locally and in CI.
 
 Two settings are fixed at build time: `NUXT_PUBLIC_API_BASE` (the API's URL) and `NUXT_PUBLIC_SITE_URL` (this site's
 public URL, for canonical and alternate-language links).
+
+## Add a feature layer
+
+```
+layers/cards/
+  nuxt.config.ts                 its i18n files
+  app/plugins/cards.ts           what it registers
+  app/pages/app/cards/index.vue  /app/cards, inside the product frame
+  app/components/  app/composables/
+  i18n/locales/ar.json  en.json
+  tests/                         *.test.ts and *.nuxt.test.ts
+```
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  i18n: {
+    locales: [
+      { code: 'ar', language: 'ar', dir: 'rtl', name: 'العربية', file: 'ar.json' },
+      { code: 'en', language: 'en', dir: 'ltr', name: 'English', file: 'en.json' },
+    ],
+  },
+})
+```
+
+```ts
+// app/plugins/cards.ts
+import { CreditCard } from '@lucide/vue'
+
+export default defineNuxtPlugin(() => {
+  registerIcons({ 'credit-card': CreditCard })
+  registerNav({ cards: { label: 'cards.nav', group: 'cards.group', badge: () => 3 } })
+  registerWidgets({ card_due: defineAsyncComponent(() => import('../components/CardDueWidget.vue')) })
+  registerQuickActions({ 'card.payment': { label: 'cards.pay', icon: 'credit-card', to: '/app/cards/pay' } })
+  registerSettingsSections([{ key: 'cards', group: 'workspace', label: 'cards.nav', to: '/app/settings/cards', permission: 'cards.manage', order: 70 }])
+})
+```
+
+- The API decides **what** is shown, by key, in `GET /me/capabilities`. The registry only says **how** a key looks.
+  A key nobody registered is ignored; a registered key the API does not send is never rendered. Never test for a
+  module key.
+- A nav entry goes to the `route` the API sends and uses the icon name it sends unless the definition has its own.
+  Instead of `registerNav`, a layer may just add the message `nav.<key>`. The same definition labels the faded entry
+  under "More" (`nav_more`).
+- A widget gets the props `widgetKey` and `size` (`sm`, `md`, `lg` or `full` on the grid) and loads its own data.
+- A quick action has `to`, or `run()` to open something. The first one is the primary tile.
+- Name the module with the messages `modules.<key>.name` and `.description` (features page, permissions).
+- Paths in a registration have no language prefix. In templates use `localePath('/app/...')`.
+- Optional form fields: `useCapabilities().field('transaction.project')`. When it is false, still show the value
+  read-only on a record that has one. Controls: `useCapabilities().can('cards.manage')`, never the role's name.
+
+## What the shell offers
+
+Auto-imported in the app and in every layer.
+
+| For | Use |
+|---|---|
+| Tenant routes (sends `X-Workspace-Id`) | `useWorkspaceApi().get / post / put / patch / delete(path, ...)` |
+| User-level and admin routes (no header) | `useApi()`, same methods |
+| Loading one thing | `useLoad(loader)`: `data`, `error`, `pending`, `reload()` |
+| A cursor-paged list | `useCursorList(fetchPage)` with `<UiLoadMore>` |
+| The states of a screen | `<UiAsync :pending :error :empty @retry>` around the content |
+| A form | `useFormSubmit()`: `run()`, `pending`, `error`, `errorCode`, `fieldError(name)` |
+| An error as a sentence | `useApiErrorMessage()(error)`; add a code's text as `errors.codes.<code>` |
+| Short confirmations | `useToasts().success() / .error()` |
+| Who is signed in | `useSession()`: `user`, `status`, `load()`, `login()`, `logout()` |
+| The workspace | `useWorkspaces()`: `current`, `list`, `switchTo(id)`, `create()` |
+| What to show | `useCapabilities()`: `can()`, `field()`, `refresh({ fresh: true })` after changing modules or preferences |
+| Money and dates | `<UiMoney :amount :currency plus>`, `formatMoney()`, `formatDate()`, `formatDateTime()` |
+
+Handled centrally, so no screen repeats it: the CSRF cookie, 401 (to sign-in and back), `403 module_disabled`
+(capabilities again), `403 workspace_forbidden` (another workspace), and the impersonation banner.
+
+Base components are `app/components/ui/Ui*.vue`; each file starts with how to use it. The design tokens are in
+`app/assets/css/main.css`: use `bg-surface`, `text-muted`, `text-section`, `rounded-card` and so on, never a raw hex
+value or a Tailwind default colour (those are switched off).
+
+## The super-admin panel (`layers/admin`)
+
+It builds on the same pieces, without workspaces or capabilities:
+
+- `app/pages/admin.vue` as the parent of `app/pages/admin/*`, with
+  `definePageMeta({ layout: 'admin', middleware: ['auth'] })`. `auth` only checks that somebody is signed in and
+  brings them back after sign-in; whether they are a super-admin is the API's answer.
+- `app/layouts/admin.vue` around `<ShellFrame>` (slots `brand`, `nav`, `banner`, default) with `<ShellLogo>`,
+  `<ShellNavItem>`, `<ShellLocaleSwitcher>` and one `<UiToasts />`.
+- `useApi()` for `/admin/...`.
+- After `POST /admin/impersonations`, call `hardNavigate(localePath('/app'))`: a full page load, so nothing of the
+  admin stays in memory. The banner appears by itself from the `X-Impersonation` header, and "End" returns to
+  `/admin`.
+
+## Tests
+
+`tests/fixtures/data.ts` holds sample answers, checked against `/contracts` by `tests/unit/contract.test.ts`.
+`tests/support/fake-api.ts` plays the API with them; `open('/en/app', new FakeApi())` from `tests/support/nuxt.ts`
+mounts the whole app at an address, and `stubApi(page)` from `tests/e2e/support.ts` does the same in the browser.
 
 ## Rules that tests enforce
 
 - Every i18n key exists in both `i18n/locales/ar.json` and `en.json` (`tests/unit/i18n-parity.test.ts`).
 - The product name is never written in code or templates: use the `app.name` key.
 - Use logical CSS properties (`ms-`, `me-`, `ps-`, `pe-`) so right-to-left works without overrides.
+  A block that is always left to right keeps its alignment when `ltr-run` sits on an inline element inside it.
+- Tailwind reads the class names of the layers (`@source` in `main.css`).
