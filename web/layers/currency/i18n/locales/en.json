@@ -69,6 +69,7 @@
     },
     "money": {
       "reads_as": "This is",
+      "read_other": "I mean",
       "number": "Write a number, such as 1250.50.",
       "negative": "Write the amount without a minus sign.",
       "decimals": "{currency} has at most {count} decimals.",

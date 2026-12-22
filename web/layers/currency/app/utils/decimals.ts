@@ -5,10 +5,12 @@ export interface TypedNumber {
   negative: boolean
   /** Without leading zeros: `0`, `1250`. */
   whole: string
-  /** The digits after the decimal sign, without zeros at the end. */
+  /** The digits after the decimal sign, all that were typed: `1.250` has three. */
   fraction: string
   /** There was a comma in it, which can be read in two ways: say which one was taken. */
   comma: boolean
+  /** The other way to read one comma that was taken for thousands: `12.505` for `12,505`. Null when there is none. */
+  asDecimal: string | null
 }
 
 // Direction marks that come along when an amount is copied from a page.
@@ -22,6 +24,7 @@ const latinDigits = (text: string): string =>
  * `٬`, `'` or a space between thousands. A single comma that cannot stand between thousands is a decimal comma
  * (`12,5`, `0,500`): the number keys of a phone set to some countries of the region have no other sign.
  * Null when it is no number, and when it could be read in more than one way (`1.250,50`, `1,25,000`).
+ * The mobile app reads the same way (features/currency/domain/typed_number.dart): keep the two alike.
  */
 export function readNumber(text: string): TypedNumber | null {
   const tidy = latinDigits(text.normalize('NFKC').replace(MARKS, ''))
@@ -40,8 +43,9 @@ export function readNumber(text: string): TypedNumber | null {
   return {
     negative: sign === '-',
     whole: (whole ?? '').replace(/^0+/, '') || '0',
-    fraction: (fraction ?? '').replace(/0+$/, ''),
+    fraction: fraction ?? '',
     comma: body.includes(','),
+    asDecimal: /^[1-9]\d{0,2},\d{3}$/.test(body) ? (sign === '-' ? '-' : '') + body.replace(',', '.') : null,
   }
 }
 

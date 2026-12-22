@@ -195,7 +195,7 @@ describe('MoneyInput', () => {
         await settle()
       },
       leave: async () => {
-        await input.trigger('blur')
+        await input.trigger('focusout')
         await settle()
       },
     }
@@ -219,6 +219,32 @@ describe('MoneyInput', () => {
     await money.leave()
     expect(money.value()).toBe(shown)
     expect(form).toMatchObject({ amount, invalid: false })
+  })
+
+  it('lets somebody whose keypad has only a comma say that it is a decimal one', async () => {
+    form.of = 'KWD'
+    const money = await openMoney()
+    await money.type('12,505')
+    expect(form.amount).toBe(12505000)
+    const button = money.view.get('money-read-other')
+    expect(button.text()).toBe('I mean 12.505')
+
+    // On the way there with the keyboard the button stays.
+    await money.input.trigger('focusout', { relatedTarget: button.element })
+    expect(money.view.find('money-read-other').exists()).toBe(true)
+    await button.trigger('click')
+    await settle()
+    expect(form.amount).toBe(12505)
+    expect(money.view.find('money-read-other').exists()).toBe(false)
+    await money.leave()
+    expect(money.value()).toBe('12.505')
+  })
+
+  it('does not ask about a comma that has one meaning', async () => {
+    const money = await openMoney()
+    await money.type('1,250')
+    expect(money.view.get('money-reads-as').text()).toContain('1,250')
+    expect(money.view.find('money-read-other').exists()).toBe(false)
   })
 
   it('says how many decimals there are, at once', async () => {

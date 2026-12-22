@@ -5,7 +5,10 @@ import type { TypedNumber } from './decimals'
 /** Why what is typed is no amount in this currency. */
 export type MoneyProblem = 'number' | 'negative' | 'decimals' | 'large'
 
-/** The amount in minor units. Zeros after the last decimal of the currency are no problem: `12.00` is 12 JPY. */
+/**
+ * The amount in minor units. Decimals count as they were typed: `1.250` has one too many for EGP, because whoever typed
+ * it more likely meant a thousand than 1.25.
+ */
 export function toMinorUnits(typed: TypedNumber, exponent: number): number | MoneyProblem {
   if (typed.fraction.length > exponent) return 'decimals'
   const units = BigInt(typed.whole + typed.fraction.padEnd(exponent, '0'))

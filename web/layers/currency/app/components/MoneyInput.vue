@@ -73,7 +73,9 @@ function onFocus(): void {
   if (reading.value.amount !== null) text.value = typing(reading.value.amount)
 }
 
-function onBlur(): void {
+function onBlur(event: FocusEvent): void {
+  // On the way to the button below the field: it stays, and so does what was typed.
+  if (event.relatedTarget instanceof Node && field.value?.contains(event.relatedTarget)) return
   focused.value = false
   if (reading.value.amount !== null) text.value = atRest(reading.value.amount)
 }
@@ -89,12 +91,21 @@ const problem = computed(() => {
 // A comma can mean two things; the person sees which one it was before leaving the field.
 const readsAs = computed(() => (focused.value && typed.value?.comma && reading.value.amount !== null ? moneyParts(reading.value.amount, props.currency, locale.value, { exponent: exponent.value }) : null))
 
+// Unless "12,505" is a decimal number for whoever types it, on a keypad that has no point. Only a currency with three
+// decimals can mean that.
+const other = computed(() => (readsAs.value && exponent.value === 3 ? (typed.value?.asDecimal ?? null) : null))
+const field = useTemplateRef<HTMLElement>('field')
+function readOtherWay(): void {
+  if (other.value) text.value = other.value
+  field.value?.querySelector('input')?.focus()
+}
+
 const currencyFirst = computed(() => !locale.value.startsWith('ar'))
 const placeholder = computed(() => (exponent.value ? `0.${'0'.repeat(exponent.value)}` : '0'))
 </script>
 
 <template>
-  <div>
+  <div ref="field" @focusout="onBlur">
     <UiField v-slot="{ id, describedBy, invalid }" :label="label" :hint="hint" :error="problem ?? error" :required="required" :hide-label="hideLabel">
       <!-- The currency is a second label, so it is read out with the name of the field. -->
       <div
@@ -119,12 +130,15 @@ const placeholder = computed(() => (exponent.value ? `0.${'0'.repeat(exponent.va
           class="w-full min-w-0 flex-1 bg-transparent px-3 text-body tabular-nums text-ink outline-none disabled:text-muted rtl:text-end"
           data-testid="money-input"
           @focus="onFocus"
-          @blur="onBlur"
         >
       </div>
     </UiField>
     <p role="status" class="text-caption text-muted" :class="readsAs ? 'mt-1.5' : ''" data-testid="money-reads-as">
       <template v-if="readsAs">{{ t('currency.money.reads_as') }} <bdi v-if="readsAs.currencyFirst">{{ readsAs.currency }}</bdi> <bdi class="ltr-run">{{ readsAs.sign }}{{ readsAs.number }}</bdi> <bdi v-if="!readsAs.currencyFirst">{{ readsAs.currency }}</bdi></template>
     </p>
+    <!-- The press must not take the focus out of the field: the button would be gone before it is clicked. -->
+    <button v-if="other" type="button" class="min-h-11 text-caption font-semibold text-primary" data-testid="money-read-other" @mousedown.prevent @click="readOtherWay">
+      {{ t('currency.money.read_other') }} <bdi class="ltr-run">{{ other }}</bdi>
+    </button>
   </div>
 </template>

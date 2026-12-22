@@ -20,7 +20,9 @@ export type RateProblem = 'number' | 'zero' | 'decimals' | 'large'
 
 /** What somebody typed as a rate, as the string the API takes, or why it takes none. */
 export function readRate(text: string): { rate: string; problem: null } | { rate: null; problem: RateProblem } {
-  const typed = readNumber(text)
+  const number = readNumber(text)
+  // Zeros at the end say nothing in a rate.
+  const typed = number && { ...number, fraction: number.fraction.replace(/0+$/, '') }
   const refused = (problem: RateProblem) => ({ rate: null, problem })
   if (!typed) return refused('number')
   if (typed.fraction.length > RATE_DECIMALS) return refused('decimals')
