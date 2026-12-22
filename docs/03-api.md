@@ -67,6 +67,7 @@ suggestions                GET /suggestions, POST /suggestions/{id}/accept|dismi
 
 ```
 accounts                   CRUD + POST /accounts/{id}/archive
+                           PATCH restores it: { is_archived: false }
                            POST /accounts/{id}/reconcile, GET /accounts/{id}/reconciliations
 categories                 CRUD + POST /categories/reorder
 tags                       CRUD
