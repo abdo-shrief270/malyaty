@@ -105,7 +105,7 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
       if (left) {
         // No longer a member: the workspace list changes and the app moves to another workspace.
         Navigator.of(context).popUntil((route) => route.isFirst);
-        ref.invalidate(workspacesProvider);
+        ref.invalidate(workspacesLoaderProvider);
       } else {
         Navigator.of(context).pop();
         ref.invalidate(membersProvider);

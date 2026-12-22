@@ -28,7 +28,7 @@ class HomeScreen extends ConsumerWidget {
         child: RefreshIndicator(
           onRefresh: () async {
             try {
-              await ref.read(workspacesProvider.notifier).refresh();
+              await ref.read(workspacesLoaderProvider.notifier).refresh();
               await ref.read(capabilitiesLoaderProvider.notifier).refresh();
             } on Exception {
               // The error state on the screen says what went wrong.

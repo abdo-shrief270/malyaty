@@ -50,7 +50,7 @@ class _CreateWorkspaceScreenState extends ConsumerState<CreateWorkspaceScreen> {
       _error = null;
     });
     try {
-      await ref.read(workspacesProvider.notifier).create(type: _type, name: name);
+      await ref.read(workspacesLoaderProvider.notifier).create(type: _type, name: name);
       if (!mounted) return;
       if (!widget.first) Navigator.of(context).pop();
     } on ApiFailure catch (failure) {

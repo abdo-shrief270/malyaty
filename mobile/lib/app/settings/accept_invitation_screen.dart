@@ -109,8 +109,8 @@ class _AcceptInvitationScreenState extends ConsumerState<AcceptInvitationScreen>
       final message = context.t('invite.joined', {'workspace': workspace.name});
       final messenger = ScaffoldMessenger.of(context);
       // The new workspace joins the list and becomes the current one.
-      ref.read(workspacesProvider.notifier).add(workspace);
-      ref.invalidate(workspacesProvider);
+      ref.read(workspacesLoaderProvider.notifier).add(workspace);
+      ref.invalidate(workspacesLoaderProvider);
       Navigator.of(context).popUntil((route) => route.isFirst);
       messenger.showSnackBar(SnackBar(content: Text(message)));
     } on ApiFailure catch (failure) {

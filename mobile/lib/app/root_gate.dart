@@ -72,7 +72,7 @@ class _SignedInState extends ConsumerState<_SignedIn> {
     if (workspaces.hasError) {
       return _Unreachable(
         error: workspaces.error,
-        onRetry: () => ref.invalidate(workspacesProvider),
+        onRetry: () => ref.invalidate(workspacesLoaderProvider),
         onSignOut: () => ref.read(sessionProvider.notifier).signOut(),
       );
     }

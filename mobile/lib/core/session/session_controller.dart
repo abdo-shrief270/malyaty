@@ -41,7 +41,7 @@ class SessionState {
 class SessionController extends Notifier<SessionState> {
   static const tokenKey = 'auth.token';
   static const userKey = 'auth.user';
-  static const selectedWorkspaceKey = 'workspace.current';
+  static const selectedWorkspaceKey = 'workspace.selected';
 
   AuthApi get _auth => ref.read(authApiProvider);
 

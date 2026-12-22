@@ -34,7 +34,7 @@ class _WorkspaceSwitcher extends ConsumerWidget {
       children: [
         AsyncBody<List<Workspace>>(
           value: workspaces,
-          onRetry: () => ref.invalidate(workspacesProvider),
+          onRetry: () => ref.invalidate(workspacesLoaderProvider),
           loading: const LoadingBlocks(rows: 2),
           builder: (context, list) => list.isEmpty
               ? EmptyState(message: context.t('workspace.empty'))

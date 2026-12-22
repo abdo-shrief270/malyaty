@@ -72,7 +72,7 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
     });
     try {
       await ref
-          .read(workspacesProvider.notifier)
+          .read(workspacesLoaderProvider.notifier)
           .updateCurrent(name: name, country: _country, timezone: _timezone, locale: _locale);
       if (mounted) showAppMessage(context, context.t('common.saved'));
     } on ApiFailure catch (failure) {
@@ -274,7 +274,7 @@ class _DeleteFormState extends ConsumerState<_DeleteForm> {
     });
     try {
       if (_needsCode) await ref.read(authApiProvider).answerChallenge(code: _code.text.trim());
-      await ref.read(workspacesProvider.notifier).deleteCurrent();
+      await ref.read(workspacesLoaderProvider.notifier).deleteCurrent();
       if (!mounted) return;
       final message = context.t('workspace.deleted');
       final messenger = ScaffoldMessenger.of(context);

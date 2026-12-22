@@ -69,6 +69,27 @@ final sessionProvider = NotifierProvider<SessionController, SessionState>(Sessio
 final currentUserProvider = Provider<User?>((ref) => ref.watch(sessionProvider.select((s) => s.user)));
 
 // ---------------------------------------------------------------------------------------------------------------
+// Answers that belong to somebody
+
+/// An answer with whose it is: a user, or a user in one workspace. Riverpod keeps showing the last value of a
+/// provider while the next one loads; for these that would be another person's or another workspace's data.
+typedef Owned<T> = ({String owner, T value});
+
+/// What [loaded] says about [owner]. Until its own answer is there it is loading (or has failed): somebody else's
+/// value is never passed on. A failed refresh keeps the last value of the same owner.
+AsyncValue<T> _onlyOf<T>(AsyncValue<Owned<T>> loaded, String owner) {
+  final last = loaded.value;
+  if (last != null && last.owner == owner) return AsyncData(last.value);
+  if (loaded.hasError && !loaded.isLoading) return AsyncError(loaded.error!, loaded.stackTrace!);
+  return const AsyncLoading();
+}
+
+/// The id of the signed-in user, or an empty string.
+final _userIdProvider = Provider<String>(
+  (ref) => ref.watch(sessionProvider.select((s) => s.isSignedIn ? s.user?.id ?? '' : '')),
+);
+
+// ---------------------------------------------------------------------------------------------------------------
 // Workspaces
 
 /// The workspace the user picked on this phone, remembered between starts. It is a wish: [currentWorkspaceIdProvider]
@@ -90,29 +111,23 @@ class SelectedWorkspaceId extends Notifier<String?> {
 final selectedWorkspaceIdProvider = NotifierProvider<SelectedWorkspaceId, String?>(SelectedWorkspaceId.new);
 
 /// `GET /me/workspaces`. The last answer is kept for display when the API cannot be reached.
-class WorkspacesController extends AsyncNotifier<List<Workspace>> {
+class WorkspacesController extends AsyncNotifier<Owned<List<Workspace>>> {
   static const cacheName = 'workspaces';
-  String? _userId;
 
   @override
-  Future<List<Workspace>> build() async {
-    final userId = ref.watch(sessionProvider.select((s) => s.isSignedIn ? s.user?.id : null));
-    if (userId != _userId) {
-      // Another person: while their list loads, nothing of the last one's may be shown or used.
-      _userId = userId;
-      state = const AsyncLoading();
-    }
-    if (userId == null) return const [];
+  Future<Owned<List<Workspace>>> build() async {
+    final userId = ref.watch(_userIdProvider);
+    if (userId.isEmpty) return (owner: userId, value: const <Workspace>[]);
     final cache = ref.read(displayCacheProvider);
     final session = ref.read(sessionProvider.notifier);
     try {
       final json = await ref.read(workspaceApiProvider).listRaw();
       if (session.isUser(userId)) unawaited(cache.write(cacheName, json));
-      return WorkspaceApi.parseList(json);
+      return (owner: userId, value: WorkspaceApi.parseList(json));
     } on ApiFailure catch (failure) {
       final cached = failure is UnauthenticatedFailure ? null : cache.read(cacheName);
       if (cached == null) rethrow;
-      return WorkspaceApi.parseList(cached);
+      return (owner: userId, value: WorkspaceApi.parseList(cached));
     }
   }
 
@@ -120,6 +135,11 @@ class WorkspacesController extends AsyncNotifier<List<Workspace>> {
     ref.invalidateSelf();
     await future;
   }
+
+  /// The list as it is shown now, and the same list after a write that changed it.
+  List<Workspace> get _shown => _onlyOf(state, ref.read(_userIdProvider)).value ?? const [];
+
+  void _show(List<Workspace> workspaces) => state = AsyncData((owner: ref.read(_userIdProvider), value: workspaces));
 
   /// `POST /workspaces`, then switches to the new workspace.
   Future<Workspace> create({required String type, required String name, String? baseCurrency}) async {
@@ -139,9 +159,7 @@ class WorkspacesController extends AsyncNotifier<List<Workspace>> {
     final workspace = await ref
         .read(workspaceApiProvider)
         .update(id, name: name, country: country, timezone: timezone, locale: locale);
-    if (ref.mounted) {
-      state = AsyncData([for (final w in state.value ?? const <Workspace>[]) w.id == id ? workspace : w]);
-    }
+    if (ref.mounted) _show([for (final w in _shown) w.id == id ? workspace : w]);
     return workspace;
   }
 
@@ -150,20 +168,26 @@ class WorkspacesController extends AsyncNotifier<List<Workspace>> {
     final id = ref.read(currentWorkspaceIdProvider)!;
     await ref.read(workspaceApiProvider).delete(id);
     if (!ref.mounted) return;
-    state = AsyncData([...?state.value?.where((w) => w.id != id)]);
+    _show([..._shown.where((w) => w.id != id)]);
     ref.invalidateSelf();
   }
 
   /// Adds a workspace the API just returned (created, or joined through an invitation) and switches to it.
   void add(Workspace workspace) {
     if (!ref.mounted) return;
-    final current = state.value ?? const <Workspace>[];
-    state = AsyncData([...current.where((w) => w.id != workspace.id), workspace]);
+    _show([..._shown.where((w) => w.id != workspace.id), workspace]);
     ref.read(selectedWorkspaceIdProvider.notifier).set(workspace.id);
   }
 }
 
-final workspacesProvider = AsyncNotifierProvider<WorkspacesController, List<Workspace>>(WorkspacesController.new);
+final workspacesLoaderProvider = AsyncNotifierProvider<WorkspacesController, Owned<List<Workspace>>>(
+  WorkspacesController.new,
+);
+
+/// The workspaces of the signed-in user: what every screen reads. Writes go through [workspacesLoaderProvider].
+final workspacesProvider = Provider<AsyncValue<List<Workspace>>>(
+  (ref) => _onlyOf(ref.watch(workspacesLoaderProvider), ref.watch(_userIdProvider)),
+);
 
 /// The workspace every tenant call is made in (the `X-Workspace-Id` header): the one picked on this phone, else the
 /// one the API says was open last, else the oldest. Null when the user has no workspace yet.
@@ -193,35 +217,32 @@ final currentWorkspaceProvider = Provider<Workspace?>((ref) {
 /// Loads `GET /me/capabilities` for the current workspace: again on every workspace switch, when something that
 /// changes them was saved ([refresh]), and when the API answers `403 module_disabled`. The last answer per
 /// workspace is kept for display when the API cannot be reached.
-class CapabilitiesLoader extends AsyncNotifier<Capabilities?> {
-  String? _userId;
+class CapabilitiesLoader extends AsyncNotifier<Owned<Capabilities?>> {
+  /// Another person in the same workspace holds other rights, so the owner is both.
+  static String owner(String userId, String? workspaceId) => '$userId/${workspaceId ?? ''}';
 
   @override
-  Future<Capabilities?> build() async {
-    final userId = ref.watch(sessionProvider.select((s) => s.isSignedIn ? s.user?.id : null));
+  Future<Owned<Capabilities?>> build() async {
+    final userId = ref.watch(_userIdProvider);
     final workspaceId = ref.watch(currentWorkspaceIdProvider);
-    if (userId != _userId) {
-      // Another person in the same workspace holds other rights.
-      _userId = userId;
-      state = const AsyncLoading();
-    }
-    if (userId == null || workspaceId == null) return null;
+    final owner = CapabilitiesLoader.owner(userId, workspaceId);
+    if (userId.isEmpty || workspaceId == null) return (owner: owner, value: null);
     final cache = ref.read(displayCacheProvider);
     final session = ref.read(sessionProvider.notifier);
     final cacheName = 'capabilities.$workspaceId';
     try {
       final json = await ref.read(workspaceApiProvider).capabilitiesRaw();
       if (session.isUser(userId)) unawaited(cache.write(cacheName, json));
-      return WorkspaceApi.parseCapabilities(json);
+      return (owner: owner, value: WorkspaceApi.parseCapabilities(json));
     } on ApiFailure catch (failure) {
       if (failure is ForbiddenFailure && failure.code == 'workspace_forbidden') {
         // No longer a member of it: the list is stale, and another workspace becomes the current one.
-        ref.invalidate(workspacesProvider);
+        ref.invalidate(workspacesLoaderProvider);
         rethrow;
       }
       final cached = failure is UnauthenticatedFailure ? null : cache.read(cacheName);
       if (cached == null) rethrow;
-      return WorkspaceApi.parseCapabilities(cached, fromCache: true);
+      return (owner: owner, value: WorkspaceApi.parseCapabilities(cached, fromCache: true));
     }
   }
 
@@ -231,18 +252,19 @@ class CapabilitiesLoader extends AsyncNotifier<Capabilities?> {
   }
 }
 
-final capabilitiesLoaderProvider = AsyncNotifierProvider<CapabilitiesLoader, Capabilities?>(CapabilitiesLoader.new);
+final capabilitiesLoaderProvider = AsyncNotifierProvider<CapabilitiesLoader, Owned<Capabilities?>>(
+  CapabilitiesLoader.new,
+);
 
 /// The capabilities of the current workspace: what every screen reads to decide what to show (CLAUDE.md rule 6).
 /// While another workspace's answer is still loading, this is loading too: the app never shows one workspace with
 /// the navigation of another.
-final capabilitiesProvider = Provider<AsyncValue<Capabilities?>>((ref) {
-  final workspaceId = ref.watch(currentWorkspaceIdProvider);
-  final loaded = ref.watch(capabilitiesLoaderProvider);
-  final capabilities = loaded.value;
-  if (capabilities != null && capabilities.workspaceId != workspaceId) return const AsyncLoading();
-  return loaded;
-});
+final capabilitiesProvider = Provider<AsyncValue<Capabilities?>>(
+  (ref) => _onlyOf(
+    ref.watch(capabilitiesLoaderProvider),
+    CapabilitiesLoader.owner(ref.watch(_userIdProvider), ref.watch(currentWorkspaceIdProvider)),
+  ),
+);
 
 /// Whether the member holds [permission] in the current workspace. False while the capabilities are unknown.
 final canProvider = Provider.family<bool, String>(
