@@ -45,10 +45,20 @@ return new class extends Migration
         DB::statement('alter table categories add constraint categories_system_not_archived_check check (system_key is null or not is_archived)');
         DB::statement('alter table categories add constraint categories_not_own_parent_check check (parent_id <> id)');
         TenantTable::secure('categories');
+
+        // The workspaces that had their chance at the default categories (Actions\SeedDefaultCategories).
+        Schema::create('category_seeds', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            TenantTable::workspaceColumn($table);
+            $table->timestampsTz();
+            $table->unique('workspace_id');
+        });
+        TenantTable::secure('category_seeds');
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('category_seeds');
         Schema::dropIfExists('categories');
     }
 };

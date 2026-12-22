@@ -57,10 +57,14 @@ final class CategoryTree
         return $problem === null ? $parent : throw self::invalid('parent_id', $problem);
     }
 
-    /** `422 validation_failed` on a field, with a message of this module. */
-    public static function invalid(string $field, string $message): ApiException
+    /**
+     * `422 validation_failed` on a field, with a message of this module.
+     *
+     * @param  array<string, int|string>  $replace
+     */
+    public static function invalid(string $field, string $message, array $replace = []): ApiException
     {
-        return ApiException::unprocessable('validation_failed', details: ['fields' => [$field => [__('categories::errors.'.$message)]]]);
+        return ApiException::unprocessable('validation_failed', details: ['fields' => [$field => [__('categories::errors.'.$message, $replace)]]]);
     }
 
     /** The bound workspace with its language, which the Kernel's Workspace does not tell. */

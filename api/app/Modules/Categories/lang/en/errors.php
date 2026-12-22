@@ -18,4 +18,8 @@ return [
     'order_incomplete' => 'The list must name every category of the group once. Reload the list and try again.',
     'tag_exists' => 'There is a tag with this name already.',
     'tags_unknown' => 'One of these tags does not exist in this workspace.',
+    'tag_name_invalid' => 'The name of a tag has 1 to :max characters, and at least one of them can be seen.',
+    'category_unknown' => 'This category does not exist in this workspace.',
+    'category_is_archived' => 'This category is archived. Choose another one.',
+    'category_of_other_kind' => 'This category is of the other type. Choose an income category for income and an expense category for an expense.',
 ];

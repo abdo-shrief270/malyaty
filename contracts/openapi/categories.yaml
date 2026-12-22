@@ -5,8 +5,9 @@
 #
 # Who may do what: everybody with `categories.view` reads. `categories.create` adds categories and tags.
 # `categories.update` and `categories.delete` reach the categories and tags the caller made; with `categories.manage`
-# they reach every one, the default ones included. Reordering moves other people's categories too, so it needs
-# `categories.manage`. Each category and tag says in `can` what the caller may do with it.
+# they reach every one, the default ones included. Deleting a tag that anything carries needs `categories.manage` too,
+# whoever made it, because it takes the tag off everybody's entries. Reordering moves other people's categories too, so
+# it needs `categories.manage`. Each category and tag says in `can` what the caller may do with it.
 openapi: 3.1.0
 info:
   title: Categories
@@ -134,8 +135,9 @@ paths:
         Needs `categories.update`, on a category the caller made, or `categories.manage`. Send only what changes.
 
 
-        Archiving a parent archives its children with it, which needs the right to change each of them. Restoring a
-        parent restores only the parent. A child cannot be restored while its parent is archived
+        Archiving a parent archives its children with it, which needs the right to change each of them: without
+        `categories.manage` it answers 403 when an active child was made by somebody else (see `can.archive`).
+        Restoring a parent restores only the parent. A child cannot be restored while its parent is archived
         (`409 category_parent_archived`), unless the same request moves it to another parent.
 
 
@@ -196,7 +198,8 @@ paths:
     get:
       operationId: listTags
       summary: The tags of the workspace
-      description: Needs `categories.view`. Cursor-paginated, by name.
+      description: >-
+        Needs `categories.view`. Cursor-paginated, by name as it is compared (see createTag).
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/Cursor" }
@@ -204,7 +207,7 @@ paths:
         - name: "filter[name]"
           in: query
           required: false
-          description: Tags whose name contains this text, whatever its case.
+          description: Tags whose name contains this text, both compared as in createTag.
           schema: { type: string, maxLength: 50 }
       responses:
         "200":
@@ -224,8 +227,11 @@ paths:
       operationId: createTag
       summary: Create a tag
       description: >-
-        Needs `categories.create`. A name is used once in a workspace, compared without case and without spaces around
-        it; one that exists already answers `422 validation_failed` on `name`.
+        Needs `categories.create`. A name is kept as typed, without spaces around it, and used once in a workspace.
+        Names that look the same are the same name: they are compared without case, invisible marks, tashkeel and
+        tatweel, with أ إ آ ٱ as ا, ى as ي, ة as ه, Arabic-Indic and Persian digits as 0-9, and compatibility forms
+        (such as full-width letters) as the plain ones. A name that exists already, and one of which nothing is left
+        when it is compared, answer `422 validation_failed` on `name`.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -263,7 +269,7 @@ paths:
     patch:
       operationId: updateTag
       summary: Rename a tag
-      description: Needs `categories.update`, on a tag the caller made, or `categories.manage`.
+      description: Needs `categories.update`, on a tag the caller made, or `categories.manage`. Names are compared as in createTag.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -286,8 +292,8 @@ paths:
       operationId: deleteTag
       summary: Delete a tag
       description: >-
-        Needs `categories.delete`, on a tag the caller made, or `categories.manage`. The tag is taken off everything
-        that carries it; nothing else is deleted.
+        Needs `categories.delete`, on a tag the caller made and that nothing carries, or `categories.manage`. The tag
+        is taken off everything that carries it; nothing else is deleted.
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Deleted. }
@@ -317,10 +323,15 @@ components:
         can:
           type: object
           description: What the caller may do with it.
-          required: [update, delete]
+          required: [update, archive, delete]
           additionalProperties: false
           properties:
-            update: { type: boolean }
+            update: { type: boolean, description: Also decides about restoring it. }
+            archive:
+              type: boolean
+              description: >-
+                Whether PATCH `is_archived: true` would be accepted. False on a system category, and without
+                `categories.manage` on a category with an active child that the caller did not make.
             delete: { type: boolean, description: Always false on a system category. A category in use is still refused. }
         created_at: { type: string, format: date-time }
     CategoryResponse:
@@ -347,7 +358,7 @@ components:
           additionalProperties: false
           properties:
             update: { type: boolean }
-            delete: { type: boolean }
+            delete: { type: boolean, description: False without `categories.manage` as soon as anything carries the tag. }
         created_at: { type: string, format: date-time }
     TagResponse:
       type: object

@@ -65,6 +65,7 @@ final class DefaultCategories
                 'housing' => ['icon' => 'house', 'color' => self::BLUE, 'group' => 'needs', 'children' => [
                     'home_rent' => ['icon' => 'key'],
                     'home_upkeep' => ['icon' => 'wrench'],
+                    'home_help' => ['icon' => 'hand-helping'],
                     'furniture' => ['icon' => 'sofa', 'group' => 'wants'],
                 ]],
                 'bills' => ['icon' => 'receipt', 'color' => self::CYAN, 'group' => 'needs', 'children' => [
@@ -80,10 +81,12 @@ final class DefaultCategories
                     'fuel' => ['icon' => 'fuel'],
                     'car_maintenance' => ['icon' => 'wrench'],
                     'car_papers' => ['icon' => 'shield-check'],
+                    'parking_fines' => ['icon' => 'parking-meter'],
                 ]],
                 'health' => ['icon' => 'heart-pulse', 'color' => self::RED, 'group' => 'needs', 'children' => [
                     'doctors' => ['icon' => 'stethoscope'],
                     'medicine' => ['icon' => 'pill'],
+                    'insurance' => ['icon' => 'umbrella'],
                 ]],
                 'education' => ['icon' => 'graduation-cap', 'color' => self::PURPLE, 'group' => 'needs', 'children' => [
                     'school_fees' => ['icon' => 'school'],
@@ -99,6 +102,7 @@ final class DefaultCategories
                     'clothes' => ['icon' => 'shirt'],
                     'personal_care' => ['icon' => 'scissors'],
                     'electronics' => ['icon' => 'monitor'],
+                    'cigarettes' => ['icon' => 'cigarette'],
                 ]],
                 'leisure' => ['icon' => 'ticket', 'color' => self::TEAL, 'group' => 'wants', 'children' => [
                     'outings' => ['icon' => 'party-popper'],
@@ -197,6 +201,7 @@ final class DefaultCategories
                     'stationery' => ['icon' => 'paperclip'],
                 ]],
                 'professional_services' => ['icon' => 'scale', 'color' => self::AMBER, 'group' => 'needs'],
+                'business_insurance' => ['icon' => 'umbrella', 'color' => self::CYAN, 'group' => 'needs'],
                 'taxes_licences' => ['icon' => 'file-text', 'color' => self::RED, 'group' => 'needs', 'children' => [
                     'taxes' => ['icon' => 'calculator'],
                     'licences' => ['icon' => 'file-badge'],

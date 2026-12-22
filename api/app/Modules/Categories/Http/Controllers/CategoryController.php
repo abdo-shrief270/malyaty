@@ -23,7 +23,7 @@ final class CategoryController
     {
         Gate::authorize('viewAny', Category::class);
 
-        $query = Category::query()->inTreeOrder();
+        $query = Category::query()->inTreeOrder()->withActiveChildrenOfOthers((string) $request->user()?->getAuthIdentifier());
         if (($kind = $request->kind()) !== null) {
             $query->where('categories.kind', $kind);
         }

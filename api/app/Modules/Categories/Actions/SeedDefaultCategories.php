@@ -3,6 +3,7 @@
 namespace App\Modules\Categories\Actions;
 
 use App\Modules\Categories\Models\Category;
+use App\Modules\Categories\Models\CategorySeed;
 use App\Modules\Categories\Support\CategoryTree;
 use App\Modules\Categories\Support\DefaultCategories;
 use App\Modules\Categories\Support\SystemCategories;
@@ -10,8 +11,9 @@ use App\Modules\Kernel\Activity\ActivityLogger;
 use Illuminate\Support\Arr;
 
 /**
- * Gives the bound workspace its default categories, in the language of the workspace. Safe to call again: a
- * workspace that has categories of its own keeps exactly those, and only missing system categories are added.
+ * Gives the bound workspace its default categories, in the language of the workspace. Only once: the workspace is
+ * marked (Models\CategorySeed), so people who delete every default category do not get them back. A workspace that has
+ * categories of its own before that keeps exactly those. Later calls add missing system categories and nothing else.
  */
 final class SeedDefaultCategories
 {
@@ -26,7 +28,12 @@ final class SeedDefaultCategories
     {
         return $this->tree->change(function (): int {
             $workspace = $this->tree->workspace();
-            $rows = $this->missing($workspace->type, $workspace->locale);
+            $seeded = CategorySeed::query()->exists();
+            $everything = ! $seeded && Category::query()->whereNull('system_key')->doesntExist();
+            $rows = $this->missing($workspace->type, $workspace->locale, $everything);
+            if (! $seeded) {
+                CategorySeed::query()->create();
+            }
             if ($rows === []) {
                 return 0;
             }
@@ -41,12 +48,12 @@ final class SeedDefaultCategories
     }
 
     /**
+     * @param  bool  $everything  false for the system categories alone
      * @return list<Category> unsaved, each parent before its children
      */
-    private function missing(string $workspaceType, string $locale): array
+    private function missing(string $workspaceType, string $locale, bool $everything): array
     {
         $systemIds = Category::query()->whereNotNull('system_key')->pluck('id', 'system_key')->all();
-        $everything = Category::query()->whereNull('system_key')->doesntExist();
         $lastSort = (int) Category::query()->max('sort');
 
         $rows = [];

@@ -14,8 +14,9 @@ return new class extends Migration
             TenantTable::workspaceColumn($table);
             $table->string('name', 50);
             // The name as it is compared (Models\Tag::keyOf). Made by the application, because the database folds case
-            // by its own locale, which may know only Latin letters.
-            $table->string('name_key', 200);
+            // by its own locale, which may know only Latin letters. Longer than the name: one character of it can
+            // stand for up to eighteen.
+            $table->string('name_key', 900);
             $table->foreignUlid('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestampsTz();
             $table->unique(['workspace_id', 'name_key']);
