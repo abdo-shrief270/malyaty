@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Modules\Auth;
+
+use App\Modules\Auth\Http\Middleware\RequireRecentTwoFactor;
+use App\Modules\Auth\Http\Middleware\TrackDevice;
+use App\Modules\Auth\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+
+final class AuthServiceProvider extends ServiceProvider
+{
+    public function boot(Router $router): void
+    {
+        $kernel = $this->app->make(HttpKernel::class);
+
+        // The web app signs in with a cookie session on the same site; everything else sends a bearer token.
+        $kernel->prependMiddlewareToGroup('api', EnsureFrontendRequestsAreStateful::class);
+
+        // Runs right after authentication on every API route, whichever module the route belongs to.
+        $kernel->appendMiddlewareToGroup('api', TrackDevice::class);
+        $kernel->addToMiddlewarePriorityAfter(AuthenticatesRequests::class, TrackDevice::class);
+
+        $router->aliasMiddleware('two-factor.recent', RequireRecentTwoFactor::class);
+        $kernel->addToMiddlewarePriorityAfter(TrackDevice::class, RequireRecentTwoFactor::class);
+
+        $this->configureRateLimits();
+    }
+
+    /**
+     * Sign-in is limited per account and address, so guessing one password is slow and one address cannot lock
+     * everybody out. The other public auth routes share a wider limit per address.
+     */
+    private function configureRateLimits(): void
+    {
+        RateLimiter::for('auth-login', function (Request $request): array {
+            $email = is_string($request->input('email')) ? mb_strtolower(trim($request->input('email'))) : '';
+
+            return [
+                Limit::perMinute(5)->by('auth-login:'.hash('sha256', $email).'|'.$request->ip()),
+                Limit::perMinute(30)->by('auth-login:'.$request->ip()),
+            ];
+        });
+
+        // Per route and address, so somebody who asks for a reset link ten times can still register.
+        RateLimiter::for('auth', fn (Request $request): Limit => Limit::perMinute(10)->by('auth:'.$request->route()?->uri().'|'.$request->ip()));
+
+        RateLimiter::for('auth-email', function (Request $request): Limit {
+            $user = $request->user();
+
+            return Limit::perHour(6)->by('auth-email:'.($user instanceof User ? $user->id : $request->ip()));
+        });
+    }
+}

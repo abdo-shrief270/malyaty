@@ -1,0 +1,68 @@
+<?php
+
+use App\Modules\Kernel\Entitlements\ModuleGate;
+use App\Modules\Kernel\Entitlements\Unlimited;
+use App\Modules\Kernel\Modules\ModuleLoader;
+use App\Modules\Kernel\Modules\ModuleRegistry;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Kernel\Testing\TenantFixtureTable;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    $registry = ModuleRegistry::discover(__DIR__.'/Fixtures/Modules', 'App\\Modules\\Kernel\\Tests\\Fixtures\\Modules');
+    app(ModuleLoader::class)->load($registry->get('kernel_notes'));
+    // The Kernel on its own: every module counts as on, as it does before Entitlements binds its gate.
+    app()->bind(ModuleGate::class, Unlimited::class);
+});
+
+it('answers every API error as { error: { code, message, details } }', function (string $uri, int $status, string $code) {
+    $this->getJson($uri)->assertApiError($status, $code)->assertJsonCount(1)->assertJsonCount(3, 'error');
+})->with([
+    'an error thrown on purpose' => ['/api/v1/kernel-errors/api', 429, 'quota_exceeded'],
+    'no session or token' => ['/api/v1/kernel-errors/auth', 401, 'unauthenticated'],
+    'a refused policy' => ['/api/v1/kernel-errors/authorization', 403, 'forbidden'],
+    'an unknown route' => ['/api/v1/nothing-here', 404, 'not_found'],
+    'an unexpected exception' => ['/api/v1/kernel-errors/crash', 500, 'server_error'],
+]);
+
+it('carries the details of the error code', function () {
+    $this->getJson('/api/v1/kernel-errors/api')
+        ->assertJsonPath('error.details', ['metric' => 'ai_credits', 'resets_on' => '2027-01-01']);
+});
+
+it('answers a wrong method and a missing row in the same format', function () {
+    TenantFixtureTable::create();
+    app(WorkspaceContext::class)->bindId(strtolower((string) Str::ulid()));
+
+    $this->deleteJson('/api/v1/kernel-notes')->assertApiError(405, 'method_not_allowed');
+    $this->getJson('/api/v1/kernel-notes/'.strtolower((string) Str::ulid()))->assertApiError(404, 'not_found');
+});
+
+it('answers validation as 422 with the messages per field', function () {
+    TenantFixtureTable::create();
+    app(WorkspaceContext::class)->bindId(strtolower((string) Str::ulid()));
+
+    $this->postJson('/api/v1/kernel-notes', ['price' => ['amount' => 12.5, 'currency' => 'EGP']], ['Accept-Language' => 'en'])
+        ->assertValidationFailed(['title', 'price'])
+        ->assertJsonPath('error.details.fields.price.0', 'The price must be an amount in minor units with a currency code.');
+});
+
+it('never leaks the internals of a crash when debug is off', function () {
+    config(['app.debug' => false]);
+
+    $response = $this->getJson('/api/v1/kernel-errors/crash')->assertApiError(500, 'server_error');
+
+    expect($response->getContent())->not->toContain('secret detail')
+        ->and($response->json('error.details'))->toBe([]);
+});
+
+it('translates error messages to the request language', function () {
+    config(['kernel.default_locale' => 'ar']);
+    $this->getJson('/api/v1/nothing-here', ['Accept-Language' => 'fr'])->assertJsonPath('error.message', 'لم نعثر على ما طلبته.');
+    $this->getJson('/api/v1/nothing-here', ['Accept-Language' => 'en'])->assertJsonPath('error.message', 'We could not find what you asked for.');
+    $this->getJson('/api/v1/nothing-here', ['Accept-Language' => 'ar'])->assertJsonPath('error.message', 'لم نعثر على ما طلبته.');
+});
+
+it('leaves pages outside the API alone', function () {
+    $this->get('/nothing-here')->assertNotFound()->assertHeader('content-type', 'text/html; charset=utf-8');
+});
