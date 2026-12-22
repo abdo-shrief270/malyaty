@@ -3,7 +3,8 @@
 // opened it. Bind with v-model:open.
 const open = defineModel<boolean>('open', { default: false })
 
-withDefaults(defineProps<{ title: string; description?: string }>(), { description: undefined })
+// `locked`: something is running that closing would not stop, so the dialog stays until it is done.
+const props = withDefaults(defineProps<{ title: string; description?: string; locked?: boolean }>(), { description: undefined, locked: false })
 
 const element = ref<HTMLDialogElement | null>(null)
 const id = useId()
@@ -20,7 +21,17 @@ onMounted(sync)
 
 // A click on the scrim (the dialog element itself, outside its content box) closes it.
 function onClick(event: MouseEvent): void {
-  if (event.target === element.value) open.value = false
+  if (event.target === element.value && !props.locked) open.value = false
+}
+
+function onCancel(event: Event): void {
+  if (props.locked) event.preventDefault()
+}
+
+// Browsers let a second Escape through whatever `cancel` said.
+function onClose(): void {
+  if (props.locked && open.value) element.value?.showModal()
+  else open.value = false
 }
 </script>
 
@@ -30,7 +41,8 @@ function onClick(event: MouseEvent): void {
     class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card bg-ground p-0 text-ink"
     :aria-labelledby="`${id}-title`"
     :aria-describedby="description ? `${id}-description` : undefined"
-    @close="open = false"
+    @cancel="onCancel"
+    @close="onClose"
     @click="onClick"
   >
     <div class="flex flex-col gap-4 p-6">

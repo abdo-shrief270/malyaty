@@ -13,9 +13,16 @@ export function useAdminLabels() {
   /** `1.5 GB` for storage, `12,400` for everything that is counted. */
   const metricValue = (metric: string, value: number): string => (isSize(metric) ? formatBytes(value, locale.value) : formatCount(value, locale.value))
 
+  /** A limit is a setting, so it is never rounded: 1.25 GB must not read like 1.3 GB. */
+  function exactSize(bytes: number): string {
+    const { text, unit } = splitSize(bytes)
+    return new Intl.NumberFormat(intlLocale(locale.value), { style: 'unit', unit, unitDisplay: 'short', numberingSystem: 'latn', maximumFractionDigits: 2 }).format(Number(text))
+  }
+  const limitValue = (metric: string, value: number): string => (isSize(metric) ? exactSize(value) : formatCount(value, locale.value))
+
   /** A limit in words: the value, "None" for 0 and "no limit" for null, which are opposites. */
   const limitText = (metric: string, limit: number | null): string =>
-    limit === null ? t('usage.unlimited') : limit === 0 ? t('admin.limits.none') : metricValue(metric, limit)
+    limit === null ? t('usage.unlimited') : limit === 0 ? t('admin.limits.none') : limitValue(metric, limit)
 
   const moduleNames = (keys: string[]): string => labels.list(keys.map(labels.moduleName))
   const workspaceTypes = (types: WorkspaceType[]): string => labels.list(types.map((type) => t(`workspaces.types.${type}`)))
@@ -36,6 +43,7 @@ export function useAdminLabels() {
     ...labels,
     isSize,
     metricValue,
+    limitValue,
     limitText,
     moduleNames,
     workspaceTypes,

@@ -6,6 +6,7 @@ const { t } = useI18n()
 const api = useApi()
 const describe = useAdminErrorMessage()
 const secondFactor = useSecondFactor()
+const route = useRoute()
 
 const code = ref('')
 const withRecovery = ref(false)
@@ -23,6 +24,8 @@ watch(secondFactor.open, (open) => {
     secondFactor.settle(false)
   }
 })
+// Another page: the change belonged to the one before it.
+watch(() => route.path, () => secondFactor.settle(false))
 onBeforeUnmount(() => secondFactor.settle(false))
 
 function toggle(): void {
@@ -52,6 +55,7 @@ async function prove(): Promise<void> {
 <template>
   <UiDialog v-model:open="secondFactor.open.value" :title="t('admin.second_factor.title')" :description="withRecovery ? t('auth.two_factor.recovery_text') : t('admin.second_factor.text')" data-testid="second-factor">
     <form class="flex flex-col gap-4" novalidate data-testid="second-factor-form" @submit.prevent="prove">
+      <p v-if="secondFactor.about.value" class="text-body font-semibold text-ink" data-testid="second-factor-about">{{ secondFactor.about.value }}</p>
       <UiNotice v-if="error" kind="danger" data-testid="second-factor-error">{{ error }}</UiNotice>
       <div ref="field">
         <UiCodeInput v-model="code" :recovery="withRecovery" required />

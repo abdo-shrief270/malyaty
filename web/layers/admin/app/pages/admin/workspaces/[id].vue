@@ -37,7 +37,7 @@ function askPlan(): void {
 async function changePlan(): Promise<void> {
   const plan = chosenPlan.value
   if (!plan) return
-  const { ok, value } = await action.run(() => api.put<ApiData<AdminWorkspaceDetail> & { meta: { changed: boolean } }>(`${path.value}/plan`, { plan_id: plan.id }))
+  const { ok, value } = await action.run(() => api.put<ApiData<AdminWorkspaceDetail> & { meta: { changed: boolean } }>(`${path.value}/plan`, { plan_id: plan.id }), t('admin.workspaces.plan.title', { name: name.value }))
   if (!ok) return
   planOpen.value = false
   detail.data.value = value.data
@@ -59,7 +59,7 @@ function askRestore(): void {
 }
 
 async function close(reason: string): Promise<void> {
-  const { ok, value } = await action.run(() => api.post<ApiData<AdminWorkspaceDetail>>(`${path.value}/close`, { reason }))
+  const { ok, value } = await action.run(() => api.post<ApiData<AdminWorkspaceDetail>>(`${path.value}/close`, { reason }), t('admin.workspaces.close.title', { name: name.value }))
   if (!ok) return
   closeOpen.value = false
   detail.data.value = value.data
@@ -67,7 +67,7 @@ async function close(reason: string): Promise<void> {
 }
 
 async function restore(): Promise<void> {
-  const { ok, value } = await action.run(() => api.post<ApiData<AdminWorkspaceDetail>>(`${path.value}/restore`))
+  const { ok, value } = await action.run(() => api.post<ApiData<AdminWorkspaceDetail>>(`${path.value}/restore`), t('admin.workspaces.restore.title', { name: name.value }))
   if (!ok) return
   restoreOpen.value = false
   detail.data.value = value.data

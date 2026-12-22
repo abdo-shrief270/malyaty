@@ -1,5 +1,6 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useRouter } from '#imports'
 import { fail, ok } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as admin from './fixtures/admin'
@@ -123,7 +124,7 @@ describe('one user', () => {
     expect(view.get('user-devices').text()).not.toContain('Pixel 9')
     await click(view, 'sign-out-everywhere')
     await confirm(view)
-    expect(toasts(view)).toContain('Signed out. Devices: 2.')
+    expect(toasts(view)).toContain('Sara Nabil is signed out everywhere. Devices: 2.')
     expect(view.find('user-devices').exists()).toBe(false)
   })
 
@@ -134,6 +135,19 @@ describe('one user', () => {
     expect(view.get('super-admin-note').text()).toContain('from the console')
     await click(view, 'sign-out-everywhere')
     expect(dialog(view).text()).toContain('This is your own account')
+  })
+
+  it('leaves the panel when the admin signed their own account out', async () => {
+    const api = new AdminApi()
+    const view = await open(`/en/admin/users/${admin.superAdmin.id}`, api)
+    api.write('POST', '/admin/users/*/sign-out', () => {
+      api.user = null
+      return ok({ data: { ...admin.superAdmin, devices: [] }, meta: { devices: 1 } })
+    })
+    await click(view, 'sign-out-everywhere')
+    await confirm(view)
+    expect(hardNavigate).toHaveBeenCalledWith('/en/auth/sign-in')
+    expect(view.get('toasts').text()).toBe('')
   })
 })
 
@@ -161,16 +175,43 @@ describe('the second factor', () => {
     expect(api.calls('POST', '/auth/2fa/challenge')[0]?.body).toEqual({ code: RIGHT_CODE })
     expect(sent(api)).toBe(2)
     expect(view.wrapper.findAll('dialog[open]')).toHaveLength(0)
-    expect(toasts(view)).toContain('Signed out.')
+    expect(toasts(view)).toContain('Sara Nabil is signed out everywhere.')
   })
 
   it('stays open on a wrong code, says why, and takes the next one', async () => {
     const { api, view } = await asked()
     await answer(view, '000000')
-    expect(view.get('second-factor-error').text()).toBe('That code is not right. Check it and try again.')
+    expect(view.get('second-factor-error').text()).toBe('That code is not right, or it was already used. Check it, or wait for the next one.')
     expect(sent(api)).toBe(1)
     await answer(view, RIGHT_CODE)
     expect(sent(api)).toBe(2)
+  })
+
+  it('says what the code is for, and gives the change up when the page is left', async () => {
+    const { api, view } = await asked()
+    expect(plain(view.get('second-factor-about').text())).toBe('Sign Sara Nabil out everywhere?')
+    await useRouter().push('/en/admin/users')
+    await settle()
+    expect(view.wrapper.findAll('dialog[open]')).toHaveLength(0)
+    expect(sent(api)).toBe(1)
+    expect(api.calls('POST', '/auth/2fa/challenge')).toHaveLength(0)
+  })
+
+  it('keeps the confirmation open while the change is running, so its outcome is always seen', async () => {
+    const { api, view } = await asked()
+    api.write('POST', '/admin/users/*/sign-out', fail(500, 'server_error'))
+    const confirmation = view.wrapper.findAll('dialog[open]').find((item) => item.find('[data-testid="confirm"]').exists())!
+    const element = confirmation.element as HTMLDialogElement
+    expect(confirmation.get('[data-testid="cancel"]').attributes('disabled')).toBeDefined()
+    const escape = new Event('cancel', { cancelable: true })
+    element.dispatchEvent(escape)
+    expect(escape.defaultPrevented).toBe(true)
+    await confirmation.trigger('click')
+    expect(element.open).toBe(true)
+    await answer(view, RIGHT_CODE)
+    expect(element.open).toBe(true)
+    expect(confirmation.get('[role="alert"]').text()).not.toBe('')
+    expect(confirmation.get('[data-testid="cancel"]').attributes('disabled')).toBeUndefined()
   })
 
   it('takes a recovery code', async () => {
@@ -193,7 +234,7 @@ describe('the second factor', () => {
     await confirm(view)
     await answer(view, RIGHT_CODE)
     expect(sent(api)).toBe(3)
-    expect(toasts(view)).toContain('Signed out.')
+    expect(toasts(view)).toContain('Sara Nabil is signed out everywhere.')
   })
 
   it('repeats the change once only', async () => {

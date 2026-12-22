@@ -169,7 +169,7 @@ async function save(): Promise<void> {
               <UiSelect v-if="labels.isSize(metric.key)" v-model="limits[metric.key]!.unit" class="w-32 shrink-0" :label="t('admin.limits.unit')" :name="`unit-${metric.key}`" :options="unitOptions" :disabled="limits[metric.key]!.unlimited" />
             </div>
             <div class="basis-56 sm:pt-8">
-              <UiCheckbox v-model="limits[metric.key]!.unlimited" :label="t('admin.limits.unlimited')" :name="`unlimited-${metric.key}`" />
+              <UiCheckbox v-model="limits[metric.key]!.unlimited" :label="t('admin.limits.unlimited')" :context="labels.metricName(metric.key)" :name="`unlimited-${metric.key}`" />
               <p v-if="limitOf(metric.key) === 0" class="text-caption font-semibold text-attention" data-testid="zero-note">{{ t('admin.limits.zero') }}</p>
             </div>
           </template>

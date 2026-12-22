@@ -215,8 +215,8 @@ export const usage: UsageResult = {
 }
 
 export const activity: Activity[] = [
-  { id: id(60), user: { id: ids.user, name: user.name }, action: 'member.invited', subject_type: 'member', subject_id: ids.invited, changes: {}, created_at: '2026-12-22T08:00:00Z' },
-  { id: id(61), user: null, action: 'subscription.started', subject_type: 'subscription', subject_id: id(70), changes: {}, created_at: '2026-12-01T08:00:00Z' },
+  { id: id(60), user: { id: ids.user, name: user.name }, action: 'member.invited', subject_type: 'member', subject_id: ids.invited, changes: {}, via_support: false, created_at: '2026-12-22T08:00:00Z' },
+  { id: id(61), user: null, action: 'subscription.started', subject_type: 'subscription', subject_id: id(70), changes: {}, via_support: false, created_at: '2026-12-01T08:00:00Z' },
 ]
 
 export const impersonation: ImpersonationInfo = {

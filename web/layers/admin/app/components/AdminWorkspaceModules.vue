@@ -20,8 +20,20 @@ const target = ref<AdminWorkspaceModule | null>(null)
 const offOpen = ref(false)
 
 const byKey = computed(() => new Map(props.workspace.modules.map((module) => [module.key, module])))
-/** What would come on together with it, for the hint under a module that is off. */
-const missing = (module: AdminWorkspaceModule): string[] => module.requires.filter((key) => byKey.value.has(key) && !byKey.value.get(key)?.core && !byKey.value.get(key)?.switched_on)
+/** What would come on together with it, for the hint under a module that is off: everything it needs, and what that needs. */
+function missing(module: AdminWorkspaceModule): string[] {
+  const found = new Set<string>()
+  const visit = (keys: string[]): void => {
+    for (const key of keys) {
+      const needed = byKey.value.get(key)
+      if (!needed || needed.core || needed.switched_on || key === module.key || found.has(key)) continue
+      found.add(key)
+      visit(needed.requires)
+    }
+  }
+  visit(module.requires)
+  return [...found]
+}
 
 const send = (key: string, enabled: boolean) =>
   api.patch<ApiData<AdminWorkspaceDetail> & { meta: { changed: string[] } }>(`/workspaces/${props.workspace.id}/modules/${encodeURIComponent(key)}`, { enabled })
@@ -37,7 +49,7 @@ async function toggle(module: AdminWorkspaceModule, enabled: boolean): Promise<v
     return
   }
   busy.value = module.key
-  const { ok, value } = await turnOn.run(() => send(module.key, true))
+  const { ok, value } = await turnOn.run(() => send(module.key, true), t('admin.workspaces.modules.switch', { name: labels.moduleName(module.key) }))
   busy.value = null
   if (!ok) return
   emit('changed', value.data)
@@ -49,7 +61,7 @@ async function toggle(module: AdminWorkspaceModule, enabled: boolean): Promise<v
 async function confirmOff(): Promise<void> {
   const module = target.value
   if (!module) return
-  const { ok, value } = await turnOff.run(() => send(module.key, false))
+  const { ok, value } = await turnOff.run(() => send(module.key, false), t('admin.workspaces.modules.off_title', { module: labels.moduleName(module.key), name: isolate(props.workspace.name) }))
   if (!ok) return
   offOpen.value = false
   emit('changed', value.data)

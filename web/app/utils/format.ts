@@ -1,7 +1,7 @@
 // Small display helpers. Western digits in both languages (docs/06-design-system.md section 5), so every Intl
 // format pins `numberingSystem: 'latn'`; dates are Gregorian (docs/01-architecture.md section 18).
 
-const intlLocale = (locale: string): string => (locale.startsWith('ar') ? 'ar-EG' : 'en-GB')
+export const intlLocale = (locale: string): string => (locale.startsWith('ar') ? 'ar-EG' : 'en-GB')
 
 // `28 Dec 2026` and `28 ديسمبر 2026`: the short Arabic form is digits only and easy to misread inside a sentence.
 const dateStyle = (locale: string): 'medium' | 'long' => (locale.startsWith('ar') ? 'long' : 'medium')
@@ -39,7 +39,7 @@ export function formatCount(value: number, locale: string): string {
   return new Intl.NumberFormat(intlLocale(locale), { numberingSystem: 'latn', maximumFractionDigits: 0 }).format(value)
 }
 
-/** A size in bytes in the largest unit that keeps it readable: `1.5 GB`. */
+/** A size in bytes in the largest unit that keeps it readable: `1.5 GB`. Rounded; never use it to show a setting. */
 export function formatBytes(bytes: number, locale: string): string {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const
   let value = Math.max(0, bytes)
