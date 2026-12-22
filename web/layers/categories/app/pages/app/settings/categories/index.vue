@@ -200,7 +200,7 @@ async function restore(category: Category): Promise<void> {
           <UiButton size="sm" data-testid="order-done" @click="ordering = false">{{ t('categories.order.done') }}</UiButton>
         </div>
         <div v-else class="max-w-md">
-          <UiInput v-model="query" type="search" name="search" :label="t('categories.search.label')" hide-label :placeholder="t('categories.search.label')" dir="auto" :maxlength="100" />
+          <UiInput v-model="query" type="search" name="search" :label="t('categories.search.label')" hide-label :placeholder="t('categories.search.label')" :maxlength="100" />
         </div>
       </div>
       <p class="sr-only" role="status" data-testid="order-status">{{ spoken }}</p>

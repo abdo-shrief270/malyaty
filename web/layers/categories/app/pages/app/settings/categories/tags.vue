@@ -104,7 +104,7 @@ async function remove(): Promise<void> {
     <CategoriesTabs />
 
     <div class="mb-2 max-w-md">
-      <UiInput v-model="search" type="search" name="search" :label="t('categories.tags.search')" hide-label :placeholder="t('categories.tags.search')" dir="auto" :maxlength="50" />
+      <UiInput v-model="search" type="search" name="search" :label="t('categories.tags.search')" hide-label :placeholder="t('categories.tags.search')" :maxlength="50" />
     </div>
 
     <UiAsync :pending="tags.pending.value" :error="tags.error.value" :empty="!tags.items.value.length" @retry="tags.reload()">
@@ -126,7 +126,7 @@ async function remove(): Promise<void> {
     <UiDialog v-model:open="formOpen" :title="editing ? t('categories.tags.rename_title', { name: editing.name }) : t('categories.tags.add')" :description="editing ? t('categories.tags.rename_text') : undefined" :locked="form.pending.value">
       <form :id="formId" class="flex flex-col gap-4" novalidate data-testid="tag-form" @submit.prevent="save">
         <UiNotice v-if="form.error.value && !form.fieldError('name')" kind="danger">{{ form.error.value }}</UiNotice>
-        <UiInput v-model="name" :label="t('categories.tags.name')" name="name" required dir="auto" autocomplete="off" :maxlength="50" :error="form.fieldError('name')" />
+        <UiInput v-model="name" :label="t('categories.tags.name')" name="name" required autocomplete="off" :maxlength="50" :error="form.fieldError('name')" />
       </form>
       <template #actions>
         <UiButton variant="secondary" size="sm" :disabled="form.pending.value" @click="formOpen = false">{{ t('common.cancel') }}</UiButton>

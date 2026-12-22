@@ -175,7 +175,6 @@ function onSaved(category: Category): void {
           role="combobox"
           autocomplete="off"
           spellcheck="false"
-          dir="auto"
           aria-autocomplete="list"
           aria-haspopup="listbox"
           :aria-expanded="box.open.value"

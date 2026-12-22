@@ -179,7 +179,6 @@ function onBlur(): void {
         type="text"
         role="combobox"
         autocomplete="off"
-        dir="auto"
         :maxlength="50"
         aria-autocomplete="list"
         aria-haspopup="listbox"

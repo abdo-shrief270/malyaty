@@ -42,7 +42,7 @@ const caption = computed(() =>
     <component
       :is="opens ? 'button' : 'div'"
       :type="opens ? 'button' : undefined"
-      class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-nav text-start"
+      class="flex min-h-11 min-w-44 flex-1 items-center gap-3 rounded-nav text-start"
       :aria-expanded="opens ? expanded : undefined"
       :aria-controls="opens && expanded ? controls : undefined"
       :data-testid="opens ? `category-toggle-${category.id}` : undefined"
@@ -56,7 +56,7 @@ const caption = computed(() =>
       </span>
       <UiIcon v-if="opens" name="chevron-down" :size="22" class="text-muted transition-transform motion-reduce:transition-none" :class="{ 'rotate-180': expanded }" />
     </component>
-    <div class="flex shrink-0 flex-wrap items-center gap-2">
+    <div class="ms-auto flex shrink-0 flex-wrap items-center gap-2 empty:hidden">
       <template v-if="ordering">
         <UiButton variant="secondary" size="sm" icon="arrow-up" :disabled="first" :aria-label="t('categories.order.up_of', { name: category.name })" data-move="-1" @click="$emit('move', -1)"><span class="max-sm:sr-only">{{ t('categories.order.up') }}</span></UiButton>
         <UiButton variant="secondary" size="sm" icon="arrow-down" :disabled="last" :aria-label="t('categories.order.down_of', { name: category.name })" data-move="1" @click="$emit('move', 1)"><span class="max-sm:sr-only">{{ t('categories.order.down') }}</span></UiButton>

@@ -30,7 +30,7 @@ const shown = computed(() => {
     </div>
     <p v-if="error" class="text-caption font-semibold text-danger" role="alert">{{ error }}</p>
     <div v-if="open" :id="`${id}-list`" class="flex flex-col gap-2 rounded-tile bg-surface p-3" data-testid="icon-choice">
-      <UiInput v-model="query" type="search" :label="t('categories.form.icon_search')" hide-label :placeholder="t('categories.form.icon_search')" dir="auto" name="icon_search" @keydown.enter.prevent />
+      <UiInput v-model="query" type="search" :label="t('categories.form.icon_search')" hide-label :placeholder="t('categories.form.icon_search')" name="icon_search" @keydown.enter.prevent />
       <div role="radiogroup" :aria-label="t('categories.form.icon')" class="grid max-h-60 grid-cols-3 gap-1 overflow-y-auto p-1 sm:grid-cols-4">
         <label
           v-for="name in shown"

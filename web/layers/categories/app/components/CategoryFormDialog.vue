@@ -129,7 +129,7 @@ function leaveFor(event: 'archive' | 'remove'): void {
     <form :id="formId" :key="opened" class="flex flex-col gap-4" novalidate data-testid="category-form" @submit.prevent="save">
       <UiNotice v-if="isSystem" data-testid="category-system">{{ t('categories.form.system') }}</UiNotice>
       <UiNotice v-if="failure" kind="danger" data-testid="category-form-error">{{ failure }}</UiNotice>
-      <UiInput v-model="draft.name" :label="t('categories.form.name')" name="name" :maxlength="100" required dir="auto" autocomplete="off" :error="form.fieldError('name')" />
+      <UiInput v-model="draft.name" :label="t('categories.form.name')" name="name" :maxlength="100" required autocomplete="off" :error="form.fieldError('name')" />
       <template v-if="!isSystem">
         <UiSelect
           v-if="!fixedKind"
