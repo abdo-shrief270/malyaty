@@ -154,7 +154,7 @@ async function save(): Promise<void> {
       <ul class="divide-y divide-line">
         <li v-for="metric in options.metrics" :key="metric.key" class="flex flex-wrap items-start gap-x-6 gap-y-2 py-4" :data-metric="metric.key">
           <template v-if="limits[metric.key]">
-            <div class="flex min-w-0 flex-1 basis-72 items-start gap-3">
+            <div class="flex max-w-lg min-w-0 flex-1 basis-72 items-start gap-3">
               <UiInput
                 v-model="limits[metric.key]!.text"
                 class="min-w-0 flex-1"

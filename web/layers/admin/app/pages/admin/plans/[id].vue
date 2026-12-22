@@ -64,7 +64,7 @@ async function destroy(): Promise<void> {
             <p class="text-body text-muted">{{ t('admin.plans.delete.text') }}</p>
             <UiButton variant="danger" size="sm" data-testid="delete-plan" @click="askDelete">{{ t('admin.plans.delete.action') }}</UiButton>
           </div>
-          <UiButton variant="link" class="mt-3" :to="localePath({ path: '/admin/audit-log', query: { subject_type: 'plan', subject_id: plan.id } })">{{ t('admin.audit.of_subject') }}</UiButton>
+          <UiButton variant="link" class="-ms-1 mt-3" :to="localePath({ path: '/admin/audit-log', query: { subject_type: 'plan', subject_id: plan.id } })">{{ t('admin.audit.of_subject') }}</UiButton>
         </UiCard>
 
         <UiConfirmDialog

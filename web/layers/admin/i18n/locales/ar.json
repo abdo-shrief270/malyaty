@@ -278,9 +278,9 @@
       "value": "{name}: {value}",
       "changed_from": "{name}: من {old} إلى {new}",
       "filters": {
-        "admin": "من",
-        "action": "ماذا",
-        "subject": "على",
+        "admin": "المشرف العام",
+        "action": "التغيير",
+        "subject": "على ماذا",
         "from": "من يوم",
         "to": "إلى يوم"
       },

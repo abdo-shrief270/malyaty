@@ -20,8 +20,6 @@ beforeEach(() => {
   run.mockReset()
   hardNavigate.mockReset()
   addPage('/app/fx-ledger')
-  // The admin panel is a layer of a later work package.
-  addPage('/admin')
   addMessages({
     ar: { fx: { ledger: 'الدفتر', inbox: 'الوارد', projects: 'المشاريع', company: 'الشركة', expense: 'صرفت', income: 'استلمت' }, nav: { fx_home: 'الرئيسية' } },
     en: { fx: { ledger: 'Ledger', inbox: 'Inbox', projects: 'Projects', company: 'Company', expense: 'Spent', income: 'Received' }, nav: { fx_home: 'Start' } },

@@ -74,7 +74,7 @@ const subjectKind = computed(() => (te(`admin.audit.subjects.${filters.subject_t
 <template>
   <div>
     <UiPageHeader :title="t('admin.nav.audit_log')" />
-    <div class="mb-[22px] grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" data-testid="filters">
+    <div class="mb-[22px] grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5" data-testid="filters">
       <UiSelect v-model="filters.admin_id" :label="t('admin.audit.filters.admin')" name="admin_id" :options="adminOptions" />
       <UiSelect v-model="filters.action" :label="t('admin.audit.filters.action')" name="action" :options="actionOptions" />
       <UiSelect :model-value="filters.subject_type" :label="t('admin.audit.filters.subject')" name="subject_type" :options="subjectOptions" @update:model-value="chooseSubject" />

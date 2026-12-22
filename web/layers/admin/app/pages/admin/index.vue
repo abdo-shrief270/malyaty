@@ -40,7 +40,7 @@ const entries = only('audit_log', async () => (await api.get<ApiPage<AdminAuditE
 
     <div class="grid items-start gap-[22px] xl:grid-cols-2">
       <UiCard v-if="has('users')" :title="t('admin.overview.newest_users')">
-        <template #action><UiButton variant="link" :to="localePath('/admin/users')">{{ t('admin.see_all') }}</UiButton></template>
+        <template #action><UiButton variant="link" class="-mx-1 -mt-2.5" :to="localePath('/admin/users')">{{ t('admin.see_all') }}</UiButton></template>
         <UiAsync :pending="users.pending.value" :error="users.error.value" :empty="!users.data.value?.length" :empty-message="t('admin.users.empty')" @retry="users.reload()">
           <UiList data-testid="newest-users">
             <UiListRow v-for="user in users.data.value ?? []" :key="user.id">
@@ -52,7 +52,7 @@ const entries = only('audit_log', async () => (await api.get<ApiPage<AdminAuditE
       </UiCard>
 
       <UiCard v-if="has('workspaces')" :title="t('admin.overview.newest_workspaces')">
-        <template #action><UiButton variant="link" :to="localePath('/admin/workspaces')">{{ t('admin.see_all') }}</UiButton></template>
+        <template #action><UiButton variant="link" class="-mx-1 -mt-2.5" :to="localePath('/admin/workspaces')">{{ t('admin.see_all') }}</UiButton></template>
         <UiAsync :pending="workspaces.pending.value" :error="workspaces.error.value" :empty="!workspaces.data.value?.length" :empty-message="t('admin.workspaces.empty')" @retry="workspaces.reload()">
           <UiList data-testid="newest-workspaces">
             <UiListRow v-for="workspace in workspaces.data.value ?? []" :key="workspace.id">
@@ -67,7 +67,7 @@ const entries = only('audit_log', async () => (await api.get<ApiPage<AdminAuditE
       </UiCard>
 
       <UiCard v-if="has('plans')" :title="t('admin.overview.plans')">
-        <template #action><UiButton variant="link" :to="localePath('/admin/plans')">{{ t('admin.see_all') }}</UiButton></template>
+        <template #action><UiButton variant="link" class="-mx-1 -mt-2.5" :to="localePath('/admin/plans')">{{ t('admin.see_all') }}</UiButton></template>
         <UiAsync :pending="plans.pending.value" :error="plans.error.value" :empty="!plans.data.value?.length" :empty-message="t('admin.plans.empty')" @retry="plans.reload()">
           <UiList data-testid="workspaces-per-plan">
             <UiListRow v-for="plan in plans.data.value ?? []" :key="plan.id">
@@ -81,7 +81,7 @@ const entries = only('audit_log', async () => (await api.get<ApiPage<AdminAuditE
       </UiCard>
 
       <UiCard v-if="has('audit_log')" :title="t('admin.overview.latest_changes')">
-        <template #action><UiButton variant="link" :to="localePath('/admin/audit-log')">{{ t('admin.see_all') }}</UiButton></template>
+        <template #action><UiButton variant="link" class="-mx-1 -mt-2.5" :to="localePath('/admin/audit-log')">{{ t('admin.see_all') }}</UiButton></template>
         <UiAsync :pending="entries.pending.value" :error="entries.error.value" :empty="!entries.data.value?.length" :empty-message="t('admin.audit.empty')" @retry="entries.reload()">
           <AdminAuditList :entries="entries.data.value ?? []" short />
         </UiAsync>

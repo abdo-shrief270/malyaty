@@ -40,8 +40,8 @@ const columns = computed(() => [
 <template>
   <div>
     <UiPageHeader :title="t('admin.nav.users')" />
-    <div class="mb-[22px] grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="filters">
-      <AdminSearch v-model="filters.search" class="sm:col-span-2 lg:col-span-4" :label="t('admin.users.search')" />
+    <div class="mb-[22px] grid grid-cols-2 gap-4 lg:grid-cols-4" data-testid="filters">
+      <AdminSearch v-model="filters.search" class="col-span-2 lg:col-span-4" :label="t('admin.users.search')" />
       <UiSelect v-model="filters.suspended" :label="t('admin.users.filters.suspended')" name="suspended" :options="flagOptions('suspended')" />
       <UiSelect v-model="filters.verified" :label="t('admin.users.filters.verified')" name="verified" :options="flagOptions('verified')" />
       <UiSelect v-model="filters.super_admin" :label="t('admin.users.filters.super_admin')" name="super_admin" :options="flagOptions('super_admin')" />
@@ -58,7 +58,7 @@ const columns = computed(() => [
         </template>
         <UiTable :columns="columns" :rows="users.items.value" :row-key="(user) => user.id" :caption="t('admin.nav.users')" data-testid="users">
           <template #cell-user="{ row }">
-            <span class="inline-flex min-w-0 flex-col">
+            <span class="inline-flex min-w-0 flex-col max-md:items-end max-md:text-end">
               <NuxtLink :to="localePath(`/admin/users/${row.id}`)" class="font-semibold break-words text-primary hover:text-primary-strong hover:underline" :data-user-id="row.id"><bdi>{{ row.name }}</bdi></NuxtLink>
               <span class="text-caption break-all text-muted"><span class="ltr-run">{{ row.email }}</span></span>
             </span>

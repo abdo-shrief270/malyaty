@@ -45,8 +45,8 @@ const columns = computed(() => [
 <template>
   <div>
     <UiPageHeader :title="t('admin.nav.workspaces')" />
-    <div class="mb-[22px] grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="filters">
-      <AdminSearch v-model="filters.search" class="sm:col-span-2 lg:col-span-4" :label="t('admin.workspaces.search')" />
+    <div class="mb-[22px] grid grid-cols-2 gap-4 lg:grid-cols-4" data-testid="filters">
+      <AdminSearch v-model="filters.search" class="col-span-2 lg:col-span-4" :label="t('admin.workspaces.search')" />
       <UiSelect v-model="filters.type" :label="t('workspaces.fields.type')" name="type" :options="typeOptions" />
       <UiSelect v-model="filters.closed" :label="t('members.columns.status')" name="closed" :options="closedOptions" />
       <UiSelect v-model="filters.plan_id" :label="t('admin.workspaces.columns.plan')" name="plan_id" :options="planOptions" />
@@ -63,12 +63,12 @@ const columns = computed(() => [
         </template>
         <UiTable :columns="columns" :rows="workspaces.items.value" :row-key="(workspace) => workspace.id" :caption="t('admin.nav.workspaces')" data-testid="workspaces">
           <template #cell-name="{ row }">
-            <span class="inline-flex flex-col">
+            <span class="inline-flex flex-col max-md:items-end max-md:text-end">
               <NuxtLink :to="localePath(`/admin/workspaces/${row.id}`)" class="font-semibold text-primary hover:text-primary-strong hover:underline" :data-workspace-id="row.id"><bdi>{{ row.name }}</bdi></NuxtLink>
               <span class="text-caption text-muted">{{ t(`workspaces.types.${row.type}`) }}</span>
             </span>
           </template>
-          <template #cell-owner="{ row }"><AdminPerson :user="row.owner" /></template>
+          <template #cell-owner="{ row }"><AdminPerson :user="row.owner" class="max-md:items-end max-md:text-end" /></template>
           <template #cell-plan="{ row }"><bdi>{{ row.plan.name }}</bdi></template>
           <template #cell-members="{ row }"><span class="tabular-nums">{{ labels.count(row.members_count) }}</span></template>
           <template #cell-status="{ row }"><UiStatus :kind="row.closed ? 'danger' : 'positive'">{{ row.closed ? t('admin.workspaces.status.closed') : t('admin.workspaces.status.open') }}</UiStatus></template>

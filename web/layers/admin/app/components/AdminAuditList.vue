@@ -31,8 +31,11 @@ const label = (entry: AdminAuditEntry): string => entry.subject?.label ?? entry.
       <ul v-if="details(entry).length" class="text-caption text-ink">
         <li v-for="detail in details(entry)" :key="detail.key" class="break-words" :data-detail="detail.key">{{ detail.text }}</li>
       </ul>
-      <details v-if="!short && (entry.ip || entry.user_agent)" class="text-caption text-muted">
-        <summary class="inline-flex min-h-6 cursor-pointer items-center rounded-nav font-semibold hover:text-ink">{{ t('admin.audit.origin') }}</summary>
+      <details v-if="!short && (entry.ip || entry.user_agent)" class="group text-caption text-muted">
+        <summary class="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-nav font-semibold hover:text-ink">
+          {{ t('admin.audit.origin') }}
+          <UiIcon name="chevron-down" :size="16" class="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
         <p v-if="entry.ip">{{ t('admin.audit.ip') }} <span class="ltr-run">{{ entry.ip }}</span></p>
         <p v-if="entry.user_agent" class="break-words">{{ t('admin.audit.browser') }} <span class="ltr-run">{{ entry.user_agent }}</span></p>
       </details>

@@ -278,9 +278,9 @@
       "value": "{name}: {value}",
       "changed_from": "{name}: from {old} to {new}",
       "filters": {
-        "admin": "Who",
-        "action": "What",
-        "subject": "On",
+        "admin": "Super-admin",
+        "action": "Change",
+        "subject": "Changed on",
         "from": "From",
         "to": "To"
       },

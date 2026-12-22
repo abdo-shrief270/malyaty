@@ -111,7 +111,7 @@ const memberKind = (member: AdminWorkspaceMember) => (member.status === 'active'
               <AdminFact :label="t('admin.workspaces.columns.created')">{{ labels.when(workspace.created_at) }}</AdminFact>
               <AdminFact :label="t('admin.id')"><span class="ltr-run break-all">{{ workspace.id }}</span></AdminFact>
             </dl>
-            <UiButton variant="link" class="mt-3" :to="localePath({ path: '/admin/audit-log', query: { subject_type: 'workspace', subject_id: workspace.id } })">{{ t('admin.audit.of_subject') }}</UiButton>
+            <UiButton variant="link" class="-ms-1 mt-3" :to="localePath({ path: '/admin/audit-log', query: { subject_type: 'workspace', subject_id: workspace.id } })">{{ t('admin.audit.of_subject') }}</UiButton>
           </UiCard>
 
           <UiCard :title="t('admin.workspaces.plan.title')" :description="t('admin.workspaces.plan.current', { plan: isolate(workspace.plan.name) })">
@@ -131,7 +131,7 @@ const memberKind = (member: AdminWorkspaceMember) => (member.status === 'active'
           <UiEmptyState v-if="!workspace.members.length" :message="t('admin.workspaces.no_members')" />
           <UiTable v-else :columns="memberColumns" :rows="workspace.members" :row-key="(member) => member.id" :caption="t('settings.sections.members')" data-testid="workspace-members">
             <template #cell-member="{ row }">
-              <AdminPerson v-if="row.user" :user="row.user" />
+              <AdminPerson v-if="row.user" :user="row.user" class="max-md:items-end max-md:text-end" />
               <span v-else class="ltr-run break-all">{{ row.invited_email }}</span>
             </template>
             <template #cell-role="{ row }"><bdi>{{ row.role.name }}</bdi></template>

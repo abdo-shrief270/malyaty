@@ -29,7 +29,7 @@ const columns = computed(() => [
       <UiAsync :pending="modules.pending.value" :error="modules.error.value" :empty="!rows.length" :empty-message="t('admin.modules.empty')" @retry="modules.reload()">
         <UiTable :columns="columns" :rows="rows" :row-key="(module) => module.key" :caption="t('admin.nav.modules')" data-testid="modules">
           <template #cell-module="{ row }">
-            <span class="inline-flex flex-col">
+            <span class="inline-flex flex-col max-md:items-end max-md:text-end">
               <span class="font-semibold">{{ labels.moduleName(row.key) }}</span>
               <span class="text-caption text-muted"><span class="ltr-run">{{ row.key }}</span></span>
               <span v-if="row.requires.length" class="text-caption text-muted">{{ t('features.requires', { modules: labels.moduleNames(row.requires) }) }}</span>
@@ -37,7 +37,7 @@ const columns = computed(() => [
             </span>
           </template>
           <template #cell-enabled="{ row }">
-            <span class="inline-flex flex-col tabular-nums">
+            <span class="inline-flex flex-col tabular-nums max-md:items-end max-md:text-end">
               {{ t('admin.modules.enabled_of', { count: labels.count(row.workspaces_enabled), total: labels.count(total) }) }}
               <UiStatus v-if="row.core">{{ t('features.state.core') }}</UiStatus>
             </span>

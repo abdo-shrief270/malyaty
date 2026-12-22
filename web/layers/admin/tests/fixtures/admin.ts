@@ -1,0 +1,280 @@
+import type {
+  AdminAuditEntry,
+  AdminDevice,
+  AdminModule,
+  AdminPlan,
+  AdminPlanOptions,
+  AdminSession,
+  AdminUserDetail,
+  AdminUserRef,
+  AdminWorkspaceDetail,
+  AdminWorkspaceModule,
+  StartedImpersonation,
+} from '#layers/admin/app/types/admin'
+import { admin as adminRole, impersonation, member, owner, user as me } from '../../../../tests/fixtures/data'
+
+// Sample answers of the super-admin endpoints. `layers/admin/tests/contract.test.ts` checks every one of them
+// against /contracts/openapi/admin.yaml.
+
+const id = (n: number): string => `01jadmin${String(n).padStart(18, '0')}`
+
+export const ids = {
+  sara: id(1),
+  karim: id(2),
+  laila: id(3),
+  shop: id(10),
+  home: id(11),
+  free: id(20),
+  pro: id(21),
+  trial: id(22),
+  browser: id(30),
+  phone: id(31),
+}
+
+export const ref = ({ id: userId, name, email }: AdminUserRef): AdminUserRef => ({ id: userId, name, email })
+
+export const session: AdminSession = {
+  user: ref(me),
+  two_factor: { enabled: true, required: true, recent: false },
+  sections: ['users', 'workspaces', 'plans', 'modules', 'audit_log'],
+  impersonation: { minutes: 30, reason_min_length: 10, reason_max_length: 500 },
+}
+
+export const devices: AdminDevice[] = [
+  { id: ids.browser, platform: 'web', name: 'Chrome on Windows', last_seen_at: '2026-12-22T09:30:00Z', created_at: '2026-12-01T08:00:00Z' },
+  { id: ids.phone, platform: 'android', name: 'Pixel 9', last_seen_at: '2026-12-21T19:05:00Z', created_at: '2026-12-03T08:00:00Z' },
+]
+
+export const sara: AdminUserDetail = {
+  id: ids.sara,
+  name: 'Sara Nabil',
+  email: 'sara@example.com',
+  phone: '+201001234567',
+  locale: 'ar',
+  display_currency: 'EGP',
+  timezone: 'Africa/Cairo',
+  email_verified: true,
+  email_verified_at: '2026-12-01T08:05:00Z',
+  two_factor_enabled: false,
+  super_admin: false,
+  suspended: false,
+  suspended_at: null,
+  last_workspace_id: ids.shop,
+  created_at: '2026-12-01T08:00:00Z',
+  can: { suspend: true, restore: false, impersonate: true },
+  workspaces: [
+    { id: ids.shop, name: 'متجر النور', type: 'business', role: owner, status: 'active', is_owner: true, closed: false, joined_at: '2026-12-01T08:10:00Z' },
+    { id: ids.home, name: 'Old flat (2025)', type: 'personal', role: member, status: 'active', is_owner: false, closed: true, joined_at: '2026-12-02T08:00:00Z' },
+  ],
+  devices,
+}
+
+export const karim: AdminUserDetail = {
+  ...sara,
+  id: ids.karim,
+  name: 'كريم عادل',
+  email: 'karim.adel@example.com',
+  phone: null,
+  email_verified: false,
+  email_verified_at: null,
+  suspended: true,
+  suspended_at: '2026-12-20T12:00:00Z',
+  created_at: '2026-12-09T08:00:00Z',
+  can: { suspend: false, restore: true, impersonate: false },
+  workspaces: [],
+  devices: [],
+}
+
+export const superAdmin: AdminUserDetail = {
+  ...sara,
+  id: me.id,
+  name: me.name,
+  email: me.email,
+  phone: null,
+  two_factor_enabled: true,
+  super_admin: true,
+  can: { suspend: false, restore: false, impersonate: false },
+  workspaces: [],
+}
+
+export const users: AdminUserDetail[] = [karim, sara, superAdmin]
+
+export const plans: AdminPlan[] = [
+  {
+    id: ids.free,
+    key: 'free',
+    name: 'Free',
+    is_default: true,
+    all_modules: true,
+    modules: [],
+    limits: { ai_credits: 20, storage_bytes: 157286400, webhook_events: 0, api_requests: 0, members: 5 },
+    workspaces_count: 1240,
+    created_at: '2026-12-01T08:00:00Z',
+    updated_at: '2026-12-01T08:00:00Z',
+  },
+  {
+    id: ids.pro,
+    key: 'pro_yearly',
+    name: 'Pro',
+    is_default: false,
+    all_modules: false,
+    modules: ['budgets', 'goals'],
+    limits: { ai_credits: 500, storage_bytes: 10737418240, webhook_events: 10000, api_requests: null, members: null },
+    workspaces_count: 0,
+    created_at: '2026-12-05T08:00:00Z',
+    updated_at: null,
+  },
+]
+
+const feature = (key: string, requires: string[] = [], types: ('personal' | 'business')[] = ['personal', 'business'], core = false) => ({ key, core, requires, workspace_types: types })
+
+/** What a plan can be made of once feature modules exist. */
+export const planOptions: AdminPlanOptions = {
+  metrics: [
+    { key: 'ai_credits', period: 'month' },
+    { key: 'storage_bytes', period: 'total' },
+    { key: 'webhook_events', period: 'month' },
+    { key: 'api_requests', period: 'day' },
+    { key: 'members', period: 'count' },
+  ],
+  modules: [feature('transactions', [], ['personal', 'business'], true), feature('budgets'), feature('goals', ['budgets']), feature('vendors', [], ['business'])],
+}
+
+const workspaceModule = (key: string, changes: Partial<AdminWorkspaceModule> = {}): AdminWorkspaceModule => ({
+  key,
+  core: false,
+  requires: [],
+  required_by: [],
+  workspace_types: ['personal', 'business'],
+  state: 'enabled',
+  reason: null,
+  switched_on: true,
+  enabled_via: 'onboarding',
+  enabled_by: ids.sara,
+  enabled_at: '2026-12-01T08:10:00Z',
+  ...changes,
+})
+const off = { switched_on: false, enabled_via: null, enabled_by: null, enabled_at: null } as const
+
+export const shop: AdminWorkspaceDetail = {
+  id: ids.shop,
+  type: 'business',
+  name: 'متجر النور',
+  owner: ref(sara),
+  base_currency: 'EGP',
+  country: 'EG',
+  timezone: 'Africa/Cairo',
+  locale: 'ar',
+  budget_mode: 'category_limit',
+  plan: { id: ids.free, key: 'free', name: 'Free' },
+  members_count: 2,
+  closed: false,
+  closed_at: null,
+  created_at: '2026-12-01T08:10:00Z',
+  members: [
+    { id: id(40), user: ref(sara), invited_email: null, role: owner, status: 'active', joined_at: '2026-12-01T08:10:00Z' },
+    { id: id(41), user: null, invited_email: 'mona@example.com', role: adminRole, status: 'invited', joined_at: null },
+  ],
+  usage: [
+    { metric: 'ai_credits', used: 20, limit: 20, period: '2026-12', resets_on: '2027-01-01' },
+    { metric: 'storage_bytes', used: 52428800, limit: 157286400, period: null, resets_on: null },
+    { metric: 'webhook_events', used: 0, limit: 0, period: '2026-12', resets_on: '2027-01-01' },
+    { metric: 'api_requests', used: 1200, limit: null, period: '2026-12-22', resets_on: '2026-12-23' },
+    { metric: 'members', used: 2, limit: 5, period: null, resets_on: null },
+  ],
+  // The state today: no feature module exists yet.
+  modules: [],
+}
+
+export const home: AdminWorkspaceDetail = {
+  ...shop,
+  id: ids.home,
+  type: 'personal',
+  name: 'Old flat (2025)',
+  owner: ref(karim),
+  members_count: 1,
+  closed: true,
+  closed_at: '2026-12-15T10:00:00Z',
+}
+
+export const workspaces: AdminWorkspaceDetail[] = [shop, home]
+
+/** The modules of a workspace once there are some, in each of their states. */
+export const workspaceModules: AdminWorkspaceModule[] = [
+  workspaceModule('transactions', { core: true, enabled_via: null, enabled_by: null, enabled_at: null }),
+  workspaceModule('budgets', { required_by: ['goals'] }),
+  workspaceModule('goals', { requires: ['budgets'] }),
+  workspaceModule('forecast', { ...off, state: 'available', requires: ['planning'] }),
+  workspaceModule('planning', { ...off, state: 'available' }),
+  workspaceModule('assistant', { state: 'unavailable', reason: 'plan' }),
+  workspaceModule('zakat', { ...off, state: 'unavailable', reason: 'workspace_type', workspace_types: ['personal'] }),
+]
+
+export const modules: AdminModule[] = [
+  { ...feature('transactions', [], ['personal', 'business'], true), required_by: [], plans: ['free', 'pro_yearly'], workspaces_enabled: 1240 },
+  { ...feature('budgets'), required_by: ['goals'], plans: ['free', 'pro_yearly'], workspaces_enabled: 310 },
+  { ...feature('goals', ['budgets']), required_by: [], plans: ['pro_yearly'], workspaces_enabled: 12 },
+  { ...feature('vendors', [], ['business']), required_by: [], plans: [], workspaces_enabled: 0 },
+]
+
+const entry = (n: number, action: string, summary: string, changes: Partial<AdminAuditEntry>): AdminAuditEntry => ({
+  id: id(100 + n),
+  admin: ref(me),
+  action,
+  summary,
+  subject: { type: 'workspace', id: ids.shop, label: shop.name },
+  changes: {},
+  ip: '203.0.113.7',
+  user_agent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0 Safari/537.36',
+  created_at: '2026-12-22T10:00:00Z',
+  ...changes,
+})
+
+/** `[action, summary in Arabic, summary in English]`, as the API words them in the request language. */
+export const summaries: Record<string, { ar: string; en: string }> = {
+  'impersonation.stopped': { ar: 'إنهاء الدخول بصفة مستخدم', en: 'Stopped acting as a user' },
+  'impersonation.started': { ar: 'بدء الدخول بصفة مستخدم', en: 'Started acting as a user' },
+  'workspace.plan_changed': { ar: 'تغيير الباقة', en: 'Plan changed' },
+  'workspace.module_enabled': { ar: 'تشغيل وحدة', en: 'Module switched on' },
+  'plan.updated': { ar: 'تعديل باقة', en: 'Plan changed' },
+  'plan.deleted': { ar: 'حذف باقة', en: 'Plan deleted' },
+  'user.suspended': { ar: 'إيقاف مستخدم', en: 'User suspended' },
+  'super_admin.granted': { ar: 'منح صفة المشرف العام', en: 'Super-admin granted' },
+}
+const english = (action: string): string => summaries[action]?.en ?? action
+
+export const audit: AdminAuditEntry[] = [
+  entry(1, 'impersonation.stopped', english('impersonation.stopped'), {
+    subject: { type: 'user', id: ids.sara, label: sara.email },
+    changes: { impersonation: id(90), ended: 'stopped', started_at: '2026-12-22T09:40:00Z', minutes: 12 },
+    created_at: '2026-12-22T09:52:00Z',
+  }),
+  entry(2, 'impersonation.started', english('impersonation.started'), {
+    subject: { type: 'user', id: ids.sara, label: sara.email },
+    changes: { impersonation: id(90), reason: 'Ticket 1482: she cannot find an invoice', expires_at: '2026-12-22T10:10:00Z' },
+    created_at: '2026-12-22T09:40:00Z',
+  }),
+  entry(3, 'plan.updated', english('plan.updated'), {
+    subject: { type: 'plan', id: ids.pro, label: 'pro_yearly' },
+    changes: {
+      modules: { old: ['*'], new: ['budgets', 'goals'] },
+      limits: { old: { ai_credits: 100, storage_bytes: 1073741824, members: 5 }, new: { ai_credits: 500, storage_bytes: 1073741824, members: null } },
+    },
+    created_at: '2026-12-21T15:00:00Z',
+  }),
+  entry(4, 'workspace.module_enabled', english('workspace.module_enabled'), { changes: { module: 'goals', changed: ['budgets', 'goals'] }, created_at: '2026-12-21T14:00:00Z' }),
+  entry(5, 'workspace.plan_changed', english('workspace.plan_changed'), { changes: { plan: { old: 'free', new: 'pro_yearly' } }, created_at: '2026-12-21T13:00:00Z' }),
+  entry(6, 'plan.deleted', english('plan.deleted'), { subject: { type: 'plan', id: ids.trial, label: 'trial' }, changes: { name: 'Trial' }, created_at: '2026-12-20T13:00:00Z' }),
+  entry(7, 'user.suspended', english('user.suspended'), {
+    subject: { type: 'user', id: ids.karim, label: karim.email },
+    changes: { reason: 'Chargeback fraud', devices: 2 },
+    created_at: '2026-12-20T12:00:00Z',
+  }),
+  entry(8, 'super_admin.granted', english('super_admin.granted'), { admin: null, subject: { type: 'user', id: me.id, label: me.email }, ip: null, user_agent: null, created_at: '2026-12-01T08:30:00Z' }),
+]
+
+export const startedImpersonation: StartedImpersonation = {
+  ...impersonation,
+  user: ref(sara),
+  redirect_to: '/app',
+}

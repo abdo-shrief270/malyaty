@@ -8,34 +8,35 @@
 export function useQueryFilters<K extends string>(keys: readonly K[]) {
   const route = useRoute()
   const router = useRouter()
-  // Changes made in the same moment are written together: the address only follows after the navigation.
+  // Changes the address does not show yet. They stay until their navigation is done, so that a second filter chosen
+  // meanwhile is added to the first instead of replacing it.
   let waiting: Partial<Record<K, string>> = {}
+  let latest = 0
 
   const read = (key: K): string => {
     const value = route.query[key]
     return typeof value === 'string' ? value : ''
   }
 
-  function write(changes: Partial<Record<K, string>>): void {
-    const first = Object.keys(waiting).length === 0
+  async function write(changes: Partial<Record<K, string>>): Promise<void> {
     waiting = { ...waiting, ...changes }
-    if (!first) return
-    void nextTick(() => {
-      const query = { ...route.query } as Record<string, unknown>
-      for (const [key, value] of Object.entries(waiting)) query[key] = value || undefined
-      waiting = {}
-      return router.replace({ query: query as typeof route.query, hash: route.hash })
-    })
+    const call = ++latest
+    await nextTick()
+    if (call !== latest) return
+    const query = { ...route.query } as Record<string, unknown>
+    for (const [key, value] of Object.entries(waiting)) query[key] = value || undefined
+    await router.replace({ query: query as typeof route.query, hash: route.hash })
+    if (call === latest) waiting = {}
   }
 
   const filters = reactive(
-    Object.fromEntries(keys.map((key) => [key, computed({ get: () => read(key), set: (value: string) => write({ [key]: value } as Partial<Record<K, string>>) })])),
+    Object.fromEntries(keys.map((key) => [key, computed({ get: () => read(key), set: (value: string) => void write({ [key]: value } as Partial<Record<K, string>>) })])),
   ) as unknown as Record<K, string>
 
   const active = computed(() => keys.some((key) => read(key) !== ''))
 
   function reset(): void {
-    write(Object.fromEntries(keys.map((key) => [key, ''])) as Partial<Record<K, string>>)
+    void write(Object.fromEntries(keys.map((key) => [key, ''])) as Partial<Record<K, string>>)
   }
 
   return { filters, active, reset }

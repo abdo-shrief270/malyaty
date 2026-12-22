@@ -142,7 +142,7 @@ const workspaceColumns = computed(() => [
                 <p v-else-if="user.super_admin" class="text-body text-muted" data-testid="super-admin-note">{{ t('admin.users.super_admin_note') }}</p>
               </li>
             </ul>
-            <UiButton variant="link" class="mt-3" :to="localePath({ path: '/admin/audit-log', query: { subject_type: 'user', subject_id: user.id } })">{{ t('admin.audit.of_subject') }}</UiButton>
+            <UiButton variant="link" class="-ms-1 mt-3" :to="localePath({ path: '/admin/audit-log', query: { subject_type: 'user', subject_id: user.id } })">{{ t('admin.audit.of_subject') }}</UiButton>
           </UiCard>
         </div>
 
@@ -150,7 +150,7 @@ const workspaceColumns = computed(() => [
           <UiEmptyState v-if="!user.workspaces.length" :message="t('admin.users.no_workspaces')" />
           <UiTable v-else :columns="workspaceColumns" :rows="user.workspaces" :row-key="(workspace) => workspace.id" :caption="t('admin.nav.workspaces')" data-testid="user-workspaces">
             <template #cell-name="{ row }">
-              <span class="inline-flex flex-col">
+              <span class="inline-flex flex-col max-md:items-end max-md:text-end">
                 <NuxtLink :to="localePath(`/admin/workspaces/${row.id}`)" class="font-semibold text-primary hover:text-primary-strong hover:underline"><bdi>{{ row.name }}</bdi></NuxtLink>
                 <span class="text-caption text-muted">{{ t(`workspaces.types.${row.type}`) }}</span>
               </span>
