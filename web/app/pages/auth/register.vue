@@ -20,14 +20,6 @@ const carried = computed(() => ({
   ...(email.value ? { email: email.value } : {}),
 }))
 
-function browserTimezone(): string | undefined {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
-  } catch {
-    return undefined
-  }
-}
-
 async function register(): Promise<void> {
   const { ok } = await form.run(() =>
     session.register({ name: name.value.trim(), email: email.value.trim(), password: password.value, locale: locale.value, timezone: browserTimezone() }),
