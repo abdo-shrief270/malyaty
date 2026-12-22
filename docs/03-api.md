@@ -17,6 +17,7 @@ modules.
 | Dates | `YYYY-MM-DD` for business dates, ISO 8601 UTC for timestamps |
 | Lists | Cursor pagination: `?cursor=&limit=` (default 25, max 100). Response `{ data, meta: { next_cursor } }` |
 | Filters | `?filter[field]=value`, ranges as `filter[occurred_on][from]` and `[to]` |
+| Query text | UTF-8. Anything else is `422 validation_failed` on the parameter, on every route |
 | Sorting | `?sort=-occurred_on` |
 | Includes | `?include=lines,contact` for allowed relations only |
 | Idempotency | `Idempotency-Key` header accepted on every POST that creates money movement |
@@ -183,6 +184,27 @@ GET/PUT /notification-preferences
 POST /events               client-side product events (batched)
 feedback                   GET, POST, POST /feedback/{id}/vote
 GET  /referral
+```
+
+### Super-admin (no workspace header)
+
+A browser session of a super-admin only, never a token. Every change needs a
+recent second factor. The rules are in the head of
+`/contracts/openapi/admin.yaml`.
+
+```
+GET  /admin/session                   may this session use the panel
+admin/users                GET, GET /admin/users/{id}
+                           POST /admin/users/{id}/suspend | /restore | /sign-out
+                           DELETE /admin/users/{id}/devices/{device}
+admin/workspaces           GET, GET /admin/workspaces/{id}
+                           PUT /admin/workspaces/{id}/plan
+                           PATCH /admin/workspaces/{id}/modules/{key}  { enabled }
+                           POST /admin/workspaces/{id}/close | /restore
+admin/plans                CRUD + GET /admin/plan-options
+GET  /admin/modules        GET /admin/audit-log
+POST /admin/impersonations            act as a user, for support
+GET  /impersonation        DELETE /impersonation    (the user's session, not the panel's)
 ```
 
 ## Response shape notes

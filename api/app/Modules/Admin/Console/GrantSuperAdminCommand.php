@@ -4,6 +4,7 @@ namespace App\Modules\Admin\Console;
 
 use App\Modules\Admin\Actions\GrantSuperAdmin;
 use App\Modules\Auth\Models\User;
+use DomainException;
 use Illuminate\Console\Command;
 
 final class GrantSuperAdminCommand extends Command
@@ -21,14 +22,19 @@ final class GrantSuperAdminCommand extends Command
             return self::FAILURE;
         }
 
-        $grant->handle($user)
-            ? $this->components->info("{$user->email} is now a super-admin.")
-            : $this->components->info("{$user->email} is a super-admin already.");
+        try {
+            $granted = $grant->handle($user);
+        } catch (DomainException $e) {
+            $this->components->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+        $this->components->info($granted ? "{$user->email} is now a super-admin." : "{$user->email} is a super-admin already.");
 
         if (! $user->hasTwoFactorEnabled()) {
             $this->components->warn(config('admin.require_two_factor')
                 ? 'This user has no two-factor authentication and is refused by the panel until they switch it on in the app.'
-                : 'This user has no two-factor authentication. In production the panel refuses super-admins without it.');
+                : 'This user has no two-factor authentication: their password alone opens the panel. Have them switch it on in the app now.');
         }
 
         return self::SUCCESS;

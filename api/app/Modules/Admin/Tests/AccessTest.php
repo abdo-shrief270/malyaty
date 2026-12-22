@@ -78,8 +78,8 @@ it('refuses a token that is sent from the web app\'s origin as well', function (
 });
 
 it('refuses a super-admin without two-factor authentication where it is required, and says what to do', function () {
-    config(['admin.require_two_factor' => true]);
     asSuperAdmin();
+    config(['admin.require_two_factor' => true]);
 
     foreach (adminRoutes() as [$method, $uri]) {
         panel()->json($method, $uri)->assertApiError(403, 'admin_two_factor_setup_required')->assertContract();
@@ -109,6 +109,12 @@ it('requires two-factor authentication in production unless it is switched off',
         ->and($in('production', 'false'))->toBeFalse()
         ->and($in('local'))->toBeFalse()
         ->and($in('local', 'true'))->toBeTrue()
+        // Left empty in the settings file, the switch is not set.
+        ->and($in('production', ''))->toBeTrue()
+        ->and($in('local', ''))->toBeFalse()
+        ->and($in('production', 'off'))->toBeFalse()
+        // A slip of the pen does not open the panel.
+        ->and($in('production', 'flase'))->toBeTrue()
         ->and(config('admin.require_two_factor'))->toBeFalse();
 });
 
@@ -203,3 +209,49 @@ it('grants and revokes by email from the console, and writes both to the audit l
     $this->artisan('admin:revoke', ['email' => 'nobody@example.com'])->assertFailed();
     expect(AdminAuditLog::query()->count())->toBe(2);
 });
+
+it('grants nothing to somebody who has not confirmed their email address', function () {
+    $user = User::factory()->unverified()->create(['email' => 'support@example.com']);
+
+    $this->artisan('admin:grant', ['email' => $user->email])->expectsOutputToContain('has not confirmed their email address')->assertFailed();
+    expect(SuperAdmins::is($user->refresh()))->toBeFalse()->and(AdminAuditLog::query()->count())->toBe(0);
+
+    $user->forceFill(['email_verified_at' => now()])->save();
+    // Their password alone opens the panel here, and the command says so.
+    $this->artisan('admin:grant', ['email' => $user->email])->expectsOutputToContain('no two-factor authentication')->assertSuccessful();
+    expect(SuperAdmins::is($user->refresh()))->toBeTrue();
+});
+
+it('grants nothing to somebody without two-factor authentication where the panel requires it', function () {
+    config(['admin.require_two_factor' => true]);
+    $user = User::factory()->create();
+    $ready = User::factory()->withTwoFactor()->create();
+
+    $this->artisan('admin:grant', ['email' => $user->email])->expectsOutputToContain('no two-factor authentication')->assertFailed();
+    $this->artisan('admin:grant', ['email' => $ready->email])->doesntExpectOutputToContain('no two-factor authentication')->assertSuccessful();
+
+    expect(SuperAdmins::is($user->refresh()))->toBeFalse()->and(SuperAdmins::is($ready->refresh()))->toBeTrue();
+});
+
+it('reads empty impersonation settings as not set', function () {
+    $_SERVER['ADMIN_IMPERSONATION_MINUTES'] = $_SERVER['ADMIN_IMPERSONATION_REDIRECT_TO'] = '';
+    try {
+        $config = (require config_path('admin.php'))['impersonation'];
+    } finally {
+        unset($_SERVER['ADMIN_IMPERSONATION_MINUTES'], $_SERVER['ADMIN_IMPERSONATION_REDIRECT_TO']);
+    }
+
+    expect($config['minutes'])->toBe(30)->and($config['redirect_to'])->toBe('/app');
+});
+
+it('answers malformed text in a list filter with a validation error', function (string $uri, string $field) {
+    asSuperAdmin();
+
+    panel()->getJson('/api/v1/admin/'.$uri)->assertValidationFailed([$field])->assertContract();
+})->with([
+    ['users?search=%FF', 'search'],
+    ['workspaces?search=%C3%28', 'search'],
+    ['workspaces?filter[owner_id]=%FF', 'filter.owner_id'],
+    ['audit-log?filter[action]=%FF', 'filter.action'],
+    ['audit-log?filter[subject_id]=a%00b', 'filter.subject_id'],
+]);

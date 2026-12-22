@@ -43,8 +43,11 @@ that worktree's `.env.testing` and create it once with `make test-db name=malyat
 - `APP_NAME` is the product name. Never write the name in code: use `config('app.name')`.
 - `WEB_URL` is the web app's origin: CORS (`config/cors.php`) and the Sanctum cookie sign-in are allowed from it only.
 - `TRUSTED_PROXIES` lists the proxy addresses allowed to set `X-Forwarded-For` (the edge Caddy in production).
-- The super-admin panel and Horizon's dashboard are closed outside the local environment until WP-007 adds the
-  super-admin sign-in.
+- The super-admin panel (`/admin` in the web app, `/api/v1/admin` here) opens to users granted with
+  `php artisan admin:grant <email>`: their email address must be confirmed and, where `ADMIN_REQUIRE_TWO_FACTOR` is on
+  (production by default), two-factor authentication switched on. `config/admin.php` has the other settings.
+- Horizon's dashboard (`/horizon`) is open in the local environment only. The super-admin sign-in does not open it:
+  its gate (`app/Providers/HorizonServiceProvider.php`) lets nobody in anywhere else.
 
 ## Images
 

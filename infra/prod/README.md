@@ -47,6 +47,33 @@ As root on a fresh Ubuntu 24.04 server:
 
 Until the variables and secrets exist, the deploy jobs say what is missing and stop without failing.
 
+## The first super-admin
+
+The super-admin panel is at `https://<domain>/admin`. Nobody has it by default and no page or endpoint gives it: it is
+granted by email address on the server.
+
+1. The person registers in the web app like everybody else and confirms their email address from the email. This needs
+   a real email provider in `app.env`: with `MAIL_MAILER=log` nothing is sent.
+2. They switch on two-factor authentication in the app's security settings.
+3. As `deploy`, in `/srv/malyaty`:
+
+   ```bash
+   docker compose exec app php artisan admin:grant person@example.com
+   ```
+
+The command refuses an address that is not confirmed and, where `ADMIN_REQUIRE_TWO_FACTOR` is on (production, unless
+switched off), a user without two-factor authentication. Where it is off, the command only warns. The next ones are
+granted the same way; `admin:revoke <email>` takes it away, from the next request on. Both are in the panel's audit
+log.
+
+| Setting in `app.env` | Not set or empty | What it does |
+|---|---|---|
+| `ADMIN_REQUIRE_TWO_FACTOR` | on where `APP_ENV=production` | refuses super-admins without two-factor authentication |
+| `ADMIN_IMPERSONATION_MINUTES` | `30` | how long a super-admin may act as a user, for support |
+| `ADMIN_IMPERSONATION_REDIRECT_TO` | `/app` | the page of the web app that opens then |
+
+After a change to `app.env`: `docker compose up -d`.
+
 ## Shared host (behind another app's edge proxy)
 
 When the server already runs another app whose edge proxy owns port 443, Malyaty runs without public ports and that
