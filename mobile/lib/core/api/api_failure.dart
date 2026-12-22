@@ -21,6 +21,11 @@ final class NetworkFailure extends ApiFailure {
   const NetworkFailure() : super(code: 'network');
 }
 
+/// A file to upload could not be read on the phone. Nothing was sent.
+final class FileFailure extends ApiFailure {
+  const FileFailure() : super(code: 'file_unreadable');
+}
+
 /// `401`: the token is missing, revoked or expired. The session is ended locally when this happens.
 final class UnauthenticatedFailure extends ApiFailure {
   const UnauthenticatedFailure({super.message, super.details}) : super(code: 'unauthenticated', status: 401);
