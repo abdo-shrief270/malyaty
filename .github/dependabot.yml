@@ -2,7 +2,7 @@
 # versions arrive one by one. Security updates are raised as soon as GitHub knows of them. Pull requests target
 # develop, like every other change.
 #
-# The stack in CLAUDE.md is locked (PHP 8.5, Laravel 13, Filament 5, PostgreSQL 17, Nuxt 4, Vue 3.5, Tailwind 4,
+# The stack in CLAUDE.md is locked (PHP 8.5, Laravel 13, PostgreSQL 17, Nuxt 4, Vue 3.5, Tailwind 4,
 # Node 22), so major versions of those are ignored here: moving one is a decision, not a routine update.
 version: 2
 updates:
@@ -16,8 +16,6 @@ updates:
         update-types: [minor, patch]
     ignore:
       - dependency-name: laravel/framework
-        update-types: ["version-update:semver-major"]
-      - dependency-name: filament/filament
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm

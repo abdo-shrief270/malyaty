@@ -6,15 +6,17 @@ The cross-cutting rules every module follows. Table and column names refer to
 ## 1. System shape
 
 ```
-Nuxt (web) ─┐
-Flutter ────┼──> Laravel REST API ──> PostgreSQL
-Public API ─┘         │
-                      ├──> Redis (cache, queues via Horizon)
-Filament /admin ──────┘──> object storage (attachments, exports, PDFs)
-                      └──> AI gateway, rates feed, mail, push
+Nuxt (web, /admin) ─┐
+Flutter ────────────┼──> Laravel REST API ──> PostgreSQL
+Public API ─────────┘         │
+                              ├──> Redis (cache, queues via Horizon)
+                              ├──> object storage (attachments, exports, PDFs)
+                              └──> AI gateway, rates feed, mail, push
 ```
 
-One Laravel application serves the API and the super-admin. Web and mobile
+One Laravel application serves the API, including the super-admin endpoints
+under `/api/v1/admin`. The super-admin panel is part of the Nuxt app, under
+`/admin`; there is no server-rendered admin and no Filament. Web and mobile
 hold no business logic beyond presentation and input validation.
 
 ## 2. Tenancy

@@ -27,9 +27,9 @@ it('runs on PostgreSQL with the migrations applied', function () {
     expect(User::query()->whereKey($user->getKey())->exists())->toBeTrue();
 });
 
-it('sends guests of the super-admin to its sign-in page', function () {
-    $this->get('/admin')->assertRedirect('/admin/login');
-    $this->get('/admin/login')->assertOk();
+it('serves no admin pages of its own: the super-admin panel is part of the web app', function () {
+    $this->get('/admin')->assertNotFound();
+    $this->get('/admin/login')->assertNotFound();
 });
 
 it('allows the web app, and only the web app, to call the API from a browser', function () {

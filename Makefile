@@ -4,7 +4,7 @@
 up: ## start the stack and migrate
 	docker compose up -d --build --wait
 	docker compose exec -T api php artisan migrate --force
-	@echo "API http://localhost:8000 · super-admin http://localhost:8000/admin · Mailpit http://localhost:8025"
+	@echo "API http://localhost:8000 · Mailpit http://localhost:8025"
 
 down:
 	docker compose down

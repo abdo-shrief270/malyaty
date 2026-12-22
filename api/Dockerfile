@@ -1,4 +1,4 @@
-# Laravel API and Filament super-admin image. `dev` is the local stack (compose.yaml at the repo root): the code is
+# Laravel API image. `dev` is the local stack (compose.yaml at the repo root): the code is
 # mounted and `php artisan serve` reloads per request. `prod` is the production image: FrankenPHP serves public/ on
 # :8080 behind the edge Caddy; the same image runs Horizon and the scheduler with another command.
 FROM php:8.5-cli-bookworm AS dev
@@ -27,9 +27,7 @@ WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader --no-progress
 COPY . .
-# Filament's own CSS, JS and fonts go to public/ (they are not committed).
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
- && php artisan filament:assets \
  && rm -f /usr/local/bin/composer \
  && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
  && chown -R www-data:www-data storage bootstrap/cache /data/caddy /config/caddy

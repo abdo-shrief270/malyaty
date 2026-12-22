@@ -15,11 +15,8 @@
 /auth.json
 /node_modules
 /public/build
-/public/css/filament
 /public/fonts-manifest.dev.json
-/public/fonts/filament
 /public/hot
-/public/js/filament
 /public/storage
 /storage/*.key
 /storage/pail
@@ -31,8 +28,3 @@ Thumbs.db
 
 # Each machine and each git worktree has its own (see .env.testing.example and /.worktreeinclude).
 .env.testing
-
-# Filament's published CSS, JS and fonts: `php artisan filament:upgrade` writes them on every composer install.
-/public/css/filament
-/public/js/filament
-/public/fonts/filament

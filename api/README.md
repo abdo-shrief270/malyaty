@@ -1,7 +1,7 @@
 # API
 
-Laravel 13 on PHP 8.5 with PostgreSQL 17, Redis and Horizon. It serves the JSON API under `/api/v1` and the Filament
-super-admin at `/admin`. Authentication is Sanctum: a cookie session for the web app, tokens for mobile and the
+Laravel 13 on PHP 8.5 with PostgreSQL 17, Redis and Horizon. It serves the JSON API under `/api/v1`, which
+includes the super-admin endpoints under `/api/v1/admin` (the panel itself is part of the web app). Authentication is Sanctum: a cookie session for the web app, tokens for mobile and the
 public API.
 
 This is the scaffold (WP-000). The Kernel module (WP-001) adds the module loader, and every feature then lives in

@@ -6,7 +6,7 @@ The same files run staging and production, each on its own server (or its own fo
 |---|---|
 | `compose.yaml` | the stack: `caddy` (edge, TLS), `app` (Laravel on FrankenPHP), `horizon`, `scheduler`, `postgres`, `redis` |
 | `compose.shared-host.yaml` | override for a server that already runs another app's edge proxy on port 443 |
-| `Caddyfile` | the two hosts: the API (and `/admin`) and the site (marketing pages and `/app`); baked into the edge image |
+| `Caddyfile` | the two hosts: the API and the site (marketing pages, `/app` and `/admin`); baked into the edge image |
 | `web.Dockerfile` | the edge image: Caddy + the web app's static build for one environment |
 | `postgres-init.sh` | first start: the non-superuser `malyaty` role and its database |
 | `deploy.sh` | runs on the server for each release: pull, migrate, start, wait for health |

@@ -1,6 +1,7 @@
 # Edge server: TLS for the two hosts, the static web app and the API.
-#   {$API_HOST}   -> Laravel (FrankenPHP in the `app` container): the API under /api and the super-admin at /admin
-#   {$SITE_HOST}  -> the Nuxt build: pre-rendered marketing pages, and the product under /app (client-only)
+#   {$API_HOST}   -> Laravel (FrankenPHP in the `app` container): the API under /api
+#   {$SITE_HOST}  -> the Nuxt build: pre-rendered marketing pages, and the product under /app and the
+#                    super-admin panel under /admin (both client-only)
 #
 # On a shared host (compose.shared-host.yaml) the host's edge proxy terminates TLS and forwards these hosts here:
 # CADDY_SITE_PREFIX=http:// serves them over plain HTTP inside Docker, and EDGE_TRUSTED_PROXIES lets the forwarded
@@ -48,7 +49,7 @@
 	@pages not path /_nuxt/*
 	header @pages Cache-Control "no-cache, no-transform"
 	# The product is for signed-in users only; search engines index the marketing pages.
-	@product path /app /app/* /en/app /en/app/*
+	@product path /app /app/* /en/app /en/app/* /admin /admin/* /en/admin /en/admin/*
 	header @product X-Robots-Tag "noindex, nofollow"
 	# A pre-rendered page if there is one, else the client-only shell (every /app route starts from it).
 	try_files {path} {path}/index.html /200.html

@@ -23,7 +23,7 @@ The product name is Malyaty (ماليّاتي). Never hardcode it in code: use
 | Layer | Choice |
 |---|---|
 | API | PHP 8.5, Laravel 13, PostgreSQL 17, Redis, Horizon |
-| Super-admin | Filament 5, served by the API app at `/admin` |
+| Super-admin | Nuxt pages under `/admin` in the web app, on `/api/v1/admin` endpoints. No Filament, no server-rendered admin |
 | Web | Nuxt 4, Vue 3.5, Tailwind v4, pnpm, Node 22 LTS |
 | Mobile | Flutter 3.50, Riverpod, no code-generation packages |
 | Auth | Sanctum: cookie session for web, tokens for mobile and public API |
@@ -34,8 +34,8 @@ Do not upgrade or swap any of these inside a work package.
 ## Repository layout
 
 ```
-/api          Laravel API + Filament super-admin
-/web          Nuxt app: marketing pages at /, the product under /app
+/api          Laravel API (the super-admin endpoints included)
+/web          Nuxt app: marketing pages at /, the product under /app, the super-admin panel under /admin
 /mobile       Flutter app (Android + iOS)
 /contracts    OpenAPI files per module + capabilities schema (source of truth)
 /docs         Specs (see index at the bottom)
@@ -62,7 +62,7 @@ These are not negotiable. A change that breaks one is rejected in review.
    amount that feeds a report also stores `base_amount` in the workspace base
    currency with the `fx_rate` used.
 4. **Actions.** Business logic lives in single-purpose Action classes.
-   Controllers, Filament pages, jobs and listeners call Actions and contain no
+   Controllers, console commands, jobs and listeners call Actions and contain no
    business rules. Every mutating Action writes to the activity log.
 5. **Module boundaries.** Code for a module lives in its own folder (see
    Module anatomy). A module may depend only on modules listed in its
