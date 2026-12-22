@@ -87,6 +87,8 @@ it('writes the verification email in the language of the user', function (string
     config(['app.name' => 'Wallet', 'product.web_url' => 'https://app.example.test']);
     $user = User::factory()->unverified()->create(['locale' => $locale]);
 
+    $before = app()->getLocale();
+
     $user->notifyNow(new VerifyEmailNotification('https://app.example.test/auth/verify-email?token=abc'));
 
     $sent = app('mailer')->getSymfonyTransport()->messages();
@@ -99,7 +101,7 @@ it('writes the verification email in the language of the user', function (string
         ->and($html)->toContain('Wallet')
         ->and($html)->toContain($locale === 'ar' ? 'dir="rtl"' : 'dir="ltr"')
         // The request language is untouched by sending an email in another one.
-        ->and(app()->getLocale())->toBe('en');
+        ->and(app()->getLocale())->toBe($before);
 })->with([
     'English' => ['en', 'Confirm your email address'],
     'Arabic' => ['ar', 'أكّد بريدك الإلكتروني'],
