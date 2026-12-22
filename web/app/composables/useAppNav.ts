@@ -64,8 +64,8 @@ export function useAppNav() {
     }),
   )
 
-  /** True when the API's own navigation already leads to the given path (so the shell does not repeat it). */
-  const hasRoute = (path: string): boolean => (capabilities.value?.nav ?? []).some((entry) => entry.route === path)
+  /** True when an entry that is shown already leads to the given path (so the shell does not repeat it). */
+  const hasRoute = (path: string): boolean => items.value.some((item) => item.to === localePath(path))
 
   return { items, more, hasRoute }
 }

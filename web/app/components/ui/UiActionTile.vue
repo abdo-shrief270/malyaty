@@ -11,7 +11,7 @@ const props = withDefaults(defineProps<{ label: string; icon?: string; iconCompo
 })
 
 const classes = computed(() => [
-  'flex min-h-[100px] min-w-[120px] flex-col items-center justify-center gap-2 rounded-card px-4 py-4 text-button transition-colors',
+  'flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-card px-3 py-4 text-center text-button break-words transition-colors sm:min-w-[120px]',
   props.primary ? 'bg-primary text-white hover:bg-primary-strong' : 'bg-primary-soft text-primary-strong hover:bg-line',
 ])
 </script>

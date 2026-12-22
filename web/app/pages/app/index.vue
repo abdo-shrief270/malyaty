@@ -27,7 +27,7 @@ const firstName = computed(() => session.user.value?.name.trim().split(/\s+/)[0]
   <div>
     <UiPageHeader :title="t('dashboard.title')" :caption="firstName ? t('dashboard.greeting', { name: firstName }) : undefined" />
 
-    <section v-if="quickActions.length" class="mb-[22px] flex flex-wrap gap-3" :aria-label="t('dashboard.quick_actions')" data-testid="quick-actions">
+    <section v-if="quickActions.length" class="mb-[22px] grid grid-cols-3 gap-3 sm:flex sm:flex-wrap" :aria-label="t('dashboard.quick_actions')" data-testid="quick-actions">
       <UiActionTile
         v-for="(action, index) in quickActions"
         :key="action.key"

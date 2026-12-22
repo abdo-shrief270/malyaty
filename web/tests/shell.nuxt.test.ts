@@ -78,6 +78,12 @@ describe('with the capabilities of a company', () => {
     expect(nav.text()).not.toContain('fx_')
   })
 
+  it('keeps its own Home when the entry of the API for /app has no name here', async () => {
+    const api = inShop()
+    api.capabilities[data.ids.shop] = { ...data.fullCapabilities, nav: [{ key: 'fx_not_in_this_client', route: '/app', icon: 'home' }] }
+    expect(navKeys(await open('/en/app', api))).toEqual(['home', 'fx_projects'])
+  })
+
   it('keeps switched-off modules under a collapsed "More" that leads to the features page', async () => {
     const view = await open('/en/app', inShop())
     const toggle = view.get('nav-more-toggle')

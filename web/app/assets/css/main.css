@@ -8,6 +8,9 @@
  * one implementation.
  */
 @import "tailwindcss";
+/* Tailwind looks for class names under web/app by itself; without this line, a class used only in a feature layer
+   would be missing from the build. */
+@source "../../../layers";
 
 /* Cairo, bundled with the app (no third-party host at runtime). One variable file per script, weights 200 to 1000. */
 @font-face {
