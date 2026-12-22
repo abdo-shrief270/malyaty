@@ -1,1 +1,165 @@
+/*
+ * Design tokens (docs/06-design-system.md). Feature code uses these names and never a raw hex value:
+ *   colours   bg-surface, text-muted, border-line, bg-primary-soft ...
+ *   type      text-hero, text-page-title, text-section, text-stat, text-row, text-amount, text-body, text-button,
+ *             text-caption, text-nav (each sets size, weight and line height)
+ *   radii     rounded-card, rounded-tile, rounded-button, rounded-button-sm, rounded-nav (chips: rounded-full)
+ * Layout uses logical properties only (ms-, me-, ps-, pe-, start-, end-, text-start), so Arabic and English share
+ * one implementation.
+ */
 @import "tailwindcss";
+
+/* Cairo, bundled with the app (no third-party host at runtime). One variable file per script, weights 200 to 1000. */
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url('@fontsource-variable/cairo/files/cairo-arabic-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011,
+    U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url('@fontsource-variable/cairo/files/cairo-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url('@fontsource-variable/cairo/files/cairo-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  /* Only the design system's colours exist: text-red-500 and friends are not available on purpose. */
+  --color-*: initial;
+  --color-ground: #ffffff;
+  --color-surface: #f2f5fa;
+  --color-line: #e2e7f0;
+  --color-ink: #0f1b2d;
+  --color-muted: #525e76;
+  --color-primary: #1d55e8;
+  --color-primary-strong: #1642b8;
+  --color-primary-soft: #e4ecff;
+  --color-positive: #0b6b45;
+  --color-attention: #8a4b00;
+  --color-danger: #b3261e;
+  /* Text on `primary`, `danger` and `attention` fills. */
+  --color-white: #ffffff;
+
+  --font-sans: 'Cairo', system-ui, sans-serif;
+
+  --radius-card: 22px;
+  --radius-tile: 18px;
+  --radius-button: 16px;
+  --radius-button-sm: 14px;
+  --radius-nav: 12px;
+
+  /* Type roles. Sizes are the design system's pixels in rem, so the browser's text size setting still works. */
+  --text-hero: 3.875rem;
+  --text-hero--line-height: 1.15;
+  --text-hero--letter-spacing: -1px;
+  --text-hero--font-weight: 800;
+  --text-hero-lg: 4.5rem;
+  --text-hero-lg--line-height: 1.15;
+  --text-hero-lg--letter-spacing: -1px;
+  --text-hero-lg--font-weight: 800;
+  --text-page-title: 1.625rem;
+  --text-page-title--line-height: 1.5;
+  --text-page-title--font-weight: 800;
+  --text-workspace: 1.3125rem;
+  --text-workspace--line-height: 1.5;
+  --text-workspace--font-weight: 700;
+  --text-section: 1.125rem;
+  --text-section--line-height: 1.5;
+  --text-section--font-weight: 700;
+  --text-stat: 1.25rem;
+  --text-stat--line-height: 1.5;
+  --text-stat--font-weight: 700;
+  --text-stat-lg: 1.5rem;
+  --text-stat-lg--line-height: 1.5;
+  --text-stat-lg--font-weight: 700;
+  --text-row: 1.03125rem;
+  --text-row--line-height: 1.5;
+  --text-row--font-weight: 600;
+  --text-amount: 1.09375rem;
+  --text-amount--line-height: 1.5;
+  --text-amount--font-weight: 700;
+  --text-body: 0.96875rem;
+  --text-body--line-height: 1.5;
+  --text-body--font-weight: 400;
+  --text-button: 1rem;
+  --text-button--line-height: 1.5;
+  --text-button--font-weight: 700;
+  --text-caption: 0.84375rem;
+  --text-caption--line-height: 1.5;
+  --text-caption--font-weight: 400;
+  --text-nav: 0.75rem;
+  --text-nav--line-height: 1.5;
+  --text-nav--font-weight: 600;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: var(--text-body);
+    min-height: 100dvh;
+  }
+
+  /* One visible focus ring for keyboard users, on every interactive element. */
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--color-muted);
+    opacity: 1;
+  }
+
+  /* The dialog element is centred by the browser; only the scrim needs a colour. */
+  dialog::backdrop {
+    background-color: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  }
+}
+
+/* Amounts, codes and other left-to-right runs inside Arabic text (docs/06 section 5). */
+@utility ltr-run {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Skeleton blocks pulse unless the user asked for less motion. */
+@utility skeleton {
+  background-color: var(--color-surface);
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}

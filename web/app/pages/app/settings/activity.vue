@@ -1,0 +1,39 @@
+<script setup lang="ts">
+import type { Activity, ApiPage } from '~/types/api'
+
+// The activity log of the workspace (GET /activity, needs `tenancy.manage`), newest first, with "show more".
+const { t, locale } = useI18n()
+const api = useWorkspaceApi()
+const workspaces = useWorkspaces()
+const { can } = useCapabilities()
+const labels = useLabels()
+
+useHead({ title: () => t('settings.sections.activity') })
+
+const canView = computed(() => can('tenancy.manage'))
+const activity = useCursorList<Activity>((cursor) =>
+  canView.value ? api.get<ApiPage<Activity>>('/activity', { query: { cursor, limit: 25 } }) : Promise.resolve({ data: [], meta: { next_cursor: null } }),
+)
+
+const columns = computed(() => [
+  { key: 'when', label: t('activity.columns.when') },
+  { key: 'who', label: t('activity.columns.who') },
+  { key: 'what', label: t('activity.columns.what') },
+])
+// Timestamps are UTC; the log reads in the workspace's timezone, like its business dates.
+const when = (entry: Activity): string => formatDateTime(entry.created_at, locale.value, workspaces.current.value?.timezone)
+</script>
+
+<template>
+  <SettingsNoAccess v-if="!canView" />
+  <UiCard v-else :title="t('settings.sections.activity')" :description="t('activity.text')">
+    <UiAsync :pending="activity.pending.value" :error="activity.error.value" :empty="!activity.items.value.length" :empty-message="t('activity.empty')" @retry="activity.reload()">
+      <UiTable :columns="columns" :rows="activity.items.value" :row-key="(entry) => entry.id" :caption="t('settings.sections.activity')" data-testid="activity">
+        <template #cell-when="{ row }"><span class="tabular-nums text-muted">{{ when(row) }}</span></template>
+        <template #cell-who="{ row }">{{ row.user ? (row.user.name ?? t('activity.someone')) : t('activity.system') }}</template>
+        <template #cell-what="{ row }">{{ labels.activityName(row.action) }}</template>
+      </UiTable>
+      <UiLoadMore :has-more="activity.hasMore.value" :loading="activity.loadingMore.value" :error="activity.moreError.value" @more="activity.loadMore()" />
+    </UiAsync>
+  </UiCard>
+</template>
