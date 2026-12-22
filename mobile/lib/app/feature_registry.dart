@@ -1,0 +1,17 @@
+import 'feature.dart';
+
+// APPEND-ONLY. This is the one shared file a feature's work package touches (docs/05-work-packages.md).
+//
+// A feature registers itself with its import and one line in the list below, both added at the end of their block:
+//
+//   import '../features/accounts/accounts_feature.dart';
+//   ...
+//     accountsFeature,
+//
+// Never reorder, change or remove another feature's lines. On a merge conflict keep both sides.
+
+/// Every feature module of the app, in the order they were added. What each one shows still depends on
+/// `GET /me/capabilities`: registering a feature only tells the shell how to draw the keys the API may name.
+final List<Feature> featureRegistry = [
+  // (features are appended here)
+];
