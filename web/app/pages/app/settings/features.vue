@@ -11,6 +11,7 @@ import type { ApiData, Module, ModuleSwitchResult, UiPrefs } from '~/types/api'
 // the API's answer.
 const { t } = useI18n()
 const api = useWorkspaceApi()
+const workspaces = useWorkspaces()
 const { can, capabilities, refresh: refreshCapabilities } = useCapabilities()
 const labels = useLabels()
 const toasts = useToasts()
@@ -89,15 +90,17 @@ async function switchModule(module: Module, enabled: boolean): Promise<void> {
 async function hideModule(module: Module, hidden: boolean): Promise<void> {
   busy.value = module.key
   clearError(module.key)
+  // One arrangement is read, changed and written back: all of it in this workspace, whichever is open by then.
+  const workspaceId = workspaces.currentId.value
   try {
     // PUT replaces the whole arrangement, and whatever is left out goes back to the default: send it all back.
-    const { data: prefs } = await api.get<ApiData<UiPrefs>>('/me/ui-prefs')
+    const { data: prefs } = await api.get<ApiData<UiPrefs>>('/me/ui-prefs', { workspaceId })
     const hiddenModules = new Set(prefs.hidden_modules)
     if (hidden) hiddenModules.add(module.key)
     else hiddenModules.delete(module.key)
-    await api.put<ApiData<UiPrefs>>('/me/ui-prefs', { ...prefs, hidden_modules: [...hiddenModules] })
+    await api.put<ApiData<UiPrefs>>('/me/ui-prefs', { ...prefs, hidden_modules: [...hiddenModules] }, { workspaceId })
     await refreshCapabilities({ fresh: true })
-    if (canView.value) modules.data.value = (await api.get<ApiData<Module[]>>('/modules')).data
+    if (canView.value) modules.data.value = (await api.get<ApiData<Module[]>>('/modules', { workspaceId })).data
     else modules.data.value = fromCapabilities()
     toasts.success(hidden ? t('features.hidden_for_you', { name: labels.moduleName(module.key) }) : t('features.shown_for_you', { name: labels.moduleName(module.key) }))
   } catch (error) {

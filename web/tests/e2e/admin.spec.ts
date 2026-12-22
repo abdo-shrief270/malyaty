@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import * as admin from '../../layers/admin/tests/fixtures/admin'
-import { AdminApi, notAdmin, RIGHT_CODE } from '../../layers/admin/tests/support/admin-api'
+import { AdminApi, notAdmin } from '../../layers/admin/tests/support/admin-api'
 import { FakeApi, stubApi } from './support'
 
 for (const { name, prefix, dir, noAccess, users } of [
@@ -37,7 +37,7 @@ for (const { name, prefix, dir, noAccess, users } of [
     await page.getByTestId('impersonate').click()
     await page.locator('dialog[open] textarea').fill('Ticket 1482: cannot find an invoice')
     await page.locator('dialog[open] [data-testid="confirm"]').click()
-    await page.getByTestId('second-factor-form').locator('input[name="code"]').fill(RIGHT_CODE)
+    await page.getByTestId('second-factor-form').locator('input[name="code"]').fill('١٢٣ ٤٥٦')
     await page.getByTestId('second-factor-submit').click()
 
     await expect(page).toHaveURL(new RegExp(`${prefix}/app/?$`))

@@ -6,7 +6,6 @@ import type { ApiData, ApiPage, Member, MemberStatus, Role } from '~/types/api'
 // `tenancy.manage`; handing the workspace over (giving the owner role) for the one who holds `tenancy.delete`.
 // Nobody hands out more than they hold: the API's `403 cannot_grant_more` is explained with the missing permissions.
 const { t, locale } = useI18n()
-const localePath = useLocalePath()
 const api = useWorkspaceApi()
 const workspaces = useWorkspaces()
 const { can, refresh: refreshCapabilities } = useCapabilities()
@@ -143,7 +142,6 @@ async function confirmRemove(): Promise<void> {
   if (kind === 'leave') {
     const left = workspaces.currentId.value
     if (left) await workspaces.remove(left)
-    await navigateTo(localePath(workspaces.current.value ? '/app' : '/app/workspaces/new'))
     return
   }
   members.items.value = members.items.value.filter((item) => item.id !== member.id)

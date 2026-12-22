@@ -14,6 +14,7 @@
 //     registerQuickActions({ 'card.payment': { label: 'cards.quick.payment', icon: 'credit-card', to: '/app/cards/pay' } })
 //   })
 import { shallowReactive, type Component } from 'vue'
+import { barePath } from './navigation'
 
 /** An icon by the name the API uses (`nav[].icon`), or the component itself. */
 export type IconSource = string | Component
@@ -109,7 +110,38 @@ export function listSettingsSections(): SettingsSection[] {
   return [...settingsSections.values()].sort((a, b) => (a.order ?? 100) - (b.order ?? 100))
 }
 
+/**
+ * True for the pages about the signed-in user (the `account` sections, and /app/settings, which opens the first of
+ * them). They work without a workspace.
+ */
+export function isAccountPath(path: string): boolean {
+  const bare = barePath(path)
+  return bare === '/app/settings' || listSettingsSections().some((section) => section.group === 'account' && (bare === section.to || bare.startsWith(`${section.to}/`)))
+}
+
+/** What changed: the signed-in user (and with them the workspace), or only the workspace. */
+export type StateChange = 'user' | 'workspace'
+
+const stateResets = new Set<(change: StateChange) => void>()
+
+/**
+ * State a layer keeps outside its pages (`useState`, a variable of a module) outlives a change of workspace or
+ * user. Register, once in the layer's plugin, what empties it:
+ *
+ *   const draft = useState<Draft | null>('cards:draft', () => null)
+ *   registerStateReset(() => (draft.value = null))
+ */
+export function registerStateReset(reset: (change: StateChange) => void): void {
+  stateResets.add(reset)
+}
+
+/** Called by the shell (useSession(), useWorkspaces()) at every change. */
+export function resetLayerState(change: StateChange): void {
+  for (const reset of stateResets) reset(change)
+}
+
 /** For tests: forget everything that was registered. */
 export function clearRegistries(): void {
   for (const registry of [icons, nav, widgets, quickActions, settingsSections]) registry.clear()
+  stateResets.clear()
 }

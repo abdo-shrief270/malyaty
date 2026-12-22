@@ -32,13 +32,12 @@ function toggle(): void {
 }
 
 async function prove(): Promise<void> {
-  const value = code.value.trim()
-  if (!value || pending.value) return
+  if (!code.value.trim() || pending.value) return
   pending.value = true
   error.value = null
   try {
     // Without `challenge`: proves the factor again for the session that is signed in (contracts/openapi/auth.yaml).
-    await api.post('/auth/2fa/challenge', withRecovery.value ? { recovery_code: value } : { code: value })
+    await api.post('/auth/2fa/challenge', twoFactorAnswer(code.value, withRecovery.value))
     secondFactor.settle(true)
   } catch (cause) {
     error.value = describe(cause)
@@ -55,17 +54,7 @@ async function prove(): Promise<void> {
     <form class="flex flex-col gap-4" novalidate data-testid="second-factor-form" @submit.prevent="prove">
       <UiNotice v-if="error" kind="danger" data-testid="second-factor-error">{{ error }}</UiNotice>
       <div ref="field">
-        <UiInput
-          :key="withRecovery ? 'recovery' : 'app'"
-          v-model="code"
-          :label="withRecovery ? t('auth.two_factor.recovery_code') : t('auth.two_factor.code')"
-          :name="withRecovery ? 'recovery_code' : 'code'"
-          :autocomplete="withRecovery ? 'off' : 'one-time-code'"
-          :inputmode="withRecovery ? 'text' : 'numeric'"
-          :maxlength="withRecovery ? undefined : 6"
-          dir="ltr"
-          required
-        />
+        <UiCodeInput v-model="code" :recovery="withRecovery" required />
       </div>
       <div>
         <UiButton variant="link" data-testid="second-factor-toggle" @click="toggle">{{ withRecovery ? t('auth.two_factor.use_code') : t('auth.two_factor.use_recovery') }}</UiButton>

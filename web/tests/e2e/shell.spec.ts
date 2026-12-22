@@ -77,6 +77,29 @@ test('switching language inside the product keeps the page and mirrors it', asyn
   await expect(page.getByTestId('page-title')).toHaveText('الإعدادات')
 })
 
+test('a tab that comes back to another user loads again and shows them', async ({ page }) => {
+  const api = await stubApi(page)
+  await page.goto('/en/app/settings/profile')
+  await expect(page.locator('input[name="name"]')).toHaveValue('Abdo Hassan')
+  api.user = { ...data.user, id: data.ids.sara, name: 'Sara Nabil' }
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.locator('input[name="name"]')).toHaveValue('Sara Nabil')
+  await expect(page.getByTestId('user-name')).toHaveText('Sara Nabil')
+  expect(api.calls('PATCH', '/me')).toHaveLength(0)
+})
+
+test('a session that ended leads to sign-in, says so, and comes back to the page', async ({ page }) => {
+  const api = await stubApi(page)
+  await page.goto('/en/app/settings/usage')
+  await expect(page.getByTestId('usage')).toBeVisible()
+  api.user = null
+  await page.getByTestId('settings-nav').getByRole('link', { name: 'Devices' }).click()
+  await expect(page.getByTestId('sign-in-notice')).toContainText('You were signed out.')
+  await signIn(page)
+  await expect(page).toHaveURL(/\/en\/app\/settings\/devices\/?$/)
+  await expect(page.getByTestId('devices')).toBeVisible()
+})
+
 test('on a phone the menu folds and nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await stubApi(page)

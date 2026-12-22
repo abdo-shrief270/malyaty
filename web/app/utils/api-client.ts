@@ -23,6 +23,13 @@ export interface ApiRequestOptions {
    * the `unauthenticated` event stays quiet.
    */
   guest?: boolean
+  /** Tenant calls only: the workspace this call belongs to, for work of several calls. Default: the current one. */
+  workspaceId?: string | null
+  /**
+   * This call hands the browser session to somebody else on purpose (start or end acting as a user, sign out), so
+   * neither the check before a write nor the watch on the impersonation headers takes that for a surprise.
+   */
+  changesSession?: boolean
 }
 
 export interface ApiClient {
@@ -36,7 +43,7 @@ export interface ApiClient {
 
 export interface ApiClientEvents {
   /** Every answer of the API, before it is read: the place to watch response headers. */
-  response?: (response: Response) => void
+  response?: (response: Response, options: ApiRequestOptions) => void
   /** 401 on a call that expected a session. */
   unauthenticated?: (error: ApiError) => void
   /** 403 module_disabled: the capabilities the UI was built from are out of date. */
@@ -53,6 +60,12 @@ export interface ApiClientConfig {
   locale: () => string
   /** The current workspace, for the tenant client. */
   workspaceId: () => string | null
+  /**
+   * Runs before a call that changes something is sent, and stops it by rejecting: the place to make sure the
+   * session still belongs to the user on screen. Skipped for `guest` and `changesSession` calls. `retried` is the
+   * second attempt after 419, when the session is known to have changed.
+   */
+  beforeWrite?: (call: { tenant: boolean; retried: boolean }) => Promise<void>
   events?: ApiClientEvents
   /** Replaceable in tests. */
   fetch?: typeof fetch
@@ -185,8 +198,9 @@ export function createApiClients(config: ApiClientConfig): { user: ApiClient; wo
       ...options.headers,
     }
 
+    // Read once per call: whatever is awaited below, the retry included, the call stays in this workspace.
+    const workspaceId = tenant ? (options.workspaceId ?? config.workspaceId()) : null
     if (tenant) {
-      const workspaceId = config.workspaceId()
       // Without a workspace the API would answer 403 workspace_forbidden; say so without the round trip.
       if (!workspaceId) throw new ApiError(0, 'workspace_missing', '')
       headers['X-Workspace-Id'] = workspaceId
@@ -199,6 +213,7 @@ export function createApiClients(config: ApiClientConfig): { user: ApiClient; wo
     }
 
     if (method !== 'GET') {
+      if (!options.guest && !options.changesSession) await config.beforeWrite?.({ tenant, retried })
       if (!readCookie('XSRF-TOKEN')) await fetchCsrfCookie().catch(() => undefined)
       const token = readCookie('XSRF-TOKEN')
       if (token) headers['X-XSRF-TOKEN'] = token
@@ -218,12 +233,12 @@ export function createApiClients(config: ApiClientConfig): { user: ApiClient; wo
       throw error
     }
 
-    events.response?.(response)
+    events.response?.(response, options)
 
     // The CSRF cookie expired with the session lifetime: take a new one and send the call once more.
     if (response.status === 419 && !retried) {
       await fetchCsrfCookie().catch(() => undefined)
-      return send<T>(tenant, path, options, true)
+      return send<T>(tenant, path, { ...options, workspaceId }, true)
     }
 
     if (response.ok) {

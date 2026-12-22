@@ -130,6 +130,8 @@ export interface Activity {
   subject_type: string
   subject_id: string
   changes: Record<string, unknown>
+  /** Support did it while signed in as this user. Optional until every API version sends it. */
+  via_support?: boolean
   created_at: string
 }
 
@@ -212,7 +214,7 @@ export interface UsageResult {
   meta: { plan: { key: string; name: string } }
 }
 
-// --- impersonation (fixed with the admin API track; not yet in /contracts) ----------------------------------------
+// --- admin.yaml, `Impersonation` (the shell's part of it; the panel's types are in layers/admin) -------------------
 
 export interface ImpersonationInfo {
   user: { id: string; name: string; email: string }

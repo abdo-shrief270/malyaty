@@ -43,12 +43,13 @@ export function useCapabilities() {
       reset()
       return Promise.resolve()
     }
+    // Before joining a request that is on its way: reset() may have been called since it was sent.
+    if (!capabilities.value) status.value = 'loading'
     if (!options.fresh && inFlight?.workspaceId === forWorkspace) return inFlight.request
 
     const call = ++latest
-    if (!capabilities.value) status.value = 'loading'
     const request = api
-      .get<Capabilities>('/me/capabilities')
+      .get<Capabilities>('/me/capabilities', { workspaceId: forWorkspace })
       .then((data) => {
         // The user switched again while this was on its way: the answer belongs to the other workspace.
         if (call !== latest || workspaceId.value !== forWorkspace) return

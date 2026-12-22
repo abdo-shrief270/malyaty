@@ -6,7 +6,6 @@ import type { ApiData, Workspace } from '~/types/api'
 // (the owner), the workspace's name typed out, and for a user with two-factor authentication a fresh code
 // (`403 two_factor_required`, answered through POST /auth/2fa/challenge).
 const { t, locale } = useI18n()
-const localePath = useLocalePath()
 const api = useApi()
 const workspaceApi = useWorkspaceApi()
 const workspaces = useWorkspaces()
@@ -23,7 +22,7 @@ const language = ref('')
 
 const workspace = useLoad(async () => {
   const id = workspaces.currentId.value
-  const { data } = await workspaceApi.get<ApiData<Workspace>>(`/workspaces/${id}`)
+  const { data } = await workspaceApi.get<ApiData<Workspace>>(`/workspaces/${id}`, { workspaceId: id })
   name.value = data.name
   country.value = data.country
   timezone.value = data.timezone
@@ -43,7 +42,7 @@ async function save(): Promise<void> {
   const id = workspace.data.value?.id
   if (!id) return
   const { ok, value } = await form.run(() =>
-    workspaceApi.patch<ApiData<Workspace>>(`/workspaces/${id}`, { name: name.value.trim(), country: country.value, timezone: timezone.value, locale: language.value }),
+    workspaceApi.patch<ApiData<Workspace>>(`/workspaces/${id}`, { name: name.value.trim(), country: country.value, timezone: timezone.value, locale: language.value }, { workspaceId: id }),
   )
   if (!ok) return
   workspace.data.value = value.data
@@ -71,8 +70,8 @@ async function remove(): Promise<void> {
   if (!id) return
   const { ok } = await deleteForm.run(async () => {
     // Prove the second factor first when the API asked for it; that opens sensitive actions for 15 minutes.
-    if (needsCode.value) await api.post('/auth/2fa/challenge', { code: code.value.trim() })
-    await workspaceApi.delete(`/workspaces/${id}`)
+    if (needsCode.value) await api.post('/auth/2fa/challenge', twoFactorAnswer(code.value))
+    await workspaceApi.delete(`/workspaces/${id}`, { workspaceId: id })
   })
   if (!ok) {
     if (deleteForm.errorCode.value === 'two_factor_required') {
@@ -84,7 +83,6 @@ async function remove(): Promise<void> {
   deleteOpen.value = false
   toasts.success(t('workspace.delete.done'))
   await workspaces.remove(id)
-  await navigateTo(localePath(workspaces.current.value ? '/app' : '/app/workspaces/new'))
 }
 </script>
 
@@ -132,7 +130,7 @@ async function remove(): Promise<void> {
       @confirm="remove"
     >
       <UiInput v-model="typedName" :label="t('workspace.delete.type_name')" name="confirm_name" autocomplete="off" />
-      <UiInput v-if="needsCode" v-model="code" :label="t('auth.two_factor.code')" name="code" autocomplete="one-time-code" inputmode="numeric" dir="ltr" :maxlength="6" />
+      <UiCodeInput v-if="needsCode" v-model="code" />
     </UiConfirmDialog>
   </div>
 </template>

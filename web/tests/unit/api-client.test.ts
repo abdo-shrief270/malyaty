@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ApiError, ApiClientEvents} from '../../app/utils/api-client';
+import type { ApiClientConfig, ApiClientEvents, ApiError } from '../../app/utils/api-client'
 import { buildQuery, createApiClients, isApiError } from '../../app/utils/api-client'
 
 type Answer = { status?: number; body?: unknown; text?: string; headers?: Record<string, string> }
 
-function setup(answers: Answer[] = [], options: { cookie?: string | null; workspaceId?: string | null; events?: ApiClientEvents; cookieAfterCsrf?: string } = {}) {
+function setup(answers: Answer[] = [], options: { cookie?: string | null; workspaceId?: string | null | (() => string | null); beforeWrite?: ApiClientConfig['beforeWrite']; events?: ApiClientEvents; cookieAfterCsrf?: string } = {}) {
   let cookie = options.cookie === undefined ? 'token-1' : options.cookie
   const calls: { url: string; init: RequestInit & { headers: Record<string, string> } }[] = []
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
@@ -19,7 +19,8 @@ function setup(answers: Answer[] = [], options: { cookie?: string | null; worksp
   const clients = createApiClients({
     baseURL: 'https://api.test/',
     locale: () => 'ar',
-    workspaceId: () => (options.workspaceId === undefined ? 'ws-1' : options.workspaceId),
+    workspaceId: () => (typeof options.workspaceId === 'function' ? options.workspaceId() : options.workspaceId === undefined ? 'ws-1' : options.workspaceId),
+    beforeWrite: options.beforeWrite,
     events: options.events,
     fetch: fetchMock as unknown as typeof fetch,
     cookie: (name) => (name === 'XSRF-TOKEN' ? cookie : null),
@@ -98,6 +99,43 @@ describe('CSRF', () => {
 
     const again = setup([{ status: 419, text: '' }, { status: 419, text: '' }])
     expect((await caught(again.user.post('/x', {}))).code).toBe('csrf_token_mismatch')
+  })
+})
+
+describe('the workspace of a call', () => {
+  it('stays the same when the call is sent again after 419', async () => {
+    let current = 'ws-1'
+    const { workspace, calls } = setup([{ status: 419, text: '' }, { body: { data: 'ok' } }], { workspaceId: () => current, events: { response: () => (current = 'ws-2') } })
+    await workspace.post('/transactions', {})
+    expect(calls.filter((call) => call.url.endsWith('/transactions')).map((call) => call.init.headers['X-Workspace-Id'])).toEqual(['ws-1', 'ws-1'])
+  })
+
+  it('can be pinned by the caller, and never appears on a call without one', async () => {
+    const { user, workspace, calls } = setup()
+    await workspace.get('/me/ui-prefs', { workspaceId: 'ws-9' })
+    await user.get('/me', { workspaceId: 'ws-9' })
+    expect(calls[0]?.init.headers['X-Workspace-Id']).toBe('ws-9')
+    expect(calls[1]?.init.headers).not.toHaveProperty('X-Workspace-Id')
+  })
+})
+
+describe('the check before a write', () => {
+  it('runs before writes only, and again before the second attempt', async () => {
+    const beforeWrite = vi.fn(async () => undefined)
+    const { user, workspace } = setup([{}, {}, { status: 419, text: '' }, {}], { beforeWrite })
+    await user.get('/me')
+    await user.patch('/me', {})
+    await workspace.post('/x', {})
+    expect(beforeWrite.mock.calls).toEqual([[{ tenant: false, retried: false }], [{ tenant: true, retried: false }], [{ tenant: true, retried: true }]])
+  })
+
+  it('stops the write by rejecting, and leaves out calls a guest makes or that change the session', async () => {
+    const { user, calls } = setup([], { beforeWrite: () => Promise.reject(new Error('somebody else')) })
+    await expect(user.patch('/me', {})).rejects.toThrow('somebody else')
+    expect(calls).toHaveLength(0)
+    await user.post('/auth/login', {}, { guest: true })
+    await user.delete('/impersonation', { changesSession: true })
+    expect(calls).toHaveLength(2)
   })
 })
 

@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, vi } from 'vitest'
-import { clearNuxtState, useNuxtApp, useRouter } from '#imports'
+import { clearNuxtState, useNuxtApp, useRouter, useToasts } from '#imports'
 import App from '~/app.vue'
 import type { FakeApi } from './fake-api'
 
@@ -27,6 +27,8 @@ export function isolateTests(): void {
   beforeEach(async () => {
     // The language messages live in Nuxt's state as well; everything else starts empty.
     clearNuxtState((key) => !key.startsWith('i18n'))
+    // A toast of an earlier test still has its timer running, which needs the (empty) list to be there.
+    useToasts()
     window.localStorage.clear()
     document.cookie = 'XSRF-TOKEN=test-token'
   })

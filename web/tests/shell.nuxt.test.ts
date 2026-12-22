@@ -1,7 +1,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
-import { useRouter } from '#imports'
+import { useCapabilities, useRouter, useWorkspaceApi, useWorkspaces } from '#imports'
 import { registerNav, registerQuickActions, registerWidgets } from '~/utils/registries'
 import * as data from './fixtures/data'
 import { FakeApi, fail, ok } from './support/fake-api'
@@ -9,8 +9,9 @@ import { addMessages, addPage, isolateTests, open, settle } from './support/nuxt
 
 // The /app frame and the dashboard: rendered from `GET /me/capabilities` through the registries, nothing else.
 
-const { hardNavigate } = vi.hoisted(() => ({ hardNavigate: vi.fn() }))
+const { hardNavigate, hardReload } = vi.hoisted(() => ({ hardNavigate: vi.fn(), hardReload: vi.fn() }))
 mockNuxtImport('hardNavigate', () => hardNavigate)
+mockNuxtImport('hardReload', () => hardReload)
 
 isolateTests()
 
@@ -116,6 +117,46 @@ describe('workspaces', () => {
     expect(navKeys(view)).toContain('fx_ledger')
   })
 
+  // A page of one record, which exists in one workspace only.
+  const record = `/roles/${data.ids.roleAccountant}`
+  const openRecord = (api: FakeApi) => open(`/en/app/settings${record}`, api)
+  const recordCalls = (api: FakeApi) => api.calls('GET', record).map((call) => call.headers['x-workspace-id'])
+
+  it('does not ask for the open record in the workspace it switches to', async () => {
+    const api = new FakeApi()
+    const view = await openRecord(api)
+    expect(view.find('role-form').exists()).toBe(true)
+    await view.wrapper.get(`[data-workspace-id="${data.ids.shop}"]`).trigger('click')
+    await settle()
+    expect(view.path()).toBe('/en/app')
+    expect(view.get('current-workspace').text()).toBe('Al Noor Shop')
+    expect(recordCalls(api)).toEqual([data.ids.personal])
+  })
+
+  it('takes the record off the screen when the API refuses the workspace, twice at once', async () => {
+    const api = new FakeApi()
+    const view = await openRecord(api)
+    api.workspaces = [data.shop]
+    const calls = useWorkspaceApi()
+    await Promise.allSettled([calls.get('/members'), calls.get('/roles')])
+    await settle()
+    expect(view.path()).toBe('/en/app')
+    expect(view.find('role-form').exists()).toBe(false)
+    expect(recordCalls(api)).toEqual([data.ids.personal])
+  })
+
+  it.each(['/en/app/settings/profile', '/en/app/settings/security', '/en/app/settings/devices'])('opens %s for somebody without a workspace', async (path) => {
+    const api = new FakeApi()
+    api.workspaces = []
+    const view = await open(path, api)
+    expect(view.path()).toBe(path)
+    expect(view.get('settings-nav').findAll('[data-settings-key]').map((item) => item.attributes('data-settings-key'))).toEqual(['profile', 'security', 'devices'])
+    expect(view.find('sign-out').exists()).toBe(true)
+    await useRouter().push('/en/app/settings/members')
+    await settle()
+    expect(view.path()).toBe('/en/app/workspaces/new')
+  })
+
   it('leads a user without a workspace to create one, and opens it', async () => {
     const api = new FakeApi()
     api.workspaces = []
@@ -152,6 +193,30 @@ describe('when something is wrong', () => {
     await settle()
     expect(navKeys(view)).toContain('fx_ledger')
     expect(view.find('widgets').exists()).toBe(true)
+  })
+
+  it('keeps the open page and what is typed in it when a refresh fails, and says so', async () => {
+    const api = new FakeApi()
+    const view = await open('/en/app/settings/workspace', api)
+    const name = () => view.get('workspace-settings-form').get('input[name="name"]')
+    await name().setValue('Half typed')
+    api.on('GET', '/me/workspaces', fail(503, 'service_unavailable'))
+    await useWorkspaces().load(true)
+    await settle()
+    expect((name().element as HTMLInputElement).value).toBe('Half typed')
+    expect(view.get('refresh-notice').text()).toContain('What you see may be out of date.')
+
+    api.on('GET', '/me/workspaces', ok({ data: api.workspaces }))
+    await view.get('refresh-retry').trigger('click')
+    await settle()
+    expect(view.find('refresh-notice').exists()).toBe(false)
+    expect((name().element as HTMLInputElement).value).toBe('Half typed')
+
+    api.on('GET', '/me/capabilities', fail(503, 'service_unavailable'))
+    await useCapabilities().refresh({ fresh: true })
+    await settle()
+    expect(view.find('refresh-notice').exists()).toBe(true)
+    expect((name().element as HTMLInputElement).value).toBe('Half typed')
   })
 
   it('reminds of an unconfirmed email and sends the link again', async () => {
@@ -197,6 +262,19 @@ describe('the impersonation banner', () => {
     expect(api.calls('PATCH', '/me')).toHaveLength(0)
   })
 
+  it('keeps running, without a time, when only this clock is past the end', async () => {
+    const api = impersonated().on('DELETE', '/impersonation', { status: 204 })
+    vi.setSystemTime(new Date('2026-12-22T18:00:00Z'))
+    const view = await open('/en/app', api)
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    await settle()
+    expect(view.get('impersonation-banner').text()).toContain('Abdo Hassan')
+    expect(view.find('impersonation-time').exists()).toBe(false)
+    await view.get('impersonation-end').trigger('click')
+    await settle()
+    expect(api.calls('DELETE', '/impersonation')).toHaveLength(1)
+  })
+
   it('says so when the time ran out', async () => {
     const api = impersonated()
     const view = await open('/en/app', api)
@@ -206,6 +284,7 @@ describe('the impersonation banner', () => {
     await settle()
     expect(view.get('impersonation-banner').text()).toContain('ran out of time')
     await view.get('impersonation-leave').trigger('click')
+    await settle()
     expect(hardNavigate).toHaveBeenCalledWith('/en/admin')
   })
 })

@@ -1,17 +1,24 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { isApiError, useCapabilities, useImpersonation, useRouter, useSession, useToasts, useWorkspaceApi, useWorkspaces } from '#imports'
+import { isApiError, useApi, useCapabilities, useIdentity, useImpersonation, useRouter, useSession, useState, useToasts, useWorkspaceApi, useWorkspaces } from '#imports'
+import { registerStateReset } from '~/utils/registries'
 import * as data from './fixtures/data'
 import { FakeApi, challenged, fail, ok, signedIn } from './support/fake-api'
 import { isolateTests, settle, useFakeApi } from './support/nuxt'
 
 // The composables that hold who is signed in, where they work and what they may do.
 
-const { hardNavigate } = vi.hoisted(() => ({ hardNavigate: vi.fn() }))
+const { hardNavigate, hardReload } = vi.hoisted(() => ({ hardNavigate: vi.fn(), hardReload: vi.fn() }))
 mockNuxtImport('hardNavigate', () => hardNavigate)
+mockNuxtImport('hardReload', () => hardReload)
 
 isolateTests()
-beforeEach(() => hardNavigate.mockReset())
+beforeEach(() => {
+  hardNavigate.mockReset()
+  hardReload.mockReset()
+})
+
+const other = { ...data.user, id: data.ids.sara, name: 'Sara Nabil', email: 'sara@example.com' }
 
 async function start(api = new FakeApi()) {
   useFakeApi(api)
@@ -82,16 +89,50 @@ describe('useSession', () => {
     expect(useSession().user.value).not.toBeNull()
   })
 
-  it('goes to sign-in with the way back when the session ends, once for several calls', async () => {
+  it('leaves for sign-in with a full page load and the way back when the session ends, once for several calls', async () => {
     const api = await start()
     await useRouter().replace('/app/settings/members')
     await settle()
     api.user = null
     const calls = useWorkspaceApi()
     await Promise.allSettled([calls.get('/members'), calls.get('/roles')])
-    await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/auth/sign-in'))
-    expect(useRouter().currentRoute.value.query.redirect).toBe('/app/settings/members')
-    expect(useToasts().toasts.value).toHaveLength(1)
+    expect(hardNavigate.mock.calls).toEqual([['/auth/sign-in?redirect=/app/settings/members&session=ended']])
+  })
+
+  it('empties what a layer keeps when the user or the workspace changes', async () => {
+    const draft = useState<string | null>('fx:draft', () => null)
+    const changes: string[] = []
+    registerStateReset((change) => {
+      changes.push(change)
+      draft.value = null
+    })
+    const api = await start()
+    draft.value = 'of Home'
+    await useWorkspaces().switchTo(data.ids.shop)
+    expect(draft.value).toBeNull()
+    draft.value = 'of Abdo'
+    api.user = null
+    await useWorkspaceApi().get('/members').catch(() => undefined)
+    expect(draft.value).toBeNull()
+    draft.value = 'left over'
+    await useSession().login({ email: 'other@example.com', password: 'x' })
+    expect(draft.value).toBeNull()
+    expect(changes).toEqual(['workspace', 'user', 'user'])
+  })
+
+  it('registers without the timezone when that alone is refused, and only then', async () => {
+    const api = useFakeApi(new FakeApi(null))
+    const refuse = (...fields: string[]) =>
+      api.on('POST', '/auth/register', ({ body }) =>
+        body?.timezone ? fail(422, 'validation_failed', { fields: Object.fromEntries(fields.map((field) => [field, ['No.']])) }) : { status: 201, body: { data: signedIn(data.user) } },
+      )
+    const input = { name: 'Mona', email: 'mona@example.com', password: 'secret-password', timezone: 'Mars/Olympus' }
+    refuse('timezone', 'email')
+    await expect(useSession().register(input)).rejects.toMatchObject({ code: 'validation_failed' })
+    expect(api.calls('POST', '/auth/register')).toHaveLength(1)
+    refuse('timezone')
+    await expect(useSession().register(input)).resolves.toMatchObject({ user: { id: data.ids.user } })
+    expect(api.calls('POST', '/auth/register').map((call) => call.body?.timezone)).toEqual(['Mars/Olympus', 'Mars/Olympus', undefined])
   })
 })
 
@@ -150,6 +191,87 @@ describe('useWorkspaces', () => {
   })
 })
 
+describe('useIdentity: another tab changed who is signed in', () => {
+  it('loads the page again when the tab comes back to the front', async () => {
+    const api = await start()
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(hardReload).not.toHaveBeenCalled()
+    api.user = other
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await settle()
+    expect(hardReload).toHaveBeenCalledOnce()
+    expect(api.calls('GET', '/me')).toHaveLength(3)
+  })
+
+  it('does not ask for a guest, and stays when the API does not answer', async () => {
+    const api = useFakeApi(new FakeApi(null))
+    await useSession().load()
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(api.calls('GET', '/me')).toHaveLength(1)
+
+    api.user = data.user
+    await useSession().load(true)
+    api.on('GET', '/me', fail(500, 'server_error'))
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(hardReload).not.toHaveBeenCalled()
+  })
+
+  it('sends no write on the account as somebody else', async () => {
+    const api = await start()
+    api.user = other
+    await expect(useApi().patch('/me', { name: 'Abdo' })).rejects.toMatchObject({ code: 'identity_changed' })
+    expect(api.calls('PATCH', '/me')).toHaveLength(0)
+    expect(hardReload).toHaveBeenCalled()
+  })
+
+  it('lets a tenant write wait for the check once the tab was in the background, and only then', async () => {
+    const api = await start()
+    api.on('POST', '/transactions', { status: 201, body: { data: {} } })
+    await useIdentity().confirm()
+    const asked = api.calls('GET', '/me').length
+    await useWorkspaceApi().post('/transactions', {})
+    expect(api.calls('GET', '/me')).toHaveLength(asked)
+
+    window.dispatchEvent(new Event('blur'))
+    api.user = other
+    await expect(useWorkspaceApi().post('/transactions', {})).rejects.toMatchObject({ code: 'identity_changed' })
+    expect(api.calls('POST', '/transactions')).toHaveLength(1)
+  })
+
+  it('asks after 403 workspace_forbidden before it opens a workspace of somebody else', async () => {
+    const api = await start()
+    api.user = other
+    api.workspaces = [data.shop]
+    await useWorkspaceApi().get('/members').catch(() => undefined)
+    await settle()
+    expect(hardReload).toHaveBeenCalledOnce()
+    expect(useWorkspaces().currentId.value).toBe(data.ids.personal)
+  })
+
+  it('notices an impersonation that starts or ends in another tab, by the headers', async () => {
+    const api = await start()
+    api.user = other
+    api.headers = { 'X-Impersonation': 'active', 'X-Impersonation-Expires-At': '2099-01-01T00:00:00Z' }
+    await useCapabilities().refresh()
+    await settle()
+    expect(hardReload).toHaveBeenCalled()
+
+    // The page loaded again: this tab shows the user support acts as.
+    useSession().establish(other)
+    await settle()
+    hardReload.mockReset()
+    api.user = data.user
+    api.headers = {}
+    await useCapabilities().refresh()
+    await settle()
+    expect(hardReload).toHaveBeenCalled()
+  })
+})
+
 describe('useCapabilities', () => {
   it('answers permission and field questions from the API, and "no" before it answered', async () => {
     const { can, field } = useCapabilities()
@@ -169,6 +291,28 @@ describe('useCapabilities', () => {
     await useWorkspaceApi().get('/fx').catch(() => undefined)
     await settle()
     expect(api.calls('GET', '/me/capabilities')).toHaveLength(2)
+  })
+
+  it('is loading, not idle, when two refusals at once open another workspace', async () => {
+    const api = await start()
+    api.workspaces = [data.shop]
+    const answer = globalThis.fetch
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => (release = resolve))
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (url.includes('/me/capabilities')) await held
+      return answer(url, init)
+    })
+    const calls = useWorkspaceApi()
+    await Promise.allSettled([calls.get('/members'), calls.get('/roles')])
+    await settle()
+    expect(useWorkspaces().currentId.value).toBe(data.ids.shop)
+    expect(useCapabilities().capabilities.value).toBeNull()
+    expect(useCapabilities().status.value).toBe('loading')
+    expect(api.calls('GET', '/me/workspaces')).toHaveLength(2)
+    release()
+    await settle()
+    expect(useCapabilities().status.value).toBe('ready')
   })
 
   it('keeps what is on screen when a refetch fails, and reports a failed first load', async () => {
@@ -242,6 +386,46 @@ describe('useImpersonation', () => {
     expect(hardNavigate).not.toHaveBeenCalled()
     api.on('DELETE', '/impersonation', fail(404, 'not_impersonating'))
     await useImpersonation().end()
+    expect(hardNavigate).toHaveBeenCalledWith('/admin')
+  })
+
+  it('believes the API and not the clock about the end', async () => {
+    const api = await impersonated()
+    const { state, askWhetherOver } = useImpersonation()
+    vi.setSystemTime(new Date('2026-12-22T13:00:00Z'))
+    askWhetherOver()
+    await settle()
+    expect(state.value).toMatchObject({ active: true, expired: false })
+    expect(api.calls('GET', '/impersonation')).toHaveLength(2)
+    // Not every second.
+    askWhetherOver()
+    expect(api.calls('GET', '/impersonation')).toHaveLength(2)
+
+    vi.setSystemTime(new Date('2026-12-22T13:01:00Z'))
+    api.on('GET', '/impersonation', fail(401, 'impersonation_expired'))
+    askWhetherOver()
+    await settle()
+    expect(state.value).toMatchObject({ active: false, expired: true })
+  })
+
+  it('counts by the clock of the API when it can be read', async () => {
+    const api = await impersonated()
+    api.headers = { ...headers, Date: 'Tue, 22 Dec 2026 10:50:00 GMT' }
+    await useCapabilities().refresh()
+    const { now, secondsLeft } = useImpersonation()
+    now.value = Date.now()
+    expect(secondsLeft.value).toBe(10 * 60)
+  })
+
+  it('ends it before going back to the panel, also after the time ran out', async () => {
+    const api = await impersonated()
+    useImpersonation().markExpired()
+    api.on('DELETE', '/impersonation', fail(500, 'server_error'))
+    await expect(useImpersonation().leave()).rejects.toMatchObject({ status: 500 })
+    expect(hardNavigate).not.toHaveBeenCalled()
+    api.on('DELETE', '/impersonation', fail(401, 'impersonation_expired'))
+    await useImpersonation().leave()
+    expect(api.calls('DELETE', '/impersonation')).toHaveLength(2)
     expect(hardNavigate).toHaveBeenCalledWith('/admin')
   })
 

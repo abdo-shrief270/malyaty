@@ -12,9 +12,7 @@ const menuId = useId()
 
 async function choose(id: string): Promise<void> {
   open.value = false
-  if (id === workspaces.currentId.value) return
-  await workspaces.switchTo(id)
-  await navigateTo(localePath('/app'))
+  await workspaces.open(id)
 }
 
 function onDocumentClick(event: MouseEvent): void {

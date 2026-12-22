@@ -21,7 +21,8 @@ const remember = ref(false)
 const challenge = ref<string | null>(null)
 const code = ref('')
 const useRecoveryCode = ref(false)
-const notice = ref<string | null>(null)
+// `session=ended` comes from useSession().expire(), which leaves the page that was open with a full page load.
+const notice = ref<string | null>(route.query.session === 'ended' ? t('auth.session_ended') : null)
 const stepTwo = ref<HTMLElement | null>(null)
 
 // Keep the return path (and an invited address) when moving between sign in and register.
@@ -51,8 +52,7 @@ async function signIn(): Promise<void> {
 
 async function answer(): Promise<void> {
   if (!challenge.value) return
-  const input = useRecoveryCode.value ? { recovery_code: code.value.trim() } : { code: code.value.trim() }
-  const { ok, value } = await form.run(() => session.answerChallenge(challenge.value as string, input))
+  const { ok, value } = await form.run(() => session.answerChallenge(challenge.value as string, twoFactorAnswer(code.value, useRecoveryCode.value)))
   if (!ok) {
     // Too slow, or five wrong codes: the challenge is over and sign-in starts again.
     if (form.errorCode.value === 'two_factor_challenge_expired') startOver(form.error.value)
@@ -75,7 +75,7 @@ function startOver(message: string | null = null): void {
     <template v-if="!challenge">
       <AuthHeading :title="t('auth.sign_in.title')" :text="t('auth.sign_in.text')" />
       <form class="flex flex-col gap-5" novalidate data-testid="sign-in-form" @submit.prevent="signIn">
-        <UiNotice v-if="notice" kind="attention">{{ notice }}</UiNotice>
+        <UiNotice v-if="notice" kind="attention" data-testid="sign-in-notice">{{ notice }}</UiNotice>
         <UiNotice v-if="form.error.value" kind="danger" data-testid="form-error">{{ form.error.value }}</UiNotice>
         <UiInput v-model="email" :label="t('auth.fields.email')" type="email" name="email" autocomplete="username" inputmode="email" dir="ltr" required :error="form.fieldError('email')" />
         <UiInput v-model="password" :label="t('auth.fields.password')" type="password" name="password" autocomplete="current-password" dir="ltr" required :error="form.fieldError('password')" />
@@ -95,19 +95,7 @@ function startOver(message: string | null = null): void {
       <AuthHeading :title="t('auth.two_factor.title')" :text="useRecoveryCode ? t('auth.two_factor.recovery_text') : t('auth.two_factor.text')" />
       <form ref="stepTwo" class="flex flex-col gap-5" novalidate data-testid="two-factor-form" @submit.prevent="answer">
         <UiNotice v-if="form.error.value" kind="danger" data-testid="form-error">{{ form.error.value }}</UiNotice>
-        <UiInput
-          v-if="!useRecoveryCode"
-          v-model="code"
-          :label="t('auth.two_factor.code')"
-          name="code"
-          autocomplete="one-time-code"
-          inputmode="numeric"
-          dir="ltr"
-          :maxlength="6"
-          required
-          :error="form.fieldError('code')"
-        />
-        <UiInput v-else v-model="code" :label="t('auth.two_factor.recovery_code')" name="recovery_code" autocomplete="off" dir="ltr" required :error="form.fieldError('recovery_code')" />
+        <UiCodeInput v-model="code" :recovery="useRecoveryCode" required :error="form.fieldError(useRecoveryCode ? 'recovery_code' : 'code')" />
         <UiButton type="submit" block :loading="form.pending.value" data-testid="submit">{{ t('auth.two_factor.submit') }}</UiButton>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <UiButton variant="link" data-testid="toggle-recovery" @click="((useRecoveryCode = !useRecoveryCode), (code = ''), form.clear())">
