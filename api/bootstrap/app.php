@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Kernel\Http\Errors\ErrorResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -24,5 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+
+        // Every error of an API request leaves in the one error format (docs/03-api.md).
+        $exceptions->render(
+            fn (Throwable $e, Request $request) => $request->is('api/*') ? ErrorResponse::from($e, (bool) config('app.debug')) : null,
         );
     })->create();

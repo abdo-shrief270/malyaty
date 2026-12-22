@@ -1,0 +1,23 @@
+# Kernel
+
+What every module builds on (WP-001). After gate G0 this API is frozen: a needed change is reported and becomes a
+small kernel package, it is not made from another work package.
+
+| Need | Use |
+|---|---|
+| A new module | A folder under `app/Modules/` with a `module.php`. The Kernel finds it and loads `routes/api.php` (under `/api/v1`), `database/migrations/`, `lang/` (as `<key>::file.line`), `Policies/` (`Models\Thing` is guarded by `Policies\ThingPolicy`) and the `providers` it names. No shared file is edited |
+| A manifest | `Modules\Manifest` lists the entries. `core` = always on, `system` = platform module that is never shown as a feature. Permissions are `<module>.<action>` with the actions in `Manifest::ACTIONS`; `owner_only_permissions` names the ones only the owner holds |
+| A ULID key | `Concerns\HasUlid` on the model, `$table->ulid('id')->primary()` in the migration |
+| A tenant table | `Database\TenantTable::workspaceColumn($table)` and, after `Schema::create`, `TenantTable::secure('table')` for the row-level security policy. The model uses `Concerns\BelongsToWorkspace` |
+| The current workspace | `Tenancy\WorkspaceContext`: `id()`, `workspace()`, `userId()`, `can('accounts.view')`. Never read it from the request |
+| Another workspace for a moment | `WorkspaceContext::runAs($workspace, fn () => ...)`. `withoutTenancy()` is for the platform only, never for a feature module |
+| A queue job on tenant data | `Concerns\WorkspaceAware`. Pass ids to the job, not models |
+| Private rows | `Concerns\HasVisibility` and `->visibleTo($user)` on every list, total, report and export |
+| Money | `Money\Money` (integer minor units and a currency), `Money\MoneyCast` on the model, `Money\MoneyRule` in a request |
+| An error | `throw ApiException::forbidden('code')` and its siblings in `Http\Errors`. Every API error leaves as `{ error: { code, message, details } }` |
+| A list endpoint | `return CursorPage::respond($query, $request, ThingResource::class)` |
+| A POST that moves money | The `idempotent` route middleware |
+| The activity log | `Activity\ActivityLogger::record('thing.updated', $thing, ActivityLogger::changes($thing))` in every mutating Action |
+| Module on or off, plan limits | `Entitlements\ModuleGate` and `Entitlements\Quota`. The loader already puts `module:<key>` on the routes of a module that can be switched off |
+| The contract | One file per module in `/contracts/openapi/`. `php artisan contracts:check` compares it with the routes, `contracts:merge` writes the one document, and `$response->assertContract()` in a test checks a response against it |
+| Tests | `$response->assertApiError(403, 'code')`, `->assertValidationFailed(['field'])`, `->assertContract()`; `Testing\RestrictedDatabaseRole::assume()` before asserting row-level security; `Testing\TenantFixtureTable` for a throwaway tenant table |

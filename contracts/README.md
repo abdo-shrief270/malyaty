@@ -6,5 +6,15 @@ against these files, not against a running API.
 - `openapi/<module>.yaml`: one OpenAPI file per module, owned by that module's work package.
 - The capabilities schema (`GET /me/capabilities`) arrives with WP-004.
 
-WP-001 (Kernel) adds the merge and validation step that turns the module files into one document and checks the
-implementation against it. Until then this folder is empty.
+- `openapi/kernel.yaml`: the shared pieces every module file points at with `#/components/...` (the error format,
+  Money, the workspace header, pagination). The references resolve once the files are merged.
+
+From `api/`:
+
+| Command | What it does |
+|---|---|
+| `php artisan contracts:check` | Validates the files and compares them with the API routes, both ways. The test suite runs the same check, so a route without a contract entry fails CI |
+| `php artisan contracts:merge` | Writes the one merged document (`storage/app/contracts/openapi.json`, or `--output=`) |
+
+In a test, `$response->assertContract()` checks that the response fits the schema the contract gives for that route
+and status.

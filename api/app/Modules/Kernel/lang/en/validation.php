@@ -1,0 +1,8 @@
+<?php
+
+return [
+    'money' => 'The :attribute must be an amount in minor units with a currency code.',
+    'limit' => 'The limit must be a number between 1 and :max.',
+    'cursor' => 'The cursor is not valid.',
+    'idempotency_key' => 'The Idempotency-Key must be between 1 and 255 characters.',
+];

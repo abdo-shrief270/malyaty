@@ -1,0 +1,131 @@
+# Shared pieces of the API contract (docs/03-api.md, "Conventions"). No paths of its own: every module file points
+# at these with `#/components/...`, which resolves once `php artisan contracts:merge` has joined the files.
+openapi: 3.1.0
+info:
+  title: Kernel
+  version: 1.0.0
+paths: {}
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: malyaty_session
+      description: Web app. Sanctum cookie session on the same site; send the X-XSRF-TOKEN header on writes.
+    token:
+      type: http
+      scheme: bearer
+      description: Mobile app and public API. A Sanctum token.
+
+  parameters:
+    WorkspaceId:
+      name: X-Workspace-Id
+      in: header
+      required: true
+      description: The workspace the request works in. The caller must be an active member of it.
+      schema: { type: string, description: ULID }
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: Language of messages, `ar` or `en`.
+      schema: { type: string, enum: [ar, en] }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Makes a POST that creates money movement safe to send again. The same key with the same body answers with the
+        first response (`Idempotency-Replayed: true`) for 24 hours and creates nothing.
+      schema: { type: string, minLength: 1, maxLength: 255 }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `meta.next_cursor` of the previous page.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+
+  schemas:
+    Ulid:
+      type: string
+      description: "A ULID: 26 lowercase characters."
+    Money:
+      type: object
+      description: An amount in minor units with its currency. Never a float.
+      required: [amount, currency]
+      additionalProperties: false
+      properties:
+        amount: { type: integer, description: "Minor units: 125050 is 1250.50 EGP." }
+        currency: { type: string, description: ISO 4217 code. }
+    PageMeta:
+      type: object
+      required: [next_cursor]
+      properties:
+        next_cursor:
+          type: [string, "null"]
+          description: Pass as `cursor` for the next page; null on the last page.
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          additionalProperties: false
+          properties:
+            code: { type: string, description: "Stable machine-readable code such as `validation_failed`." }
+            message: { type: string, description: "For people, in the request language." }
+            details: { type: object, description: Extra data that depends on the code. Empty when there is none. }
+    ValidationError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: { const: validation_failed }
+            message: { type: string }
+            details:
+              type: object
+              required: [fields]
+              properties:
+                fields:
+                  type: object
+                  description: Messages per field name.
+                  additionalProperties:
+                    type: array
+                    items: { type: string }
+
+  responses:
+    Unauthenticated:
+      description: "`401 unauthenticated`: no valid session or token."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Forbidden:
+      description: >-
+        `403` with a code: `forbidden` (the role lacks the permission), `workspace_forbidden` (no X-Workspace-Id, or
+        not an active member), `module_disabled` (the module is off for this workspace).
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: "`404 not_found`."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Conflict:
+      description: "`409` with a code that names the state that refuses the action."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    ValidationFailed:
+      description: "`422 validation_failed` with `details.fields`."
+      content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } }
+    Unprocessable:
+      description: "`422` with `validation_failed` and `details.fields`, or another code that names the refusal."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    TooManyRequests:
+      description: >-
+        `429 rate_limited` (with `details.retry_after` in seconds) or `429 quota_exceeded` (with `details.metric`
+        and `details.resets_on`).
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
