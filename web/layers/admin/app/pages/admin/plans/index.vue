@@ -32,7 +32,7 @@ const plans = useLoad(async () => (await api.get<ApiData<AdminPlan[]>>('/plans')
           <dl class="my-4 divide-y divide-line">
             <div class="flex justify-between gap-4 py-2">
               <dt class="text-body text-muted">{{ t('admin.nav.workspaces') }}</dt>
-              <dd class="text-body font-semibold tabular-nums"><NuxtLink :to="localePath({ path: '/admin/workspaces', query: { plan_id: plan.id } })" class="text-primary hover:text-primary-strong hover:underline" :aria-label="t('admin.plans.workspaces_count', { count: labels.count(plan.workspaces_count) })">{{ labels.count(plan.workspaces_count) }}</NuxtLink></dd>
+              <dd class="text-body font-semibold tabular-nums"><NuxtLink :to="localePath({ path: '/admin/workspaces', query: { plan_id: plan.id, closed: 'false' } })" class="text-primary hover:text-primary-strong hover:underline" :aria-label="t('admin.plans.workspaces_count', { count: labels.count(plan.workspaces_count) })">{{ labels.count(plan.workspaces_count) }}</NuxtLink></dd>
             </div>
             <div class="flex justify-between gap-4 py-2">
               <dt class="text-body text-muted">{{ t('admin.nav.modules') }}</dt>

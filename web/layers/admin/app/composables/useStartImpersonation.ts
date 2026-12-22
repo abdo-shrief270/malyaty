@@ -12,8 +12,8 @@ export function useStartImpersonation() {
   const localePath = useLocalePath()
   const leaving = ref(false)
 
-  async function start(userId: string, reason: string): Promise<void> {
-    const { ok, value } = await action.run(() => api.post<ApiData<StartedImpersonation>>('/impersonations', { user_id: userId, reason }, { changesSession: true }))
+  async function start(userId: string, reason: string, about?: string): Promise<void> {
+    const { ok, value } = await action.run(() => api.post<ApiData<StartedImpersonation>>('/impersonations', { user_id: userId, reason }, { changesSession: true }), about)
     if (!ok) return
     leaving.value = true
     hardNavigate(localePath(safeRedirect(value.data.redirect_to, '/app')))

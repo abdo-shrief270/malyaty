@@ -72,6 +72,12 @@ describe('the module switches', () => {
     expect(assistant).toContain('comes back when a plan includes it')
   })
 
+  it('names everything that comes on with a module, not only what it asks for itself', async () => {
+    const off = (key: string, requires: string[]) => ({ ...withModules.modules[0]!, key, requires, required_by: [], core: false, state: 'available' as const, reason: null, switched_on: false })
+    const view = await open(at.replace('/admin', '/en/admin'), start().on('GET', at, ok({ data: { ...withModules, modules: [off('goals', ['budgets']), off('budgets', ['reports']), off('reports', [])] } })))
+    expect(plain(view.get('modules').get('[data-module="goals"]').text())).toMatch(/Also turns on: .+ and .+/)
+  })
+
   it('keeps a module on that others need, and names them', async () => {
     const api = start().write('PATCH', '/admin/workspaces/*/modules/*', fail(409, 'module_required', { module: 'budgets', dependants: ['goals'] }))
     const view = await open(path, api)

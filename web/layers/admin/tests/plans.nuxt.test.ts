@@ -25,6 +25,12 @@ describe('plans', () => {
     expect(view.wrapper.get('[data-plan="free"]').text()).toContain('Default')
   })
 
+  it('never rounds a limit: it is a setting', async () => {
+    const plans = [{ ...admin.plans[0]!, limits: { ...admin.plans[0]!.limits, storage_bytes: 1.25 * 1024 ** 3 } }]
+    const view = await open('/en/admin/plans', new AdminApi().read('/admin/plans', () => ok({ data: plans })))
+    expect(view.wrapper.get('[data-plan="free"] [data-metric="storage_bytes"]').text()).toContain('1.25 GB')
+  })
+
   it('creates one with every metric, null apart from 0, and storage in bytes', async () => {
     const api = new AdminApi().write('POST', '/admin/plans', { status: 201, body: { data: admin.plans[1] } })
     const view = await open('/en/admin/plans/new', api)

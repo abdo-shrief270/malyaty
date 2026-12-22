@@ -7,13 +7,17 @@ let answerQuestion: ((proved: boolean) => void) | null = null
  * proved in the last 15 minutes). confirmed() then asks for a code in <AdminSecondFactorDialog />, which the layout
  * renders once and which proves it with POST /auth/2fa/challenge, and sends the request once more.
  *
- * Closing the dialog leaves everything as it was: the caller gets the error `second_factor_cancelled`.
+ * Closing the dialog leaves everything as it was: the caller gets the error `second_factor_cancelled`. So does
+ * leaving the page that asked: a change nobody is looking at any more must not run when a code is typed later.
  * Screens use it through useAdminAction().
  */
 export function useSecondFactor() {
   const open = useState('admin:second-factor', () => false)
+  /** What the code is for, in words, for the dialog. */
+  const about = useState<string | null>('admin:second-factor-about', () => null)
 
-  function ask(): Promise<boolean> {
+  function ask(what?: string): Promise<boolean> {
+    about.value = what ?? null
     open.value = true
     question ??= new Promise<boolean>((resolve) => {
       answerQuestion = resolve
@@ -29,15 +33,15 @@ export function useSecondFactor() {
     answerQuestion = null
   }
 
-  async function confirmed<T>(request: () => Promise<T>): Promise<T> {
+  async function confirmed<T>(request: () => Promise<T>, what?: string): Promise<T> {
     try {
       return await request()
     } catch (error) {
       if (!isApiError(error) || error.code !== 'two_factor_required') throw error
     }
-    if (!(await ask())) throw new ApiError(0, 'second_factor_cancelled', '')
+    if (!(await ask(what))) throw new ApiError(0, 'second_factor_cancelled', '')
     return request()
   }
 
-  return { open, confirmed, settle }
+  return { open, about, confirmed, settle }
 }

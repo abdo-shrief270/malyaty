@@ -39,7 +39,7 @@ function askDelete(): void {
 }
 
 async function destroy(): Promise<void> {
-  const { ok } = await remove.run(() => api.delete(path.value))
+  const { ok } = await remove.run(() => api.delete(path.value), t('admin.plans.delete.title', { name: name.value }))
   if (!ok) return
   deleteOpen.value = false
   toasts.success(t('admin.plans.delete.done', { name: name.value }))

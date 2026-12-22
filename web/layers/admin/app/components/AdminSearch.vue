@@ -6,10 +6,15 @@ defineProps<{ label: string; hint?: string }>()
 
 const text = ref(model.value)
 let timer: number | undefined
+// What this field sent last. When it comes back as the new value, the field may already hold more letters.
+let sent: string | null = null
 
 function apply(): void {
   window.clearTimeout(timer)
-  if (text.value.trim() !== model.value) model.value = text.value.trim()
+  const next = text.value.trim()
+  if (next === model.value) return
+  sent = next
+  model.value = next
 }
 
 watch(text, () => {
@@ -18,6 +23,9 @@ watch(text, () => {
 })
 // Changed from outside: the filters were cleared, or "back" brought another address.
 watch(model, (value) => {
+  const echo = value === sent
+  sent = null
+  if (echo) return
   if (value !== text.value.trim()) text.value = value
 })
 onBeforeUnmount(() => window.clearTimeout(timer))

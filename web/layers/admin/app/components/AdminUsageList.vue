@@ -21,7 +21,7 @@ const full = (row: AdminUsage): boolean => row.limit !== null && row.limit > 0 &
           <bdi class="font-bold">{{ labels.metricValue(row.metric, row.used) }}</bdi>
           <template v-if="row.limit">
             <span>{{ t('usage.of') }}</span>
-            <bdi>{{ labels.metricValue(row.metric, row.limit) }}</bdi>
+            <bdi>{{ labels.limitValue(row.metric, row.limit) }}</bdi>
           </template>
           <span v-else class="text-muted">· {{ row.limit === null ? t('usage.unlimited') : t('admin.limits.not_in_plan') }}</span>
         </p>

@@ -40,6 +40,14 @@ function ask(which: Dialog, item: AdminDevice | null = null): void {
   dialog.value = which
 }
 
+// The admin did it to their own account: this session may be over, and nothing of the panel may stay on the screen.
+async function leaveIfSignedOut(): Promise<boolean> {
+  if (!isMe.value) return false
+  if (await session.load(true)) return false
+  hardNavigate(localePath('/auth/sign-in'))
+  return true
+}
+
 function done(message: string, next?: AdminUserDetail): void {
   dialog.value = null
   toasts.success(message)
@@ -47,25 +55,26 @@ function done(message: string, next?: AdminUserDetail): void {
 }
 
 async function suspend(reason: string): Promise<void> {
-  const { ok, value } = await action.run(() => api.post<ApiData<AdminUserDetail>>(`${path.value}/suspend`, { reason }))
+  const { ok, value } = await action.run(() => api.post<ApiData<AdminUserDetail>>(`${path.value}/suspend`, { reason }), t('admin.users.suspend.title', { name: name.value }))
   if (ok) done(t('admin.users.suspend.done', { name: name.value }), value.data)
 }
 
 async function restore(): Promise<void> {
-  const { ok, value } = await action.run(() => api.post<ApiData<AdminUserDetail>>(`${path.value}/restore`))
+  const { ok, value } = await action.run(() => api.post<ApiData<AdminUserDetail>>(`${path.value}/restore`), t('admin.users.restore.title', { name: name.value }))
   if (ok) done(t('admin.users.restore.done', { name: name.value }), value.data)
 }
 
 async function signOutEverywhere(): Promise<void> {
-  const { ok, value } = await action.run(() => api.post<ApiData<AdminUserDetail> & { meta: { devices: number } }>(`${path.value}/sign-out`))
-  if (ok) done(t('admin.users.sign_out.done', { count: labels.count(value.meta.devices) }), value.data)
+  const { ok, value } = await action.run(() => api.post<ApiData<AdminUserDetail> & { meta: { devices: number } }>(`${path.value}/sign-out`), t('admin.users.sign_out.title', { name: name.value }))
+  if (!ok || (await leaveIfSignedOut())) return
+  done(t('admin.users.sign_out.done', { name: name.value, count: labels.count(value.meta.devices) }), value.data)
 }
 
 async function revoke(): Promise<void> {
   const target = device.value
   if (!target) return
-  const { ok } = await action.run(() => api.delete(`${path.value}/devices/${target.id}`))
-  if (!ok) return
+  const { ok } = await action.run(() => api.delete(`${path.value}/devices/${target.id}`), t('admin.users.revoke_about', { device: isolate(target.name), name: name.value }))
+  if (!ok || (await leaveIfSignedOut())) return
   if (user.value) detail.data.value = { ...user.value, devices: user.value.devices.filter((item) => item.id !== target.id) }
   done(t('devices.revoked'))
 }
@@ -76,7 +85,7 @@ function askImpersonate(): void {
   dialog.value = 'impersonate'
 }
 async function impersonate(reason: string): Promise<void> {
-  if (user.value) await impersonation.start(user.value.id, reason)
+  if (user.value) await impersonation.start(user.value.id, reason, t('admin.impersonate.title', { name: name.value }))
 }
 
 const workspaceColumns = computed(() => [
@@ -173,7 +182,7 @@ const workspaceColumns = computed(() => [
               </template>
               <template #title><bdi>{{ item.name }}</bdi></template>
               <template #caption>{{ t(`devices.platforms.${item.platform}`) }} · {{ t('devices.last_seen', { when: labels.when(item.last_seen_at) }) }}</template>
-              <template #end><UiButton variant="secondary" size="sm" :data-testid="`revoke-${item.id}`" @click="ask('device', item)">{{ t('devices.revoke') }}</UiButton></template>
+              <template #end><UiButton variant="secondary" size="sm" :data-testid="`revoke-${item.id}`" @click="ask('device', item)">{{ t('devices.revoke') }}<span class="sr-only"> {{ item.name }}</span></UiButton></template>
             </UiListRow>
           </UiList>
         </UiCard>
@@ -181,7 +190,7 @@ const workspaceColumns = computed(() => [
         <AdminReasonDialog v-model:open="suspendOpen" :title="t('admin.users.suspend.title', { name })" :message="t('admin.users.suspend.confirm')" :confirm-label="t('admin.users.suspend.action')" danger :pending="action.pending.value" :error="action.error.value" :reason-error="action.fieldError('reason')" data-testid="suspend-dialog" @confirm="suspend" />
         <UiConfirmDialog v-model:open="restoreOpen" :title="t('admin.users.restore.title', { name })" :message="t('admin.users.restore.confirm')" :confirm-label="t('admin.users.restore.action')" :pending="action.pending.value" :error="action.error.value" @confirm="restore" />
         <UiConfirmDialog v-model:open="signOutOpen" :title="t('admin.users.sign_out.title', { name })" :message="isMe ? t('admin.users.sign_out.confirm_self') : t('admin.users.sign_out.confirm')" :confirm-label="t('admin.users.sign_out.action')" danger :pending="action.pending.value" :error="action.error.value" @confirm="signOutEverywhere" />
-        <UiConfirmDialog v-model:open="deviceOpen" :title="t('devices.revoke_title')" :message="t('admin.users.revoke_text', { device: isolate(device?.name), name })" :confirm-label="t('devices.revoke')" danger :pending="action.pending.value" :error="action.error.value" @confirm="revoke" />
+        <UiConfirmDialog v-model:open="deviceOpen" :title="t('devices.revoke_title')" :message="t(isMe ? 'admin.users.revoke_text_self' : 'admin.users.revoke_text', { device: isolate(device?.name), name })" :confirm-label="t('devices.revoke')" danger :pending="action.pending.value" :error="action.error.value" @confirm="revoke" />
         <AdminReasonDialog
           v-model:open="impersonateOpen"
           :title="t('admin.impersonate.title', { name })"

@@ -130,8 +130,8 @@ export interface Activity {
   subject_type: string
   subject_id: string
   changes: Record<string, unknown>
-  /** Support did it while signed in as this user. Optional until every API version sends it. */
-  via_support?: boolean
+  /** Support did it while signed in as this user. */
+  via_support: boolean
   created_at: string
 }
 

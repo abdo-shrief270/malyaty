@@ -72,6 +72,8 @@
       "no_workspaces": "This user is in no workspace.",
       "devices_text": "Browsers and phones that are signed in to this account.",
       "revoke_text": "{name} will need the password to sign in again on {device}.",
+      "revoke_text_self": "This is your own account. If {device} is the browser you are using now, you are signed out here too.",
+      "revoke_about": "Sign out {device} of {name}",
       "columns": {
         "user": "User",
         "status": "Status",
@@ -116,7 +118,7 @@
         "title": "Sign {name} out everywhere?",
         "confirm": "Every browser and phone is signed out. They can sign in again with their password.",
         "confirm_self": "This is your own account: you are signed out here too and have to sign in again.",
-        "done": "Signed out. Devices: {count}."
+        "done": "{name} is signed out everywhere. Devices: {count}."
       }
     },
     "impersonate": {
@@ -348,7 +350,7 @@
       "admin_forbidden": "Your account may not use this panel any more.",
       "admin_two_factor_setup_required": "Turn on two-step sign-in to use this panel.",
       "two_factor_required": "The code was not accepted in time. Try again and enter a new one.",
-      "two_factor_invalid": "That code is not right. Check it and try again.",
+      "two_factor_invalid": "That code is not right, or it was already used. Check it, or wait for the next one.",
       "second_factor_cancelled": "Nothing was changed, because no code was entered.",
       "validation_failed": "Some of what you entered was not accepted. Check it and try again.",
       "not_found": "This is not there any more. Reload the page.",
