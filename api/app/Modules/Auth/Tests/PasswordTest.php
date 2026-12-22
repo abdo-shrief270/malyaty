@@ -11,18 +11,21 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 require_once __DIR__.'/Helpers.php';
 
-it('emails a reset link that opens the web app', function () {
+it('emails a reset link that opens the web app in the user\'s language', function (string $locale, string $prefix) {
     Notification::fake();
     config(['product.web_url' => 'https://app.example.test']);
-    $user = User::factory()->create(['email' => 'mona@example.com']);
+    $user = User::factory()->create(['email' => 'mona@example.com', 'locale' => $locale]);
 
     fresh()->postJson('/api/v1/auth/password/forgot', ['email' => 'Mona@example.com'])->assertNoContent()->assertContract();
 
-    Notification::assertSentTo($user, ResetPasswordNotification::class, function (ResetPasswordNotification $mail): bool {
-        return str_starts_with($mail->url, 'https://app.example.test/auth/reset-password?token=')
+    Notification::assertSentTo($user, ResetPasswordNotification::class, function (ResetPasswordNotification $mail) use ($prefix): bool {
+        return str_starts_with($mail->url, $prefix.'/auth/reset-password?token=')
             && str_contains($mail->url, 'email=mona%40example.com');
     });
-});
+})->with([
+    ['ar', 'https://app.example.test'],
+    ['en', 'https://app.example.test/en'],
+]);
 
 it('does not say whether an address has an account', function () {
     Notification::fake();

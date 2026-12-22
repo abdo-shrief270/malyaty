@@ -6,6 +6,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Entitlements\Quota;
 use App\Modules\Kernel\Http\Errors\ApiException;
+use App\Modules\Kernel\Support\WebLink;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\Workspace;
@@ -71,7 +72,7 @@ final class InviteMember
 
         if ($workspace instanceof Workspace) {
             Notification::route('mail', $email)->notify(
-                (new WorkspaceInvitation(config('product.web_url').'/invites/'.$token, $workspace->name, $inviter->name))->locale($workspace->locale),
+                (new WorkspaceInvitation(WebLink::to('/invites/'.$token, $workspace->locale), $workspace->name, $inviter->name))->locale($workspace->locale),
             );
         }
 

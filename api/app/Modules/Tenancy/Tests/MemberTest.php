@@ -35,10 +35,10 @@ function inviteInto(Workspace $workspace, string $email, string $role = Role::ME
     return (string) $token;
 }
 
-it('invites an email address and sends the link in the workspace language', function () {
+it('invites an email address and sends the link in the workspace language', function (string $locale, string $link) {
     Notification::fake();
     config(['product.web_url' => 'https://app.example.test']);
-    $workspace = Tenants::workspace(User::factory()->create(['name' => 'Mona']), ['name' => 'Studio', 'locale' => 'ar']);
+    $workspace = Tenants::workspace(User::factory()->create(['name' => 'Mona']), ['name' => 'Studio', 'locale' => $locale]);
 
     $response = Tenants::as($this, $workspace->owner, $workspace)
         ->postJson('/api/v1/members/invite', ['email' => 'Omar@Example.com', 'role_id' => Role::system(Role::ADMIN)->id])
@@ -51,13 +51,13 @@ it('invites an email address and sends the link in the workspace language', func
         ->assertJsonPath('data.is_me', false);
     expect($response->json('data'))->not->toHaveKey('invite_token');
 
-    Notification::assertSentOnDemand(WorkspaceInvitation::class, function (WorkspaceInvitation $mail, array $channels, AnonymousNotifiable $to) {
+    Notification::assertSentOnDemand(WorkspaceInvitation::class, function (WorkspaceInvitation $mail, array $channels, AnonymousNotifiable $to) use ($locale, $link) {
         $member = Tenants::within(Workspace::query()->sole(), fn () => WorkspaceMember::query()->where('status', 'invited')->sole());
-        $token = substr($mail->url, strlen('https://app.example.test/invites/'));
+        $token = substr($mail->url, strlen($link));
 
         return $to->routes['mail'] === 'omar@example.com'
-            && str_starts_with($mail->url, 'https://app.example.test/invites/')
-            && $mail->locale === 'ar'
+            && str_starts_with($mail->url, $link)
+            && $mail->locale === $locale
             && $mail->workspaceName === 'Studio' && $mail->inviterName === 'Mona'
             // Only the hash of the token is stored.
             && $member->invite_token === hash('sha256', $token) && $member->invite_token !== $token;
@@ -66,7 +66,10 @@ it('invites an email address and sends the link in the workspace language', func
     $log = Tenants::within($workspace, fn () => ActivityLog::query()->where('action', 'member.invited')->sole());
     expect($log->changes)->toEqual(['invited_email' => 'omar@example.com', 'role' => 'admin'])
         ->and(json_encode($log->changes))->not->toContain('token');
-});
+})->with([
+    ['ar', 'https://app.example.test/invites/'],
+    ['en', 'https://app.example.test/en/invites/'],
+]);
 
 it('writes the invitation email in Arabic and English', function (string $locale, string $subject) {
     config(['app.name' => 'Wallet']);
