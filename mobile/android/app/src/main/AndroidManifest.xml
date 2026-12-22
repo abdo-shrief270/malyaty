@@ -1,7 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The API (release builds talk to https://api.<domain>). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The app lock: fingerprint or face (local_auth). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Nothing is backed up or moved to another phone: the device token and the PIN hash (flutter_secure_storage)
+         are encrypted with a key that never leaves this phone, and the rest is a cache of what the API has.
+         data_extraction_rules.xml says the same for Android 12 and later. -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="${appName}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
