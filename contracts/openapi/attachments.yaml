@@ -26,7 +26,8 @@ paths:
         Accepted: JPEG, PNG, WebP, HEIC and HEIF images, PDF, Word (.docx), Excel (.xlsx), CSV and plain text, up to
         10 MB (the server's setting; the message of the error names the limit). The type is read from the content:
         the name and the Content-Type the client sends do not count, except that a text file named `.csv` is a CSV.
-        The size counts against the plan's `storage_bytes`.
+        A Word or Excel file with macros is refused, whatever its name. The size counts against the plan's
+        `storage_bytes`. One user can upload 30 files a minute.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -61,7 +62,8 @@ paths:
         "429":
           description: >-
             `quota_exceeded` with `details.metric` = `storage_bytes` and `details.resets_on` = null: the plan's
-            storage is full. Deleting files makes room.
+            storage is full. Deleting files makes room. Or `rate_limited` with `details.retry_after` in seconds: more
+            than 30 uploads in a minute.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "503":
           description: "`service_unavailable`: the file could not be stored. Nothing was kept; try again."
@@ -102,6 +104,8 @@ paths:
     parameters:
       - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
       - { name: workspace, in: query, required: true, description: Part of the signed link., schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: user, in: query, required: true, description: "Part of the signed link: the member it was made for.", schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: device, in: query, required: false, description: Part of the signed link when support made it while acting as the member., schema: { type: string } }
       - { name: expires, in: query, required: true, description: Part of the signed link., schema: { type: integer } }
       - { name: signature, in: query, required: true, description: Part of the signed link., schema: { type: string } }
     get:
@@ -110,12 +114,15 @@ paths:
       description: >-
         The target of `download_url`; clients never build this address themselves. It needs no session, token or
         workspace header, so it works in an `<img>`, in the browser and in the phone's download manager. Whoever has
-        the link has the file until it expires, so do not keep or share it.
+        the link has the file until it expires, so do not keep or share it. It ends sooner, with `404`, when the
+        member it was made for could no longer read it with GET /attachments/{id}: they left or were suspended, the
+        record turned private or was deleted, or its module was switched off.
 
 
         Always sent as a download (`Content-Disposition: attachment`) with the type read at upload and
-        `X-Content-Type-Options: nosniff`. An `<img>` shows it all the same; to preview a PDF, fetch it and show the
-        blob.
+        `X-Content-Type-Options: nosniff`. An `<img>` shows JPEG, PNG and WebP all the same. It does not show
+        `image/heic` and `image/heif` in most browsers (only Safari can): offer the download there. To preview a PDF,
+        fetch it and show the blob.
       security: []
       responses:
         "200":
@@ -170,7 +177,7 @@ components:
           type: string
           description: >-
             Opens the file without a session or token, for 5 minutes (the server's setting; see
-            `download_url_expires_at`). Every answer carries a new one.
+            `download_url_expires_at`) and only while the member who asked may see it. Every answer carries a new one.
         download_url_expires_at: { type: string, format: date-time }
     AttachmentResponse:
       type: object

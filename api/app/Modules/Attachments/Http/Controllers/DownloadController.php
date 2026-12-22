@@ -2,28 +2,24 @@
 
 namespace App\Modules\Attachments\Http\Controllers;
 
-use App\Modules\Attachments\Models\Attachment;
+use App\Modules\Attachments\Support\DownloadAccess;
 use App\Modules\Attachments\Support\FileName;
 use App\Modules\Attachments\Support\FileType;
 use App\Modules\Kernel\Http\Errors\ApiException;
-use App\Modules\Kernel\Tenancy\WorkspaceContext;
-use App\Modules\Kernel\Tenancy\WorkspaceResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Sends the file behind a link from Support\DownloadLink. The `signed` middleware has checked the link, so its
- * workspace is the one the link was made for. The row is read again: a link to a deleted file, or into a closed
- * workspace, is dead at once.
+ * Sends the file behind a link from Support\DownloadLink. The `signed` middleware has checked the link itself;
+ * Support\DownloadAccess checks that the member it was made for may still see the file.
  */
 final class DownloadController
 {
-    public function __invoke(Request $request, string $id, WorkspaceContext $context, WorkspaceResolver $workspaces): StreamedResponse
+    public function __invoke(Request $request, string $id, DownloadAccess $access): StreamedResponse
     {
-        $workspace = $workspaces->find($request->string('workspace')->toString()) ?? throw ApiException::notFound();
-        $attachment = $context->runAs($workspace, fn () => Attachment::query()->find($id)) ?? throw ApiException::notFound();
+        $attachment = $access->attachment($request, $id) ?? throw ApiException::notFound();
 
         $type = FileType::from($attachment->mime);
         $disk = Storage::disk($attachment->disk);

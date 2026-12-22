@@ -18,6 +18,9 @@ use Pest\TestSuite;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
+const DOCX_MAIN = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml';
+const XLSX_MAIN = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
+
 /** A record type of a module that can be switched off, on a throwaway table, and an empty disk. */
 function setUpAttachments(): void
 {
@@ -87,6 +90,23 @@ function zipContent(array $parts): string
     unlink($path);
 
     return $content;
+}
+
+/**
+ * An office file that declares these content types.
+ *
+ * @param  array<string, string>  $overrides  type by part name
+ * @param  array<string, string>  $parts  more parts, content by name
+ */
+function officeContent(array $overrides, array $parts = [], string $defaults = '<Default Extension="xml" ContentType="application/xml"/>'): string
+{
+    $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'.$defaults;
+    foreach ($overrides as $part => $type) {
+        $xml .= "<Override PartName=\"/{$part}\" ContentType=\"{$type}\"/>";
+        $parts[$part] ??= '<d/>';
+    }
+
+    return zipContent(['[Content_Types].xml' => $xml.'</Types>', '_rels/.rels' => '<r/>', ...$parts]);
 }
 
 function imageContent(string $function): string

@@ -10,11 +10,15 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Raises AttachmentExpiring for the files of the bound workspace that end within the next days. `reminded_for` keeps
  * the date a file was reminded of, so it is raised once, and once more only if the date changes. Files that have
  * already ended are left alone, and so are those on a record that is gone or whose module is off.
+ *
+ * The mark and what the listeners store belong together: when a listener fails, that file stays unmarked and is tried
+ * again the next morning, and the other files go on.
  */
 final class RaiseExpiryReminders
 {
@@ -38,8 +42,13 @@ final class RaiseExpiryReminders
             ->with('attachable')
             ->lazyById(200)
             ->each(function (Attachment $attachment) use (&$raised): void {
-                if ($attachment->attachable !== null && $this->raise($attachment)) {
-                    $raised++;
+                if ($attachment->attachable === null) {
+                    return;
+                }
+                try {
+                    $raised += (int) $this->raise($attachment);
+                } catch (Throwable $e) {
+                    report($e);
                 }
             });
 
