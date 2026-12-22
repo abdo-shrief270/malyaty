@@ -1,0 +1,206 @@
+# TestFlight build of the iOS app, run by hand (Actions → "Mobile iOS release" → Run workflow) or by
+# store-release.yml. Builds the signed IPA on a GitHub macOS runner (free for a public repository) and uploads it to
+# App Store Connect, where it shows under TestFlight after Apple's processing (10–30 minutes).
+#
+# Signing is done with the App Store Connect API key through codemagic-cli-tools: it creates (once) and reuses the
+# Apple Distribution certificate and the App Store profile for com.malyaty.app, so no Mac is needed.
+# Repository secrets:
+#   APP_STORE_CONNECT_KEY_ID       the API key's Key ID (App Store Connect → Users and Access → Integrations)
+#   APP_STORE_CONNECT_ISSUER_ID    the Issuer ID shown above the keys
+#   APP_STORE_CONNECT_KEY_P8       the whole text of the AuthKey_XXXX.p8 file
+#   IOS_CERTIFICATE_PRIVATE_KEY    an RSA key that stays the distribution certificate's private key, made once with
+#                                  ssh-keygen -t rsa -b 2048 -m PEM -f ios_cert_key -q -N ""   (paste ios_cert_key)
+#   ERROR_TRACKING_DSN             optional, crash reporting
+# Variable API_HOST comes from the chosen GitHub environment, as in the Android release.
+name: Mobile iOS release
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which API the app talks to
+        type: choice
+        options: [production, staging]
+        default: production
+      upload:
+        description: Upload to App Store Connect (TestFlight); off = build and check signing only
+        type: boolean
+        default: true
+      submit:
+        description: "After the upload: testflight = TestFlight only; app_store_review = also submit this version for App Store review (production)"
+        type: choice
+        options: [testflight, app_store_review]
+        default: testflight
+      release_type:
+        description: "When an approved version goes live: AFTER_APPROVAL = at once; MANUAL = when you release it"
+        type: choice
+        options: [AFTER_APPROVAL, MANUAL]
+        default: AFTER_APPROVAL
+      whats_new_ar:
+        description: What's new in this version, in Arabic (leave empty for the app's first App Store version)
+        type: string
+        default: ""
+      whats_new_en:
+        description: What's new in this version, in English (leave empty for the app's first App Store version)
+        type: string
+        default: ""
+  # Also called by store-release.yml (a v* tag releases the app); the inputs mirror the ones above.
+  workflow_call:
+    inputs:
+      environment: { type: string, default: production }
+      upload: { type: boolean, default: true }
+      submit: { type: string, default: testflight }
+      release_type: { type: string, default: AFTER_APPROVAL }
+      whats_new_ar: { type: string, default: "" }
+      whats_new_en: { type: string, default: "" }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # macos-15 has far more free machines than macos-26 and ships Xcode 26.x, which App Store uploads require.
+    runs-on: macos-15
+    timeout-minutes: 60
+    environment: ${{ inputs.environment }}
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      BUNDLE_ID: com.malyaty.app
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      FLAVOR: ${{ inputs.environment == 'production' && 'prod' || 'staging' }}
+      API_HOST: ${{ vars.API_HOST }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.IOS_CERTIFICATE_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check configuration
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          SUBMIT: ${{ inputs.upload && inputs.submit || 'none' }}
+        run: |
+          missing=()
+          [ -n "$API_HOST" ] || missing+=("variable API_HOST")
+          [ -n "$APP_STORE_CONNECT_KEY_IDENTIFIER" ] || missing+=("secret APP_STORE_CONNECT_KEY_ID")
+          [ -n "$APP_STORE_CONNECT_ISSUER_ID" ] || missing+=("secret APP_STORE_CONNECT_ISSUER_ID")
+          [ -n "$APP_STORE_CONNECT_PRIVATE_KEY" ] || missing+=("secret APP_STORE_CONNECT_KEY_P8")
+          [ -n "$CERTIFICATE_PRIVATE_KEY" ] || missing+=("secret IOS_CERTIFICATE_PRIVATE_KEY")
+          if [ ${#missing[@]} -gt 0 ]; then
+            printf '::error::Missing in the "%s" environment or repository: %s\n' "$ENVIRONMENT" "${missing[*]}"
+            exit 1
+          fi
+          if [ "$SUBMIT" = app_store_review ] && [ "$FLAVOR" != prod ]; then
+            echo "::error::Only the production build can be submitted to the App Store."
+            exit 1
+          fi
+          xcodebuild -version
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the signing and listing tools
+        working-directory: .
+        run: pip install -q codemagic-cli-tools==0.71.0 -r tools/store/requirements.txt
+
+      # Before the 20-minute build: a submission for App Review first syncs the listing texts, screenshots (only when
+      # they changed), copyright, age rating and App Review information (contact and demo account from the
+      # STORE_REVIEW_* secrets) to the version, and stops here with the missing values named if any is not set,
+      # instead of at Apple after the build.
+      - name: App Store listing and App Review information
+        if: inputs.upload && inputs.submit == 'app_store_review'
+        working-directory: .
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          STORE_REVIEW_CONTACT_FIRST_NAME: ${{ secrets.STORE_REVIEW_CONTACT_FIRST_NAME }}
+          STORE_REVIEW_CONTACT_LAST_NAME: ${{ secrets.STORE_REVIEW_CONTACT_LAST_NAME }}
+          STORE_REVIEW_CONTACT_PHONE: ${{ secrets.STORE_REVIEW_CONTACT_PHONE }}
+          STORE_REVIEW_CONTACT_EMAIL: ${{ secrets.STORE_REVIEW_CONTACT_EMAIL }}
+          STORE_REVIEW_DEMO_LOGIN: ${{ secrets.STORE_REVIEW_DEMO_LOGIN }}
+          STORE_REVIEW_DEMO_PASSWORD: ${{ secrets.STORE_REVIEW_DEMO_PASSWORD }}
+          STORE_REVIEW_NOTES: ${{ secrets.STORE_REVIEW_NOTES }}
+          WHATS_NEW_AR: ${{ inputs.whats_new_ar }}
+          WHATS_NEW_EN: ${{ inputs.whats_new_en }}
+        run: |
+          python tools/store/asc_listing.py --only all --strict --for-submission \
+            --whats-new "ar-SA=$WHATS_NEW_AR" --whats-new "en-US=$WHATS_NEW_EN"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      # A temporary keychain with the distribution certificate, and the App Store profile, both from the API key.
+      # The first run creates them in the Apple account; later runs reuse them (same certificate private key).
+      - name: Signing files
+        run: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --strict-match-identifier --create
+          keychain add-certificates
+          xcode-project use-profiles --project ios/Runner.xcodeproj --export-options-plist "$RUNNER_TEMP/export_options.plist"
+
+      - name: Build the IPA
+        env:
+          ERROR_TRACKING_DSN: ${{ secrets.ERROR_TRACKING_DSN }}
+        run: |
+          # The stores need a larger build number on every upload; the number in pubspec is replaced by the minutes since
+          # 2026-01-01 UTC, which grow across runs of this workflow and of store-release.yml alike (run numbers restart
+          # per workflow, so a tag release after a manual run would reuse a number).
+          export BUILD_NUMBER=$(( ($(date -u +%s) - 1767225600) / 60 ))
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          export EXPORT_OPTIONS_PLIST="$RUNNER_TEMP/export_options.plist"
+          API_BASE_URL="https://$API_HOST" tool/build_release.sh "$FLAVOR" ipa
+          ls -l build/ios/ipa/
+
+      - name: Upload to TestFlight
+        if: inputs.upload && inputs.submit == 'testflight'
+        run: app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -1)"
+
+      # Uploads, waits for Apple's processing, creates (or reuses) the App Store version with the listing text of every
+      # locale from mobile/store/ (descriptions shared with Google Play, keywords and URLs in store/app-store/<locale>.json),
+      # attaches the build and submits it for review. Category, age rating, name/subtitle, screenshots and App Review
+      # information were synced by the step above; App Privacy is set once in App Store Connect.
+      - name: Upload and submit for App Store review
+        if: inputs.upload && inputs.submit == 'app_store_review'
+        env:
+          WHATS_NEW_AR: ${{ inputs.whats_new_ar }}
+          WHATS_NEW_EN: ${{ inputs.whats_new_en }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+        run: |
+          version="$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+          python ../tools/store/asc_listing.py --print-localizations \
+            --whats-new "ar-SA=$WHATS_NEW_AR" --whats-new "en-US=$WHATS_NEW_EN" > "$RUNNER_TEMP/localizations.json"
+          app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -1)" \
+            --app-store --platform IOS --version-string "$version" --release-type "$RELEASE_TYPE" \
+            --app-store-version-localizations "@file:$RUNNER_TEMP/localizations.json" \
+            --cancel-previous-submissions --max-build-processing-wait 45
+
+      - name: Collect the build
+        id: out
+        run: |
+          version="$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)-$BUILD_NUMBER"
+          mkdir -p "$RUNNER_TEMP/out"
+          cp build/ios/ipa/*.ipa "$RUNNER_TEMP/out/malyaty-ios-${FLAVOR}-${version}.ipa"
+          tar -czf "$RUNNER_TEMP/out/symbols-ios-${FLAVOR}-${version}.tar.gz" -C build/symbols "$FLAVOR"
+          echo "name=malyaty-ios-${FLAVOR}-${version}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.out.outputs.name }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Remove the keychain
+        if: always()
+        run: keychain use-login || true

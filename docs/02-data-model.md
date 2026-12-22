@@ -1,0 +1,473 @@
+# 02 — Data model
+
+PostgreSQL 17. This file is the schema contract. A work package may add
+columns it needs inside its own tables; changing a table owned by another
+module requires a report, not an edit.
+
+## Conventions
+
+- Every table has `id ulid primary key`, `created_at`, `updated_at` unless
+  marked otherwise. `SD` = soft deletes.
+- `T` marks a tenant table: it has `workspace_id` (indexed, RLS policy,
+  `BelongsToWorkspace`). The column is not repeated in the listings.
+- `amount` and `*_amount` = `bigint` in minor units. A table with amounts has
+  `currency char(3)` unless a note says the currency comes from a parent row.
+- `*_on` = `date`. `*_at` = `timestamptz`.
+- `enum(...)` is stored as a string with a check constraint.
+- `?` after a column = nullable. `fk` names the referenced table.
+- The owning module is in brackets after the table name.
+
+## A. Identity and tenancy
+
+```
+users [Auth] SD
+  name | email unique | phone? | password | locale enum(ar,en)
+  display_currency char(3) | timezone
+  two_factor_secret? (encrypted) | two_factor_recovery_codes? (encrypted)
+  two_factor_confirmed_at? | email_verified_at?
+  last_workspace_id? | referred_by_code?
+
+user_devices [Auth]
+  user_id fk | platform enum(web,android,ios) | name | push_token?
+  token_id? (sanctum token) | last_seen_at | revoked_at?
+
+workspaces [Tenancy] SD
+  type enum(personal,business) | name | owner_id fk users
+  base_currency char(3) | country char(2) | timezone | locale
+  budget_mode enum(none,category_limit,envelope,percentage)
+  settings jsonb   -- invoice prefix/next number, card due basis, percentages...
+
+workspace_members [Tenancy] T
+  user_id? fk | role_id fk | status enum(invited,active,suspended)
+  invited_email? | invite_token? | invited_by? fk users | joined_at?
+  unique(workspace_id, user_id)
+
+roles [Tenancy]
+  workspace_id? (null = system role) | key | name | is_system bool
+
+role_permissions [Tenancy]
+  role_id fk | permission string | unique(role_id, permission)
+
+activity_log [Tenancy] T   (no updated_at)
+  user_id? | action | subject_type | subject_id | changes jsonb
+  ip? | user_agent?
+```
+
+## B. Entitlements and adaptive UI
+
+```
+plans [Entitlements]
+  key unique | name | is_default bool | modules jsonb | limits jsonb
+
+workspace_subscriptions [Entitlements] T
+  plan_id fk | status enum(active,ended) | started_at | ends_at? | meta jsonb
+
+usage_counters [Entitlements] T
+  metric string | period char(7) 'YYYY-MM' | value bigint
+  unique(workspace_id, metric, period)
+
+workspace_modules [Entitlements] T
+  module_key | enabled bool
+  enabled_via enum(onboarding,manual,auto,suggestion)
+  enabled_by? fk users | enabled_at?
+  unique(workspace_id, module_key)
+
+user_ui_prefs [Entitlements] T
+  user_id fk | hidden_modules jsonb | dashboard_layout jsonb
+  nav_order jsonb | quick_actions jsonb
+  unique(workspace_id, user_id)
+
+onboarding_responses [Onboarding] T
+  user_id fk | path enum(persona,ai,manual,skip) | persona?
+  answers jsonb | ai_input text? | resulting_modules jsonb | completed_at?
+
+module_suggestions [Discovery] T
+  user_id fk | module_key | reason
+  status enum(shown,accepted,dismissed,never) | shown_at | decided_at?
+```
+
+## C. Core ledger
+
+```
+currencies [Currency]   (code is the primary key)
+  code char(3) pk | name | symbol | minor_unit smallint
+
+exchange_rates [Currency]
+  workspace_id? (null = global feed row) | rate_on | base char(3)
+  quote char(3) | rate numeric(18,8) | source
+  unique(workspace_id, rate_on, base, quote)
+
+accounts [Accounts] T SD
+  type enum(cash,bank,wallet,credit_card,custody) | name | currency
+  opening_balance_amount | opening_on | current_balance_amount
+  institution? | last_four?
+  visibility enum(workspace,private) | owner_user_id? fk users
+  holder_user_id? fk users   -- custody holder
+  branch_id?
+  include_in_safe_to_spend bool | is_archived bool | sort int
+
+reconciliations [Accounts] T
+  account_id fk | statement_on | statement_balance_amount
+  app_balance_amount | difference_amount
+  adjustment_transaction_id? | created_by fk users
+
+categories [Categories] T
+  parent_id? fk self | kind enum(income,expense) | name | icon? | color?
+  budget_group enum(needs,wants,savings)? | system_key? | is_archived bool
+
+tags [Categories] T
+  name | unique(workspace_id, name)
+
+taggables [Categories] T
+  tag_id fk | taggable_type | taggable_id
+
+transactions [Transactions] T SD
+  type enum(income,expense,transfer)
+  status enum(draft,pending,posted,void)
+  account_id fk | amount | currency | fx_rate numeric(18,8) | base_amount
+  occurred_on | description? | contact_id? | branch_id?
+  transfer_group_id? | scheduled_occurrence_id? | expense_claim_id?
+  source enum(manual,template,scheduled,import,webhook,ai_receipt,ai_text,ai_voice,api)
+  source_ref? | fingerprint? (indexed)
+  visibility enum(workspace,private) | owner_user_id? fk users
+  created_by fk users | approved_by? | approved_at?
+  voided_at? | void_reason? | meta jsonb
+  index(workspace_id, occurred_on) | index(workspace_id, account_id, status)
+
+transaction_lines [Transactions] T
+  transaction_id fk | category_id? | amount | base_amount
+  project_id? | department_id? | cost_center_id? | note?
+  -- currency comes from the parent transaction
+
+transaction_templates [Transactions] T
+  user_id? (null = shared) | name | payload jsonb | is_favorite bool | sort int
+
+attachments [Attachments] T
+  attachable_type | attachable_id
+  kind enum(receipt,contract,warranty,invoice,statement,other)
+  disk | path | original_name | mime | size bigint
+  expires_on? | uploaded_by fk users
+```
+
+## D. Contacts and dues
+
+```
+contacts [Contacts] T SD
+  name | phone? | email? | notes?
+  is_client bool | is_vendor bool | is_employee bool | is_person bool
+  linked_user_id? fk users | is_archived bool
+
+dues [Contacts] T SD
+  contact_id fk | direction enum(receivable,payable)
+  kind enum(loan,shared_expense,milestone,invoice,vendor_bill,expense_claim,other)
+  title | amount | currency | settled_amount
+  due_on? | status enum(open,partial,settled,cancelled)
+  origin_type? | origin_id? | project_id? | notes?
+
+due_payments [Contacts] T
+  due_id fk | transaction_id fk | amount
+```
+
+## E. Scheduled items
+
+```
+scheduled_items [Scheduled] T SD
+  direction enum(inflow,outflow)
+  kind enum(installment,subscription,variable_bill,loan,gameya,
+            card_installment,salary,recurring_income,recurring_expense)
+  title | amount | currency | amount_is_estimate bool
+  account_id fk | category_id? | contact_id?
+  project_id? | department_id? | cost_center_id?
+  frequency enum(weekly,monthly,quarterly,yearly,custom) | interval int
+  day_of_month? | starts_on | ends_on? | total_occurrences?
+  posting_mode enum(auto,confirm) | reminder_days_before int
+  status enum(active,paused,completed,cancelled)
+  meta jsonb
+    -- loan: principal_amount, rate, method(flat|reducing)
+    -- gameya: members, turn, turns_total
+    -- subscription: provider, plan
+
+scheduled_occurrences [Scheduled] T
+  scheduled_item_id fk | sequence_no | direction enum(inflow,outflow)
+  due_on | amount | principal_amount? | interest_amount?
+  status enum(upcoming,due,posted,skipped,overdue)
+  transaction_id?
+  index(workspace_id, due_on, status)
+```
+
+## F. Credit cards
+
+```
+credit_cards [CreditCards] T
+  account_id fk unique | credit_limit_amount
+  statement_day smallint | due_day smallint
+  min_payment_percent numeric(5,2) | monthly_interest_rate numeric(6,4)
+  annual_fee_amount | annual_fee_month smallint?
+  cash_advance_fee_percent numeric(5,2) | late_fee_amount
+  reward_type enum(none,cashback,points) | reward_rate numeric(6,4)
+
+card_statements [CreditCards] T
+  account_id fk | period_start_on | period_end_on | due_on
+  statement_balance_amount | minimum_due_amount | paid_amount
+  status enum(open,closed,partial,paid,overdue)
+
+card_rewards [CreditCards] T
+  account_id fk | statement_id? | kind enum(cashback,points)
+  value bigint | earned_on | note?
+```
+
+## G. Holdings and net worth
+
+```
+holdings [Holdings] T SD
+  type enum(certificate,deposit,gold,vehicle,property,equipment,other)
+  name | currency | quantity numeric(14,4)? | unit? | karat smallint?
+  purchase_amount | purchased_on? | current_amount
+  valuation_method enum(manual,metal_price,fixed_return)
+  return_rate numeric(6,4)? | payout_frequency? | payout_account_id?
+  matures_on? | scheduled_item_id?
+  visibility enum(workspace,private) | owner_user_id?
+  is_zakatable bool | is_archived bool
+
+holding_valuations [Holdings] T
+  holding_id fk | valued_on | amount | source enum(manual,auto)
+
+metal_prices [Holdings]
+  workspace_id? (null = global feed row) | price_on | metal enum(gold,silver)
+  karat smallint | currency | price_per_gram_amount | source
+  unique(workspace_id, price_on, metal, karat, currency)
+
+net_worth_snapshots [Holdings] T
+  snapshot_on | assets_amount | liabilities_amount | breakdown jsonb
+  -- amounts in workspace base currency
+```
+
+## H. Freelance
+
+```
+projects [Projects] T SD
+  contact_id fk (client) | name | status enum(lead,active,paused,done,cancelled)
+  billing_type enum(fixed,hourly) | contract_amount? | hourly_rate_amount?
+  currency | budget_amount? | starts_on? | ends_on? | notes?
+
+project_milestones [Projects] T
+  project_id fk | title | amount | due_on?
+  status enum(planned,due,invoiced,paid) | due_id?
+
+invoices [Invoicing] T SD
+  contact_id fk | project_id? | number | issued_on | due_on?
+  currency | subtotal_amount | discount_amount | total_amount
+  status enum(draft,sent,partial,paid,void) | language enum(ar,en)
+  notes? | pdf_attachment_id? | due_id? | sent_at?
+  unique(workspace_id, number)
+
+invoice_items [Invoicing] T
+  invoice_id fk | description | quantity numeric(12,2) | unit_amount | amount
+  milestone_id? | sort int
+
+time_entries [TimeTracking] T
+  project_id fk | user_id fk | worked_on | minutes int | note?
+  billable bool | invoice_item_id?
+```
+
+## I. Cost centers and assets
+
+```
+cost_centers [CostCenters] T SD
+  type enum(vehicle,property,equipment,general) | name
+  holding_id? | meta jsonb (plate, model, distance unit...) | is_archived bool
+
+asset_logs [CostCenters] T
+  cost_center_id fk | logged_on | odometer int?
+  fuel_liters numeric(8,2)? | is_full_tank bool? | transaction_id? | note?
+
+asset_reminders [CostCenters] T
+  cost_center_id fk | title | due_on? | due_odometer int?
+  repeat_months int? | repeat_distance int?
+  last_done_on? | last_done_odometer int?
+  status enum(active,done,snoozed)
+```
+
+## J. Budgets and goals
+
+```
+budgets [Budgets] T
+  scope_type enum(category,budget_group,project,cost_center)
+  scope_id? | scope_key? (needs|wants|savings for budget_group)
+  period enum(monthly,total) | amount | currency
+  rollover bool | starts_on | ends_on? | alert_thresholds jsonb
+
+envelope_allocations [Budgets] T
+  month_on (first day of month) | category_id fk | allocated_amount
+  unique(workspace_id, month_on, category_id)
+
+savings_goals [Goals] T SD
+  name | target_amount | currency | target_on? | account_id?
+  status enum(active,reached,archived)
+
+goal_contributions [Goals] T
+  goal_id fk | transaction_id? | amount | contributed_on
+```
+
+## K. Shared expenses
+
+```
+shared_expenses [SharedExpenses] T
+  transaction_id fk | title | group_label?
+  split_method enum(equal,exact,percent)
+
+shared_expense_shares [SharedExpenses] T
+  shared_expense_id fk | contact_id? (null = the payer's own share)
+  share_amount | due_id?
+```
+
+## L. Business
+
+```
+branches [Branches] T SD
+  name | code? | is_archived bool
+
+departments [Departments] T SD
+  parent_id? fk self | name | is_archived bool
+
+approval_policies [Approvals] T
+  applies_to enum(expense,vendor_payment,custody_expense,expense_claim)
+  min_amount | currency | approver_role_id? | approver_user_id? | is_active bool
+
+approvals [Approvals] T
+  approvable_type | approvable_id | policy_id fk
+  status enum(pending,approved,rejected)
+  requested_by fk users | decided_by? | decided_at? | comment?
+
+expense_claims [Claims] T SD
+  claimant_user_id fk | title | total_amount | currency
+  status enum(draft,submitted,approved,rejected,reimbursed)
+  submitted_at? | due_id?
+
+cross_workspace_transfers [CrossWorkspace]   (global, not tenant-scoped)
+  user_id fk | from_workspace_id fk | to_workspace_id fk
+  from_transaction_id | to_transaction_id
+```
+
+Vendors and custody add no tables: a vendor is a contact with
+`is_vendor`, a vendor bill is a due of kind `vendor_bill`, and a custody is an
+account of type `custody`.
+
+## M. Planning
+
+```
+forecast_scenarios [Planning] T
+  user_id fk | name | adjustments jsonb
+
+zakat_profiles [Zakat] T
+  nisab_basis enum(gold,silver) | hawl_starts_on
+  calendar enum(hijri,gregorian) | rules jsonb (which accounts/holdings count)
+  unique(workspace_id)
+
+zakat_calculations [Zakat] T
+  calculated_on | zakatable_amount | nisab_amount | due_amount
+  breakdown jsonb | paid_transaction_id?
+
+calendar_feeds [Calendar] T
+  user_id fk | token unique | include jsonb | revoked_at?
+```
+
+## N. Ingestion and integrations
+
+```
+categorization_rules [Ingestion] T
+  name | priority int | conditions jsonb | actions jsonb
+  applies_to jsonb (sources) | is_active bool | hits int
+
+source_templates [WebhooksIn]   (global)
+  key unique | name | mapping jsonb | signature jsonb | docs_url?
+
+webhook_sources [WebhooksIn] T SD
+  name | token unique | secret (encrypted) | signature_header?
+  mapping jsonb | template_key? | default_account_id fk | default_category_id?
+  posting_mode enum(auto,review) | is_active bool | last_event_at?
+
+webhook_events [WebhooksIn] T
+  source_id fk | external_id? | headers jsonb | payload jsonb
+  status enum(received,processed,failed,ignored,duplicate)
+  error? | transaction_id? | received_at | processed_at?
+  unique(source_id, external_id)
+
+import_batches [Imports] T
+  account_id fk | attachment_id fk | format enum(csv,xlsx) | mapping jsonb
+  status enum(uploaded,mapped,previewed,imported,failed)
+  stats jsonb | created_by fk users
+
+import_rows [Imports] T
+  batch_id fk | row_no | raw jsonb | parsed jsonb | fingerprint
+  status enum(new,duplicate,imported,skipped,error) | transaction_id?
+
+ai_jobs [Ai] T
+  user_id fk | kind enum(receipt,text,voice,assistant,onboarding)
+  input_ref? | output jsonb? | status enum(queued,done,failed)
+  provider | model | input_tokens int | output_tokens int
+  cost_micros bigint | error?
+
+assistant_conversations [Assistant] T
+  user_id fk | title?
+
+assistant_messages [Assistant] T
+  conversation_id fk | role enum(user,assistant,tool) | content text
+  tool_calls jsonb?
+
+webhook_endpoints [WebhooksOut] T SD
+  url | secret (encrypted) | events jsonb | is_active bool
+  failure_count int | disabled_at?
+
+webhook_deliveries [WebhooksOut] T
+  endpoint_id fk | event | payload jsonb
+  status enum(pending,delivered,failed) | attempts int
+  response_code? | next_retry_at?
+
+personal_access_tokens [ApiTokens]   (Sanctum table, extended)
+  + workspace_id | abilities jsonb | last_used_at | expires_at?
+
+exports [Reports] T
+  user_id fk | kind enum(report,data_export) | params jsonb
+  status enum(queued,ready,failed) | attachment_id? | expires_at?
+```
+
+## O. Engagement
+
+```
+notifications [Notifications]   (Laravel table) + workspace_id?
+
+notification_preferences [Notifications] T
+  user_id fk | event_key | channels jsonb
+  unique(workspace_id, user_id, event_key)
+
+product_events [Analytics]   (global, append-only, no updated_at)
+  user_id? | workspace_id? | name | props jsonb | occurred_at
+  index(name, occurred_at)
+
+feedback_items [Feedback]   (global)
+  user_id fk | workspace_id? | kind enum(bug,idea,other) | title | body
+  status enum(new,planned,done,declined)
+
+feedback_votes [Feedback]
+  item_id fk | user_id fk | unique(item_id, user_id)
+
+referral_codes [Feedback]
+  user_id fk unique | code unique
+
+referrals [Feedback]
+  code_id fk | referred_user_id fk unique | status enum(signed_up,activated)
+```
+
+## Derived values (never stored unless listed above)
+
+| Value | Computed from |
+|---|---|
+| Contact balance | Open `dues` by direction |
+| Project profitability | Income lines minus expense lines with the `project_id`, optionally minus time cost |
+| Card available limit | Limit, balance owed, remaining installment principal |
+| Safe-to-spend | See architecture section 10 |
+| Budget remaining | Budget amount minus posted expense lines in the period |
+| Envelope balance | Allocations plus rollover minus spending |
+| Fuel consumption, cost per km | `asset_logs` between full tanks |
+| Goal progress | Sum of `goal_contributions` |

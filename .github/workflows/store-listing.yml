@@ -1,0 +1,112 @@
+# Store listings from the repo, run by hand (Actions → "Store listing" → Run workflow). Pushes the app's listing, in
+# Arabic and English, as written in mobile/store/listing.json and the text files it points to, to Google Play and/or
+# App Store Connect with tools/store (play_listing.py, asc_listing.py). Leave dry_run on to print the planned calls
+# without sending anything; turn it off to apply them. Builds and releases stay in the release workflows; run this
+# before a store submission whenever the listing changed (mobile/store/*/README.md lists what it sets and what stays
+# manual).
+#
+# Runs from main (or any branch): a listing change is not a deploy, so it does not use the "production" environment,
+# whose rules allow v* tags only and ask for approval. It reads these repository-level values, none needed for a dry run:
+#   PLAY_SERVICE_ACCOUNT_JSON       secret, Google Play (the same one the Android releases use)
+#   CONTACT_EMAIL                   repository variable, optional: the Play listing's support email; when unset, the
+#                                   email already in Play Console stays
+#   APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_P8
+#                                   secrets, App Store (the same API key the iOS releases use; App Manager role)
+#   STORE_REVIEW_CONTACT_FIRST_NAME, STORE_REVIEW_CONTACT_LAST_NAME, STORE_REVIEW_CONTACT_PHONE,
+#   STORE_REVIEW_CONTACT_EMAIL, STORE_REVIEW_DEMO_LOGIN, STORE_REVIEW_DEMO_PASSWORD, STORE_REVIEW_NOTES
+#                                   secrets, optional: App Review information (contact and a synthetic demo account);
+#                                   left unchanged in App Store Connect when none is set
+# The tools print field names only, never values of these.
+name: Store listing
+
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Which store
+        type: choice
+        options: [both, google_play, app_store]
+        default: both
+      only:
+        description: "What to update: all, texts (texts, category, age rating, review info) or images (screenshots, graphics)"
+        type: choice
+        options: [all, texts, images]
+        default: all
+      dry_run:
+        description: Dry run (print the planned calls, send nothing)
+        type: boolean
+        default: true
+      strict:
+        description: Fail when an image group in listing.json has no files (otherwise skipped with a warning)
+        type: boolean
+        default: false
+      changes_not_sent_for_review:
+        description: "Google Play: commit without sending for review (needed after a rejected update; send it from Play Console)"
+        type: boolean
+        default: false
+      whats_new_ar:
+        description: "App Store: what's new in this version, in Arabic (ignored for the first version)"
+        type: string
+        default: ""
+      whats_new_en:
+        description: "App Store: what's new in this version, in English (ignored for the first version)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-listing
+  cancel-in-progress: false
+
+jobs:
+  listing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ONLY: ${{ inputs.only }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      STRICT: ${{ inputs.strict }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/store/requirements.txt
+      - run: pip install -r tools/store/requirements.txt
+
+      - name: Google Play listing
+        if: inputs.store != 'app_store'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          NOT_FOR_REVIEW: ${{ inputs.changes_not_sent_for_review }}
+        run: |
+          args=(--only "$ONLY")
+          [ "$DRY_RUN" = true ] && args+=(--dry-run)
+          [ "$STRICT" = true ] && args+=(--strict)
+          [ "$NOT_FOR_REVIEW" = true ] && args+=(--changes-not-sent-for-review)
+          python tools/store/play_listing.py "${args[@]}"
+
+      - name: App Store listing
+        if: inputs.store != 'google_play' && !cancelled()
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          STORE_REVIEW_CONTACT_FIRST_NAME: ${{ secrets.STORE_REVIEW_CONTACT_FIRST_NAME }}
+          STORE_REVIEW_CONTACT_LAST_NAME: ${{ secrets.STORE_REVIEW_CONTACT_LAST_NAME }}
+          STORE_REVIEW_CONTACT_PHONE: ${{ secrets.STORE_REVIEW_CONTACT_PHONE }}
+          STORE_REVIEW_CONTACT_EMAIL: ${{ secrets.STORE_REVIEW_CONTACT_EMAIL }}
+          STORE_REVIEW_DEMO_LOGIN: ${{ secrets.STORE_REVIEW_DEMO_LOGIN }}
+          STORE_REVIEW_DEMO_PASSWORD: ${{ secrets.STORE_REVIEW_DEMO_PASSWORD }}
+          STORE_REVIEW_NOTES: ${{ secrets.STORE_REVIEW_NOTES }}
+          WHATS_NEW_AR: ${{ inputs.whats_new_ar }}
+          WHATS_NEW_EN: ${{ inputs.whats_new_en }}
+        run: |
+          args=(--only "$ONLY" --whats-new "ar-SA=$WHATS_NEW_AR" --whats-new "en-US=$WHATS_NEW_EN")
+          [ "$DRY_RUN" = true ] && args+=(--dry-run)
+          [ "$STRICT" = true ] && args+=(--strict)
+          python tools/store/asc_listing.py "${args[@]}"

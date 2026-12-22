@@ -1,0 +1,20 @@
+# Store-listing tools (tools/store): lint and test settings. Not a package; the scripts
+# run as `python tools/store/<script>.py`. Dependencies are pinned in requirements*.txt.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Arabic text uses characters ruff mistakes for confusables
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S324", "E501"]  # S324: Apple asks for an MD5 checksum
+
+[tool.ruff.lint.isort]
+known-first-party = ["asc_listing", "common", "helpers", "play_listing"]

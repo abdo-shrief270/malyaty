@@ -1,0 +1,35 @@
+# Shared-host mode: Malyaty on a server that already runs another app whose edge proxy owns port 443.
+# Enable in /srv/malyaty/.env:  COMPOSE_FILE=compose.yaml:compose.shared-host.yaml
+#
+# - Malyaty's Caddy publishes no ports. The host's edge proxy terminates TLS for the Malyaty hosts and forwards
+#   them over the `malyaty-edge` network (create it once, see README) to `malyaty-edge:80`.
+# - The other app's networks stay separate: only its edge joins `malyaty-edge`.
+# - Memory caps, so neither app can starve the other. If another Postgres already uses the host's port 5432, set
+#   POSTGRES_HOST_PORT in .env.
+services:
+  caddy:
+    ports: !reset []
+    environment:
+      CADDY_SITE_PREFIX: "http://"
+      EDGE_TRUSTED_PROXIES: ${EDGE_SUBNET:-172.31.241.0/24}
+    networks:
+      default: {}
+      edge:
+        aliases: [malyaty-edge]
+    mem_limit: 256m
+
+  app:
+    mem_limit: 768m
+  horizon:
+    mem_limit: 768m
+  scheduler:
+    mem_limit: 384m
+  postgres:
+    mem_limit: 1536m
+  redis:
+    mem_limit: 512m
+
+networks:
+  edge:
+    external: true
+    name: malyaty-edge
