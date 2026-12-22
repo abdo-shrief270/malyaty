@@ -35,6 +35,17 @@ final class RateNumber
     }
 
     /**
+     * A rate as a person types it. Stricter than `normalise()`, which reads what a feed writes: no exponent, and more
+     * decimals than are kept are refused, not rounded away behind the person's back.
+     *
+     * @return numeric-string|null eight decimals, or null for what is no usable rate
+     */
+    public static function typed(string $value): ?string
+    {
+        return preg_match('/^\d{1,9}(\.\d{1,8})?\z/', $value) === 1 ? self::normalise($value) : null;
+    }
+
+    /**
      * @param  numeric-string  $rate
      */
     public static function inRange(string $rate): bool

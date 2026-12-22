@@ -9,9 +9,9 @@ use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * Frankfurter (frankfurter.dev): `GET /rates?base=USD[&date=YYYY-MM-DD]` answers a JSON array of
- * `{ "date": "2024-01-15", "base": "USD", "quote": "EGP", "rate": 54.23 }`, an error is `{ status, message }`, and a
- * 503 may carry Retry-After.
+ * Frankfurter (frankfurter.dev): `GET /rates?base=USD[&date=YYYY-MM-DD]`, or `&from=YYYY-MM-DD&to=YYYY-MM-DD` for
+ * every day of a range, answers a JSON array of `{ "date": "2024-01-15", "base": "USD", "quote": "EGP", "rate": 54.23 }`,
+ * an error is `{ status, message }`, and a 503 may carry Retry-After.
  */
 final class FrankfurterFeed implements RateFeed
 {
@@ -24,9 +24,23 @@ final class FrankfurterFeed implements RateFeed
 
     public function rates(string $base, ?string $on = null): array
     {
+        return $this->get(array_filter(['base' => $base, 'date' => $on]));
+    }
+
+    public function between(string $base, string $from, string $to): array
+    {
+        return $this->get(['base' => $base, 'from' => $from, 'to' => $to]);
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     * @return list<FeedRate>
+     */
+    private function get(array $query): array
+    {
         try {
             $response = $this->http->acceptJson()->timeout($this->timeout)->connectTimeout(min(10, $this->timeout))
-                ->get(rtrim($this->url, '/').'/rates', array_filter(['base' => $base, 'date' => $on]));
+                ->get(rtrim($this->url, '/').'/rates', $query);
         } catch (Throwable $e) {
             throw new RateFeedUnavailable('Frankfurter could not be reached: '.$e->getMessage(), previous: $e);
         }

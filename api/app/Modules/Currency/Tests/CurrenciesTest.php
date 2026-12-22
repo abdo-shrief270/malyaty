@@ -52,14 +52,27 @@ it('has the minor units of ISO 4217 where ICU says something else', function () 
         ->and($units->filter(fn (int $unit) => ! in_array($unit, [0, 2, 3], true))->all())->toBe([]);
 });
 
-it('has every currency the Kernel accepts for the region, and no currency the Kernel refuses but the newest', function () {
+it('has the currencies of the region', function () {
     foreach (['EGP', 'SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'JOD', 'IQD', 'SYP', 'LBP', 'YER', 'LYD', 'TND', 'DZD', 'MAD', 'SDG', 'MRU', 'ILS', 'TRY', 'USD', 'EUR', 'GBP'] as $code) {
-        expect(app(Currencies::class)->exists($code))->toBeTrue()->and(IsoCodes::isCurrency($code))->toBeTrue();
+        expect(app(Currencies::class)->exists($code))->toBeTrue();
+    }
+});
+
+it('has exactly the currencies that IsoCodes::isCurrency of the Kernel accepts, in both directions', function () {
+    $here = array_keys(app(Currencies::class)->all());
+    $accepted = [];
+    foreach (range('A', 'Z') as $first) {
+        foreach (range('A', 'Z') as $second) {
+            foreach (range('A', 'Z') as $third) {
+                if (IsoCodes::isCurrency($first.$second.$third)) {
+                    $accepted[] = $first.$second.$third;
+                }
+            }
+        }
     }
 
-    // The ICU data of older systems does not have the two newest codes yet.
-    $refused = array_values(array_filter(array_keys(app(Currencies::class)->all()), fn (string $code) => ! IsoCodes::isCurrency($code)));
-    expect(array_diff($refused, ['XCG', 'ZWG']))->toBe([]);
+    expect(['only in the table' => array_values(array_diff($here, $accepted)), 'only in the Kernel' => array_values(array_diff($accepted, $here))])
+        ->toBe(['only in the table' => [], 'only in the Kernel' => []]);
 });
 
 it('can write the list again without a duplicate', function () {

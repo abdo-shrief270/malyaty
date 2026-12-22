@@ -1,7 +1,9 @@
 # Currencies and exchange rates (WP-101), the module `multi_currency`.
 #
 # A rate is a decimal string with eight decimals, "one unit of `base` costs this much `quote`": base USD, quote EGP,
-# rate "54.23000000" means 1 USD = 54.23 EGP. Never read it into a float to calculate with it.
+# rate "54.23000000" means 1 USD = 54.23 EGP. Never read it into a float to calculate with it. It is rounded, so it is
+# for showing: a converted amount comes from the API, which calculates with all the digits (1 IRR is 1/1400000 USD, as a
+# rate 0.00000071, which is 0.6% off).
 #
 # Where a rate comes from, in this order:
 #   1. the workspace's own override for exactly that date (`source: override`);
@@ -91,8 +93,9 @@ paths:
       operationId: overrideExchangeRate
       summary: Set the workspace's own rate for a pair on a day
       description: >-
-        Needs `multi_currency.manage`. A pair has one override per day whatever its direction: setting EGP to USD
-        replaces an override of USD to EGP. Sending the same again changes nothing. It counts for conversions made
+        Needs `multi_currency.manage`. One of the two currencies has to be the workspace's base currency, in either
+        position; any other pair is a validation error on `quote`. A pair has one override per day whatever its
+        direction: setting EGP to USD replaces an override of USD to EGP. Sending the same again changes nothing. It counts for conversions made
         from now on; transactions keep the rate they were saved with.
       security: [{ session: [] }, { token: [] }]
       requestBody:
@@ -117,7 +120,7 @@ paths:
       summary: Remove the workspace's own rate for a pair on a day
       description: >-
         Needs `multi_currency.manage`. The feed counts again for that day. The two currencies may be named in either
-        order.
+        order; one of them has to be the workspace's base currency, otherwise it is a validation error on `quote`.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { name: "on", in: query, required: true, schema: { type: string, format: date } }
@@ -161,7 +164,7 @@ components:
       properties:
         "on": { type: string, format: date, description: "From 2000-01-01 to today in the workspace's timezone." }
         base: { type: string, description: A code of `GET /currencies`. }
-        quote: { type: string, description: Another code of `GET /currencies`. }
+        quote: { type: string, description: Another code of `GET /currencies`. This one or `base` is the workspace's base currency. }
         rate:
           type: string
           pattern: "^[0-9]{1,9}(\\.[0-9]{1,8})?$"

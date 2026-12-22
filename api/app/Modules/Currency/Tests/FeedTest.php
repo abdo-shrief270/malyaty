@@ -5,6 +5,8 @@ use App\Modules\Currency\Feeds\FrankfurterFeed;
 use App\Modules\Currency\Feeds\RateFeed;
 use App\Modules\Currency\Feeds\RateFeedUnavailable;
 use App\Modules\Currency\Jobs\FetchExchangeRates;
+use App\Modules\Currency\Support\Currencies;
+use App\Modules\Currency\Testing\Rates;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Kernel\Testing\RestrictedDatabaseRole;
 use Illuminate\Console\Scheduling\Schedule;
@@ -110,6 +112,98 @@ it('leaves out the rows it cannot use, stores the rest and logs it', function ()
         && $context['invalid'] === 12 && $context['unknown_currencies'] === ['XAU']);
 });
 
+it('names the currencies that are missing from the feed for days, and stores the rest', function () {
+    RestrictedDatabaseRole::assume();
+    Rates::feed('2026-02-20', ['SYP' => '13000', 'LBP' => '89500', 'EUR' => '0.9', 'JPY' => '150']);
+    // Five days old: a long weekend.
+    Rates::feed('2026-02-28', ['LBP' => '89500', 'EGP' => '50']);
+    Log::spy();
+    // The yen is there, but cannot be used.
+    ($this->answer)('[{"date":"2026-03-05","base":"USD","quote":"EGP","rate":54.23},{"date":"2026-02-20","base":"USD","quote":"EUR","rate":0.9},{"date":"2026-03-05","base":"USD","quote":"JPY","rate":0}]');
+
+    expect(app(UpdateExchangeRates::class)->handle())->toBe(2)->and(feedRows())->toHaveKey('2026-03-05 EGP');
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context) => $context['latest_rates'] === ['JPY' => '2026-02-20', 'SYP' => '2026-02-20']);
+
+    // A day of the past says nothing about today.
+    app(UpdateExchangeRates::class)->handle('2026-03-05');
+    Log::shouldHaveReceived('warning')->once();
+});
+
+it('is quiet when only the usual few currencies are missing', function () {
+    Rates::feed('2026-03-02', ['LBP' => '89500']);
+    Log::spy();
+    ($this->answer)('[{"date":"2026-03-05","base":"USD","quote":"EGP","rate":54.23}]');
+
+    app(UpdateExchangeRates::class)->handle();
+
+    Log::shouldNotHaveReceived('warning');
+});
+
+it('loads the history a month at a time', function () {
+    Http::fake(fn (Request $request) => Http::response(match ($request['from']) {
+        '2026-01-01' => '[{"date":"2026-01-01","base":"USD","quote":"EGP","rate":50},{"date":"2026-01-31","base":"USD","quote":"EGP","rate":51},{"date":"2026-02-01","base":"USD","quote":"EGP","rate":99}]',
+        '2026-02-01' => '[]',
+        '2026-03-04' => '[{"date":"2026-03-04","base":"USD","quote":"EGP","rate":53}]',
+    }));
+
+    $this->artisan('currency:fetch-rates', ['--from' => '2026-01-01'])->expectsOutputToContain('3 rate(s) stored')->assertSuccessful();
+    // Again: the same rows.
+    $this->artisan('currency:fetch-rates', ['--from' => '2026-01-01', '--to' => '2026-03-05'])->assertSuccessful();
+
+    // The row after the end of its own request is not for us.
+    expect(feedRows())->toBe(['2026-01-01 EGP' => '50.00000000', '2026-01-31 EGP' => '51.00000000', '2026-03-04 EGP' => '53.00000000']);
+    Http::assertSentCount(6);
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://api.frankfurter.dev/v2/rates?base=USD&from=2026-01-01&to=2026-01-31');
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://api.frankfurter.dev/v2/rates?base=USD&from=2026-02-01&to=2026-03-03');
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://api.frankfurter.dev/v2/rates?base=USD&from=2026-03-04&to=2026-03-05');
+    Sleep::assertSleptTimes(4);
+});
+
+it('keeps what it has when the history breaks off, and says where to continue', function () {
+    Http::fake(['*' => Http::sequence()
+        ->push('[{"date":"2026-01-02","base":"USD","quote":"EGP","rate":50}]')
+        ->push('{"status":503,"message":"busy"}', 503)]);
+
+    $this->artisan('currency:fetch-rates', ['--from' => '2026-01-01', '--to' => '2026-02-28'])
+        ->expectsOutputToContain('--from=2026-02-01 --to=2026-02-28')->assertFailed();
+
+    expect(feedRows())->toBe(['2026-01-02 EGP' => '50.00000000']);
+});
+
+it('says so when there is no history at all', function () {
+    ($this->answer)('[]');
+
+    $this->artisan('currency:fetch-rates', ['--from' => '2026-03-01'])->assertFailed();
+});
+
+it('stores a full month of every currency', function () {
+    $currencies = array_values(array_diff(array_keys(app(Currencies::class)->all()), ['USD']));
+    $rows = [];
+    foreach (range(1, 31) as $day) {
+        foreach ($currencies as $code) {
+            $rows[] = ['date' => sprintf('2026-01-%02d', $day), 'base' => 'USD', 'quote' => $code, 'rate' => 2];
+        }
+    }
+    ($this->answer)((string) json_encode($rows));
+
+    expect(app(UpdateExchangeRates::class)->between('2026-01-01', '2026-01-31'))->toBe(31 * 154)
+        ->and(DB::table('exchange_rates')->count())->toBe(31 * 154);
+});
+
+it('refuses a range that is none', function (array $options) {
+    $this->artisan('currency:fetch-rates', $options)->assertExitCode(2);
+    Http::assertNothingSent();
+})->with([
+    'backwards' => [['--from' => '2026-02-02', '--to' => '2026-02-01']],
+    'no first day' => [['--to' => '2026-02-01']],
+    'an empty first day' => [['--from' => '']],
+    'no date' => [['--from' => '2026-02-30']],
+    'an end that is no date' => [['--from' => '2026-02-01', '--to' => 'today']],
+    'too long ago' => [['--from' => '1999-12-31']],
+    'into the future' => [['--from' => '2026-03-01', '--to' => '2026-03-06']],
+    'a day and a range' => [['--date' => '2026-02-01', '--from' => '2026-02-01']],
+]);
+
 it('leaves the old rates when the feed fails', function (string $body, int $status) {
     Http::fake(['*' => Http::sequence()->push('[{"date":"2026-03-05","base":"USD","quote":"EGP","rate":54.23}]')->push($body, $status)]);
     app(UpdateExchangeRates::class)->handle();
@@ -174,6 +268,11 @@ it('takes another source by its name', function () {
         }
 
         public function rates(string $base, ?string $on = null): array
+        {
+            return [];
+        }
+
+        public function between(string $base, string $from, string $to): array
         {
             return [];
         }

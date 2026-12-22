@@ -16,7 +16,10 @@ use InvalidArgumentException;
  *
  *     $rates->rate('USD', 'EGP', '2026-03-31')->rate;          // "54.23000000"
  *     $rates->convert(Money::of(1000, 'USD'), 'EGP', $on);     // Money 54230 EGP
- *     $rates->convertAt(Money::of(1000, 'USD'), 'EGP', '55');  // at a rate somebody typed
+ *     $rates->typed('LBP', 'USD', '89500', per: 'USD');        // a Rate somebody typed as "1 USD = 89,500 LBP"
+ *
+ * A row that keeps `base_amount` and `fx_rate` stores `$rate->convert($money)` and `$rate->rate` of one Rate, looked up
+ * or typed. The amount is never calculated from the stored `fx_rate`, which is rounded.
  *
  * The order of the lookup: the workspace's override for the day, the feed for the day, the most recent earlier day of
  * the feed. An override answers for its own pair, in both directions. The feed is read directly, inverted, or crossed
@@ -30,6 +33,9 @@ final class ExchangeRates
 {
     /** The base currency the feed is stored in. Every other pair is derived from it. */
     public const string FEED_BASE = 'USD';
+
+    /** Older days have no rates worth asking for, and a mistyped year is caught. */
+    public const string FIRST_DAY = '2000-01-01';
 
     public function __construct(private readonly WorkspaceContext $context, private readonly Currencies $currencies) {}
 
@@ -71,14 +77,67 @@ final class ExchangeRates
     }
 
     /**
-     * Converts at a given rate: one unit of the amount's currency in `$to`, a decimal string. For a rate a person
-     * typed, and for `base_amount` next to a stored `fx_rate`, so that the two always agree.
+     * The Rate from `$base` to `$quote` that a person typed, whichever way round they typed it. `$per` is the currency
+     * one unit of which the number prices: `typed('LBP', 'USD', '89500', per: 'USD')` is "1 USD = 89,500 LBP" for an
+     * amount in LBP. Left out, it is `$base`. The typed number itself is kept, so nothing is lost by the direction.
+     *
+     * @param  string  $rate  what Rules\TypedRate accepts
      */
-    public function convertAt(Money $money, string $to, string $rate): Money
+    public function typed(string $base, string $quote, string $rate, ?string $per = null): Rate
     {
-        $number = RateNumber::normalise($rate) ?? throw new InvalidArgumentException("[{$rate}] is not a usable exchange rate.");
+        $number = RateNumber::typed($rate) ?? throw new InvalidArgumentException("[{$rate}] is not a usable exchange rate.");
+        $per ??= $base;
+        if ($per !== $base && $per !== $quote) {
+            throw new InvalidArgumentException("A rate from {$base} to {$quote} cannot be the price of one {$per}.");
+        }
+        if ($base === $quote) {
+            return bccomp($number, '1', RateNumber::DECIMALS) === 0
+                ? $this->make($base, $quote, '1', '1', null, Rate::SAME, null, false)
+                : throw new InvalidArgumentException("One {$base} is one {$base}, not {$rate}.");
+        }
 
-        return $this->make($money->currency, $to, $number, '1', '', Rate::OVERRIDE, null, false)->convert($money);
+        return $per === $base
+            ? $this->make($base, $quote, $number, '1', null, Rate::TYPED, null, false)
+            : $this->make($base, $quote, '1', $number, null, Rate::TYPED, null, true);
+    }
+
+    /**
+     * Converts at a rate a person typed, see `typed()`. Not for a stored `fx_rate`: that one is rounded.
+     */
+    public function convertAt(Money $money, string $to, string $rate, ?string $per = null): Money
+    {
+        return $this->typed($money->currency, $to, $rate, $per)->convert($money);
+    }
+
+    /**
+     * The `base_amount` of a row whose amount is changed while its rate stays. The row keeps its `fx_rate`. The rate is
+     * taken from the most exact place that still explains the old `base_amount`: the rate of the day with all its
+     * digits, then `fx_rate` as it is stored, then the proportion of the two old amounts (an inverse rate somebody
+     * typed, or a rate that was changed since).
+     *
+     * @param  Money  $amount  the new amount, in the currency of the old one
+     * @param  Money  $oldAmount  the row's `amount` before the change
+     * @param  Money  $oldBaseAmount  the row's `base_amount` before the change
+     * @param  string  $fxRate  the row's `fx_rate`
+     * @param  string  $on  the row's business date
+     */
+    public function reconvert(Money $amount, Money $oldAmount, Money $oldBaseAmount, string $fxRate, string $on): Money
+    {
+        $from = $oldAmount->currency;
+        $to = $oldBaseAmount->currency;
+        $stored = $this->typed($from, $to, $fxRate);
+
+        $ofTheDay = $this->find($from, $to, $on);
+        if ($ofTheDay?->rate === $stored->rate && $ofTheDay->convert($oldAmount)->equals($oldBaseAmount)) {
+            return $ofTheDay->convert($amount);
+        }
+        if ($oldAmount->isZero() || $stored->convert($oldAmount)->equals($oldBaseAmount)) {
+            return $stored->convert($amount);
+        }
+
+        $units = fn (Money $money) => bcdiv((string) $money->amount, bcpow('10', (string) $this->currencies->minorUnit($money->currency)), RateNumber::DECIMALS);
+
+        return $this->make($from, $to, $units($oldBaseAmount), $units($oldAmount), null, Rate::TYPED, null, true)->convert($amount);
     }
 
     /**
@@ -214,7 +273,7 @@ final class ExchangeRates
      * @param  numeric-string  $numerator
      * @param  numeric-string  $denominator
      */
-    private function make(string $base, string $quote, string $numerator, string $denominator, string $rateOn, string $source, ?string $provider, bool $derived): Rate
+    private function make(string $base, string $quote, string $numerator, string $denominator, ?string $rateOn, string $source, ?string $provider, bool $derived): Rate
     {
         return new Rate($base, $quote, $numerator, $denominator, $rateOn, $source, $provider, $derived, $this->currencies->minorUnit($base), $this->currencies->minorUnit($quote));
     }
