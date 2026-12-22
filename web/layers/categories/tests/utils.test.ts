@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { categoryColors } from '../app/utils/category-colors'
 import { categoryIconChoices, categoryIcons } from '../app/utils/category-icons'
-import { nameKey, searchKey } from '../app/utils/names'
+import { lookupKey, nameKey, nameMatches, searchKey, tagFilter } from '../app/utils/names'
 import { movedOrder } from '../app/utils/category-tree'
 
 const root = join(import.meta.dirname, '..', '..', '..', '..')
@@ -75,6 +75,30 @@ describe('names', () => {
   it('finds accented letters without the accents, but does not take them for one name', () => {
     expect(searchKey('Cafés')).toContain('cafe')
     expect(nameKey('café')).not.toBe(nameKey('cafe'))
+  })
+
+  it.each([
+    ['كهرباء', 'الكهرباء', true],
+    ['الكهرباء', 'كهرباء', true],
+    ['الزكاة والصدقات', 'زكاة', true],
+    ['رسوم البنك', 'بنك', true],
+    // On the way to "الكهرباء".
+    ['الكهرباء', 'ال', true],
+    ['الكهرباء', 'الك', true],
+    ['مياه', 'الكهرباء', false],
+  ])('in %s, looking for %s: %s', (name, query, found) => {
+    expect(nameMatches(name, query)).toBe(found)
+  })
+
+  it('keeps "ال" in the name as the API compares it', () => {
+    expect(lookupKey('الكهرباء')).toBe('كهرباء')
+    expect(nameKey('الكهرباء')).toBe('الكهرباء')
+  })
+
+  it('asks for tags without the "ال" at the start only: the API looks for the text as it is', () => {
+    expect(tagFilter(' الكهرباء ')).toBe('كهرباء')
+    expect(tagFilter('رحلة الغردقة')).toBe('رحلة الغردقة')
+    expect(tagFilter('ال')).toBe('ال')
   })
 })
 

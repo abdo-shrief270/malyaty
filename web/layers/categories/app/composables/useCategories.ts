@@ -5,10 +5,13 @@ import type { Category, CategoryInput } from '../types/categories'
 let inFlight: { workspaceId: string; request: Promise<void> } | null = null
 // Only the newest request may write: an older answer can predate a change.
 let latest = 0
+// Other members add and change categories: a list older than this is asked for again where somebody chooses from it.
+const FRESH_FOR = 5 * 60_000
 
 const useCategoriesState = () => ({
   list: useState<Category[] | null>('categories:list', () => null),
   failure: useState<unknown>('categories:failure', () => null),
+  loadedAt: useState<number>('categories:loaded-at', () => 0),
 })
 
 /** What empties the shared list, for registerStateReset() in the layer's plugin. */
@@ -28,6 +31,7 @@ export function useCategoriesReset(): () => void {
  *
  *   const categories = useCategories()
  *   onMounted(categories.load)          // nothing to do when they are there; refresh() asks the API again
+ *   categories.freshen()                // before somebody chooses: asks again behind a list that is minutes old
  *   categories.list.value               // null until loaded, archived ones included
  *   categories.find(row.category_id)    // the category of a record: its name, icon and colour
  *
@@ -37,7 +41,7 @@ export function useCategories() {
   const api = useWorkspaceApi()
   const { currentId } = useWorkspaces()
   const { can } = useCapabilities()
-  const { list, failure } = useCategoriesState()
+  const { list, failure, loadedAt } = useCategoriesState()
 
   const canView = computed(() => can('categories.view'))
   /** Why there is nothing to show. A later refresh that fails keeps what is on screen and says nothing. */
@@ -56,7 +60,9 @@ export function useCategories() {
     const request = api
       .get<ApiData<Category[]>>('/categories', { workspaceId })
       .then(({ data }) => {
-        if (current()) list.value = data
+        if (!current()) return
+        list.value = data
+        loadedAt.value = Date.now()
       })
       .catch((cause: unknown) => {
         if (current()) failure.value = cause
@@ -71,6 +77,12 @@ export function useCategories() {
   function load(): Promise<void> {
     if (list.value) return Promise.resolve()
     return inFlight && inFlight.workspaceId === currentId.value ? inFlight.request : refresh()
+  }
+
+  /** Loads the list, or a newer one behind the one that is shown when that was loaded a while ago. */
+  function freshen(): Promise<void> {
+    if (list.value && !inFlight && Date.now() - loadedAt.value >= FRESH_FOR) return refresh()
+    return load()
   }
 
   /** Replaces what the list has of these categories, and adds the ones it does not have. */
@@ -94,8 +106,9 @@ export function useCategories() {
       }
       return result
     } catch (cause) {
-      // Not found, or refused because of its state: the list on screen is behind.
-      if (isApiError(cause) && [404, 409].includes(cause.status) && currentId.value === workspaceId) void refresh()
+      // Not found, refused because of its state, or made without us hearing of it: the list on screen is behind.
+      const behind = isAnswerLost(cause) || (isApiError(cause) && [404, 409].includes(cause.status))
+      if (behind && currentId.value === workspaceId) void refresh()
       throw cause
     }
   }
@@ -135,5 +148,5 @@ export function useCategories() {
     list.value = (list.value ?? []).map((category) => (ids.includes(category.id) ? { ...category, sort: ids.indexOf(category.id) + 1 } : category))
   }
 
-  return { list, error, pending, canView, find, load, refresh, create, update, setArchived, remove, arrange }
+  return { list, error, pending, canView, find, load, freshen, refresh, create, update, setArchived, remove, arrange }
 }

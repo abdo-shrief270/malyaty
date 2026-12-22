@@ -29,6 +29,8 @@ const categories = useCategories()
 const toasts = useToasts()
 const form = useFormSubmit()
 const formId = useId()
+/** The name of a new one no answer came back for: it may be there. Names can repeat, so trying again could add a second. */
+const unsure = ref<string | null>(null)
 
 /** What the fields hold; '' stands for "none" in a select. */
 const draft = reactive({ name: '', kind: 'expense' as CategoryKind, parent: '', group: '', icon: null as string | null, color: null as string | null })
@@ -51,6 +53,7 @@ watch(
     if (!isOpen) return
     const from = props.category
     form.clear()
+    unsure.value = null
     draft.name = from?.name ?? props.name
     draft.kind = from?.kind ?? props.kind
     draft.parent = (from ? from.parent_id : props.parentId) ?? ''
@@ -102,8 +105,15 @@ function changes(category: Category): Partial<CategoryInput> {
 
 async function save(): Promise<void> {
   const category = props.category
+  unsure.value = null
   const { ok, value } = await form.run(async () => {
-    if (!category) return categories.create(input())
+    if (!category) {
+      const added = input()
+      return categories.create(added).catch((cause: unknown) => {
+        if (isAnswerLost(cause)) unsure.value = added.name
+        throw cause
+      })
+    }
     const changed = changes(category)
     return Object.keys(changed).length ? categories.update(category.id, changed) : category
   })
@@ -128,7 +138,8 @@ function leaveFor(event: 'archive' | 'remove'): void {
   <UiDialog v-model:open="open" :title="category ? t('categories.form.edit_title', { name: category.name }) : t('categories.form.add_title')" :locked="form.pending.value">
     <form :id="formId" :key="opened" class="flex flex-col gap-4" novalidate data-testid="category-form" @submit.prevent="save">
       <UiNotice v-if="isSystem" data-testid="category-system">{{ t('categories.form.system') }}</UiNotice>
-      <UiNotice v-if="failure" kind="danger" data-testid="category-form-error">{{ failure }}</UiNotice>
+      <UiNotice v-if="unsure" kind="attention" data-testid="category-unsure">{{ t('categories.unsure', { name: unsure }) }}</UiNotice>
+      <UiNotice v-else-if="failure" kind="danger" data-testid="category-form-error">{{ failure }}</UiNotice>
       <UiInput v-model="draft.name" :label="t('categories.form.name')" name="name" :maxlength="100" required autocomplete="off" :error="form.fieldError('name')" />
       <template v-if="!isSystem">
         <UiSelect

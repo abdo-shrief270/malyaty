@@ -239,6 +239,32 @@ describe('adding and changing', () => {
     expect(view.get('category-form-error').text()).toContain('as many categories as it can hold')
   })
 
+  it('says that a new one may be there when no answer came back, and shows the list as it is now', async () => {
+    const api = new CategoriesApi()
+    api.on('POST', '/categories', ({ body }) => {
+      api.categories = [...api.categories, { ...data.categories[0]!, id: ids.eid, name: String(body?.name), sort: 9 }]
+      throw new TypeError('Failed to fetch')
+    })
+    const view = await open(path, api)
+    await click(view, 'add-category')
+    await dialog(view).get('input[name="name"]').setValue('Garden')
+    await submit(view)
+    expect(view.get('category-unsure').text()).toContain('Garden may have been added.')
+    expect(view.find('category-form-error').exists()).toBe(false)
+    expect(shown(view)).toContain(ids.eid)
+  })
+
+  it.each([fail(500, 'server_error'), fail(503, 'service_unavailable'), { status: 200, body: undefined }])('loads the list again when a change got no answer', async (answer) => {
+    const api = new CategoriesApi().on('PATCH', '/categories/*', answer)
+    const view = await open(path, api)
+    await click(view, `category-edit-${ids.home}`)
+    api.categories = api.categories.map((item) => (item.id === ids.home ? { ...item, name: 'House' } : item))
+    await dialog(view).get('input[name="name"]').setValue('House')
+    await submit(view)
+    expect(view.get('category-form-error').exists()).toBe(true)
+    expect(row(view, ids.home).text()).toContain('House')
+  })
+
   it('explains that the kind of a used category cannot change', async () => {
     const api = new CategoriesApi().on('PATCH', '/categories/*', fail(409, 'category_in_use'))
     const view = await open(path, api)
@@ -321,6 +347,56 @@ describe('archiving, restoring and deleting', () => {
     await inDialog(view, 'category-delete')
     await inDialog(view, 'confirm')
     expect(dialog(view).text()).toContain('Move or delete them first.')
+  })
+})
+
+describe('the focus', () => {
+  const press = async (view: View, testId: string) => {
+    const button = view.get(testId).element as HTMLElement
+    button.focus()
+    button.click()
+    await settle()
+  }
+  const focused = () => document.activeElement?.getAttribute('data-testid')
+
+  it('goes to the row beside the one that was archived or deleted', async () => {
+    const view = await open(path, new CategoriesApi())
+    await press(view, `category-edit-${ids.home}`)
+    await inDialog(view, 'category-archive')
+    await inDialog(view, 'confirm')
+    expect(focused()).toBe(`category-toggle-${ids.fees}`)
+    await press(view, `category-edit-${ids.other}`)
+    await inDialog(view, 'category-delete')
+    await inDialog(view, 'confirm')
+    expect(focused()).toBe(`category-toggle-${ids.fees}`)
+  })
+
+  it('stays with the archive while something is in it, and with the category that moved', async () => {
+    const view = await open(path, new CategoriesApi())
+    await click(view, 'show-archived')
+    await press(view, `category-restore-${ids.oldTaxi}`)
+    expect(focused()).toBe(`category-restore-${ids.oldHobby}`)
+    await click(view, 'show-archived')
+    await press(view, `category-edit-${ids.other}`)
+    await dialog(view).get('select[name="kind"]').setValue('income')
+    await submit(view)
+    expect(shown(view)).toContain(ids.other)
+    expect(focused()).toBe(`category-edit-${ids.other}`)
+  })
+
+  it('goes to the other button when the order is started and done', async () => {
+    const view = await open(path, new CategoriesApi())
+    await press(view, 'order-start')
+    expect(focused()).toBe('order-done')
+    await press(view, 'order-done')
+    expect(focused()).toBe('order-start')
+  })
+
+  it('goes to the kind when a search is taken elsewhere', async () => {
+    const view = await open(path, new CategoriesApi())
+    await search(view, 'bonus')
+    await press(view, 'look-elsewhere')
+    expect(focused()).toBe('kind-income')
   })
 })
 

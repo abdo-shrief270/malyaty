@@ -25,6 +25,10 @@ const query = ref('')
 const archived = ref(false)
 const ordering = ref(false)
 
+/** The button of the kind that is shown, which is always there. */
+const shownKind = '[data-testid^="kind-"][aria-pressed="true"]'
+const placeOf = (id = '') => rowPlace('data-category-id', id, `[data-testid="add-category"], ${shownKind}`)
+
 const treeOf = (of: CategoryKind) => categoryTree(categories.list.value ?? [], of)
 const nodes = computed(() => filterTree(treeOf(kind.value), { archived: archived.value, query: query.value }))
 const archivedCount = computed(() => (categories.list.value ?? []).filter((category) => category.kind === kind.value && category.is_archived).length)
@@ -32,7 +36,7 @@ const hasAny = computed(() => (categories.list.value ?? []).some((category) => c
 
 // A search that finds nothing here says where it would.
 const matchesIn = (of: CategoryKind, inArchive: boolean): number =>
-  filterTree(treeOf(of), { archived: inArchive, query: query.value }).reduce((sum, node) => sum + node.children.length + (node.category.is_archived === inArchive && searchKey(node.category.name).includes(searchKey(query.value)) ? 1 : 0), 0)
+  filterTree(treeOf(of), { archived: inArchive, query: query.value }).reduce((sum, node) => sum + node.children.length + (node.category.is_archived === inArchive && nameMatches(node.category.name, query.value) ? 1 : 0), 0)
 const elsewhere = computed(() => {
   if (!query.value.trim() || nodes.value.length) return []
   const other: CategoryKind = kind.value === 'expense' ? 'income' : 'expense'
@@ -45,6 +49,7 @@ const elsewhere = computed(() => {
 function look(place: { kind: CategoryKind; archived: boolean }): void {
   kind.value = place.kind
   archived.value = place.archived
+  void keepFocus(shownKind)
 }
 
 watch([kind, archivedCount], () => {
@@ -70,6 +75,12 @@ function startOrdering(): void {
   archived.value = false
   spoken.value = ''
   ordering.value = true
+  void keepFocus('[data-testid="order-done"]')
+}
+
+function stopOrdering(): void {
+  ordering.value = false
+  void keepFocus('[data-testid="order-start"]')
 }
 
 async function move(category: Category, step: -1 | 1): Promise<void> {
@@ -85,37 +96,47 @@ async function move(category: Category, step: -1 | 1): Promise<void> {
 
 // --- add and change -----------------------------------------------------------------------------------------------
 const formOpen = ref(false)
+const askOpen = ref(false)
 const editing = ref<Category | null>(null)
 const addTo = ref<string | null>(null)
+
+// The button that opened a dialog can be gone when it closes: with its row, or the empty list it stood in.
+let giveBack = placeOf()
+watch([formOpen, askOpen], (open) => {
+  if (!open.includes(true)) void giveBack()
+})
 
 function add(parent: Category | null = null): void {
   editing.value = null
   addTo.value = parent?.id ?? null
+  giveBack = placeOf()
   formOpen.value = true
 }
 
 function edit(category: Category): void {
   editing.value = category
+  giveBack = placeOf(category.id)
   formOpen.value = true
 }
 
 // What was saved is on screen, wherever it went.
 function onSaved(category: Category): void {
+  if (!editing.value) giveBack = placeOf(category.id)
   kind.value = category.kind
   if (!category.is_archived) archived.value = false
-  if (query.value && !searchKey(category.name).includes(searchKey(query.value))) query.value = ''
+  if (query.value && !nameMatches(category.name, query.value)) query.value = ''
   if (category.parent_id) openIds.value = new Set([...openIds.value, category.parent_id])
 }
 
 // --- archive, restore, delete ---------------------------------------------------------------------------------------
 const target = ref<Category | null>(null)
 const asking = ref<'archive' | 'remove'>('archive')
-const askOpen = ref(false)
 const ask = useFormSubmit()
 
 function question(what: 'archive' | 'remove', category: Category): void {
   target.value = category
   asking.value = what
+  giveBack = placeOf(category.id)
   inUse.value = false
   ask.clear()
   askOpen.value = true
@@ -164,6 +185,7 @@ const restoring = ref<string | null>(null)
 const rowErrors = ref<Record<string, string>>({})
 
 async function restore(category: Category): Promise<void> {
+  const back = placeOf(category.id)
   restoring.value = category.id
   rowErrors.value = {}
   const inside = (categories.list.value ?? []).some((item) => item.parent_id === category.id && item.is_archived)
@@ -174,6 +196,7 @@ async function restore(category: Category): Promise<void> {
     rowErrors.value = { [category.id]: describe(cause) }
   } finally {
     restoring.value = null
+    void back()
   }
 }
 </script>
@@ -197,7 +220,7 @@ async function restore(category: Category): Promise<void> {
         </div>
         <div v-if="ordering" class="flex flex-wrap items-center justify-between gap-3 rounded-tile bg-ground p-4">
           <p class="min-w-0 flex-1 text-body text-ink">{{ t('categories.order.text') }}</p>
-          <UiButton size="sm" data-testid="order-done" @click="ordering = false">{{ t('categories.order.done') }}</UiButton>
+          <UiButton size="sm" data-testid="order-done" @click="stopOrdering">{{ t('categories.order.done') }}</UiButton>
         </div>
         <div v-else class="max-w-md">
           <UiInput v-model="query" type="search" name="search" :label="t('categories.search.label')" hide-label :placeholder="t('categories.search.label')" :maxlength="100" />
