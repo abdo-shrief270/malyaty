@@ -3,13 +3,16 @@
 
 const intlLocale = (locale: string): string => (locale.startsWith('ar') ? 'ar-EG' : 'en-GB')
 
+// `28 Dec 2026` and `28 ديسمبر 2026`: the short Arabic form is digits only and easy to misread inside a sentence.
+const dateStyle = (locale: string): 'medium' | 'long' => (locale.startsWith('ar') ? 'long' : 'medium')
+
 /** An ISO 8601 UTC timestamp as a date and time in the viewer's timezone (or the one given). */
 export function formatDateTime(iso: string | null | undefined, locale: string, timeZone?: string): string {
   if (!iso) return ''
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
   return new Intl.DateTimeFormat(intlLocale(locale), {
-    dateStyle: 'medium',
+    dateStyle: dateStyle(locale),
     timeStyle: 'short',
     numberingSystem: 'latn',
     calendar: 'gregory',
@@ -24,7 +27,7 @@ export function formatDate(value: string | null | undefined, locale: string, tim
   const date = new Date(plain ? `${value}T00:00:00Z` : value)
   if (Number.isNaN(date.getTime())) return ''
   return new Intl.DateTimeFormat(intlLocale(locale), {
-    dateStyle: 'medium',
+    dateStyle: dateStyle(locale),
     numberingSystem: 'latn',
     calendar: 'gregory',
     timeZone: plain ? 'UTC' : timeZone,

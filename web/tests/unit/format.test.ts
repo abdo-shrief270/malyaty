@@ -5,7 +5,7 @@ import { currencyChoices, timezoneChoices, withCurrent } from '../../app/utils/i
 describe('format', () => {
   it('uses Western digits in Arabic too', () => {
     expect(formatCount(12400, 'ar')).toBe('12,400')
-    expect(formatDate('2026-12-28', 'ar')).toMatch(/28/)
+    expect(formatDate('2026-12-28', 'ar')).toBe('28 ديسمبر 2026')
     expect(formatBytes(1536, 'ar')).toMatch(/1\.5/)
   })
 

@@ -27,12 +27,14 @@ const full = (row: UsageRow): boolean => row.limit !== null && row.used >= row.l
         <li v-for="row in usage.data.value?.data ?? []" :key="row.metric" class="flex flex-col gap-2 py-4" :data-metric="row.metric">
           <div class="flex flex-wrap items-baseline justify-between gap-x-4">
             <p class="text-row text-ink">{{ labels.metricName(row.metric) }}</p>
-            <p class="text-body text-ink">
-              <span class="ltr-run font-bold tabular-nums">{{ amount(row, row.used) }}</span>
+            <!-- <bdi>: "150 م.ب" reads right to left and "150 MB" left to right, whatever is around them. -->
+            <p class="flex gap-1.5 text-body tabular-nums text-ink">
+              <bdi class="font-bold">{{ amount(row, row.used) }}</bdi>
               <template v-if="row.limit !== null">
-                {{ t('usage.of') }} <span class="ltr-run tabular-nums">{{ amount(row, row.limit) }}</span>
+                <span>{{ t('usage.of') }}</span>
+                <bdi>{{ amount(row, row.limit) }}</bdi>
               </template>
-              <span v-else class="text-muted"> · {{ t('usage.unlimited') }}</span>
+              <span v-else class="text-muted">· {{ t('usage.unlimited') }}</span>
             </p>
           </div>
           <div

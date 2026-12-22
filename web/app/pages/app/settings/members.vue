@@ -189,7 +189,7 @@ async function invite(): Promise<void> {
             {{ row.user?.name ?? row.invited_email }}
             <UiStatus v-if="row.is_me" class="ms-1">{{ t('members.you') }}</UiStatus>
           </span>
-          <span v-if="row.user" class="ltr-run block text-caption text-muted">{{ row.user.email }}</span>
+          <span v-if="row.user" class="block text-caption text-muted"><span class="ltr-run">{{ row.user.email }}</span></span>
           <span v-else-if="row.invite_expires_at" class="block text-caption text-muted">{{ t('members.invite.expires', { when: formatDate(row.invite_expires_at, locale) }) }}</span>
           <span v-if="rowErrors[row.id]" role="alert" class="block text-caption font-semibold text-danger" :data-testid="`member-error-${row.id}`">{{ rowErrors[row.id] }}</span>
         </template>

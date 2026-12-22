@@ -26,7 +26,7 @@ function remember(code: string): void {
     :key="item.code"
     :to="switchLocalePath(item.code)"
     :lang="item.language"
-    class="inline-flex min-h-11 items-center gap-2 rounded-nav px-3 text-body font-medium text-ink hover:bg-line"
+    class="inline-flex min-h-11 items-center gap-3 rounded-nav px-3 text-body font-medium text-ink hover:bg-line"
     data-testid="switch-locale"
     @click="remember(item.code)"
   >

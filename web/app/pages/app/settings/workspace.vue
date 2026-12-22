@@ -103,7 +103,7 @@ async function remove(): Promise<void> {
             </div>
             <div class="rounded-tile bg-ground px-4 py-3">
               <dt class="text-caption text-muted">{{ t('workspaces.fields.base_currency') }}</dt>
-              <dd class="ltr-run text-body font-semibold text-ink">{{ workspace.data.value.base_currency }}</dd>
+              <dd class="text-body font-semibold text-ink"><span class="ltr-run">{{ workspace.data.value.base_currency }}</span></dd>
             </div>
           </dl>
           <UiSelect v-model="country" :label="t('workspaces.fields.country')" :options="countries" name="country" :disabled="!canManage" :error="form.fieldError('country')" />

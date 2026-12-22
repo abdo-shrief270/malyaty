@@ -139,7 +139,8 @@
   }
 }
 
-/* Amounts, codes and other left-to-right runs inside Arabic text (docs/06 section 5). */
+/* Amounts, codes and other left-to-right runs inside Arabic text (docs/06 section 5). For inline elements: on a
+   block it would also move the text to the other side of the page. */
 @utility ltr-run {
   direction: ltr;
   unicode-bidi: isolate;

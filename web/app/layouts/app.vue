@@ -100,7 +100,7 @@ async function signOut(): Promise<void> {
             <UiAvatar :name="session.user.value?.name" size="sm" />
             <div class="min-w-0 flex-1">
               <p class="truncate text-caption font-semibold text-ink" data-testid="user-name">{{ session.user.value?.name }}</p>
-              <p class="ltr-run truncate text-caption text-muted">{{ session.user.value?.email }}</p>
+              <p class="truncate text-caption text-muted"><span class="ltr-run">{{ session.user.value?.email }}</span></p>
             </div>
           </div>
           <button
