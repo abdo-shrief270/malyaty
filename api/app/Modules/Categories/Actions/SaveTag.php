@@ -16,6 +16,10 @@ final class SaveTag
 
     public function handle(?Tag $tag, string $name): Tag
     {
+        if (! Tag::isName($name)) {
+            throw CategoryTree::invalid('name', 'tag_name_invalid', ['max' => Tag::MAX_LENGTH]);
+        }
+
         try {
             return DB::transaction(function () use ($tag, $name): Tag {
                 $created = $tag === null;

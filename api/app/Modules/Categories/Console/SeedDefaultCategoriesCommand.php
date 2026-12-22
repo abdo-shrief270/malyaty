@@ -12,7 +12,9 @@ final class SeedDefaultCategoriesCommand extends Command
 {
     protected $signature = 'categories:seed-defaults';
 
-    protected $description = 'Give every workspace without categories the default ones, and add missing system categories';
+    protected $description = 'Give the default categories to the workspaces that never had them, and add missing system categories';
+
+    protected $help = 'Safe to run again. A workspace gets the default categories once: one whose members deleted all of them does not get them back, and one that made its own categories first keeps exactly those. Missing system categories are added to every workspace.';
 
     public function handle(SeedDefaultCategories $seed, WorkspaceContext $context): int
     {

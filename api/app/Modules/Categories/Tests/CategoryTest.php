@@ -6,6 +6,7 @@ use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->workspace = Tenants::workspace();
@@ -70,7 +71,7 @@ it('creates, shows, changes and deletes a category', function () {
         ->assertJsonPath('data.budget_group', 'wants')
         ->assertJsonPath('data.system_key', null)
         ->assertJsonPath('data.is_archived', false)
-        ->assertJsonPath('data.can', ['update' => true, 'delete' => true]);
+        ->assertJsonPath('data.can', ['update' => true, 'archive' => true, 'delete' => true]);
     $id = $created->json('data.id');
 
     ($this->client)()->getJson("/api/v1/categories/{$id}")->assertOk()->assertContract()->assertJsonPath('data', $created->json('data'));
@@ -246,7 +247,7 @@ it('lets a viewer read and nothing else', function () {
     $viewer = Tenants::member($this->workspace, Role::VIEWER);
     $food = ($this->default)('food');
 
-    ($this->client)($viewer)->getJson('/api/v1/categories')->assertOk()->assertContract()->assertJsonPath('data.0.can', ['update' => false, 'delete' => false]);
+    ($this->client)($viewer)->getJson('/api/v1/categories')->assertOk()->assertContract()->assertJsonPath('data.0.can', ['update' => false, 'archive' => false, 'delete' => false]);
     ($this->client)($viewer)->getJson("/api/v1/categories/{$food->id}")->assertOk();
     ($this->client)($viewer)->postJson('/api/v1/categories', ['name' => 'X', 'kind' => 'expense'])->assertApiError(403, 'forbidden')->assertContract();
     ($this->client)($viewer)->patchJson("/api/v1/categories/{$food->id}", ['name' => 'X'])->assertApiError(403, 'forbidden')->assertContract();
@@ -266,12 +267,12 @@ it('lets a member add categories and change their own ones only', function () {
     $admin = Tenants::member($this->workspace, Role::ADMIN);
     $food = ($this->default)('food');
     $own = ($this->make)(['kind' => 'expense'], $member);
-    expect($own['can'])->toBe(['update' => true, 'delete' => true]);
+    expect($own['can'])->toBe(['update' => true, 'archive' => true, 'delete' => true]);
 
     ($this->client)($member)->patchJson("/api/v1/categories/{$own['id']}", ['name' => 'Mine'])->assertOk()->assertContract();
     ($this->client)($member)->postJson('/api/v1/categories', ['name' => 'Baby food', 'parent_id' => $food->id])->assertCreated();
     // The default ones and other people's need `manage`, and so does the order.
-    ($this->client)($member)->getJson("/api/v1/categories/{$food->id}")->assertJsonPath('data.can', ['update' => false, 'delete' => false]);
+    ($this->client)($member)->getJson("/api/v1/categories/{$food->id}")->assertJsonPath('data.can', ['update' => false, 'archive' => false, 'delete' => false]);
     ($this->client)($member)->patchJson("/api/v1/categories/{$food->id}", ['name' => 'X'])->assertApiError(403, 'forbidden');
     ($this->client)($member)->deleteJson('/api/v1/categories/'.($this->default)('gas')->id)->assertApiError(403, 'forbidden');
     ($this->client)($member)->postJson('/api/v1/categories/reorder', ['ids' => [$own['id']]])->assertApiError(403, 'forbidden')->assertContract();
@@ -296,4 +297,51 @@ it('keeps the categories of a user who is gone', function () {
 it('asks for a kind when an Action creates without a parent', function () {
     expect(fn () => Tenants::within($this->workspace, fn () => app(CreateCategory::class)->handle(['name' => 'X']), as: $this->owner))
         ->toThrow(ApiException::class);
+});
+
+it('says about archiving what the change itself would answer', function () {
+    $member = Tenants::member($this->workspace);
+    $viewer = Tenants::member($this->workspace, Role::VIEWER);
+    $empty = ($this->make)(['kind' => 'expense'], $member);
+    $withOwn = ($this->make)(['kind' => 'expense'], $member);
+    ($this->make)(['parent_id' => $withOwn['id']], $member);
+    $withForeign = ($this->make)(['kind' => 'expense'], $member);
+    $foreignChild = ($this->make)(['parent_id' => $withForeign['id']]);
+    $withArchivedForeign = ($this->make)(['kind' => 'expense'], $member);
+    ($this->client)()->patchJson('/api/v1/categories/'.($this->make)(['parent_id' => $withArchivedForeign['id']])['id'], ['is_archived' => true])->assertOk();
+    $archived = ($this->make)(['kind' => 'expense'], $member);
+    ($this->client)($member)->patchJson("/api/v1/categories/{$archived['id']}", ['is_archived' => true])->assertOk()->assertContract()->assertJsonPath('data.can.archive', true);
+    $system = Tenants::within($this->workspace, fn () => Category::query()->where('system_key', 'card_interest')->sole());
+    $ids = [$empty['id'], $withOwn['id'], $withForeign['id'], $foreignChild['id'], $withArchivedForeign['id'], $archived['id'], $system->id, ($this->default)('food')->id];
+
+    foreach ([[$member, [true, true, false, false, true, true, false, false]], [$this->owner, [true, true, true, true, true, true, false, true]], [$viewer, array_fill(0, 8, false)]] as [$user, $expected]) {
+        $list = ($this->client)($user)->getJson('/api/v1/categories')->assertOk()->assertContract()->collect('data')->pluck('can.archive', 'id');
+        foreach ($ids as $i => $id) {
+            DB::beginTransaction();
+            $answer = ($this->client)($user)->patchJson("/api/v1/categories/{$id}", ['is_archived' => true])->isOk();
+            DB::rollBack();
+
+            expect($answer)->toBe($expected[$i], "PATCH {$i}")->and($list[$id])->toBe($answer, "list {$i}")
+                ->and(($this->client)($user)->getJson("/api/v1/categories/{$id}")->json('data.can.archive'))->toBe($answer, "show {$i}");
+        }
+    }
+});
+
+it('lists the categories with as many queries for many as for few', function () {
+    $member = Tenants::member($this->workspace);
+    $count = function () use ($member): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        ($this->client)($member)->getJson('/api/v1/categories')->assertOk();
+
+        return count(DB::getQueryLog());
+    };
+    ($this->make)(['kind' => 'expense'], $member);
+    $count();
+    $few = $count();
+    foreach (range(1, 5) as $i) {
+        ($this->make)(['kind' => 'expense', 'name' => "Own {$i}"], $member);
+    }
+
+    expect($count())->toBe($few);
 });

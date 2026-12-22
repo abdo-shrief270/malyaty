@@ -30,6 +30,7 @@ final class CategoryResource extends JsonResource
             'sort' => $this->sort,
             'can' => [
                 'update' => Gate::allows('update', $this->resource),
+                'archive' => ! $this->isSystem() && Gate::allows('archive', $this->resource),
                 'delete' => ! $this->isSystem() && Gate::allows('delete', $this->resource),
             ],
             'created_at' => $this->created_at->toIso8601ZuluString(),

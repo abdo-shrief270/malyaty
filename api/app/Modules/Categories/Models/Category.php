@@ -4,6 +4,7 @@ namespace App\Modules\Categories\Models;
 
 use App\Modules\Kernel\Concerns\BelongsToWorkspace;
 use App\Modules\Kernel\Concerns\HasUlid;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -78,6 +79,35 @@ class Category extends Model
     public function isSystem(): bool
     {
         return $this->system_key !== null;
+    }
+
+    /** Whether an active child was made by somebody else or by the app. Archiving the category archives that one too. */
+    public function hasActiveChildrenOfOthers(string $userId): bool
+    {
+        if ($this->parent_id !== null) {
+            return false;
+        }
+
+        return (bool) ($this->attributes['has_active_children_of_others'] ?? $this->children()->where(self::activeOfOthers($userId))->exists());
+    }
+
+    /**
+     * Answers hasActiveChildrenOfOthers() for every row of a list with the list.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeWithActiveChildrenOfOthers(Builder $query, string $userId): void
+    {
+        $query->withExists(['children as has_active_children_of_others' => self::activeOfOthers($userId)]);
+    }
+
+    /**
+     * @return Closure(Builder<Category>): mixed
+     */
+    private static function activeOfOthers(string $userId): Closure
+    {
+        return fn (Builder $children) => $children->where('is_archived', false)
+            ->where(fn (Builder $maker) => $maker->whereNull('created_by')->orWhere('created_by', '<>', $userId));
     }
 
     /**

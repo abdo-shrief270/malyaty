@@ -19,7 +19,7 @@ final class TagController
     {
         Gate::authorize('viewAny', Tag::class);
 
-        $query = Tag::query()->orderBy('name_key');
+        $query = Tag::query()->withExists('links')->orderBy('name_key');
         if (($pattern = $request->pattern()) !== null) {
             $query->where('name_key', 'like', $pattern);
         }

@@ -21,8 +21,7 @@ final class CategoryPolicy extends ModulePolicy
     public function archive(Authenticatable $user, Category $category): bool
     {
         return $this->update($user, $category)
-            && ($this->may('manage') || ! $category->children()->where('is_archived', false)
-                ->where(fn ($query) => $query->whereNull('created_by')->orWhere('created_by', '<>', $user->getAuthIdentifier()))->exists());
+            && ($this->may('manage') || ! $category->hasActiveChildrenOfOthers((string) $user->getAuthIdentifier()));
     }
 
     /** A new order moves everybody's categories. */

@@ -4,6 +4,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Categories\Actions\EnsureSystemCategory;
 use App\Modules\Categories\Actions\SeedDefaultCategories;
 use App\Modules\Categories\Models\Category;
+use App\Modules\Categories\Models\CategorySeed;
 use App\Modules\Categories\Support\DefaultCategories;
 use App\Modules\Categories\Support\SystemCategories;
 use App\Modules\Categories\Support\SystemCategory;
@@ -100,6 +101,7 @@ it('gives the workspaces of before this module their categories', function () {
     Tenants::within($old, function () {
         Category::query()->whereNotNull('parent_id')->delete();
         Category::query()->delete();
+        CategorySeed::query()->delete();
     });
     $count = Tenants::within($new, fn () => Category::query()->count());
 
@@ -107,6 +109,46 @@ it('gives the workspaces of before this module their categories', function () {
 
     Tenants::within($old, fn () => expect(Category::query()->where('default_key', 'staff')->exists())->toBeTrue());
     expect(Tenants::within($new, fn () => Category::query()->count()))->toBe($count);
+});
+
+it('does not bring back the defaults to people who deleted all of them', function () {
+    $workspace = Tenants::workspace();
+    $system = fn () => Tenants::within($workspace, function () {
+        Category::query()->whereNull('system_key')->whereNotNull('parent_id')->delete();
+        Category::query()->whereNull('system_key')->delete();
+
+        return Category::query()->pluck('system_key')->sort()->values()->all();
+    });
+    expect($system())->toBe(BUILT_IN);
+
+    $this->artisan('categories:seed-defaults')->assertSuccessful();
+
+    expect(Tenants::within($workspace, fn () => Category::query()->pluck('system_key')->sort()->values()->all()))->toBe(BUILT_IN);
+});
+
+it('keeps to the categories people made before the first run, also after they delete them', function () {
+    $workspace = Tenants::workspace();
+    Tenants::within($workspace, function () {
+        Category::query()->whereNull('system_key')->whereNotNull('parent_id')->delete();
+        Category::query()->whereNull('system_key')->delete();
+        CategorySeed::query()->delete();
+        $own = Category::query()->create(['kind' => 'expense', 'name' => 'My own']);
+
+        expect(app(SeedDefaultCategories::class)->handle())->toBe(0);
+        $own->delete();
+        expect(app(SeedDefaultCategories::class)->handle())->toBe(0);
+    });
+});
+
+it('offers what people in the region pay for', function () {
+    $children = fn (string $type, string $parent): array => array_keys(DefaultCategories::for($type)['expense'][$parent]['children'] ?? []);
+
+    expect($children('personal', 'housing'))->toContain('home_help')
+        ->and($children('personal', 'health'))->toContain('insurance')
+        ->and($children('personal', 'transport'))->toContain('parking_fines')
+        ->and($children('personal', 'personal'))->toContain('cigarettes')
+        ->and(DefaultCategories::for('business')['expense'])->toHaveKey('business_insurance')
+        ->and(__('categories::defaults.taxi', locale: 'ar'))->toBe('تاكسي وتطبيقات نقل الركاب');
 });
 
 it('hands other modules a system category by its key, making it when it is missing', function () {
@@ -149,7 +191,7 @@ it('lets a system category change its name and looks, and nothing else', functio
 
     $client->patchJson($url, ['name' => 'Oops', 'icon' => 'x', 'color' => '#111111', 'budget_group' => 'wants', 'kind' => 'expense', 'is_archived' => false])
         ->assertOk()->assertContract()->assertJsonPath('data.name', 'Oops')->assertJsonPath('data.system_key', 'card_late_fee')
-        ->assertJsonPath('data.can', ['update' => true, 'delete' => false]);
+        ->assertJsonPath('data.can', ['update' => true, 'archive' => false, 'delete' => false]);
 
     foreach ([['is_archived' => true], ['kind' => 'income'], ['parent_id' => null]] as $change) {
         $client->patchJson($url, $change)->assertApiError(422, 'system_category_is_fixed')->assertContract();
