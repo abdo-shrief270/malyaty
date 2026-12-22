@@ -429,7 +429,9 @@ it('marks what the session changes as the work of support, in the activity log a
     panelIn($workspace)->postJson('/api/v1/impersonation-probe/later')->assertOk();
     // The worker is a process of its own: nothing of a request reaches it but the payload.
     app(ImpersonationContext::class)->forget();
-    $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true])->assertSuccessful();
+    // It runs inside the test process, whose memory grows with every module: the default limit of 128 MB is for a
+    // real worker.
+    $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--memory' => 1024])->assertSuccessful();
 
     $impersonation = Impersonation::query()->sole()->id;
     expect($entries()->pluck('user_id')->unique()->all())->toBe([$owner->id])

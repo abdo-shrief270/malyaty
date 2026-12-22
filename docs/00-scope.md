@@ -142,7 +142,7 @@ These do not block Wave 0 but must be settled before the wave that needs them.
 | Decision | Needed by |
 |---|---|
 | LLM and speech-to-text provider | WP-504 |
-| Exchange rate and gold price source | WP-101, WP-202 |
+| Gold price source (exchange rates: Frankfurter, WP-101) | WP-202 |
 | Email provider, push setup (FCM and APNs) | WP-204 (email only, for invoices), WP-603 |
 | File storage (S3-compatible bucket) and PDF engine | WP-105, WP-204 |
 | Production hosting sizing, backups, monitoring | WP-705 |
