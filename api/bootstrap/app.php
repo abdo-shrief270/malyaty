@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Http\Errors\ErrorResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // A refusal the API answers on purpose is not a fault: only a 5xx belongs in the log.
+        $exceptions->dontReportWhen(fn (Throwable $e): bool => $e instanceof ApiException && $e->status < 500);
 
         // Every error of an API request leaves in the one error format (docs/03-api.md).
         $exceptions->render(
