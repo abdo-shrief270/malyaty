@@ -1,0 +1,89 @@
+{
+  "attachments": {
+    "title": "Attachments",
+    "empty": "There are no files here.",
+    "empty_add": "There are no files here yet. Add a receipt or a contract to have it when you need it.",
+    "no_access": "Your role in this workspace does not include attachments.",
+    "choose": "Choose files",
+    "photo": "Take a photo",
+    "drop": "Or drop them here.",
+    "accepted": "Photos, PDF, Word, Excel, CSV or text, up to {size} each.",
+    "chosen": "Files you chose",
+    "kind": "What is it?",
+    "kinds": {
+      "receipt": "Receipt",
+      "invoice": "Invoice",
+      "contract": "Contract",
+      "warranty": "Warranty",
+      "statement": "Account statement",
+      "other": "Something else"
+    },
+    "types": {
+      "image": "Photo",
+      "heic": "HEIC photo",
+      "heif": "HEIF photo",
+      "pdf": "PDF",
+      "docx": "Word",
+      "xlsx": "Excel",
+      "csv": "CSV",
+      "txt": "Text"
+    },
+    "expires_on": "Ends on (optional)",
+    "expires_hint": "We remind you once, 14 days before that day.",
+    "ends_on": "Ends on {date}",
+    "upload": "Upload files ({count})",
+    "waiting": "Waiting for its turn",
+    "sending": "Uploading: {percent}%",
+    "saving": "All of it is sent. Saving",
+    "progress_of": "Upload of {name}",
+    "cancel_of": "Cancel the upload of {name}",
+    "retry_of": "Try again to upload {name}",
+    "take_off": "Take {name} off the list",
+    "unsure": "No answer came back for this file, so it may have arrived. Look at the files of the record before you try again.",
+    "unsure_listed": "No answer came back for this file, so it may have arrived. Look for it in the files above before you try again.",
+    "arrived": "It arrived, take it off here",
+    "added": "Files uploaded ({count}).",
+    "given_up": "You left the page before the upload was done, so some files may not have arrived.",
+    "check_failed": "We could not refresh the list of files. What has just arrived may be missing from it.",
+    "check_again": "Refresh the list",
+    "download": "Download",
+    "open_of": "Open {name}",
+    "open_tab_of": "Open {name} in a new tab",
+    "download_of": "Download {name}",
+    "delete_of": "Delete {name}",
+    "fetching": "Getting the file",
+    "delete_title": "Delete {name}?",
+    "delete_text": "The file is deleted for good, for everybody who sees this record. It cannot be brought back.",
+    "deleted": "The file is deleted.",
+    "viewer": {
+      "alt": "{kind}: {name}",
+      "previous": "Previous picture",
+      "next": "Next picture",
+      "position": "{index} of {count}",
+      "close": "Close",
+      "failed": "We could not show the picture here. Try downloading it."
+    },
+    "errors": {
+      "empty": "This file is empty.",
+      "too_large": "This file is too large. The largest size is {size}.",
+      "type": "This type of file cannot be attached. Use a photo, PDF, Word, Excel, CSV or text file.",
+      "gone": "This file is not here any more.",
+      "record": "Files cannot be added to this record. It may have been deleted, or you may not see it any more.",
+      "quota": "The storage of your plan is full. Delete files you do not need, then try again.",
+      "too_many": "You uploaded many files in a short time. Wait a moment and try again.",
+      "too_many_wait": "You uploaded many files in a short time. Try again in {wait}.",
+      "not_stored": "We could not store the file, and nothing of it was kept. Try again.",
+      "no_change": "You may not change the files of this record.",
+      "no_open": "You may not open the files of this record."
+    }
+  },
+  "activity": {
+    "actions": {
+      "attachment": {
+        "added": "Added a file",
+        "deleted": "Deleted a file",
+        "expiry_reminded": "Reminded about a file that ends soon"
+      }
+    }
+  }
+}
