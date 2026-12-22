@@ -13,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'fakes.dart';
 import 'fixtures.dart';
 
-/// Everything around the app that a test replaces: storage, the API, biometrics, the clock.
+/// Everything around the app that a test replaces: storage, the API, biometrics, the clocks, the phone's timezone.
 class Harness {
   Harness({this.signedIn = true, Map<String, dynamic>? user, String? language = 'ar', this.features = const []}) {
     if (signedIn) {
@@ -36,6 +36,8 @@ class Harness {
   final api = FakeApi();
   final biometrics = FakeBiometrics(available: false);
   DateTime now = DateTime.utc(2026, 12, 22, 12);
+  late final bootClock = FakeBootClock(() => now);
+  final timezone = FakeDeviceTimezone();
 
   late final ProviderContainer container = ProviderContainer(
     retry: noRetry,
@@ -47,6 +49,8 @@ class Harness {
       biometricAuthenticatorProvider.overrideWithValue(biometrics),
       pinHasherProvider.overrideWithValue(PinHasher(iterations: 2)),
       clockProvider.overrideWithValue(() => now),
+      bootClockProvider.overrideWithValue(bootClock),
+      deviceTimezoneProvider.overrideWithValue(timezone),
       featuresProvider.overrideWithValue(FeatureIndex(features)),
     ],
   );

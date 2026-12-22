@@ -27,12 +27,15 @@ class HomeScreen extends ConsumerWidget {
         bottom: false,
         child: RefreshIndicator(
           onRefresh: () async {
+            // The user too: "Confirm your email" goes away once it is confirmed.
+            final user = ref.read(sessionProvider.notifier).refreshQuietly();
             try {
               await ref.read(workspacesLoaderProvider.notifier).refresh();
               await ref.read(capabilitiesLoaderProvider.notifier).refresh();
             } on Exception {
               // The error state on the screen says what went wrong.
             }
+            await user;
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -69,7 +72,7 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// Greeting in `muted`, the workspace switcher under it, and the "hide balances" eye at the end.
+/// Greeting in `muted`, the workspace switcher under it, then the features' buttons and the "hide balances" eye.
 class _HomeHeader extends ConsumerWidget {
   const _HomeHeader();
 
@@ -77,6 +80,8 @@ class _HomeHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     final workspace = ref.watch(currentWorkspaceProvider);
+    final capabilities = ref.watch(capabilitiesProvider).value;
+    final actions = ref.watch(featuresProvider).headerActions((key) => capabilities?.can(key) ?? false);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -119,8 +124,31 @@ class _HomeHeader extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.md),
+        for (final action in actions) ...[_HeaderButton(action: action), const SizedBox(width: AppSpacing.sm)],
         const BalanceToggleButton(),
       ],
+    );
+  }
+}
+
+/// A feature's button in the header, with its count.
+class _HeaderButton extends ConsumerWidget {
+  const _HeaderButton({required this.action});
+
+  final HeaderAction action;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = action.count?.call(ref) ?? 0;
+    return Badge(
+      isLabelVisible: count > 0,
+      label: Text(count > 99 ? '99+' : '$count'),
+      child: AppIconButton(
+        key: ValueKey('header-action-${action.key}'),
+        icon: action.icon,
+        label: context.t(action.labelKey),
+        onPressed: () => action.onSelected(context, ref),
+      ),
     );
   }
 }

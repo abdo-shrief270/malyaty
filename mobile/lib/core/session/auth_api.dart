@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../api/json.dart';
+import '../text/digits.dart';
 import 'user.dart';
 
 /// The auth routes of contracts/openapi/auth.yaml that a mobile app uses. None of them takes a workspace header.
@@ -31,6 +32,8 @@ class AuthApi {
     required String email,
     required String password,
     required String locale,
+    String? timezone,
+    String? displayCurrency,
     required String deviceName,
     required String platform,
   }) async {
@@ -41,6 +44,8 @@ class AuthApi {
         'email': email,
         'password': password,
         'locale': locale,
+        'timezone': ?timezone,
+        'display_currency': ?displayCurrency,
         'device_name': deviceName,
         'platform': platform,
       },
@@ -55,7 +60,7 @@ class AuthApi {
   Future<AuthResult> answerChallenge({String? challenge, String? code, String? recoveryCode}) async {
     final json = await _api.post(
       '/auth/2fa/challenge',
-      body: {'challenge': ?challenge, 'code': ?code, 'recovery_code': ?recoveryCode},
+      body: {'challenge': ?challenge, ..._secondFactor(code, recoveryCode)},
       workspace: false,
       authenticated: challenge == null,
     );
@@ -88,12 +93,18 @@ class AuthApi {
 
   /// Two-factor authentication is on from here. The recovery codes are shown once.
   Future<List<String>> confirmTwoFactor(String code) async {
-    final json = await _api.post('/auth/2fa/confirm', body: {'code': code}, workspace: false);
+    final json = await _api.post('/auth/2fa/confirm', body: _secondFactor(code, null), workspace: false);
     return asStringList(asJson(json['data'])['recovery_codes']);
   }
 
   Future<void> disableTwoFactor({String? code, String? recoveryCode}) =>
-      _api.post('/auth/2fa/disable', body: {'code': ?code, 'recovery_code': ?recoveryCode}, workspace: false);
+      _api.post('/auth/2fa/disable', body: _secondFactor(code, recoveryCode), workspace: false);
+
+  /// The codes with Western digits and without spaces, however they were typed or pasted.
+  static Json _secondFactor(String? code, String? recoveryCode) => {
+    if (code != null) 'code': normaliseCode(code),
+    if (recoveryCode != null) 'recovery_code': normaliseCode(recoveryCode),
+  };
 
   Future<List<Device>> devices() async =>
       asJsonList((await _api.get('/me/devices', workspace: false))['data']).map(Device.fromJson).toList();

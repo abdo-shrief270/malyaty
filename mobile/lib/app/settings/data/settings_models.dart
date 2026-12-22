@@ -1,6 +1,10 @@
 import '../../../core/api/json.dart';
 import '../../../core/session/workspace.dart';
 
+/// The key of the system role that exactly one member holds: whose workspace it is. It tells whose row it is and which
+/// role hands the workspace over; what the signed-in user may do comes from their permissions.
+const ownerRoleKey = 'owner';
+
 /// A member or an open invitation (`Member` in contracts/openapi/tenancy.yaml).
 class Member {
   const Member({
@@ -43,9 +47,48 @@ class Member {
 
   bool get isInvitation => status == 'invited';
 
+  /// The one the workspace belongs to. The API never changes, suspends or removes them (`422 owner_is_fixed`).
+  bool get isOwner => role.isSystem && role.key == ownerRoleKey;
+
   String get displayName => userName ?? invitedEmail ?? userEmail ?? '';
 
   String get email => userEmail ?? invitedEmail ?? '';
+}
+
+/// One entry of the activity log (`Activity` in contracts/openapi/tenancy.yaml).
+class Activity {
+  const Activity({
+    required this.id,
+    required this.bySystem,
+    this.userName,
+    required this.action,
+    required this.viaSupport,
+    this.createdAt,
+  });
+
+  factory Activity.fromJson(Json json) => Activity(
+    id: asString(json['id']),
+    bySystem: json['user'] == null,
+    userName: asStringOrNull(asJson(json['user'])['name']),
+    action: asString(json['action']),
+    viaSupport: asBool(json['via_support']),
+    createdAt: asDateTime(json['created_at']),
+  );
+
+  final String id;
+
+  /// Nobody did it: the system.
+  final bool bySystem;
+
+  /// Null for the system, and for somebody whose account is gone.
+  final String? userName;
+
+  /// `<subject>.<verb in the past tense>`, such as `member.invited`.
+  final String action;
+
+  /// The product's support did it while signed in as the user. Absent in older answers, which means no.
+  final bool viaSupport;
+  final DateTime? createdAt;
 }
 
 /// A role with its permission keys (`Role` in the contract).
@@ -71,6 +114,9 @@ class Role {
   final String name;
   final bool isSystem;
   final Set<String> permissions;
+
+  /// Giving this one to a member hands the workspace over.
+  bool get isOwner => isSystem && key == ownerRoleKey;
 }
 
 /// One permission key of `GET /permissions`.

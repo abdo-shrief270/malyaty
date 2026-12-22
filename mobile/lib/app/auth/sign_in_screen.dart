@@ -1,9 +1,9 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_failure.dart';
 import '../../core/session/session_providers.dart';
+import '../../core/text/digits.dart';
 import '../../core/widgets/widgets.dart';
 import '../app_strings.dart';
 import 'auth_scaffold.dart';
@@ -174,7 +174,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           label: context.t(_useRecoveryCode ? 'auth.recovery_code' : 'auth.code'),
           error: fieldError(_error, _useRecoveryCode ? 'recovery_code' : 'code') ?? fieldError(_error, 'code'),
           keyboardType: _useRecoveryCode ? TextInputType.text : TextInputType.number,
-          inputFormatters: _useRecoveryCode ? null : [FilteringTextInputFormatter.digitsOnly],
+          inputFormatters: _useRecoveryCode ? null : const [CodeDigitsFormatter()],
           maxLength: _useRecoveryCode ? 64 : 6,
           autofillHints: _useRecoveryCode ? null : const [AutofillHints.oneTimeCode],
           textInputAction: TextInputAction.done,

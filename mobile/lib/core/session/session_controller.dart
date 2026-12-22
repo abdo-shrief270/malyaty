@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/locale_controller.dart';
 import '../api/api_failure.dart';
+import '../reference/device_region.dart';
 import '../storage/display_cache.dart';
 import '../storage/storage_providers.dart';
 import 'auth_api.dart';
@@ -41,6 +42,10 @@ class SessionState {
 class SessionController extends Notifier<SessionState> {
   static const tokenKey = 'auth.token';
   static const userKey = 'auth.user';
+
+  /// In plain storage while somebody is signed in. Android throws an entry of the secure storage away when it cannot
+  /// decrypt it any more. With the mark there and the token gone, what else the session left is removed too.
+  static const markKey = 'session.on';
   static const selectedWorkspaceKey = 'workspace.selected';
 
   AuthApi get _auth => ref.read(authApiProvider);
@@ -53,11 +58,14 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void> _restore() async {
     final store = ref.read(secureStoreProvider);
+    final prefs = ref.read(keyValueStoreProvider);
     String? token;
     String? cachedUser;
+    var gone = false;
     try {
       token = await store.read(tokenKey);
       cachedUser = await store.read(userKey);
+      gone = token == null && prefs.read(markKey) != null;
     } on Exception {
       token = null;
     }
@@ -65,20 +73,23 @@ class SessionController extends Notifier<SessionState> {
     if (!ref.mounted || state.status != SessionStatus.restoring) return;
     if (token == null) {
       state = const SessionState(status: SessionStatus.signedOut);
+      if (gone) await _clear();
       return;
     }
+    if (prefs.read(markKey) == null) unawaited(prefs.write(markKey, '1'));
     final user = _decodeUser(cachedUser);
     if (user != null) {
       // Show the app at once with what was known, and check with the API behind it.
       state = SessionState(status: SessionStatus.signedIn, user: user, token: token);
-      unawaited(_refreshQuietly());
+      unawaited(refreshQuietly());
       return;
     }
     state = SessionState(status: SessionStatus.restoring, token: token);
     await retry();
   }
 
-  Future<void> _refreshQuietly() async {
+  /// The app is in front again. The user may have confirmed their email in the browser in the meantime.
+  Future<void> refreshQuietly() async {
     try {
       await refreshUser();
     } on ApiFailure {
@@ -124,13 +135,21 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void> register({required String name, required String email, required String password}) async {
     final device = ref.read(deviceIdentityProvider);
-    final result = await _auth.register(
-      name: name,
-      email: email,
-      password: password,
-      locale: ref.read(languageCodeProvider),
-      deviceName: await device.deviceName(),
-      platform: device.platform,
+    final deviceName = await device.deviceName();
+    // The API's own defaults are Egypt's. Where the phone says it is somewhere else, that is the better guess.
+    final region = await ref.read(readDeviceRegionProvider)();
+    final result = await withGuessedTimezone(
+      region.timezone,
+      (timezone) => _auth.register(
+        name: name,
+        email: email,
+        password: password,
+        locale: ref.read(languageCodeProvider),
+        timezone: timezone,
+        displayCurrency: region.currency,
+        deviceName: deviceName,
+        platform: device.platform,
+      ),
     );
     await _accept(result, confirmEmailPrompt: !(result.user?.emailVerified ?? false));
   }
@@ -211,6 +230,7 @@ class SessionController extends Notifier<SessionState> {
     try {
       await store.write(tokenKey, token);
       await store.write(userKey, jsonEncode(user.toJson()));
+      await ref.read(keyValueStoreProvider).write(markKey, '1');
     } on Exception {
       // Without secure storage the token has nowhere to be kept: the sign-in failed.
       await _revoke(token);
@@ -269,6 +289,7 @@ class SessionController extends Notifier<SessionState> {
       }
     }
     await lock.reset();
+    await prefs.remove(markKey);
     await prefs.remove(selectedWorkspaceKey);
     await cache.clear();
   }

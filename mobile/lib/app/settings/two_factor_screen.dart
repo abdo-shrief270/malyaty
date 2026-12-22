@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_failure.dart';
 import '../../core/session/session_providers.dart';
+import '../../core/text/digits.dart';
 import '../../core/widgets/widgets.dart';
 import '../app_strings.dart';
 
@@ -244,7 +245,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       label: label,
       error: fieldError(_error, 'code') ?? fieldError(_error, 'recovery_code'),
       keyboardType: digits ? TextInputType.number : TextInputType.text,
-      inputFormatters: digits ? [FilteringTextInputFormatter.digitsOnly] : null,
+      inputFormatters: digits ? const [CodeDigitsFormatter()] : null,
       maxLength: digits ? 6 : 64,
       leftToRight: true,
       textInputAction: TextInputAction.done,

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_failure.dart';
 import '../../../core/api/json.dart';
 import '../../../core/session/session_providers.dart';
 import 'settings_models.dart';
@@ -41,6 +42,23 @@ class SettingsApi {
 
   /// Removes a member, withdraws an invitation, or leaves (the caller's own row).
   Future<void> removeMember(String id) => _api.delete('/members/$id');
+
+  /// Makes the active member [id] the owner; the caller becomes an admin. Needs `tenancy.delete`.
+  Future<void> handOver(String id) async {
+    final owner = (await roles()).firstWhere((role) => role.isOwner);
+    await updateMember(id, roleId: owner.id);
+  }
+
+  // The activity log ------------------------------------------------------------------------------------------------
+
+  /// One page, newest first, with the cursor of the next one. Needs `tenancy.manage`.
+  Future<({List<Activity> entries, String? nextCursor})> activity({String? cursor}) async {
+    final json = await _api.get('/activity', query: {'limit': '25', 'cursor': cursor});
+    return (
+      entries: asJsonList(json['data']).map(Activity.fromJson).toList(),
+      nextCursor: asStringOrNull(asJson(json['meta'])['next_cursor']),
+    );
+  }
 
   // Invitations (user level: no workspace header) ------------------------------------------------------------------
 
@@ -130,5 +148,47 @@ final usageProvider = FutureProvider.autoDispose<Usage>((ref) {
   ref.watch(currentWorkspaceIdProvider);
   return ref.watch(settingsApiProvider).usage();
 });
+
+/// What the activity screen has loaded so far.
+class ActivityFeed {
+  const ActivityFeed({required this.entries, this.nextCursor, this.loadingMore = false, this.moreError});
+
+  final List<Activity> entries;
+
+  /// Null on the last page.
+  final String? nextCursor;
+  final bool loadingMore;
+
+  /// Why the next page did not come. The entries stay on the screen.
+  final Object? moreError;
+}
+
+class ActivityLog extends AsyncNotifier<ActivityFeed> {
+  @override
+  Future<ActivityFeed> build() async {
+    ref.watch(currentWorkspaceIdProvider);
+    final page = await ref.watch(settingsApiProvider).activity();
+    return ActivityFeed(entries: page.entries, nextCursor: page.nextCursor);
+  }
+
+  Future<void> loadMore() async {
+    final feed = state.value;
+    if (feed == null || feed.nextCursor == null || feed.loadingMore || state.isLoading) return;
+    final loading = ActivityFeed(entries: feed.entries, nextCursor: feed.nextCursor, loadingMore: true);
+    state = AsyncData(loading);
+    ActivityFeed next;
+    try {
+      final page = await ref.read(settingsApiProvider).activity(cursor: feed.nextCursor);
+      next = ActivityFeed(entries: [...feed.entries, ...page.entries], nextCursor: page.nextCursor);
+    } on ApiFailure catch (failure) {
+      next = ActivityFeed(entries: feed.entries, nextCursor: feed.nextCursor, moreError: failure);
+    }
+    // Refreshed, or another workspace, in the meantime: this page belongs to a list that is gone.
+    if (!ref.mounted || state.isLoading || !identical(state.value, loading)) return;
+    state = AsyncData(next);
+  }
+}
+
+final activityLogProvider = AsyncNotifierProvider.autoDispose<ActivityLog, ActivityFeed>(ActivityLog.new);
 
 final devicesProvider = FutureProvider.autoDispose<List<Device>>((ref) => ref.watch(authApiProvider).devices());

@@ -10,7 +10,7 @@ import 'data/settings_api.dart';
 import 'data/settings_models.dart';
 
 /// Members and open invitations of the workspace (`GET /members`). With `tenancy.manage` the member can invite,
-/// change a role, suspend, restore and remove; everyone can leave. The API refuses to hand out more than the caller
+/// change a role, suspend, restore and remove; everyone can leave but the owner, who hands the workspace over first. The API refuses to hand out more than the caller
 /// holds (`403 cannot_grant_more`); the message names what is missing.
 class MembersScreen extends ConsumerWidget {
   const MembersScreen({super.key});
@@ -19,6 +19,8 @@ class MembersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final members = ref.watch(membersProvider);
     final canManage = ref.watch(canProvider('tenancy.manage'));
+    // Only what the API can say yes to: nobody changes the owner, and oneself one can only take out.
+    bool hasActions(Member member) => member.isMe || (canManage && !member.isOwner);
 
     return AppPage(
       title: context.t('members.title'),
@@ -56,9 +58,9 @@ class MembersScreen extends ConsumerWidget {
                       'suspended' => context.t('members.status.suspended'),
                       _ => null,
                     },
-                    chevron: canManage || member.isMe,
+                    chevron: hasActions(member),
                     // Without the right to manage, the only thing a member can do here is leave.
-                    onTap: canManage || member.isMe
+                    onTap: hasActions(member)
                         ? () => showAppSheet<void>(
                             context,
                             title: member.displayName,
@@ -93,7 +95,12 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
   Member get _member => widget.member;
 
   /// Runs a write, then closes the sheet with [done] as the message. On a failure the sheet stays and says why.
-  Future<void> _run(Future<void> Function(SettingsApi api) action, String done, {bool left = false}) async {
+  Future<void> _run(
+    Future<void> Function(SettingsApi api) action,
+    String done, {
+    bool left = false,
+    bool handedOver = false,
+  }) async {
     setState(() {
       _busy = true;
       _error = null;
@@ -109,6 +116,12 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
       } else {
         Navigator.of(context).pop();
         ref.invalidate(membersProvider);
+      }
+      if (handedOver) {
+        // The caller is an admin now: everything built from an owner's rights is stale.
+        ref
+          ..invalidate(workspacesLoaderProvider)
+          ..invalidate(capabilitiesLoaderProvider);
       }
       messenger
         ..hideCurrentSnackBar()
@@ -140,9 +153,22 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
     await _run((api) => api.updateMember(_member.id, roleId: role.id), context.t('members.role_changed'));
   }
 
+  Future<void> _handOver() => _confirmed(
+    title: context.t('members.hand_over_title', {'name': _member.displayName}),
+    message: context.t('members.hand_over_confirm'),
+    confirmLabel: context.t('members.hand_over'),
+    then: () => _run(
+      (api) => api.handOver(_member.id),
+      context.t('members.handed_over', {'name': _member.displayName}),
+      handedOver: true,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final name = _member.displayName;
+    // Handing the workspace over needs the right only its owner holds.
+    final canHandOver = widget.canManage && ref.watch(canProvider('tenancy.delete'));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,7 +177,9 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
         FormError(_error),
         const SizedBox(height: AppSpacing.lg),
         if (_busy) const LinearProgressIndicator(),
-        if (_member.isMe)
+        if (_member.isMe && _member.isOwner)
+          Text(context.t('members.owner_leave_help'), key: const Key('member-owner-help'), style: AppText.body)
+        else if (_member.isMe)
           AppButton(
             key: const Key('member-leave'),
             label: context.t('members.leave'),
@@ -166,7 +194,7 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
                     then: () => _run((api) => api.removeMember(_member.id), context.t('members.left'), left: true),
                   ),
           )
-        else if (widget.canManage) ...[
+        else if (widget.canManage && !_member.isOwner) ...[
           if (_member.isInvitation) ...[
             AppButton(
               key: const Key('member-resend'),
@@ -249,6 +277,16 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
                           _run((api) => api.removeMember(_member.id), context.t('members.removed', {'name': name})),
                     ),
             ),
+            if (canHandOver && _member.status == 'active') ...[
+              const SizedBox(height: AppSpacing.sm),
+              AppButton(
+                key: const Key('member-hand-over'),
+                label: context.t('members.hand_over'),
+                kind: AppButtonKind.text,
+                icon: LucideIcons.keyRound,
+                onPressed: _busy ? null : _handOver,
+              ),
+            ],
           ],
         ],
       ],
@@ -257,8 +295,8 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
 }
 
 /// The system's owner role is not offered: it is never given by invitation (`422 role_not_assignable`), and giving
-/// it to a member hands the whole workspace over, which this screen does not do.
-bool _assignable(Role role) => !(role.isSystem && role.key == 'owner');
+/// it to a member hands the whole workspace over, which is an action of its own with its own question.
+bool _assignable(Role role) => !role.isOwner;
 
 /// The roles of the workspace as a list to pick one from. Popping returns the role.
 class _RolePicker extends ConsumerWidget {

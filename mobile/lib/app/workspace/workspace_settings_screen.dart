@@ -1,37 +1,13 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_failure.dart';
 import '../../core/session/session_providers.dart';
+import '../../core/text/digits.dart';
 import '../../core/widgets/widgets.dart';
 import '../app_strings.dart';
-
-/// The countries offered in the picker, each with its IANA timezone: Egypt and the wider region the product is for.
-/// A workspace with another country keeps it and shows its code; the API has the last word on what is valid.
-const _countries = <String, String>{
-  'EG': 'Africa/Cairo',
-  'SA': 'Asia/Riyadh',
-  'AE': 'Asia/Dubai',
-  'KW': 'Asia/Kuwait',
-  'QA': 'Asia/Qatar',
-  'BH': 'Asia/Bahrain',
-  'OM': 'Asia/Muscat',
-  'JO': 'Asia/Amman',
-  'PS': 'Asia/Hebron',
-  'LB': 'Asia/Beirut',
-  'SY': 'Asia/Damascus',
-  'IQ': 'Asia/Baghdad',
-  'YE': 'Asia/Aden',
-  'SD': 'Africa/Khartoum',
-  'LY': 'Africa/Tripoli',
-  'TN': 'Africa/Tunis',
-  'DZ': 'Africa/Algiers',
-  'MA': 'Africa/Casablanca',
-  'MR': 'Africa/Nouakchott',
-  'TR': 'Europe/Istanbul',
-};
+import 'choice_screen.dart';
 
 /// The settings of the current workspace: name, country, timezone and language (`PATCH /workspaces/{id}`, for members
 /// with `tenancy.manage`; read-only for the rest), and closing it (`DELETE /workspaces/{id}`, for `tenancy.delete`).
@@ -82,34 +58,13 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
     }
   }
 
-  String _countryName(String code) => context.strings.maybe('country.$code') ?? code;
-
   Future<void> _pick({
     required String title,
     required String current,
-    required Map<String, String> choices,
+    required List<Choice> choices,
     required ValueChanged<String> onPicked,
   }) async {
-    final picked = await showAppSheet<String>(
-      context,
-      title: title,
-      builder: (sheetContext) => AppListCard(
-        children: [
-          for (final choice in {if (!choices.containsKey(current)) current: current, ...choices}.entries)
-            AppListRow(
-              key: ValueKey('choice-${choice.key}'),
-              title: choice.value,
-              trailing: choice.key == current
-                  ? Semantics(
-                      label: sheetContext.t('common.selected'),
-                      child: const Icon(LucideIcons.check, color: AppColors.primary),
-                    )
-                  : null,
-              onTap: () => Navigator.of(sheetContext).pop(choice.key),
-            ),
-        ],
-      ),
-    );
+    final picked = await pickChoice(context, title: title, current: current, choices: choices);
     if (picked != null && mounted) setState(() => onPicked(picked));
   }
 
@@ -167,11 +122,11 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
             choiceRow(
               'country',
               context.t('workspace.country'),
-              _countryName(_country),
+              countryName(context.strings, _country),
               () => _pick(
                 title: context.t('workspace.country'),
                 current: _country,
-                choices: {for (final code in _countries.keys) code: _countryName(code)},
+                choices: countryChoices(context.strings, _country),
                 onPicked: (value) => _country = value,
               ),
             ),
@@ -182,7 +137,7 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
               () => _pick(
                 title: context.t('workspace.timezone'),
                 current: _timezone,
-                choices: {for (final zone in _countries.values) zone: zone},
+                choices: timezoneChoices(context.strings, country: _country, current: _timezone),
                 onPicked: (value) => _timezone = value,
               ),
             ),
@@ -193,9 +148,9 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
               () => _pick(
                 title: context.t('workspace.language'),
                 current: _locale,
-                choices: {
-                  for (final code in const ['ar', 'en']) code: AppStrings(Locale(code)).t('language.$code'),
-                },
+                choices: [
+                  for (final code in const ['ar', 'en']) Choice(code, AppStrings(Locale(code)).t('language.$code')),
+                ],
                 onPicked: (value) => _locale = value,
               ),
             ),
@@ -208,7 +163,10 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
               title: context.t('workspace.type_label'),
               caption: context.t('workspace.type.${workspace.type}'),
             ),
-            AppListRow(title: context.t('workspace.base_currency'), caption: workspace.baseCurrency),
+            AppListRow(
+              title: context.t('workspace.base_currency'),
+              caption: currencyName(context.strings, workspace.baseCurrency),
+            ),
           ],
         ),
         if (canDelete) ...[
@@ -314,7 +272,7 @@ class _DeleteFormState extends ConsumerState<_DeleteForm> {
             label: context.t('auth.code'),
             error: fieldError(_error, 'code'),
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: const [CodeDigitsFormatter()],
             autofillHints: const [AutofillHints.oneTimeCode],
             maxLength: 6,
             leftToRight: true,

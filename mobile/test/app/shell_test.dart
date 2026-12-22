@@ -1,6 +1,8 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:malyaty/app/feature.dart';
 import 'package:malyaty/core/session/session_providers.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/fakes.dart';
 import '../support/fixtures.dart';
@@ -86,7 +88,7 @@ void main() {
     expect(find.text(text('home.empty_action')), findsNothing);
     await tester.tap(more);
     await tester.pumpAndSettle();
-    for (final key in ['workspace', 'members', 'roles', 'features', 'usage']) {
+    for (final key in ['workspace', 'members', 'roles', 'features', 'usage', 'activity']) {
       expect(find.byKey(Key('more-$key')), findsNothing, reason: key);
     }
     expect(find.byKey(const Key('more-invitation')), findsOneWidget);
@@ -159,8 +161,200 @@ void main() {
       await scrollTo(tester, find.byKey(const Key('workspace-name')));
       await type(tester, 'workspace-name', 'Trip');
       await tapVisible(tester, find.byKey(const Key('workspace-create')));
-      expect(h.api.lastBody('POST /workspaces'), {'type': 'personal', 'name': 'Trip'});
+      expect(h.api.lastBody('POST /workspaces'), {
+        'type': 'personal',
+        'name': 'Trip',
+        'base_currency': 'EGP',
+        'country': 'EG',
+        'timezone': 'Africa/Cairo',
+      });
       expect(find.text('Trip'), findsOneWidget);
     });
+
+    testWidgets('a new workspace starts from where the phone is, and says so ($language)', (tester) async {
+      final h = Harness(language: language)..timezone.name = 'Asia/Riyadh';
+      h.api
+        ..json('GET /me/workspaces', {'data': <Object>[]})
+        ..json('POST /workspaces', {'data': workspaceJson(name: 'Trip')}, status: 201);
+      await h.pump(tester, small: true);
+      await scrollTo(tester, find.byKey(const Key('workspace-base_currency')));
+      expect(find.textContaining('(SAR)'), findsOneWidget);
+      expect(
+        find.textContaining(text('workspace.base_currency_help', language: language)),
+        findsOneWidget,
+        reason: 'it can never change',
+      );
+
+      // Another country brings its currency and timezone along.
+      await tapVisible(tester, find.byKey(const Key('workspace-country')));
+      await type(tester, 'choice-search', language == 'ar' ? 'المانيا' : 'german');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('choice-DE')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('(EUR)'), findsOneWidget);
+      await scrollTo(tester, find.byKey(const Key('workspace-timezone')));
+      expect(find.textContaining('Europe/Berlin'), findsOneWidget);
+
+      // What was chosen by hand stays when the country changes again.
+      await tapVisible(tester, find.byKey(const Key('workspace-base_currency')));
+      await type(tester, 'choice-search', 'usd');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('choice-USD')));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.byKey(const Key('workspace-country')));
+      await type(tester, 'choice-search', 'no such place');
+      await tester.pumpAndSettle();
+      expect(find.text(text('common.no_match', language: language)), findsOneWidget);
+      await type(tester, 'choice-search', '');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('choice-SA')));
+      await tester.pumpAndSettle();
+
+      await scrollTo(tester, find.byKey(const Key('workspace-name')));
+      await type(tester, 'workspace-name', 'Trip');
+      await tapVisible(tester, find.byKey(const Key('workspace-create')));
+      expect(h.api.lastBody('POST /workspaces'), {
+        'type': 'personal',
+        'name': 'Trip',
+        'base_currency': 'USD',
+        'country': 'SA',
+        'timezone': 'Asia/Riyadh',
+      });
+    });
   }
+
+  group('what a feature adds without touching the shell', () {
+    final chosen = <String>[];
+    final feature = Feature(
+      key: 'notices',
+      settingsSections: [
+        SettingsSection(
+          key: 'notices',
+          group: SettingsGroup.account,
+          icon: LucideIcons.bell,
+          labelKey: 'notices.settings',
+          order: 25,
+          builder: (_) => const Scaffold(body: Text('screen:notices')),
+        ),
+        SettingsSection(
+          key: 'hooks',
+          group: SettingsGroup.workspace,
+          icon: LucideIcons.webhook,
+          labelKey: 'notices.hooks',
+          permission: 'hooks.view',
+          builder: (_) => const Scaffold(body: Text('screen:hooks')),
+        ),
+      ],
+      headerActions: [
+        HeaderAction(
+          key: 'later',
+          icon: LucideIcons.search,
+          labelKey: 'notices.search',
+          order: 20,
+          onSelected: (_, _) => chosen.add('later'),
+        ),
+        HeaderAction(
+          key: 'bell',
+          icon: LucideIcons.bell,
+          labelKey: 'notices.bell',
+          order: 10,
+          count: (_) => 120,
+          onSelected: (_, _) => chosen.add('bell'),
+        ),
+        HeaderAction(
+          key: 'secret',
+          icon: LucideIcons.lock,
+          labelKey: 'notices.search',
+          permission: 'hooks.view',
+          onSelected: (_, _) {},
+        ),
+      ],
+      strings: const {
+        'ar': {
+          'notices.settings': 'الإشعارات',
+          'notices.hooks': 'الربط',
+          'notices.bell': 'الإشعارات',
+          'notices.search': 'بحث',
+        },
+        'en': {
+          'notices.settings': 'Notifications',
+          'notices.hooks': 'Webhooks',
+          'notices.bell': 'Notifications',
+          'notices.search': 'Search',
+        },
+      },
+    );
+
+    for (final language in ['ar', 'en']) {
+      testWidgets('buttons in the header, in order, with a count ($language)', (tester) async {
+        chosen.clear();
+        await Harness(language: language, features: [feature]).pump(tester, small: true);
+        final bell = find.byKey(const ValueKey('header-action-bell'));
+        final later = find.byKey(const ValueKey('header-action-later'));
+        final gap = tester.getCenter(later).dx - tester.getCenter(bell).dx;
+        expect(gap, language == 'ar' ? isNegative : isPositive);
+        expect(find.text('99+'), findsOneWidget);
+        expect(find.byKey(const ValueKey('header-action-secret')), findsNothing, reason: 'needs a permission');
+        await tester.tap(bell);
+        expect(chosen, ['bell']);
+      });
+
+      testWidgets('rows among the settings of its group ($language)', (tester) async {
+        final h = Harness(language: language, features: [feature]);
+        await h.pump(tester, small: true);
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        await scrollTo(tester, find.byKey(const Key('more-invitation')));
+        expect(find.byKey(const Key('more-hooks')), findsNothing, reason: 'needs a permission');
+        await scrollTo(tester, find.byKey(const Key('more-notices')));
+        double top(String key) => tester.getTopLeft(find.byKey(Key(key))).dy;
+        expect(top('more-notices'), greaterThan(top('more-two-factor')));
+        expect(top('more-notices'), lessThan(top('more-devices')));
+        await tapVisible(tester, find.byKey(const Key('more-notices')));
+        expect(find.text('screen:notices'), findsOneWidget);
+      });
+    }
+
+    testWidgets('follows the permissions', (tester) async {
+      final h = Harness(features: [feature])
+        ..api.json('GET /me/capabilities', capabilitiesJson(permissions: ['tenancy.view', 'hooks.view']));
+      await h.pump(tester);
+      expect(find.byKey(const ValueKey('header-action-secret')), findsOneWidget);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.byKey(const Key('more-hooks')));
+    });
+  });
+
+  group('"Confirm your email" goes away once it is confirmed', () {
+    final notice = find.text(text('home.confirm_email'));
+
+    testWidgets('by pulling the home screen down', (tester) async {
+      final h = Harness(user: userJson(verified: false));
+      await h.pump(tester);
+      expect(notice, findsOneWidget);
+      h.api.json('GET /me', {'data': userJson()});
+      await tester.fling(find.byType(Scrollable).first, const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('by coming back from the browser', (tester) async {
+      final h = Harness(user: userJson(verified: false));
+      await h.pump(tester);
+      final before = h.api.sent('GET /me').length;
+
+      // A dialog of the system is not leaving the app.
+      for (final state in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expect(h.api.sent('GET /me'), hasLength(before));
+
+      h.api.json('GET /me', {'data': userJson()});
+      await background(tester);
+      await foreground(tester);
+      expect(notice, findsNothing);
+    });
+  });
 }

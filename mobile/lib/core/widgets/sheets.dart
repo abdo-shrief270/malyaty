@@ -34,6 +34,7 @@ Future<bool> showAppConfirm(
   required String title,
   required String message,
   required String confirmLabel,
+  String? cancelLabel,
   bool danger = false,
 }) async {
   final confirmed = await showDialog<bool>(
@@ -44,7 +45,7 @@ Future<bool> showAppConfirm(
       actionsPadding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
       actions: [
         AppButton(
-          label: dialogContext.t('common.cancel'),
+          label: cancelLabel ?? dialogContext.t('common.cancel'),
           kind: AppButtonKind.text,
           expand: false,
           onPressed: () => Navigator.of(dialogContext).pop(false),

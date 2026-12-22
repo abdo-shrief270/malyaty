@@ -21,6 +21,11 @@ String permissionName(AppStrings strings, String key) {
   });
 }
 
+/// What an entry of the activity log says was done (`member.invited`). An action the app has no words for yet is shown
+/// as it is, tidied up.
+String activityName(AppStrings strings, String action) =>
+    strings.maybe('activity.action.$action') ?? _tidy(action.replaceAll('.', ' '));
+
 String _tidy(String key) {
   final words = key.replaceAll('_', ' ').trim();
   return words.isEmpty ? key : '${words[0].toUpperCase()}${words.substring(1)}';

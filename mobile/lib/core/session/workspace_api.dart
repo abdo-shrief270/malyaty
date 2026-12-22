@@ -13,11 +13,18 @@ class WorkspaceApi {
   /// `GET /me/workspaces`: the raw answer, so it can be cached for display as it came.
   Future<Json> listRaw() => _api.get('/me/workspaces', workspace: false);
 
-  /// `POST /workspaces`. The caller becomes the owner. The other settings take the user's defaults.
-  Future<Workspace> create({required String type, required String name, String? baseCurrency}) async {
+  /// `POST /workspaces`. The caller becomes the owner. What is left out takes the API's defaults; the base currency can
+  /// never be changed afterwards.
+  Future<Workspace> create({
+    required String type,
+    required String name,
+    String? baseCurrency,
+    String? country,
+    String? timezone,
+  }) async {
     final json = await _api.post(
       '/workspaces',
-      body: {'type': type, 'name': name, 'base_currency': ?baseCurrency},
+      body: {'type': type, 'name': name, 'base_currency': ?baseCurrency, 'country': ?country, 'timezone': ?timezone},
       workspace: false,
     );
     return Workspace.fromJson(asJson(json['data']));

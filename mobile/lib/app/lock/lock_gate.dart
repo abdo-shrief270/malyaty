@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,7 +39,7 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
     final lock = ref.read(appLockProvider.notifier);
     switch (state) {
       case AppLifecycleState.resumed:
-        lock.appResumed();
+        unawaited(lock.appResumed());
         setState(() => _inFront = true);
       case AppLifecycleState.inactive:
         // The app switcher, a system dialog, a call: not in the background yet, but no longer in front.
@@ -55,8 +57,9 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
     final signedIn = ref.watch(sessionProvider.select((s) => s.isSignedIn));
     final lock = ref.watch(appLockProvider);
     final locked = signedIn && lock.ready && lock.locked;
-    // Until the lock's settings are read, and while a locked-capable app is not in front, show nothing.
-    final covered = signedIn && (!lock.ready || (lock.enabled && !_inFront));
+    // Show nothing until the lock's settings are read, until it knows how long the app was away, and, with the lock on,
+    // while the app is not in front.
+    final covered = signedIn && (!lock.ready || lock.checking || (lock.enabled && !_inFront));
 
     ref.listen(appLockProvider.select((s) => s.locked), (previous, next) {
       // A keyboard left open under the lock screen would still take typing.
