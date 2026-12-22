@@ -50,6 +50,7 @@ final class AddAttachment
         }
 
         $size = (int) $file->getSize();
+        $this->ensureRoom($size);
         $stored = $this->files->put($file->getPathname(), $this->context->requireId('Storing an attachment'), $type);
 
         return DB::transaction(function () use ($record, $alias, $type, $size, $stored, $originalName, $kind, $uploadedBy, $expiresOn): Attachment {
@@ -81,6 +82,21 @@ final class AddAttachment
 
             return $attachment;
         });
+    }
+
+    /**
+     * Refuses a file the plan has no room for before it is written to the disk. Only the quota knows everything that is
+     * stored, so the file is counted and the count rolled back, which also lets go of the counter's lock at once. The
+     * count that decides is the one in handle().
+     */
+    private function ensureRoom(int $size): void
+    {
+        DB::beginTransaction();
+        try {
+            $this->quota->consume('storage_bytes', $size);
+        } finally {
+            DB::rollBack();
+        }
     }
 
     /** The one answer for a record that is not there and one the user may not know about. */

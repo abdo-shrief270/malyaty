@@ -14,6 +14,10 @@ return [
     // The largest file. Keep it below upload_max_filesize (api/docker/php.prod.ini) and the edge server's limit.
     'max_bytes' => (int) env('ATTACHMENTS_MAX_BYTES', 10 * 1024 * 1024), // @phpstan-ignore larastan.noEnvCallsOutsideOfConfig
 
+    // How many files one user may upload in a minute, over all their workspaces. Enough for a batch of receipts; it keeps
+    // one account from tying up the disk. Also said in /contracts/openapi/attachments.yaml.
+    'uploads_per_minute' => 30,
+
     // How long a download link works. Also said in /contracts/openapi/attachments.yaml.
     'link_minutes' => (int) env('ATTACHMENTS_LINK_MINUTES', 5), // @phpstan-ignore larastan.noEnvCallsOutsideOfConfig
 

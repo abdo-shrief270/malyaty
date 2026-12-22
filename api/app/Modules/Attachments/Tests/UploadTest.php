@@ -7,6 +7,7 @@ use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Kernel\Http\Errors\ApiException;
+use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
@@ -57,9 +58,11 @@ it('reads the type from the content', function (string $name, Closure $content, 
     'heic' => ['a.heic', fn () => pack('N', 24).'ftypheic'.pack('N', 0).'mif1heic'.str_repeat("\0", 60), 'image/heic'],
     'heif' => ['a.heif', fn () => pack('N', 24).'ftypmif1'.pack('N', 0).'mif1heic'.str_repeat("\0", 60), 'image/heif'],
     'pdf without an ending' => ['scan', fn () => "%PDF-1.7\n", 'application/pdf'],
-    'docx' => ['a.docx', fn () => zipContent(['[Content_Types].xml' => '<Types/>', '_rels/.rels' => '<r/>', 'word/document.xml' => '<d/>']), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    'docx with its parts in another order' => ['a.docx', fn () => zipContent(['word/document.xml' => '<d/>', '[Content_Types].xml' => '<Types/>']), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    'xlsx' => ['a.xlsx', fn () => zipContent(['[Content_Types].xml' => '<Types/>', 'xl/workbook.xml' => '<d/>']), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    'docx' => ['a.docx', fn () => officeContent(['word/document.xml' => DOCX_MAIN]), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    'docx with its parts in another order' => ['a.docx', fn () => zipContent(['word/document.xml' => '<d/>', '[Content_Types].xml' => '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="'.DOCX_MAIN.'"/></Types>']), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    'docx from Word for the web' => ['a.docx', fn () => officeContent(['word/document2.xml' => DOCX_MAIN, 'word/styles2.xml' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml']), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    'docx that declares its type by the ending' => ['a.docx', fn () => officeContent([], ['word/document.xml' => '<d/>'], '<Default Extension="xml" ContentType="'.DOCX_MAIN.'"/>'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    'xlsx' => ['a.xlsx', fn () => officeContent(['xl/workbook.xml' => XLSX_MAIN], ['xl/printerSettings/printerSettings1.bin' => 'x'], '<Default Extension="bin" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings"/>'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
     'csv' => ['a.CSV', fn () => "date,amount\n2027-01-01,5\n", 'text/csv'],
     'csv from an Arabic Windows' => ['a.csv', fn () => "id;name\n1;\xE3\xD1\xCD\xC8\xC7\n", 'text/csv'],
     'text' => ['a.txt', fn () => "مرحبا بكم\n", 'text/plain'],
@@ -81,7 +84,16 @@ it('refuses files that are not on the list, whatever they claim to be', function
     'php' => ['a.txt', fn () => '<?php echo 1;'],
     'program' => ['a.pdf', fn () => "\x7fELF\2\1\1".str_repeat("\0", 60)],
     'zip named docx' => ['a.docx', fn () => zipContent(['notes.txt' => 'hello'])],
-    'docx with macros' => ['a.docx', fn () => zipContent(['[Content_Types].xml' => '<Types/>', 'word/document.xml' => '<d/>', 'word/vbaProject.bin' => 'x'])],
+    'docx with macros' => ['a.docx', fn () => officeContent(['word/document.xml' => DOCX_MAIN], ['word/vbaProject.bin' => 'x'])],
+    'docx with macros under another name' => ['a.docx', fn () => officeContent(['word/document.xml' => DOCX_MAIN, 'word/theme.bin' => 'application/vnd.ms-office.vbaProject'])],
+    'docm named docx' => ['a.docx', fn () => officeContent(['word/document.xml' => 'application/vnd.ms-word.document.macroEnabled.main+xml'])],
+    'xlsm named xlsx' => ['a.xlsx', fn () => officeContent(['xl/workbook.xml' => 'application/vnd.ms-excel.sheet.macroEnabled.main+xml'])],
+    'docx without the part it declares' => ['a.docx', fn () => zipContent(['[Content_Types].xml' => '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="'.DOCX_MAIN.'"/></Types>', 'word/other.xml' => '<d/>'])],
+    'docx with broken types' => ['a.docx', fn () => zipContent(['[Content_Types].xml' => '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="'.DOCX_MAIN.'"/><Broken', 'word/document.xml' => '<d/>'])],
+    'docx with empty types' => ['a.docx', fn () => zipContent(['[Content_Types].xml' => '', 'word/document.xml' => '<d/>'])],
+    'docx with entities' => ['a.docx', fn () => zipContent(['[Content_Types].xml' => '<!DOCTYPE Types [<!ENTITY a "x"><!ENTITY e SYSTEM "file:///etc/passwd">]><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="'.DOCX_MAIN.'"/>&e;</Types>', 'word/document.xml' => '<d/>'])],
+    // 40 MB of spaces in 40 KB.
+    'zip bomb' => ['a.docx', fn () => officeContent(['word/document.xml' => DOCX_MAIN], defaults: str_repeat(' ', 40 * 1024 * 1024))],
     'broken zip' => ['a.xlsx', fn () => "PK\x03\x04".str_repeat("\0", 30)],
     'empty' => ['a.txt', fn () => ''],
 ]);
@@ -158,6 +170,36 @@ it('stops at the storage of the plan and counts nothing for a refused file', fun
     expect(storedBytes($workspace))->toBe(200)
         ->and(Storage::disk('local')->allFiles())->toHaveCount(2)
         ->and(Tenants::within($workspace, fn () => Attachment::query()->count()))->toBe(2);
+});
+
+it('does not write a file to the disk the plan has no room for', function () {
+    $workspace = workspaceWithRecords();
+    Features::plan($workspace, limits: ['storage_bytes' => 99]);
+    $record = recordOf($workspace);
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldNotReceive('putFileAs');
+    Storage::set('local', $disk);
+
+    upload($workspace->owner, $workspace, $record)->assertApiError(429, 'quota_exceeded')->assertContract();
+
+    expect(storedBytes($workspace))->toBe(0);
+});
+
+it('takes so many uploads a minute from one user, and counts nobody else for it', function () {
+    config(['attachments.uploads_per_minute' => 2]);
+    $workspace = workspaceWithRecords();
+    $record = recordOf($workspace);
+    $admin = Tenants::member($workspace, Role::ADMIN);
+
+    upload($workspace->owner, $workspace, $record)->assertCreated();
+    // A refused file counts too.
+    upload($workspace->owner, $workspace, $record, ['kind' => 'photo'])->assertStatus(422);
+    $response = upload($workspace->owner, $workspace, $record)->assertApiError(429, 'rate_limited')->assertContract();
+    expect($response->json('error.details.retry_after'))->toBeGreaterThan(0);
+
+    upload($admin, $workspace, $record)->assertCreated();
+    $this->travel(61)->seconds();
+    upload($workspace->owner, $workspace, $record)->assertCreated();
 });
 
 it('gives the storage back and removes the file when saving fails', function () {
