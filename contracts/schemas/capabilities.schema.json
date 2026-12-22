@@ -83,7 +83,7 @@
         "additionalProperties": false,
         "properties": {
           "key": { "type": "string" },
-          "size": { "type": "string" }
+          "size": { "type": "string", "enum": ["sm", "md", "lg", "full"] }
         }
       }
     },

@@ -79,3 +79,13 @@ it('refuses a broken manifest', function (array $modules, string $message) {
     'one permission in two modules' => [[['key' => 'cards', 'permissions' => ['cards.view']], ['key' => 'other', 'permissions' => ['cards.view']]], 'is declared by'],
     'modules that require each other' => [[['key' => 'a', 'requires' => ['b']], ['key' => 'b', 'requires' => ['a']]], 'in a circle'],
 ]);
+
+it('knows the same widget sizes as the contract', function () {
+    $schema = json_decode((string) file_get_contents(base_path('../contracts/schemas/capabilities.schema.json')), true);
+
+    expect($schema['properties']['widgets']['items']['properties']['size']['enum'])->toBe(Manifest::WIDGET_SIZES);
+    foreach (Manifest::WIDGET_SIZES as $size) {
+        expect(manifest(['key' => 'one', 'widgets' => [['key' => 'a', 'size' => $size]]])->widgets[0]['size'])->toBe($size);
+    }
+    expect(fn () => manifest(['key' => 'one', 'widgets' => [['key' => 'a', 'size' => 'xl']]]))->toThrow(InvalidArgumentException::class, 'sm, md, lg, full');
+});

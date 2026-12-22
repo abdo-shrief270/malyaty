@@ -10,6 +10,7 @@ use App\Modules\Kernel\Entitlements\Quota;
 use App\Modules\Kernel\Entitlements\Unlimited;
 use App\Modules\Kernel\Http\Middleware\EnsureModuleEnabled;
 use App\Modules\Kernel\Http\Middleware\Idempotent;
+use App\Modules\Kernel\Http\Middleware\RejectMalformedQuery;
 use App\Modules\Kernel\Http\Middleware\SetLocale;
 use App\Modules\Kernel\Idempotency\IdempotencyKey;
 use App\Modules\Kernel\Modules\ModuleLoader;
@@ -86,6 +87,10 @@ final class KernelServiceProvider extends ServiceProvider
 
         $router->aliasMiddleware('module', EnsureModuleEnabled::class);
         $router->aliasMiddleware('idempotent', Idempotent::class);
+
+        // Every API route. Placed before the route bindings, so it runs after authentication and the workspace check.
+        $kernel->appendMiddlewareToGroup('api', RejectMalformedQuery::class);
+        $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, RejectMalformedQuery::class);
 
         // Both read the bound workspace, so they run after the middleware that binds it and before route bindings.
         $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, EnsureModuleEnabled::class);
