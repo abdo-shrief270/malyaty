@@ -21,6 +21,7 @@ final class ActivityResource extends JsonResource
         return [
             'id' => $this->id,
             'user' => $this->user_id === null ? null : ['id' => $this->user_id, 'name' => is_string($userName) ? $userName : null],
+            'via_support' => $this->viaSupport(),
             'action' => $this->action,
             'subject_type' => $this->subject_type,
             'subject_id' => $this->subject_id,

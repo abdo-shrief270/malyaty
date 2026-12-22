@@ -24,6 +24,6 @@ final class StopImpersonation
         $admin = User::query()->findOrFail($impersonation->admin_id);
 
         $this->close->handle($impersonation, Impersonation::STOPPED);
-        $this->sessions->giveBack($request, $admin);
+        $this->sessions->giveBack($request, $impersonation, $admin);
     }
 }

@@ -6,6 +6,7 @@ use App\Modules\Admin\Models\Impersonation;
 use App\Modules\Auth\Actions\CompleteSignIn;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Models\UserDevice;
+use App\Modules\Auth\Support\RememberCookie;
 use Illuminate\Auth\RequestGuard;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\Request;
@@ -17,10 +18,9 @@ use Laravel\Sanctum\TransientToken;
  * Actions (StartImpersonation, StopImpersonation, CloseImpersonation).
  *
  * While it lasts, the session's signed-in user is the impersonated user, so the web app and the API see exactly what
- * that user sees. A marker in the session says that it is impersonated and points at its `admin_impersonations` row;
- * of the admin the session keeps only which of their devices it was. The marker is trusted only together with its
- * row: the row must be open, for this user, started by somebody who still is a super-admin, and neither of them
- * has signed the session's device out.
+ * that user sees. A marker in the session says that it is impersonated and points at its `admin_impersonations` row,
+ * and is trusted only together with that row: the row must be open, for this user, started by somebody who still is
+ * a super-admin, and neither of them has signed the session's device out.
  */
 final class ImpersonationSession
 {
@@ -56,7 +56,7 @@ final class ImpersonationSession
 
         return $user instanceof User && $user->id === $impersonation->user_id
             && $admin !== null && SuperAdmins::isActive($admin)
-            && $this->devicesSignedIn($request, $impersonation)
+            && $this->devicesSignedIn($impersonation)
             ? $impersonation
             : null;
     }
@@ -65,28 +65,21 @@ final class ImpersonationSession
      * The user may sign the support session out from their devices screen, and the admin (or a change of the admin's
      * password) may sign out the browser this started in: either ends it.
      */
-    private function devicesSignedIn(Request $request, Impersonation $impersonation): bool
+    private function devicesSignedIn(Impersonation $impersonation): bool
     {
-        $adminDevice = $this->adminDevice($request);
-        $devices = [$impersonation->device_id, ...($adminDevice === null ? [] : [$adminDevice])];
+        $devices = [$impersonation->device_id, ...($impersonation->admin_device_id === null ? [] : [$impersonation->admin_device_id])];
 
         return UserDevice::query()->whereIn('id', $devices)->whereNull('revoked_at')->count() === count($devices);
-    }
-
-    /** The device row the admin's own session had before it became the user's. */
-    private function adminDevice(Request $request): ?string
-    {
-        $marker = $request->session()->get(self::KEY);
-        $device = is_array($marker) ? ($marker['admin_device'] ?? null) : null;
-
-        return is_string($device) ? $device : null;
     }
 
     /** Makes the session the user's and marks it. Nothing else of the admin's session is carried over. */
     public function begin(Request $request, Impersonation $impersonation, User $user, UserDevice $device): void
     {
         $session = $request->session();
-        $adminDevice = $session->get(CompleteSignIn::SESSION_DEVICE);
+
+        // With the admin's "remember me" cookie the browser would turn back into the admin by itself once the user can
+        // no longer be found (suspended), instead of being told that the impersonation is over.
+        RememberCookie::drop($request);
 
         // A recent second factor, an intended URL: none of it belongs to the user.
         $session->flush();
@@ -94,21 +87,20 @@ final class ImpersonationSession
 
         // The Auth module tracks a browser session by its device row: this one is the row made for the impersonation.
         $session->put(CompleteSignIn::SESSION_DEVICE, $device->id);
-        $session->put(self::KEY, ['id' => $impersonation->id, 'admin_device' => is_string($adminDevice) ? $adminDevice : null]);
+        $session->put(self::KEY, ['id' => $impersonation->id]);
     }
 
     /** Makes the session the admin's again, on the device row it had before. */
-    public function giveBack(Request $request, User $admin): void
+    public function giveBack(Request $request, Impersonation $impersonation, User $admin): void
     {
         $session = $request->session();
-        $adminDevice = $this->adminDevice($request);
 
         // Nothing of the user's session stays, and the admin proves the second factor again before a change.
         $session->flush();
         $this->signIn($request, $admin);
 
-        if ($adminDevice !== null) {
-            $session->put(CompleteSignIn::SESSION_DEVICE, $adminDevice);
+        if ($impersonation->admin_device_id !== null) {
+            $session->put(CompleteSignIn::SESSION_DEVICE, $impersonation->admin_device_id);
         }
     }
 

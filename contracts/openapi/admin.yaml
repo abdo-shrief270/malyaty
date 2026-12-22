@@ -19,13 +19,18 @@
 #       - every change outside a workspace: PATCH /me, DELETE /me, DELETE /me/devices/{id}, every POST /auth/*, POST
 #         /invites/{token}/accept, and what later modules add at user level. The exceptions are DELETE /impersonation,
 #         POST /workspaces and POST /auth/logout;
-#       - every route that asks for a recent second factor, DELETE /workspaces/{id}, POST /api-tokens, and PATCH
-#         /members/{id} with the owner role;
+#       - every route that asks for a recent second factor, and DELETE /workspaces/{id};
+#       - every change to who may enter a workspace: POST /members/invite, PATCH and DELETE /members/{id}, POST /roles,
+#         PATCH and DELETE /roles/{id}, and every change under /api-tokens. Reading them is allowed;
 #       - every `/admin/*` route, reads too;
+#   - what the session changes in a workspace is in its activity log as the user's, with `via_support: true`. The
+#     entry keeps the id of the impersonation, which the admin audit log has with the name of the super-admin;
 #   - POST /auth/logout ends the impersonation and signs the browser out; it does not go back to the admin;
 #   - once the session can no longer be the user's, the next request to any API route answers `401
 #     impersonation_expired` and the browser is signed out: the time limit passed, the user was suspended or signed
 #     the support session out from their devices, or the admin was suspended, lost the super-admin or was signed out.
+#     The browser's row on the admin's own devices screen is signed out with it, as it is at a sign-out;
+#   - the start drops the admin's "remember me" cookie. DELETE /impersonation gives the session back, not the cookie.
 openapi: 3.1.0
 info:
   title: Admin
@@ -534,7 +539,8 @@ paths:
       summary: Act as a user, for support
       description: >-
         From this answer on the browser session is the user's, in the web app and in the API, until DELETE
-        /impersonation or the time limit. Nothing of the admin's session is carried over. Never on a super-admin
+        /impersonation or the time limit. Nothing of the admin's session is carried over, and the browser no longer
+        remembers the admin. Never on a super-admin
         and never on a suspended user. The start is in the audit log with the reason, the address and the browser,
         and the user sees the session on their devices screen under a name that says it is support.
       security: [{ session: [] }]

@@ -14,6 +14,8 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $workspace_id
  * @property string|null $user_id
+ * @property string|null $impersonated_by the super-admin who really acted as the user
+ * @property string|null $impersonation_id
  * @property string $action
  * @property string $subject_type
  * @property string $subject_id
@@ -46,6 +48,12 @@ final class ActivityLog extends Model
         $query->where(function (Builder $query) use ($userId): void {
             $query->whereNull($this->qualifyColumn('private_to'))->orWhere($this->qualifyColumn('private_to'), $userId);
         });
+    }
+
+    /** Done by support acting as the user, not by the user. Who it was is for super-admins only. */
+    public function viaSupport(): bool
+    {
+        return $this->impersonation_id !== null;
     }
 
     /**

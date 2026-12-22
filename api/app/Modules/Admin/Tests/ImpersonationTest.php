@@ -11,15 +11,25 @@ use App\Modules\Admin\Support\ImpersonationSession;
 use App\Modules\Auth\Http\Middleware\RequireRecentTwoFactor;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Models\UserDevice;
+use App\Modules\Kernel\Activity\ActivityLog;
+use App\Modules\Kernel\Activity\ActivityLogger;
+use App\Modules\Kernel\Activity\ImpersonationContext;
+use App\Modules\Kernel\Concerns\WorkspaceAware;
 use App\Modules\Kernel\Http\Errors\ApiException;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Http\Middleware\ResolveWorkspace;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Support\InviteToken;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
@@ -54,6 +64,24 @@ function assertNotAnnounced(TestResponse $response): TestResponse
 function panelIn(Workspace $workspace): TestCase
 {
     return panel()->withHeader('X-Workspace-Id', $workspace->id);
+}
+
+/** A job of a tenant that writes the activity log, as a queued listener of a later module would. */
+final class SupportProbeJob implements ShouldQueue
+{
+    use Dispatchable, Queueable, WorkspaceAware;
+
+    public function __construct()
+    {
+        $this->captureWorkspace();
+    }
+
+    public function handle(ActivityLogger $activity, WorkspaceContext $context): void
+    {
+        $workspace = $context->requireWorkspace();
+        assert($workspace instanceof Workspace);
+        $activity->record('probe.ran', $workspace, userId: $workspace->owner_id);
+    }
 }
 
 it('turns the session into the user\'s, says so on every answer, and gives it back', function () {
@@ -307,22 +335,117 @@ it('refuses the user\'s own account, sign-in and devices while impersonating', f
     adminNewVisitor()->withToken($phone)->getJson('/api/v1/me')->assertOk();
 });
 
-it('refuses deleting a workspace and handing it over, and lets the rest of the workspace work', function () {
+it('refuses deleting a workspace, and lets the rest of the workspace work', function () {
     $workspace = Tenants::workspace();
-    $member = Tenants::member($workspace, 'member');
-    $memberId = Tenants::within($workspace, fn () => WorkspaceMember::query()->where('user_id', $member->id)->firstOrFail()->id);
     asSuperAdmin();
     actAs($workspace->owner);
 
     panelIn($workspace)->deleteJson('/api/v1/workspaces/'.$workspace->id)->assertApiError(403, 'impersonation_forbidden');
-    panelIn($workspace)->patchJson('/api/v1/members/'.$memberId, ['role_id' => Role::system('owner')->id])->assertApiError(403, 'impersonation_forbidden');
-    expect($workspace->refresh()->trashed())->toBeFalse()->and($workspace->owner_id)->not->toBe($member->id);
+    expect($workspace->refresh()->trashed())->toBeFalse();
 
     assertAnnounced(panelIn($workspace)->patchJson('/api/v1/workspaces/'.$workspace->id, ['name' => 'Fixed name'])->assertOk());
-    assertAnnounced(panelIn($workspace)->patchJson('/api/v1/members/'.$memberId, ['role_id' => Role::system('viewer')->id])->assertOk());
     assertAnnounced(panelIn($workspace)->putJson('/api/v1/me/ui-prefs', ['hidden_modules' => []])->assertOk());
     $this->withoutHeader('X-Workspace-Id');
     assertAnnounced(panel()->postJson('/api/v1/workspaces', ['type' => 'personal', 'name' => 'Second', 'base_currency' => 'EGP', 'country' => 'EG', 'timezone' => 'Africa/Cairo', 'locale' => 'ar'])->assertCreated());
+});
+
+it('refuses every change to who may enter the workspace, so nothing outlasts the impersonation', function () {
+    Notification::fake();
+    $workspace = Tenants::workspace();
+    $member = Tenants::member($workspace, 'member');
+    $rowOf = fn (User $user): string => Tenants::within($workspace, fn () => WorkspaceMember::query()->where('user_id', $user->id)->firstOrFail()->id);
+    $memberRow = $rowOf($member);
+    $ownerRow = $rowOf($workspace->owner);
+    $role = Tenants::role($workspace, 'Helper', ['tenancy.view']);
+    $admin = asSuperAdmin();
+    actAs($workspace->owner);
+
+    foreach ([
+        ['POST', 'members/invite', ['email' => $admin->email, 'role_id' => Role::system('admin')->id]],
+        ['PATCH', 'members/'.$memberRow, ['role_id' => Role::system('admin')->id]],
+        ['PATCH', 'members/'.$memberRow, ['role_id' => Role::system('owner')->id]],
+        ['PATCH', 'members/'.$memberRow, ['status' => 'suspended']],
+        ['DELETE', 'members/'.$memberRow, []],
+        ['DELETE', 'members/'.$ownerRow, []],
+        ['POST', 'roles', ['name' => 'Wide', 'permissions' => ['tenancy.manage']]],
+        ['PATCH', 'roles/'.$role->id, ['permissions' => ['tenancy.view', 'tenancy.manage']]],
+        ['DELETE', 'roles/'.$role->id, []],
+    ] as [$method, $path, $data]) {
+        assertAnnounced(panelIn($workspace)->json($method, '/api/v1/'.$path, $data)->assertApiError(403, 'impersonation_forbidden')->assertContract(), $method.' '.$path);
+    }
+
+    Notification::assertNothingSent();
+    expect(Tenants::within($workspace, fn () => WorkspaceMember::query()->with('role')->get()->pluck('role.key', 'user_id')->all()))
+        ->toEqualCanonicalizing([$workspace->owner_id => 'owner', $member->id => 'member'])
+        ->and(Tenants::within($workspace, fn () => $role->refresh()->permissions()->count()))->toBe(1);
+
+    // Support still sees who is in the workspace and what they may do.
+    foreach (['members', 'members/'.$memberRow, 'roles', 'roles/'.$role->id, 'permissions'] as $path) {
+        panelIn($workspace)->getJson('/api/v1/'.$path)->assertOk();
+    }
+    // An ordinary member cannot be taken out of the workspace by somebody who acts as them either.
+    $this->withoutHeader('X-Workspace-Id');
+    panel()->deleteJson('/api/v1/impersonation')->assertNoContent();
+    actAs($member);
+    panelIn($workspace)->deleteJson('/api/v1/members/'.$memberRow)->assertApiError(403, 'impersonation_forbidden');
+});
+
+it('refuses by itself what a later module adds under members, invitations and roles', function () {
+    Route::middleware(['api', 'tenant'])->prefix('api/v1')->group(function (): void {
+        foreach (['members/{id}/resend', 'invites/{id}/resend', 'roles/{id}/copy', 'api-tokens/{id}/rotate'] as $uri) {
+            Route::post($uri, fn () => ['data' => 'done']);
+        }
+    });
+    $workspace = Tenants::workspace();
+    asSuperAdmin();
+    actAs($workspace->owner);
+
+    foreach (['members/x/resend', 'invites/x/resend', 'roles/x/copy', 'api-tokens/x/rotate'] as $path) {
+        panelIn($workspace)->postJson('/api/v1/'.$path)->assertApiError(403, 'impersonation_forbidden');
+    }
+});
+
+it('marks what the session changes as the work of support, in the activity log and in what it queues', function () {
+    config(['queue.default' => 'database']);
+    Route::middleware(['api', 'tenant'])->post('api/v1/impersonation-probe/later', function () {
+        SupportProbeJob::dispatch();
+    });
+    $workspace = Tenants::workspace(User::factory()->create(['name' => 'Mona']));
+    $owner = $workspace->owner;
+    $entries = fn () => Tenants::within($workspace, fn () => ActivityLog::query()->where('action', 'workspace.updated')->orderBy('id')->get());
+
+    signInToWeb($owner);
+    panelIn($workspace)->patchJson('/api/v1/workspaces/'.$workspace->id, ['name' => 'Their own'])->assertOk();
+    $this->withoutHeader('X-Workspace-Id');
+    $admin = asSuperAdmin();
+    actAs($owner);
+    panelIn($workspace)->patchJson('/api/v1/workspaces/'.$workspace->id, ['name' => 'By support'])->assertOk();
+    panelIn($workspace)->postJson('/api/v1/impersonation-probe/later')->assertOk();
+    $this->withoutHeader('X-Workspace-Id');
+    panel()->deleteJson('/api/v1/impersonation')->assertNoContent();
+
+    signInToWeb($owner);
+    panelIn($workspace)->patchJson('/api/v1/workspaces/'.$workspace->id, ['name' => 'Their own again'])->assertOk();
+    panelIn($workspace)->postJson('/api/v1/impersonation-probe/later')->assertOk();
+    // The worker is a process of its own: nothing of a request reaches it but the payload.
+    app(ImpersonationContext::class)->forget();
+    $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true])->assertSuccessful();
+
+    $impersonation = Impersonation::query()->sole()->id;
+    expect($entries()->pluck('user_id')->unique()->all())->toBe([$owner->id])
+        ->and($entries()->map(fn (ActivityLog $entry) => [$entry->impersonated_by, $entry->impersonation_id])->all())->toBe([
+            [null, null], [$admin->id, $impersonation], [null, null],
+        ]);
+    $jobs = Tenants::within($workspace, fn () => ActivityLog::query()->where('action', 'probe.ran')->orderBy('id')->get());
+    expect($jobs->pluck('impersonation_id')->all())->toBe([$impersonation, null])
+        ->and($jobs->pluck('impersonated_by')->all())->toBe([$admin->id, null]);
+
+    // The members of the workspace read that it was support, not who; the panel finds the person by the id.
+    $log = panelIn($workspace)->getJson('/api/v1/activity?filter[action]=workspace.updated')->assertOk()->assertContract();
+    expect($log->json('data.*.via_support'))->toBe([false, true, false])
+        ->and($log->json('data.1.user'))->toBe(['id' => $owner->id, 'name' => 'Mona'])
+        ->and($log->getContent())->not->toContain($admin->id)->not->toContain($impersonation)
+        ->and(lastAudit('impersonation.started')->changes['impersonation'])->toBe($impersonation);
 });
 
 it('refuses every admin route while impersonating, reads too', function () {
@@ -503,6 +626,61 @@ it('leaves tokens and other sessions of the user alone', function () {
     assertNotAnnounced(panel()->patchJson('/api/v1/me', ['name' => 'Again'])->assertOk());
     panel()->getJson('/api/v1/impersonation')->assertApiError(404, 'not_impersonating');
     adminNewVisitor()->withToken($token)->getJson('/api/v1/impersonation')->assertApiError(404, 'not_impersonating');
+});
+
+it('signs the admin\'s own device out when the session does not go back to them', function (Closure $end, bool $revoked) {
+    $admin = asSuperAdmin();
+    $elsewhere = $admin->devices()->create(['platform' => 'web', 'name' => 'Another browser', 'last_seen_at' => now()]);
+    actAs(User::factory()->create());
+
+    $end($this);
+
+    $row = Impersonation::query()->sole();
+    expect($row->ended_at)->not->toBeNull()
+        ->and($admin->devices()->findOrFail($row->admin_device_id)->revoked_at !== null)->toBe($revoked)
+        ->and($elsewhere->refresh()->revoked_at)->toBeNull();
+})->with([
+    'the admin stops' => [fn (TestCase $test) => panel()->deleteJson('/api/v1/impersonation')->assertNoContent(), false],
+    'a sign-out' => [fn (TestCase $test) => panel()->postJson('/api/v1/auth/logout')->assertNoContent(), true],
+    'the time limit, on the next request' => [function (TestCase $test): void {
+        $test->travel(31)->minutes();
+        panel()->getJson('/api/v1/me')->assertApiError(401, 'impersonation_expired');
+    }, true],
+    'the time limit, from the scheduler' => [function (TestCase $test): void {
+        $test->travel(31)->minutes();
+        $test->artisan('admin:close-expired-impersonations')->assertSuccessful();
+    }, true],
+]);
+
+it('is not undone by the "remember me" of the admin, whose password differs from the user\'s', function () {
+    $user = User::factory()->create(['password' => 'the-password-of-the-user', 'remember_token' => 'their-remember-token']);
+    $admin = superAdmin(User::factory()->create(['password' => 'password']));
+    expect($user->password)->not->toBe($admin->password);
+    $name = Auth::guard('web')->getRecallerName();
+    adminNewVisitor();
+    $login = panel()->postJson('/api/v1/auth/login', ['email' => $admin->email, 'password' => 'password', 'remember' => true])->assertOk();
+    $remember = (string) $login->getCookie($name)?->getValue();
+
+    // The browser sends the cookie until it is told to drop it, which the start does.
+    $browser = fn (string $cookie): TestCase => panel()->withCredentials()->withCookie($name, $cookie);
+    $started = $browser($remember)->postJson('/api/v1/admin/impersonations', ['user_id' => $user->id, 'reason' => SUPPORT_REASON])->assertCreated();
+    expect($started->getCookie($name, false)?->isCleared())->toBeTrue();
+
+    // Stopping gives the admin a session that works.
+    $browser('')->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.id', $user->id);
+    $browser('')->deleteJson('/api/v1/impersonation')->assertNoContent()->assertHeader('X-Impersonation-Ended', 'admin');
+    $browser('')->getJson('/api/v1/admin/session')->assertOk()->assertJsonPath('data.user.id', $admin->id);
+
+    actAs($user);
+    $user->delete();
+    $browser('')->getJson('/api/v1/me')->assertApiError(401, 'impersonation_expired');
+    $browser('')->getJson('/api/v1/me')->assertApiError(401, 'unauthenticated');
+    expect(Impersonation::query()->whereNull('ended_at')->count())->toBe(0)
+        ->and($user->refresh()->getRememberToken())->toBe('their-remember-token');
+
+    // Nor does an old copy of the cookie sign the browser back in: its device went with the session.
+    adminNewVisitor();
+    $browser($remember)->getJson('/api/v1/admin/session')->assertApiError(401, 'unauthenticated');
 });
 
 it('refuses a guest on the impersonation routes', function () {

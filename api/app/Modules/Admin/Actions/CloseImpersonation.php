@@ -10,8 +10,10 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Closes the record of an impersonation: the row gets its end, the session's row among the user's devices is signed
- * out, and the stop is written to the audit trail. The browser session itself is the caller's business. Closing
- * twice does nothing, so every path that notices an end may call this.
+ * out, and the stop is written to the audit trail. Unless the admin stopped it and gets their session back, the
+ * browser ends up signed out, so the row that session had among the admin's own devices is signed out too. The
+ * browser session itself is the caller's business. Closing twice does nothing, so every path that notices an end may
+ * call this.
  */
 final class CloseImpersonation
 {
@@ -32,8 +34,8 @@ final class CloseImpersonation
             }
             $impersonation->refresh();
 
-            $device = $impersonation->device_id === null ? null : UserDevice::query()->whereNull('revoked_at')->find($impersonation->device_id);
-            if ($device !== null) {
+            $over = [$impersonation->device_id, $reason === Impersonation::STOPPED ? null : $impersonation->admin_device_id];
+            foreach (UserDevice::query()->whereNull('revoked_at')->findMany(array_filter($over)) as $device) {
                 $this->revoke->handle($device);
             }
 

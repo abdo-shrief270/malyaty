@@ -6,10 +6,10 @@ use App\Modules\Admin\Actions\CloseImpersonation;
 use App\Modules\Admin\Models\Impersonation;
 use App\Modules\Admin\Support\ImpersonationSession;
 use App\Modules\Auth\Http\Middleware\RequireRecentTwoFactor;
+use App\Modules\Kernel\Activity\ImpersonationContext;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Http\Errors\ErrorResponse;
 use App\Modules\Tenancy\Http\Middleware\ResolveWorkspace;
-use App\Modules\Tenancy\Models\Role;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,8 +21,9 @@ use Symfony\Component\HttpFoundation\Response;
  * - Past the time limit, or when the session can no longer be that user's, the impersonation ends and the session
  *   is signed out: `401 impersonation_expired`.
  * - Sensitive actions are refused with `403 impersonation_forbidden`: every change outside a workspace that
- *   `admin.impersonation.allowed` does not name, every route that asks for a recent second factor, handing a
- *   workspace over, and the routes in `admin.impersonation.refused`.
+ *   `admin.impersonation.allowed` does not name, every route that asks for a recent second factor, and the routes in
+ *   `admin.impersonation.refused`: among them every change to who may enter a workspace.
+ * - What the session does is marked in the activity log as the work of support (Kernel ImpersonationContext).
  * - Every answer says that the session is impersonated, in two headers the web app can read:
  *   `X-Impersonation: active` and `X-Impersonation-Expires-At: <UTC time>`.
  */
@@ -41,19 +42,21 @@ final class GuardImpersonation
     /** Nobody is signed in any more. */
     public const string ENDED_SIGNED_OUT = 'signed_out';
 
-    /**
-     * The request attribute that says who really acts: `{ id, admin_id, user_id, expires_at }`. For code that wants
-     * to record it without knowing this module.
-     */
-    public const string ATTRIBUTE = 'impersonation';
-
-    public function __construct(private readonly ImpersonationSession $sessions, private readonly CloseImpersonation $close) {}
+    public function __construct(
+        private readonly ImpersonationSession $sessions,
+        private readonly CloseImpersonation $close,
+        private readonly ImpersonationContext $context,
+    ) {}
 
     /**
      * @param  Closure(Request): Response  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Set for every request, so a long-lived worker never carries the marker of the request before. It is not taken
+        // back at the end of the request: work deferred until after the answer is still the work of support.
+        $this->context->forget();
+
         if (! $this->sessions->isMarked($request)) {
             $response = $next($request);
 
@@ -80,8 +83,7 @@ final class GuardImpersonation
             throw ApiException::make(401, 'impersonation_expired', __('admin::errors.impersonation_expired'));
         }
 
-        // Signing out ends it too. Answered here, so the user's own sign-out (which also ends their "remember me"
-        // everywhere) never runs for somebody who only acted as them.
+        // Signing out ends it too. Answered here, so the user's own sign-out never runs for somebody who only acted as them.
         if ($request->isMethod('POST') && $request->is('api/v1/auth/logout')) {
             $this->close->handle($impersonation, Impersonation::SESSION_ENDED);
             $this->sessions->signOut($request);
@@ -89,12 +91,7 @@ final class GuardImpersonation
             return response()->noContent();
         }
 
-        $request->attributes->set(self::ATTRIBUTE, [
-            'id' => $impersonation->id,
-            'admin_id' => $impersonation->admin_id,
-            'user_id' => $impersonation->user_id,
-            'expires_at' => $impersonation->expires_at->toIso8601ZuluString(),
-        ]);
+        $this->context->begin($impersonation->admin_id, $impersonation->id);
 
         $response = $this->refuses($request)
             ? ErrorResponse::from(ApiException::forbidden('impersonation_forbidden', __('admin::errors.impersonation_forbidden')))
@@ -133,28 +130,20 @@ final class GuardImpersonation
 
         // Outside a workspace a change touches the user's own account: refused unless it is known to be harmless.
         $insideWorkspace = array_intersect(['tenant', 'workspace', ResolveWorkspace::class], $middleware) !== [];
-        if (! $insideWorkspace && ! $request->isMethodSafe() && ! $this->listed($request, 'allowed')) {
-            return true;
-        }
 
-        return $this->handsWorkspaceOver($request);
+        return ! $insideWorkspace && ! $request->isMethodSafe() && ! $this->listed($request, 'allowed');
     }
 
-    /** Whether `admin.impersonation.<list>` names the request, as `[method, path]`. */
+    /** Whether `admin.impersonation.<list>` names the request, as `[method, path]`. `write` is every method that changes something. */
     private function listed(Request $request, string $list): bool
     {
         /** @var list<array{0: string, 1: string}> $entries */
         $entries = (array) config('admin.impersonation.'.$list, []);
 
-        return array_any($entries, fn (array $entry): bool => ($entry[0] === '*' || $request->isMethod($entry[0])) && $request->is('api/v1/'.$entry[1]));
-    }
-
-    /** Giving a member the owner role hands the workspace over: as final as deleting it. */
-    private function handsWorkspaceOver(Request $request): bool
-    {
-        $roleId = $request->input('role_id');
-
-        return $request->isMethod('PATCH') && $request->is('api/v1/members/*') && is_string($roleId)
-            && Role::system(Role::OWNER)->id === $roleId;
+        return array_any($entries, fn (array $entry): bool => $request->is('api/v1/'.$entry[1]) && match ($entry[0]) {
+            '*' => true,
+            'write' => ! $request->isMethodSafe(),
+            default => $request->isMethod($entry[0]),
+        });
     }
 }

@@ -15,6 +15,9 @@ use Illuminate\Support\Str;
  *
  * Actions are named `<subject>.<verb in the past tense>`. The row belongs to the bound workspace; call it before
  * the model's changes are saved if you want `changes()` to see them, or pass your own array.
+ *
+ * What a super-admin does while acting as a user is that user's entry with a marker of who really acted
+ * (ImpersonationContext), in the jobs of such a request too.
  */
 final class ActivityLogger
 {
@@ -25,6 +28,7 @@ final class ActivityLogger
         private readonly WorkspaceContext $workspace,
         private readonly Auth $auth,
         private readonly Request $request,
+        private readonly ImpersonationContext $impersonation,
     ) {}
 
     /**
@@ -38,6 +42,8 @@ final class ActivityLogger
 
         return ActivityLog::query()->create([
             'user_id' => $user === null ? null : (string) $user,
+            'impersonated_by' => $this->impersonation->impersonatorId(),
+            'impersonation_id' => $this->impersonation->impersonationId(),
             'action' => $action,
             'subject_type' => $subject->getMorphClass(),
             'subject_id' => (string) $subject->getKey(),

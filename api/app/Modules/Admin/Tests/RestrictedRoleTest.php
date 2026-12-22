@@ -4,8 +4,8 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Models\Plan;
 use App\Modules\Entitlements\Models\UsageCounter;
 use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Kernel\Testing\RestrictedDatabaseRole;
-use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Support\Facades\DB;
 
@@ -92,8 +92,8 @@ it('changes plans and users, and acts as a user', function () {
     panel()->postJson('/api/v1/admin/impersonations', ['user_id' => $this->studio->owner_id, 'reason' => 'Ticket 4411: nothing loads'])->assertCreated();
     $member = panel()->withHeader('X-Workspace-Id', $this->studio->id)->getJson('/api/v1/members')->assertOk()->json('data');
     expect($member)->toHaveCount(2);
-    $guestRow = Tenants::within($this->studio, fn () => WorkspaceMember::query()->where('user_id', $this->guest->id)->sole()->id);
-    panel()->deleteJson('/api/v1/members/'.$guestRow)->assertNoContent();
+    panel()->patchJson('/api/v1/workspaces/'.$this->studio->id, ['name' => 'Fixed'])->assertOk();
+    expect(Tenants::within($this->studio, fn () => ActivityLog::query()->where('action', 'workspace.updated')->sole()->impersonated_by))->toBe($this->admin->id);
     panel()->withoutHeader('X-Workspace-Id')->deleteJson('/api/v1/impersonation')->assertNoContent()->assertHeader('X-Impersonation-Ended', 'admin');
     panel()->getJson('/api/v1/admin/session')->assertOk();
 });

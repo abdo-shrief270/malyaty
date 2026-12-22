@@ -6,6 +6,7 @@ use App\Modules\Admin\Models\Impersonation;
 use App\Modules\Admin\Support\AdminAudit;
 use App\Modules\Admin\Support\ImpersonationSession;
 use App\Modules\Admin\Support\SuperAdmins;
+use App\Modules\Auth\Actions\CompleteSignIn;
 use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use Illuminate\Http\Request;
@@ -62,6 +63,7 @@ final class StartImpersonation
                 'ip' => $request->ip(),
                 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500) ?: null,
                 'device_id' => $device->id,
+                'admin_device_id' => CompleteSignIn::currentDevice($request, $admin)?->id,
                 'started_at' => now(),
                 'expires_at' => now()->addMinutes(self::minutes()),
             ]);

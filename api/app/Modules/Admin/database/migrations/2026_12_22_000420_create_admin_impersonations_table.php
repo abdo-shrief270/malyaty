@@ -20,6 +20,8 @@ return new class extends Migration
             $table->string('user_agent', 500)->nullable();
             // The row the session has among the user's devices, under a name that says it is support.
             $table->foreignUlid('device_id')->nullable()->constrained('user_devices')->nullOnDelete();
+            // The admin's own browser session, which became the user's: it ends too unless the admin stops in time.
+            $table->foreignUlid('admin_device_id')->nullable()->constrained('user_devices')->nullOnDelete();
             $table->timestampTz('started_at');
             $table->timestampTz('expires_at');
             $table->timestampTz('ended_at')->nullable();

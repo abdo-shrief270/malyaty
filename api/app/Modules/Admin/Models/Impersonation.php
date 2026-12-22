@@ -17,7 +17,8 @@ use Illuminate\Support\Carbon;
  * @property string $reason
  * @property string|null $ip
  * @property string|null $user_agent
- * @property string|null $device_id
+ * @property string|null $device_id the session's row among the user's devices
+ * @property string|null $admin_device_id the row the session had among the admin's devices
  * @property Carbon $started_at
  * @property Carbon $expires_at
  * @property Carbon|null $ended_at
