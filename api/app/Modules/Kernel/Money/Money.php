@@ -85,14 +85,15 @@ final readonly class Money implements JsonSerializable
      */
     public function allocate(int ...$weights): array
     {
-        $total = array_sum($weights);
-        if ($weights === [] || $total <= 0 || min($weights) < 0) {
+        if ($weights === [] || min($weights) < 0 || max($weights) === 0) {
             throw new InvalidArgumentException('Allocation needs non-negative weights with a positive sum.');
         }
 
+        // Weights are often amounts themselves: their sum and the products pass 64 bits long before the shares do.
+        $total = array_reduce($weights, fn (string $sum, int $weight) => bcadd($sum, (string) $weight, 0), '0');
         $sign = $this->amount < 0 ? -1 : 1;
         $absolute = abs($this->amount);
-        $shares = array_map(fn (int $weight) => intdiv($absolute * $weight, $total), $weights);
+        $shares = array_map(fn (int $weight) => (int) bcdiv(bcmul((string) $absolute, (string) $weight, 0), $total, 0), $weights);
         $remainder = $absolute - array_sum($shares);
 
         foreach ($shares as $index => $share) {
