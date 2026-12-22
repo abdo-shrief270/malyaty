@@ -1,0 +1,538 @@
+# Contacts and dues (WP-104).
+#
+# A contact is a client, a vendor, an employee, a person, or several of these at once. A due is money owed between the
+# workspace and one contact, in either direction. Both are shared by everybody in the workspace whose role holds
+# `contacts.view` and `dues.view`: there are no private contacts or dues.
+#
+# Who may do what: `contacts.*` guards contacts, `dues.*` guards dues and the balances. `create` adds; `update` and
+# `delete` reach what the caller made; with `contacts.manage` and `dues.manage` they reach every one. Each contact and
+# due says in `can` what the caller may do with it.
+#
+# Paying a due is not here: `POST /dues/{id}/settle` comes with WP-108.
+openapi: 3.1.0
+info:
+  title: Contacts
+  version: 1.0.0
+paths:
+  /contacts:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listContacts
+      summary: The contacts of the workspace
+      description: >-
+        Needs `contacts.view`. Cursor-paginated, by name. Each contact carries its open balance in `balance`, by
+        direction and currency; for one total in the base currency ask `GET /contacts/{id}/balance`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[search]"
+          in: query
+          required: false
+          description: >-
+            Contacts whose name, email or phone contains this text. Compared without case, invisible marks, tashkeel
+            and tatweel, with أ إ آ ٱ as ا, ى as ي, ة as ه, and Arabic-Indic and Persian digits as 0-9. A text that
+            looks like a phone number is also compared by its digits alone, so `0100 123` finds `(0100)123-4567`.
+          schema: { type: string, maxLength: 100 }
+        - name: "filter[role]"
+          in: query
+          required: false
+          description: Contacts with this role flag, whatever others they have.
+          schema: { type: string, enum: [client, vendor, employee, person] }
+        - name: "filter[is_archived]"
+          in: query
+          required: false
+          description: Without it the list has both. A picker asks for `false`.
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Contact" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createContact
+      summary: Create a contact
+      description: >-
+        Needs `contacts.create`. At least one of `is_client`, `is_vendor`, `is_employee` and `is_person` is true, or
+        it answers `422 validation_failed` on `is_client`. Two contacts may have the same name.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { $ref: "#/components/schemas/ContactName" }
+                phone: { $ref: "#/components/schemas/ContactPhone" }
+                email: { $ref: "#/components/schemas/ContactEmail" }
+                notes: { type: [string, "null"], maxLength: 2000 }
+                is_client: { type: boolean, default: false }
+                is_vendor: { type: boolean, default: false }
+                is_employee: { type: boolean, default: false }
+                is_person: { type: boolean, default: false }
+                linked_user_id: { $ref: "#/components/schemas/ContactLinkedUserId" }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ContactResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /contacts/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showContact
+      summary: One contact
+      description: Needs `contacts.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ContactResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateContact
+      summary: Change, archive or restore a contact
+      description: >-
+        Needs `contacts.update`, on a contact the caller made, or `contacts.manage`. Send only what changes. At least
+        one role flag stays true (`422 validation_failed` on `is_client`). An archived contact keeps its dues; it is
+        not offered for new ones.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { $ref: "#/components/schemas/ContactName" }
+                phone: { $ref: "#/components/schemas/ContactPhone" }
+                email: { $ref: "#/components/schemas/ContactEmail" }
+                notes: { type: [string, "null"], maxLength: 2000 }
+                is_client: { type: boolean }
+                is_vendor: { type: boolean }
+                is_employee: { type: boolean }
+                is_person: { type: boolean }
+                linked_user_id: { $ref: "#/components/schemas/ContactLinkedUserId" }
+                is_archived: { type: boolean }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ContactResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteContact
+      summary: Delete a contact nothing points at
+      description: >-
+        Needs `contacts.delete`, on a contact the caller made, or `contacts.manage`. A contact with dues (settled and
+        cancelled ones too), or with records of another module, cannot be deleted; archive it instead (PATCH
+        `is_archived: true`).
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`contact_in_use`: it has dues or other records, archive it instead."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /contacts/{id}/balance:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showContactBalance
+      summary: What is still open with a contact
+      description: >-
+        Needs `contacts.view` and `dues.view`. The remaining amounts (amount minus what is settled) of the open and
+        partly settled dues, by direction and currency, and their total in the base currency at today's rates.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/ContactBalanceInBase" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /dues:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listDues
+      summary: Money owed, in both directions
+      description: Needs `dues.view`. Cursor-paginated, newest first unless `sort` says otherwise.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: sort
+          in: query
+          required: false
+          description: "`due_on` puts the most urgent first and dues without a date last; `-due_on` is the reverse."
+          schema: { type: string, enum: [created_at, "-created_at", due_on, "-due_on"], default: "-created_at" }
+        - name: "filter[contact_id]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[direction]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/DueDirection" }
+        - name: "filter[kind]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/DueKind" }
+        - name: "filter[status]"
+          in: query
+          required: false
+          description: "One status, or several with commas between them: `open,partial` is everything still owed."
+          schema: { type: string }
+        - name: "filter[due_on][from]"
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: "filter[due_on][to]"
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: "filter[overdue]"
+          in: query
+          required: false
+          description: "`true` for the dues with `is_overdue`, `false` for all the others."
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Due" } }
+                  meta:
+                    type: object
+                    required: [next_cursor, totals]
+                    properties:
+                      next_cursor: { type: [string, "null"], description: Pass as `cursor` for the next page; null on the last page. }
+                      totals: { $ref: "#/components/schemas/DueTotals" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createDue
+      summary: Note money owed
+      description: >-
+        Needs `dues.create`. Makes a due of kind `other`, which moves no money. The other kinds are made by the module
+        they belong to: a loan, a shared expense, a milestone, an invoice, a vendor bill, an expense claim.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contact_id, direction, title, amount]
+              properties:
+                contact_id:
+                  allOf: [{ $ref: "#/components/schemas/Ulid" }]
+                  description: A contact of this workspace that is not archived.
+                direction: { $ref: "#/components/schemas/DueDirection" }
+                kind: { type: string, enum: [other], description: Can be left out. }
+                title: { type: string, maxLength: 150 }
+                amount: { $ref: "#/components/schemas/DueAmount" }
+                due_on: { $ref: "#/components/schemas/DueOn" }
+                notes: { type: [string, "null"], maxLength: 2000 }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/DueResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`idempotency_in_progress`: the first request with this key is still running."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`, or `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /dues/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showDue
+      summary: One due
+      description: Needs `dues.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/DueResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateDue
+      summary: Change, cancel or reopen a due
+      description: >-
+        Needs `dues.update`, on a due the caller made, or `dues.manage`. Send only what changes. The status follows
+        from what is settled; the one thing a person sets is `is_cancelled`.
+
+
+        Once something is settled, the contact, the direction and the currency are fixed and the due cannot be
+        cancelled (`409 due_has_payments`), and the amount cannot go below what is settled
+        (`422 validation_failed` on `amount`). Lowering the amount to exactly that settles the due.
+
+
+        A due that a record of another module made (`origin` is not null) is changed where that record is
+        (`409 due_has_origin`).
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contact_id:
+                  allOf: [{ $ref: "#/components/schemas/Ulid" }]
+                  description: A contact of this workspace that is not archived, unless it is the one it has.
+                direction: { $ref: "#/components/schemas/DueDirection" }
+                title: { type: string, maxLength: 150 }
+                amount: { $ref: "#/components/schemas/DueAmount" }
+                due_on: { $ref: "#/components/schemas/DueOn" }
+                notes: { type: [string, "null"], maxLength: 2000 }
+                is_cancelled: { type: boolean, description: "True cancels it, false opens a cancelled one again." }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/DueResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`due_has_payments`, or `due_has_origin` (`details.origin_type`)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteDue
+      summary: Delete a due
+      description: >-
+        Needs `dues.delete`, on a due the caller made, or `dues.manage`. For one that was noted by mistake; a debt that
+        was forgiven is cancelled instead. Not when something is settled, and not a due with an `origin`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`due_has_payments`, or `due_has_origin` (`details.origin_type`)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+components:
+  schemas:
+    ContactName: { type: string, maxLength: 150, description: "Kept as typed, without spaces around it." }
+    ContactPhone:
+      type: [string, "null"]
+      maxLength: 40
+      description: >-
+        Kept as typed, except that Arabic-Indic and Persian digits become 0-9 and invisible marks go. At least three
+        digits; besides them only spaces and `+ - ( ) . , ; / # *` and `x`.
+    ContactEmail: { type: [string, "null"], maxLength: 254, description: Kept as typed. }
+    ContactLinkedUserId:
+      type: [string, "null"]
+      description: >-
+        The user this contact is, when they are a member of the workspace too. Only an active member (`user_id` in
+        `GET /members`), and only one contact for each. Somebody who leaves the workspace later stays linked.
+    ContactOpenBalance:
+      type: object
+      description: >-
+        What is still open, by direction, one amount for each currency, in the order of the currency codes. Empty
+        lists when nothing is.
+      required: [receivable, payable]
+      additionalProperties: false
+      properties:
+        receivable: { type: array, items: { $ref: "#/components/schemas/Money" }, description: The contact owes the workspace. }
+        payable: { type: array, items: { $ref: "#/components/schemas/Money" }, description: The workspace owes the contact. }
+    ContactBalanceInBase:
+      type: object
+      required: [contact_id, receivable, payable, in_base]
+      additionalProperties: false
+      properties:
+        contact_id: { $ref: "#/components/schemas/Ulid" }
+        receivable: { type: array, items: { $ref: "#/components/schemas/Money" }, description: The contact owes the workspace. }
+        payable: { type: array, items: { $ref: "#/components/schemas/Money" }, description: The workspace owes the contact. }
+        in_base:
+          type: object
+          description: The same in the base currency of the workspace.
+          required: [receivable, payable, net, is_converted, unconverted_currencies]
+          additionalProperties: false
+          properties:
+            receivable: { $ref: "#/components/schemas/Money" }
+            payable: { $ref: "#/components/schemas/Money" }
+            net: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Receivable minus payable. Negative when the workspace owes more. }
+            is_converted: { $ref: "#/components/schemas/DueIsConverted" }
+            unconverted_currencies: { $ref: "#/components/schemas/DueUnconvertedCurrencies" }
+    DueIsConverted:
+      type: boolean
+      description: Whether amounts in other currencies are in it, converted at today's rates. Show it as an approximate amount then.
+    DueUnconvertedCurrencies:
+      type: array
+      description: Currencies that have no rate. Their amounts are missing from the totals, so name them next to the total.
+      items: { type: string }
+    Contact:
+      type: object
+      required: [id, name, phone, email, notes, is_client, is_vendor, is_employee, is_person, linked_user_id, is_archived, balance, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        phone: { type: [string, "null"] }
+        email: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        is_client: { type: boolean }
+        is_vendor: { type: boolean }
+        is_employee: { type: boolean }
+        is_person: { type: boolean }
+        linked_user_id: { type: [string, "null"] }
+        is_archived: { type: boolean, description: "Kept for its dues and records, not offered for new ones." }
+        balance:
+          anyOf: [{ $ref: "#/components/schemas/ContactOpenBalance" }, { type: "null" }]
+          description: Null for a member without `dues.view`.
+        can:
+          type: object
+          description: What the caller may do with it.
+          required: [update, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean, description: Also decides about archiving and restoring it. }
+            delete: { type: boolean, description: A contact in use is still refused. }
+        created_at: { type: string, format: date-time }
+    ContactResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Contact" }
+
+    DueDirection:
+      type: string
+      enum: [receivable, payable]
+      description: "`receivable`: the contact owes the workspace. `payable`: the workspace owes the contact."
+    DueKind:
+      type: string
+      enum: [loan, shared_expense, milestone, invoice, vendor_bill, expense_claim, other]
+    DueStatus:
+      type: string
+      enum: [open, partial, settled, cancelled]
+      description: "`open`: nothing is settled. `partial`: some of it. `settled`: all of it. `cancelled`: no longer owed."
+    DueAmount:
+      allOf: [{ $ref: "#/components/schemas/Money" }]
+      description: More than zero, at most 999999999999999 minor units, in a currency of `GET /currencies`.
+    DueOn:
+      type: [string, "null"]
+      format: date
+      description: The day it should be paid, from 1900-01-01 to 2200-12-31. Null when nothing was agreed.
+    Due:
+      type: object
+      required: [id, contact, direction, kind, title, amount, settled, remaining, due_on, status, is_overdue, origin, project_id, notes, attachments, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        contact:
+          type: object
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        direction: { $ref: "#/components/schemas/DueDirection" }
+        kind: { $ref: "#/components/schemas/DueKind" }
+        title: { type: string }
+        amount: { $ref: "#/components/schemas/Money" }
+        settled: { $ref: "#/components/schemas/Money" }
+        remaining: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What is still owed: zero when settled or cancelled." }
+        due_on: { type: [string, "null"], format: date }
+        status: { $ref: "#/components/schemas/DueStatus" }
+        is_overdue: { type: boolean, description: "Still owed, and `due_on` is before today in the timezone of the workspace." }
+        origin:
+          description: The record of another module that made it. Null for one a person noted here.
+          anyOf:
+            - type: object
+              required: [type, id]
+              additionalProperties: false
+              properties:
+                type: { type: string, description: "The kind of record, such as `invoice`. Each module adds its own." }
+                id: { $ref: "#/components/schemas/Ulid" }
+            - { type: "null" }
+        project_id: { type: [string, "null"], description: Set by the module that made the due. }
+        notes: { type: [string, "null"] }
+        attachments:
+          type: array
+          description: Added with `POST /attachments` and the type `due`. Empty for a member without `attachments.view`.
+          items: { $ref: "#/components/schemas/Attachment" }
+        can:
+          type: object
+          description: What the caller may do with it now. All false for a due with an `origin`.
+          required: [update, cancel, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            cancel: { type: boolean, description: Whether PATCH `is_cancelled` would be accepted. False once something is settled. }
+            delete: { type: boolean, description: False once something is settled. }
+        created_at: { type: string, format: date-time }
+    DueResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Due" }
+    DueTotals:
+      type: object
+      description: >-
+        Over all dues that match the filters, on this page or not, in the base currency of the workspace at today's
+        rates. Cancelled dues are not counted.
+      required: [receivable, payable, is_converted, unconverted_currencies]
+      additionalProperties: false
+      properties:
+        receivable: { $ref: "#/components/schemas/DueTotal" }
+        payable: { $ref: "#/components/schemas/DueTotal" }
+        is_converted: { $ref: "#/components/schemas/DueIsConverted" }
+        unconverted_currencies: { $ref: "#/components/schemas/DueUnconvertedCurrencies" }
+    DueTotal:
+      type: object
+      required: [amount, remaining]
+      additionalProperties: false
+      properties:
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: The dues as they were agreed. }
+        remaining: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What is still owed of them. }
