@@ -50,9 +50,8 @@ class HomeScreen extends ConsumerWidget {
                   icon: LucideIcons.mail,
                   message: context.t('home.confirm_email'),
                   actionLabel: context.t('home.confirm_email_action'),
-                  onAction: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const ConfirmEmailScreen()),
-                  ),
+                  onAction: () =>
+                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConfirmEmailScreen())),
                 ),
               ],
               const SectionGap(),
@@ -149,9 +148,7 @@ class _HomeContent extends ConsumerWidget {
             // The features page needs the right to see it; without it the sentence stands alone.
             actionLabel: capabilities.can('entitlements.view') ? context.t('home.empty_action') : null,
             actionIcon: LucideIcons.layoutGrid,
-            onAction: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const FeaturesScreen()),
-            ),
+            onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FeaturesScreen())),
           ),
         for (var i = 0; i < sections.length; i++) ...[
           if (i > 0) const SectionGap(),
@@ -254,11 +251,17 @@ class _HomeSkeleton extends StatelessWidget {
           SizedBox(height: AppSpacing.section),
           Row(
             children: [
-              Expanded(child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.card)),
+              Expanded(
+                child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.card),
+              ),
               SizedBox(width: AppSpacing.md),
-              Expanded(child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.card)),
+              Expanded(
+                child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.card),
+              ),
               SizedBox(width: AppSpacing.md),
-              Expanded(child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.card)),
+              Expanded(
+                child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.card),
+              ),
             ],
           ),
         ],

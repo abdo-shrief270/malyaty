@@ -23,6 +23,24 @@ class WorkspaceApi {
     return Workspace.fromJson(asJson(json['data']));
   }
 
+  /// `PATCH /workspaces/{id}`: needs `tenancy.manage`. The kind and the base currency never change.
+  Future<Workspace> update(
+    String id, {
+    required String name,
+    required String country,
+    required String timezone,
+    required String locale,
+  }) async {
+    final json = await _api.patch(
+      '/workspaces/$id',
+      body: {'name': name, 'country': country, 'timezone': timezone, 'locale': locale},
+    );
+    return Workspace.fromJson(asJson(json['data']));
+  }
+
+  /// `DELETE /workspaces/{id}`: the owner only. `403 two_factor_required` asks for a fresh second factor first.
+  Future<void> delete(String id) => _api.delete('/workspaces/$id');
+
   /// `GET /me/capabilities` for the workspace of the header. The answer is the object itself, without `data`.
   Future<Json> capabilitiesRaw() => _api.get('/me/capabilities');
 

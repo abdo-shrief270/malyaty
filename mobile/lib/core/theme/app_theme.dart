@@ -1,5 +1,3 @@
-import 'dart:ui' show FontFeature;
-
 import 'package:material_ui/material_ui.dart';
 
 /// The design tokens of docs/06-design-system.md, in one file. Feature code uses these and never a raw hex value,

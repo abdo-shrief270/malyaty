@@ -88,7 +88,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         ),
         FormError(_error, fields: const ['email']),
         const SizedBox(height: AppSpacing.xl),
-        AppButton(key: const Key('forgot-submit'), label: context.t('auth.forgot_submit'), loading: _busy, onPressed: _send),
+        AppButton(
+          key: const Key('forgot-submit'),
+          label: context.t('auth.forgot_submit'),
+          loading: _busy,
+          onPressed: _send,
+        ),
       ],
     );
   }

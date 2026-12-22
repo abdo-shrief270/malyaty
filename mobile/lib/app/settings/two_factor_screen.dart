@@ -158,9 +158,14 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
     Text(context.t('two_factor.secret_once'), style: AppText.caption),
     const SectionGap(),
     _codeField(context, label: context.t('auth.code'), digits: true, onSubmitted: _confirm),
-    FormError(_error, fields: const ['code']),
+    FormError(_error, fields: const ['code', 'recovery_code']),
     const SizedBox(height: AppSpacing.lg),
-    AppButton(key: const Key('two-factor-confirm'), label: context.t('two_factor.confirm'), loading: _busy, onPressed: _confirm),
+    AppButton(
+      key: const Key('two-factor-confirm'),
+      label: context.t('two_factor.confirm'),
+      loading: _busy,
+      onPressed: _confirm,
+    ),
   ];
 
   List<Widget> _recoveryStep(BuildContext context, List<String> codes) => [
@@ -172,8 +177,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final code in codes)
-            SelectableText(code, style: AppText.rowAmount, textDirection: TextDirection.ltr),
+          for (final code in codes) SelectableText(code, style: AppText.rowAmount, textDirection: TextDirection.ltr),
           const SizedBox(height: AppSpacing.sm),
           AppButton(
             key: const Key('two-factor-copy-codes'),
@@ -208,7 +212,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       digits: !_useRecoveryCode,
       onSubmitted: _disable,
     ),
-    FormError(_error, fields: const ['code']),
+    FormError(_error, fields: const ['code', 'recovery_code']),
     const SizedBox(height: AppSpacing.lg),
     AppButton(
       key: const Key('two-factor-disable'),

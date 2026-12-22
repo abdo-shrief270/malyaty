@@ -6,6 +6,7 @@ import '../core/widgets/widgets.dart';
 import 'app_strings.dart';
 import 'auth/confirm_email_screen.dart';
 import 'auth/sign_in_screen.dart';
+import 'settings/accept_invitation_screen.dart';
 import 'shell/shell_screen.dart';
 import 'workspace/create_workspace_screen.dart';
 
@@ -18,7 +19,9 @@ class RootGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Signing in or out anywhere (a pushed register screen, a 401 deep inside a feature) returns to this route.
     ref.listen(sessionProvider.select((s) => s.status), (previous, next) {
-      if (previous != next) Navigator.of(context).popUntil((route) => route.isFirst);
+      // At a cold start there is nothing to leave: what lies on top is the invitation whose link opened the app.
+      if (previous == SessionStatus.restoring || previous == next) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
     });
 
     final session = ref.watch(sessionProvider);
@@ -39,11 +42,28 @@ class RootGate extends ConsumerWidget {
   }
 }
 
-class _SignedIn extends ConsumerWidget {
+class _SignedIn extends ConsumerStatefulWidget {
   const _SignedIn();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SignedIn> createState() => _SignedInState();
+}
+
+class _SignedInState extends ConsumerState<_SignedIn> {
+  @override
+  void initState() {
+    super.initState();
+    // Back to the invitation that asked to sign in first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final token = ref.read(pendingInvitationProvider.notifier).take();
+      if (token == null) return;
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AcceptInvitationScreen(initialToken: token)));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final workspaces = ref.watch(workspacesProvider);
     if (workspaces.hasValue) {
       // A new account has no workspace: it creates its first one (or joins one by invitation).

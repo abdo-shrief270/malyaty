@@ -78,7 +78,7 @@ enum PinCheck {
   correct,
   wrong,
 
-  /// The limit of wrong PINs was reached: the lock was cleared and the user must be signed out.
+  /// The limit of wrong PINs was reached: the app stays locked and the user must be signed out.
   tooManyAttempts,
 }
 
@@ -87,15 +87,13 @@ enum PinCheck {
 /// the app was in the background for at least the timeout, and gives up after a limited number of wrong PINs.
 class AppLock {
   AppLock({
-    required SecureStore store,
-    required BiometricAuthenticator biometrics,
+    required this._store,
+    required this._biometrics,
     PinHasher? hasher,
     DateTime Function()? now,
     this.maxAttempts = defaultMaxAttempts,
     this.initialTimeoutSeconds = defaultTimeoutSeconds,
-  }) : _store = store,
-       _biometrics = biometrics,
-       _hasher = hasher ?? PinHasher(),
+  }) : _hasher = hasher ?? PinHasher(),
        _now = now ?? DateTime.now;
 
   static const storageKey = 'lock.settings';
@@ -130,12 +128,15 @@ class AppLock {
     remainingAttempts: (maxAttempts - _settings.failedAttempts).clamp(0, maxAttempts),
   );
 
+  /// No tries are left. Only signing out ([reset]) leads on from here, also after the app was closed and opened.
+  bool get _exhausted => _settings.enabled && _settings.failedAttempts >= maxAttempts;
+
   static bool isValidPin(String pin) => RegExp('^[0-9]{$pinLength}\$').hasMatch(pin);
 
   /// Cold start: reads the settings and, when the lock is on, starts locked.
   ///
-  /// Returns false when the stored settings exist but cannot be read. The lock cannot be checked then, so the
-  /// caller must end the session instead of opening the app without it.
+  /// Returns false when the caller must end the session instead of opening the app: the stored settings exist but
+  /// cannot be read, or the tries were used up and the app was closed before the sign-out was finished.
   Future<bool> load() async {
     final stored = await _read();
     _settings = stored ?? LockSettings(timeoutSeconds: initialTimeoutSeconds);
@@ -143,7 +144,7 @@ class AppLock {
     _locked = _settings.enabled;
     _backgroundedAt = null;
     _ready = true;
-    return stored != null;
+    return stored != null && !_exhausted;
   }
 
   /// Turns the lock on with [pin]. The app stays open: the person just proved they are here.
@@ -206,7 +207,9 @@ class AppLock {
     final since = _backgroundedAt;
     _backgroundedAt = null;
     if (_authenticating || since == null || !_settings.enabled || _locked) return;
-    if (_now().difference(since).inSeconds >= _settings.timeoutSeconds) _locked = true;
+    final away = _now().difference(since);
+    // A clock that went backwards says nothing about how long it was: lock.
+    if (away.isNegative || away.inSeconds >= _settings.timeoutSeconds) _locked = true;
   }
 
   Future<PinCheck> unlockWithPin(String pin) async {
@@ -217,16 +220,13 @@ class AppLock {
 
   /// Asks the system for a fingerprint or a face. False leaves the app locked; the PIN still works.
   Future<bool> unlockWithBiometrics(BiometricPrompt prompt) async {
-    if (!_settings.enabled || !_settings.biometric || _authenticating) return false;
+    if (!_settings.enabled || !_settings.biometric || _authenticating || _exhausted) return false;
     _authenticating = true;
     try {
       final recognised = await _biometrics.authenticate(prompt);
       if (recognised && _settings.enabled) {
         _locked = false;
-        if (_settings.failedAttempts != 0) {
-          _settings = _settings.copyWith(failedAttempts: 0);
-          await _write();
-        }
+        if (_settings.failedAttempts != 0) await _count(0);
       }
       return recognised && !_locked;
     } finally {
@@ -240,27 +240,33 @@ class AppLock {
     _settings = LockSettings(timeoutSeconds: initialTimeoutSeconds);
     _locked = false;
     _backgroundedAt = null;
-    await _store.delete(storageKey);
+    try {
+      await _store.delete(storageKey);
+    } on Exception {
+      // The session is already gone; the next sign-in resets the lock again.
+    }
   }
 
   Future<PinCheck> _check(String pin) async {
     final stored = _settings.pin;
     if (stored == null) return PinCheck.wrong;
+    if (_exhausted) return PinCheck.tooManyAttempts;
+    // The try is counted before it is checked, so closing the app in between does not give it back.
+    await _count(_settings.failedAttempts + 1);
     if (_hasher.verify(pin, stored)) {
-      if (_settings.failedAttempts != 0) {
-        _settings = _settings.copyWith(failedAttempts: 0);
-        await _write();
-      }
+      await _count(0);
       return PinCheck.correct;
     }
-    final failed = _settings.failedAttempts + 1;
-    if (failed >= maxAttempts) {
-      await reset();
-      return PinCheck.tooManyAttempts;
+    return _exhausted ? PinCheck.tooManyAttempts : PinCheck.wrong;
+  }
+
+  Future<void> _count(int failedAttempts) async {
+    _settings = _settings.copyWith(failedAttempts: failedAttempts);
+    try {
+      await _write();
+    } on Exception {
+      // Still counted for as long as the app runs.
     }
-    _settings = _settings.copyWith(failedAttempts: failed);
-    await _write();
-    return PinCheck.wrong;
   }
 
   /// The stored settings, the defaults when nothing is stored, or null when what is stored cannot be read.

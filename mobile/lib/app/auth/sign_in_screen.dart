@@ -137,24 +137,27 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         ),
         FormError(_error, fields: const ['email', 'password']),
         const SizedBox(height: AppSpacing.xl),
-        AppButton(key: const Key('sign-in-submit'), label: context.t('auth.sign_in'), loading: _busy, onPressed: _signIn),
+        AppButton(
+          key: const Key('sign-in-submit'),
+          label: context.t('auth.sign_in'),
+          loading: _busy,
+          onPressed: _signIn,
+        ),
         const SizedBox(height: AppSpacing.sm),
         AppButton(
           key: const Key('sign-in-forgot'),
           label: context.t('auth.forgot_link'),
           kind: AppButtonKind.text,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => ForgotPasswordScreen(email: _email.text.trim())),
-          ),
+          onPressed: () =>
+              Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => ForgotPasswordScreen(email: _email.text.trim()))),
         ),
         const SizedBox(height: AppSpacing.sm),
         AppButton(
           key: const Key('sign-in-register'),
           label: context.t('auth.register_link'),
           kind: AppButtonKind.secondary,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const RegisterScreen()),
-          ),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen())),
         ),
       ],
     );
@@ -181,7 +184,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         ),
         FormError(_error, fields: const ['code', 'recovery_code']),
         const SizedBox(height: AppSpacing.xl),
-        AppButton(key: const Key('sign-in-verify'), label: context.t('auth.verify'), loading: _busy, onPressed: _answer),
+        AppButton(
+          key: const Key('sign-in-verify'),
+          label: context.t('auth.verify'),
+          loading: _busy,
+          onPressed: _answer,
+        ),
         const SizedBox(height: AppSpacing.sm),
         AppButton(
           key: const Key('sign-in-toggle-recovery'),

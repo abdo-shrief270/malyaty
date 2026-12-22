@@ -16,6 +16,7 @@ import 'auth_api.dart';
 import 'capabilities.dart';
 import 'device_identity.dart';
 import 'session_controller.dart';
+import 'user.dart';
 import 'workspace.dart';
 import 'workspace_api.dart';
 
@@ -91,15 +92,22 @@ final selectedWorkspaceIdProvider = NotifierProvider<SelectedWorkspaceId, String
 /// `GET /me/workspaces`. The last answer is kept for display when the API cannot be reached.
 class WorkspacesController extends AsyncNotifier<List<Workspace>> {
   static const cacheName = 'workspaces';
+  String? _userId;
 
   @override
   Future<List<Workspace>> build() async {
     final userId = ref.watch(sessionProvider.select((s) => s.isSignedIn ? s.user?.id : null));
+    if (userId != _userId) {
+      // Another person: while their list loads, nothing of the last one's may be shown or used.
+      _userId = userId;
+      state = const AsyncLoading();
+    }
     if (userId == null) return const [];
     final cache = ref.read(displayCacheProvider);
+    final session = ref.read(sessionProvider.notifier);
     try {
       final json = await ref.read(workspaceApiProvider).listRaw();
-      unawaited(cache.write(cacheName, json));
+      if (session.isUser(userId)) unawaited(cache.write(cacheName, json));
       return WorkspaceApi.parseList(json);
     } on ApiFailure catch (failure) {
       final cached = failure is UnauthenticatedFailure ? null : cache.read(cacheName);
@@ -118,6 +126,32 @@ class WorkspacesController extends AsyncNotifier<List<Workspace>> {
     final workspace = await ref.read(workspaceApiProvider).create(type: type, name: name, baseCurrency: baseCurrency);
     add(workspace);
     return workspace;
+  }
+
+  /// `PATCH /workspaces/{id}` for the current workspace.
+  Future<Workspace> updateCurrent({
+    required String name,
+    required String country,
+    required String timezone,
+    required String locale,
+  }) async {
+    final id = ref.read(currentWorkspaceIdProvider)!;
+    final workspace = await ref
+        .read(workspaceApiProvider)
+        .update(id, name: name, country: country, timezone: timezone, locale: locale);
+    if (ref.mounted) {
+      state = AsyncData([for (final w in state.value ?? const <Workspace>[]) w.id == id ? workspace : w]);
+    }
+    return workspace;
+  }
+
+  /// `DELETE /workspaces/{id}` for the current workspace. The next one in the list becomes the current one.
+  Future<void> deleteCurrent() async {
+    final id = ref.read(currentWorkspaceIdProvider)!;
+    await ref.read(workspaceApiProvider).delete(id);
+    if (!ref.mounted) return;
+    state = AsyncData([...?state.value?.where((w) => w.id != id)]);
+    ref.invalidateSelf();
   }
 
   /// Adds a workspace the API just returned (created, or joined through an invitation) and switches to it.
@@ -160,15 +194,24 @@ final currentWorkspaceProvider = Provider<Workspace?>((ref) {
 /// changes them was saved ([refresh]), and when the API answers `403 module_disabled`. The last answer per
 /// workspace is kept for display when the API cannot be reached.
 class CapabilitiesLoader extends AsyncNotifier<Capabilities?> {
+  String? _userId;
+
   @override
   Future<Capabilities?> build() async {
+    final userId = ref.watch(sessionProvider.select((s) => s.isSignedIn ? s.user?.id : null));
     final workspaceId = ref.watch(currentWorkspaceIdProvider);
-    if (workspaceId == null) return null;
+    if (userId != _userId) {
+      // Another person in the same workspace holds other rights.
+      _userId = userId;
+      state = const AsyncLoading();
+    }
+    if (userId == null || workspaceId == null) return null;
     final cache = ref.read(displayCacheProvider);
+    final session = ref.read(sessionProvider.notifier);
     final cacheName = 'capabilities.$workspaceId';
     try {
       final json = await ref.read(workspaceApiProvider).capabilitiesRaw();
-      unawaited(cache.write(cacheName, json));
+      if (session.isUser(userId)) unawaited(cache.write(cacheName, json));
       return WorkspaceApi.parseCapabilities(json);
     } on ApiFailure catch (failure) {
       if (failure is ForbiddenFailure && failure.code == 'workspace_forbidden') {
@@ -235,11 +278,11 @@ class AppLockController extends Notifier<LockSnapshot> {
   }
 
   Future<void> _load() async {
-    final readable = await _lock.load();
+    final checkable = await _lock.load();
     if (!ref.mounted) return;
+    // The session ends before the state is published, so the app never opens without its lock.
+    if (!checkable) await _signOut();
     _publish();
-    // A lock that cannot be read cannot be checked: the session ends rather than open without it.
-    if (!readable) await _signOut();
   }
 
   Future<void> enable(String pin, {bool biometric = false}) async {
@@ -286,7 +329,7 @@ class AppLockController extends Notifier<LockSnapshot> {
   Future<PinCheck> _checked(Future<PinCheck> pending) async {
     final check = await pending;
     _publish();
-    // Too many wrong PINs: the lock is gone and so is the session.
+    // Too many wrong PINs: the app stays locked until the session is gone.
     if (check == PinCheck.tooManyAttempts) await _signOut();
     return check;
   }

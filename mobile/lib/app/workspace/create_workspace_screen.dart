@@ -36,7 +36,13 @@ class _CreateWorkspaceScreenState extends ConsumerState<CreateWorkspaceScreen> {
   Future<void> _create() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = ValidationFailure(fields: {'name': [context.t('validation.required')]}));
+      setState(
+        () => _error = ValidationFailure(
+          fields: {
+            'name': [context.t('validation.required')],
+          },
+        ),
+      );
       return;
     }
     setState(() {
@@ -112,9 +118,8 @@ class _CreateWorkspaceScreenState extends ConsumerState<CreateWorkspaceScreen> {
           AppButton(
             label: context.t('invite.have_one'),
             kind: AppButtonKind.text,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const AcceptInvitationScreen()),
-            ),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AcceptInvitationScreen())),
           ),
           AppButton(
             label: context.t('auth.sign_out'),

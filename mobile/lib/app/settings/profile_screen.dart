@@ -118,9 +118,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               chevron: !user.emailVerified,
               onTap: user.emailVerified
                   ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const ConfirmEmailScreen()),
-                    ),
+                  : () =>
+                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConfirmEmailScreen())),
             ),
             AppListRow(
               key: const Key('profile-language'),

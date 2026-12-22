@@ -38,7 +38,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final email = _email.text.trim();
     final local = <String, String>{
       if (name.isEmpty) 'name': context.t('validation.required'),
-      if (email.isEmpty) 'email': context.t('validation.required') else if (!email.contains('@')) 'email': context.t('validation.email'),
+      if (email.isEmpty)
+        'email': context.t('validation.required')
+      else if (!email.contains('@'))
+        'email': context.t('validation.email'),
       if (_password.text.length < 8) 'password': context.t('validation.password_min'),
     };
     if (local.isNotEmpty) {

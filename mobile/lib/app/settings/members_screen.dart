@@ -28,11 +28,8 @@ class MembersScreen extends ConsumerWidget {
               key: const Key('members-invite'),
               label: context.t('members.invite'),
               icon: LucideIcons.userPlus,
-              onPressed: () => showAppSheet<void>(
-                context,
-                title: context.t('members.invite'),
-                builder: (_) => const _InviteForm(),
-              ),
+              onPressed: () =>
+                  showAppSheet<void>(context, title: context.t('members.invite'), builder: (_) => const _InviteForm()),
             )
           : null,
       children: [
@@ -47,9 +44,7 @@ class MembersScreen extends ConsumerWidget {
                   AppListRow(
                     key: ValueKey('member-${member.id}'),
                     leading: InitialsAvatar(name: member.displayName),
-                    title: member.isMe
-                        ? context.t('members.you', {'name': member.displayName})
-                        : member.displayName,
+                    title: member.isMe ? context.t('members.you', {'name': member.displayName}) : member.displayName,
                     caption: member.isInvitation ? member.role.name : '${member.role.name} · ${member.email}',
                     status: switch (member.status) {
                       'invited' =>
@@ -250,10 +245,8 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
                       title: context.t('members.remove'),
                       message: context.t('members.remove_confirm', {'name': name}),
                       confirmLabel: context.t('members.remove'),
-                      then: () => _run(
-                        (api) => api.removeMember(_member.id),
-                        context.t('members.removed', {'name': name}),
-                      ),
+                      then: () =>
+                          _run((api) => api.removeMember(_member.id), context.t('members.removed', {'name': name})),
                     ),
             ),
           ],
@@ -362,7 +355,10 @@ class _InviteFormState extends ConsumerState<_InviteForm> {
           leftToRight: true,
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(context.t('members.role'), style: AppText.caption.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600)),
+        Text(
+          context.t('members.role'),
+          style: AppText.caption.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
+        ),
         const SizedBox(height: 6),
         AsyncBody<List<Role>>(
           value: roles,

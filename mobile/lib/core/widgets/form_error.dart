@@ -9,8 +9,11 @@ import 'failure_message.dart';
 String? fieldError(Object? error, String field) => error is ValidationFailure ? error.first(field) : null;
 
 /// A local validation result in the same shape as the API's, so a form shows both the same way.
-ValidationFailure localValidation(Map<String, String> messages) =>
-    ValidationFailure(fields: {for (final entry in messages.entries) entry.key: [entry.value]});
+ValidationFailure localValidation(Map<String, String> messages) => ValidationFailure(
+  fields: {
+    for (final entry in messages.entries) entry.key: [entry.value],
+  },
+);
 
 /// The sentence under a form for a failure that is not about one of its [fields]: wrong password, no connection,
 /// too many attempts. Shows nothing when there is no error or when the fields already say it.

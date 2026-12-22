@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/session/session_providers.dart';
 import '../core/theme/app_theme.dart';
 import 'app_strings.dart';
 import 'feature.dart';
@@ -9,11 +11,37 @@ import 'locale_controller.dart';
 import 'root_gate.dart';
 import 'settings/accept_invitation_screen.dart';
 
-class App extends ConsumerWidget {
+class App extends ConsumerStatefulWidget {
   const App({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<App> createState() => _AppState();
+}
+
+class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    // Registered before the navigator's own observer, so it hears the back button first.
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Android's back button on the lock screen leaves the app. It must not close the screens behind the lock.
+  @override
+  Future<bool> didPopRoute() async {
+    if (!ref.read(sessionProvider).isSignedIn || !ref.read(appLockProvider).locked) return false;
+    await SystemNavigator.pop();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final features = ref.watch(featuresProvider);
     return MaterialApp(
       onGenerateTitle: (context) => AppStrings.of(context).t('app.name'),

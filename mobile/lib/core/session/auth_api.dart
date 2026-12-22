@@ -62,7 +62,8 @@ class AuthApi {
     return AuthResult.fromJson(asJson(json['data']));
   }
 
-  Future<void> logout() => _api.post('/auth/logout', workspace: false);
+  /// Revokes [token]. It is passed in because the phone has already forgotten it by the time this is sent.
+  Future<void> logout(String token) => _api.post('/auth/logout', workspace: false, token: token);
 
   /// Answers the same whether or not the address has an account. The reset itself happens on the web link.
   Future<void> forgotPassword(String email) =>

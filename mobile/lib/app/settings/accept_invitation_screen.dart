@@ -27,6 +27,13 @@ class PendingInvitation extends Notifier<String?> {
   String? build() => null;
 
   void set(String? token) => state = token;
+
+  /// The token, handed out once.
+  String? take() {
+    final token = state;
+    if (token != null) state = null;
+    return token;
+  }
 }
 
 final pendingInvitationProvider = NotifierProvider<PendingInvitation, String?>(PendingInvitation.new);
@@ -160,7 +167,12 @@ class _AcceptInvitationScreenState extends ConsumerState<AcceptInvitationScreen>
           ),
         ),
       const SizedBox(height: AppSpacing.xl),
-      AppButton(key: const Key('invite-look-up'), label: context.t('invite.look_up'), loading: _busy, onPressed: _lookUp),
+      AppButton(
+        key: const Key('invite-look-up'),
+        label: context.t('invite.look_up'),
+        loading: _busy,
+        onPressed: _lookUp,
+      ),
     ];
   }
 
@@ -207,9 +219,8 @@ class _AcceptInvitationScreenState extends ConsumerState<AcceptInvitationScreen>
             icon: LucideIcons.mail,
             message: context.t('error.email_not_verified'),
             actionLabel: context.t('home.confirm_email_action'),
-            onAction: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const ConfirmEmailScreen()),
-            ),
+            onAction: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConfirmEmailScreen())),
           )
         else if (mismatch)
           NoticeCard(
@@ -231,7 +242,12 @@ class _AcceptInvitationScreenState extends ConsumerState<AcceptInvitationScreen>
       if (user == null)
         AppButton(key: const Key('invite-sign-in'), label: context.t('invite.sign_in_first'), onPressed: _signInFirst)
       else
-        AppButton(key: const Key('invite-accept'), label: context.t('invite.accept'), loading: _busy, onPressed: _accept),
+        AppButton(
+          key: const Key('invite-accept'),
+          label: context.t('invite.accept'),
+          loading: _busy,
+          onPressed: _accept,
+        ),
       const SizedBox(height: AppSpacing.sm),
       AppButton(
         label: context.t('invite.other'),

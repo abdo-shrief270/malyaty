@@ -48,7 +48,7 @@ class PlatformBiometricAuthenticator implements BiometricAuthenticator {
         biometricOnly: true,
         authMessages: [
           AndroidAuthMessages(signInTitle: prompt.title, cancelButton: prompt.cancel),
-          IOSAuthMessages(cancelButton: prompt.cancel),
+          IOSAuthMessages(localizedFallbackTitle: prompt.cancel),
         ],
       );
     } on Exception {

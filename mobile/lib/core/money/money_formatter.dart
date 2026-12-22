@@ -60,11 +60,7 @@ class MoneyFormatter {
   /// Digits after the decimal point for [currency]: EGP 2, KWD 3, JPY 0.
   int exponentOf(String currency) => exponents[currency] ?? _exponents[currency] ?? 2;
 
-  MoneyParts parts(
-    Money money, {
-    MoneySign sign = MoneySign.auto,
-    MoneyFraction fraction = MoneyFraction.whenNeeded,
-  }) {
+  MoneyParts parts(Money money, {MoneySign sign = MoneySign.auto, MoneyFraction fraction = MoneyFraction.whenNeeded}) {
     return MoneyParts(
       number: hidden ? mask : _number(money, sign, fraction),
       currency: currencyLabel(money.currency),

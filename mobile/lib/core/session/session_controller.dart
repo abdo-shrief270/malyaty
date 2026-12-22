@@ -10,7 +10,6 @@ import '../storage/display_cache.dart';
 import '../storage/storage_providers.dart';
 import 'auth_api.dart';
 import 'session_providers.dart';
-import 'user.dart';
 
 enum SessionStatus {
   /// The app just started and is reading the token from secure storage.
@@ -62,7 +61,8 @@ class SessionController extends Notifier<SessionState> {
     } on Exception {
       token = null;
     }
-    if (!ref.mounted) return;
+    // Signed out in the meantime (the app lock could not be checked): what was read no longer counts.
+    if (!ref.mounted || state.status != SessionStatus.restoring) return;
     if (token == null) {
       state = const SessionState(status: SessionStatus.signedOut);
       return;
@@ -71,11 +71,19 @@ class SessionController extends Notifier<SessionState> {
     if (user != null) {
       // Show the app at once with what was known, and check with the API behind it.
       state = SessionState(status: SessionStatus.signedIn, user: user, token: token);
-      unawaited(refreshUser().catchError((Object _) {}));
+      unawaited(_refreshQuietly());
       return;
     }
     state = SessionState(status: SessionStatus.restoring, token: token);
     await retry();
+  }
+
+  Future<void> _refreshQuietly() async {
+    try {
+      await refreshUser();
+    } on ApiFailure {
+      // The app keeps showing the user it knew; a 401 has already ended the session.
+    }
   }
 
   /// Fetches the user again when the app started with a token but could not reach the API.
@@ -151,22 +159,40 @@ class SessionController extends Notifier<SessionState> {
     await _storeUser(User.fromJson(json));
   }
 
+  /// Whether [userId] is (still) the one signed in. Asked when an answer arrives, before it is kept.
+  bool isUser(String userId) => state.isSignedIn && state.user?.id == userId;
+
   void dismissConfirmEmailPrompt() {
     if (!state.confirmEmailPrompt) return;
     state = SessionState(status: state.status, user: state.user, token: state.token);
   }
 
-  /// Signs out: `POST /auth/logout` revokes the device token, then everything about the session is removed from
-  /// the phone. The phone is cleared even when the API cannot be reached.
+  /// Signs out. The app shows the sign-in screen at once and everything about the session is removed from the phone;
+  /// `POST /auth/logout` revokes the device token beside that. A slow or missing connection never keeps somebody
+  /// signed in: after too many wrong PINs the app must not stay open while a request runs.
   Future<void> signOut() async {
-    if (state.token != null) {
-      try {
-        await _auth.logout();
-      } on ApiFailure {
-        // Offline or already revoked: the token is removed from this phone either way.
-      }
-    }
+    final inMemory = state.token;
+    state = const SessionState(status: SessionStatus.signedOut);
+    final token = inMemory ?? await _storedToken();
+    final revoked = token == null ? null : _revoke(token);
     await _clear();
+    await revoked;
+  }
+
+  Future<void> _revoke(String token) async {
+    try {
+      await _auth.logout(token);
+    } on ApiFailure {
+      // Offline or already revoked: the token is removed from this phone either way.
+    }
+  }
+
+  Future<String?> _storedToken() async {
+    try {
+      return await ref.read(secureStoreProvider).read(tokenKey);
+    } on Exception {
+      return null;
+    }
   }
 
   /// The API answered `401` to [token]: the session is over. Nothing is sent; the phone is cleared.
@@ -180,8 +206,16 @@ class SessionController extends Notifier<SessionState> {
     final user = result.user;
     if (token == null || user == null) throw const ServerFailure();
     final store = ref.read(secureStoreProvider);
-    await store.write(tokenKey, token);
-    await store.write(userKey, jsonEncode(user.toJson()));
+    // A new session starts without the lock of an earlier one, whatever ended that.
+    await ref.read(appLockProvider.notifier).reset();
+    try {
+      await store.write(tokenKey, token);
+      await store.write(userKey, jsonEncode(user.toJson()));
+    } on Exception {
+      // Without secure storage the token has nowhere to be kept: the sign-in failed.
+      await _revoke(token);
+      throw const ServerFailure(code: 'storage_unavailable');
+    }
     if (!ref.mounted) return;
     // A phone that has no language chosen yet follows the account's language.
     final prefs = ref.read(keyValueStoreProvider);
@@ -199,7 +233,14 @@ class SessionController extends Notifier<SessionState> {
   Future<void> _storeUser(User user) async {
     final token = state.token;
     if (token == null) return;
-    await ref.read(secureStoreProvider).write(userKey, jsonEncode(user.toJson()));
+    final store = ref.read(secureStoreProvider);
+    try {
+      await store.write(userKey, jsonEncode(user.toJson()));
+      // Signed out while it was being written: nothing about the user may stay behind.
+      if (ref.mounted && state.token != token) await store.delete(userKey);
+    } on Exception {
+      // Kept in memory; it is fetched again at the next start.
+    }
     if (!ref.mounted || state.token != token) return;
     state = SessionState(
       status: SessionStatus.signedIn,
@@ -216,11 +257,16 @@ class SessionController extends Notifier<SessionState> {
     final prefs = ref.read(keyValueStoreProvider);
     final cache = ref.read(displayCacheProvider);
     final lock = ref.read(appLockProvider.notifier);
+    // The token goes before the lock: if the app is closed half-way, there is never a token without its lock.
     try {
       await secure.delete(tokenKey);
       await secure.delete(userKey);
     } on Exception {
-      // Nothing more can be done here; the token is no longer used by the app.
+      try {
+        await secure.deleteAll();
+      } on Exception {
+        // Nothing more can be done here; the token is no longer used by the app.
+      }
     }
     await lock.reset();
     await prefs.remove(selectedWorkspaceKey);

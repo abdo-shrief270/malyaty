@@ -52,9 +52,10 @@ class ApiClient {
   Future<Json> get(String path, {Map<String, String?> query = const {}, bool workspace = true}) =>
       _send('GET', path, query: query, workspace: workspace);
 
-  /// [authenticated] is false for the calls a guest makes (sign in, register, forgot password).
-  Future<Json> post(String path, {Json? body, bool workspace = true, bool authenticated = true}) =>
-      _send('POST', path, body: body, workspace: workspace, authenticated: authenticated);
+  /// [authenticated] is false for the calls a guest makes (sign in, register, forgot password). [token] is sent
+  /// instead of the session's: only sign-out needs it, because the phone forgets the token before the API answers.
+  Future<Json> post(String path, {Json? body, bool workspace = true, bool authenticated = true, String? token}) =>
+      _send('POST', path, body: body, workspace: workspace, authenticated: authenticated, token: token);
 
   Future<Json> patch(String path, {Json? body, bool workspace = true}) =>
       _send('PATCH', path, body: body, workspace: workspace);
@@ -71,8 +72,9 @@ class ApiClient {
     Json? body,
     bool workspace = true,
     bool authenticated = true,
+    String? token,
   }) async {
-    final token = authenticated ? readToken() : null;
+    if (authenticated) token ??= readToken();
     final request = http.Request(method, _uri(path, query));
     request.headers['Accept'] = 'application/json';
     request.headers['Accept-Language'] = readLanguage();
@@ -100,7 +102,9 @@ class ApiClient {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final decoded = _decode(response);
       if (decoded is Map<String, dynamic>) return decoded;
-      return decoded == null ? <String, dynamic>{} : <String, dynamic>{'data': decoded};
+      if (response.bodyBytes.isEmpty) return <String, dynamic>{};
+      // Not the API: a hotel's or an airport's sign-in page answers 200 with HTML.
+      throw const ServerFailure(code: 'unexpected_response');
     }
 
     final failure = _failure(response);

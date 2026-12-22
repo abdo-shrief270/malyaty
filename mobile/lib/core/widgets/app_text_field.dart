@@ -64,7 +64,10 @@ class _AppTextFieldState extends State<AppTextField> {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs, bottom: 6),
-          child: Text(widget.label, style: AppText.caption.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600)),
+          child: Text(
+            widget.label,
+            style: AppText.caption.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
+          ),
         ),
         TextField(
           controller: widget.controller,

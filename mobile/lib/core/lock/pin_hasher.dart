@@ -37,7 +37,11 @@ class PinHasher {
 
   PinHash hash(String pin) {
     final salt = Uint8List.fromList(List<int>.generate(16, (_) => _random.nextInt(256)));
-    return PinHash(salt: base64Encode(salt), hash: base64Encode(_derive(pin, salt, iterations)), iterations: iterations);
+    return PinHash(
+      salt: base64Encode(salt),
+      hash: base64Encode(_derive(pin, salt, iterations)),
+      iterations: iterations,
+    );
   }
 
   bool verify(String pin, PinHash stored) {

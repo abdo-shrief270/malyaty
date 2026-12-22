@@ -19,7 +19,7 @@ import '../settings/profile_screen.dart';
 import '../settings/roles_screen.dart';
 import '../settings/two_factor_screen.dart';
 import '../settings/usage_screen.dart';
-import 'shell_nav.dart';
+import '../workspace/workspace_settings_screen.dart';
 import 'shell_screen.dart';
 
 /// "More": the `nav` entries that did not fit in the bar, then the modules that could be switched on (faded and
@@ -50,6 +50,14 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     bool can(String permission) => capabilities?.can(permission) ?? false;
 
     final workspaceRows = <Widget>[
+      if (can('tenancy.view'))
+        AppListRow(
+          key: const Key('more-workspace'),
+          leading: const Icon(LucideIcons.settings),
+          title: context.t('workspace.settings'),
+          chevron: true,
+          onTap: () => _push(const WorkspaceSettingsScreen()),
+        ),
       if (can('tenancy.view'))
         AppListRow(
           key: const Key('more-members'),
@@ -205,7 +213,11 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
             ),
             if (AppConfig.environment != 'production') ...[
               const SizedBox(height: AppSpacing.lg),
-              Text('${AppConfig.environment} · ${AppConfig.version}', style: AppText.caption, textAlign: TextAlign.center),
+              Text(
+                '${AppConfig.environment} · ${AppConfig.version}',
+                style: AppText.caption,
+                textAlign: TextAlign.center,
+              ),
             ],
           ],
         ),

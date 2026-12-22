@@ -31,6 +31,6 @@ final localeProvider = NotifierProvider<LocaleController, Locale?>(LocaleControl
 /// out amounts.
 final languageCodeProvider = Provider<String>((ref) {
   final chosen = ref.watch(localeProvider);
-  final code = (chosen ?? WidgetsBinding.instance.platformDispatcher.locale).languageCode;
+  final code = (chosen ?? WidgetsBinding.instance.platformDispatcher.locales.firstOrNull)?.languageCode;
   return code == 'en' ? 'en' : 'ar';
 });

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/lock/app_lock.dart';
 import '../../core/session/session_providers.dart';
 import '../../core/widgets/widgets.dart';
+import '../app_config.dart';
 import '../app_strings.dart';
 import 'pin_entry.dart';
 
@@ -16,7 +17,9 @@ class LockSettingsScreen extends ConsumerWidget {
   /// Opens the pad and returns the PIN that was entered, or null when the screen was left.
   static Future<String?> _ask(BuildContext context, String title, {String? intro}) {
     return Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => PinPromptScreen(title: title, intro: intro)),
+      MaterialPageRoute(
+        builder: (_) => PinPromptScreen(title: title, intro: intro),
+      ),
     );
   }
 
@@ -81,10 +84,7 @@ class LockSettingsScreen extends ConsumerWidget {
         children: [
           Text(context.t('lock.intro'), style: AppText.body),
           const SizedBox(height: AppSpacing.md),
-          Text(
-            context.t('lock.intro_attempts', {'count': AppLock.defaultMaxAttempts}),
-            style: AppText.caption,
-          ),
+          Text(context.t('lock.intro_attempts', {'count': AppConfig.lockMaxAttempts}), style: AppText.caption),
         ],
       );
     }
@@ -115,6 +115,8 @@ class LockSettingsScreen extends ConsumerWidget {
                 key: ValueKey('lock-timeout-$seconds'),
                 title: seconds == 0
                     ? context.t('lock.timeout_now')
+                    : seconds == 60
+                    ? context.t('lock.timeout_minute')
                     : seconds % 60 == 0
                     ? context.t('lock.timeout_minutes', {'count': seconds ~/ 60})
                     : context.t('lock.timeout_seconds', {'count': seconds}),
@@ -165,7 +167,10 @@ class PinPromptScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Semantics(header: true, child: Text(title, style: AppText.sectionTitle, textAlign: TextAlign.center)),
+                Semantics(
+                  header: true,
+                  child: Text(title, style: AppText.sectionTitle, textAlign: TextAlign.center),
+                ),
                 if (intro != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(intro!, style: AppText.caption, textAlign: TextAlign.center),

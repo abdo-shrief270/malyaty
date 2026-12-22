@@ -11,11 +11,7 @@ import 'create_workspace_screen.dart';
 /// The workspace switcher: the list of `GET /me/workspaces`, creating a workspace, and joining one by invitation.
 /// Picking a workspace is remembered on the phone; the capabilities are fetched again for it.
 Future<void> showWorkspaceSwitcher(BuildContext context) {
-  return showAppSheet<void>(
-    context,
-    title: context.t('workspace.switch'),
-    builder: (_) => const _WorkspaceSwitcher(),
-  );
+  return showAppSheet<void>(context, title: context.t('workspace.switch'), builder: (_) => const _WorkspaceSwitcher());
 }
 
 class _WorkspaceSwitcher extends ConsumerWidget {

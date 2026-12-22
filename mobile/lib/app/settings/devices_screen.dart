@@ -59,8 +59,7 @@ class DevicesScreen extends ConsumerWidget {
                     caption: device.lastSeenAt == null
                         ? context.strings.maybe('devices.platform.${device.platform}') ?? device.platform
                         : context.t('devices.last_seen', {
-                            'platform':
-                                context.strings.maybe('devices.platform.${device.platform}') ?? device.platform,
+                            'platform': context.strings.maybe('devices.platform.${device.platform}') ?? device.platform,
                             'when': formatMoment(context.strings, device.lastSeenAt!),
                           }),
                     status: device.current ? context.t('devices.current') : null,

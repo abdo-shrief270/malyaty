@@ -19,12 +19,7 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget body = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.gutter,
-        AppSpacing.sm,
-        AppSpacing.gutter,
-        AppSpacing.xl,
-      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, AppSpacing.xl),
       children: children,
     );
     if (onRefresh != null) body = RefreshIndicator(onRefresh: onRefresh!, child: body);

@@ -19,9 +19,8 @@ class RolesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final roles = ref.watch(rolesProvider);
     final canManage = ref.watch(canProvider('tenancy.manage'));
-    void open(Role? role) => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => RoleEditorScreen(role: role)),
-    );
+    void open(Role? role) =>
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoleEditorScreen(role: role)));
 
     return AppPage(
       title: context.t('roles.title'),

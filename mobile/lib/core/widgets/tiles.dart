@@ -39,13 +39,7 @@ class StatTile extends StatelessWidget {
 /// An action tile (design system §6): an icon over a word. The first of a row is [primary] (`primary` fill, white
 /// text); the others are `primary-soft` with `primary-strong` text. Never an icon alone.
 class ActionTile extends StatelessWidget {
-  const ActionTile({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.primary = false,
-  });
+  const ActionTile({super.key, required this.icon, required this.label, required this.onPressed, this.primary = false});
 
   final IconData icon;
   final String label;
