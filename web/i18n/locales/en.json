@@ -36,6 +36,7 @@
     "unreachable_text": "The service did not answer. Check your connection and try again.",
     "go_home": "Go to the start page",
     "codes": {
+      "identity_changed": "Somebody else signed in to this browser, so nothing was saved. The page is opening again.",
       "network_error": "We could not reach the service. Check your connection and try again.",
       "invalid_response": "We could not reach the service. Check your connection and try again.",
       "workspace_missing": "Choose a workspace first.",
@@ -62,7 +63,8 @@
     "home": "Home",
     "settings": "Settings",
     "more": "More",
-    "more_hint": "Switched off. Open one to see how to turn it on."
+    "more_hint": "Switched off. Open one to see how to turn it on.",
+    "refresh_failed": "We could not refresh. What you see may be out of date."
   },
   "auth": {
     "sign_out": "Sign out",
@@ -428,6 +430,7 @@
     "empty": "Nothing has been recorded yet.",
     "system": "The system",
     "someone": "A former member",
+    "via_support": "by support",
     "columns": {
       "when": "When",
       "who": "Who",

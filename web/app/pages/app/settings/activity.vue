@@ -30,7 +30,10 @@ const when = (entry: Activity): string => formatDateTime(entry.created_at, local
     <UiAsync :pending="activity.pending.value" :error="activity.error.value" :empty="!activity.items.value.length" :empty-message="t('activity.empty')" @retry="activity.reload()">
       <UiTable :columns="columns" :rows="activity.items.value" :row-key="(entry) => entry.id" :caption="t('settings.sections.activity')" data-testid="activity">
         <template #cell-when="{ row }"><span class="tabular-nums text-muted">{{ when(row) }}</span></template>
-        <template #cell-who="{ row }">{{ row.user ? (row.user.name ?? t('activity.someone')) : t('activity.system') }}</template>
+        <template #cell-who="{ row }">
+          {{ row.user ? (row.user.name ?? t('activity.someone')) : t('activity.system') }}
+          <span v-if="row.via_support" class="ms-1 inline-block rounded-full bg-primary-soft px-2 text-caption font-semibold text-primary-strong" data-testid="via-support">{{ t('activity.via_support') }}</span>
+        </template>
         <template #cell-what="{ row }">{{ labels.activityName(row.action) }}</template>
       </UiTable>
       <UiLoadMore :has-more="activity.hasMore.value" :loading="activity.loadingMore.value" :error="activity.moreError.value" @more="activity.loadMore()" />
