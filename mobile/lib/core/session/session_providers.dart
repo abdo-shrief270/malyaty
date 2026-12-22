@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
@@ -7,9 +8,11 @@ import '../../app/app_config.dart';
 import '../../app/locale_controller.dart';
 import '../api/api_client.dart';
 import '../api/api_failure.dart';
+import '../device/device_channel.dart';
 import '../lock/app_lock.dart';
 import '../lock/biometric_authenticator.dart';
 import '../lock/pin_hasher.dart';
+import '../reference/device_region.dart';
 import '../storage/display_cache.dart';
 import '../storage/storage_providers.dart';
 import 'auth_api.dart';
@@ -59,6 +62,17 @@ final authApiProvider = Provider<AuthApi>((ref) => AuthApi(ref.watch(apiClientPr
 final workspaceApiProvider = Provider<WorkspaceApi>((ref) => WorkspaceApi(ref.watch(apiClientProvider)));
 
 final deviceIdentityProvider = Provider<DeviceIdentity>((ref) => const PlatformDeviceIdentity());
+
+final deviceTimezoneProvider = Provider<DeviceTimezone>((ref) => const PlatformDeviceTimezone());
+
+/// Asks where the phone is. A function, not a value: people travel, so it is read every time.
+final readDeviceRegionProvider = Provider<Future<DeviceRegion> Function()>((ref) {
+  final timezone = ref.watch(deviceTimezoneProvider);
+  return () async => DeviceRegion.of(
+    timezoneName: await timezone.read(),
+    localeCountry: WidgetsBinding.instance.platformDispatcher.locales.firstOrNull?.countryCode,
+  );
+});
 
 // ---------------------------------------------------------------------------------------------------------------
 // The session
@@ -141,9 +155,20 @@ class WorkspacesController extends AsyncNotifier<Owned<List<Workspace>>> {
 
   void _show(List<Workspace> workspaces) => state = AsyncData((owner: ref.read(_userIdProvider), value: workspaces));
 
-  /// `POST /workspaces`, then switches to the new workspace.
-  Future<Workspace> create({required String type, required String name, String? baseCurrency}) async {
-    final workspace = await ref.read(workspaceApiProvider).create(type: type, name: name, baseCurrency: baseCurrency);
+  /// `POST /workspaces`, then switches to the new workspace. With [timezoneIsGuess] the timezone came from the phone
+  /// and not from the user: when the API does not know it, the workspace is created without it.
+  Future<Workspace> create({
+    required String type,
+    required String name,
+    String? baseCurrency,
+    String? country,
+    String? timezone,
+    bool timezoneIsGuess = false,
+  }) async {
+    Future<Workspace> send(String? timezone) => ref
+        .read(workspaceApiProvider)
+        .create(type: type, name: name, baseCurrency: baseCurrency, country: country, timezone: timezone);
+    final workspace = timezoneIsGuess ? await withGuessedTimezone(timezone, send) : await send(timezone);
     add(workspace);
     return workspace;
   }
@@ -278,8 +303,11 @@ final biometricAuthenticatorProvider = Provider<BiometricAuthenticator>((ref) =>
 
 final pinHasherProvider = Provider<PinHasher>((ref) => PinHasher());
 
-/// The clock of the app lock; a test moves it forward.
+/// The clock on the wall; a test moves it.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// The clock nobody can set, which the app lock measures with.
+final bootClockProvider = Provider<BootClock>((ref) => const PlatformBootClock());
 
 /// The app lock for the UI: the plain-Dart [AppLock] with its state published to widgets.
 class AppLockController extends Notifier<LockSnapshot> {
@@ -289,7 +317,9 @@ class AppLockController extends Notifier<LockSnapshot> {
   LockSnapshot build() {
     _lock = AppLock(
       store: ref.watch(secureStoreProvider),
+      marks: ref.watch(keyValueStoreProvider),
       biometrics: ref.watch(biometricAuthenticatorProvider),
+      bootClock: ref.watch(bootClockProvider),
       hasher: ref.watch(pinHasherProvider),
       now: ref.watch(clockProvider),
       maxAttempts: AppConfig.lockMaxAttempts,
@@ -307,10 +337,12 @@ class AppLockController extends Notifier<LockSnapshot> {
     _publish();
   }
 
-  Future<void> enable(String pin, {bool biometric = false}) async {
-    await _lock.enable(pin, biometric: biometric);
+  Future<void> enable(String pin) async {
+    await _lock.enable(pin);
     _publish();
   }
+
+  Future<PinCheck> verifyPin(String pin) => _checked(_lock.verifyPin(pin));
 
   Future<PinCheck> disable(String pin) => _checked(_lock.disable(pin));
 
@@ -324,21 +356,25 @@ class AppLockController extends Notifier<LockSnapshot> {
     return unlocked;
   }
 
-  Future<bool> setBiometric(bool on) async {
-    final result = await _lock.setBiometric(on);
+  Future<PinCheck> enableBiometric(String pin) => _checked(_lock.enableBiometric(pin));
+
+  Future<void> disableBiometric() async {
+    await _lock.disableBiometric();
     _publish();
-    return result;
   }
 
-  Future<void> setTimeoutSeconds(int seconds) async {
-    await _lock.setTimeoutSeconds(seconds);
-    _publish();
-  }
+  bool needsPinForTimeout(int seconds) => _lock.needsPinForTimeout(seconds);
+
+  Future<PinCheck> setTimeoutSeconds(int seconds, {String? pin}) =>
+      _checked(_lock.setTimeoutSeconds(seconds, pin: pin));
 
   void appBackgrounded() => _lock.appBackgrounded();
 
-  void appResumed() {
-    _lock.appResumed();
+  /// Published twice: at once, so the app is covered or locked in the same frame, and when the time away is known.
+  Future<void> appResumed() async {
+    final decided = _lock.appResumed();
+    _publish();
+    await decided;
     _publish();
   }
 

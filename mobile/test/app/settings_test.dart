@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malyaty/app/app.dart';
+import 'package:malyaty/app/root_gate.dart';
+import 'package:malyaty/app/settings/accept_invitation_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fakes.dart';
@@ -229,7 +231,18 @@ void main() {
   }
 
   testWidgets('a member without the right to manage sees no controls', (tester) async {
-    await open(tester, 'members', small: false, prepare: viewer);
+    await open(
+      tester,
+      'members',
+      small: false,
+      prepare: (api) {
+        viewer(api);
+        api.json('GET /members', {
+          'data': [memberJson(id: 'm2', name: 'Kholoud'), memberJson(id: 'm1', name: 'Sara Adel', isMe: true)],
+          'meta': {'next_cursor': null},
+        });
+      },
+    );
     expect(find.byKey(const Key('members-invite')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('member-m2')));
     await tester.pumpAndSettle();
@@ -237,6 +250,158 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('member-m1')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('member-leave')), findsOneWidget);
+  });
+
+  testWidgets('nothing is offered on the owner that the API always refuses', (tester) async {
+    await open(
+      tester,
+      'members',
+      small: false,
+      prepare: (api) {
+        // An admin: may manage members, but nobody changes the owner, and nobody changes themself.
+        api
+          ..json('GET /me/capabilities', capabilitiesJson(permissions: const ['tenancy.view', 'tenancy.manage']))
+          ..json('GET /members', {
+            'data': [
+              memberJson(id: 'm1', name: 'Omar', role: 'owner', roleName: 'Owner'),
+              memberJson(id: 'm2', name: 'Kholoud'),
+              memberJson(id: 'm3', name: 'Sara Adel', role: 'admin', roleName: 'Admin', isMe: true),
+            ],
+            'meta': {'next_cursor': null},
+          });
+      },
+    );
+    await tester.tap(find.byKey(const ValueKey('member-m1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('member-remove')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('member-m3')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('member-leave')), findsOneWidget);
+    expect(find.byKey(const Key('member-remove')), findsNothing);
+    await tester.tapAt(const Offset(20, 60));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('member-m2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('member-remove')), findsOneWidget);
+    expect(find.byKey(const Key('member-hand-over')), findsNothing, reason: 'only the owner may');
+  });
+
+  for (final language in ['ar', 'en']) {
+    String t(String key, [Map<String, Object?> params = const {}]) => text(key, language: language, params: params);
+
+    testWidgets('the owner hands the workspace over, and can then leave ($language)', (tester) async {
+      const name = 'Kholoud Abdelrahman Mostafa Elsayed';
+      final h = await open(tester, 'members', language: language);
+      await tapVisible(tester, find.byKey(const ValueKey('member-m1')));
+      expect(find.byKey(const Key('member-owner-help')), findsOneWidget);
+      expect(find.byKey(const Key('member-leave')), findsNothing, reason: 'the API refuses it');
+      Navigator.of(tester.element(find.byKey(const Key('member-owner-help')))).pop();
+      await tester.pumpAndSettle();
+
+      // Not to somebody who has not joined yet.
+      await tapVisible(tester, find.byKey(const ValueKey('member-m3')));
+      expect(find.byKey(const Key('member-hand-over')), findsNothing);
+      Navigator.of(tester.element(find.text(t('members.withdraw')))).pop();
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.byKey(const ValueKey('member-m2')));
+      await tapVisible(tester, find.byKey(const Key('member-hand-over')));
+      expect(find.text(t('members.hand_over_title', {'name': name})), findsOneWidget);
+      expect(h.api.sent('PATCH /members/m2'), isEmpty);
+
+      final adminRights = ownerPermissions.where((p) => p != 'tenancy.delete').toList();
+      h.api
+        ..json('PATCH /members/m2', {'data': memberJson(id: 'm2', name: name, role: 'owner', roleName: 'Owner')})
+        ..json('GET /me/capabilities', capabilitiesJson(permissions: adminRights))
+        ..json('GET /members', {
+          'data': [
+            memberJson(id: 'm2', name: name, role: 'owner', roleName: 'Owner'),
+            memberJson(id: 'm1', name: 'Sara Adel', role: 'admin', roleName: 'Admin', isMe: true),
+          ],
+          'meta': {'next_cursor': null},
+        });
+      await tapVisible(tester, find.text(t('members.hand_over')).last);
+      expect(h.api.lastBody('PATCH /members/m2'), {'role_id': '01ROLEowner'});
+      expect(find.text(t('members.handed_over', {'name': name})), findsOneWidget);
+      await tapVisible(tester, find.byKey(const ValueKey('member-m1')));
+      expect(find.byKey(const Key('member-leave')), findsOneWidget);
+    });
+
+    testWidgets('the activity log: words, support, pages ($language)', (tester) async {
+      Map<String, Object?> entry(int id, String action, {String? user = 'Omar', bool? support}) => {
+        'id': 'a$id',
+        'user': user == null ? null : {'id': 'u1', 'name': user},
+        'action': action,
+        'subject_type': 'member',
+        'subject_id': 'm2',
+        'changes': null,
+        'created_at': '2026-12-20T10:00:00Z',
+        'via_support': ?support,
+      };
+      var broken = true;
+      final h = await open(
+        tester,
+        'activity',
+        language: language,
+        prepare: (api) => api.on('GET /activity', (request) {
+          if (request.url.queryParameters['cursor'] == null) {
+            return FakeApi.jsonResponse({
+              'data': [
+                entry(1, 'member.invited', support: true),
+                entry(2, 'role.created', support: false),
+                entry(3, 'subscription.started', user: null),
+              ],
+              'meta': {'next_cursor': 'next'},
+            });
+          }
+          if (broken) return FakeApi.error(500, 'server_error', 'Down.');
+          return FakeApi.jsonResponse({
+            'data': [entry(4, 'spaceship.launched')],
+            'meta': {'next_cursor': null},
+          });
+        }),
+      );
+      await scrollTo(tester, find.byKey(const ValueKey('activity-a1')));
+      expect(find.text(t('activity.action.member.invited')), findsOneWidget);
+      expect(
+        find.text(t('activity.via_support', {'app': t('app.name')})),
+        findsOneWidget,
+        reason: 'one entry of three',
+      );
+      await scrollTo(tester, find.byKey(const ValueKey('activity-a3')));
+      expect(find.textContaining(t('activity.system')), findsOneWidget);
+
+      await tapVisible(tester, find.byKey(const Key('activity-more')));
+      await scrollTo(tester, find.text('Down.'));
+      expect(find.byKey(const ValueKey('activity-a2')), findsOneWidget, reason: 'what was loaded stays');
+      broken = false;
+      await tapVisible(tester, find.byKey(const Key('activity-more')));
+      expect(h.api.sent('GET /activity').last.url.queryParameters, {'limit': '25', 'cursor': 'next'});
+      await scrollTo(tester, find.byKey(const ValueKey('activity-a4')));
+      expect(find.text('Spaceship launched'), findsOneWidget, reason: 'an action without words yet');
+      expect(find.byKey(const Key('activity-more')), findsNothing);
+    });
+  }
+
+  testWidgets('the activity log is only for who manages the workspace', (tester) async {
+    await open(tester, 'members', small: false, prepare: viewer);
+    await goBack(tester);
+    expect(find.byKey(const Key('more-activity')), findsNothing);
+  });
+
+  testWidgets('an empty activity log says so', (tester) async {
+    await open(
+      tester,
+      'activity',
+      small: false,
+      prepare: (api) => api.json('GET /activity', {
+        'data': <Object>[],
+        'meta': {'next_cursor': null},
+      }),
+    );
+    expect(find.text(text('activity.empty')), findsOneWidget);
   });
 
   testWidgets('a member can hide a module for themself and nothing else', (tester) async {
@@ -358,6 +523,63 @@ void main() {
         expect(find.text('Al Nour Store'), findsOneWidget);
       });
     }
+
+    Future<void> opened(WidgetTester tester, String address) async {
+      await tester.binding.handlePushRoute(address);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a link that reaches the running app opens on top of it', (tester) async {
+      final h = Harness()..api.json('GET /invites/tok-1', invitation);
+      await h.pump(tester);
+      await opened(tester, 'https://app.example.com/invites/tok-1');
+      expect(find.byKey(const Key('invite-accept')), findsOneWidget);
+      await goBack(tester);
+      expect(find.byKey(const Key('workspace-switcher')), findsOneWidget);
+    });
+
+    testWidgets('another address, or a damaged link, only brings the app to the front', (tester) async {
+      final h = Harness();
+      await h.pump(tester);
+      for (final address in ['/no/such/screen', 'https://app.example.com/app/goals', '/invites/%zz']) {
+        await opened(tester, address);
+        expect(tester.takeException(), isNull, reason: address);
+        expect(find.byType(RootGate, skipOffstage: false), findsOneWidget, reason: '$address: no second app on top');
+        expect(tester.state<NavigatorState>(find.byType(Navigator).first).canPop(), isFalse, reason: address);
+      }
+    });
+
+    testWidgets('a damaged link that starts the app opens the app', (tester) async {
+      tester.platformDispatcher.defaultRouteNameTestValue = '/invites/%zz';
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+      await Harness().pump(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('workspace-switcher')), findsOneWidget);
+    });
+
+    test('the token of a link, a path or alone; nothing of a damaged link', () {
+      for (final whole in ['https://app.example.com/invites/tok-1', '/invites/tok-1?utm=x#top', ' tok-1 ']) {
+        expect(invitationTokenFrom(whole), 'tok-1', reason: whole);
+      }
+      for (final damaged in [
+        '/invites/%zz',
+        '/invites/%25zz',
+        '/invites/%FF',
+        '/invites/..%2Fme',
+        '/invites/',
+        '',
+        null,
+      ]) {
+        expect(invitationTokenFrom(damaged), isNull, reason: damaged);
+      }
+    });
+
+    testWidgets('a damaged link that is pasted is explained', (tester) async {
+      await open(tester, 'invitation');
+      await type(tester, 'invite-token', 'https://app.example.com/invites/%zz');
+      await tapVisible(tester, find.byKey(const Key('invite-look-up')));
+      expect(find.text(text('invite.token_invalid')), findsOneWidget);
+    });
 
     testWidgets('a link that opens the app while signed out comes back after signing in', (tester) async {
       tester.platformDispatcher.defaultRouteNameTestValue = '/invites/tok-1';

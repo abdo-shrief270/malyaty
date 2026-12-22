@@ -30,6 +30,13 @@ void main() {
       await type(tester, 'sign-in-code', '000000');
       await tapVisible(tester, find.byKey(const Key('sign-in-verify')));
       expect(find.text('Wrong code.'), findsOneWidget);
+      // Pasted from another app, or typed on an Arabic keyboard.
+      for (final written in ['123 456', '١٢٣٤٥٦', '۱۲۳۴۵۶']) {
+        await type(tester, 'sign-in-code', written);
+        await tapVisible(tester, find.byKey(const Key('sign-in-verify')));
+        expect(h.api.lastBody('POST /auth/2fa/challenge')['code'], '123456', reason: written);
+        h.api.requests.clear();
+      }
 
       h.api.json('POST /auth/2fa/challenge', authResultJson(user: userJson(locale: language, twoFactor: true)));
       await tapVisible(tester, find.byKey(const Key('sign-in-toggle-recovery')));

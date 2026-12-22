@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'l10n/places_ar.dart';
+import 'l10n/places_en.dart';
 import 'l10n/strings_ar.dart';
 import 'l10n/strings_en.dart';
 
 /// The app's strings in Arabic and English, looked up by key, with no code generation (CLAUDE.md).
-/// The shell's strings are in `l10n/strings_ar.dart` and `l10n/strings_en.dart`; a feature adds its own through its
+/// The shell's strings are in `l10n/strings_ar.dart` and `l10n/strings_en.dart`, the names of countries and currencies
+/// in `l10n/places_ar.dart` and `l10n/places_en.dart`; a feature adds its own through its
 /// entry in the feature registry. The product name is the `app.name` key, as on the web. Every key exists in both
 /// languages (rule 9); a test checks it.
 class AppStrings {
@@ -20,7 +23,10 @@ class AppStrings {
   static AppStrings of(BuildContext context) => Localizations.of<AppStrings>(context, AppStrings)!;
 
   /// The shell's strings by language code.
-  static const Map<String, Map<String, String>> values = {'ar': stringsAr, 'en': stringsEn};
+  static const Map<String, Map<String, String>> values = {
+    'ar': {...stringsAr, ...placesAr},
+    'en': {...stringsEn, ...placesEn},
+  };
 
   String get languageCode => locale.languageCode;
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:malyaty/core/device/device_channel.dart';
 import 'package:malyaty/core/lock/biometric_authenticator.dart';
 import 'package:malyaty/core/session/device_identity.dart';
 import 'package:malyaty/core/storage/key_value_store.dart';
@@ -75,6 +76,29 @@ class FakeBiometrics implements BiometricAuthenticator {
     asked++;
     return recognises;
   }
+}
+
+/// The clock nobody can set. It follows [wall] until a test moves one of them alone.
+class FakeBootClock implements BootClock {
+  FakeBootClock(this.wall);
+
+  final DateTime Function() wall;
+
+  /// How far it ran beside the clock on the wall: positive when that one was set back.
+  Duration drift = Duration.zero;
+
+  /// The phone does not answer.
+  bool broken = false;
+
+  @override
+  Future<Duration?> read() async => broken ? null : wall().difference(DateTime.utc(2026)) + drift;
+}
+
+class FakeDeviceTimezone implements DeviceTimezone {
+  String? name = 'Africa/Cairo';
+
+  @override
+  Future<String?> read() async => name;
 }
 
 class FakeDeviceIdentity implements DeviceIdentity {

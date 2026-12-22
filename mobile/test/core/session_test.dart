@@ -84,6 +84,37 @@ void main() {
       expect(session(h).confirmEmailPrompt, isFalse);
     });
 
+    test('registering tells the API where the phone is', () async {
+      final h = await started(signedIn: false);
+      h.api.json('POST /auth/register', authResultJson(), status: 201);
+      h.timezone.name = 'Asia/Calcutta';
+      final controller = h.container.read(sessionProvider.notifier);
+      await controller.register(name: 'Sara', email: 'sara@example.com', password: 'pass-word');
+      expect(h.api.lastBody('POST /auth/register'), containsPair('timezone', 'Asia/Kolkata'));
+      expect(h.api.lastBody('POST /auth/register'), containsPair('display_currency', 'INR'));
+    });
+
+    test('a timezone the API refuses stops nobody from registering', () async {
+      final h = await started(signedIn: false);
+      h.timezone.name = 'Mars/Base';
+      h.api.on(
+        'POST /auth/register',
+        (request) => request.body.contains('Mars/Base')
+            ? FakeApi.error(422, 'validation_failed', 'Check.', {
+                'fields': {
+                  'timezone': ['Unknown.'],
+                },
+              })
+            : FakeApi.jsonResponse(authResultJson(), 201),
+      );
+      await h.container
+          .read(sessionProvider.notifier)
+          .register(name: 'Sara', email: 'sara@example.com', password: 'pass-word');
+      expect(session(h).isSignedIn, isTrue);
+      expect(h.api.sent('POST /auth/register'), hasLength(2));
+      expect(h.api.lastBody('POST /auth/register'), isNot(contains('timezone')));
+    });
+
     test('a phone whose secure storage does not work cannot sign in', () async {
       final h = await started(signedIn: false);
       h.api.json('POST /auth/token', authResultJson());
@@ -295,6 +326,35 @@ void main() {
       final h = await started(prepare: (h) => h.secure.values['lock.settings'] = 'not json');
       expect(session(h).status, SessionStatus.signedOut);
       expect(h.secure.values, isEmpty);
+    });
+
+    test('a lock whose settings are gone ends the session: the phone threw them away', () async {
+      final first = await started();
+      await first.container.read(appLockProvider.notifier).enable('1234');
+      final h = await started(
+        prepare: (h) {
+          h.secure.values.addAll({...first.secure.values}..remove('lock.settings'));
+          h.prefs.values.addAll(first.prefs.values);
+        },
+      );
+      expect(session(h).status, SessionStatus.signedOut);
+      expect(h.secure.values, isEmpty);
+    });
+
+    test('a token that is gone leaves nothing of its session behind', () async {
+      final first = await started();
+      expect(first.prefs.values, contains(SessionController.markKey));
+      final h = await started(
+        prepare: (h) {
+          h.secure.values
+            ..addAll(first.secure.values)
+            ..remove(SessionController.tokenKey);
+          h.prefs.values.addAll(first.prefs.values);
+        },
+      );
+      expect(session(h).status, SessionStatus.signedOut);
+      expect(h.secure.values, isEmpty);
+      expect(h.prefs.values, {'app.locale': 'ar'});
     });
 
     test('too many wrong PINs sign out at once, and stay signed out after a restart', () async {

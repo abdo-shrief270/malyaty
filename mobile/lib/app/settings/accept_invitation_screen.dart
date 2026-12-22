@@ -11,12 +11,13 @@ import 'data/settings_api.dart';
 import 'data/settings_models.dart';
 
 /// The token of an invitation from what the user has: the whole link from the email
-/// (`https://…/invites/<token>`), a path, or the token alone. Null when nothing usable is in [input].
+/// (`https://…/invites/<token>`), a path, or the token alone. Null when nothing usable is in [input]; never throws.
 String? invitationTokenFrom(String? input) {
   final text = input?.trim() ?? '';
   if (text.isEmpty) return null;
   final match = RegExp(r'/invites/([^/?#\s]+)').firstMatch(text);
-  if (match != null) return Uri.decodeComponent(match.group(1)!);
+  // A token is letters and digits. Anything else in its place is a damaged link (`/invites/%zz`), which is not decoded.
+  if (match != null) return RegExp(r'^[\w.~-]+$').hasMatch(match.group(1)!) ? match.group(1) : null;
   // A bare token has no slashes and no spaces.
   return text.contains('/') || text.contains(RegExp(r'\s')) ? null : text;
 }

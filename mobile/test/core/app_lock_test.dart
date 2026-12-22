@@ -8,10 +8,19 @@ import '../support/fakes.dart';
 void main() {
   const prompt = BiometricPrompt(reason: 'reason', title: 'title', cancel: 'cancel');
   late FakeSecureStore store;
+  late FakeKeyValueStore marks;
   late FakeBiometrics biometrics;
+  late FakeBootClock bootClock;
   late DateTime now;
 
-  AppLock lock() => AppLock(store: store, biometrics: biometrics, hasher: PinHasher(iterations: 2), now: () => now);
+  AppLock lock() => AppLock(
+    store: store,
+    marks: marks,
+    biometrics: biometrics,
+    bootClock: bootClock,
+    hasher: PinHasher(iterations: 2),
+    now: () => now,
+  );
 
   /// The app is started again: a new object on the same storage.
   Future<AppLock> coldStart() async {
@@ -22,21 +31,23 @@ void main() {
 
   setUp(() {
     store = FakeSecureStore();
+    marks = FakeKeyValueStore();
+    bootClock = FakeBootClock(() => now);
     biometrics = FakeBiometrics();
     now = DateTime.utc(2026, 12, 22, 12);
   });
 
-  void away(AppLock lock, Duration time) {
+  Future<void> away(AppLock lock, Duration time) {
     lock.appBackgrounded();
     now = now.add(time);
-    lock.appResumed();
+    return lock.appResumed();
   }
 
   test('is off until it is turned on, and never locks then', () async {
     final app = await coldStart();
     expect(app.snapshot.ready, isTrue);
     expect(app.snapshot.enabled, isFalse);
-    away(app, const Duration(days: 1));
+    await away(app, const Duration(days: 1));
     expect(app.snapshot.locked, isFalse);
   });
 
@@ -64,22 +75,22 @@ void main() {
     test('stays open for less than the time and locks at it', () async {
       final app = await coldStart();
       await app.enable('1234');
-      away(app, const Duration(seconds: 59));
+      await away(app, const Duration(seconds: 59));
       expect(app.snapshot.locked, isFalse);
-      away(app, const Duration(seconds: 60));
+      await away(app, const Duration(seconds: 60));
       expect(app.snapshot.locked, isTrue);
     });
 
     test('follows the time the user picked, also after a restart', () async {
       final first = await coldStart();
       await first.enable('1234');
-      await first.setTimeoutSeconds(300);
+      await first.setTimeoutSeconds(300, pin: '1234');
 
       final app = await coldStart();
       await app.unlockWithPin('1234');
-      away(app, const Duration(seconds: 299));
+      await away(app, const Duration(seconds: 299));
       expect(app.snapshot.locked, isFalse);
-      away(app, const Duration(seconds: 300));
+      await away(app, const Duration(seconds: 300));
       expect(app.snapshot.locked, isTrue);
     });
 
@@ -87,7 +98,7 @@ void main() {
       final app = await coldStart();
       await app.enable('1234');
       await app.setTimeoutSeconds(0);
-      away(app, Duration.zero);
+      await away(app, Duration.zero);
       expect(app.snapshot.locked, isTrue);
     });
 
@@ -98,15 +109,45 @@ void main() {
       now = now.add(const Duration(seconds: 40));
       app.appBackgrounded();
       now = now.add(const Duration(seconds: 30));
-      app.appResumed();
+      await app.appResumed();
       expect(app.snapshot.locked, isTrue);
     });
 
     test('a clock that was set back locks', () async {
       final app = await coldStart();
       await app.enable('1234');
-      away(app, const Duration(hours: -3));
+      await away(app, const Duration(hours: -3));
       expect(app.snapshot.locked, isTrue);
+    });
+
+    test('a clock that was set back to about when the app was left does not hide the time away', () async {
+      final app = await coldStart();
+      await app.enable('1234');
+      bootClock.drift = Duration.zero;
+      app.appBackgrounded();
+      // Two hours later somebody sets the clock to ten seconds after the app was left.
+      now = now.add(const Duration(seconds: 10));
+      bootClock.drift = const Duration(hours: 2);
+      final decided = app.appResumed();
+      expect(app.snapshot.checking, isTrue, reason: 'the app stays covered until the time is known');
+      await decided;
+      expect(app.snapshot.locked, isTrue);
+      expect(app.snapshot.checking, isFalse);
+    });
+
+    test('a restart of the phone or a clock that cannot be read locks', () async {
+      final app = await coldStart();
+      await app.enable('1234');
+      app.appBackgrounded();
+      now = now.add(const Duration(seconds: 10));
+      bootClock.drift = const Duration(days: -400);
+      await app.appResumed();
+      expect(app.snapshot.locked, isTrue, reason: 'the time since the start went backwards');
+
+      await app.unlockWithPin('1234');
+      bootClock.broken = true;
+      await away(app, const Duration(seconds: 1));
+      expect(app.snapshot.locked, isTrue, reason: 'nobody knows how long it was');
     });
   });
 
@@ -134,7 +175,8 @@ void main() {
 
     test('at the limit the app stays locked, for the right PIN and for biometrics too', () async {
       final first = await coldStart();
-      await first.enable('1234', biometric: true);
+      await first.enable('1234');
+      await first.enableBiometric('1234');
       final app = await coldStart();
       for (var i = 0; i < 5; i++) {
         await app.unlockWithPin('0000');
@@ -162,7 +204,8 @@ void main() {
   group('biometrics', () {
     test('open the app and start the count again', () async {
       final first = await coldStart();
-      await first.enable('1234', biometric: true);
+      await first.enable('1234');
+      await first.enableBiometric('1234');
       final app = await coldStart();
       await app.unlockWithPin('0000');
       expect(app.snapshot.canUseBiometrics, isTrue);
@@ -173,7 +216,8 @@ void main() {
 
     test('cancelled or not recognised leave the PIN as the way in', () async {
       final first = await coldStart();
-      await first.enable('1234', biometric: true);
+      await first.enable('1234');
+      await first.enableBiometric('1234');
       final app = await coldStart();
       biometrics.recognises = false;
       expect(await app.unlockWithBiometrics(prompt), isFalse);
@@ -185,15 +229,67 @@ void main() {
     test('are not offered on a phone without them, or when they were not turned on', () async {
       biometrics.available = false;
       final app = await coldStart();
-      await app.enable('1234', biometric: true);
+      await app.enable('1234');
+      await app.enableBiometric('1234');
       expect(app.snapshot.canUseBiometrics, isFalse);
-      expect(await app.setBiometric(true), isFalse);
+      expect(app.snapshot.biometricEnabled, isFalse);
       expect(await app.unlockWithBiometrics(prompt), isFalse);
       expect(biometrics.asked, 0);
 
       biometrics.available = true;
-      expect(await app.setBiometric(true), isTrue);
+      expect(await app.enableBiometric('1234'), PinCheck.correct);
       expect(app.snapshot.canUseBiometrics, isTrue);
+    });
+  });
+
+  group('what makes the lock weaker needs the PIN', () {
+    test('biometrics stay off until they are asked for with it', () async {
+      final app = await coldStart();
+      await app.enable('1234');
+      expect(app.snapshot.biometricEnabled, isFalse, reason: 'nobody was asked');
+      expect(await app.enableBiometric('0000'), PinCheck.wrong);
+      expect(app.snapshot.biometricEnabled, isFalse);
+      expect(app.snapshot.remainingAttempts, 4);
+      expect(await app.enableBiometric('1234'), PinCheck.correct);
+      expect((await coldStart()).snapshot.canUseBiometrics, isTrue);
+      await app.disableBiometric();
+      expect((await coldStart()).snapshot.canUseBiometrics, isFalse);
+    });
+
+    test('a longer time does, a shorter one does not', () async {
+      final app = await coldStart();
+      await app.enable('1234');
+      expect(app.needsPinForTimeout(300), isTrue);
+      await expectLater(app.setTimeoutSeconds(300), throwsArgumentError);
+      expect(await app.setTimeoutSeconds(300, pin: '0000'), PinCheck.wrong);
+      expect(app.snapshot.timeoutSeconds, 60);
+      expect(await app.setTimeoutSeconds(300, pin: '1234'), PinCheck.correct);
+      expect(app.needsPinForTimeout(0), isFalse);
+      expect(await app.setTimeoutSeconds(0), PinCheck.correct);
+      expect(app.snapshot.timeoutSeconds, 0);
+    });
+  });
+
+  group('the mark beside the settings', () {
+    test('tells a lock whose settings were thrown away from no lock at all', () async {
+      final app = await coldStart();
+      await app.enable('1234');
+      store.values.clear(); // Android could not decrypt them any more.
+      expect(await lock().load(), isFalse);
+
+      await app.reset();
+      expect(marks.values, isEmpty);
+      expect(await lock().load(), isTrue, reason: 'after signing out there is nothing to miss');
+    });
+
+    test('goes with the lock, and comes to a lock from before there were marks', () async {
+      final app = await coldStart();
+      await app.enable('1234');
+      marks.values.clear();
+      await coldStart();
+      expect(marks.values, contains(AppLock.markKey));
+      await app.disable('1234');
+      expect(marks.values, isEmpty);
     });
   });
 

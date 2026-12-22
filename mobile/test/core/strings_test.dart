@@ -37,7 +37,15 @@ void main() {
     // Whatever is quoted and starts with the first word of a known key is meant as a key...
     final prefixes = ar.keys.map((key) => key.split('.').first).toSet();
     // ...except the names of stored values.
-    const stored = {'auth.token', 'auth.user', 'workspace.selected', 'lock.settings', 'app.locale', 'app.installed'};
+    const stored = {
+      'auth.token',
+      'auth.user',
+      'workspace.selected',
+      'lock.settings',
+      'lock.on',
+      'app.locale',
+      'app.installed',
+    };
     final used = RegExp(r"'([a-z_]+(?:\.[a-z0-9_]+)+)'")
         .allMatches(sources)
         .map((m) => m.group(1)!)
@@ -56,20 +64,63 @@ void main() {
         'permission.action.$action',
       for (final metric in ['ai_credits', 'storage_bytes', 'webhook_events', 'api_requests', 'members'])
         'usage.metric.$metric',
+      for (final action in [
+        'member.invited',
+        'member.joined',
+        'member.removed',
+        'member.updated',
+        'module.disabled',
+        'module.enabled',
+        'role.created',
+        'role.deleted',
+        'role.updated',
+        'subscription.started',
+        'ui_prefs.updated',
+        'workspace.created',
+        'workspace.deleted',
+        'workspace.ownership_transferred',
+        'workspace.restored',
+        'workspace.updated',
+      ])
+        'activity.action.$action',
     ]) {
       expect(ar, contains(key));
     }
 
     // Nothing is translated that no screen shows.
-    const dynamicPrefixes = {'date', 'devices.platform', 'language', 'workspace.type', 'permission', 'usage.metric'};
+    const dynamicPrefixes = {
+      'activity.action',
+      'date',
+      'devices.platform',
+      'language',
+      'workspace.type',
+      'permission',
+      'usage.metric',
+    };
     final unused = ar.keys.where(
       (key) =>
           !used.contains(key) &&
           !key.startsWith('modules.') &&
           !key.startsWith('country.') &&
+          !key.startsWith('currency.') &&
           !dynamicPrefixes.any((prefix) => key.startsWith('$prefix.')),
     );
     expect(unused, isEmpty);
+  });
+
+  test('Arabic has one word for one thing', () {
+    // "Workspace" is always مساحة العمل: مساحة alone is a space of any kind. Storage space is the one exception.
+    final bareSpace = RegExp('مساح(ة|ات|تك)(?! ?(ال)?عمل)');
+    for (final MapEntry(:key, :value) in ar.entries) {
+      if (key.startsWith('country.') || key.startsWith('currency.') || key == 'usage.metric.storage_bytes') continue;
+      expect(value, isNot(contains(bareSpace)), reason: key);
+      expect(value, isNot(contains('الدخول بخطوتين')), reason: '$key: it is التحقق بخطوتين');
+    }
+    expect(ar['two_factor.title'], 'التحقق بخطوتين');
+    expect(ar['usage.plan'], contains('باقتك'));
+    for (final key in ['error.quota', 'features.unavailable.plan', 'activity.action.subscription.started']) {
+      expect(ar[key], isNot(contains('خطة')), reason: '$key: a plan is باقة');
+    }
   });
 
   test('replaces placeholders and shows a missing key as itself', () {

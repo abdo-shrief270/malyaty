@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +21,11 @@ class App extends ConsumerStatefulWidget {
 }
 
 class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
+  final _navigator = GlobalKey<NavigatorState>();
+
+  /// The app was out of sight, not only behind a dialog of the system.
+  bool _away = false;
+
   @override
   void initState() {
     super.initState();
@@ -40,10 +47,31 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     return true;
   }
 
+  /// An address that reaches the running app. An invitation (`/invites/<token>`) opens on top of what is there; any
+  /// other address, or a damaged one, only brings the app to the front.
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+    final token = invitationTokenFrom(routeInformation.uri.toString());
+    if (token != null) unawaited(_navigator.currentState?.push(_invitation(token)));
+    return true;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden) _away = true;
+    if (state != AppLifecycleState.resumed || !_away) return;
+    _away = false;
+    if (ref.read(sessionProvider).isSignedIn) unawaited(ref.read(sessionProvider.notifier).refreshQuietly());
+  }
+
+  static Route<void> _invitation(String token) =>
+      MaterialPageRoute<void>(builder: (_) => AcceptInvitationScreen(initialToken: token));
+
   @override
   Widget build(BuildContext context) {
     final features = ref.watch(featuresProvider);
     return MaterialApp(
+      navigatorKey: _navigator,
       onGenerateTitle: (context) => AppStrings.of(context).t('app.name'),
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
@@ -58,16 +86,10 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       onGenerateInitialRoutes: (initialRoute) => [
         MaterialPageRoute<void>(builder: (_) => const RootGate()),
         // An invitation link that opened the app: its screen goes on top of the root.
-        if (invitationTokenFrom(initialRoute) case final token?)
-          MaterialPageRoute<void>(builder: (_) => AcceptInvitationScreen(initialToken: token)),
+        if (invitationTokenFrom(initialRoute) case final token?) _invitation(token),
       ],
-      onGenerateRoute: (settings) {
-        // An invitation link opened while the app runs (`/invites/<token>`).
-        final token = invitationTokenFrom(settings.name);
-        return MaterialPageRoute<void>(
-          builder: (_) => token == null ? const RootGate() : AcceptInvitationScreen(initialToken: token),
-        );
-      },
+      // The app opens its screens by themselves, not by name; addresses arrive in `didPushRouteInformation`.
+      onGenerateRoute: (_) => null,
     );
   }
 }

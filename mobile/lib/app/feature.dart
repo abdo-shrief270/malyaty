@@ -22,6 +22,72 @@ class QuickAction {
   final void Function(BuildContext context, WidgetRef ref) onSelected;
 }
 
+/// Where a [SettingsSection] stands on "More".
+enum SettingsGroup {
+  /// About the current workspace.
+  workspace,
+
+  /// About the signed-in user and this phone.
+  account,
+}
+
+/// A row a feature adds to the settings on "More" (notification preferences, API tokens...), as the web's
+/// `registerSettingsSections`.
+class SettingsSection {
+  const SettingsSection({
+    required this.key,
+    required this.group,
+    required this.icon,
+    required this.labelKey,
+    required this.builder,
+    this.permission,
+    this.order = 100,
+  });
+
+  final String key;
+  final SettingsGroup group;
+  final IconData icon;
+
+  /// A key of the feature's [Feature.strings].
+  final String labelKey;
+
+  /// The screen the row opens.
+  final WidgetBuilder builder;
+
+  /// Shown only to members who hold this permission key in the capabilities.
+  final String? permission;
+
+  /// The place inside the group. The shell's own rows use 10, 20, 30...
+  final int order;
+}
+
+/// A round button in the header of the home screen, before the eye that hides amounts: the notifications bell.
+class HeaderAction {
+  const HeaderAction({
+    required this.key,
+    required this.icon,
+    required this.labelKey,
+    required this.onSelected,
+    this.permission,
+    this.count,
+    this.order = 100,
+  });
+
+  final String key;
+  final IconData icon;
+
+  /// A key of the feature's [Feature.strings], read by screen readers and shown as a tooltip.
+  final String labelKey;
+  final void Function(BuildContext context, WidgetRef ref) onSelected;
+
+  /// Shown only to members who hold this permission key in the capabilities.
+  final String? permission;
+
+  /// The number on the button (unread notifications). Watch providers with `ref`; null and 0 show nothing.
+  final int? Function(WidgetRef ref)? count;
+  final int order;
+}
+
 /// What one feature module (`lib/features/<module>/`) adds to the shell. Everything is registered by key and shown
 /// only when `GET /me/capabilities` names that key: a feature never decides by itself that it exists (CLAUDE.md
 /// rule 6), and a key the capabilities name that no feature registered is ignored.
@@ -31,6 +97,8 @@ class Feature {
     this.screens = const {},
     this.homeWidgets = const {},
     this.quickActions = const {},
+    this.settingsSections = const [],
+    this.headerActions = const [],
     this.icons = const {},
     this.strings = const {},
   });
@@ -47,6 +115,12 @@ class Feature {
   /// Quick actions by their key in `quick_actions`, such as `transaction.expense`.
   final Map<String, QuickAction> quickActions;
 
+  /// Rows for the settings on "More".
+  final List<SettingsSection> settingsSections;
+
+  /// Buttons for the header of the home screen.
+  final List<HeaderAction> headerActions;
+
   /// Icons by the name the API uses in a `nav` entry's `icon`, for names the shell does not know yet.
   final Map<String, IconData> icons;
 
@@ -62,6 +136,12 @@ class FeatureIndex {
       feature.screens.forEach((key, value) => _screens.putIfAbsent(key, () => value));
       feature.homeWidgets.forEach((key, value) => _homeWidgets.putIfAbsent(key, () => value));
       feature.quickActions.forEach((key, value) => _quickActions.putIfAbsent(key, () => value));
+      for (final section in feature.settingsSections) {
+        _settingsSections.putIfAbsent(section.key, () => section);
+      }
+      for (final action in feature.headerActions) {
+        _headerActions.putIfAbsent(action.key, () => action);
+      }
       feature.icons.forEach((key, value) => _icons.putIfAbsent(key, () => value));
       feature.strings.forEach((language, values) {
         final target = strings.putIfAbsent(language, () => <String, String>{});
@@ -73,6 +153,8 @@ class FeatureIndex {
   final _screens = <String, WidgetBuilder>{};
   final _homeWidgets = <String, HomeWidgetBuilder>{};
   final _quickActions = <String, QuickAction>{};
+  final _settingsSections = <String, SettingsSection>{};
+  final _headerActions = <String, HeaderAction>{};
   final _icons = <String, IconData>{};
 
   /// The features' strings by language code, for the localisation delegate.
@@ -83,6 +165,19 @@ class FeatureIndex {
   HomeWidgetBuilder? homeWidget(String key) => _homeWidgets[key];
 
   QuickAction? quickAction(String key) => _quickActions[key];
+
+  /// The rows of [group] for a member with the rights [can] tells, in no particular order: "More" sorts them in among
+  /// its own.
+  List<SettingsSection> settingsSections(SettingsGroup group, bool Function(String permission) can) => [
+    for (final section in _settingsSections.values)
+      if (section.group == group && (section.permission == null || can(section.permission!))) section,
+  ];
+
+  /// The header's buttons for a member with the rights [can] tells, in order.
+  List<HeaderAction> headerActions(bool Function(String permission) can) => inOrder([
+    for (final action in _headerActions.values)
+      if (action.permission == null || can(action.permission!)) (order: action.order, value: action),
+  ]);
 
   /// The icon for a name from the API. An unknown name gets a neutral dot rather than nothing.
   IconData icon(String name) => _shellIcons[name] ?? _icons[name] ?? LucideIcons.circle;
@@ -142,6 +237,13 @@ class FeatureIndex {
     'gauge': LucideIcons.gauge,
     'shield': LucideIcons.shield,
   };
+}
+
+/// Sorted by `order`; what has the same order keeps the order it came in.
+List<T> inOrder<T>(List<({int order, T value})> entries) {
+  final indexed = entries.indexed.toList()
+    ..sort((a, b) => a.$2.order != b.$2.order ? a.$2.order.compareTo(b.$2.order) : a.$1.compareTo(b.$1));
+  return [for (final (_, entry) in indexed) entry.value];
 }
 
 /// The registered features. A test overrides it with fixture features.

@@ -10,7 +10,8 @@ import '../app_strings.dart';
 import 'pin_entry.dart';
 
 /// App lock settings: turning the lock on with a new PIN, fingerprint or face where the phone has it, how long the
-/// app may stay in the background, changing the PIN, turning the lock off.
+/// app may stay in the background, changing the PIN, turning the lock off. What makes the lock weaker asks for the
+/// present PIN first.
 class LockSettingsScreen extends ConsumerWidget {
   const LockSettingsScreen({super.key});
 
@@ -45,28 +46,71 @@ class LockSettingsScreen extends ConsumerWidget {
     return false;
   }
 
+  /// Asks for the present PIN and hands it to [check]. True when it was right.
+  static Future<bool> _withPin(
+    BuildContext context,
+    WidgetRef ref,
+    Future<PinCheck> Function(AppLockController lock, String pin) check,
+  ) async {
+    final pin = await _ask(context, context.t('lock.current_pin'));
+    if (pin == null) return false;
+    final result = await check(ref.read(appLockProvider.notifier), pin);
+    return context.mounted && _passed(context, ref, result);
+  }
+
   Future<void> _turnOn(BuildContext context, WidgetRef ref) async {
     final pin = await _askNew(context);
     if (pin == null) return;
-    final available = ref.read(appLockProvider).biometricAvailable;
-    await ref.read(appLockProvider.notifier).enable(pin, biometric: available);
+    final lock = ref.read(appLockProvider.notifier);
+    await lock.enable(pin);
+    if (!context.mounted) return;
+    if (ref.read(appLockProvider).biometricAvailable) {
+      // A question of its own: every finger and face this phone knows could then open the app.
+      final wanted = await showAppConfirm(
+        context,
+        title: context.t('lock.biometric'),
+        message: context.t('lock.biometric_offer'),
+        confirmLabel: context.t('lock.biometric_accept'),
+        cancelLabel: context.t('lock.biometric_decline'),
+      );
+      if (wanted) await lock.enableBiometric(pin);
+    }
     if (context.mounted) showAppMessage(context, context.t('lock.turned_on'));
   }
 
   Future<void> _turnOff(BuildContext context, WidgetRef ref) async {
-    final pin = await _ask(context, context.t('lock.current_pin'));
-    if (pin == null) return;
-    final check = await ref.read(appLockProvider.notifier).disable(pin);
-    if (context.mounted && _passed(context, ref, check)) showAppMessage(context, context.t('lock.turned_off'));
+    final off = await _withPin(context, ref, (lock, pin) => lock.disable(pin));
+    if (off && context.mounted) showAppMessage(context, context.t('lock.turned_off'));
   }
 
   Future<void> _changePin(BuildContext context, WidgetRef ref) async {
-    final current = await _ask(context, context.t('lock.current_pin'));
-    if (current == null || !context.mounted) return;
+    String? current;
+    final right = await _withPin(context, ref, (lock, pin) {
+      current = pin;
+      return lock.verifyPin(pin);
+    });
+    if (!right || !context.mounted) return;
     final next = await _askNew(context);
     if (next == null) return;
-    final check = await ref.read(appLockProvider.notifier).changePin(current, next);
+    final check = await ref.read(appLockProvider.notifier).changePin(current!, next);
     if (context.mounted && _passed(context, ref, check)) showAppMessage(context, context.t('lock.pin_changed'));
+  }
+
+  Future<void> _setBiometric(BuildContext context, WidgetRef ref, bool on) async {
+    if (on) {
+      await _withPin(context, ref, (lock, pin) => lock.enableBiometric(pin));
+    } else {
+      await ref.read(appLockProvider.notifier).disableBiometric();
+    }
+  }
+
+  Future<void> _setTimeout(BuildContext context, WidgetRef ref, int seconds) async {
+    final lock = ref.read(appLockProvider.notifier);
+    if (lock.needsPinForTimeout(seconds)) {
+      await _withPin(context, ref, (lock, pin) => lock.setTimeoutSeconds(seconds, pin: pin));
+    } else {
+      await lock.setTimeoutSeconds(seconds);
+    }
   }
 
   @override
@@ -100,7 +144,7 @@ class LockSettingsScreen extends ConsumerWidget {
               caption: lock.biometricAvailable ? null : context.t('lock.biometric_unavailable'),
               value: lock.biometricEnabled,
               onChanged: lock.biometricAvailable || lock.biometricEnabled
-                  ? (value) => ref.read(appLockProvider.notifier).setBiometric(value)
+                  ? (value) => _setBiometric(context, ref, value)
                   : null,
             ),
           ],
@@ -126,7 +170,7 @@ class LockSettingsScreen extends ConsumerWidget {
                         child: const Icon(LucideIcons.check, color: AppColors.primary),
                       )
                     : null,
-                onTap: () => ref.read(appLockProvider.notifier).setTimeoutSeconds(seconds),
+                onTap: () => _setTimeout(context, ref, seconds),
               ),
           ],
         ),

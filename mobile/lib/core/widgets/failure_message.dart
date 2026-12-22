@@ -14,6 +14,8 @@ String failureMessage(AppStrings strings, Object error) {
   switch (error) {
     case NetworkFailure():
       return strings.t('error.network');
+    case FileFailure():
+      return strings.t('error.file');
     case UnauthenticatedFailure():
       return strings.t('error.session_expired');
     case RateLimitedFailure(:final retryAfterSeconds):

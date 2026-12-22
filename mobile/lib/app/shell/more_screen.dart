@@ -10,6 +10,7 @@ import '../app_strings.dart';
 import '../feature.dart';
 import '../lock/lock_settings_screen.dart';
 import '../settings/accept_invitation_screen.dart';
+import '../settings/activity_screen.dart';
 import '../settings/devices_screen.dart';
 import '../settings/features_screen.dart';
 import '../settings/language_sheet.dart';
@@ -26,6 +27,7 @@ import 'shell_screen.dart';
 /// collapsed, docs/04 §5), then the workspace's settings and the user's own.
 ///
 /// Which workspace settings are listed follows the member's permissions in the capabilities, never the role name.
+/// Features add their own rows (`Feature.settingsSections`).
 class MoreScreen extends ConsumerStatefulWidget {
   const MoreScreen({super.key});
 
@@ -49,55 +51,105 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     final lock = ref.watch(appLockProvider);
     bool can(String permission) => capabilities?.can(permission) ?? false;
 
-    final workspaceRows = <Widget>[
-      if (can('tenancy.view'))
-        AppListRow(
-          key: const Key('more-workspace'),
-          leading: const Icon(LucideIcons.settings),
-          title: context.t('workspace.settings'),
-          chevron: true,
-          onTap: () => _push(const WorkspaceSettingsScreen()),
-        ),
-      if (can('tenancy.view'))
-        AppListRow(
-          key: const Key('more-members'),
-          leading: const Icon(LucideIcons.users),
-          title: context.t('members.title'),
-          chevron: true,
-          onTap: () => _push(const MembersScreen()),
-        ),
-      if (can('tenancy.view'))
-        AppListRow(
-          key: const Key('more-roles'),
-          leading: const Icon(LucideIcons.shield),
-          title: context.t('roles.title'),
-          chevron: true,
-          onTap: () => _push(const RolesScreen()),
-        ),
-      if (can('entitlements.view'))
-        AppListRow(
-          key: const Key('more-features'),
-          leading: const Icon(LucideIcons.layoutGrid),
-          title: context.t('features.title'),
-          chevron: true,
-          onTap: () => _push(const FeaturesScreen()),
-        ),
-      if (can('entitlements.view'))
-        AppListRow(
-          key: const Key('more-usage'),
-          leading: const Icon(LucideIcons.gauge),
-          title: context.t('usage.title'),
-          chevron: true,
-          onTap: () => _push(const UsageScreen()),
-        ),
-      AppListRow(
-        key: const Key('more-invitation'),
-        leading: const Icon(LucideIcons.mailCheck),
-        title: context.t('invite.title'),
+    ({int order, Widget value}) row(
+      int order,
+      String key,
+      IconData icon,
+      String label,
+      WidgetBuilder screen, {
+      String? caption,
+    }) => (
+      order: order,
+      value: AppListRow(
+        key: Key('more-$key'),
+        leading: Icon(icon),
+        title: label,
+        caption: caption,
         chevron: true,
-        onTap: () => _push(const AcceptInvitationScreen()),
+        onTap: () => _push(Builder(builder: screen)),
       ),
-    ];
+    );
+
+    /// The shell's own rows and the ones the features registered, sorted together.
+    List<Widget> settings(SettingsGroup group, List<({int order, Widget value})> own) => inOrder([
+      ...own,
+      for (final section in features.settingsSections(group, can))
+        row(section.order, section.key, section.icon, context.t(section.labelKey), section.builder),
+    ]);
+
+    final workspaceRows = settings(SettingsGroup.workspace, [
+      if (can('tenancy.view')) ...[
+        row(
+          10,
+          'workspace',
+          LucideIcons.settings,
+          context.t('workspace.settings'),
+          (_) => const WorkspaceSettingsScreen(),
+        ),
+        row(20, 'members', LucideIcons.users, context.t('members.title'), (_) => const MembersScreen()),
+        row(30, 'roles', LucideIcons.shield, context.t('roles.title'), (_) => const RolesScreen()),
+      ],
+      if (can('entitlements.view')) ...[
+        row(40, 'features', LucideIcons.layoutGrid, context.t('features.title'), (_) => const FeaturesScreen()),
+        row(50, 'usage', LucideIcons.gauge, context.t('usage.title'), (_) => const UsageScreen()),
+      ],
+      if (can('tenancy.manage'))
+        row(60, 'activity', LucideIcons.history, context.t('activity.title'), (_) => const ActivityScreen()),
+      // Not about this workspace, so it stays at the end.
+      row(1000, 'invitation', LucideIcons.mailCheck, context.t('invite.title'), (_) => const AcceptInvitationScreen()),
+    ]);
+
+    final accountRows = settings(SettingsGroup.account, [
+      (
+        order: 10,
+        value: AppListRow(
+          key: const Key('more-profile'),
+          leading: InitialsAvatar(name: user?.name ?? ''),
+          title: user?.name ?? '',
+          caption: user?.email,
+          chevron: true,
+          onTap: () => _push(const ProfileScreen()),
+        ),
+      ),
+      row(
+        20,
+        'two-factor',
+        LucideIcons.shieldCheck,
+        context.t('two_factor.title'),
+        (_) => const TwoFactorScreen(),
+        caption: context.t(user?.twoFactorEnabled ?? false ? 'common.on' : 'common.off'),
+      ),
+      row(30, 'devices', LucideIcons.smartphone, context.t('devices.title'), (_) => const DevicesScreen()),
+      row(
+        40,
+        'lock',
+        LucideIcons.lock,
+        context.t('lock.title'),
+        (_) => const LockSettingsScreen(),
+        caption: context.t(lock.enabled ? 'common.on' : 'common.off'),
+      ),
+      (
+        order: 50,
+        value: AppSwitchRow(
+          key: const Key('more-hide-balances'),
+          title: context.t('privacy.hide_balances'),
+          caption: context.t('privacy.hide_balances_help'),
+          value: hidden,
+          onChanged: (value) => ref.read(balanceHiddenProvider.notifier).set(value),
+        ),
+      ),
+      (
+        order: 60,
+        value: AppListRow(
+          key: const Key('more-language'),
+          leading: const Icon(LucideIcons.languages),
+          title: context.t('language.title'),
+          caption: context.t('language.${context.strings.languageCode}'),
+          chevron: true,
+          onTap: () => showLanguageSheet(context),
+        ),
+      ),
+    ]);
 
     return Scaffold(
       body: SafeArea(
@@ -145,56 +197,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
             const SectionGap(),
             SectionTitle(title: context.t('more.you')),
             const SizedBox(height: AppSpacing.sm),
-            AppListCard(
-              children: [
-                AppListRow(
-                  key: const Key('more-profile'),
-                  leading: InitialsAvatar(name: user?.name ?? ''),
-                  title: user?.name ?? '',
-                  caption: user?.email,
-                  chevron: true,
-                  onTap: () => _push(const ProfileScreen()),
-                ),
-                AppListRow(
-                  key: const Key('more-two-factor'),
-                  leading: const Icon(LucideIcons.shieldCheck),
-                  title: context.t('two_factor.title'),
-                  caption: context.t(user?.twoFactorEnabled ?? false ? 'common.on' : 'common.off'),
-                  chevron: true,
-                  onTap: () => _push(const TwoFactorScreen()),
-                ),
-                AppListRow(
-                  key: const Key('more-devices'),
-                  leading: const Icon(LucideIcons.smartphone),
-                  title: context.t('devices.title'),
-                  chevron: true,
-                  onTap: () => _push(const DevicesScreen()),
-                ),
-                AppListRow(
-                  key: const Key('more-lock'),
-                  leading: const Icon(LucideIcons.lock),
-                  title: context.t('lock.title'),
-                  caption: context.t(lock.enabled ? 'common.on' : 'common.off'),
-                  chevron: true,
-                  onTap: () => _push(const LockSettingsScreen()),
-                ),
-                AppSwitchRow(
-                  key: const Key('more-hide-balances'),
-                  title: context.t('privacy.hide_balances'),
-                  caption: context.t('privacy.hide_balances_help'),
-                  value: hidden,
-                  onChanged: (value) => ref.read(balanceHiddenProvider.notifier).set(value),
-                ),
-                AppListRow(
-                  key: const Key('more-language'),
-                  leading: const Icon(LucideIcons.languages),
-                  title: context.t('language.title'),
-                  caption: context.t('language.${context.strings.languageCode}'),
-                  chevron: true,
-                  onTap: () => showLanguageSheet(context),
-                ),
-              ],
-            ),
+            AppListCard(children: accountRows),
             const SectionGap(),
             AppButton(
               key: const Key('more-sign-out'),
