@@ -193,11 +193,44 @@ Flutter theme file. Feature code uses the tokens and never a raw hex value.
 | Font family | `--font-sans: 'Cairo', system-ui, sans-serif` | `fontFamily: 'Cairo'` |
 | Radii | `--radius-card: 22px`, `--radius-tile: 18px`, `--radius-button: 16px`, `--radius-button-sm: 14px`, `--radius-nav: 12px` | `AppRadius.card`, `.tile`, `.button`, `.buttonSm`, `.nav` |
 
-## 9. Open points
+## 9. Logo
+
+The mark is the Coin: the letter م drawn as a coin (the loop) with a tail.
+It is two strokes on a 100 unit grid, stroke 14, round caps and joins: a
+circle of radius 20 centred at (63, 36), and a line from (63, 56) left to
+(22, 56) then down to (22, 90). It is always one colour: white on `primary`,
+or `primary` on white. Do not add a gradient, an outline or a second colour.
+
+The name beside the mark is never drawn artwork. It is the app name
+(`config('app.name')`, i18n key `app.name`) set in Cairo 800 at about 0.6 of
+the tile height, after the mark in reading order. The owner may rename the
+product: the mark stays, and the only files that carry the name as pixels are
+the two feature graphics, which are exported again from their source.
+
+| File | What it is |
+|---|---|
+| `docs/design/logo/mark.svg`, `mark-white.svg` | The mark alone, on a transparent ground |
+| `docs/design/logo/app-icon.svg` | The app icon master: full square in `primary`, the mark at 54% of the height. The platform rounds the corners |
+| `docs/design/logo/favicon.svg` | Rounded tile for browser tabs |
+| `docs/design/logo/feature-graphic.html` | Source of the Google Play feature graphics, with the name and the line under it as text |
+| `docs/design/logo.png` | Overview of all of the above |
+
+Exports already in place, all made from those files:
+
+| Where | Files |
+|---|---|
+| Web | `web/public/favicon.ico` (16, 32, 48), `favicon.svg`, `apple-touch-icon.png` |
+| Android | Adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml`: `primary` background, the mark as a vector foreground and as the themed icon) and the `mipmap-*/ic_launcher.png` fallbacks |
+| iOS | `mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
+| Google Play | `mobile/store/google-play/icon-512.png` and `<ar|en-US>/feature-graphic-1024x500.png` |
+
+Store screenshots are not made from mockups. They are taken from the
+finished app, as `mobile/store/google-play/README.md` describes.
+
+## 10. Open points
 
 | Point | State |
 |---|---|
-| Logo | Three options drawn (`docs/design/logo-options.png`): Coin, Smile, Letter. Not chosen yet. The app icon, the store graphics in `mobile/store/` and the favicon wait for the choice. Until then the shells use the Letter mark |
 | Dark theme | Not designed. Launch is light only unless the owner asks for it |
 | Digits and wording | Western digits and the simple wording above are the designer's defaults, shown in the approved screens. The owner has not ruled on them separately |
 | Other key screens | Add transaction, onboarding, transaction list, reports and invoices are not drawn yet. Each work package designs its screens from this file; ask before inventing a new pattern |

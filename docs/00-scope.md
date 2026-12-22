@@ -141,7 +141,6 @@ These do not block Wave 0 but must be settled before the wave that needs them.
 
 | Decision | Needed by |
 |---|---|
-| Logo (the name is decided: Malyaty, ماليّاتي; three logo options are in `docs/06-design-system.md`) | WP-005 (web shell), store listing |
 | LLM and speech-to-text provider | WP-504 |
 | Exchange rate and gold price source | WP-101, WP-202 |
 | Email provider, push setup (FCM and APNs) | WP-204 (email only, for invoices), WP-603 |
