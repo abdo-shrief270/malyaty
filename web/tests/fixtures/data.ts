@@ -219,7 +219,6 @@ export const activity: Activity[] = [
   { id: id(61), user: null, action: 'subscription.started', subject_type: 'subscription', subject_id: id(70), changes: {}, created_at: '2026-12-01T08:00:00Z' },
 ]
 
-/** From the draft of contracts/openapi/admin.yaml (WP-007), which is not in this branch. */
 export const impersonation: ImpersonationInfo = {
   user: { id: ids.user, name: user.name, email: user.email },
   admin: { id: id(90), name: 'Nour Support' },

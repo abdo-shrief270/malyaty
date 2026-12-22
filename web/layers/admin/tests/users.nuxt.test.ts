@@ -1,0 +1,244 @@
+import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fail, ok } from '../../../tests/support/fake-api'
+import { isolateTests, open, settle } from '../../../tests/support/nuxt'
+import * as admin from './fixtures/admin'
+import { AdminApi, RIGHT_CODE } from './support/admin-api'
+import { click, confirm, dialog, plain, type View } from './support/view'
+
+const { hardNavigate } = vi.hoisted(() => ({ hardNavigate: vi.fn() }))
+mockNuxtImport('hardNavigate', () => hardNavigate)
+
+isolateTests()
+beforeEach(() => hardNavigate.mockReset())
+
+const saraPath = `/en/admin/users/${admin.ids.sara}`
+const saraApi = `/admin/users/${admin.ids.sara}`
+const toasts = (view: View) => plain(view.get('toasts').text())
+
+describe('the list of users', () => {
+  it('shows every user with the state in words', async () => {
+    const view = await open('/en/admin/users', new AdminApi())
+    const text = view.get('users').text()
+    for (const part of ['Sara Nabil', 'karim.adel@example.com', 'Suspended', 'Super-admin', 'Email not confirmed']) expect(text).toContain(part)
+    expect(view.get('users').get(`[data-user-id="${admin.ids.sara}"]`).attributes('href')).toBe(saraPath)
+  })
+
+  it('takes search, filters and order from the address, and drops values the API would refuse', async () => {
+    const api = new AdminApi()
+    await open('/en/admin/users?search=sara&suspended=false&verified=maybe&sort=-name', api)
+    expect(Object.fromEntries(api.calls('GET', '/admin/users').at(-1)!.query)).toEqual({ search: 'sara', 'filter[suspended]': 'false', sort: '-name', limit: '25' })
+  })
+
+  it('writes a filter into the address, loads again, and clears', async () => {
+    const api = new AdminApi()
+    const view = await open('/en/admin/users', api)
+    await view.wrapper.get('select[name="suspended"]').setValue('true')
+    await view.wrapper.get('select[name="verified"]').setValue('true')
+    await settle()
+    expect(view.path()).toBe('/en/admin/users?suspended=true&verified=true')
+    expect(view.get('empty-state').text()).toContain('Nothing matches these filters.')
+    await click(view, 'clear-filters')
+    expect(view.path()).toBe('/en/admin/users')
+    expect(view.find('users').exists()).toBe(true)
+  })
+
+  it('searches on Enter without waiting', async () => {
+    const api = new AdminApi()
+    const view = await open('/en/admin/users', api)
+    await view.wrapper.get('input[name="search"]').setValue('karim')
+    await view.wrapper.get('form[role="search"]').trigger('submit')
+    await settle()
+    expect(api.calls('GET', '/admin/users').at(-1)?.query.get('search')).toBe('karim')
+    expect(view.get('users').text()).not.toContain('Sara')
+  })
+
+  it('loads more', async () => {
+    const api = new AdminApi().read('/admin/users', ({ query }) => (query.get('cursor') ? ok({ data: [admin.karim], meta: { next_cursor: null } }) : ok({ data: [admin.sara], meta: { next_cursor: 'c2' } })))
+    const view = await open('/en/admin/users', api)
+    await click(view, 'load-more')
+    expect(view.get('users').text()).toContain('karim.adel@example.com')
+    expect(view.find('load-more').exists()).toBe(false)
+  })
+
+  it('says when it cannot load, and tries again', async () => {
+    const api = new AdminApi().on('GET', '/admin/users', fail(500, 'server_error'))
+    const view = await open('/en/admin/users', api)
+    api.on('GET', '/admin/users', ok({ data: [admin.sara], meta: { next_cursor: null } }))
+    await view.get('error-state').get('button').trigger('click')
+    await settle()
+    expect(view.get('users').text()).toContain('sara@example.com')
+  })
+})
+
+describe('one user', () => {
+  it('shows the facts, workspaces and devices', async () => {
+    const view = await open(saraPath, new AdminApi())
+    const facts = view.get('facts').text()
+    for (const part of ['sara@example.com', 'Confirmed on 1 Dec 2026', '+201001234567', 'Africa/Cairo', admin.ids.sara]) expect(facts).toContain(part)
+    expect(view.get('user-workspaces').text()).toContain('Closed')
+    expect(view.get('user-devices').text()).toContain('Pixel 9')
+  })
+
+  it('says so when there is no such user', async () => {
+    const view = await open('/en/admin/users/nobody', new AdminApi())
+    expect(view.get('missing').text()).toContain('There is no user at this address.')
+    expect(view.find('error-state').exists()).toBe(false)
+  })
+
+  it('suspends with a reason and restores', async () => {
+    const api = new AdminApi()
+    const view = await open(saraPath, api)
+    await click(view, 'suspend')
+    expect(plain(dialog(view).text())).toContain('Suspend Sara Nabil?')
+    expect(dialog(view).get('[data-testid="confirm"]').attributes('disabled')).toBeDefined()
+    await dialog(view).get('textarea').setValue('  Chargeback fraud ')
+    await confirm(view)
+    expect(api.calls('POST', `${saraApi}/suspend`)[0]?.body).toEqual({ reason: 'Chargeback fraud' })
+    expect(view.find('suspended-notice').exists()).toBe(true)
+    expect(view.find('impersonate').exists()).toBe(false)
+
+    await click(view, 'restore')
+    await confirm(view)
+    expect(view.find('suspended-notice').exists()).toBe(false)
+    expect(toasts(view)).toContain('Sara Nabil can sign in again.')
+  })
+
+  it('explains a refusal in the dialog', async () => {
+    const api = new AdminApi().write('POST', '/admin/users/*/suspend', fail(409, 'user_already_suspended'))
+    const view = await open(saraPath, api)
+    await click(view, 'suspend')
+    await dialog(view).get('textarea').setValue('Fraud')
+    await confirm(view)
+    expect(dialog(view).text()).toContain('This user is suspended already.')
+  })
+
+  it('signs a device out, and everything', async () => {
+    const api = new AdminApi()
+    const view = await open(saraPath, api)
+    await click(view, `revoke-${admin.ids.phone}`)
+    expect(plain(dialog(view).text())).toContain('Sara Nabil will need the password to sign in again on Pixel 9.')
+    await confirm(view)
+    expect(api.calls('DELETE', `${saraApi}/devices/${admin.ids.phone}`)).toHaveLength(1)
+    expect(view.get('user-devices').text()).not.toContain('Pixel 9')
+    await click(view, 'sign-out-everywhere')
+    await confirm(view)
+    expect(toasts(view)).toContain('Signed out. Devices: 2.')
+    expect(view.find('user-devices').exists()).toBe(false)
+  })
+
+  it('offers neither suspension nor sign-in for a super-admin, and warns about the own account', async () => {
+    const view = await open(`/en/admin/users/${admin.superAdmin.id}`, new AdminApi())
+    expect(view.find('suspend').exists()).toBe(false)
+    expect(view.find('impersonate').exists()).toBe(false)
+    expect(view.get('super-admin-note').text()).toContain('from the console')
+    await click(view, 'sign-out-everywhere')
+    expect(dialog(view).text()).toContain('This is your own account')
+  })
+})
+
+describe('the second factor', () => {
+  async function asked() {
+    const api = new AdminApi()
+    api.recent = false
+    const view = await open(saraPath, api)
+    await click(view, 'sign-out-everywhere')
+    await confirm(view)
+    expect(dialog(view).text()).toContain('Confirm it is you')
+    return { api, view }
+  }
+  const answer = async (view: View, code: string) => {
+    await view.get('second-factor-form').get('input').setValue(code)
+    await view.get('second-factor-form').trigger('submit')
+    await settle()
+  }
+  const sent = (api: AdminApi) => api.calls('POST', `${saraApi}/sign-out`).length
+
+  it('is asked for, proved without a challenge, and the change is sent once more', async () => {
+    const { api, view } = await asked()
+    expect(sent(api)).toBe(1)
+    await answer(view, ` ${RIGHT_CODE} `)
+    expect(api.calls('POST', '/auth/2fa/challenge')[0]?.body).toEqual({ code: RIGHT_CODE })
+    expect(sent(api)).toBe(2)
+    expect(view.wrapper.findAll('dialog[open]')).toHaveLength(0)
+    expect(toasts(view)).toContain('Signed out.')
+  })
+
+  it('stays open on a wrong code, says why, and takes the next one', async () => {
+    const { api, view } = await asked()
+    await answer(view, '000000')
+    expect(view.get('second-factor-error').text()).toBe('That code is not right. Check it and try again.')
+    expect(sent(api)).toBe(1)
+    await answer(view, RIGHT_CODE)
+    expect(sent(api)).toBe(2)
+  })
+
+  it('takes a recovery code', async () => {
+    const { api, view } = await asked()
+    await click(view, 'second-factor-toggle')
+    api.on('POST', '/auth/2fa/challenge', () => {
+      api.recent = true
+      return ok({ data: {} })
+    })
+    await answer(view, 'abcd-efgh')
+    expect(api.calls('POST', '/auth/2fa/challenge')[0]?.body).toEqual({ recovery_code: 'abcd-efgh' })
+    expect(sent(api)).toBe(2)
+  })
+
+  it('changes nothing when it is cancelled, and can be asked again', async () => {
+    const { api, view } = await asked()
+    await click(view, 'second-factor-cancel')
+    expect(sent(api)).toBe(1)
+    expect(dialog(view).text()).toContain('Nothing was changed, because no code was entered.')
+    await confirm(view)
+    await answer(view, RIGHT_CODE)
+    expect(sent(api)).toBe(3)
+    expect(toasts(view)).toContain('Signed out.')
+  })
+
+  it('repeats the change once only', async () => {
+    const { api, view } = await asked()
+    api.on('POST', '/auth/2fa/challenge', ok({ data: {} }))
+    await answer(view, RIGHT_CODE)
+    expect(sent(api)).toBe(2)
+    expect(dialog(view).text()).toContain('The code was not accepted in time.')
+  })
+})
+
+describe('signing in as a user', () => {
+  it('needs a reason of 10 characters, explains itself, and opens the app with a full page load', async () => {
+    const api = new AdminApi()
+    const view = await open(saraPath, api)
+    await click(view, 'impersonate')
+    expect(plain(dialog(view).text())).toContain('Sign in as Sara Nabil?')
+    expect(dialog(view).text()).toContain('30 minutes at most')
+    expect(dialog(view).text()).toContain('recorded')
+    const button = () => dialog(view).get('[data-testid="confirm"]').attributes('disabled')
+    await dialog(view).get('textarea').setValue('Ticket 1  ')
+    expect(button()).toBeDefined()
+    await dialog(view).get('textarea').setValue('x'.repeat(501))
+    expect(button()).toBeDefined()
+    await dialog(view).get('textarea').setValue('Ticket 1482: cannot find an invoice')
+    await confirm(view)
+    expect(api.calls('POST', '/admin/impersonations')[0]?.body).toEqual({ user_id: admin.ids.sara, reason: 'Ticket 1482: cannot find an invoice' })
+    expect(hardNavigate).toHaveBeenCalledExactlyOnceWith('/en/app')
+  })
+
+  it('stays in Arabic for an Arabic panel', async () => {
+    const view = await open(`/admin/users/${admin.ids.sara}`, new AdminApi())
+    await click(view, 'impersonate')
+    await dialog(view).get('textarea').setValue('لا تجد الفاتورة رقم 12')
+    await confirm(view)
+    expect(hardNavigate).toHaveBeenCalledWith('/app')
+  })
+
+  it('explains a refusal and stays', async () => {
+    const api = new AdminApi().write('POST', '/admin/impersonations', fail(422, 'cannot_impersonate_super_admin'))
+    const view = await open(saraPath, api)
+    await click(view, 'impersonate')
+    await dialog(view).get('textarea').setValue('Ticket 1482, invoice')
+    await confirm(view)
+    expect(dialog(view).text()).toContain('You cannot sign in as a super-admin.')
+    expect(hardNavigate).not.toHaveBeenCalled()
+  })
+})

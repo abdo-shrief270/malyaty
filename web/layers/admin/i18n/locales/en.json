@@ -1,0 +1,372 @@
+{
+  "admin": {
+    "title": "Admin panel",
+    "see_all": "See all",
+    "yes": "yes",
+    "no": "no",
+    "id": "ID",
+    "not_given": "Not given",
+    "not_yet": "Not yet",
+    "required": "This is needed.",
+    "nav": {
+      "overview": "Overview",
+      "users": "Users",
+      "workspaces": "Workspaces",
+      "plans": "Plans",
+      "modules": "Modules",
+      "audit_log": "Audit log",
+      "open_app": "Open the app"
+    },
+    "access": {
+      "forbidden_title": "No access",
+      "forbidden_text": "This page is not available for your account.",
+      "two_factor_title": "Turn on two-step sign-in first",
+      "two_factor_text": "This panel opens only for accounts protected with two-step sign-in. Turn it on in your security settings, then come back here.",
+      "two_factor_action": "Go to security settings",
+      "check_again": "Check again",
+      "impersonating_title": "You are signed in as a user",
+      "impersonating_text": "The panel stays closed while you act as somebody else. End the support session to come back."
+    },
+    "overview": {
+      "figures": "Figures",
+      "open_workspaces": "Open workspaces",
+      "modules": "Feature modules",
+      "newest_users": "Newest users",
+      "newest_workspaces": "Newest workspaces",
+      "plans": "Workspaces per plan",
+      "latest_changes": "Latest changes"
+    },
+    "filters": {
+      "all": "All",
+      "clear": "Clear the filters",
+      "no_match": "Nothing matches these filters."
+    },
+    "sorts": {
+      "label": "Order",
+      "desc_created_at": "Newest first",
+      "created_at": "Oldest first",
+      "name": "Name, A to Z",
+      "desc_name": "Name, Z to A",
+      "email": "Email, A to Z",
+      "desc_email": "Email, Z to A"
+    },
+    "reason": {
+      "label": "Reason",
+      "hint": "{min} to {max} characters. Kept in the audit log.",
+      "too_long": "Too long: {max} characters at most."
+    },
+    "second_factor": {
+      "title": "Confirm it is you",
+      "text": "Changes here need a fresh code. Enter the 6-digit code from your authenticator app."
+    },
+    "users": {
+      "search": "Search by name or email",
+      "empty": "No users yet.",
+      "missing": "There is no user at this address.",
+      "profile": "Profile",
+      "access": "Access",
+      "verified_on": "Confirmed on {date}",
+      "suspended_title": "This user is suspended",
+      "suspended_text": "Since {when}. They cannot sign in until you restore them.",
+      "super_admin_note": "A super-admin cannot be suspended or signed in as. Take the super-admin away first, from the console.",
+      "no_workspaces": "This user is in no workspace.",
+      "devices_text": "Browsers and phones that are signed in to this account.",
+      "revoke_text": "{name} will need the password to sign in again on {device}.",
+      "columns": {
+        "user": "User",
+        "status": "Status",
+        "created": "Joined",
+        "joined_at": "Member since"
+      },
+      "status": {
+        "active": "Active",
+        "suspended": "Suspended",
+        "super_admin": "Super-admin",
+        "unverified": "Email not confirmed"
+      },
+      "filters": {
+        "suspended": "Status",
+        "suspended_true": "Suspended",
+        "suspended_false": "Active",
+        "verified": "Email",
+        "verified_true": "Confirmed",
+        "verified_false": "Not confirmed",
+        "super_admin": "Super-admins",
+        "super_admin_true": "Only super-admins",
+        "super_admin_false": "Without super-admins"
+      },
+      "suspend": {
+        "action": "Suspend",
+        "text": "Signs the user out everywhere and stops them from signing in. Nothing they own is deleted.",
+        "title": "Suspend {name}?",
+        "confirm": "They are signed out everywhere at once and cannot sign in until you restore them. Their workspaces stay open for the other members.",
+        "done": "{name} is suspended."
+      },
+      "restore": {
+        "action": "Restore",
+        "text": "Lets the user sign in again with the password they had.",
+        "title": "Restore {name}?",
+        "confirm": "They can sign in again with the password they had. No device is signed back in.",
+        "done": "{name} can sign in again."
+      },
+      "sign_out": {
+        "action": "Sign out everywhere",
+        "text": "Ends every session of this user, on browsers and phones. They can sign in again.",
+        "text_self": "Ends every session of your own account, this one included.",
+        "title": "Sign {name} out everywhere?",
+        "confirm": "Every browser and phone is signed out. They can sign in again with their password.",
+        "confirm_self": "This is your own account: you are signed out here too and have to sign in again.",
+        "done": "Signed out. Devices: {count}."
+      }
+    },
+    "impersonate": {
+      "action": "Sign in as this user",
+      "title": "Sign in as {name}?",
+      "text": "You will see and use the app as they do, for {minutes} minutes at most. A bar at the top shows the time left and ends it.",
+      "recorded": "The start, the end and your reason are recorded, and the user sees the support session among their devices.",
+      "confirm": "Sign in as this user"
+    },
+    "workspaces": {
+      "search": "Search by workspace, owner or owner's email",
+      "empty": "No workspaces yet.",
+      "missing": "There is no workspace at this address.",
+      "about": "About",
+      "budget_mode": "Budget method",
+      "budget_modes": {
+        "none": "No budget",
+        "category_limit": "A limit per category",
+        "envelope": "Envelopes",
+        "percentage": "Percentages of income"
+      },
+      "no_members": "Nobody is in this workspace.",
+      "closed_title": "This workspace is closed",
+      "closed_text": "Since {when}. Nobody can open it, and nothing in it was deleted.",
+      "columns": {
+        "name": "Workspace",
+        "owner": "Owner",
+        "plan": "Plan",
+        "members": "Members",
+        "created": "Created"
+      },
+      "status": {
+        "open": "Open",
+        "closed": "Closed"
+      },
+      "plan": {
+        "title": "Plan and usage",
+        "current": "On the plan {plan}",
+        "change_to": "Change to",
+        "choose": "Choose a plan",
+        "action": "Change the plan",
+        "only_one": "There is no other plan to change to.",
+        "confirm_title": "Put {name} on the plan {plan}?",
+        "confirm_text": "It takes effect at once. Modules the new plan does not include go off until a plan includes them again. No data is deleted.",
+        "done": "{name} is on the plan {plan} now.",
+        "same": "{name} was on the plan {plan} already."
+      },
+      "modules": {
+        "text": "What the workspace uses. Turning a module off hides it for every member and never deletes its data.",
+        "switch": "{name}, on for this workspace",
+        "unavailable_plan": "Not in the workspace's plan",
+        "unavailable_workspace_type": "Not for this type of workspace",
+        "unavailable_other": "Not available",
+        "comes_back": "Its switch is on, so it comes back when a plan includes it.",
+        "also_on": "Also turns on: {modules}",
+        "off_title": "Turn {module} off for {name}?",
+        "off_text": "It disappears for every member at once. Its data is kept.",
+        "off_action": "Turn off"
+      },
+      "close": {
+        "section": "Close the workspace",
+        "action": "Close workspace",
+        "text": "Nobody can open a closed workspace. You can open it again from here.",
+        "title": "Close {name}?",
+        "confirm": "Every member loses access at once, until you restore it. No data is deleted.",
+        "done": "{name} is closed."
+      },
+      "restore": {
+        "action": "Restore workspace",
+        "title": "Restore {name}?",
+        "confirm": "Its members can open it again, with everything it had.",
+        "done": "{name} is open again."
+      }
+    },
+    "plans": {
+      "new": "New plan",
+      "create": "Create plan",
+      "created": "The plan {name} is created.",
+      "empty": "There are no plans yet.",
+      "missing": "There is no plan at this address.",
+      "default": "Default",
+      "workspaces_count": "Workspaces: {count}",
+      "all_modules_short": "All",
+      "no_modules": "None",
+      "about": "About",
+      "name": "Name",
+      "key": "Key",
+      "key_hint": "Small letters, digits and underscores, such as pro_yearly. It cannot be changed later.",
+      "key_fixed": "The key never changes.",
+      "key_invalid": "Use small letters, digits and underscores, starting with a letter.",
+      "is_default": "New workspaces start on this plan",
+      "is_default_hint": "There is always one default plan. This one replaces the current default.",
+      "is_default_fixed": "This is the default plan. To change that, make another plan the default.",
+      "modules_text": "Which modules a workspace on this plan may turn on.",
+      "scope": {
+        "all": "All modules",
+        "all_hint": "Also the ones added later.",
+        "chosen": "Only the ones I choose",
+        "chosen_hint": "New modules are not included until you add them."
+      },
+      "core": "Always included: {modules}",
+      "incomplete_title": "Something is missing",
+      "incomplete": "{module} needs {missing}, which this plan does not include. It could not be turned on.",
+      "add_missing": "Add what is missing",
+      "reach": "Open workspaces on this plan: {count}. What you save reaches them at once.",
+      "delete": {
+        "section": "Delete the plan",
+        "action": "Delete plan",
+        "text": "Only a plan that no workspace is or ever was on can be deleted.",
+        "title": "Delete the plan {name}?",
+        "confirm": "This cannot be undone.",
+        "done": "The plan {name} is deleted."
+      }
+    },
+    "limits": {
+      "title": "Limits",
+      "text": "For each one, type a number or choose no limit. 0 means none at all.",
+      "unlimited": "No limit",
+      "none": "None",
+      "not_in_plan": "none in this plan",
+      "zero": "0: workspaces on this plan get none.",
+      "unit": "Unit",
+      "invalid": "Type a whole number, or choose no limit.",
+      "size_invalid": "Type a number such as 5 or 1.5, or choose no limit.",
+      "periods": {
+        "month": "Per month",
+        "day": "Per day",
+        "total": "In total",
+        "count": "At the same time"
+      }
+    },
+    "units": {
+      "byte": "Bytes",
+      "kilobyte": "KB",
+      "megabyte": "MB",
+      "gigabyte": "GB",
+      "terabyte": "TB"
+    },
+    "modules": {
+      "text": "The features of the app and how many open workspaces use each. To turn one on or off, open the workspace.",
+      "empty": "There are no feature modules yet. They appear here as they are released.",
+      "enabled_of": "{count} of {total}",
+      "no_plan": "In no plan",
+      "columns": {
+        "module": "Module",
+        "enabled": "Workspaces that use it",
+        "types": "For"
+      }
+    },
+    "audit": {
+      "empty": "Nothing has been recorded yet.",
+      "of_subject": "What was changed here",
+      "only_subject": "Only:",
+      "console": "From the console",
+      "origin": "Where from",
+      "ip": "Address:",
+      "browser": "Browser:",
+      "nothing": "nothing",
+      "value": "{name}: {value}",
+      "changed_from": "{name}: from {old} to {new}",
+      "filters": {
+        "admin": "Super-admin",
+        "action": "Change",
+        "subject": "Changed on",
+        "from": "From",
+        "to": "To"
+      },
+      "subjects": {
+        "user": "User",
+        "workspace": "Workspace",
+        "plan": "Plan"
+      },
+      "actions": {
+        "user": {
+          "all": "Users: everything",
+          "suspended": "User suspended",
+          "restored": "User restored",
+          "signed_out_everywhere": "User signed out everywhere",
+          "device_revoked": "Device signed out"
+        },
+        "workspace": {
+          "all": "Workspaces: everything",
+          "plan_changed": "Plan changed",
+          "module_enabled": "Module turned on",
+          "module_disabled": "Module turned off",
+          "closed": "Workspace closed",
+          "restored": "Workspace restored"
+        },
+        "plan": {
+          "all": "Plans: everything",
+          "created": "Plan created",
+          "updated": "Plan edited",
+          "deleted": "Plan deleted"
+        },
+        "impersonation": {
+          "all": "Signing in as a user: everything",
+          "started": "Signed in as a user",
+          "stopped": "Stopped being signed in as a user"
+        },
+        "super_admin": {
+          "all": "Super-admins: everything",
+          "granted": "Super-admin given",
+          "revoked": "Super-admin taken away"
+        }
+      },
+      "fields": {
+        "reason": "Reason",
+        "name": "Name",
+        "plan": "Plan",
+        "is_default": "Default plan",
+        "modules": "Modules",
+        "module": "Module",
+        "changed": "Turned together",
+        "device": "Device",
+        "platform": "Type",
+        "devices": "Devices signed out",
+        "started_at": "Started",
+        "expires_at": "Ends by",
+        "ended": "How it ended",
+        "minutes": "Minutes"
+      },
+      "ended": {
+        "stopped": "ended by the super-admin",
+        "expired": "ran out of time",
+        "session_ended": "the session was signed out"
+      }
+    },
+    "errors": {
+      "admin_forbidden": "Your account may not use this panel any more.",
+      "admin_two_factor_setup_required": "Turn on two-step sign-in to use this panel.",
+      "two_factor_required": "The code was not accepted in time. Try again and enter a new one.",
+      "two_factor_invalid": "That code is not right. Check it and try again.",
+      "second_factor_cancelled": "Nothing was changed, because no code was entered.",
+      "validation_failed": "Some of what you entered was not accepted. Check it and try again.",
+      "not_found": "This is not there any more. Reload the page.",
+      "unauthenticated": "You were signed out. Sign in again to continue.",
+      "user_already_suspended": "This user is suspended already. Reload the page to see them as they are now.",
+      "user_not_suspended": "This user is not suspended any more. Reload the page to see them as they are now.",
+      "cannot_suspend_super_admin": "A super-admin cannot be suspended. Take the super-admin away first, from the console.",
+      "workspace_already_closed": "This workspace is closed already. Reload the page to see it as it is now.",
+      "workspace_not_closed": "This workspace is not closed any more. Reload the page to see it as it is now.",
+      "module_is_core": "This module is always on and cannot be turned off.",
+      "module_unavailable": "This module is not available for this workspace.",
+      "module_unavailable_plan": "The workspace's plan does not include this module, or one that it needs. Change the plan first.",
+      "module_unavailable_workspace_type": "This module, or one that it needs, is not made for this type of workspace.",
+      "plan_is_default": "The default plan cannot be deleted. Make another plan the default first.",
+      "plan_in_use": "A workspace was on this plan before, and the plan is part of its history. It cannot be deleted.",
+      "plan_in_use_now": "Workspaces are on this plan, so it cannot be deleted. Open workspaces on it now: {count}.",
+      "cannot_impersonate_super_admin": "You cannot sign in as a super-admin.",
+      "cannot_impersonate_suspended": "You cannot sign in as a suspended user. Restore them first."
+    }
+  }
+}
