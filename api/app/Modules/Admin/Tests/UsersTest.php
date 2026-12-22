@@ -4,6 +4,7 @@ use App\Modules\Admin\Models\AdminAuditLog;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
@@ -303,4 +304,44 @@ it('signs one device of a user out and leaves the others', function () {
 
     adminNewVisitor()->withToken($phone)->getJson('/api/v1/me')->assertApiError(401, 'unauthenticated');
     adminNewVisitor()->withToken($tablet)->getJson('/api/v1/me')->assertOk();
+});
+
+it('closes every signed-in route to a suspended user at once, in the browser and on their phone', function () {
+    $workspace = Tenants::workspace();
+    $user = $workspace->owner;
+    $token = deviceTokenOf($user);
+    signInToWeb($user);
+    panel()->getJson('/api/v1/me')->assertOk();
+    $session = app('session')->all();
+    asSuperAdmin();
+    panel()->postJson("/api/v1/admin/users/{$user->id}/suspend", ['reason' => 'Chargeback fraud'])->assertOk();
+
+    $tried = 0;
+    foreach (app('router')->getRoutes()->getRoutes() as $route) {
+        $signedIn = array_filter(app('router')->gatherRouteMiddleware($route), fn ($middleware) => is_string($middleware) && str_starts_with($middleware, Authenticate::class));
+        if (! str_starts_with($route->uri(), 'api/v1/') || $signedIn === []) {
+            continue;
+        }
+        $method = $route->methods()[0];
+        $uri = '/'.preg_replace('/\{[^}]+\}/', '01jabcdefghjkmnpqrstvwxyz0', $route->uri());
+
+        adminNewVisitor()->withToken($token)->withHeader('X-Workspace-Id', $workspace->id)->json($method, $uri)->assertApiError(401, 'unauthenticated');
+        adminNewVisitor();
+        app('session')->replace($session);
+        panel()->withHeader('X-Workspace-Id', $workspace->id)->json($method, $uri)->assertApiError(401, 'unauthenticated');
+        $tried++;
+    }
+    expect($tried)->toBeGreaterThan(40);
+});
+
+it('ends a sign-in that was waiting for its second factor when the user was suspended', function () {
+    $user = User::factory()->withTwoFactor()->create();
+    adminNewVisitor();
+    $challenge = panel()->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'password'])->assertOk()->json('data.challenge');
+    asSuperAdmin();
+    panel()->postJson("/api/v1/admin/users/{$user->id}/suspend", ['reason' => 'Chargeback fraud'])->assertOk();
+
+    adminNewVisitor();
+    panel()->postJson('/api/v1/auth/2fa/challenge', ['challenge' => $challenge, 'recovery_code' => 'recovery-one'])->assertApiError(422, 'two_factor_challenge_expired');
+    panel()->getJson('/api/v1/me')->assertApiError(401, 'unauthenticated');
 });
