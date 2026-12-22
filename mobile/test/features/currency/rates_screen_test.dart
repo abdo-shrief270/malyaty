@@ -187,6 +187,16 @@ void main() {
     expect(rate('USD'), findsNothing);
   });
 
+  testWidgets('after midnight in the background today is the new day', (tester) async {
+    final h = await openRates(tester);
+    expect(find.text(t('rates.today', params: {'date': '22 ديسمبر 2026'})), findsOneWidget);
+    await background(tester);
+    h.now = DateTime.utc(2026, 12, 22, 22, 0, 30);
+    h.api.json('GET /exchange-rates', ratesJson(on: '2026-12-23'));
+    await foreground(tester);
+    expect(find.text(t('rates.today', params: {'date': '23 ديسمبر 2026'})), findsOneWidget);
+  });
+
   testWidgets('another workspace never sees the rates of the last one', (tester) async {
     final h = currencyHarness();
     final second = Completer<http.Response>();

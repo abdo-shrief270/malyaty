@@ -161,14 +161,84 @@ void main() {
     }
 
     String text(WidgetTester tester) => shown(tester, 'amount');
+    void leave(WidgetTester tester) => FocusManager.instance.primaryFocus!.unfocus();
+    final other = find.byKey(const Key('number-read-other'));
+
+    /// Types [keys] one after the other, as a keypad does.
+    Future<void> press(WidgetTester tester, String keys) async {
+      await tester.showKeyboard(find.descendant(of: field, matching: find.byType(TextField)));
+      for (final key in keys.split('')) {
+        final now = text(tester);
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: '$now$key',
+            selection: TextSelection.collapsed(offset: now.length + 1),
+          ),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    for (final language in ['ar', 'en']) {
+      testWidgets('a comma between thousands typed key by key, and how it was read ($language)', (tester) async {
+        final form = await open(tester, language: language);
+        await press(tester, '1,250');
+        expect(form.amount, const Money(125000, 'EGP'));
+        final sum = language == 'ar' ? '\u20661,250\u2069\u00A0ج.م' : 'EGP\u00A0\u20661,250\u2069';
+        await scrollTo(tester, find.text(t('amount.reads_as', language: language, params: {'number': sum})));
+        expect(other, findsNothing, reason: 'three decimals are none in EGP');
+        leave(tester);
+        await tester.pumpAndSettle();
+        expect(text(tester), '1,250');
+        await tester.showKeyboard(find.descendant(of: field, matching: find.byType(TextField)));
+        await tester.pumpAndSettle();
+        expect(text(tester), '1250', reason: 'a digit taken out of 1,250 would leave 1,20');
+      });
+
+      testWidgets('a keypad that has only a comma types decimals, three of them too ($language)', (tester) async {
+        final form = await open(tester, language: language);
+        for (final (keys, amount) in [('12,5', 1250), ('12,50', 1250)]) {
+          await write(tester, 'amount', '');
+          await press(tester, keys);
+          expect(form.amount, Money(amount, 'EGP'), reason: keys);
+        }
+        await write(tester, 'amount', '');
+        form.show('KWD');
+        await tester.pumpAndSettle();
+        await press(tester, '12,505');
+        expect(form.amount, const Money(12505000, 'KWD'), reason: 'as on the web');
+        await tapVisible(tester, other);
+        expect(form.amount, const Money(12505, 'KWD'));
+        expect(text(tester), '12.505');
+        expect(find.byKey(const Key('number-reads-as')), findsNothing);
+      });
+    }
+
+    testWidgets('a point before three digits is no amount in EGP, and two signs are no number', (tester) async {
+      final form = await open(tester);
+      await press(tester, '1.250');
+      expect(form.amount, isNull);
+      expect(find.text(t('amount.decimals', params: {'currency': 'ج.م', 'count': 2})), findsOneWidget);
+      await write(tester, 'amount', '');
+      await press(tester, '1,250,5');
+      expect(find.text(t('amount.number')), findsNothing, reason: 'two more digits make it one');
+      leave(tester);
+      await tester.pumpAndSettle();
+      expect(form.amount, isNull);
+      await scrollTo(tester, find.text(t('amount.number')));
+    });
 
     for (final language in ['ar', 'en']) {
       testWidgets('minor units out, whatever digits go in ($language)', (tester) async {
         final form = await open(tester, language: language);
         expect(find.text(language == 'ar' ? 'ج.م' : 'EGP'), findsOneWidget);
-        await write(tester, 'amount', '١٬٢٥٠٫٥');
-        expect(text(tester), '1,250.5');
+        await write(tester, 'amount', '١٢٥٠٫٥');
+        expect(text(tester), '1250.5');
         expect(form.amount, const Money(125050, 'EGP'));
+        leave(tester);
+        await tester.pumpAndSettle();
+        expect(text(tester), '1,250.5', reason: 'as it was understood');
         await write(tester, 'amount', '');
         expect(form.amount, isNull);
         expect(find.text(t('validation.required', language: language)), findsNothing);
@@ -215,7 +285,7 @@ void main() {
       double size() =>
           tester.widget<TextField>(find.descendant(of: field, matching: find.byType(TextField))).style!.fontSize!;
       expect(size(), 32);
-      await write(tester, 'amount', '12500000.50');
+      await write(tester, 'amount', '125000000.50');
       expect(size(), lessThan(32));
       final editable = tester.renderObject<RenderBox>(find.descendant(of: field, matching: find.byType(EditableText)));
       final painter = TextPainter(

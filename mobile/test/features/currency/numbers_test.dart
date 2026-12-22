@@ -93,27 +93,57 @@ void main() {
     expect(read('0.01844000').isRough, isFalse);
   });
 
-  test('pasted numbers', () {
+  // The same table as web/layers/currency/tests/decimals.test.ts: both apps read the same text the same way. Here the
+  // decimals stay as they were typed, and there is no number below zero.
+  test('a number is read as on the web', () {
     for (final (text, plain) in [
+      ('1250.50', '1250.50'),
       ('1,250.50', '1250.50'),
-      ('١٬٢٥٠٫٥٠', '1250.50'),
-      ('۱۲۳', '123'),
-      ('1.250,50', '1250.50'),
-      ('1.250.000', '1250000'),
+      (' 1 250 000 ', '1250000'),
+      ('1\u00a0250.5', '1250.5'),
+      ("1'250'000.25", '1250000.25'),
+      ('1’250', '1250'),
+      ('007', '7'),
+      ('0', '0'),
+      ('.5', '0.5'),
+      ('5.', '5'),
+      ('١٢٥٠٫٥٠', '1250.50'),
+      ('١٬٢٥٠٬٠٠٠٫٧٥', '1250000.75'),
+      ('۱۲۵۰', '1250'),
+      ('\u200f١٢٫٥\u200e', '12.5'),
+      ('١٢.٥', '12.5'),
       ('1,250', '1250'),
+      ('١،٢٥٠', '1250'),
       ('12,5', '12.5'),
+      ('12,50', '12.50'),
       ('0,500', '0.500'),
-      ('EGP 1,250.50', '1250.50'),
-      ('\u20664,250\u2069 ج.م', '4250'),
-      ('54.23 EGP', '54.23'),
-      ('.5', '.5'),
-      (r'$ .50', '.50'),
-      ('1 250 000', '1250000'),
+      ('1250,500', '1250.500'),
+      ('1.250', '1.250'),
     ]) {
-      expect(pastedNumber(text), plain, reason: text);
+      expect(readNumber(text)?.plain, plain, reason: text);
     }
-    for (final wrong in ['', 'abc', '-50', '50 -', '1e5', '1.2.3', '1,2,3', '12/5', '5 x 3']) {
-      expect(pastedNumber(wrong), isNull, reason: wrong);
+    for (final wrong in [
+      ...['', '-', '.', ',', 'abc', '12a', '1.2.3', '1.250,50', '1,25,000', '1,250,50', '12 50', '1,250 000', '1e5'],
+      ...['½', '-12', '--5', '9' * 61],
+    ]) {
+      expect(readNumber(wrong), isNull, reason: wrong);
+    }
+    expect((readNumber('1,250')!.comma, readNumber('1250.5')!.comma), (true, false));
+  });
+
+  test('a comma that was taken for thousands can be a decimal one when the person says so', () {
+    expect(readNumber('12,505')!.asDecimal!.plain, '12.505');
+    for (final sure in ['12,5', '0,505', '12505', '1,250,000', '1,250.5', '12.505']) {
+      expect(readNumber(sure)!.asDecimal, isNull, reason: sure);
+    }
+  });
+
+  test('what is only the start of a number is told from what cannot become one', () {
+    for (final start in ['.', ',', '1,250,5', '1 2', '1,250,00']) {
+      expect(isUnfinished(start), isTrue, reason: start);
+    }
+    for (final other in ['1,250', '1,25,0', '1.2.3', '1.250,5']) {
+      expect(isUnfinished(other), isFalse, reason: other);
     }
   });
 
@@ -126,7 +156,13 @@ void main() {
     expect(amount('0', 2), 0);
     expect(typedAmount('', exponent: 2), (amount: null, problem: null));
     expect(typedAmount('1.005', exponent: 2).problem, AmountProblem.tooManyDecimals);
-    expect(amount('1.500', 2), 150, reason: 'a zero at the end is no digit too many');
+    expect(typedAmount('1.250', exponent: 2).problem, AmountProblem.tooManyDecimals, reason: 'never 1.25 in silence');
+    expect(typedAmount('12.00', exponent: 0).problem, AmountProblem.tooManyDecimals);
+    expect(amount('1.250', 3), 1250);
+    expect(amount('1,250', 2), 125000);
+    expect(amount('1,250', 3), 1250000);
+    expect(amount('12,5', 2), 1250);
+    expect(typedAmount('1.250,50', exponent: 2).problem, AmountProblem.notANumber);
     expect(typedAmount('1.5', exponent: 0).problem, AmountProblem.tooManyDecimals);
     expect(amount('90071992547409.91', 2), largestAmount);
     expect(typedAmount('90071992547409.92', exponent: 2).problem, AmountProblem.tooLarge);
@@ -155,33 +191,50 @@ void main() {
       selection: TextSelection(baseOffset: start, extentOffset: end ?? start),
     );
 
-    test('groups, keeps one point and takes the separators of every keypad', () {
-      expect(press('1250000').text, '1,250,000');
-      expect(press('1250.5').text, '1,250.5');
-      expect(press('54,23').text, '54.23');
-      expect(press('٥٤٫٢٣').text, '54.23');
-      expect(press('5.2.3').text, '5.23');
-      expect(press('005').text, '5');
-      expect(press('0.05').text, '0.05');
-      expect(press('-5e x').text, '5');
-      expect(press('1250<<').text, '12');
+    test('key by key a text means what it means when it is pasted, and no sign is dropped', () {
+      for (final (keys, plain) in [
+        ('1,250', '1250'),
+        ('1,250.5', '1250.5'),
+        ('1,250,000', '1250000'),
+        ('12,5', '12.5'),
+        ('12,50', '12.50'),
+        ('54,23', '54.23'),
+        ('٥٤٫٢٣', '54.23'),
+        ('١٬٢٥٠', '1250'),
+        ('005', '5'),
+        ('0.05', '0.05'),
+        ('1250<<', '12'),
+        ('-5e x', '5'),
+      ]) {
+        expect(readNumber(press(keys).text)?.plain, plain, reason: keys);
+      }
+      expect(press('1,250').text, '1,250');
+      expect(press('5.2.3').text, '5.2.3', reason: 'said under the field, not made 5.23');
     });
 
     test('the caret stays where the user is', () {
-      final inside = press('9', at('1,250', 1));
-      expect((inside.text, inside.selection.baseOffset), ('19,250', 2));
-      final deleted = press('<', at('1,250.50', 5));
+      final inside = press('٩', at('1250', 1));
+      expect((inside.text, inside.selection.baseOffset), ('19250', 2));
+      final deleted = press('<', at('1250.50', 4));
       expect((deleted.text, deleted.selection.baseOffset), ('125.50', 3));
     });
 
-    test('a selection is replaced, a pasted amount is read as a whole', () {
+    test('a selection is replaced, and a pasted amount loses its currency', () {
       TextEditingValue paste(TextEditingValue from, String text) =>
           const NumberInputFormatter().formatEditUpdate(from, from.replaced(from.selection, text));
-      expect(paste(at('1,250', 0, 5), '1,5').text, '1.5');
-      expect(paste(at('', 0), 'EGP 1,250.50').text, '1,250.50');
-      expect(paste(at('12', 2), '3.5').text, '123.5');
-      expect(paste(at('12', 0, 2), '-3').text, '12', reason: 'not a number of zero or more');
-      expect(paste(at('1.5', 3), '2.5').text, '1.5', reason: 'two points');
+      for (final (text, shown) in [
+        ('EGP 1,250.50', '1,250.50'),
+        ('\u20664,250\u2069 ج.م', '4,250'),
+        ('ج.م.50', '50'),
+        ('54.23 EGP', '54.23'),
+        (r'$ .50', '.50'),
+        ('1,5', '1,5'),
+      ]) {
+        expect(paste(at('1250', 0, 4), text).text, shown, reason: text);
+      }
+      for (final wrong in ['-3', '50 -', '1e5', 'abc', '12/5', '5 x 3']) {
+        expect(paste(at('12', 0, 2), wrong).text, '12', reason: wrong);
+      }
     });
   });
 

@@ -9,7 +9,6 @@ import '../../../core/api/api_failure.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
-import '../domain/decimal.dart';
 import '../domain/rate.dart';
 
 /// The currency as amounts write it: `EGP`, or `ج.م` in Arabic.
@@ -25,9 +24,9 @@ String rateSentence(BuildContext context, WidgetRef ref, CurrencyRate rate) => c
   {'one': priceText(ref, '1', rate.base), 'price': priceText(ref, formatRate(rate.number), rate.quote)},
 );
 
-/// The same for a number that is only typed so far.
-String typedSentence(BuildContext context, WidgetRef ref, String base, String quote, Decimal number) =>
-    context.t('rates.line', {'one': priceText(ref, '1', base), 'price': priceText(ref, formatRate(number), quote)});
+/// The same for a [number] that is written already: one that is only typed so far shows all its digits.
+String typedSentence(BuildContext context, WidgetRef ref, String base, String quote, String number) =>
+    context.t('rates.line', {'one': priceText(ref, '1', base), 'price': priceText(ref, number, quote)});
 
 /// Where a rate comes from, in words: the workspace's own, the feed of the day, or the feed of an earlier day.
 class RateOrigin extends StatelessWidget {

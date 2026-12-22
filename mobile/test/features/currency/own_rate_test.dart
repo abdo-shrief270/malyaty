@@ -34,7 +34,7 @@ void main() {
       final h = await openRate(tester, 'USD', language: language);
       await write(tester, 'rate-number', '٦٠٫٥');
       expect(shown(tester, 'rate-number'), '60.5');
-      expect(words(tester, 'rate-preview'), s('rates.line', {'one': price('1', 'USD'), 'price': price('60.50', egp)}));
+      expect(words(tester, 'rate-preview'), s('rates.line', {'one': price('1', 'USD'), 'price': price('60.5', egp)}));
       expect(
         words(tester, 'rate-preview-opposite'),
         s('rates.line', {'one': price('1', egp), 'price': price('0.01653', 'USD')}),
@@ -65,6 +65,41 @@ void main() {
       );
     });
   }
+
+  testWidgets('the preview shows every digit that was typed', (tester) async {
+    await openRate(tester, 'USD');
+    await write(tester, 'rate-number', '48.12345');
+    expect(
+      words(tester, 'rate-preview'),
+      t('rates.line', params: {'one': price('1', 'USD'), 'price': price('48.12345', 'ج.م')}),
+    );
+  });
+
+  testWidgets('a comma in a rate is read as in an amount, and the person can say that it is the decimal one', (
+    tester,
+  ) async {
+    final h = await openRate(tester, 'USD');
+    await write(tester, 'rate-number', '48,1234');
+    expect(find.byKey(const Key('number-read-other')), findsNothing);
+    await write(tester, 'rate-number', '48,125');
+    await scrollTo(tester, find.text(t('amount.reads_as', params: {'number': price('48,125', 'ج.م')})));
+    await tapVisible(tester, find.byKey(const Key('number-read-other')));
+    expect(shown(tester, 'rate-number'), '48.125');
+    h.api.json(put, {'data': rateJson('USD', '48.12500000', own: true)});
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(h.api.lastBody(put)['rate'], '48.125');
+  });
+
+  testWidgets('what is no number is said, not called empty', (tester) async {
+    final h = await openRate(tester, 'USD');
+    await write(tester, 'rate-number', '1.250,50');
+    await scrollTo(tester, find.text(t('amount.number')));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text(t('validation.required')), findsNothing);
+    expect(h.api.sent(put), isEmpty);
+  });
 
   testWidgets('it starts the way round people say it, and can be turned', (tester) async {
     final h = await openRate(tester, 'JPY');

@@ -44,6 +44,9 @@ const Map<String, String> currencyEn = {
 
   // The parts for forms
   'rates.pick_currency': 'Choose a currency',
+  'amount.reads_as': 'This is {number}',
+  'amount.read_other': 'I mean {number}',
+  'amount.number': 'Write a number, such as 1250.50.',
   'amount.decimals': 'Digits after the point for {currency}: {count} at most.',
   'amount.no_decimals': 'Amounts in {currency} have nothing after the point. Enter a whole number.',
   'amount.too_large': 'This amount is too large.',

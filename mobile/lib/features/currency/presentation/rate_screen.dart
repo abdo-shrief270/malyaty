@@ -31,6 +31,9 @@ class RateScreen extends ConsumerStatefulWidget {
 class _RateScreenState extends ConsumerState<RateScreen> {
   final _typed = TextEditingController();
 
+  /// The number as it was typed, when there was a comma in it.
+  TypedNumber? _comma;
+
   /// Whether the number says what one unit of the foreign currency costs. Until the user turns it round, it is the way
   /// the rate is said.
   bool? _foreignFirst;
@@ -46,7 +49,9 @@ class _RateScreenState extends ConsumerState<RateScreen> {
 
   /// Why what is typed is no rate the API takes, or null.
   String? _problem(BuildContext context, Decimal? number) {
-    if (number == null) return context.t('validation.required');
+    if (number == null) {
+      return context.t(_typed.text.trim().isEmpty ? 'validation.required' : 'amount.number');
+    }
     if (number.isZero) return context.t('rates.error_zero');
     if (number.scale > CurrencyRate.decimals) return context.t('rates.error_decimals');
     if (number.compareTo(CurrencyRate.largest) > 0) return context.t('rates.error_large');
@@ -186,9 +191,11 @@ class _RateScreenState extends ConsumerState<RateScreen> {
 
   List<Widget> _form(BuildContext context, DayRates rates, CurrencyRate? now, {required bool foreignFirst}) {
     final (base, quote) = foreignFirst ? (widget.foreign, rates.baseCurrency) : (rates.baseCurrency, widget.foreign);
-    final number = typedDecimal(_typed.text);
+    final typed = readNumber(_typed.text);
+    final number = typed?.value;
     // Said while typing only when no further digit can make it right.
-    final typing = number == null || number.isZero ? null : _problem(context, number);
+    final starting = number == null ? _typed.text.trim().isEmpty || isUnfinished(_typed.text) : number.isZero;
+    final typing = starting ? null : _problem(context, number);
     final valid = number != null && _problem(context, number) == null;
     final opposite = valid ? CurrencyRate.oppositeOf(number) : null;
     final error = _error;
@@ -196,17 +203,34 @@ class _RateScreenState extends ConsumerState<RateScreen> {
     return [
       SectionTitle(title: context.t(now?.source == RateSource.override ? 'rates.change_yours' : 'rates.set')),
       const SizedBox(height: AppSpacing.md),
-      AppTextField(
-        key: const Key('rate-number'),
+      NumberFieldFocus(
         controller: _typed,
-        label: context.t('rates.question', {'one': priceText(ref, '1', base), 'currency': currencyLabel(ref, quote)}),
-        error: typing ?? fieldError(error, 'rate'),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textInputAction: TextInputAction.done,
-        inputFormatters: const [NumberInputFormatter()],
-        leftToRight: true,
-        onChanged: (_) => setState(() => _error = null),
+        child: AppTextField(
+          key: const Key('rate-number'),
+          controller: _typed,
+          label: context.t('rates.question', {'one': priceText(ref, '1', base), 'currency': currencyLabel(ref, quote)}),
+          error: typing ?? fieldError(error, 'rate'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.done,
+          inputFormatters: const [NumberInputFormatter()],
+          leftToRight: true,
+          onChanged: (text) => setState(() {
+            final typed = readNumber(text);
+            _comma = typed != null && typed.comma ? typed : null;
+            _error = null;
+          }),
+        ),
       ),
+      if (_comma case final comma? when valid)
+        CommaReading(
+          reading: priceText(ref, comma.grouped, quote),
+          other: comma.asDecimal == null ? null : priceText(ref, comma.asDecimal!.plain, quote),
+          onOther: () => setState(() {
+            _typed.value = comma.asDecimal!.toEdit;
+            _comma = null;
+            _error = null;
+          }),
+        ),
       const SizedBox(height: AppSpacing.sm),
       AppButton(
         key: const Key('rate-turn'),
@@ -226,16 +250,16 @@ class _RateScreenState extends ConsumerState<RateScreen> {
             children: [
               Text(context.t('rates.preview'), style: AppText.caption),
               Text(
-                typedSentence(context, ref, base, quote, number!),
+                typedSentence(context, ref, base, quote, typed!.grouped),
                 key: const Key('rate-preview'),
                 style: AppText.rowTitle,
               ),
               Text(
-                typedSentence(context, ref, quote, base, opposite),
+                typedSentence(context, ref, quote, base, formatRate(opposite)),
                 key: const Key('rate-preview-opposite'),
                 style: AppText.body,
               ),
-              if (now != null && _isFar(number, foreignFirst ? now.number : now.opposite))
+              if (now != null && _isFar(number!, foreignFirst ? now.number : now.opposite))
                 Padding(
                   padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
                   child: StatusText(context.t('rates.far')),

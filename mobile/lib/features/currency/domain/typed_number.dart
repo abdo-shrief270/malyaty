@@ -13,64 +13,97 @@ String groupThousands(String plain) {
   return '$buffer${point < 0 ? '' : plain.substring(point)}';
 }
 
-/// The number in a field that `NumberInputFormatter` keeps tidy, or null when there is none yet.
-Decimal? typedDecimal(String text) => Decimal.tryParse(text.replaceAll(',', ''));
+/// A number of zero or more as somebody typed it.
+class TypedNumber {
+  const TypedNumber({required this.whole, required this.fraction, this.comma = false, this.asDecimal});
 
-/// The character a key of the keypad stands for: a digit, a point, or null for a key that means nothing here. A phone
-/// shows the separator of its own region, so a comma that was typed is a point.
-String? typedCharacter(String character) {
-  final western = westernDigits(character);
-  if (RegExp(r'^\d$').hasMatch(western)) return western;
-  return const {'.', ',', '\u066B', '\u060C'}.contains(character) ? '.' : null;
+  /// Without zeros in front: `0`, `1250`.
+  final String whole;
+
+  /// The digits after the decimal sign, all that were typed: `1.250` has three.
+  final String fraction;
+
+  /// There was a comma in it, which can be read in two ways: say which one was taken.
+  final bool comma;
+
+  /// The other way to read a comma that was taken for one between thousands: `12.505` for `12,505`. Null when there is
+  /// only one way.
+  final TypedNumber? asDecimal;
+
+  Decimal get value => Decimal.tryParse(plain)!;
+
+  /// `1250.50`
+  String get plain => fraction.isEmpty ? whole : '$whole.$fraction';
+
+  /// `1,250.50`, which reads as the same number again.
+  String get grouped => groupThousands(plain);
 }
 
-/// A number that was pasted, as plain digits with a point: `1,250.50`, `١٬٢٥٠٫٥٠`, `1.250,50` and `EGP 1,250.50` are all
-/// `1250.50`. Null when it is not clearly one number of zero or more. A comma alone separates thousands where it can
-/// (`1,250`), as the app itself writes them, and decimals where it cannot (`12,5`).
-String? pastedNumber(String text) {
-  final clean = westernDigits(text).replaceAll(RegExp("[\\s\u200E\u200F\u061C\u2066-\u2069\u066C'’]"), '');
-  var start = clean.indexOf(RegExp(r'\d'));
-  if (start < 0) return null;
-  final end = clean.lastIndexOf(RegExp(r'\d')) + 1;
-  // `.50`, but not the point of `ج.م.50`.
-  if (start > 0 && '.,\u066B'.contains(clean[start - 1])) {
-    if (start == 1 || !RegExp(r'\p{L}', unicode: true).hasMatch(clean[start - 2])) start--;
-  }
-  if (RegExp('[-−–]').hasMatch(clean.substring(0, start) + clean.substring(end))) return null;
-  final number = clean.substring(start, end);
-
-  final grouped = RegExp(r'^[1-9]\d{0,2}(,\d{3})+$');
-  String? plain;
-  if (number.contains('\u066B')) {
-    plain = number.replaceAll(',', '').replaceAll('\u066B', '.');
-  } else if (number.contains('.') && number.contains(',')) {
-    // Whichever stands last separates the decimals.
-    plain = number.lastIndexOf('.') > number.lastIndexOf(',')
-        ? number.replaceAll(',', '')
-        : number.replaceAll('.', '').replaceAll(',', '.');
-  } else if (grouped.hasMatch(number)) {
-    plain = number.replaceAll(',', '');
-  } else if (grouped.hasMatch(number.replaceAll('.', ',')) && '.'.allMatches(number).length > 1) {
-    plain = number.replaceAll('.', '');
-  } else {
-    plain = number.replaceAll(',', '.');
-  }
-  return RegExp(r'^\d*(\.\d*)?$').hasMatch(plain) ? plain : null;
+/// Reads a number the way people write it, and the way the web does (`readNumber` in
+/// web/layers/currency/app/utils/decimals.ts; the tests of both hold the same table). Western, Arabic and Persian
+/// digits, `.` or `٫` for the decimals, and `,`, `٬`, `'` or a space between thousands. A comma that can separate
+/// thousands does (`1,250`); one that cannot is a decimal comma (`12,5`, `0,500`), because the keypad of a phone set to
+/// some countries has no other sign. Null when it is no number, and when nobody could say which (`1.250,50`).
+TypedNumber? readNumber(String text) {
+  final tidy = tidyNumber(text).trim();
+  if (tidy.length > 60) return null;
+  final grouped = _grouped.firstMatch(tidy);
+  final plain = grouped ?? _plain.firstMatch(tidy) ?? _decimalComma.firstMatch(tidy);
+  if (plain == null) return null;
+  final whole = plain[1]!.replaceAll(RegExp(r'\D'), '');
+  final fraction = plain.namedGroup('fraction') ?? '';
+  if (whole.isEmpty && fraction.isEmpty) return null;
+  final parts = _oneComma.firstMatch(tidy);
+  return TypedNumber(
+    whole: _withoutZeros(whole),
+    fraction: fraction,
+    comma: tidy.contains(','),
+    asDecimal: parts == null ? null : TypedNumber(whole: parts[1]!, fraction: parts[2]!),
+  );
 }
+
+final _grouped = RegExp(r"^([1-9]\d{0,2}(?:([,٬' ])\d{3})(?:\2\d{3})*)(?:\.(?<fraction>\d*))?$");
+final _plain = RegExp(r'^(\d*)(?:\.(?<fraction>\d*))?$');
+final _decimalComma = RegExp(r'^(\d*),(?<fraction>\d*)$');
+final _oneComma = RegExp(r'^([1-9]\d{0,2}),(\d{3})$');
+
+String _withoutZeros(String whole) {
+  final short = whole.replaceFirst(RegExp('^0+'), '');
+  return short.isEmpty ? '0' : short;
+}
+
+/// [text] with Western digits and one sign for each purpose, and without the direction marks that come along when an
+/// amount is copied from a page.
+String tidyNumber(String text) =>
+    westernDigits(text)
+        .replaceAll(RegExp('[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]'), '')
+        .replaceAll('\u066B', '.')
+        .replaceAll('\u060C', ',')
+        .replaceAll('\u2019', "'")
+        .replaceAll(RegExp(r'\s'), ' ');
+
+/// Whether [text] is no number yet and more digits can make it one: `.`, `1,250,5`.
+bool isUnfinished(String text) =>
+    readNumber(text) == null && ['0', '00', '000'].any((digits) => readNumber('$text$digits') != null);
+
+/// The number typed in a field, or null when there is none yet.
+Decimal? typedDecimal(String text) => readNumber(text)?.value;
 
 /// Why a typed number is no amount.
-enum AmountProblem { tooManyDecimals, tooLarge }
+enum AmountProblem { notANumber, tooManyDecimals, tooLarge }
 
 /// The largest amount the API takes, in minor units.
 const largestAmount = 9007199254740991;
 
-/// What is typed in an amount field, in minor units of a currency with [exponent] decimals. Both are null while there
-/// is no number yet. Nothing is rounded: a third decimal of an amount in EGP is a problem, not a piastre.
+/// What is typed in an amount field, in minor units of a currency with [exponent] decimals. Both are null while the
+/// field is empty. Nothing is rounded, and the decimals count as they were typed: `1.250` in EGP has one too many,
+/// because whoever typed it more likely meant a thousand than 1.25.
 ({int? amount, AmountProblem? problem}) typedAmount(String text, {required int exponent}) {
-  final number = typedDecimal(text);
-  if (number == null) return (amount: null, problem: null);
-  final units = number.inUnits(exponent);
-  if (units == null) return (amount: null, problem: AmountProblem.tooManyDecimals);
+  if (text.trim().isEmpty) return (amount: null, problem: null);
+  final typed = readNumber(text);
+  if (typed == null) return (amount: null, problem: AmountProblem.notANumber);
+  if (typed.fraction.length > exponent) return (amount: null, problem: AmountProblem.tooManyDecimals);
+  final units = typed.value.inUnits(exponent)!;
   if (units > BigInt.from(largestAmount)) return (amount: null, problem: AmountProblem.tooLarge);
   return (amount: units.toInt(), problem: null);
 }
