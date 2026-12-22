@@ -2,9 +2,11 @@
 
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Modules\Manifest;
+use App\Modules\Kernel\Modules\ModuleRegistry;
 
 /**
- * Feature modules that exist only for these tests, beside the real modules:
+ * Feature modules that exist only for these tests. They take the place of the real feature modules, so that what a test
+ * expects (the whole navigation, every widget) does not change with each module that is built:
  *
  *   fx_home      core: always on
  *   fx_ledger    can be switched on and off
@@ -15,6 +17,9 @@ use App\Modules\Kernel\Modules\Manifest;
 function registerFixtureModules(): void
 {
     $manifest = fn (array $data): Manifest => Manifest::fromArray($data, __DIR__, 'App\\Modules\\Entitlements\\Tests');
+
+    $platform = array_filter(app(ModuleRegistry::class)->all(), fn (Manifest $module) => $module->system);
+    app()->instance(ModuleRegistry::class, new ModuleRegistry($platform));
 
     Features::register(
         $manifest([

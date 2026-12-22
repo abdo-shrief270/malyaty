@@ -8,6 +8,3 @@ parameters:
     excludePaths:
         # Module tests are Pest files; they are run, not analysed.
         - app/Modules/*/Tests/* (?)
-    ignoreErrors:
-        # Kernel traits for the modules built on it. Each line goes when the first module uses the trait.
-        - { identifier: trait.unused, path: app/Modules/Kernel/Concerns/HasVisibility.php }
