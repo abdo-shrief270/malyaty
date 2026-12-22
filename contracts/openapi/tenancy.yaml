@@ -1,0 +1,563 @@
+# Workspaces, members, roles and the activity log (WP-003).
+#
+# A workspace is the tenant. Routes marked with the X-Workspace-Id header work inside that workspace and answer
+# `403 workspace_forbidden` when the header is missing or the caller is not an active member of it. The routes
+# without the header are user level: listing and creating workspaces, and the invitation link.
+openapi: 3.1.0
+info:
+  title: Tenancy
+  version: 1.0.0
+paths:
+  /me/workspaces:
+    get:
+      operationId: listMyWorkspaces
+      summary: The workspaces the user is an active member of
+      description: Oldest first, each with the user's role in it. Not paged.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/WorkspaceListResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /workspaces:
+    get:
+      operationId: listWorkspaces
+      summary: The same list as GET /me/workspaces
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/WorkspaceListResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    post:
+      operationId: createWorkspace
+      summary: Create a workspace
+      description: The caller becomes its owner. Needs no workspace header.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, name]
+              properties:
+                type: { type: string, enum: [personal, business] }
+                name: { type: string, maxLength: 100 }
+                base_currency: { type: [string, "null"], description: "ISO 4217. Defaults to the user's display currency. Fixed once the workspace exists." }
+                country: { type: [string, "null"], description: "ISO 3166-1 alpha-2. Defaults to EG." }
+                timezone: { type: [string, "null"], description: "IANA name. Defaults to the user's." }
+                locale: { type: [string, "null"], enum: [ar, en, null], description: "Defaults to the user's." }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/WorkspaceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /workspaces/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - name: id
+        in: path
+        required: true
+        description: Must be the workspace of the X-Workspace-Id header. Any other id answers 404.
+        schema: { $ref: "#/components/schemas/Ulid" }
+    get:
+      operationId: showWorkspace
+      summary: The workspace
+      description: Needs `tenancy.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/WorkspaceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateWorkspace
+      summary: Change the workspace's settings
+      description: Needs `tenancy.manage`. The type and the base currency cannot change.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100 }
+                country: { type: string, description: ISO 3166-1 alpha-2. }
+                timezone: { type: string, description: IANA name. }
+                locale: { type: string, enum: [ar, en] }
+                budget_mode: { type: string, enum: [none, category_limit, envelope, percentage] }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/WorkspaceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteWorkspace
+      summary: Close the workspace
+      description: >-
+        Needs `tenancy.delete`, which only the owner holds. A user with two-factor authentication must have confirmed
+        it in the last 15 minutes (`403 two_factor_required`, see POST /auth/2fa/challenge).
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Closed. Nobody can open it any more. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /members:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listMembers
+      summary: Members and open invitations
+      description: Needs `tenancy.view`. Newest first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[status]"
+          in: query
+          required: false
+          schema: { type: string, enum: [invited, active, suspended] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Member" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /members/invite:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: inviteMember
+      summary: Invite an email address
+      description: >-
+        Needs `tenancy.manage`. Sends an email with a link that opens `/invites/{token}` in the web app; the link
+        works for 7 days and only for that address. Inviting an address again sends a new link and ends the old
+        one. Members and open invitations count against the plan's `members` limit.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role_id]
+              properties:
+                email: { type: string, format: email }
+                role_id: { $ref: "#/components/schemas/Ulid" }
+      responses:
+        "201":
+          description: Invited.
+          content: { application/json: { schema: { $ref: "#/components/schemas/MemberResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`already_member`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`, or `role_not_assignable` (the owner role)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /members/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showMember
+      summary: One member
+      description: Needs `tenancy.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/MemberResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateMember
+      summary: Change a member's role, suspend or restore them
+      description: >-
+        Needs `tenancy.manage`. Nobody changes their own role or status, and the owner's cannot be changed. Giving the
+        owner role hands the workspace over: only the owner can (`tenancy.delete`), and the owner becomes an admin.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role_id: { $ref: "#/components/schemas/Ulid" }
+                status: { type: string, enum: [active, suspended] }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/MemberResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: "`validation_failed`, `cannot_change_self`, `owner_is_fixed`, `invitation_pending` or `owner_must_be_active`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: removeMember
+      summary: Remove a member, withdraw an invitation, or leave
+      description: Needs `tenancy.manage`, except for taking yourself out. The owner cannot be removed.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: "`owner_is_fixed`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /invites/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: showInvitation
+      summary: What an invitation link is for
+      description: Open to guests, so the web app can show who invites to what before asking to sign in or register.
+      security: []
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Invitation" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /invites/{token}/accept:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: acceptInvitation
+      summary: Join the workspace
+      description: The signed-in user's email must be the invited address. Needs no workspace header.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: Joined. The workspace with the new member's role.
+          content: { application/json: { schema: { $ref: "#/components/schemas/WorkspaceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`invite_email_mismatch`: the invitation was sent to another address."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "409":
+          description: "`already_member`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`invite_invalid`: unknown, used, withdrawn or expired."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /roles:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listRoles
+      summary: The system roles and the workspace's own roles
+      description: Needs `tenancy.view`. Owner, admin, member and viewer first, then custom roles by name. Not paged.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Role" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createRole
+      summary: Create a custom role
+      description: Needs `tenancy.manage`. Any permission keys from GET /permissions except the owner-only ones.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, permissions]
+              properties:
+                name: { type: string, maxLength: 100 }
+                permissions: { type: array, items: { type: string } }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/RoleResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /roles/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showRole
+      summary: One role
+      description: Needs `tenancy.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/RoleResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateRole
+      summary: Rename a custom role or replace its permissions
+      description: Needs `tenancy.manage`. `permissions` replaces the whole list. System roles cannot be changed.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100 }
+                permissions: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/RoleResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: "`validation_failed`, or `system_role_is_fixed`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: deleteRole
+      summary: Delete a custom role nobody holds
+      description: Needs `tenancy.manage`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`role_in_use`: members or invitations still hold it."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`system_role_is_fixed`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /permissions:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listPermissions
+      summary: Every permission key, for the role editor
+      description: Needs `tenancy.view`. Keys are `<module>.<action>`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, module, action, owner_only]
+                      additionalProperties: false
+                      properties:
+                        key: { type: string }
+                        module: { type: string }
+                        action: { type: string, enum: [view, create, update, delete, approve, export, manage] }
+                        owner_only: { type: boolean, description: Held by the owner alone; a custom role cannot have it. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /activity:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listActivity
+      summary: The activity log of the workspace
+      description: Needs `tenancy.manage`. Newest first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { name: "filter[user_id]", in: query, required: false, schema: { type: string } }
+        - { name: "filter[action]", in: query, required: false, schema: { type: string }, description: "Such as `member.invited`." }
+        - { name: "filter[subject_type]", in: query, required: false, schema: { type: string } }
+        - { name: "filter[subject_id]", in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  schemas:
+    RoleSummary:
+      type: object
+      required: [id, key, name, is_system]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        key: { type: string, description: "`owner`, `admin`, `member`, `viewer`, or the key of a custom role. For display; rights come from permission keys." }
+        name: { type: string, description: "In the request language for system roles." }
+        is_system: { type: boolean }
+    Role:
+      type: object
+      required: [id, key, name, is_system, permissions]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        key: { type: string }
+        name: { type: string }
+        is_system: { type: boolean }
+        permissions: { type: array, items: { type: string }, description: The permission keys the role holds. }
+    RoleResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Role" }
+    Workspace:
+      type: object
+      required: [id, type, name, owner_id, base_currency, country, timezone, locale, budget_mode, settings, role, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        type: { type: string, enum: [personal, business] }
+        name: { type: string }
+        owner_id: { $ref: "#/components/schemas/Ulid" }
+        base_currency: { type: string, description: ISO 4217. Reports of the workspace are in it. }
+        country: { type: string }
+        timezone: { type: string, description: Business dates are read in it. }
+        locale: { type: string, enum: [ar, en] }
+        budget_mode: { type: string, enum: [none, category_limit, envelope, percentage] }
+        settings: { type: object, description: Settings the modules keep on the workspace. }
+        role: { $ref: "#/components/schemas/RoleSummary" }
+        created_at: { type: string, format: date-time }
+    WorkspaceResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Workspace" }
+    WorkspaceListResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Workspace" } }
+    Member:
+      type: object
+      required: [id, user, invited_email, role, status, is_me, invite_expires_at, joined_at, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        user:
+          description: Null while the invitation is open.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, name, email]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+                email: { type: string }
+        invited_email: { type: [string, "null"] }
+        role: { $ref: "#/components/schemas/RoleSummary" }
+        status: { type: string, enum: [invited, active, suspended] }
+        is_me: { type: boolean }
+        invite_expires_at: { type: [string, "null"], format: date-time }
+        joined_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+    MemberResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Member" }
+    Invitation:
+      type: object
+      required: [workspace, invited_email, invited_by, role, expires_at]
+      additionalProperties: false
+      properties:
+        workspace:
+          type: object
+          required: [name, type]
+          additionalProperties: false
+          properties:
+            name: { type: string }
+            type: { type: string, enum: [personal, business] }
+        invited_email: { type: [string, "null"] }
+        invited_by: { type: [string, "null"], description: The inviter's name. }
+        role: { $ref: "#/components/schemas/RoleSummary" }
+        expires_at: { type: [string, "null"], format: date-time }
+    Activity:
+      type: object
+      required: [id, user, action, subject_type, subject_id, changes, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        user:
+          description: Who did it. Null for the system.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: [string, "null"] }
+        action: { type: string, description: "`<subject>.<verb in the past tense>`, such as `member.invited`." }
+        subject_type: { type: string }
+        subject_id: { type: string }
+        changes: { type: object }
+        created_at: { type: string, format: date-time }

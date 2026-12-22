@@ -2,6 +2,7 @@
 
 namespace App\Modules\Kernel\Tenancy;
 
+use App\Modules\Kernel\Http\Errors\ApiException;
 use Closure;
 use Illuminate\Database\ConnectionInterface;
 
@@ -123,6 +124,14 @@ final class WorkspaceContext
     public function can(string $permission): bool
     {
         return isset($this->permissions[$permission]);
+    }
+
+    /** Stops with `403 forbidden` unless the acting member holds the permission key. */
+    public function authorize(string $permission): void
+    {
+        if (! $this->can($permission)) {
+            throw ApiException::forbidden();
+        }
     }
 
     /**

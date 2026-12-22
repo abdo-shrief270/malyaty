@@ -12,6 +12,7 @@ small kernel package, it is not made from another work package.
 | The current workspace | `Tenancy\WorkspaceContext`: `id()`, `workspace()`, `userId()`, `can('accounts.view')`. Never read it from the request |
 | Another workspace for a moment | `WorkspaceContext::runAs($workspace, fn () => ...)`. `withoutTenancy()` is for the platform only, never for a feature module |
 | A queue job on tenant data | `Concerns\WorkspaceAware`. Pass ids to the job, not models |
+| A policy | Extend `Policies\ModulePolicy` and name the module. It checks the permission keys of the acting member; `update` and `delete` reach own rows unless the member also holds `manage`. In a controller without a model: `WorkspaceContext::authorize('accounts.export')` |
 | Private rows | `Concerns\HasVisibility` and `->visibleTo($user)` on every list, total, report and export |
 | Money | `Money\Money` (integer minor units and a currency), `Money\MoneyCast` on the model, `Money\MoneyRule` in a request |
 | An error | `throw ApiException::forbidden('code')` and its siblings in `Http\Errors`. Every API error leaves as `{ error: { code, message, details } }` |

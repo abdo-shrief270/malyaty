@@ -20,6 +20,7 @@ final class TenantFixtureTable
             $table->string('title');
             $table->string('visibility')->default('workspace');
             $table->ulid('owner_user_id')->nullable();
+            $table->ulid('created_by')->nullable();
             $table->bigInteger('price_amount')->nullable();
             $table->char('currency', 3)->nullable();
             $table->timestampsTz();

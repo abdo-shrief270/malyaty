@@ -44,12 +44,26 @@ final class TenantTable
 
         DB::statement("alter table {$table} enable row level security");
         DB::statement("alter table {$table} force row level security");
-        DB::statement("create policy workspace_isolation on {$table} using ({$read} or {$bypass}) with check ({$own} or {$bypass})");
+
+        if (! $allowGlobalRows) {
+            DB::statement("create policy workspace_isolation on {$table} using ({$own} or {$bypass}) with check ({$own} or {$bypass})");
+
+            return;
+        }
+
+        // Rows without a workspace can be read by everybody, so reading and writing need policies of their own:
+        // one policy for all commands would let a workspace update or delete the shared rows it can see.
+        DB::statement("create policy workspace_isolation on {$table} for select using ({$read} or {$bypass})");
+        DB::statement("create policy workspace_isolation_insert on {$table} for insert with check ({$own} or {$bypass})");
+        DB::statement("create policy workspace_isolation_update on {$table} for update using ({$own} or {$bypass}) with check ({$own} or {$bypass})");
+        DB::statement("create policy workspace_isolation_delete on {$table} for delete using ({$own} or {$bypass})");
     }
 
     public static function unsecure(string $table): void
     {
-        DB::statement("drop policy if exists workspace_isolation on {$table}");
+        foreach (['', '_insert', '_update', '_delete'] as $suffix) {
+            DB::statement("drop policy if exists workspace_isolation{$suffix} on {$table}");
+        }
         DB::statement("alter table {$table} no force row level security");
         DB::statement("alter table {$table} disable row level security");
     }

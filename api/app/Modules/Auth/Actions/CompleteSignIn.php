@@ -70,7 +70,8 @@ final class CompleteSignIn
         $token = $user->currentAccessToken();
         $id = $request->hasSession() ? $request->session()->get(self::SESSION_DEVICE) : null;
         $key = $token instanceof PersonalAccessToken ? 'token:'.$token->getKey() : (is_string($id) ? 'session:'.$id : null);
-        if ($key === null) {
+        // A token without a key is a stand-in from a test (Sanctum::actingAs): it has no device.
+        if ($key === null || ($token instanceof PersonalAccessToken && $token->getKey() === null)) {
             return null;
         }
 
