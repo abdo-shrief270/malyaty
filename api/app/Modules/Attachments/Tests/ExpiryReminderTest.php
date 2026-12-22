@@ -11,7 +11,9 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
@@ -46,6 +48,36 @@ it('raises one event per file, two weeks ahead', function () {
     Event::assertDispatchedTimes(AttachmentExpiring::class, 4);
     Event::assertDispatched(fn (AttachmentExpiring $event) => $event->attachmentId === $later);
     Event::assertDispatched(fn (AttachmentExpiring $event) => $event->attachmentId === $due && $event->expiresOn === '2027-01-20');
+});
+
+it('keeps the reminder for the next morning when a listener fails, and goes on with the other files', function () {
+    Carbon::setTestNow('2027-01-15 10:00:00');
+    $workspace = workspaceWithRecords();
+    $record = recordOf($workspace);
+    $ids = array_map(fn () => upload($workspace->owner, $workspace, $record, ['expires_on' => '2027-01-20'])->json('data.id'), range(1, 3));
+    Event::getFacadeRoot()->except([AttachmentExpiring::class]);
+    Exceptions::fake();
+    $fails = true;
+    $told = [];
+    Event::listen(AttachmentExpiring::class, function (AttachmentExpiring $event) use (&$fails, &$told, $ids) {
+        // Within the transaction of the mark: what the listener stores goes with it. (The test itself is one level.)
+        expect(DB::transactionLevel())->toBeGreaterThan(1);
+        if ($fails && $event->attachmentId === $ids[1]) {
+            DB::select('select * from a_table_that_is_not_there');
+        }
+        $told[] = $event->attachmentId;
+    });
+    $marked = fn (): array => Tenants::within($workspace, fn () => Attachment::query()->whereNotNull('reminded_for')->orderBy('id')->pluck('id')->all());
+
+    RemindOfExpiringAttachments::dispatch($workspace->id);
+    expect($told)->toBe([$ids[0], $ids[2]])->and($marked())->toBe([$ids[0], $ids[2]])
+        ->and(Tenants::within($workspace, fn () => ActivityLog::query()->where('action', 'attachment.expiry_reminded')->count()))->toBe(2);
+    Exceptions::assertReportedCount(1);
+
+    $fails = false;
+    Carbon::setTestNow('2027-01-16 10:00:00');
+    RemindOfExpiringAttachments::dispatch($workspace->id);
+    expect($told)->toBe([$ids[0], $ids[2], $ids[1]])->and($marked())->toBe($ids);
 });
 
 it('counts the days by the calendar of the workspace', function () {
