@@ -1,0 +1,985 @@
+# The super-admin panel's endpoints and impersonation (WP-007). The panel itself is the Nuxt app under `/admin`.
+#
+# Who gets in. Every `/admin/*` route needs all of this, and none of it is a workspace matter (no X-Workspace-Id):
+#   - a signed-in browser session (the Sanctum cookie session of the web app). A device token or an API token is
+#     refused with `403 admin_forbidden`, whoever it belongs to;
+#   - a super-admin: `php artisan admin:grant <email>` is the only way to become one. Everybody else, a workspace
+#     owner included, gets `403 admin_forbidden`;
+#   - where the API requires it (production), two-factor authentication switched on. A super-admin without it gets
+#     `403 admin_two_factor_setup_required`: send them to the security page to switch it on;
+#   - for every route that changes something: a second factor proved in the last 15 minutes, at sign-in or through
+#     POST /auth/2fa/challenge. Otherwise `403 two_factor_required`: ask for a code, call the challenge, send the
+#     request again.
+#
+# Impersonation. POST /admin/impersonations turns the browser session into the user's. While that lasts:
+#   - every API response carries `X-Impersonation: active` and `X-Impersonation-Expires-At: <ISO 8601 UTC>`
+#     (both readable by the web app across origins);
+#   - GET /impersonation says who is acting as whom, DELETE /impersonation ends it;
+#   - sensitive requests answer `403 impersonation_forbidden`: PATCH /me, every POST /auth/* except /auth/logout,
+#     DELETE /me, DELETE /me/devices/{id}, DELETE /workspaces/{id}, POST /invites/{token}/accept, PATCH
+#     /members/{id} with the owner role, POST /api-tokens, every route that asks for a recent second factor, and
+#     every `/admin/*` route;
+#   - past the time limit any request answers `401 impersonation_expired` and the session is signed out.
+openapi: 3.1.0
+info:
+  title: Admin
+  version: 1.0.0
+paths:
+  /admin/session:
+    get:
+      operationId: showAdminSession
+      summary: Whether this session may use the panel, and what the panel shows
+      description: >-
+        The web app asks this to decide whether to show the way into the panel. `403 admin_forbidden` means the user
+        is not a super-admin; `403 admin_two_factor_setup_required` means they are one and must switch two-factor
+        authentication on first.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The session is a super-admin's.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/AdminSession" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+
+  /admin/users:
+    get:
+      operationId: adminListUsers
+      summary: Every user
+      description: Newest first unless `sort` says otherwise. Suspended users are in the list unless filtered out.
+      security: [{ session: [] }]
+      parameters:
+        - { name: search, in: query, required: false, description: Part of a name or of an email address., schema: { type: string, maxLength: 100 } }
+        - { name: "filter[suspended]", in: query, required: false, schema: { type: boolean } }
+        - { name: "filter[verified]", in: query, required: false, description: Whether the email address is confirmed., schema: { type: boolean } }
+        - { name: "filter[super_admin]", in: query, required: false, schema: { type: boolean } }
+        - { name: "filter[two_factor]", in: query, required: false, schema: { type: boolean } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [created_at, -created_at, name, -name, email, -email], default: -created_at } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AdminUser" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/users/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: adminShowUser
+      summary: One user with their workspaces and devices
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserDetailResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/users/{id}/suspend:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: adminSuspendUser
+      summary: Suspend a user
+      description: >-
+        The user is signed out everywhere and cannot sign in until restored. Nothing they own is touched and their
+        workspaces stay open for the other members. A super-admin cannot be suspended: revoke the super-admin first.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AdminReason" } } }
+      responses:
+        "200":
+          description: Suspended.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserDetailResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`user_already_suspended`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed` (the reason), or `cannot_suspend_super_admin`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /admin/users/{id}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: adminRestoreUser
+      summary: Lift a suspension
+      description: The user signs in again with the password they had. No device is signed back in.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Restored.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserDetailResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`user_not_suspended`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /admin/users/{id}/sign-out:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: adminSignOutUser
+      summary: Sign the user out of every browser and device
+      description: A mobile token stops working at once; a browser session is refused on its next request.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Signed out. `meta.devices` is how many devices were signed in.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: "#/components/schemas/AdminUserDetail" }
+                  meta:
+                    type: object
+                    required: [devices]
+                    properties:
+                      devices: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/users/{id}/devices/{device}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: device, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    delete:
+      operationId: adminRevokeUserDevice
+      summary: Sign one device of the user out
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Signed out. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/workspaces:
+    get:
+      operationId: adminListWorkspaces
+      summary: Every workspace
+      description: Newest first unless `sort` says otherwise. Closed workspaces are in the list unless filtered out.
+      security: [{ session: [] }]
+      parameters:
+        - { name: search, in: query, required: false, description: "Part of the workspace's name, or of its owner's name or email address.", schema: { type: string, maxLength: 100 } }
+        - { name: "filter[type]", in: query, required: false, schema: { type: string, enum: [personal, business] } }
+        - { name: "filter[closed]", in: query, required: false, schema: { type: boolean } }
+        - { name: "filter[plan_id]", in: query, required: false, description: Workspaces on this plan., schema: { $ref: "#/components/schemas/Ulid" } }
+        - { name: "filter[owner_id]", in: query, required: false, schema: { $ref: "#/components/schemas/Ulid" } }
+        - { name: "filter[member_id]", in: query, required: false, description: Workspaces this user belongs to., schema: { $ref: "#/components/schemas/Ulid" } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [created_at, -created_at, name, -name], default: -created_at } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AdminWorkspace" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/workspaces/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: adminShowWorkspace
+      summary: One workspace with its members, its usage against the plan and its modules
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminWorkspaceDetailResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/workspaces/{id}/plan:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    put:
+      operationId: adminChangeWorkspacePlan
+      summary: Put the workspace on another plan
+      description: >-
+        Takes effect at once. The plan the workspace was on ends and stays as history. Modules the new plan lacks stay
+        switched on in the workspace's settings but are off until a plan includes them again; no data is deleted.
+        The change is also in the workspace's own activity log.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id]
+              properties:
+                plan_id: { $ref: "#/components/schemas/Ulid" }
+      responses:
+        "200":
+          description: The workspace on its plan. `meta.changed` is false when it was on this plan already.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: "#/components/schemas/AdminWorkspaceDetail" }
+                  meta:
+                    type: object
+                    required: [changed]
+                    properties:
+                      changed: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/workspaces/{id}/modules/{key}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    patch:
+      operationId: adminSwitchWorkspaceModule
+      summary: Switch a module on or off for the workspace
+      description: >-
+        The same rules as the workspace's own switch (PATCH /modules/{key}): switching on also switches on what the
+        module requires, and the plan and the type of workspace still decide what is possible. The row is recorded
+        as `manual` with the admin as `enabled_by`, and the change is in the workspace's own activity log.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: The workspace again, and the keys this call changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: "#/components/schemas/AdminWorkspaceDetail" }
+                  meta:
+                    type: object
+                    required: [changed]
+                    properties:
+                      changed: { type: array, items: { type: string }, description: "Module keys switched by this call, requirements first." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`module_required`: modules that are on need this one. `details.dependants` lists them."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`, `module_is_core` (always on), or `module_unavailable` with `details.module` and
+            `details.reason` (`plan` or `workspace_type`).
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /admin/workspaces/{id}/close:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: adminCloseWorkspace
+      summary: Close a workspace
+      description: Nobody can open it until it is restored. No row is removed. Also in the workspace's own activity log.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AdminReason" } } }
+      responses:
+        "200":
+          description: Closed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminWorkspaceDetailResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`workspace_already_closed`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/workspaces/{id}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: adminRestoreWorkspace
+      summary: Open a closed workspace again
+      description: With everything it had. Also in the workspace's own activity log.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Open again.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminWorkspaceDetailResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`workspace_not_closed`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /admin/plans:
+    get:
+      operationId: adminListPlans
+      summary: Every plan with the number of open workspaces on it
+      description: The default plan first, then by name. Not paged.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AdminPlan" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+    post:
+      operationId: adminCreatePlan
+      summary: Create a plan
+      description: >-
+        With `is_default` the plan becomes the one new workspaces start on, and the plan that was the default stops
+        being it: there is always exactly one.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/AdminPlanInput"
+                - type: object
+                  required: [key, name]
+                  properties:
+                    key: { type: string, maxLength: 64, pattern: "^[a-z][a-z0-9_]*$", description: Unique. Never changes once the plan exists. }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminPlanResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/plans/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: adminShowPlan
+      summary: One plan
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminPlanResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: adminUpdatePlan
+      summary: Change a plan
+      description: >-
+        Only what is sent changes, and it reaches the plan's workspaces at once. `key` cannot be sent. Taking
+        `is_default` off the default plan is refused (`validation_failed` on `is_default`): make another plan the
+        default instead. `limits`, when sent, replaces every limit: a metric left out is no longer limited.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AdminPlanInput" } } }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminPlanResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: adminDeletePlan
+      summary: Delete a plan nobody uses
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `plan_is_default` (make another plan the default first), or `plan_in_use`: a workspace is on the plan
+            (`details.workspaces` says how many) or was on it, and its subscriptions are that workspace's history.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /admin/plan-options:
+    get:
+      operationId: adminShowPlanOptions
+      summary: What a plan can be made of
+      description: The metrics a plan can limit and the feature modules it can include, for building the plan form.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/AdminPlanOptions" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+
+  /admin/modules:
+    get:
+      operationId: adminListModules
+      summary: Every feature module with how many workspaces have it on
+      description: In the order of the registry. Not paged. The switch for one workspace is PATCH /admin/workspaces/{id}/modules/{key}.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AdminModule" } }
+                  meta:
+                    type: object
+                    required: [workspaces]
+                    properties:
+                      workspaces: { type: integer, description: How many open workspaces there are. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+
+  /admin/audit-log:
+    get:
+      operationId: adminListAuditLog
+      summary: What super-admins changed
+      description: >-
+        Newest first. Every change made through the panel, every impersonation start and stop, and every grant and
+        revoke of a super-admin from the console (those have no `admin`).
+      security: [{ session: [] }]
+      parameters:
+        - { name: "filter[admin_id]", in: query, required: false, schema: { $ref: "#/components/schemas/Ulid" } }
+        - { name: "filter[action]", in: query, required: false, description: "An action key such as `workspace.plan_changed`, or a subject with a dot (`impersonation.`) for all of its actions.", schema: { type: string } }
+        - { name: "filter[subject_type]", in: query, required: false, schema: { type: string, enum: [user, workspace, plan] } }
+        - { name: "filter[subject_id]", in: query, required: false, schema: { type: string } }
+        - { name: "filter[created_at][from]", in: query, required: false, description: "A date (from the start of that day, UTC) or a timestamp.", schema: { type: string } }
+        - { name: "filter[created_at][to]", in: query, required: false, description: "A date (to the end of that day, UTC) or a timestamp.", schema: { type: string } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AdminAuditEntry" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/impersonations:
+    post:
+      operationId: adminStartImpersonation
+      summary: Act as a user, for support
+      description: >-
+        From this answer on the browser session is the user's, in the web app and in the API, until DELETE
+        /impersonation or the time limit. Nothing of the admin's session is carried over. Never on a super-admin
+        and never on a suspended user. The start is in the audit log with the reason, the address and the browser,
+        and the user sees the session on their devices screen under a name that says it is support.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, reason]
+              properties:
+                user_id: { $ref: "#/components/schemas/Ulid" }
+                reason: { type: string, minLength: 10, maxLength: 500, description: "Why, in a sentence. Kept in the audit log." }
+      responses:
+        "201":
+          description: The session is the user's now.
+          headers:
+            X-Impersonation: { $ref: "#/components/headers/X-Impersonation" }
+            X-Impersonation-Expires-At: { $ref: "#/components/headers/X-Impersonation-Expires-At" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/StartedImpersonation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422":
+          description: "`validation_failed`, `cannot_impersonate_super_admin` (yourself included), or `cannot_impersonate_suspended`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /impersonation:
+    get:
+      operationId: showImpersonation
+      summary: Who is acting as whom in this session
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The session is impersonated.
+          headers:
+            X-Impersonation: { $ref: "#/components/headers/X-Impersonation" }
+            X-Impersonation-Expires-At: { $ref: "#/components/headers/X-Impersonation-Expires-At" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Impersonation" }
+        "401":
+          description: "`unauthenticated`, or `impersonation_expired`: the time limit passed and the session was signed out."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "404":
+          description: "`not_impersonating`: an ordinary session."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: stopImpersonation
+      summary: End the impersonation
+      description: >-
+        The session goes back to the admin. When that is no longer possible (the admin is no longer a super-admin, or
+        was suspended) the session is signed out instead. The header `X-Impersonation-Ended` says which. The stop
+        is in the audit log.
+      security: [{ session: [] }]
+      responses:
+        "204":
+          description: Ended.
+          headers:
+            X-Impersonation-Ended:
+              description: "`admin`: the session is the admin's again. `signed_out`: nobody is signed in."
+              schema: { type: string, enum: [admin, signed_out] }
+        "401":
+          description: "`unauthenticated`, or `impersonation_expired`: the time limit passed and the session was signed out."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "404":
+          description: "`not_impersonating`: an ordinary session."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+components:
+  headers:
+    X-Impersonation:
+      description: "`active` on every API response of a session in which a super-admin acts as a user. Absent otherwise."
+      schema: { type: string, enum: [active] }
+    X-Impersonation-Expires-At:
+      description: When the impersonation ends by itself. Sent together with `X-Impersonation`.
+      schema: { type: string, format: date-time }
+
+  responses:
+    AdminForbidden:
+      description: >-
+        `403` with a code: `admin_forbidden` (not a super-admin, or not a browser session),
+        `admin_two_factor_setup_required` (a super-admin who must switch two-factor authentication on first),
+        `two_factor_required` (a change needs a second factor proved in the last 15 minutes: POST
+        /auth/2fa/challenge, then send the request again), `impersonation_forbidden` (the session is acting as a
+        user).
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  schemas:
+    AdminSession:
+      type: object
+      required: [user, two_factor, sections, impersonation]
+      additionalProperties: false
+      properties:
+        user: { $ref: "#/components/schemas/AdminUserRef" }
+        two_factor:
+          type: object
+          required: [enabled, required, recent]
+          additionalProperties: false
+          properties:
+            enabled: { type: boolean, description: The admin has two-factor authentication on. }
+            required: { type: boolean, description: This API refuses super-admins without it. }
+            recent: { type: boolean, description: "A change would pass now. False: it would answer `403 two_factor_required` first." }
+        sections:
+          type: array
+          description: The parts of the panel this admin may open.
+          items: { type: string, enum: [users, workspaces, plans, modules, audit_log] }
+        impersonation:
+          type: object
+          required: [minutes, reason_min_length, reason_max_length]
+          additionalProperties: false
+          properties:
+            minutes: { type: integer, description: How long an impersonation lasts at most. }
+            reason_min_length: { type: integer }
+            reason_max_length: { type: integer }
+
+    AdminUserRef:
+      type: object
+      required: [id, name, email]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        email: { type: string }
+
+    AdminReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500, description: Kept in the audit log. }
+
+    AdminUser:
+      type: object
+      description: A user as the panel sees them. Never a password, a token, a two-factor secret or a recovery code.
+      required: [id, name, email, phone, locale, display_currency, timezone, email_verified, email_verified_at, two_factor_enabled, super_admin, suspended, suspended_at, last_workspace_id, created_at, can]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: [string, "null"] }
+        locale: { type: string, enum: [ar, en] }
+        display_currency: { type: string }
+        timezone: { type: string }
+        email_verified: { type: boolean }
+        email_verified_at: { type: [string, "null"], format: date-time }
+        two_factor_enabled: { type: boolean }
+        super_admin: { type: boolean }
+        suspended: { type: boolean }
+        suspended_at: { type: [string, "null"], format: date-time }
+        last_workspace_id: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        can:
+          type: object
+          description: What this admin may do with this user now.
+          required: [suspend, restore, impersonate]
+          additionalProperties: false
+          properties:
+            suspend: { type: boolean }
+            restore: { type: boolean }
+            impersonate: { type: boolean }
+        workspaces:
+          type: array
+          description: Only on one user, not in the list. Every workspace the user belongs to, open or closed.
+          items: { $ref: "#/components/schemas/AdminUserWorkspace" }
+        devices:
+          type: array
+          description: Only on one user, not in the list. The browser sessions and mobile devices that are signed in, latest seen first.
+          items: { $ref: "#/components/schemas/AdminDevice" }
+    AdminUserDetail:
+      allOf:
+        - $ref: "#/components/schemas/AdminUser"
+        - type: object
+          required: [workspaces, devices]
+    AdminUserDetailResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/AdminUserDetail" }
+    AdminUserWorkspace:
+      type: object
+      required: [id, name, type, role, status, is_owner, closed, joined_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        type: { type: string, enum: [personal, business] }
+        role: { $ref: "#/components/schemas/AdminRoleRef" }
+        status: { type: string, enum: [invited, active, suspended] }
+        is_owner: { type: boolean }
+        closed: { type: boolean }
+        joined_at: { type: [string, "null"], format: date-time }
+    AdminRoleRef:
+      type: object
+      required: [id, key, name, is_system]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        key: { type: string }
+        name: { type: string, description: System roles are named in the request language. }
+        is_system: { type: boolean }
+    AdminDevice:
+      type: object
+      required: [id, platform, name, last_seen_at, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        platform: { type: string, enum: [web, android, ios] }
+        name: { type: string }
+        last_seen_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    AdminWorkspace:
+      type: object
+      required: [id, type, name, owner, base_currency, country, timezone, locale, budget_mode, plan, members_count, closed, closed_at, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        type: { type: string, enum: [personal, business] }
+        name: { type: string }
+        owner: { $ref: "#/components/schemas/AdminUserRef" }
+        base_currency: { type: string }
+        country: { type: string }
+        timezone: { type: string }
+        locale: { type: string, enum: [ar, en] }
+        budget_mode: { type: string, enum: [none, category_limit, envelope, percentage] }
+        plan: { $ref: "#/components/schemas/AdminPlanRef" }
+        members_count: { type: integer, description: Active members. }
+        closed: { type: boolean }
+        closed_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        members:
+          type: array
+          description: Only on one workspace, not in the list. Members and open invitations, oldest first.
+          items: { $ref: "#/components/schemas/AdminWorkspaceMember" }
+        usage:
+          type: array
+          description: Only on one workspace, not in the list. Every metric, limited by the plan or not.
+          items: { $ref: "#/components/schemas/AdminUsage" }
+        modules:
+          type: array
+          description: Only on one workspace, not in the list. Every feature module with its state here.
+          items: { $ref: "#/components/schemas/AdminWorkspaceModule" }
+    AdminWorkspaceDetail:
+      allOf:
+        - $ref: "#/components/schemas/AdminWorkspace"
+        - type: object
+          required: [members, usage, modules]
+    AdminWorkspaceDetailResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/AdminWorkspaceDetail" }
+    AdminPlanRef:
+      type: object
+      required: [id, key, name]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        key: { type: string }
+        name: { type: string }
+    AdminWorkspaceMember:
+      type: object
+      required: [id, user, invited_email, role, status, joined_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        user:
+          description: Null for an invitation nobody accepted yet.
+          oneOf: [{ $ref: "#/components/schemas/AdminUserRef" }, { type: "null" }]
+        invited_email: { type: [string, "null"] }
+        role: { $ref: "#/components/schemas/AdminRoleRef" }
+        status: { type: string, enum: [invited, active, suspended] }
+        joined_at: { type: [string, "null"], format: date-time }
+    AdminUsage:
+      type: object
+      required: [metric, used, limit, period, resets_on]
+      additionalProperties: false
+      properties:
+        metric: { type: string }
+        used: { type: integer }
+        limit: { type: [integer, "null"], description: Null when the plan does not limit the metric. }
+        period: { type: [string, "null"], description: "`YYYY-MM` or `YYYY-MM-DD`; null for a metric that does not reset." }
+        resets_on: { type: [string, "null"], format: date }
+    AdminWorkspaceModule:
+      type: object
+      required: [key, core, requires, required_by, workspace_types, state, reason, switched_on, enabled_via, enabled_by, enabled_at]
+      additionalProperties: false
+      properties:
+        key: { type: string }
+        core: { type: boolean, description: Always on; cannot be switched. }
+        requires: { type: array, items: { type: string } }
+        required_by: { type: array, items: { type: string }, description: Modules that are switched on here and need this one. }
+        workspace_types: { type: array, items: { type: string, enum: [personal, business] } }
+        state:
+          type: string
+          enum: [enabled, available, unavailable]
+          description: "`enabled`: on. `available`: off, can be switched on. `unavailable`: the plan or the type of workspace rules it out (`reason`)."
+        reason: { type: [string, "null"], enum: [plan, workspace_type, null] }
+        switched_on:
+          type: boolean
+          description: The workspace's own switch. It can be on while the module is `unavailable`; the module then comes back when a plan includes it again.
+        enabled_via: { type: [string, "null"], enum: [onboarding, manual, auto, suggestion, null] }
+        enabled_by: { type: [string, "null"], description: The id of the user who switched it on. }
+        enabled_at: { type: [string, "null"], format: date-time }
+
+    AdminPlan:
+      type: object
+      required: [id, key, name, is_default, all_modules, modules, limits, workspaces_count, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        key: { type: string }
+        name: { type: string }
+        is_default: { type: boolean, description: The plan a new workspace starts on. Exactly one plan has it. }
+        all_modules: { type: boolean, description: "The plan includes every module, also modules added later." }
+        modules: { type: array, items: { type: string }, description: The modules the plan includes. Empty with `all_modules`. Core modules are always included and never listed. }
+        limits:
+          type: object
+          description: The limit per metric, for every metric of GET /admin/plan-options. Null means not limited.
+          additionalProperties: { type: [integer, "null"] }
+        workspaces_count: { type: integer, description: Open workspaces on the plan now. }
+        created_at: { type: [string, "null"], format: date-time }
+        updated_at: { type: [string, "null"], format: date-time }
+    AdminPlanResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/AdminPlan" }
+    AdminPlanInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 100 }
+        is_default: { type: boolean }
+        all_modules: { type: boolean, description: "True: every module, and `modules` is ignored." }
+        modules: { type: array, items: { type: string }, description: Keys of modules that can be switched off (GET /admin/plan-options). }
+        limits:
+          type: object
+          description: The limit per metric of GET /admin/plan-options. A metric that is missing or null is not limited.
+          additionalProperties: { type: [integer, "null"], minimum: 0 }
+    AdminPlanOptions:
+      type: object
+      required: [metrics, modules]
+      additionalProperties: false
+      properties:
+        metrics:
+          type: array
+          items:
+            type: object
+            required: [key, period]
+            additionalProperties: false
+            properties:
+              key: { type: string }
+              period:
+                type: string
+                enum: [month, day, total, count]
+                description: "`month` and `day`: the usage starts again from zero. `total`: a running total. `count`: counted from the rows, such as members."
+        modules:
+          type: array
+          description: Every feature module. A plan lists only the ones that are not `core`.
+          items:
+            type: object
+            required: [key, core, requires, workspace_types]
+            additionalProperties: false
+            properties:
+              key: { type: string }
+              core: { type: boolean }
+              requires: { type: array, items: { type: string } }
+              workspace_types: { type: array, items: { type: string, enum: [personal, business] } }
+
+    AdminModule:
+      type: object
+      required: [key, core, requires, required_by, workspace_types, plans, workspaces_enabled]
+      additionalProperties: false
+      properties:
+        key: { type: string }
+        core: { type: boolean }
+        requires: { type: array, items: { type: string } }
+        required_by: { type: array, items: { type: string }, description: Every module that needs this one. }
+        workspace_types: { type: array, items: { type: string, enum: [personal, business] } }
+        plans: { type: array, items: { type: string }, description: Keys of the plans that include it. }
+        workspaces_enabled: { type: integer, description: "Open workspaces that have it on. For a core module, every open workspace." }
+
+    AdminAuditEntry:
+      type: object
+      required: [id, admin, action, summary, subject, changes, ip, user_agent, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        admin:
+          description: Null for a change made from the console.
+          oneOf: [{ $ref: "#/components/schemas/AdminUserRef" }, { type: "null" }]
+        action:
+          type: string
+          description: >-
+            `super_admin.granted|revoked`, `user.suspended|restored|signed_out_everywhere|device_revoked`,
+            `workspace.plan_changed|module_enabled|module_disabled|closed|restored`, `plan.created|updated|deleted`,
+            `impersonation.started|stopped`.
+        summary: { type: string, description: "The action in words, in the request language." }
+        subject:
+          oneOf:
+            - type: object
+              required: [type, id, label]
+              additionalProperties: false
+              properties:
+                type: { type: string, enum: [user, workspace, plan] }
+                id: { type: string }
+                label: { type: [string, "null"], description: "What the subject was called at the time: an email address, a workspace name, a plan key." }
+            - type: "null"
+        changes: { type: object, description: "A summary of the change, never a secret. For an impersonation: `reason`, `expires_at`, and at the stop `ended` (`stopped`, `expired` or `session_ended`)." }
+        ip: { type: [string, "null"] }
+        user_agent: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+
+    Impersonation:
+      type: object
+      required: [user, admin, started_at, expires_at]
+      additionalProperties: false
+      properties:
+        user: { $ref: "#/components/schemas/AdminUserRef" }
+        admin:
+          type: object
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        started_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+    StartedImpersonation:
+      type: object
+      required: [user, admin, started_at, expires_at, redirect_to]
+      additionalProperties: false
+      properties:
+        user: { $ref: "#/components/schemas/AdminUserRef" }
+        admin:
+          type: object
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        started_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        redirect_to: { type: string, description: "Where the web app goes next: a path in the web app, `/app` unless configured otherwise." }
