@@ -6,8 +6,9 @@ import type { ApiData, Module, ModuleSwitchResult, UiPrefs } from '~/types/api'
 //     switching on also switches on what it requires, and switching off is refused while a module that is on
 //     needs it (`409 module_required`, with the dependants)
 //   - any member hides a module for themself (PUT /me/ui-prefs, cosmetic only)
-// The list is GET /modules for members who hold `entitlements.view`; everybody else gets the modules their
-// capabilities list as on, which is all they can act on. Which modules exist is always the API's answer.
+// The list is GET /modules for members who hold `entitlements.view`; everybody else gets what their capabilities
+// say, including the modules that are off, since the faded "More" entries lead here. Which modules exist is always
+// the API's answer.
 const { t } = useI18n()
 const api = useWorkspaceApi()
 const { can, capabilities, refresh: refreshCapabilities } = useCapabilities()
@@ -22,7 +23,7 @@ const canManage = computed(() => can('entitlements.manage'))
 
 function fromCapabilities(): Module[] {
   return Object.entries(capabilities.value?.modules ?? {})
-    .filter(([, module]) => module.state === 'enabled' || module.state === 'hidden')
+    .filter(([, module]) => module.state !== 'unavailable')
     .map(([key, module]) => ({
       key,
       core: false,
@@ -31,13 +32,21 @@ function fromCapabilities(): Module[] {
       workspace_types: [],
       state: module.state,
       reason: null,
-      enabled: true,
+      enabled: module.state !== 'available',
       enabled_via: null,
       hidden: module.state === 'hidden',
     }))
 }
 
 const modules = useLoad(async () => (canView.value ? (await api.get<ApiData<Module[]>>('/modules')).data : fromCapabilities()))
+
+// A faded navigation entry links to its module here (`#module-<key>`); the rows exist only once the list loaded.
+const route = useRoute()
+watch([() => modules.pending.value, () => route.hash], async ([pending, hash]) => {
+  if (pending || !hash) return
+  await nextTick()
+  document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'center' })
+}, { immediate: true })
 
 const busy = ref<string | null>(null)
 const rowErrors = ref<Record<string, string>>({})
@@ -69,7 +78,7 @@ async function switchModule(module: Module, enabled: boolean): Promise<void> {
     else if (others.length) toasts.success(t('features.switched_on_with', { name, others: labels.list(others) }))
     else toasts.success(t('features.switched_on', { name }))
     // Navigation, widgets and quick actions follow the modules.
-    await refreshCapabilities()
+    await refreshCapabilities({ fresh: true })
   } catch (error) {
     rowErrors.value = { ...rowErrors.value, [module.key]: describe(error) }
   } finally {
@@ -87,7 +96,7 @@ async function hideModule(module: Module, hidden: boolean): Promise<void> {
     if (hidden) hiddenModules.add(module.key)
     else hiddenModules.delete(module.key)
     await api.put<ApiData<UiPrefs>>('/me/ui-prefs', { ...prefs, hidden_modules: [...hiddenModules] })
-    await refreshCapabilities()
+    await refreshCapabilities({ fresh: true })
     if (canView.value) modules.data.value = (await api.get<ApiData<Module[]>>('/modules')).data
     else modules.data.value = fromCapabilities()
     toasts.success(hidden ? t('features.hidden_for_you', { name: labels.moduleName(module.key) }) : t('features.shown_for_you', { name: labels.moduleName(module.key) }))

@@ -37,6 +37,7 @@
     "go_home": "Go to the start page",
     "codes": {
       "network_error": "We could not reach the service. Check your connection and try again.",
+      "invalid_response": "We could not reach the service. Check your connection and try again.",
       "workspace_missing": "Choose a workspace first.",
       "rate_limited": "Too many attempts. Wait a moment and try again.",
       "rate_limited_wait": "Too many attempts. Try again in {wait}.",

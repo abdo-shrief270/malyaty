@@ -87,6 +87,19 @@ export function useWorkspaces() {
     return loading
   }
 
+  /**
+   * The API refused the current workspace (`403 workspace_forbidden`): the member was removed or suspended, or the
+   * workspace was closed. Loads the list again and, when it is no longer there, opens another one.
+   */
+  async function recheck(): Promise<void> {
+    const refused = currentId.value
+    if (!refused || !loaded.value) return
+    await load(true)
+    if (error.value || currentId.value === refused) return
+    capabilities.reset()
+    if (currentId.value) await capabilities.refresh()
+  }
+
   /** Makes another workspace the current one and refetches capabilities for it (docs/04, section 3). */
   async function switchTo(id: string): Promise<void> {
     if (!list.value.some((workspace) => workspace.id === id)) return
@@ -120,5 +133,5 @@ export function useWorkspaces() {
     if (currentId.value) await capabilities.refresh()
   }
 
-  return { list, current, currentId, loaded, error, load, switchTo, create, upsert, remove, reset }
+  return { list, current, currentId, loaded, error, load, recheck, switchTo, create, upsert, remove, reset }
 }

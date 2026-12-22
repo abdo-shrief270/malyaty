@@ -4,6 +4,8 @@ export type CapabilitiesStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 // One request per workspace at a time; a second caller waits for the first.
 let inFlight: { workspaceId: string; request: Promise<void> } | null = null
+// Only the newest request may write: an older answer can predate a change the newer one was sent for.
+let latest = 0
 
 /**
  * `GET /me/capabilities` for the current workspace: the only source navigation, dashboard widgets, quick actions,
@@ -31,27 +33,31 @@ export function useCapabilities() {
   /**
    * Fetches the capabilities of the current workspace. Called on workspace switch, after modules or UI preferences
    * change, and by the API client on `403 module_disabled`. Does not throw: `status` and `error` tell.
+   *
+   * Pass `fresh` after changing something the answer depends on, so a request that was already on its way is not
+   * taken for the new state.
    */
-  function refresh(): Promise<void> {
+  function refresh(options: { fresh?: boolean } = {}): Promise<void> {
     const forWorkspace = workspaceId.value
     if (!forWorkspace) {
       reset()
       return Promise.resolve()
     }
-    if (inFlight?.workspaceId === forWorkspace) return inFlight.request
+    if (!options.fresh && inFlight?.workspaceId === forWorkspace) return inFlight.request
 
+    const call = ++latest
     if (!capabilities.value) status.value = 'loading'
     const request = api
       .get<Capabilities>('/me/capabilities')
       .then((data) => {
         // The user switched again while this was on its way: the answer belongs to the other workspace.
-        if (workspaceId.value !== forWorkspace) return
+        if (call !== latest || workspaceId.value !== forWorkspace) return
         capabilities.value = data
         status.value = 'ready'
         error.value = null
       })
       .catch((cause: unknown) => {
-        if (workspaceId.value !== forWorkspace) return
+        if (call !== latest || workspaceId.value !== forWorkspace) return
         error.value = cause
         // Keep what is on screen when a refetch fails; only a first load has nothing to show.
         if (!capabilities.value) status.value = 'error'

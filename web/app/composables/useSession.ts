@@ -48,6 +48,8 @@ export function useSession() {
   function begin(next: User): void {
     workspaces.reset()
     capabilities.reset()
+    // The "support session ran out" notice belongs to the session before this one.
+    impersonation.reset()
     establish(next)
   }
 
@@ -115,6 +117,9 @@ export function useSession() {
       impersonation.markExpired()
       return
     }
+    // The API signs an expired impersonation out, so calls after the first one get a plain 401: the banner is
+    // already on screen and leaving the page would hide what happened.
+    if (impersonation.state.value.expired) return
     // Several calls of one screen fail together; the first one handles it.
     if (status.value !== 'user') return
     clear()

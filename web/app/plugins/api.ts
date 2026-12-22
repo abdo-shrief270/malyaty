@@ -22,6 +22,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       moduleDisabled: () => inApp(() => useCapabilities().refresh()),
       error: (error) => {
         if (error.code === 'impersonation_forbidden') inApp(() => useImpersonation().refused())
+        if (error.code === 'workspace_forbidden') inApp(() => useWorkspaces().recheck())
       },
     },
   })

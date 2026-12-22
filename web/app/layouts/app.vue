@@ -4,7 +4,7 @@
 // What the navigation holds comes from `GET /me/capabilities` and nothing else (CLAUDE.md rule 6): `nav` in the
 // API's order, and `nav_more` faded under a collapsed "More". The only entries the shell adds are its own pages,
 // which exist in every workspace: Home (unless the API's navigation already leads to /app) and Settings.
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const session = useSession()
 const workspaces = useWorkspaces()
@@ -17,6 +17,21 @@ const moreOpen = ref(false)
 const moreId = useId()
 const signingOut = ref(false)
 const home = computed(() => localePath('/app'))
+
+// After a failed start neither the list nor the capabilities are there: load both.
+async function retry(): Promise<void> {
+  await workspaces.load(true)
+  if (workspaces.current.value) await refresh()
+}
+
+// The API names the system roles in the request language.
+watch(locale, () => void workspaces.load(true))
+
+// The last workspace went away while the app was open (closed, or the member was removed).
+const homeless = computed(() => workspaces.loaded.value && !workspaces.error.value && !workspaces.current.value)
+watch(homeless, (value) => {
+  if (value) void navigateTo(localePath('/app/workspaces/new'))
+})
 
 useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
 
@@ -106,9 +121,9 @@ async function signOut(): Promise<void> {
       </template>
 
       <ShellEmailNotice />
-      <UiErrorState v-if="workspaces.error.value" :error="workspaces.error.value" @retry="workspaces.load(true)" />
+      <UiErrorState v-if="workspaces.error.value" :error="workspaces.error.value" @retry="retry" />
       <UiSkeleton v-else-if="status === 'loading'" shape="card" />
-      <UiErrorState v-else-if="status === 'error'" :error="error" @retry="refresh()" />
+      <UiErrorState v-else-if="status === 'error'" :error="error" @retry="retry" />
       <slot v-else />
     </ShellFrame>
     <UiToasts />

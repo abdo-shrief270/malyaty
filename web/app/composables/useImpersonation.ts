@@ -86,8 +86,14 @@ export function useImpersonation() {
 
   /** Ends the impersonation and returns to the admin panel with a full page load (the session changed hands). */
   async function end(): Promise<void> {
-    await api.delete('/impersonation')
-    reset()
+    try {
+      await api.delete('/impersonation')
+    } catch (error) {
+      // 404 not_impersonating: it ended elsewhere (another tab). 401 impersonation_expired: the time ran out while
+      // the button was pressed, and the banner now says so.
+      if (isApiError(error) && error.code === 'impersonation_expired') return
+      if (!isApiError(error) || error.status !== 404) throw error
+    }
     leave()
   }
 

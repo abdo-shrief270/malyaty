@@ -21,7 +21,10 @@ const canHandOver = computed(() => can('tenancy.delete'))
 
 const status = ref<'' | MemberStatus>('')
 const members = useCursorList<Member>(
-  (cursor) => api.get<ApiPage<Member>>('/members', { query: { cursor, limit: 25, filter: { status: status.value } } }),
+  (cursor) =>
+    canView.value
+      ? api.get<ApiPage<Member>>('/members', { query: { cursor, limit: 25, filter: { status: status.value } } })
+      : Promise.resolve({ data: [], meta: { next_cursor: null } }),
   { watch: [status] },
 )
 const roles = useLoad(async () => (canView.value ? (await api.get<ApiData<Role[]>>('/roles')).data : []))
@@ -104,7 +107,7 @@ async function confirmHandOver(): Promise<void> {
   handOverOpen.value = false
   toasts.success(t('members.hand_over.done', { name: member.user?.name ?? '' }))
   // The caller is an admin now: everything built from their rights is stale.
-  await Promise.all([workspaces.load(true), refreshCapabilities(), members.reload()])
+  await Promise.all([workspaces.load(true), refreshCapabilities({ fresh: true }), members.reload()])
 }
 
 async function setStatus(member: Member, next: 'active' | 'suspended'): Promise<void> {

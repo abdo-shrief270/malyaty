@@ -229,7 +229,15 @@ export function createApiClients(config: ApiClientConfig): { user: ApiClient; wo
     if (response.ok) {
       if (response.status === 204) return undefined as T
       const text = await response.text()
-      return (text ? JSON.parse(text) : undefined) as T
+      if (!text) return undefined as T
+      try {
+        return JSON.parse(text) as T
+      } catch {
+        // A page instead of the API's JSON: a wrong NUXT_PUBLIC_API_BASE, or a proxy answering for the API.
+        const error = new ApiError(response.status, 'invalid_response', '')
+        events.error?.(error)
+        throw error
+      }
     }
 
     const error = await toApiError(response)

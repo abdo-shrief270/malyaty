@@ -5,11 +5,14 @@ const { locale, locales } = useI18n()
 const switchLocalePath = useSwitchLocalePath()
 const session = useSession()
 const api = useApi()
+const impersonation = useImpersonation()
 
 const others = computed(() => locales.value.filter((item) => item.code !== locale.value))
 
 function remember(code: string): void {
-  if (session.user.value && (code === 'ar' || code === 'en')) {
+  // Support staff changing the language while viewing an account must not change it for the user (the API would
+  // refuse it anyway).
+  if (session.user.value && !impersonation.state.value.active && (code === 'ar' || code === 'en')) {
     // Best effort: the page changes language either way.
     void api.patch('/me', { locale: code }).catch(() => undefined)
     session.user.value = { ...session.user.value, locale: code }
