@@ -29,7 +29,7 @@
       "txt": "Text"
     },
     "expires_on": "Ends on (optional)",
-    "expires_hint": "We remind you once, 14 days before that day.",
+    "expires_hint": "We remind you once, 14 days before that day, or tomorrow if it is nearer than that.",
     "ends_on": "Ends on {date}",
     "upload": "Upload files ({count})",
     "waiting": "Waiting for its turn",
