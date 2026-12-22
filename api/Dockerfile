@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git unzip \
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /app
+COPY docker/php.dev.ini /usr/local/etc/php/conf.d/zz-app.ini
 COPY docker/entrypoint.dev.sh /usr/local/bin/entrypoint
 ENTRYPOINT ["entrypoint"]
 CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
@@ -32,6 +33,9 @@ RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
  && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
  && chown -R www-data:www-data storage bootstrap/cache /data/caddy /config/caddy
 
+# A PHP thread is busy while a request body arrives, so a few phones uploading on slow lines would take every thread of the
+# default (two per CPU) and stop the API for everybody. More are started when needed, up to this number.
+ENV FRANKENPHP_CONFIG="max_threads 40"
 ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr SERVER_NAME=:8080
 COPY docker/entrypoint.prod.sh /usr/local/bin/entrypoint
 USER www-data

@@ -28,9 +28,10 @@
 
 {$CADDY_SITE_PREFIX}{$API_HOST} {
 	import common
-	# Receipts, attachments and statement imports. Keep in step with api/docker/php.prod.ini.
+	# Receipts, attachments and statement imports. Well above post_max_size (api/docker/php.prod.ini), so that the API
+	# answers a file that is too large, with its error code and CORS headers. This only stops what is far beyond it.
 	request_body {
-		max_size 30MB
+		max_size 64MB
 	}
 	reverse_proxy app:8080
 }

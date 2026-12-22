@@ -1,0 +1,186 @@
+# Attachments (WP-105): files on the records of other modules.
+#
+# A file hangs on one record (`attachable_type` and `attachable_id`) and follows it: whoever may see the record may
+# see its files, whoever may change the record may add and remove them. There is no list endpoint here: a record's
+# own module shows the record's files, each in the `Attachment` shape below.
+#
+# The upload is not a POST that moves money and takes no Idempotency-Key.
+openapi: 3.1.0
+info:
+  title: Attachments
+  version: 1.0.0
+paths:
+  /attachments:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: createAttachment
+      summary: Upload a file to a record
+      description: >-
+        Needs `attachments.create` and the right to change the record. A record that does not exist, is in another
+        workspace, belongs to a module that is switched off, or that the caller may not see answers the same
+        `422 validation_failed` on `attachable_id`; a record the caller sees but may not change answers
+        `403 forbidden`.
+
+
+        Accepted: JPEG, PNG, WebP, HEIC and HEIF images, PDF, Word (.docx), Excel (.xlsx), CSV and plain text, up to
+        10 MB (the server's setting; the message of the error names the limit). The type is read from the content:
+        the name and the Content-Type the client sends do not count, except that a text file named `.csv` is a CSV.
+        A Word or Excel file with macros is refused, whatever its name. The size counts against the plan's
+        `storage_bytes`. One user can upload 30 files a minute.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, attachable_type, attachable_id, kind]
+              properties:
+                file: { type: string, format: binary }
+                attachable_type: { $ref: "#/components/schemas/AttachableType" }
+                attachable_id: { $ref: "#/components/schemas/Ulid" }
+                kind: { $ref: "#/components/schemas/AttachmentKind" }
+                expires_on:
+                  type: [string, "null"]
+                  format: date
+                  description: >-
+                    When the warranty or contract ends, a date in the workspace's timezone. A reminder is raised once,
+                    14 days ahead, or on the next day when the date is nearer than that.
+      responses:
+        "201":
+          description: Uploaded.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AttachmentResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413":
+          description: >-
+            `payload_too_large`: the whole request is over the server's limit (30 MB in production). A file over the
+            limit for attachments answers `422` on `file`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429":
+          description: >-
+            `quota_exceeded` with `details.metric` = `storage_bytes` and `details.resets_on` = null: the plan's
+            storage is full. Deleting files makes room. Or `rate_limited` with `details.retry_after` in seconds: more
+            than 30 uploads in a minute.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503":
+          description: "`service_unavailable`: the file could not be stored. Nothing was kept; try again."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /attachments/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showAttachment
+      summary: A file's details and a fresh link to it
+      description: >-
+        Needs `attachments.view` and the right to see the record. Otherwise `404`, the same as for a file that does not
+        exist.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AttachmentResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteAttachment
+      summary: Delete a file for good
+      description: >-
+        Needs `attachments.delete` and the right to change the record. The space goes back to the plan's
+        `storage_bytes`, and links handed out before stop working.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /attachments/{id}/download:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: workspace, in: query, required: true, description: Part of the signed link., schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: user, in: query, required: true, description: "Part of the signed link: the member it was made for.", schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: device, in: query, required: false, description: Part of the signed link when support made it while acting as the member., schema: { type: string } }
+      - { name: expires, in: query, required: true, description: Part of the signed link., schema: { type: integer } }
+      - { name: signature, in: query, required: true, description: Part of the signed link., schema: { type: string } }
+    get:
+      operationId: downloadAttachment
+      summary: The file itself
+      description: >-
+        The target of `download_url`; clients never build this address themselves. It needs no session, token or
+        workspace header, so it works in an `<img>`, in the browser and in the phone's download manager. Whoever has
+        the link has the file until it expires, so do not keep or share it. It ends sooner, with `404`, when the
+        member it was made for could no longer read it with GET /attachments/{id}: they left or were suspended, the
+        record turned private or was deleted, or its module was switched off.
+
+
+        Always sent as a download (`Content-Disposition: attachment`) with the type read at upload and
+        `X-Content-Type-Options: nosniff`. An `<img>` shows JPEG, PNG and WebP all the same. It does not show
+        `image/heic` and `image/heif` in most browsers (only Safari can): offer the download there. To preview a PDF,
+        fetch it and show the blob.
+      security: []
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "403":
+          description: "`forbidden`: the link was changed or has expired. Ask GET /attachments/{id} for a new one."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    AttachableType:
+      type: string
+      description: >-
+        The kind of record. Each module adds its own: `transaction`, `holding`, `due` and `cost_center` are planned
+        for v1. A type no module has added yet answers `422 validation_failed`.
+    AttachmentKind:
+      type: string
+      enum: [receipt, contract, warranty, invoice, statement, other]
+    Attachment:
+      type: object
+      required: [id, attachable_type, attachable_id, kind, original_name, mime, size, expires_on, uploaded_by, created_at, download_url, download_url_expires_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        attachable_type: { $ref: "#/components/schemas/AttachableType" }
+        attachable_id: { $ref: "#/components/schemas/Ulid" }
+        kind: { $ref: "#/components/schemas/AttachmentKind" }
+        original_name: { type: string, maxLength: 255, description: "The name of the uploaded file, for display. Never empty." }
+        mime:
+          type: string
+          description: Read from the content, not from what the client said.
+          enum:
+            - image/jpeg
+            - image/png
+            - image/webp
+            - image/heic
+            - image/heif
+            - application/pdf
+            - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+            - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+            - text/csv
+            - text/plain
+        size: { type: integer, minimum: 1, description: Bytes. }
+        expires_on: { type: [string, "null"], format: date }
+        uploaded_by: { $ref: "#/components/schemas/Ulid" }
+        created_at: { type: string, format: date-time }
+        download_url:
+          type: string
+          description: >-
+            Opens the file without a session or token, for 5 minutes (the server's setting; see
+            `download_url_expires_at`) and only while the member who asked may see it. Every answer carries a new one.
+        download_url_expires_at: { type: string, format: date-time }
+    AttachmentResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Attachment" }

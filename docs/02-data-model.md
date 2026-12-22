@@ -106,7 +106,7 @@ module_suggestions [Discovery] T
 
 ```
 currencies [Currency]   (code is the primary key)
-  code char(3) pk | name | symbol | minor_unit smallint
+  code char(3) pk | name | name_ar | symbol | symbol_ar | minor_unit smallint
 
 exchange_rates [Currency]
   workspace_id? (null = global feed row) | rate_on | base char(3)
@@ -130,9 +130,14 @@ reconciliations [Accounts] T
 categories [Categories] T
   parent_id? fk self | kind enum(income,expense) | name | icon? | color?
   budget_group enum(needs,wants,savings)? | system_key? | is_archived bool
+  default_key?      -- which default category it was seeded as, kept after a rename
+  sort int | created_by? fk users
+
+category_seeds [Categories] T   -- one row once the default set was written
 
 tags [Categories] T
-  name | unique(workspace_id, name)
+  name | name_key | created_by? fk users
+  unique(workspace_id, name_key)   -- the name folded: case, spaces, Arabic letter forms and marks
 
 taggables [Categories] T
   tag_id fk | taggable_type | taggable_id
@@ -163,6 +168,7 @@ attachments [Attachments] T
   kind enum(receipt,contract,warranty,invoice,statement,other)
   disk | path | original_name | mime | size bigint
   expires_on? | uploaded_by fk users
+  reminded_for?     -- the `expires_on` a reminder was raised for
 ```
 
 ## D. Contacts and dues

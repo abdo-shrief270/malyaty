@@ -25,6 +25,8 @@
         </exclude>
     </source>
     <php>
+        <!-- One process runs every module's tests: PHP's default of 128 MB is too little, and grows with each module. -->
+        <ini name="memory_limit" value="1G"/>
         <!-- force + server: these win over variables already set in the shell or by the dev stack (compose.yaml
              sets APP_ENV=local and the Redis drivers), so `make test` never queues a job or sends mail for real.
              Laravel reads $_SERVER before $_ENV, hence both entries. -->

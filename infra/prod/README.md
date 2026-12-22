@@ -113,6 +113,13 @@ bash /srv/malyaty/deploy.sh production <previous-sha> <previous-sha>-production
 
 A migration that changed data needs a database snapshot taken before the release.
 
+### Once, after a certain release
+
+| After the release with | Run in `/srv/malyaty` | Why |
+|---|---|---|
+| Exchange rates (WP-101) | `docker compose exec app php artisan currency:fetch-rates --from=<first day needed>` | The daily job only adds new days: a transaction in a foreign currency dated before the first one has no rate. The server must reach `api.frankfurter.dev` |
+| Categories (WP-103) | `docker compose exec app php artisan categories:seed-defaults` | Workspaces that exist already get their default categories; new ones get them when they are created |
+
 ## Notes
 
 - Only Caddy publishes ports to the internet. Postgres listens on the server's loopback address only; Redis and the

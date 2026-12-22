@@ -77,8 +77,9 @@ transactions               CRUD + POST /transactions/transfer
                            POST /transactions/bulk
 templates                  CRUD + POST /templates/{id}/use
 attachments                POST /attachments (multipart), GET /attachments/{id}, DELETE
-currencies                 GET /currencies
-exchange-rates             GET /exchange-rates?on=, PUT /exchange-rates/override
+                           GET /attachments/{id}/download   the signed link in the answer
+currencies                 GET /currencies            no workspace header, also with the module off
+exchange-rates             GET /exchange-rates?on=, PUT|DELETE /exchange-rates/override
 ```
 
 ### Commitments and cards

@@ -51,6 +51,15 @@ it('allocates without losing a minor unit', function () {
         ->and($weighted)->toBe([701, 300, 0]);
 });
 
+it('allocates by weights that are large amounts themselves', function () {
+    // 605,900.00 EGP over lines of one and two billion pounds, and weights whose sum passes 64 bits.
+    $parts = Money::of(60_590_000, 'EGP')->allocate(100_000_000_000, 200_000_000_000);
+    $huge = Money::of(3, 'EGP')->allocate(PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MAX);
+
+    expect(array_map(fn (Money $part) => $part->amount, $parts))->toBe([20_196_667, 40_393_333])
+        ->and(array_map(fn (Money $part) => $part->amount, $huge))->toBe([1, 1, 1]);
+});
+
 it('converts with a decimal rate across minor-unit exponents', function () {
     // 100.00 USD at 48.25 = 4825.00 EGP
     expect(Money::of(10000, 'USD')->convert('EGP', '48.25000000', 2, 2)->toArray())->toBe(['amount' => 482500, 'currency' => 'EGP'])
