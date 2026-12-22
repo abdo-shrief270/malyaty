@@ -66,6 +66,30 @@ it('lets a member change own rows, and every row only with manage', function () 
         ->and($this->policy->manage($this->me))->toBeTrue();
 });
 
+it('treats a row without a known owner as nobody\'s: changing it needs manage', function () {
+    $imported = Note::query()->create(['title' => 'Imported', 'created_by' => null]);
+    $this->context->actingAs($this->me->id, 'member', ['kernel_notes.view', 'kernel_notes.update', 'kernel_notes.delete']);
+
+    expect($this->policy->view($this->me, $imported))->toBeTrue()
+        ->and($this->policy->update($this->me, $imported))->toBeFalse()
+        ->and($this->policy->delete($this->me, $imported))->toBeFalse();
+
+    $this->context->actingAs($this->me->id, 'admin', ['kernel_notes.view', 'kernel_notes.update', 'kernel_notes.delete', 'kernel_notes.manage']);
+    expect($this->policy->update($this->me, $imported))->toBeTrue()->and($this->policy->delete($this->me, $imported))->toBeTrue();
+});
+
+it('counts a row as private when it cannot tell', function () {
+    $private = Note::query()->create(['title' => 'Private', 'visibility' => 'private', 'owner_user_id' => '01hz0000000000000000them01']);
+    $this->context->actingAs($this->me->id, 'member', ['kernel_notes.view']);
+
+    // Loaded without the column that says who may see it.
+    $partial = Note::query()->select(['id', 'workspace_id', 'title'])->findOrFail($private->id);
+
+    expect($partial->isVisibleTo($this->me->id))->toBeFalse()
+        ->and($this->policy->view($this->me, $partial))->toBeFalse()
+        ->and($this->mine->fresh()->isVisibleTo($this->me->id))->toBeTrue();
+});
+
 it('never reaches a row another member keeps private, or a row of another workspace', function () {
     $private = Note::query()->create(['title' => 'Private', 'visibility' => 'private', 'owner_user_id' => '01hz0000000000000000them01']);
     $ownPrivate = Note::query()->create(['title' => 'My private', 'visibility' => 'private', 'owner_user_id' => $this->me->id]);

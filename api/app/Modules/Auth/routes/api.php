@@ -26,7 +26,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('auth/2fa/disable', [TwoFactorController::class, 'disable'])->middleware('throttle:auth');
 
     Route::get('me', [ProfileController::class, 'show']);
-    Route::patch('me', [ProfileController::class, 'update']);
+    // Changing the email or the password asks for the current password, so guessing it here is limited too.
+    Route::patch('me', [ProfileController::class, 'update'])->middleware('throttle:auth');
     Route::get('me/devices', [DeviceController::class, 'index']);
     Route::delete('me/devices/{id}', [DeviceController::class, 'destroy']);
 });

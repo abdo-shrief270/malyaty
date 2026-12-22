@@ -2,7 +2,9 @@
 
 namespace App\Modules\Tenancy\Http\Requests;
 
+use App\Modules\Kernel\Support\IsoCodes;
 use App\Modules\Tenancy\Models\Workspace;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -16,10 +18,25 @@ final class StoreWorkspaceRequest extends FormRequest
         return [
             'type' => ['required', Rule::in(Workspace::TYPES)],
             'name' => ['required', 'string', 'max:100'],
-            'base_currency' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Z]{3}$/'],
-            'country' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Z]{2}$/'],
+            // Real codes only: the base currency cannot be changed later.
+            'base_currency' => ['sometimes', 'nullable', 'string', self::currency(...)],
+            'country' => ['sometimes', 'nullable', 'string', self::country(...)],
             'timezone' => ['sometimes', 'nullable', 'timezone:all'],
             'locale' => ['sometimes', 'nullable', Rule::in(['ar', 'en'])],
         ];
+    }
+
+    public static function currency(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (! IsoCodes::isCurrency($value)) {
+            $fail(__('tenancy::errors.currency_unknown'));
+        }
+    }
+
+    public static function country(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (! IsoCodes::isCountry($value)) {
+            $fail(__('tenancy::errors.country_unknown'));
+        }
     }
 }

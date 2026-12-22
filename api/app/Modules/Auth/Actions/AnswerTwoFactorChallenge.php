@@ -31,6 +31,12 @@ final class AnswerTwoFactorChallenge
             throw ApiException::unprocessable('two_factor_challenge_expired', __('auth::errors.two_factor_challenge_expired'));
         }
 
+        $intent = $pending->intent();
+        // A sign-in that started in a browser can only end in one: there is no session to open anywhere else.
+        if ($intent['flow'] === 'session' && ! $request->hasSession()) {
+            throw ApiException::unprocessable('two_factor_challenge_expired', __('auth::errors.two_factor_challenge_expired'));
+        }
+
         if (! $this->twoFactor->check($user, $code, $recoveryCode)) {
             $this->challenges->fail($challenge);
 
@@ -39,10 +45,12 @@ final class AnswerTwoFactorChallenge
 
         $this->challenges->forget($challenge);
 
-        $intent = $pending->intent();
         $result = $this->complete->handle($request, $user, $intent);
+        // The second factor was just proved, so sensitive actions are open for the next minutes.
         if ($intent['flow'] === 'session') {
             $this->twoFactor->markRecent($request, $user);
+        } elseif ($result->device?->token_id !== null) {
+            $this->twoFactor->markTokenRecent($result->device->token_id);
         }
 
         return $result;

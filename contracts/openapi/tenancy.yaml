@@ -93,7 +93,6 @@ paths:
                 country: { type: string, description: ISO 3166-1 alpha-2. }
                 timezone: { type: string, description: IANA name. }
                 locale: { type: string, enum: [ar, en] }
-                budget_mode: { type: string, enum: [none, category_limit, envelope, percentage] }
       responses:
         "200":
           description: ok
@@ -154,7 +153,7 @@ paths:
       description: >-
         Needs `tenancy.manage`. Sends an email with a link that opens `/invites/{token}` in the web app; the link
         works for 7 days and only for that address. Inviting an address again sends a new link and ends the old
-        one. Members and open invitations count against the plan's `members` limit.
+        one. Members and open invitations count against the plan's `members` limit. Nobody hands out more than they hold: a role with a permission the caller lacks answers `403 cannot_grant_more` with the missing keys in `details.permissions`.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -202,6 +201,8 @@ paths:
       description: >-
         Needs `tenancy.manage`. Nobody changes their own role or status, and the owner's cannot be changed. Giving the
         owner role hands the workspace over: only the owner can (`tenancy.delete`), and the owner becomes an admin.
+        The caller must hold every permission of the member's present role and of the new one, otherwise
+        `403 cannot_grant_more` with the missing keys in `details.permissions`.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -225,7 +226,9 @@ paths:
     delete:
       operationId: removeMember
       summary: Remove a member, withdraw an invitation, or leave
-      description: Needs `tenancy.manage`, except for taking yourself out. The owner cannot be removed.
+      description: >-
+        Needs `tenancy.manage`, except for taking yourself out. The owner cannot be removed, and neither can a member
+        whose role holds a permission the caller lacks (`403 cannot_grant_more`).
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Removed. }
@@ -263,7 +266,9 @@ paths:
     post:
       operationId: acceptInvitation
       summary: Join the workspace
-      description: The signed-in user's email must be the invited address. Needs no workspace header.
+      description: >-
+        The signed-in user's email must be the invited address, and it must be verified: somebody who registers
+        with an address they do not own cannot use a link that was forwarded. Needs no workspace header.
       security: [{ session: [] }, { token: [] }]
       responses:
         "200":
@@ -271,7 +276,7 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/WorkspaceResponse" } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`invite_email_mismatch`: the invitation was sent to another address."
+          description: "`invite_email_mismatch`: the invitation was sent to another address. `email_not_verified`: confirm the address first, then accept."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "409":
           description: "`already_member`."
@@ -304,7 +309,9 @@ paths:
     post:
       operationId: createRole
       summary: Create a custom role
-      description: Needs `tenancy.manage`. Any permission keys from GET /permissions except the owner-only ones.
+      description: >-
+        Needs `tenancy.manage`. Any permission keys from GET /permissions except the owner-only ones, as far as the
+        caller holds them: a key the caller lacks answers `403 cannot_grant_more` with `details.permissions`.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -343,7 +350,10 @@ paths:
     patch:
       operationId: updateRole
       summary: Rename a custom role or replace its permissions
-      description: Needs `tenancy.manage`. `permissions` replaces the whole list. System roles cannot be changed.
+      description: >-
+        Needs `tenancy.manage`. `permissions` replaces the whole list. System roles cannot be changed. The caller
+        must hold every key the role has and gets (`403 cannot_grant_more`), and cannot change the role they hold
+        themself (`422 cannot_change_self`).
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -367,7 +377,7 @@ paths:
     delete:
       operationId: deleteRole
       summary: Delete a custom role nobody holds
-      description: Needs `tenancy.manage`.
+      description: Needs `tenancy.manage` and every permission the role holds (`403 cannot_grant_more`).
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Deleted. }

@@ -83,11 +83,17 @@ abstract class ModulePolicy
         return ! method_exists($model, 'isVisibleTo') || $model->isVisibleTo($user);
     }
 
+    /**
+     * A model without an owner column belongs to everybody who holds the permission. A row whose owner is unknown
+     * (made by an import or a webhook, or its creator is gone) belongs to nobody: changing it needs `manage`.
+     */
     protected function owns(Authenticatable $user, Model $model): bool
     {
         $column = $this->ownerColumn();
-        $owner = $column === null ? null : $model->getAttribute($column);
+        if ($column === null) {
+            return true;
+        }
 
-        return $owner === null || $owner === (string) $user->getAuthIdentifier();
+        return $model->getAttribute($column) === (string) $user->getAuthIdentifier();
     }
 }

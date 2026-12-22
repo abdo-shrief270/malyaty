@@ -135,25 +135,39 @@ it('updates the workspace and logs what changed', function () {
     $admin = Tenants::member($workspace, Role::ADMIN);
 
     Tenants::as($this, $admin, $workspace)->patchJson("/api/v1/workspaces/{$workspace->id}", [
-        'name' => 'New', 'country' => 'SA', 'timezone' => 'Asia/Riyadh', 'locale' => 'ar', 'budget_mode' => 'envelope',
+        'name' => 'New', 'country' => 'SA', 'timezone' => 'Asia/Riyadh', 'locale' => 'ar',
     ])->assertOk()->assertContract()
-        ->assertJsonPath('data.name', 'New')->assertJsonPath('data.budget_mode', 'envelope')->assertJsonPath('data.role.key', 'admin');
+        ->assertJsonPath('data.name', 'New')->assertJsonPath('data.country', 'SA')->assertJsonPath('data.role.key', 'admin');
 
     $log = Tenants::within($workspace, fn () => ActivityLog::query()->where('action', 'workspace.updated')->sole());
     expect($log->user_id)->toBe($admin->id)
         ->and($log->changes['name'])->toEqual(['old' => 'Old', 'new' => 'New'])
-        ->and($log->changes)->toHaveKeys(['country', 'timezone', 'locale', 'budget_mode']);
+        ->and($log->changes)->toHaveKeys(['country', 'timezone', 'locale']);
 });
 
-it('refuses to change the base currency, the type, or to a bad value', function () {
+it('refuses to change the base currency, the type, the budget mode, or to a bad value', function () {
     $workspace = Tenants::workspace();
 
+    // The budget mode belongs to the budgets module, which has rules for switching it.
     Tenants::as($this, $workspace->owner, $workspace)
-        ->patchJson("/api/v1/workspaces/{$workspace->id}", ['base_currency' => 'USD', 'type' => 'business', 'budget_mode' => 'zero', 'timezone' => 'Nowhere'])
-        ->assertValidationFailed(['base_currency', 'type', 'budget_mode', 'timezone'])->assertContract();
+        ->patchJson("/api/v1/workspaces/{$workspace->id}", ['base_currency' => 'USD', 'type' => 'business', 'budget_mode' => 'envelope', 'timezone' => 'Nowhere', 'country' => 'QQ'])
+        ->assertValidationFailed(['base_currency', 'type', 'budget_mode', 'timezone', 'country'])->assertContract();
 
-    expect($workspace->refresh()->base_currency)->toBe('EGP')->and($workspace->type)->toBe('personal');
+    expect($workspace->refresh()->base_currency)->toBe('EGP')->and($workspace->type)->toBe('personal')->and($workspace->budget_mode)->toBe('none');
 });
+
+it('takes only real currencies and countries for a new workspace', function (array $body, string $field) {
+    $user = User::factory()->create();
+
+    $this->actingAs($user, 'sanctum')->postJson('/api/v1/workspaces', ['type' => 'personal', 'name' => 'Home', ...$body])
+        ->assertValidationFailed([$field])->assertContract();
+})->with([
+    'a code that only looks like a currency' => [['base_currency' => 'ZZZ'], 'base_currency'],
+    'the code for no currency' => [['base_currency' => 'XXX'], 'base_currency'],
+    'lower case' => [['base_currency' => 'egp'], 'base_currency'],
+    'a code that only looks like a country' => [['country' => 'QQ'], 'country'],
+    'the unknown region' => [['country' => 'ZZ'], 'country'],
+]);
 
 it('lets only those who manage the workspace change it', function (string $role, int $status) {
     $workspace = Tenants::workspace();

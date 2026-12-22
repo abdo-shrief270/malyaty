@@ -3,6 +3,7 @@
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Notifications\ResetPasswordNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
@@ -83,4 +84,28 @@ it('changes the password from the profile and keeps only this session', function
     fresh()->getJson('/api/v1/me')->assertOk();
     fresh()->getJson('/api/v1/me/devices')->assertJsonCount(1, 'data')->assertJsonPath('data.0.platform', 'web');
     asDevice($token)->getJson('/api/v1/me')->assertApiError(401, 'unauthenticated');
+});
+
+it('never leaves the reset link readable in the queue', function () {
+    config(['queue.default' => 'database', 'product.web_url' => 'https://app.example.test']);
+    $user = User::factory()->create(['email' => 'mona@example.com']);
+
+    fresh()->postJson('/api/v1/auth/password/forgot', ['email' => $user->email])->assertNoContent();
+
+    $payload = DB::table('jobs')->sole()->payload;
+    expect($payload)->toContain('SendQueuedNotifications')
+        ->not->toContain('reset-password')
+        ->not->toContain('token=')
+        ->not->toContain('mona');
+});
+
+it('limits each public route on its own', function () {
+    Notification::fake();
+    foreach (range(1, 10) as $attempt) {
+        fresh()->postJson('/api/v1/auth/password/forgot', ['email' => 'nobody@example.com'])->assertNoContent();
+    }
+
+    fresh()->postJson('/api/v1/auth/password/forgot', ['email' => 'nobody@example.com'])->assertApiError(429, 'rate_limited');
+    // Asking for reset links does not lock the same address out of registering.
+    fresh()->postJson('/api/v1/auth/register', [])->assertValidationFailed(['email']);
 });

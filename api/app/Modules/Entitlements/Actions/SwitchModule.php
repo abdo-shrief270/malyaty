@@ -68,7 +68,10 @@ final class SwitchModule
         return $wanted;
     }
 
-    public function disable(string $moduleKey): void
+    /**
+     * @return list<string> the keys that were switched off now: the module, or nothing when it was off already
+     */
+    public function disable(string $moduleKey): array
     {
         $manifest = $this->feature($moduleKey);
         if ($manifest->alwaysOn()) {
@@ -82,7 +85,7 @@ final class SwitchModule
 
         $row = $this->entitlements->row($moduleKey);
         if ($row === null) {
-            return;
+            return [];
         }
 
         DB::transaction(function () use ($row, $moduleKey): void {
@@ -90,6 +93,8 @@ final class SwitchModule
             $this->activity->record('module.disabled', $row, ['module' => $moduleKey]);
         });
         $this->changed();
+
+        return [$moduleKey];
     }
 
     /** A module that exists and is shown as a feature. Platform modules are not found. */

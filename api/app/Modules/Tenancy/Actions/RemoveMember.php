@@ -4,7 +4,9 @@ namespace App\Modules\Tenancy\Actions;
 
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Http\Errors\ApiException;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Models\WorkspaceMember;
+use App\Modules\Tenancy\Support\Delegation;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -13,12 +15,21 @@ use Illuminate\Support\Facades\DB;
  */
 final class RemoveMember
 {
-    public function __construct(private readonly ActivityLogger $activity) {}
+    public function __construct(
+        private readonly WorkspaceContext $context,
+        private readonly Delegation $delegation,
+        private readonly ActivityLogger $activity,
+    ) {}
 
     public function handle(WorkspaceMember $member): void
     {
         if ($member->role->isOwner()) {
             throw ApiException::unprocessable('owner_is_fixed', __('tenancy::errors.owner_is_fixed'));
+        }
+
+        // Leaving is everybody's own choice. Removing somebody else needs at least what that member holds.
+        if ($member->user_id === null || $member->user_id !== $this->context->userId()) {
+            $this->delegation->ensureCovers($member->role);
         }
 
         DB::transaction(function () use ($member): void {

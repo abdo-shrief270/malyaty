@@ -16,9 +16,10 @@ small kernel package, it is not made from another work package.
 | Private rows | `Concerns\HasVisibility` and `->visibleTo($user)` on every list, total, report and export |
 | Money | `Money\Money` (integer minor units and a currency), `Money\MoneyCast` on the model, `Money\MoneyRule` in a request |
 | An error | `throw ApiException::forbidden('code')` and its siblings in `Http\Errors`. Every API error leaves as `{ error: { code, message, details } }` |
-| A list endpoint | `return CursorPage::respond($query, $request, ThingResource::class)` |
-| A POST that moves money | The `idempotent` route middleware |
-| The activity log | `Activity\ActivityLogger::record('thing.updated', $thing, ActivityLogger::changes($thing))` in every mutating Action |
+| A list endpoint | `return CursorPage::respond($query, $request, ThingResource::class)`. Order the query as the list needs; the id is added as the last column so rows that share a value are never skipped |
+| A POST that moves money | The `idempotent` route middleware. A key is free again after a 4xx, and kept after a success or a server error |
+| A currency or country code from a client | `Support\IsoCodes::isCurrency($code)`, `::isCountry($code)` |
+| The activity log | `Activity\ActivityLogger::record('thing.updated', $thing, ActivityLogger::changes($thing))` in every mutating Action. An entry about a private row (`HasVisibility`) is kept for its owner only; read the log through `ActivityLog::visibleTo($userId)` |
 | Module on or off, plan limits | `Entitlements\ModuleGate` and `Entitlements\Quota`. The loader already puts `module:<key>` on the routes of a module that can be switched off |
 | The contract | One file per module in `/contracts/openapi/`. `php artisan contracts:check` compares it with the routes, `contracts:merge` writes the one document, and `$response->assertContract()` in a test checks a response against it |
 | Tests | `$response->assertApiError(403, 'code')`, `->assertValidationFailed(['field'])`, `->assertContract()`; `Testing\RestrictedDatabaseRole::assume()` before asserting row-level security; `Testing\TenantFixtureTable` for a throwaway tenant table. Outside the Kernel: `Tenancy\Testing\Tenants` makes workspaces, members and roles, and `Entitlements\Testing\Features::enable($workspace, '<module>')` switches a module on (a new workspace has only the core modules on, so the routes of any other module answer `403 module_disabled` until then) |

@@ -27,9 +27,13 @@ final class MemberController
         $this->context->authorize('tenancy.view');
 
         $query = WorkspaceMember::query()->with(['user', 'role']);
-        $status = $request->query('filter');
-        if (is_array($status) && is_string($status['status'] ?? null)) {
-            $query->where('status', $status['status']);
+        $filter = $request->query('filter');
+        $status = is_array($filter) ? ($filter['status'] ?? null) : null;
+        if ($status !== null) {
+            if (! in_array($status, WorkspaceMember::STATUSES, true)) {
+                throw ApiException::unprocessable('validation_failed', details: ['fields' => ['filter.status' => [__('tenancy::errors.status_unknown')]]]);
+            }
+            $query->where('status', $status);
         }
 
         return CursorPage::respond($query, $request, MemberResource::class);

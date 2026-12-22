@@ -13,4 +13,9 @@ return [
     'role_in_use' => 'Members still hold this role. Give them another role first.',
     'role_unknown' => 'This role does not exist in this workspace.',
     'permissions_unknown' => 'These permissions cannot be given to a role: :keys',
+    'cannot_grant_more' => 'You cannot give or change a role that holds more than your own.',
+    'email_not_verified' => 'Confirm your email address first, then accept the invitation.',
+    'status_unknown' => 'This is not a member status.',
+    'currency_unknown' => 'This is not a currency.',
+    'country_unknown' => 'This is not a country.',
 ];

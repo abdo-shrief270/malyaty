@@ -13,7 +13,7 @@ Route::get('invites/{token}', [InviteController::class, 'show'])->middleware('th
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('me/workspaces', [WorkspaceController::class, 'index']);
     Route::get('workspaces', [WorkspaceController::class, 'index']);
-    Route::post('workspaces', [WorkspaceController::class, 'store']);
+    Route::post('workspaces', [WorkspaceController::class, 'store'])->middleware('throttle:auth');
     Route::post('invites/{token}/accept', [InviteController::class, 'accept'])->middleware('throttle:auth');
 });
 

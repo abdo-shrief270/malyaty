@@ -4,6 +4,8 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Tenancy\NoWorkspaceBound;
+use App\Modules\Kernel\Testing\TenantFixtureTable;
+use App\Modules\Kernel\Tests\Fixtures\Modules\Notes\Models\Note;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -102,4 +104,26 @@ it('keeps the log of a workspace when the user who acted is deleted', function (
     expect($log->user_id)->toBeNull();
     Tenants::as($this, $workspace->owner, $workspace)->getJson('/api/v1/activity?filter[action]=workspace.updated')
         ->assertOk()->assertContract()->assertJsonPath('data.0.user', null);
+});
+
+it('keeps what happens to a private row out of everybody else\'s log', function () {
+    TenantFixtureTable::create();
+    $workspace = Tenants::workspace();
+    $admin = Tenants::member($workspace, Role::ADMIN);
+
+    Tenants::within($workspace, function () use ($admin) {
+        $private = Note::query()->create(['title' => 'Savings', 'visibility' => 'private', 'owner_user_id' => $admin->id]);
+        $shared = Note::query()->create(['title' => 'Rent']);
+        $orphan = Note::query()->create(['title' => 'Nobody', 'visibility' => 'private']);
+        app(ActivityLogger::class)->record('note.created', $private, ['title' => 'Savings']);
+        app(ActivityLogger::class)->record('note.created', $shared, ['title' => 'Rent']);
+        app(ActivityLogger::class)->record('note.created', $orphan, ['title' => 'Nobody']);
+    }, as: $admin);
+
+    $titles = fn (User $user) => Tenants::as($this, $user, $workspace)
+        ->getJson('/api/v1/activity?filter[action]=note.created')->assertOk()->assertContract()->collect('data')->pluck('changes.title')->sort()->values()->all();
+
+    // The owner of the workspace manages everything in it, and still does not read a member's private rows.
+    expect($titles($workspace->owner))->toBe(['Rent'])
+        ->and($titles($admin))->toBe(['Rent', 'Savings']);
 });

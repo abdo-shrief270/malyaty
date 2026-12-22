@@ -56,10 +56,16 @@ final class TwoFactor
     {
         $token = $user->currentAccessToken();
         if ($token instanceof PersonalAccessToken) {
-            $this->cache->put("auth:2fa-recent:token:{$token->getKey()}", true, now()->addMinutes(self::MINUTES_RECENT));
+            $this->markTokenRecent($token->getKey());
         } elseif ($request->hasSession()) {
             $request->session()->put(self::SESSION_CONFIRMED_AT, now()->getTimestamp());
         }
+    }
+
+    /** The same for a device token that was issued a moment ago, at the end of a sign-in with a code. */
+    public function markTokenRecent(int|string $tokenId): void
+    {
+        $this->cache->put("auth:2fa-recent:token:{$tokenId}", true, now()->addMinutes(self::MINUTES_RECENT));
     }
 
     public function wasRecent(Request $request, User $user): bool

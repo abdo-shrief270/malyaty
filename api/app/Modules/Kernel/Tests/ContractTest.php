@@ -136,3 +136,27 @@ it('validates a JSON value against a contract schema', function (string $json, a
     'a value outside the enum' => ['{"data":[{"id":"1","title":"t","price":{"amount":5},"kind":"c"}]}', ['$.data[0].kind: "c" is not one of ["a","b"]']],
     'an object where a list belongs' => ['{"data":{}}', ['$.data: expected array, got object']],
 ]);
+
+it('checks formats, patterns and bounds', function (mixed $value, array $schema, bool $fits) {
+    $errors = (new SchemaValidator(contractsIn(['notes.yaml' => NOTES_CONTRACT])))->validate($value, $schema);
+
+    expect($errors === [])->toBe($fits);
+})->with([
+    'a timestamp' => ['2027-01-15T10:00:00.000000Z', ['type' => 'string', 'format' => 'date-time'], true],
+    'a timestamp with an offset' => ['2027-01-15T10:00:00+02:00', ['type' => 'string', 'format' => 'date-time'], true],
+    'words where a timestamp belongs' => ['yesterday', ['type' => 'string', 'format' => 'date-time'], false],
+    'a date where a timestamp belongs' => ['2027-01-15', ['type' => 'string', 'format' => 'date-time'], false],
+    'a date' => ['2027-02-28', ['type' => 'string', 'format' => 'date'], true],
+    'a day that does not exist' => ['2027-02-30', ['type' => 'string', 'format' => 'date'], false],
+    'null where a date may be null' => [null, ['type' => ['string', 'null'], 'format' => 'date'], true],
+    'an email' => ['mona@example.com', ['type' => 'string', 'format' => 'email'], true],
+    'not an email' => ['mona', ['type' => 'string', 'format' => 'email'], false],
+    'a format it does not know' => ['anything', ['type' => 'string', 'format' => 'ulid'], true],
+    'a matching pattern' => ['EGP', ['type' => 'string', 'pattern' => '^[A-Z]{3}$'], true],
+    'a pattern that does not match' => ['egp', ['type' => 'string', 'pattern' => '^[A-Z]{3}$'], false],
+    'too long' => ['abcd', ['type' => 'string', 'maxLength' => 3], false],
+    'too short' => ['', ['type' => 'string', 'minLength' => 1], false],
+    'below the minimum' => [-1, ['type' => 'integer', 'minimum' => 0], false],
+    'above the maximum' => [101, ['type' => 'integer', 'maximum' => 100], false],
+    'inside the bounds' => [100, ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], true],
+]);

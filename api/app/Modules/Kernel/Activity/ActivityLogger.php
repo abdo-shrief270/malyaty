@@ -6,6 +6,7 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use Illuminate\Contracts\Auth\Factory as Auth;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * The activity log writer. Every mutating Action records what it did here (CLAUDE.md rule 4):
@@ -17,8 +18,8 @@ use Illuminate\Http\Request;
  */
 final class ActivityLogger
 {
-    /** Never written to the log, whatever the model says. */
-    private const array SECRET = ['password', 'remember_token', 'secret', 'token', 'invite_token', 'two_factor_secret', 'two_factor_recovery_codes'];
+    /** An attribute with one of these in its name is never written to the log, whatever the model says. */
+    private const array SECRET = ['password', 'secret', 'token', 'recovery_codes'];
 
     public function __construct(
         private readonly WorkspaceContext $workspace,
@@ -41,9 +42,23 @@ final class ActivityLogger
             'subject_type' => $subject->getMorphClass(),
             'subject_id' => (string) $subject->getKey(),
             'changes' => $changes,
+            'private_to' => $this->privateTo($subject),
             'ip' => $this->request->ip(),
             'user_agent' => mb_substr((string) $this->request->userAgent(), 0, 500) ?: null,
         ]);
+    }
+
+    /** The owner of a private row. What happens to it is nobody else's to read, in the log either. */
+    private function privateTo(Model $subject): ?string
+    {
+        if (! method_exists($subject, 'isPrivate') || ! $subject->isPrivate()) {
+            return null;
+        }
+
+        $owner = $subject->getAttribute('owner_user_id');
+
+        // A private row without an owner stays private: the entry is then for nobody.
+        return is_string($owner) && $owner !== '' ? $owner : ActivityLog::PRIVATE_TO_NOBODY;
     }
 
     /**
@@ -55,7 +70,7 @@ final class ActivityLogger
     {
         $changes = [];
         foreach ($model->getDirty() as $attribute => $new) {
-            if (in_array($attribute, [...self::SECRET, ...$model->getHidden(), 'created_at', 'updated_at'], true)) {
+            if (in_array($attribute, [...$model->getHidden(), 'created_at', 'updated_at'], true) || Str::contains($attribute, self::SECRET)) {
                 continue;
             }
             $changes[$attribute] = ['old' => $model->getRawOriginal($attribute), 'new' => $new];

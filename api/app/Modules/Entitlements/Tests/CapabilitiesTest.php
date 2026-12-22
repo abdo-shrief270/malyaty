@@ -239,7 +239,6 @@ it('builds the capabilities again when modules, plan, role or preferences change
     // The plan it is on is edited (the super-admin does that).
     $plan = Features::plan($workspace);
     expect($nav($owner()))->toBe(['home', 'ledger']);
-    Carbon::setTestNow('2027-01-15 10:05:00');
     $plan->update(['modules' => []]);
     app(WorkspaceEntitlements::class)->forget();
     expect($nav($owner()))->toBe(['home'])->and($nav($asMember()))->toBe(['home']);

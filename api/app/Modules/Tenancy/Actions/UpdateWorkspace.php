@@ -14,12 +14,12 @@ final class UpdateWorkspace
     public function __construct(private readonly ActivityLogger $activity) {}
 
     /**
-     * @param  array{name?: string, country?: string, timezone?: string, locale?: string, budget_mode?: string}  $data
+     * @param  array{name?: string, country?: string, timezone?: string, locale?: string}  $data
      */
     public function handle(Workspace $workspace, array $data): Workspace
     {
         return DB::transaction(function () use ($workspace, $data): Workspace {
-            $workspace->fill(collect($data)->only(['name', 'country', 'timezone', 'locale', 'budget_mode'])->all());
+            $workspace->fill(collect($data)->only(['name', 'country', 'timezone', 'locale'])->all());
 
             if ($workspace->isDirty()) {
                 $this->activity->record('workspace.updated', $workspace, ActivityLogger::changes($workspace));

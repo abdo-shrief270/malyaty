@@ -37,7 +37,8 @@ final class CapabilitiesBuilder
         $ui = $this->cache->remember(
             $workspace->workspaceId(),
             $userId,
-            [implode(',', $permissions), $plan->id, (string) $plan->updated_at?->getTimestamp(), $this->modules->fingerprint()],
+            // Of the plan only its modules shape this part; its limits are read fresh below.
+            [implode(',', $permissions), $plan->id, implode(',', $plan->modules), $this->modules->fingerprint()],
             fn () => $this->ui(UserUiPrefs::of($userId)),
         );
 

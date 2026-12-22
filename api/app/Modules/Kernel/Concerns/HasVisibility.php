@@ -19,6 +19,12 @@ trait HasVisibility
 
     public const string VISIBILITY_PRIVATE = 'private';
 
+    /** A new row is shared unless it says otherwise, as the column's default in the database says too. */
+    public function initializeHasVisibility(): void
+    {
+        $this->attributes['visibility'] ??= self::VISIBILITY_WORKSPACE;
+    }
+
     /**
      * @param  Builder<static>  $query
      */
@@ -41,6 +47,7 @@ trait HasVisibility
     {
         $userId = $user instanceof Authenticatable ? (string) $user->getAuthIdentifier() : $user;
 
-        return ! $this->isPrivate() || $this->getAttribute('owner_user_id') === $userId;
+        // Anything that is not plainly shared counts as private, also a row loaded without its `visibility` column.
+        return $this->getAttribute('visibility') === self::VISIBILITY_WORKSPACE || $this->getAttribute('owner_user_id') === $userId;
     }
 }

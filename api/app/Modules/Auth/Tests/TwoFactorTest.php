@@ -182,3 +182,29 @@ it('switches two-factor authentication off with a code', function () {
         ->and($user->two_factor_secret)->toBeNull()
         ->and($user->two_factor_recovery_codes)->toBeNull();
 });
+
+it('opens sensitive actions right after a mobile sign-in with a code', function () {
+    Route::middleware(['api', 'auth:sanctum', 'two-factor.recent'])->post('/api/v1/_test/sensitive', fn () => response()->noContent());
+    $user = User::factory()->withTwoFactor()->create();
+    $credentials = ['email' => $user->email, 'password' => 'password', 'device_name' => 'Pixel', 'platform' => 'android'];
+
+    $challenge = fresh()->postJson('/api/v1/auth/token', $credentials)->json('data.challenge');
+    $token = fresh()->postJson('/api/v1/auth/2fa/challenge', ['challenge' => $challenge, 'code' => codeFor((string) $user->two_factor_secret)])
+        ->assertOk()->json('data.token');
+
+    asDevice($token)->postJson('/api/v1/_test/sensitive')->assertNoContent();
+
+    $this->travel(16)->minutes();
+    asDevice($token)->postJson('/api/v1/_test/sensitive')->assertApiError(403, 'two_factor_required');
+});
+
+it('finishes a browser sign-in only in a browser', function () {
+    $user = User::factory()->withTwoFactor()->create();
+    $challenge = asBrowser()->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'password'])->json('data.challenge');
+
+    // A client without a session cannot be given one.
+    asSomebodyNew()->postJson('/api/v1/auth/2fa/challenge', ['challenge' => $challenge, 'code' => codeFor((string) $user->two_factor_secret)])
+        ->assertApiError(422, 'two_factor_challenge_expired')->assertContract();
+
+    asBrowser()->postJson('/api/v1/auth/2fa/challenge', ['challenge' => $challenge, 'code' => codeFor((string) $user->two_factor_secret)])->assertOk();
+});

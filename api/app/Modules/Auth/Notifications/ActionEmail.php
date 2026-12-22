@@ -3,6 +3,7 @@
 namespace App\Modules\Auth\Notifications;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -10,8 +11,11 @@ use Illuminate\Notifications\Notification;
 /**
  * An email with a few lines and one button, written in the recipient's language. The texts come from the lang
  * files of the module that sends it, under `<namespace>::mail.<key>.*`.
+ *
+ * The link carries a token that is as good as a password until it is used, so the queued job is encrypted: the
+ * token is never readable in the queue or among the failed jobs (CLAUDE.md rule 12).
  */
-abstract class ActionEmail extends Notification implements ShouldQueue
+abstract class ActionEmail extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 

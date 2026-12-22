@@ -33,14 +33,7 @@ final class ModuleController
         $this->context->authorize('entitlements.manage');
         $enabled = $request->validate(['enabled' => ['required', 'boolean']])['enabled'];
 
-        $changed = [];
-        if (filter_var($enabled, FILTER_VALIDATE_BOOLEAN)) {
-            $changed = $switch->enable($key);
-        } else {
-            $wasOn = $this->entitlements->switchedOn($key);
-            $switch->disable($key);
-            $changed = $wasOn ? [$key] : [];
-        }
+        $changed = filter_var($enabled, FILTER_VALIDATE_BOOLEAN) ? $switch->enable($key) : $switch->disable($key);
 
         return new JsonResponse(['data' => $this->list(), 'meta' => ['changed' => $changed]]);
     }

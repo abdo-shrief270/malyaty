@@ -6,7 +6,8 @@ use stdClass;
 
 /**
  * Checks a decoded JSON value against a schema from the contract. It covers the part of JSON Schema the contracts
- * use: type, enum, const, properties, required, additionalProperties, items, allOf, anyOf, oneOf and `$ref`.
+ * use: type, enum, const, properties, required, additionalProperties, items, allOf, anyOf, oneOf, `$ref`, minimum,
+ * maximum, minLength, maxLength, pattern and the formats date, date-time and email.
  * Decode the JSON with objects (not associative arrays), so `{}` and `[]` stay different.
  */
 final class SchemaValidator
@@ -52,6 +53,18 @@ final class SchemaValidator
             $errors[] = "{$at}: ".json_encode($value).' is not one of '.json_encode($schema['enum']);
         }
 
+        if (is_string($value)) {
+            $errors = [...$errors, ...$this->validateString($value, $schema, $at)];
+        }
+        if ((is_int($value) || is_float($value))) {
+            if (isset($schema['minimum']) && $value < $schema['minimum']) {
+                $errors[] = "{$at}: {$value} is below the minimum {$schema['minimum']}";
+            }
+            if (isset($schema['maximum']) && $value > $schema['maximum']) {
+                $errors[] = "{$at}: {$value} is above the maximum {$schema['maximum']}";
+            }
+        }
+
         if ($value instanceof stdClass) {
             $properties = $schema['properties'] ?? [];
             foreach ($schema['required'] ?? [] as $required) {
@@ -74,6 +87,38 @@ final class SchemaValidator
             foreach (array_values($value) as $index => $item) {
                 $errors = [...$errors, ...$this->validate($item, $schema['items'], "{$at}[{$index}]")];
             }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @param  array<string, mixed>  $schema
+     * @return list<string>
+     */
+    private function validateString(string $value, array $schema, string $at): array
+    {
+        $errors = [];
+        $length = mb_strlen($value);
+        if (isset($schema['minLength']) && $length < $schema['minLength']) {
+            $errors[] = "{$at}: shorter than {$schema['minLength']}";
+        }
+        if (isset($schema['maxLength']) && $length > $schema['maxLength']) {
+            $errors[] = "{$at}: longer than {$schema['maxLength']}";
+        }
+        if (isset($schema['pattern']) && preg_match('~'.str_replace('~', '\\~', (string) $schema['pattern']).'~u', $value) !== 1) {
+            $errors[] = "{$at}: does not match the pattern {$schema['pattern']}";
+        }
+
+        // Formats this validator knows. Any other format is documentation only.
+        $valid = match ($schema['format'] ?? null) {
+            'date' => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $part) === 1 && checkdate((int) $part[2], (int) $part[3], (int) $part[1]),
+            'date-time' => preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/', $value) === 1 && strtotime($value) !== false,
+            'email' => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
+            default => true,
+        };
+        if (! $valid) {
+            $errors[] = "{$at}: ".json_encode($value)." is not a {$schema['format']}";
         }
 
         return $errors;

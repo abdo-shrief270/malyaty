@@ -11,6 +11,7 @@ use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Notifications\WorkspaceInvitation;
+use App\Modules\Tenancy\Support\Delegation;
 use App\Modules\Tenancy\Support\InviteToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -27,6 +28,7 @@ final class InviteMember
     public function __construct(
         private readonly WorkspaceContext $context,
         private readonly Quota $quota,
+        private readonly Delegation $delegation,
         private readonly ActivityLogger $activity,
     ) {}
 
@@ -38,6 +40,8 @@ final class InviteMember
         if ($role->isOwner()) {
             throw ApiException::unprocessable('role_not_assignable', __('tenancy::errors.role_not_assignable'));
         }
+        // An invitation gives no more than the inviter holds.
+        $this->delegation->ensureCovers($role);
 
         $existing = User::query()->where('email', $email)->first();
         if ($existing !== null && WorkspaceMember::query()->where('user_id', $existing->id)->exists()) {

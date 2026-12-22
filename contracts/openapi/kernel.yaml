@@ -10,8 +10,11 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: malyaty_session
-      description: Web app. Sanctum cookie session on the same site; send the X-XSRF-TOKEN header on writes.
+      name: session
+      description: >-
+        Web app. Sanctum cookie session on the same site; send the X-XSRF-TOKEN header on writes. The cookie's real
+        name is set by the API (SESSION_COOKIE, by default the app's name followed by `-session`); the browser
+        sends it by itself, so no client needs to know it.
     token:
       type: http
       scheme: bearer

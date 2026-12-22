@@ -45,6 +45,29 @@ describe('cursor pagination', function () {
             ->and($this->getJson('/api/v1/kernel-notes?limit=100')->json('data'))->toHaveCount(30);
     });
 
+    it('loses no row when many rows share the value they are sorted by', function () {
+        Note::query()->update(['title' => 'Same']);
+        Note::query()->whereIn('id', ['01hz0000000000000000000001', '01hz0000000000000000000002'])->update(['title' => 'First']);
+
+        $seen = [];
+        $cursor = null;
+        do {
+            $page = $this->getJson('/api/v1/kernel-notes/by-title?limit=7'.($cursor === null ? '' : '&cursor='.$cursor))->assertOk();
+            $seen = [...$seen, ...$page->json('data.*.id')];
+            $cursor = $page->json('meta.next_cursor');
+        } while ($cursor !== null);
+
+        expect($seen)->toHaveCount(30)
+            ->and(array_unique($seen))->toHaveCount(30)
+            ->and(array_slice($seen, 0, 2))->toBe(['01hz0000000000000000000001', '01hz0000000000000000000002']);
+    });
+
+    it('refuses a cursor of another list', function () {
+        $foreign = base64_encode((string) json_encode(['title' => 'Same', '_pointsToNextItems' => true]));
+
+        $this->getJson('/api/v1/kernel-notes?cursor='.$foreign)->assertValidationFailed(['cursor']);
+    });
+
     it('refuses a limit or a cursor that is not valid', function (string $query, string $field) {
         $this->getJson('/api/v1/kernel-notes?'.$query)->assertValidationFailed([$field]);
     })->with([
@@ -93,6 +116,15 @@ describe('Idempotency-Key', function () {
 
         expect(IdempotencyKey::query()->count())->toBe(0);
         $this->postJson('/api/v1/kernel-notes', ['title' => 'Rent'], ['Idempotency-Key' => 'key-1'])->assertCreated();
+    });
+
+    it('never runs a request again that failed half way', function () {
+        $first = $this->withHeader('Idempotency-Key', 'crash-1')->postJson('/api/v1/kernel-notes/crashed')->assertApiError(500, 'server_error');
+        $again = $this->withHeader('Idempotency-Key', 'crash-1')->postJson('/api/v1/kernel-notes/crashed')->assertApiError(500, 'server_error');
+
+        $again->assertHeader('Idempotency-Replayed', 'true');
+        expect($first->headers->has('Idempotency-Replayed'))->toBeFalse()
+            ->and(Note::query()->where('title', 'Written before the crash')->count())->toBe(1);
     });
 
     it('keeps keys apart per workspace', function () {

@@ -171,7 +171,7 @@ it('shows what an invitation is for before sign-in', function () {
 it('lets the invited person join', function () {
     $workspace = Tenants::workspace(null, ['name' => 'Studio']);
     $token = inviteInto($workspace, 'omar@example.com', Role::ADMIN);
-    $omar = User::factory()->unverified()->create(['email' => 'omar@example.com']);
+    $omar = User::factory()->create(['email' => 'omar@example.com']);
 
     $this->actingAs($omar, 'sanctum')->postJson("/api/v1/invites/{$token}/accept")
         ->assertOk()->assertContract()
@@ -182,13 +182,29 @@ it('lets the invited person join', function () {
         expect($member->status)->toBe('active')->and($member->invite_token)->toBeNull()->and($member->joined_at)->not->toBeNull();
         expect(ActivityLog::query()->where('action', 'member.joined')->sole()->user_id)->toBe($omar->id);
     });
-    // The link reached the mailbox, so the address counts as confirmed.
-    expect($omar->refresh()->hasVerifiedEmail())->toBeTrue();
     $this->getJson('/api/v1/me/workspaces')->assertJsonPath('data.0.id', $workspace->id);
     Tenants::as($this, $omar, $workspace)->getJson('/api/v1/members')->assertOk();
 
     // A link works once.
     $this->postJson("/api/v1/invites/{$token}/accept")->assertApiError(422, 'invite_invalid')->assertContract();
+});
+
+it('does not let somebody in who registered with the invited address without owning it', function () {
+    $workspace = Tenants::workspace();
+    $token = inviteInto($workspace, 'cfo@example.com', Role::ADMIN);
+    // Whoever holds a forwarded link can register with the address. They cannot confirm it.
+    $impostor = User::factory()->unverified()->create(['email' => 'cfo@example.com']);
+
+    $this->actingAs($impostor, 'sanctum')->postJson("/api/v1/invites/{$token}/accept")
+        ->assertApiError(403, 'email_not_verified')->assertContract();
+
+    expect($impostor->refresh()->hasVerifiedEmail())->toBeFalse();
+    Tenants::within($workspace, fn () => expect(WorkspaceMember::query()->where('user_id', $impostor->id)->exists())->toBeFalse());
+    Tenants::as($this, $impostor, $workspace)->getJson('/api/v1/members')->assertApiError(403, 'workspace_forbidden');
+
+    // Once the mailbox is proved, the same link works.
+    $impostor->forceFill(['email_verified_at' => now()])->save();
+    $this->actingAs($impostor, 'sanctum')->postJson("/api/v1/invites/{$token}/accept")->assertOk();
 });
 
 it('does not let somebody else use a forwarded link', function () {
@@ -243,6 +259,17 @@ it('lists members and open invitations of this workspace only', function () {
     $page = $this->getJson('/api/v1/members?limit=2')->assertOk()->assertContract();
     expect($page->json('data'))->toHaveCount(2)->and($page->json('meta.next_cursor'))->toBeString();
     expect($this->getJson('/api/v1/members?limit=2&cursor='.$page->json('meta.next_cursor'))->json('data'))->toHaveCount(1);
+});
+
+it('filters members by status and refuses a status that is none', function () {
+    $workspace = Tenants::workspace();
+    inviteInto($workspace, 'omar@example.com');
+    $client = Tenants::as($this, $workspace->owner, $workspace);
+
+    expect($client->getJson('/api/v1/members?filter[status]=invited')->assertOk()->assertContract()->json('data.*.invited_email'))->toBe(['omar@example.com'])
+        ->and($client->getJson('/api/v1/members?filter[status]=active')->json('data.*.user.id'))->toBe([$workspace->owner_id]);
+    $client->getJson('/api/v1/members?filter[status]=gone')->assertValidationFailed(['filter.status'])->assertContract();
+    $client->getJson('/api/v1/members?filter[status][]=active')->assertValidationFailed(['filter.status']);
 });
 
 it('cannot see, change or remove a member of another workspace', function () {

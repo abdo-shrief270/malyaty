@@ -48,7 +48,8 @@ final class AuthServiceProvider extends ServiceProvider
             ];
         });
 
-        RateLimiter::for('auth', fn (Request $request): Limit => Limit::perMinute(10)->by('auth:'.$request->ip()));
+        // Per route and address, so somebody who asks for a reset link ten times can still register.
+        RateLimiter::for('auth', fn (Request $request): Limit => Limit::perMinute(10)->by('auth:'.$request->route()?->uri().'|'.$request->ip()));
 
         RateLimiter::for('auth-email', function (Request $request): Limit {
             $user = $request->user();

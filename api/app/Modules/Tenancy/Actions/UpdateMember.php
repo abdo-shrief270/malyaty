@@ -9,6 +9,7 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Models\WorkspaceMember;
+use App\Modules\Tenancy\Support\Delegation;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,7 +18,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class UpdateMember
 {
-    public function __construct(private readonly WorkspaceContext $context, private readonly ActivityLogger $activity) {}
+    public function __construct(
+        private readonly WorkspaceContext $context,
+        private readonly Delegation $delegation,
+        private readonly ActivityLogger $activity,
+    ) {}
 
     public function handle(User $actor, WorkspaceMember $member, ?Role $role, ?string $status): WorkspaceMember
     {
@@ -33,6 +38,12 @@ final class UpdateMember
 
         if ($role !== null && $role->isOwner()) {
             return $this->handOver($actor, $member);
+        }
+
+        // Nobody changes a member who holds more than they do, or gives a role with more than they hold.
+        $this->delegation->ensureCovers($member->role);
+        if ($role !== null) {
+            $this->delegation->ensureCovers($role);
         }
 
         return DB::transaction(function () use ($member, $role, $status): WorkspaceMember {

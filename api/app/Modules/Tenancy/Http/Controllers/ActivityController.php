@@ -13,12 +13,16 @@ final class ActivityController
 {
     private const array FILTERS = ['user_id', 'action', 'subject_type', 'subject_id'];
 
-    /** The workspace's activity log, newest first. It names what every member did, so it needs `tenancy.manage`. */
+    /**
+     * The workspace's activity log, newest first. It names what every member did, so it needs `tenancy.manage`.
+     * Entries about a member's private rows are left out for everybody else, managers included.
+     */
     public function index(Request $request, WorkspaceContext $context): JsonResponse
     {
         $context->authorize('tenancy.manage');
 
         $query = ActivityLog::query()
+            ->visibleTo((string) $context->userId())
             ->leftJoin('users', 'users.id', '=', 'activity_log.user_id')
             ->select(['activity_log.*', 'users.name as user_name']);
 

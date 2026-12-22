@@ -40,6 +40,11 @@ final class AcceptInvite
         if (mb_strtolower((string) $member->invited_email) !== mb_strtolower($user->email)) {
             throw ApiException::forbidden('invite_email_mismatch', __('tenancy::errors.invite_email_mismatch'));
         }
+        // Anybody can register with any address. Only a verified address proves that the mailbox is theirs, so a
+        // link that was forwarded or read on the way lets nobody else in.
+        if (! $user->hasVerifiedEmail()) {
+            throw ApiException::forbidden('email_not_verified', __('tenancy::errors.email_not_verified'));
+        }
 
         return $this->context->runAs($member->workspace, fn () => DB::transaction(function () use ($member, $user): WorkspaceMember {
             if (WorkspaceMember::query()->where('user_id', $user->id)->exists()) {
@@ -53,11 +58,6 @@ final class AcceptInvite
                 'invite_expires_at' => null,
                 'joined_at' => now(),
             ])->save();
-
-            // The link reached this mailbox, so the address is the user's.
-            if (! $user->hasVerifiedEmail()) {
-                $user->forceFill(['email_verified_at' => now()])->save();
-            }
 
             $this->activity->record('member.joined', $member, ['role' => $member->role->key], $user->id);
 

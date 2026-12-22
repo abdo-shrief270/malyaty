@@ -11,10 +11,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Pagination\Cursor;
+use UnexpectedValueException;
 
 /**
  * Every list endpoint (docs/03-api.md): `?cursor=&limit=` (default 25, max 100) answered as
- * `{ data, meta: { next_cursor } }`. The query needs an order; without one it is ordered by id, newest first.
+ * `{ data, meta: { next_cursor } }`. Without an order the list is newest first by id; with one, the id is added as the last column so no two rows tie.
  */
 final class CursorPage
 {
@@ -34,17 +35,44 @@ final class CursorPage
         $limit = self::limit($request);
         $cursor = self::cursor($request);
 
-        $builder = $query instanceof Relation ? $query->getQuery() : $query;
-        if ($builder->getQuery()->orders === null || $builder->getQuery()->orders === []) {
-            $query->orderByDesc($builder->getModel()->getQualifiedKeyName());
-        }
+        self::orderUniquely($query);
 
-        $page = $query->cursorPaginate($limit, ['*'], 'cursor', $cursor);
+        try {
+            $page = $query->cursorPaginate($limit, ['*'], 'cursor', $cursor);
+        } catch (UnexpectedValueException) {
+            // A cursor of another list or another sort order.
+            throw self::invalidCursor();
+        }
 
         return new JsonResponse([
             'data' => $resource::collection($page->items())->resolve($request),
             'meta' => [...$meta, 'next_cursor' => $page->nextCursor()?->encode()],
         ]);
+    }
+
+    /**
+     * A cursor is a position in the order, so the order has to tell every two rows apart: the key is added as the
+     * last column, in the direction of the column before it. Without it, rows that share a sort value at the edge
+     * of a page would be skipped.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>|Relation<TModel, covariant Model, mixed>  $query
+     */
+    private static function orderUniquely(BuilderContract $query): void
+    {
+        $builder = $query instanceof Relation ? $query->getQuery() : $query;
+        $model = $builder->getModel();
+        $orders = $builder->getQuery()->orders ?? [];
+
+        $columns = array_column($orders, 'column');
+        if (in_array($model->getKeyName(), $columns, true) || in_array($model->getQualifiedKeyName(), $columns, true)) {
+            return;
+        }
+
+        $last = $orders === [] ? null : $orders[array_key_last($orders)];
+        $direction = is_array($last) && ($last['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
+        $query->orderBy($model->getQualifiedKeyName(), $direction);
     }
 
     public static function limit(Request $request): int
@@ -69,7 +97,12 @@ final class CursorPage
 
         $cursor = is_string($encoded) ? Cursor::fromEncoded($encoded) : null;
 
-        return $cursor ?? throw ApiException::unprocessable('validation_failed', details: [
+        return $cursor ?? throw self::invalidCursor();
+    }
+
+    private static function invalidCursor(): ApiException
+    {
+        return ApiException::unprocessable('validation_failed', details: [
             'fields' => ['cursor' => [__('kernel::validation.cursor')]],
         ]);
     }

@@ -9,6 +9,8 @@
     "license": "proprietary",
     "require": {
         "php": "^8.5",
+        "ext-bcmath": "*",
+        "ext-intl": "*",
         "filament/filament": "^5.0",
         "laravel/framework": "^13.17",
         "laravel/horizon": "^5.52",

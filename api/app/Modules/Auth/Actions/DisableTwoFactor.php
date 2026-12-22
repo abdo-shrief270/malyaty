@@ -6,7 +6,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Support\TwoFactor;
 use App\Modules\Kernel\Http\Errors\ApiException;
 
-/** Switches two-factor authentication off. Needs the password and a valid code, so a stolen session cannot do it. */
+/** Switches two-factor authentication off. Needs a valid code or recovery code, so a stolen session cannot do it. */
 final class DisableTwoFactor
 {
     public function __construct(private readonly TwoFactor $twoFactor) {}

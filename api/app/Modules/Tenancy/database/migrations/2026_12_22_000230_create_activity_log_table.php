@@ -18,6 +18,8 @@ return new class extends Migration
             $table->string('subject_type', 100);
             $table->string('subject_id', 64);
             $table->jsonb('changes')->default('{}');
+            // Set when the subject is somebody's private row: only that user reads the entry (CLAUDE.md rule 2).
+            $table->ulid('private_to')->nullable();
             $table->string('ip', 45)->nullable();
             $table->string('user_agent', 500)->nullable();
             $table->timestampTz('created_at');

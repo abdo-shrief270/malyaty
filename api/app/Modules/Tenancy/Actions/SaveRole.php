@@ -5,6 +5,7 @@ namespace App\Modules\Tenancy\Actions;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Tenancy\Models\Role;
+use App\Modules\Tenancy\Support\Delegation;
 use App\Modules\Tenancy\Support\PermissionResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -12,7 +13,11 @@ use Illuminate\Support\Str;
 /** Creates a custom role of the bound workspace, or changes its name and permission keys. */
 final class SaveRole
 {
-    public function __construct(private readonly PermissionResolver $permissions, private readonly ActivityLogger $activity) {}
+    public function __construct(
+        private readonly PermissionResolver $permissions,
+        private readonly Delegation $delegation,
+        private readonly ActivityLogger $activity,
+    ) {}
 
     /**
      * @param  list<string>|null  $permissions  null leaves the keys of an existing role as they are
@@ -29,6 +34,13 @@ final class SaveRole
                 'fields' => ['permissions' => [__('tenancy::errors.permissions_unknown', ['keys' => implode(', ', $notGrantable)])]],
             ]);
         }
+
+        // Nobody writes their own rights, strips a role stronger than theirs, or gives keys they do not hold.
+        if ($role !== null) {
+            $this->delegation->ensureNotOwnRole($role);
+            $this->delegation->ensureCovers($role);
+        }
+        $this->delegation->ensureHolds(array_values(array_unique($permissions ?? [])));
 
         return DB::transaction(function () use ($role, $name, $permissions): Role {
             $created = $role === null;
