@@ -27,7 +27,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
 const tags = useCursorList<Tag>(
   (cursor) =>
     canView.value
-      ? api.get<ApiPage<Tag>>('/tags', { query: { cursor, limit: 50, filter: { name: wanted.value } } })
+      ? api.get<ApiPage<Tag>>('/tags', { query: { cursor, limit: 50, filter: { name: tagFilter(wanted.value) } } })
       : Promise.resolve({ data: [], meta: { next_cursor: null } }),
   { watch: [wanted] },
 )
@@ -41,10 +41,19 @@ async function showAll(): Promise<void> {
   else await tags.reload()
 }
 
-// Somebody else deleted it meanwhile.
-const gone = (cause: string | null): void => {
-  if (cause === 'not_found') void tags.reload()
+/** Sends a change. Somebody else deleted the tag, or no answer came back: the list on screen is behind. */
+async function change<T>(send: () => Promise<T>): Promise<T> {
+  try {
+    return await send()
+  } catch (cause) {
+    if (isAnswerLost(cause) || (isApiError(cause) && cause.is('not_found'))) void tags.reload()
+    throw cause
+  }
 }
+
+// The button that opened a dialog can be gone when it closes: with its row, or the empty list it stood in.
+const placeOf = (id = '') => rowPlace('data-tag-id', id, '[data-testid="add-tag"], [data-testid="tab-tags"]')
+let giveBack = placeOf()
 
 // --- add and rename -------------------------------------------------------------------------------------------------
 const formId = useId()
@@ -52,19 +61,29 @@ const formOpen = ref(false)
 const editing = ref<Tag | null>(null)
 const name = ref('')
 const form = useFormSubmit()
+/** The name of a new one no answer came back for: it may be there. */
+const unsure = ref<string | null>(null)
 
 function openForm(tag: Tag | null): void {
   editing.value = tag
   name.value = tag?.name ?? ''
   form.clear()
+  unsure.value = null
+  giveBack = placeOf(tag?.id)
   formOpen.value = true
 }
 
 async function save(): Promise<void> {
   const tag = editing.value
   const body = { name: name.value.trim() }
-  const { ok, value } = await form.run(async () => (await (tag ? api.patch<ApiData<Tag>>(`/tags/${tag.id}`, body) : api.post<ApiData<Tag>>('/tags', body))).data)
-  if (!ok) return gone(form.errorCode.value)
+  unsure.value = null
+  const { ok, value } = await form.run(() =>
+    change(async () => (await (tag ? api.patch<ApiData<Tag>>(`/tags/${tag.id}`, body) : api.post<ApiData<Tag>>('/tags', body))).data).catch((cause: unknown) => {
+      if (!tag && isAnswerLost(cause)) unsure.value = body.name
+      throw cause
+    }),
+  )
+  if (!ok) return
   formOpen.value = false
   toasts.success(tag ? t('common.saved') : t('categories.tags.added', { name: value.name }))
   // A renamed one stays where the person sees it.
@@ -76,18 +95,22 @@ async function save(): Promise<void> {
 const target = ref<Tag | null>(null)
 const askOpen = ref(false)
 const ask = useFormSubmit()
+watch([formOpen, askOpen], (open) => {
+  if (!open.includes(true)) void giveBack()
+})
 
 function question(tag: Tag): void {
   target.value = tag
   ask.clear()
+  giveBack = placeOf(tag.id)
   askOpen.value = true
 }
 
 async function remove(): Promise<void> {
   const tag = target.value
   if (!tag) return
-  const { ok } = await ask.run(() => api.delete(`/tags/${tag.id}`))
-  if (!ok) return gone(ask.errorCode.value)
+  const { ok } = await ask.run(() => change(() => api.delete(`/tags/${tag.id}`)))
+  if (!ok) return
   askOpen.value = false
   toasts.success(t('categories.tags.deleted', { name: tag.name }))
   tags.items.value = tags.items.value.filter((item) => item.id !== tag.id)
@@ -125,7 +148,8 @@ async function remove(): Promise<void> {
 
     <UiDialog v-model:open="formOpen" :title="editing ? t('categories.tags.rename_title', { name: editing.name }) : t('categories.tags.add')" :description="editing ? t('categories.tags.rename_text') : undefined" :locked="form.pending.value">
       <form :id="formId" class="flex flex-col gap-4" novalidate data-testid="tag-form" @submit.prevent="save">
-        <UiNotice v-if="form.error.value && !form.fieldError('name')" kind="danger">{{ form.error.value }}</UiNotice>
+        <UiNotice v-if="unsure" kind="attention" data-testid="tag-unsure">{{ t('categories.unsure', { name: unsure }) }}</UiNotice>
+        <UiNotice v-else-if="form.error.value && !form.fieldError('name')" kind="danger">{{ form.error.value }}</UiNotice>
         <UiInput v-model="name" :label="t('categories.tags.name')" name="name" required autocomplete="off" :maxlength="50" :error="form.fieldError('name')" />
       </form>
       <template #actions>

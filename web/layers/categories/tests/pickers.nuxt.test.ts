@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { CategoryPicker, TagPicker } from '#components'
 import { useCategories } from '#imports'
@@ -27,6 +27,11 @@ beforeEach(() => {
   tags.value = []
   sent.mockReset()
 })
+afterEach(() => void vi.useRealTimers())
+
+const lost = () => {
+  throw new TypeError('Failed to fetch')
+}
 
 const Form = defineComponent({
   setup: () => () =>
@@ -109,6 +114,50 @@ describe('CategoryPicker', () => {
     expect(picker.isOpen()).toBe(false)
     expect(picker.value()).toBe('Rent (Home)')
     expect(sent).not.toHaveBeenCalled()
+  })
+
+  it('takes the category with the name that was typed before others that contain it', async () => {
+    const [food, groceries, ...others] = data.categories
+    const api = new CategoriesApi(data.allKeys, [{ ...food!, name: 'الزكاة والصدقات' }, { ...groceries!, name: 'زكاة' }, ...others])
+    const { category: picker } = await openForm(api)
+    await picker.type('زكاة')
+    expect(picker.keys()).toEqual([ids.food, ids.groceries, ids.eatingOut, 'new'])
+    expect(picker.marked()).toBe(ids.groceries)
+    await picker.press('Enter')
+    expect(category.value).toBe(ids.groceries)
+    // Not a name of its own: the first that has it.
+    await picker.type('الصدقات')
+    expect(picker.marked()).toBe(ids.food)
+  })
+
+  it('shows what others added when it is opened after some minutes, and leaves the mark where it is', async () => {
+    const start = Date.now()
+    vi.useFakeTimers({ toFake: ['Date'], now: start })
+    const api = new CategoriesApi()
+    const { category: picker } = await openForm(api)
+    await picker.click()
+    await picker.press('Escape')
+    expect(api.calls('GET', '/categories')).toHaveLength(1)
+    vi.setSystemTime(start + 6 * 60_000)
+    api.categories = [{ ...data.categories[0]!, id: ids.eid, name: 'Garden', sort: 0 }, ...api.categories]
+    let release = (): void => undefined
+    const answer = globalThis.fetch
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      await new Promise<void>((resolve) => (release = resolve))
+      return answer(...args)
+    })
+    await picker.click()
+    // The list from before is there meanwhile.
+    expect(picker.keys()).not.toContain(ids.eid)
+    await picker.press('ArrowDown')
+    await picker.press('ArrowDown')
+    expect(picker.marked()).toBe(ids.groceries)
+    release()
+    await settle()
+    expect(api.calls('GET', '/categories')).toHaveLength(2)
+    expect(picker.keys()[0]).toBe(ids.eid)
+    expect(picker.marked()).toBe(ids.groceries)
+    vi.stubGlobal('fetch', answer)
   })
 
   it('closes with Escape and when it is left, keeping the choice', async () => {
@@ -284,6 +333,111 @@ describe('TagPicker', () => {
     expect(tags.value.map((tag) => tag.name)).toEqual(['Ramadan'])
     expect(picker.value()).toBe('')
     expect(sent).not.toHaveBeenCalled()
+  })
+
+  it('takes the tag with the name that was typed, and off only when it is that one', async () => {
+    const api = new CategoriesApi()
+    const homework = { ...data.tags[0]!, id: ids.aswan, name: 'homework' }
+    api.tags = [homework, data.tags[2]!]
+    tags.value = [{ id: homework.id, name: homework.name }]
+    const { tag: picker } = await openForm(api)
+    await picker.type('work')
+    await searched(api, 'work')
+    expect(picker.keys()).toEqual([ids.aswan, ids.work])
+    await picker.press('Enter')
+    expect(tags.value.map((tag) => tag.name)).toEqual(['homework', 'Work'])
+
+    // No tag of that name: it is offered, and the chosen one stays.
+    api.tags = [homework]
+    await picker.type('ework')
+    await searched(api, 'ework')
+    expect(picker.marked()).toBe('new')
+    await picker.type('homework')
+    await searched(api, 'homework')
+    await picker.press('Enter')
+    expect(tags.value.map((tag) => tag.name)).toEqual(['Work'])
+  })
+
+  it('marks nothing when all it found is chosen and nothing can be added', async () => {
+    const api = viewer()
+    tags.value = [{ id: ids.aswan, name: 'Aswan trip' }]
+    const { tag: picker } = await openForm(api)
+    await picker.type('trip')
+    await searched(api, 'trip')
+    expect(picker.keys()).toEqual([ids.aswan])
+    await picker.press('Enter')
+    expect(tags.value).toHaveLength(1)
+  })
+
+  it('finds a tag without the "ال" that was typed', async () => {
+    const api = new CategoriesApi()
+    api.tags = [{ ...data.tags[0]!, name: 'كهرباء' }]
+    const { tag: picker } = await openForm(api)
+    await picker.type('الكهرباء')
+    await searched(api, 'كهرباء')
+    expect(picker.keys()).toEqual([ids.aswan, 'new'])
+  })
+
+  /** Holds what follows until release(). */
+  function hold() {
+    const answer = globalThis.fetch
+    let release = (): void => undefined
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      await gate
+      return answer(...args)
+    })
+    return () => {
+      vi.stubGlobal('fetch', answer)
+      release()
+    }
+  }
+
+  it('says at the field that a new tag was not added when the list is closed by then', async () => {
+    const api = new CategoriesApi().on('POST', '/tags', fail(422, 'validation_failed', { fields: { name: ['There is a tag with this name already.'] } }))
+    const { tag: picker, view } = await openForm(api)
+    await picker.type('Ramadan')
+    await searched(api, 'Ramadan')
+    const release = hold()
+    await picker.press('Enter')
+    await picker.leave()
+    release()
+    await settle()
+    expect(picker.input().attributes('aria-invalid')).toBe('true')
+    expect(view.wrapper.text()).toContain('Ramadan was not added. There is a tag with this name already.')
+    await picker.click()
+    expect(picker.input().attributes('aria-invalid')).toBeUndefined()
+  })
+
+  it('keeps what was typed while a new tag was on its way', async () => {
+    const api = new CategoriesApi()
+    const { tag: picker } = await openForm(api)
+    await picker.type('Ramadan')
+    await searched(api, 'Ramadan')
+    const release = hold()
+    await picker.press('Enter')
+    await picker.type('Ei')
+    release()
+    await searched(api, 'Ei')
+    expect(tags.value.map((tag) => tag.name)).toEqual(['Ramadan'])
+    expect(picker.value()).toBe('Ei')
+    expect(picker.keys()).toContain(ids.eid)
+  })
+
+  it('shows a new tag that was added without an answer, with the reason to look', async () => {
+    const api = new CategoriesApi()
+    api.on('POST', '/tags', ({ body }) => {
+      api.tags = [...api.tags, { ...data.tags[0]!, id: ids.food, name: String(body?.name) }]
+      return lost()
+    })
+    const { tag: picker } = await openForm(api)
+    await picker.type('Ramadan')
+    await searched(api, 'Ramadan')
+    await picker.press('Enter')
+    expect(picker.list().get('[role="alert"]').text()).toContain('Ramadan may have been added.')
+    expect(picker.marked()).toBe(ids.food)
+    await picker.press('Enter')
+    expect(tags.value).toEqual([{ id: ids.food, name: 'Ramadan' }])
   })
 
   it('shows why a new tag was refused, and keeps the text', async () => {

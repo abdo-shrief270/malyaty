@@ -29,6 +29,9 @@ export function useExchangeRatesReset(): () => void {
 
 const without = <T>(record: Record<string, T>, key: string): Record<string, T> => Object.fromEntries(Object.entries(record).filter(([name]) => name !== key))
 
+/** What is on screen may be out of date: the member may not see it any more, or the change was made after all. */
+const isBehind = (cause: unknown): boolean => isAnswerLost(cause) || (isApiError(cause) && cause.status === 403)
+
 /**
  * The exchange rates of the open workspace, day by day (GET /exchange-rates), shared by the rates page and every form
  * and emptied when the workspace or the user changes. For one pair of currencies use useExchangeRate().
@@ -100,7 +103,7 @@ export function useExchangeRates() {
       }
       return data
     } catch (cause) {
-      if (isApiError(cause) && cause.status === 403 && currentId.value === workspaceId) void refresh(input.on)
+      if (isBehind(cause) && currentId.value === workspaceId) void refresh(input.on)
       throw cause
     }
   }
@@ -114,7 +117,7 @@ export function useExchangeRates() {
     } catch (cause) {
       // Somebody else removed it already: that is what was wanted.
       if (!isApiError(cause) || !cause.is('not_found')) {
-        if (isApiError(cause) && cause.status === 403 && currentId.value === workspaceId) void refresh(on)
+        if (isBehind(cause) && currentId.value === workspaceId) void refresh(on)
         throw cause
       }
     }

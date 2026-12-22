@@ -36,8 +36,7 @@ export interface CategoryFilter {
  * do; when its own name matches the search, everything inside it is shown.
  */
 export function filterTree(nodes: CategoryNode[], { archived, query = '' }: CategoryFilter): CategoryNode[] {
-  const wanted = searchKey(query)
-  const matches = (category: Category): boolean => !wanted || searchKey(category.name).includes(wanted)
+  const matches = (category: Category): boolean => nameMatches(category.name, query)
   return nodes.flatMap((node) => {
     const self = matches(node.category)
     const children = node.children.filter((child) => child.is_archived === archived && (self || matches(child)))

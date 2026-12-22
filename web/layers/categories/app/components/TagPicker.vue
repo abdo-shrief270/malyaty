@@ -49,7 +49,7 @@ async function search(): Promise<void> {
   const call = ++latest
   const name = query.value
   try {
-    const page = await api.get<ApiPage<Tag>>('/tags', { query: { limit: 20, filter: { name } } })
+    const page = await api.get<ApiPage<Tag>>('/tags', { query: { limit: 20, filter: { name: tagFilter(name) } } })
     if (call !== latest) return
     found.value = page.data
     more.value = page.meta.next_cursor !== null
@@ -77,15 +77,27 @@ const has = (id: string): boolean => model.value.some((tag) => tag.id === id)
 
 // --- choosing -------------------------------------------------------------------------------------------------------
 const creating = ref(false)
+/** Why a new tag did not make it, told after the person went on: the list with its message is closed, or about another name. */
+const missed = ref<string | null>(null)
 
 const box = useCombobox(field, popup, {
   count: () => count.value,
-  start: () => (query.value && !searching.value && count.value ? 0 : -1),
+  start: () => {
+    if (!query.value || searching.value) return -1
+    const exact = found.value.findIndex((tag) => nameKey(tag.name) === nameKey(query.value))
+    if (exact !== -1) return exact
+    // Enter on a tag that is chosen takes it off: only its own name asks for that.
+    const other = found.value.findIndex((tag) => !has(tag.id))
+    return other === -1 && isNew.value ? found.value.length : other
+  },
   choose: (index) => {
     const tag = found.value[index]
     if (tag) {
       if (has(tag.id)) remove(tag.id)
-      else add(tag)
+      else {
+        add(tag)
+        text.value = ''
+      }
     } else if (isNew.value) void createTag()
   },
   keepOpen: true,
@@ -98,7 +110,6 @@ watch(model, box.place, { flush: 'post' })
 
 function add({ id, name }: TagSummary): void {
   model.value = [...model.value, { id, name }]
-  text.value = ''
 }
 
 function remove(id: string): void {
@@ -113,14 +124,23 @@ function takeOff(id: string): void {
 
 async function createTag(): Promise<void> {
   if (creating.value) return
+  const name = query.value
   creating.value = true
   failure.value = null
+  missed.value = null
   try {
-    add((await api.post<ApiData<Tag>>('/tags', { name: query.value })).data)
+    add((await api.post<ApiData<Tag>>('/tags', { name })).data)
+    // What was typed meanwhile is the next one.
+    if (query.value === name) text.value = ''
     answered.value = null
     await search()
   } catch (cause) {
-    failure.value = isApiError(cause) ? (cause.fields.name?.[0] ?? describe(cause)) : describe(cause)
+    const unsure = isAnswerLost(cause)
+    // It may be there: the list shows it then.
+    if (unsure && box.open.value) await search()
+    const reason = unsure ? t('categories.unsure', { name }) : isApiError(cause) ? (cause.fields.name?.[0] ?? describe(cause)) : describe(cause)
+    if (box.open.value && query.value === name) failure.value = reason
+    else missed.value = unsure ? reason : t('categories.tags.not_added', { name, reason })
   } finally {
     creating.value = false
   }
@@ -128,6 +148,7 @@ async function createTag(): Promise<void> {
 
 function show(): void {
   if (props.disabled || !canView.value || (box.open.value && !failure.value)) return
+  if (!box.open.value) missed.value = null
   box.show()
   // Tags come and go on other screens and with other people: each opening asks again.
   void search()
@@ -154,7 +175,7 @@ function onBlur(): void {
 </script>
 
 <template>
-  <UiField v-slot="{ id, describedBy, invalid }" :label="label" :hint="canView ? hint : t('categories.picker.no_access')" :error="error" :hide-label="hideLabel">
+  <UiField v-slot="{ id, describedBy, invalid }" :label="label" :hint="canView ? hint : t('categories.picker.no_access')" :error="error ?? missed" :hide-label="hideLabel">
     <ul v-if="model.length" class="flex flex-wrap gap-2" :aria-label="t('categories.tags.chosen')" data-testid="tags-chosen">
       <li v-for="tag in model" :key="tag.id" class="max-w-full">
         <button

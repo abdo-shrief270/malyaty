@@ -26,9 +26,6 @@ export function browserCurrencyName(code: string, locale: string): string {
   }
 }
 
-// "الدولار" finds "دولار أمريكي".
-const lookupKey = (text: string): string => searchKey(text).replace(/(^|\s)ال(?=\S{2})/g, '$1')
-
 // What people call it and the browser does not.
 const alsoCalled: Record<string, string> = { LBP: 'ليرة لبنانية' }
 

@@ -53,11 +53,23 @@ function onDrop(event: DragEvent): void {
   props.uploads.add([...event.dataTransfer.files].filter((_file, index) => !folders[index]))
 }
 
-function remove(key: number): void {
-  props.uploads.remove(key)
-  // Its button is gone; the focus stays with the files.
-  void nextTick(() => root.value?.querySelector('button')?.focus())
-}
+// --- the focus --------------------------------------------------------------------------------------------------------
+// A file has other buttons in each state, and none once it is there or taken off. When the one in use goes away, the
+// focus stays with its file, on no button: a second press of the key must not do something else. Without the file it
+// goes to the start of the picker.
+watch(
+  () => drafts.value.map((draft) => `${draft.key} ${draft.status}`).join(),
+  async () => {
+    // Before the page shows the change.
+    const file = document.activeElement?.closest<HTMLElement>('[data-draft]')
+    if (!file || !root.value?.contains(file)) return
+    const held = document.activeElement
+    await nextTick()
+    if (held?.isConnected && !held.matches(':disabled')) return
+    const next = file.isConnected ? file : root.value?.querySelector('button')
+    next?.focus()
+  },
+)
 </script>
 
 <template>
@@ -85,7 +97,7 @@ function remove(key: number): void {
     </div>
 
     <ul v-if="drafts.length" class="flex flex-col gap-3" :aria-label="t('attachments.chosen')" data-testid="drafts">
-      <li v-for="draft in drafts" :key="draft.key" class="flex flex-col gap-3 rounded-tile bg-ground p-4" :data-draft="draft.file.name" :data-status="draft.status">
+      <li v-for="draft in drafts" :key="draft.key" tabindex="-1" class="flex flex-col gap-3 rounded-tile bg-ground p-4" :data-draft="draft.file.name" :data-status="draft.status">
         <div class="flex items-center gap-3">
           <img v-if="draft.preview" :src="draft.preview" alt="" class="size-12 shrink-0 rounded-nav object-cover">
           <span v-else class="inline-flex size-12 shrink-0 items-center justify-center rounded-nav bg-surface text-muted"><UiIcon :name="fileIcon(draft.file.type)" /></span>
@@ -103,7 +115,7 @@ function remove(key: number): void {
           >
             {{ t('common.cancel') }}
           </UiButton>
-          <UiIconButton v-else-if="draft.status !== 'unsure'" icon="x" :label="t('attachments.take_off', { name: draft.file.name })" data-testid="remove-draft" @click="remove(draft.key)" />
+          <UiIconButton v-else-if="draft.status !== 'unsure'" icon="x" :label="t('attachments.take_off', { name: draft.file.name })" data-testid="remove-draft" @click="uploads.remove(draft.key)" />
         </div>
 
         <div v-if="draft.status === 'ready' || draft.status === 'failed'" class="grid gap-3 sm:grid-cols-2">
@@ -131,7 +143,7 @@ function remove(key: number): void {
         <template v-else-if="draft.status === 'unsure'">
           <p role="alert" class="text-body text-ink">{{ listed ? t('attachments.unsure_listed') : t('attachments.unsure') }}</p>
           <div class="flex flex-wrap gap-3">
-            <UiButton variant="secondary" size="sm" data-testid="arrived" @click="remove(draft.key)">{{ t('attachments.arrived') }}</UiButton>
+            <UiButton variant="secondary" size="sm" data-testid="arrived" @click="uploads.remove(draft.key)">{{ t('attachments.arrived') }}</UiButton>
             <UiButton variant="secondary" size="sm" :loading="check === 'running'" :disabled="check === 'failed'" :aria-label="t('attachments.retry_of', { name: draft.file.name })" data-testid="retry-upload" @click="uploads.retry(draft.key)">{{ t('states.retry') }}</UiButton>
           </div>
         </template>

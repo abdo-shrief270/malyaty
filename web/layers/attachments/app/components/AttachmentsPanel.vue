@@ -59,6 +59,13 @@ function change(value: Attachment[]): void {
   put(value)
 }
 
+/** The button somebody used, or the file it belonged to, is gone, and the focus with it. */
+async function takeFocus(): Promise<void> {
+  await nextTick()
+  const held = document.activeElement
+  if (!held || held === document.body || held.matches(':disabled') || held.closest('dialog:not([open])')) root.value?.focus()
+}
+
 const checking = ref(false)
 const checkFailed = ref(false)
 let onScreen = true
@@ -88,6 +95,11 @@ async function check(): Promise<void> {
   }
 }
 
+function checkAgain(): void {
+  void check()
+  void takeFocus()
+}
+
 // --- adding ---------------------------------------------------------------------------------------------------------
 let arrived = 0
 files.onUploaded((attachment) => {
@@ -106,6 +118,7 @@ if (props.uploads) onMounted(check)
 function upload(): void {
   // Rejects when the page is left, which is nobody's concern then.
   files.upload({ type: props.type, id: props.recordId }).catch(() => undefined)
+  void takeFocus()
 }
 
 // --- viewing --------------------------------------------------------------------------------------------------------
@@ -118,6 +131,7 @@ function gone(attachment: Attachment): void {
   change(list.value.filter((item) => item.id !== attachment.id))
   toasts.push(t('attachments.errors.gone'), 'attention')
   void check()
+  void takeFocus()
 }
 
 // --- deleting -------------------------------------------------------------------------------------------------------
@@ -151,9 +165,7 @@ async function remove(): Promise<void> {
     deleting.value = false
   }
   askOpen.value = false
-  // Its button is gone, and the focus with it.
-  await nextTick()
-  root.value?.focus()
+  await takeFocus()
 }
 </script>
 
@@ -170,7 +182,7 @@ async function remove(): Promise<void> {
         <UiNotice v-if="checkFailed" kind="attention" data-testid="check-failed">
           {{ t('attachments.check_failed') }}
           <template #action>
-            <UiButton variant="secondary" size="sm" @click="check">{{ t('attachments.check_again') }}</UiButton>
+            <UiButton variant="secondary" size="sm" @click="checkAgain">{{ t('attachments.check_again') }}</UiButton>
           </template>
         </UiNotice>
 

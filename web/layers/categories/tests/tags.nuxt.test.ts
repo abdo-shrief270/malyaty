@@ -106,6 +106,50 @@ describe('tags', () => {
     expect(names(view)).toEqual(['Aswan trip'])
   })
 
+  it('says that a new one may be there when no answer came back, and shows the list as it is now', async () => {
+    const api = new CategoriesApi()
+    api.on('POST', '/tags', ({ body }) => {
+      api.tags = [...api.tags, { ...data.tags[0]!, id: ids.food, name: String(body?.name) }]
+      return fail(502, 'server_error')
+    })
+    const view = await open(path, api)
+    await click(view, 'add-tag')
+    await save(view, 'Ramadan')
+    expect(view.get('tag-unsure').text()).toContain('Ramadan may have been added.')
+    expect(names(view)).toContain('Ramadan')
+  })
+
+  it.each(['DELETE', 'PATCH'])('loads again when a %s got no answer', async (method) => {
+    const api = new CategoriesApi().on(method, '/tags/*', () => {
+      throw new TypeError('Failed to fetch')
+    })
+    const view = await open(path, api)
+    await click(view, method === 'DELETE' ? `tag-delete-${ids.eid}` : `tag-rename-${ids.eid}`)
+    api.tags = data.tags.slice(0, 1)
+    if (method === 'PATCH') await save(view, 'Feast')
+    else await dialog(view).get('[data-testid="confirm"]').trigger('click')
+    await settle()
+    expect(names(view)).toEqual(['Aswan trip'])
+    expect(dialog(view).text()).toContain('We could not reach the service.')
+    expect(view.find('tag-unsure').exists()).toBe(false)
+  })
+
+  it('gives the focus to the next tag when one is deleted, and at the end to "add"', async () => {
+    const view = await open(path, new CategoriesApi())
+    const remove = async (id: string) => {
+      const button = view.get(`tag-delete-${id}`)
+      ;(button.element as HTMLElement).focus()
+      await button.trigger('click')
+      await settle()
+      await dialog(view).get('[data-testid="confirm"]').trigger('click')
+      await settle()
+      return document.activeElement?.getAttribute('data-testid')
+    }
+    expect(await remove(ids.eid)).toBe(`tag-rename-${ids.work}`)
+    expect(await remove(ids.work)).toBe(`tag-rename-${ids.aswan}`)
+    expect(await remove(ids.aswan)).toBe('add-tag')
+  })
+
   it('follows `can` for each tag', async () => {
     const api = new CategoriesApi(['categories.view', 'categories.create', 'categories.update', 'categories.delete'])
     api.tags = data.tags.map((tag) => ({ ...tag, can: { update: tag.id === ids.work, delete: false } }))

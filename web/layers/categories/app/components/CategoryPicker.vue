@@ -3,7 +3,8 @@ import { X } from '@lucide/vue'
 import type { Category, CategoryKind } from '../types/categories'
 
 // A field to choose one category by typing or from the list, for the forms of other layers. The value is the
-// category's id, or null. The list is loaded and shared by itself (useCategories()).
+// category's id, or null. The list is loaded and shared by itself (useCategories()), and asked for again behind the
+// one that is shown when somebody opens it after a while.
 //
 //   <CategoryPicker v-model="line.category_id" kind="expense" :label="t('transactions.category')"
 //                   :error="form.fieldError('category_id')" />
@@ -91,10 +92,9 @@ const query = computed(() => (typed.value ?? '').trim())
 type Option = { key: string; category: Category | null; matches: boolean }
 
 const options = computed<Option[]>(() => {
-  const wanted = searchKey(query.value)
   const offered = (categories.list.value ?? []).map((category) => (category.is_archived && [model.value, kept.value].includes(category.id) ? { ...category, is_archived: false } : category))
   const rows = filterTree(categoryTree(offered, props.kind), { archived: false, query: query.value }).flatMap((node) => [node.category, ...node.children])
-  const result: Option[] = rows.map((category) => ({ key: category.id, category: categories.find(category.id), matches: searchKey(category.name).includes(wanted) }))
+  const result: Option[] = rows.map((category) => ({ key: category.id, category: categories.find(category.id), matches: nameMatches(category.name, query.value) }))
   if (props.create && ready.value && can('categories.create')) result.push({ key: 'new', category: null, matches: true })
   return result
 })
@@ -106,6 +106,9 @@ const popup = ref<HTMLElement | null>(null)
 const box = useCombobox(field, popup, {
   count: () => options.value.length,
   start: () => {
+    const wanted = nameKey(query.value)
+    const exact = wanted ? options.value.findIndex((option) => option.category && nameKey(option.category.name) === wanted) : -1
+    if (exact !== -1) return exact
     const at = options.value.findIndex((option) => (query.value ? option.matches : option.key === model.value))
     return at === -1 && query.value ? 0 : at
   },
@@ -117,8 +120,18 @@ const box = useCombobox(field, popup, {
     typed.value = null
   },
 })
-watch(options, () => {
-  if (box.open.value) box.restart()
+let markedFor = ''
+watch(options, (now, before) => {
+  // A newer list behind the same search leaves the mark on the option it is on.
+  const marked = query.value === markedFor ? before[box.active.value]?.key : undefined
+  markedFor = query.value
+  if (!box.open.value) return
+  const at = marked ? now.findIndex((option) => option.key === marked) : -1
+  if (at === -1) box.restart()
+  else box.active.value = at
+})
+watch(box.open, (isOpen) => {
+  if (isOpen) void categories.freshen()
 })
 
 function onClick(): void {

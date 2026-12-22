@@ -12,10 +12,7 @@ const query = ref('')
 
 const labelOf = (name: string): string => (te(`categories.icons.${name}`) ? t(`categories.icons.${name}`) : name)
 const current = computed(() => (model.value && resolveIcon(model.value) ? labelOf(model.value) : t('categories.form.no_icon')))
-const shown = computed(() => {
-  const wanted = searchKey(query.value)
-  return categoryIconChoices.filter((name) => searchKey(`${labelOf(name)} ${name}`).includes(wanted))
-})
+const shown = computed(() => categoryIconChoices.filter((name) => nameMatches(`${labelOf(name)} ${name}`, query.value)))
 </script>
 
 <template>

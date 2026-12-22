@@ -289,7 +289,7 @@ describe('adding', () => {
     const second = view.draft('new.pdf')
     expect(second.find('input[name="expires_on"]').exists()).toBe(false)
     await second.get('select').setValue('warranty')
-    expect(second.text()).toContain('We remind you once, 14 days before that day.')
+    expect(second.text()).toContain('We remind you once, 14 days before that day, or tomorrow if it is nearer than that.')
     await second.get('input[name="expires_on"]').setValue('2028-01-31')
     expect(uploads.all).toHaveLength(0)
     await view.press('upload')
@@ -467,6 +467,63 @@ describe('an answer that got lost', () => {
     expect(uploads.all).toHaveLength(0)
     expect(view.statuses()).toEqual(['new.jpg: failed'])
     vi.stubGlobal('fetch', answer)
+  })
+})
+
+describe('the focus', () => {
+  type Panel = Awaited<ReturnType<typeof openPanel>>
+  const use = async (view: Panel, testId: string) => {
+    ;(view.get(testId).element as HTMLElement).focus()
+    await view.press(testId)
+  }
+
+  it('goes to the panel when the files are sent, and to a file whose button went away', async () => {
+    const api = new AttachmentsApi()
+    const uploads = useFakeUploads(api, { hold: true })
+    const view = await openPanel(api)
+    await view.choose(jpeg('1.jpg'), jpeg('2.jpg'))
+    await use(view, 'upload')
+    expect(document.activeElement).toBe(view.get('attachments-panel').element)
+    uploads.all[0]!.progress(0.5)
+    await use(view, 'cancel-upload')
+    expect(view.statuses()).toEqual(['1.jpg: ready', '2.jpg: sending'])
+    expect(document.activeElement).toBe(view.draft('1.jpg').element)
+
+    uploads.all[1]!.lose()
+    await settle()
+    await use(view, 'retry-upload')
+    expect(document.activeElement).toBe(view.draft('2.jpg').element)
+    // The file is there, and off the list of what is on its way.
+    uploads.all[2]!.answer()
+    await settle()
+    expect(document.activeElement).toBe(view.get('choose-files').element)
+    await use(view, 'remove-draft')
+    expect(document.activeElement).toBe(view.get('choose-files').element)
+  })
+
+  it('is left alone where it is when a file changes', async () => {
+    const api = new AttachmentsApi()
+    const uploads = useFakeUploads(api, { hold: true })
+    const view = await openPanel(api)
+    await view.choose(jpeg('1.jpg'), jpeg('2.jpg'))
+    await view.press('upload')
+    const cancel = view.draft('2.jpg').get('[data-testid="cancel-upload"]').element as HTMLElement
+    cancel.focus()
+    uploads.all[0]!.answer()
+    uploads.all[1]!.progress(1)
+    await settle()
+    expect(view.statuses()).toEqual(['2.jpg: saving'])
+    expect(document.activeElement).toBe(cancel)
+  })
+
+  it('goes to the panel when a file turns out to be gone', async () => {
+    const api = new AttachmentsApi()
+    const view = await openPanel(api)
+    api.files = api.files.slice(1)
+    api.on('GET', '/attachments/*', fail(404, 'not_found'))
+    await use(view, 'download-file')
+    expect(view.rows()).toHaveLength(4)
+    expect(document.activeElement).toBe(view.get('attachments-panel').element)
   })
 })
 

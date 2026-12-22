@@ -53,6 +53,37 @@ test('the order can be changed with the keyboard alone', async ({ page }) => {
   await expect.poll(() => api.calls('POST', '/categories/reorder').at(-1)?.body).toEqual({ ids: [ids.other, ids.food, ids.home, ids.oldHobby, ids.fees] })
 })
 
+test('the keyboard stays near a row that goes away', async ({ page }) => {
+  const api = await stubApi(page, new CategoriesApi())
+  await page.goto('/en/app/settings/categories')
+  const dialog = page.locator('dialog[open]')
+  await page.getByTestId(`category-edit-${ids.home}`).press('Enter')
+  await dialog.getByTestId('category-archive').press('Enter')
+  await dialog.getByTestId('confirm').press('Enter')
+  await expect(row(page, ids.home)).toHaveCount(0)
+  await expect(page.getByTestId(`category-toggle-${ids.fees}`)).toBeFocused()
+
+  await page.getByTestId('show-archived').press('Enter')
+  await page.getByTestId(`category-restore-${ids.home}`).press('Enter')
+  await expect(page.getByTestId(`category-restore-${ids.home}`)).toHaveCount(0)
+  // It stays as the heading of what is archived inside it.
+  await expect(page.getByTestId(`category-edit-${ids.home}`)).toBeFocused()
+
+  // Removed without an answer: the list knows it, and the question is closed by hand.
+  await page.getByTestId('tab-tags').click()
+  api.on('DELETE', '/tags/*', (_request, [id]) => {
+    api.tags = api.tags.filter((tag) => tag.id !== id)
+    return { status: 502, body: {} }
+  })
+  await page.getByTestId(`tag-delete-${ids.eid}`).press('Enter')
+  await dialog.getByTestId('confirm').press('Enter')
+  await expect(page.locator(`[data-tag-id="${ids.eid}"]`)).toHaveCount(0)
+  await expect(page.getByTestId(`tag-rename-${ids.work}`)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByTestId(`tag-rename-${ids.work}`)).toBeFocused()
+})
+
 for (const path of ['/app/settings/categories', '/app/settings/categories/tags']) {
   test(`nothing of ${path} is wider than a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })

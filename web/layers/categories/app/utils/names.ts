@@ -26,3 +26,15 @@ export function nameKey(name: string): string {
 export function searchKey(text: string): string {
   return nameKey(text).normalize('NFD').replace(/\p{M}/gu, '')
 }
+
+/** For looking something up: also without "ال" in front of its words, so "الدولار" finds "دولار أمريكي". */
+export const lookupKey = (text: string): string => searchKey(text).replace(/(^|\s)ال(?=\S{2})/g, '$1')
+
+/** Whether a name has the text in it, with or without "ال": "الكه" finds "كهرباء", and "ال" still finds "الكهرباء". */
+export const nameMatches = (name: string, query: string): boolean => searchKey(name).includes(searchKey(query)) || lookupKey(name).includes(lookupKey(query))
+
+/**
+ * What to ask the API for when somebody looks for a tag. It finds names that contain the text as it is, so only an
+ * "ال" at the start can go: "كهرباء" finds "الكهرباء" as well, never less.
+ */
+export const tagFilter = (query: string): string => query.trim().replace(/^ال(?=\S{2})/, '')
