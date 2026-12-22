@@ -164,5 +164,6 @@ mobile:  flutter analyze | flutter test
 | `docs/03-api.md` | You write or consume endpoints |
 | `docs/04-modules-and-onboarding.md` | You touch navigation, widgets, modules or onboarding |
 | `docs/05-work-packages.md` | You start, review or report a WP |
+| `docs/06-design-system.md` | You build or change any screen on web or mobile |
 | `docs/store-release.md` | You release the mobile app or change its store listing |
 | `infra/prod/README.md` | You deploy, or change the production stack |

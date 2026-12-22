@@ -17,9 +17,12 @@ submission.
 | Phone screenshots | `ar/phone-*.png` | `en-US/phone-*.png` |
 | Tablet screenshots | `ar/tablet-7-*.png`, `ar/tablet-10-*.png` | `en-US/tablet-7-*.png`, `en-US/tablet-10-*.png` |
 
-The app icon (`icon-512.png`, 512×512) is shared. No images are in the repository yet: they come with the branding
-and the finished screens. Until then **Store listing** skips each empty image group with a warning. Screenshots are
-sent in file-name order (`phone-1-…`, `phone-2-…`), 320 to 3840 px with the long side at most twice the short.
+The app icon (`icon-512.png`, 512×512) is shared. The icon and the feature graphics are in the repository, made from
+the logo files in [`docs/design/logo/`](../../../docs/design/logo/) (see `docs/06-design-system.md`, section 9); export
+the feature graphics again if the name or the line under it changes. No screenshots are in the repository yet: they
+are taken from the finished screens. Until then **Store listing** skips each empty image group with a warning.
+Screenshots are sent in file-name order (`phone-1-…`, `phone-2-…`), 320 to 3840 px with the long side at most twice
+the short.
 
 ## Set by hand in Play Console
 
