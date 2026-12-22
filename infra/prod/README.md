@@ -6,7 +6,7 @@ The same files run staging and production, each on its own server (or its own fo
 |---|---|
 | `compose.yaml` | the stack: `caddy` (edge, TLS), `app` (Laravel on FrankenPHP), `horizon`, `scheduler`, `postgres`, `redis` |
 | `compose.shared-host.yaml` | override for a server that already runs another app's edge proxy on port 443 |
-| `Caddyfile` | the two hosts: the API (and `/admin`) and the site (marketing pages and `/app`); baked into the edge image |
+| `Caddyfile` | the two hosts: the API and the site (marketing pages, `/app` and `/admin`); baked into the edge image |
 | `web.Dockerfile` | the edge image: Caddy + the web app's static build for one environment |
 | `postgres-init.sh` | first start: the non-superuser `malyaty` role and its database |
 | `deploy.sh` | runs on the server for each release: pull, migrate, start, wait for health |
@@ -46,6 +46,33 @@ As root on a fresh Ubuntu 24.04 server:
    workflow (staging), or push a `v*` tag (production).
 
 Until the variables and secrets exist, the deploy jobs say what is missing and stop without failing.
+
+## The first super-admin
+
+The super-admin panel is at `https://<domain>/admin`. Nobody has it by default and no page or endpoint gives it: it is
+granted by email address on the server.
+
+1. The person registers in the web app like everybody else and confirms their email address from the email. This needs
+   a real email provider in `app.env`: with `MAIL_MAILER=log` nothing is sent.
+2. They switch on two-factor authentication in the app's security settings.
+3. As `deploy`, in `/srv/malyaty`:
+
+   ```bash
+   docker compose exec app php artisan admin:grant person@example.com
+   ```
+
+The command refuses an address that is not confirmed and, where `ADMIN_REQUIRE_TWO_FACTOR` is on (production, unless
+switched off), a user without two-factor authentication. Where it is off, the command only warns. The next ones are
+granted the same way; `admin:revoke <email>` takes it away, from the next request on. Both are in the panel's audit
+log.
+
+| Setting in `app.env` | Not set or empty | What it does |
+|---|---|---|
+| `ADMIN_REQUIRE_TWO_FACTOR` | on where `APP_ENV=production` | refuses super-admins without two-factor authentication |
+| `ADMIN_IMPERSONATION_MINUTES` | `30` | how long a super-admin may act as a user, for support |
+| `ADMIN_IMPERSONATION_REDIRECT_TO` | `/app` | the page of the web app that opens then |
+
+After a change to `app.env`: `docker compose up -d`.
 
 ## Shared host (behind another app's edge proxy)
 

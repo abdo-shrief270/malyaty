@@ -1,0 +1,52 @@
+import type { Component } from 'vue'
+
+export interface DashboardWidget {
+  key: string
+  size: string
+  component: Component
+}
+
+export interface DashboardQuickAction {
+  key: string
+  label: string
+  icon: Component | null
+  to: string | null
+  run: (() => void) | null
+}
+
+/**
+ * The dashboard, built only from `GET /me/capabilities`: `widgets` (already in the member's order, without the
+ * ones they hid) and `quick_actions`. Each key is looked up in the registry a feature layer added to
+ * (utils/registries.ts); a key nobody registered is ignored, so the API can ship a widget before the web app
+ * does (docs/04, section 6).
+ */
+export function useDashboard() {
+  const { capabilities } = useCapabilities()
+  const { t, te } = useI18n()
+  const localePath = useLocalePath()
+
+  const widgets = computed<DashboardWidget[]>(() =>
+    (capabilities.value?.widgets ?? []).flatMap((widget) => {
+      const component = widgetComponent(widget.key)
+      return component ? [{ key: widget.key, size: widget.size, component }] : []
+    }),
+  )
+
+  const quickActions = computed<DashboardQuickAction[]>(() =>
+    (capabilities.value?.quick_actions ?? []).flatMap((key) => {
+      const definition = quickActionDefinition(key)
+      if (!definition || !te(definition.label)) return []
+      return [
+        {
+          key,
+          label: t(definition.label),
+          icon: resolveIcon(definition.icon),
+          to: definition.to ? localePath(definition.to) : null,
+          run: definition.run ?? null,
+        },
+      ]
+    }),
+  )
+
+  return { widgets, quickActions }
+}

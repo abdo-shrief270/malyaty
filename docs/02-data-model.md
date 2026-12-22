@@ -26,6 +26,7 @@ users [Auth] SD
   two_factor_secret? (encrypted) | two_factor_recovery_codes? (encrypted)
   two_factor_confirmed_at? | email_verified_at?
   last_workspace_id? | referred_by_code?
+  super_admin_at? [Admin]   -- set only by `php artisan admin:grant`
 
 user_devices [Auth]
   user_id fk | platform enum(web,android,ios) | name | push_token?
@@ -50,7 +51,22 @@ role_permissions [Tenancy]
 
 activity_log [Tenancy] T   (no updated_at)
   user_id? | action | subject_type | subject_id | changes jsonb
+  private_to?       -- the entry is about this user's private row
+  impersonated_by? fk users | impersonation_id?
+                    -- a super-admin did it while acting as user_id
   ip? | user_agent?
+
+admin_audit_log [Admin]   (global, no updated_at)
+  admin_id? fk users (null = console) | action
+  subject_type? (user, workspace, plan) | subject_id? | subject_label?
+  changes jsonb | ip? | user_agent?
+
+admin_impersonations [Admin]   (global, no created_at or updated_at)
+  admin_id fk users | user_id fk users | reason text | ip? | user_agent?
+  device_id? fk user_devices         -- the session among the user's devices
+  admin_device_id? fk user_devices   -- and among the admin's, before it
+  started_at | expires_at | ended_at?
+  ended_reason? enum(stopped,expired,session_ended)
 ```
 
 ## B. Entitlements and adaptive UI

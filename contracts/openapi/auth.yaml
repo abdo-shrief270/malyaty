@@ -60,7 +60,7 @@ paths:
               properties:
                 email: { type: string, format: email }
                 password: { type: string }
-                remember: { type: boolean, default: false }
+                remember: { type: boolean, default: false, description: "The browser stays signed in after the session ends, until its device is signed out or the password changes." }
       responses:
         "200":
           description: Signed in, or the second factor is owed.
@@ -105,6 +105,7 @@ paths:
     post:
       operationId: logout
       summary: Sign out of this session or device
+      description: Only this one. Other browsers and devices stay signed in and remembered.
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Signed out. A device token no longer works. }
@@ -114,7 +115,7 @@ paths:
     post:
       operationId: forgotPassword
       summary: Email a password reset link
-      description: Answers 204 whether or not the address has an account. The link opens `/auth/reset-password?token=&email=` in the web app.
+      description: Answers 204 whether or not the address has an account. The link opens `/auth/reset-password?token=&email=` in the web app, in the user's language (`/en/auth/...` for English).
       security: []
       requestBody:
         required: true
@@ -158,7 +159,7 @@ paths:
     post:
       operationId: verifyEmail
       summary: Confirm the email address with the token from the link
-      description: Open to guests, since the link may be opened in a browser that is not signed in. The link opens `/auth/verify-email?token=` in the web app.
+      description: Open to guests, since the link may be opened in a browser that is not signed in. The link opens `/auth/verify-email?token=` in the web app, in the user's language (`/en/auth/...` for English).
       security: []
       requestBody:
         required: true
@@ -358,7 +359,9 @@ paths:
     delete:
       operationId: revokeMyDevice
       summary: Sign a device out
-      description: A mobile token stops working at once; a browser session is refused on its next request.
+      description: >-
+        A mobile token stops working at once. A browser session is refused on its next request, and the "remember me"
+        of that browser no longer signs it in. The user's other browsers and devices stay signed in and remembered.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }

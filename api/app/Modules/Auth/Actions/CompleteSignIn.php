@@ -6,6 +6,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Support\AuthResult;
 use App\Modules\Auth\Support\DeviceName;
+use App\Modules\Auth\Support\RememberCookie;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,12 @@ final class CompleteSignIn
 
     public function startSession(Request $request, User $user, bool $remember = false): AuthResult
     {
+        // The same browser signing in again: the row its "remember me" cookie belongs to gives way to the new one.
+        RememberCookie::device($request, $user)?->update(['revoked_at' => now()]);
+        if (! $remember) {
+            RememberCookie::drop($request);
+        }
+
         Auth::guard('web')->login($user, $remember);
         $request->session()->regenerate();
 
@@ -40,6 +47,9 @@ final class CompleteSignIn
             'last_seen_at' => now(),
         ]);
         $request->session()->put(self::SESSION_DEVICE, $device->id);
+        if ($remember) {
+            RememberCookie::bind($user, $device);
+        }
 
         return AuthResult::signedIn($user, $device);
     }

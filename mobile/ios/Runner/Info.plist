@@ -39,6 +39,9 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Face ID for the app lock (local_auth). Both languages in one text: the project has no InfoPlist.strings. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>نستخدم الوجه لفتح قفل التطبيق. Face ID unlocks the app.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

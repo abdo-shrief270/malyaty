@@ -16,6 +16,9 @@ final readonly class Manifest
 
     public const array WORKSPACE_TYPES = ['personal', 'business'];
 
+    /** How much of the dashboard's width a widget takes. Also in /contracts/schemas/capabilities.schema.json. */
+    public const array WIDGET_SIZES = ['sm', 'md', 'lg', 'full'];
+
     /**
      * @param  list<string>  $requires
      * @param  list<string>  $workspaceTypes
@@ -98,8 +101,8 @@ final readonly class Manifest
 
         $widgets = [];
         foreach (self::rows($data, 'widgets', $key) as $row) {
-            if (! is_string($row['key'] ?? null) || ! in_array($row['size'] ?? null, ['sm', 'md', 'lg'], true)) {
-                throw new InvalidArgumentException("Module [{$key}] has a widget without a `key` and a `size` of sm, md or lg.");
+            if (! is_string($row['key'] ?? null) || ! in_array($row['size'] ?? null, self::WIDGET_SIZES, true)) {
+                throw new InvalidArgumentException("Module [{$key}] has a widget without a `key` and a `size` of ".implode(', ', self::WIDGET_SIZES).'.');
             }
             $widgets[] = [
                 'key' => $row['key'],

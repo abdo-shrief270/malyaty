@@ -1,8 +1,10 @@
 <?php
 
+use App\Modules\Auth\Actions\SendEmailVerification;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Notifications\VerifyEmailNotification;
 use App\Modules\Auth\Support\EmailVerificationToken;
+use App\Modules\Kernel\Support\WebLink;
 use Illuminate\Support\Facades\Notification;
 
 require_once __DIR__.'/Helpers.php';
@@ -82,6 +84,28 @@ it('refuses a bad registration', function (array $change, string $field) {
     'device without platform' => [['device_name' => 'Pixel'], 'platform'],
     'unknown platform' => [['device_name' => 'Pixel', 'platform' => 'windows'], 'platform'],
 ]);
+
+it('sends a verification link that opens the web app in the user\'s language', function (string $locale, string $link) {
+    Notification::fake();
+    config(['product.web_url' => 'https://app.example.test']);
+    $user = User::factory()->unverified()->create(['locale' => $locale]);
+
+    app(SendEmailVerification::class)->handle($user);
+
+    Notification::assertSentTo($user, VerifyEmailNotification::class, fn (VerifyEmailNotification $mail): bool => str_starts_with($mail->url, $link));
+})->with([
+    ['ar', 'https://app.example.test/auth/verify-email?token='],
+    ['en', 'https://app.example.test/en/auth/verify-email?token='],
+]);
+
+it('puts the prefix on the other language when the web app has another default', function () {
+    config(['product.web_url' => 'https://app.example.test', 'product.web_default_locale' => 'en']);
+
+    expect(WebLink::to('/invites/abc', 'en'))->toBe('https://app.example.test/invites/abc')
+        ->and(WebLink::to('/invites/abc', 'ar'))->toBe('https://app.example.test/ar/invites/abc')
+        // A language the web app does not have opens in its default.
+        ->and(WebLink::to('/invites/abc', 'fr'))->toBe('https://app.example.test/invites/abc');
+});
 
 it('writes the verification email in the language of the user', function (string $locale, string $subject) {
     config(['app.name' => 'Wallet', 'product.web_url' => 'https://app.example.test']);

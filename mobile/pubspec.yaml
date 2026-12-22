@@ -14,6 +14,16 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.5.0
   material_ui: ^1.12.0
+  # The shell (WP-006). Each one sits behind an interface in lib/core so tests run without a device.
+  crypto: ^3.0.8 # HMAC-SHA256 for the salted hash of the app-lock PIN
+  device_info_plus: ^13.3.0 # the phone model, sent as `device_name` and shown on the devices screen
+  flutter_secure_storage: ^11.2.0 # Keychain / Keystore: the device token and the PIN hash
+  http: ^1.7.0 # the API client
+  local_auth: ^3.0.4 # biometric unlock
+  local_auth_android: ^2.4.0 # the Arabic and English texts of the biometric dialog
+  local_auth_darwin: ^2.2.0
+  lucide_icons_flutter: ^4.0.5 # the outline icon set of the design system
+  shared_preferences: ^2.5.6 # language, balance hiding, current workspace, the display cache
 
 dev_dependencies:
   flutter_test:
@@ -24,3 +34,17 @@ flutter:
   # `flutter run` without --flavor builds staging (android/app/build.gradle.kts); releases use tool/build_release.sh.
   default-flavor: staging
   uses-material-design: true
+  # Cairo (SIL Open Font License, assets/fonts/OFL.txt), bundled: never loaded from another host at run time.
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Cairo-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Cairo-ExtraBold.ttf
+          weight: 800

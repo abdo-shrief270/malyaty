@@ -151,8 +151,8 @@ paths:
       operationId: inviteMember
       summary: Invite an email address
       description: >-
-        Needs `tenancy.manage`. Sends an email with a link that opens `/invites/{token}` in the web app; the link
-        works for 7 days and only for that address. Inviting an address again sends a new link and ends the old
+        Needs `tenancy.manage`. Sends an email with a link that opens `/invites/{token}` in the web app, in the
+        workspace's language (`/en/invites/{token}` for English); the link works for 7 days and only for that address. Inviting an address again sends a new link and ends the old
         one. Members and open invitations count against the plan's `members` limit. Nobody hands out more than they hold: a role with a permission the caller lacks answers `403 cannot_grant_more` with the missing keys in `details.permissions`.
       security: [{ session: [] }, { token: [] }]
       requestBody:
@@ -372,7 +372,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422":
-          description: "`validation_failed`, or `system_role_is_fixed`."
+          description: "`validation_failed`, `system_role_is_fixed`, or `cannot_change_self` (the role the caller holds)."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     delete:
       operationId: deleteRole
@@ -552,7 +552,7 @@ components:
         expires_at: { type: [string, "null"], format: date-time }
     Activity:
       type: object
-      required: [id, user, action, subject_type, subject_id, changes, created_at]
+      required: [id, user, via_support, action, subject_type, subject_id, changes, created_at]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
@@ -566,6 +566,11 @@ components:
               properties:
                 id: { $ref: "#/components/schemas/Ulid" }
                 name: { type: [string, "null"] }
+        via_support:
+          type: boolean
+          description: >-
+            True when the product's support did it while signed in as `user`, who did not do it themself. Who in
+            support it was is not told.
         action: { type: string, description: "`<subject>.<verb in the past tense>`, such as `member.invited`." }
         subject_type: { type: string }
         subject_id: { type: string }

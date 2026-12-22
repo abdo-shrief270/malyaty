@@ -29,6 +29,12 @@ describe('translations', () => {
     expect(load(dir, 'ar')).toEqual(load(dir, 'en'))
   })
 
+  // The words of the API's own Arabic texts (api/app/Modules/*/lang/ar), so a screen and an error agree.
+  it.each(localeDirs())('calls one thing by one name in Arabic in %s', (dir) => {
+    const text = readFileSync(join(dir, 'ar.json'), 'utf8')
+    expect(text).not.toMatch(/الدخول بخطوتين|المساحة|المساحات|خطتك|ميزات/)
+  })
+
   it('names the product through app.name in both languages', () => {
     const dir = join(root, 'i18n', 'locales')
     expect(load(dir, 'ar')).toContain('app.name')

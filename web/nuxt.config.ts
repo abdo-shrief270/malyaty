@@ -1,13 +1,35 @@
 import tailwindcss from '@tailwindcss/vite'
 
-// One Nuxt app (CLAUDE.md): marketing pages at /, the product under /app. `pnpm build` writes static files: the
-// marketing pages are pre-rendered in both languages, /app is a client-only app that talks to the Laravel API.
+// One Nuxt app (CLAUDE.md): marketing pages at /, the product under /app, the super-admin panel under /admin.
+// `pnpm build` writes static files: the marketing pages are pre-rendered in both languages; everything that needs
+// the session (/app, /auth, /invites, /admin) is a client-only app that talks to the Laravel API.
 // Feature modules are Nuxt layers in ./layers/<module>, registered automatically.
+
+// Areas that depend on who is signed in: never rendered on the server, in either language.
+const clientOnly = Object.fromEntries(
+  ['/app', '/auth', '/invites', '/admin'].flatMap((path) => [
+    [path, { ssr: false }],
+    [`${path}/**`, { ssr: false }],
+    [`/en${path}`, { ssr: false }],
+    [`/en${path}/**`, { ssr: false }],
+  ]),
+)
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   devtools: { enabled: false },
   modules: ['@nuxtjs/i18n', '@nuxt/eslint'],
   css: ['~/assets/css/main.css'],
+  app: {
+    head: {
+      // Browser tab and home-screen icons, exported from docs/design/logo (docs/06-design-system.md section 9).
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ],
+    },
+  },
   vite: { plugins: [tailwindcss()] },
   runtimeConfig: {
     public: {
@@ -17,10 +39,7 @@ export default defineNuxtConfig({
       siteUrl: '',
     },
   },
-  routeRules: {
-    '/app/**': { ssr: false },
-    '/en/app/**': { ssr: false },
-  },
+  routeRules: clientOnly,
   nitro: {
     prerender: { routes: ['/', '/en'], crawlLinks: true },
   },

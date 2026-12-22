@@ -8,6 +8,12 @@ return [
     'web_url' => rtrim((string) env('WEB_URL', 'http://localhost:3000'), '/'),
 
     /*
+    | The language the web app serves without a prefix; the others live under `/<locale>` (`i18n.defaultLocale` in
+    | web/nuxt.config.ts). Links in emails follow it (Kernel\Support\WebLink).
+    */
+    'web_default_locale' => env('WEB_DEFAULT_LOCALE', 'ar'),
+
+    /*
     | What a new user or workspace starts with until they choose otherwise. The product launches in Egypt.
     */
     'defaults' => [

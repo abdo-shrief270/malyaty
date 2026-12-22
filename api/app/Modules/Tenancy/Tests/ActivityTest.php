@@ -86,6 +86,16 @@ it('filters the activity', function () {
     $client->getJson('/api/v1/activity?limit=500')->assertValidationFailed(['limit'])->assertContract();
 });
 
+it('answers malformed text in a filter with a validation error', function (string $query, string $field) {
+    $workspace = Tenants::workspace();
+
+    Tenants::as($this, $workspace->owner, $workspace)->getJson('/api/v1/activity?'.$query)->assertValidationFailed([$field])->assertContract();
+})->with([
+    ['filter[action]=%FF', 'filter.action'],
+    ['filter[user_id]=%C3%28', 'filter.user_id'],
+    ['filter[subject_id]=a%00b', 'filter.subject_id'],
+]);
+
 it('shows the activity only to those who manage the workspace', function (string $role) {
     $workspace = Tenants::workspace();
     $user = Tenants::member($workspace, $role);

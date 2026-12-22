@@ -14,6 +14,10 @@ return new class extends Migration
             $table->ulid('id')->primary();
             TenantTable::workspaceColumn($table);
             $table->foreignUlid('user_id')->nullable()->constrained('users')->nullOnDelete();
+            // Set when a super-admin did it while acting as the user (Admin module): who, and in which impersonation.
+            // The second is no foreign key, because the table of a later module holds it.
+            $table->foreignUlid('impersonated_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->ulid('impersonation_id')->nullable()->index();
             $table->string('action', 100);
             $table->string('subject_type', 100);
             $table->string('subject_id', 64);

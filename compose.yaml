@@ -1,4 +1,4 @@
-# Local development stack: `make up`, then the API on http://localhost:8000 (super-admin at /admin) and Mailpit on
+# Local development stack: `make up`, then the API on http://localhost:8000 and Mailpit on
 # http://localhost:8025. The web app runs beside it with `pnpm dev` in web/, the mobile app with `flutter run` in
 # mobile/. Production uses infra/prod, not this file.
 name: malyaty

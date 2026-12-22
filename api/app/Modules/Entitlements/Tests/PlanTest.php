@@ -62,3 +62,18 @@ it('allows only one active subscription per workspace', function () {
 
     expect($second)->toThrow(UniqueConstraintViolationException::class);
 });
+
+it('locks the workspace before it looks at the plan, so two changes at once take turns', function () {
+    $workspace = Tenants::workspace();
+    $plan = Plan::query()->create(['key' => 'pro', 'name' => 'Pro', 'modules' => ['*'], 'limits' => []]);
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    Tenants::within($workspace, fn () => app(SubscribeWorkspace::class)->handle($plan));
+
+    $subscriptions = array_keys(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'workspace_subscriptions')));
+    $lock = array_key_first(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'from "workspaces"') && str_ends_with($sql, 'for update')));
+    expect($lock)->not->toBeNull()->toBeLessThan($subscriptions[0]);
+});

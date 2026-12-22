@@ -1,7 +1,7 @@
 # API
 
-Laravel 13 on PHP 8.5 with PostgreSQL 17, Redis and Horizon. It serves the JSON API under `/api/v1` and the Filament
-super-admin at `/admin`. Authentication is Sanctum: a cookie session for the web app, tokens for mobile and the
+Laravel 13 on PHP 8.5 with PostgreSQL 17, Redis and Horizon. It serves the JSON API under `/api/v1`, which
+includes the super-admin endpoints under `/api/v1/admin` (the panel itself is part of the web app). Authentication is Sanctum: a cookie session for the web app, tokens for mobile and the
 public API.
 
 This is the scaffold (WP-000). The Kernel module (WP-001) adds the module loader, and every feature then lives in
@@ -43,8 +43,11 @@ that worktree's `.env.testing` and create it once with `make test-db name=malyat
 - `APP_NAME` is the product name. Never write the name in code: use `config('app.name')`.
 - `WEB_URL` is the web app's origin: CORS (`config/cors.php`) and the Sanctum cookie sign-in are allowed from it only.
 - `TRUSTED_PROXIES` lists the proxy addresses allowed to set `X-Forwarded-For` (the edge Caddy in production).
-- The super-admin panel and Horizon's dashboard are closed outside the local environment until WP-007 adds the
-  super-admin sign-in.
+- The super-admin panel (`/admin` in the web app, `/api/v1/admin` here) opens to users granted with
+  `php artisan admin:grant <email>`: their email address must be confirmed and, where `ADMIN_REQUIRE_TWO_FACTOR` is on
+  (production by default), two-factor authentication switched on. `config/admin.php` has the other settings.
+- Horizon's dashboard (`/horizon`) is open in the local environment only. The super-admin sign-in does not open it:
+  its gate (`app/Providers/HorizonServiceProvider.php`) lets nobody in anywhere else.
 
 ## Images
 

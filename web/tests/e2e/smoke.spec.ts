@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { stubApi } from './support'
 
 test('the Arabic home page is right-to-left', async ({ page }) => {
   await page.goto('/')
@@ -21,8 +22,9 @@ test('switching language keeps the page', async ({ page }) => {
 })
 
 test('the product shell opens under /app', async ({ page }) => {
+  await stubApi(page)
   await page.goto('/')
   await page.getByTestId('open-app').click()
   await expect(page).toHaveURL(/\/app\/?$/)
-  await expect(page.getByTestId('shell-title')).toBeVisible()
+  await expect(page.getByTestId('app-nav')).toBeVisible()
 })

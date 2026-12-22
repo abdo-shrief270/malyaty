@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Auth\Support\RememberedUserProvider;
 
 return [
 
@@ -63,7 +64,8 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            // Laravel's Eloquent provider, with every "remember me" cookie tied to one device.
+            'driver' => RememberedUserProvider::DRIVER,
             'model' => env('AUTH_MODEL', User::class),
         ],
 

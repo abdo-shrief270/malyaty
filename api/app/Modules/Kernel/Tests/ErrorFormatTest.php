@@ -2,10 +2,13 @@
 
 use App\Modules\Kernel\Entitlements\ModuleGate;
 use App\Modules\Kernel\Entitlements\Unlimited;
+use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Modules\ModuleLoader;
 use App\Modules\Kernel\Modules\ModuleRegistry;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Kernel\Testing\TenantFixtureTable;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -65,4 +68,23 @@ it('translates error messages to the request language', function () {
 
 it('leaves pages outside the API alone', function () {
     $this->get('/nothing-here')->assertNotFound()->assertHeader('content-type', 'text/html; charset=utf-8');
+});
+
+it('refuses a query string that is not valid text, whatever the route, and names the parameter', function () {
+    Route::middleware('api')->get('api/v1/kernel-echo', fn () => ['data' => request()->query('search')]);
+
+    $this->getJson('/api/v1/kernel-echo?search='.urlencode('مصروف'))->assertOk()->assertJsonPath('data', 'مصروف');
+    $refused = $this->getJson('/api/v1/kernel-echo?search=ok&filter[deep][name]=%FF&bad%FFname=1')->assertStatus(422)->assertApiError(422, 'validation_failed');
+    expect(array_keys($refused->json('error.details.fields')))->toBe(['filter.deep.name', 'bad?name'])
+        ->and($refused->json('error.details.fields')['filter.deep.name'])->toBe([__('kernel::validation.encoding')]);
+});
+
+it('keeps refusals out of the error log, and faults in it', function () {
+    Exceptions::fake();
+
+    app(ExceptionHandler::class)->report(ApiException::forbidden());
+    Exceptions::assertNothingReported();
+
+    app(ExceptionHandler::class)->report(ApiException::make(503, 'server_error'));
+    Exceptions::assertReported(ApiException::class);
 });

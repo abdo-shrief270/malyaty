@@ -1,10 +1,13 @@
 <?php
 
+use App\Modules\Entitlements\Actions\SwitchModule;
 use App\Modules\Entitlements\Models\WorkspaceModule;
+use App\Modules\Entitlements\Support\WorkspaceEntitlements;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 require_once __DIR__.'/Helpers.php';
@@ -214,3 +217,22 @@ it('needs a signed-in user and a workspace', function () {
     $this->getJson('/api/v1/usage')->assertApiError(401, 'unauthenticated')->assertContract();
     $this->putJson('/api/v1/me/ui-prefs', [])->assertApiError(401, 'unauthenticated')->assertContract();
 });
+
+it('locks the workspace and reads the modules again, so two switches at once take turns', function (string $change) {
+    $workspace = Tenants::workspace();
+    Features::enable($workspace, 'fx_ledger');
+
+    Tenants::within($workspace, function () use ($change): void {
+        // Known from before the lock, as in a request that waited for its turn.
+        app(WorkspaceEntitlements::class)->switchedOn('fx_ledger');
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        $change === 'on' ? app(SwitchModule::class)->enable('fx_projects') : app(SwitchModule::class)->disable('fx_ledger');
+
+        $lock = array_key_first(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'from "workspaces"') && str_ends_with($sql, 'for update')));
+        $reads = array_keys(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'from "workspace_modules"')));
+        expect($lock)->not->toBeNull()->toBeLessThan($reads[0]);
+    });
+})->with(['on', 'off']);

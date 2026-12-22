@@ -21,7 +21,7 @@ nobody outside the builder sees the product before every row below is done.
 | Tenancy | Tenant = workspace. Users belong to many workspaces with a role in each. Single database, `workspace_id` everywhere, Postgres RLS as a second line |
 | Business workspaces | In scope at launch |
 | Web | Nuxt 4 from day one. The API is the only backend for web and mobile |
-| Admin | Filament 5 super-admin only |
+| Admin | Super-admin panel in the Nuxt web app (Vue), on admin endpoints of the API. No Filament |
 | Mobile | Flutter, Android and iOS together, online-only thin client |
 | Languages | Arabic (RTL) and English at launch |
 | Currency | Multi-currency from day one, base currency per workspace |

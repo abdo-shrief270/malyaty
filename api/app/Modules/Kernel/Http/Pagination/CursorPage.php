@@ -7,6 +7,7 @@ use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -42,6 +43,9 @@ final class CursorPage
         } catch (UnexpectedValueException) {
             // A cursor of another list or another sort order.
             throw self::invalidCursor();
+        } catch (QueryException $e) {
+            // SQLSTATE class 22: the database could not read a value of a cursor written by hand, such as a date.
+            throw $cursor !== null && str_starts_with((string) $e->getCode(), '22') ? self::invalidCursor() : $e;
         }
 
         return new JsonResponse([
