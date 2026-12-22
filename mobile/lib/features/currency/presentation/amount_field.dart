@@ -11,7 +11,8 @@ import '../domain/typed_number.dart';
 import 'number_input.dart';
 
 /// The field for an amount of money: large figures, the keypad with decimals where [currency] has any, digits of any
-/// kind, and integer minor units out. It never rounds: too many decimals are said under the field.
+/// kind, and integer minor units out. It never rounds: too many decimals are said under the field. A comma is read as
+/// on the web (`readNumber`), and the field says how.
 ///
 /// The form keeps what [onChanged] gives and sends it. It is null while the field is empty or holds no valid amount, and
 /// the field itself explains the second case; for the first the form passes [error] when it is submitted. Another
@@ -60,6 +61,12 @@ class AmountField extends ConsumerStatefulWidget {
 class _AmountFieldState extends ConsumerState<AmountField> {
   late final TextEditingController _text;
 
+  /// Whether the person is in the field.
+  bool _inside = false;
+
+  /// The number as it was typed, when there was a comma in it.
+  TypedNumber? _comma;
+
   int get _exponent => ref.read(moneyFormatterProvider).exponentOf(widget.currency);
 
   @override
@@ -92,13 +99,21 @@ class _AmountFieldState extends ConsumerState<AmountField> {
     widget.onChanged(amount == null ? null : Money(amount, widget.currency));
   }
 
-  String? _problem(BuildContext context, String currency, int exponent) =>
-      switch (typedAmount(_text.text, exponent: exponent).problem) {
-        null => null,
-        AmountProblem.tooLarge => context.t('amount.too_large'),
-        AmountProblem.tooManyDecimals when exponent == 0 => context.t('amount.no_decimals', {'currency': currency}),
-        AmountProblem.tooManyDecimals => context.t('amount.decimals', {'currency': currency, 'count': exponent}),
-      };
+  void _typed(String text) {
+    final typed = readNumber(text);
+    _comma = typed != null && typed.comma ? typed : null;
+    _changed();
+  }
+
+  String? _problem(BuildContext context, AmountProblem? problem, String currency, int exponent) => switch (problem) {
+    null => null,
+    // Whoever is typing knows; the form that was submitted has to be told.
+    AmountProblem.notANumber when _inside && widget.error == null && isUnfinished(_text.text) => null,
+    AmountProblem.notANumber => context.t('amount.number'),
+    AmountProblem.tooLarge => context.t('amount.too_large'),
+    AmountProblem.tooManyDecimals when exponent == 0 => context.t('amount.no_decimals', {'currency': currency}),
+    AmountProblem.tooManyDecimals => context.t('amount.decimals', {'currency': currency, 'count': exponent}),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -107,12 +122,16 @@ class _AmountFieldState extends ConsumerState<AmountField> {
     final exponent = formatter.exponentOf(widget.currency);
     final currency = formatter.currencyLabel(widget.currency);
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final error = _problem(context, currency, exponent) ?? widget.error;
+    final problem = typedAmount(_text.text, exponent: exponent).problem;
+    final error = _problem(context, problem, currency, exponent) ?? widget.error;
     // As everywhere: the code before the number in English, the currency after it in Arabic. The side it is on follows
     // the reading direction.
     final unit = _Unit(label: currency, onTap: widget.enabled ? widget.onCurrencyTap : null);
     final before = formatter.languageCode != 'ar';
     const slot = BoxConstraints(minHeight: AppSpacing.touchPrimary);
+    String written(TypedNumber number) =>
+        before ? '$currency\u00A0\u2066${number.grouped}\u2069' : '\u2066${number.grouped}\u2069\u00A0$currency';
+    final decimal = _comma?.asDecimal;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,47 +146,61 @@ class _AmountFieldState extends ConsumerState<AmountField> {
             ),
           ),
         ),
-        LayoutBuilder(
-          builder: (context, constraints) => Semantics(
-            label: '${widget.label}${context.t('common.list_separator')}$currency',
-            child: TextField(
-              controller: _text,
-              enabled: widget.enabled,
-              autofocus: widget.autofocus,
-              keyboardType: TextInputType.numberWithOptions(decimal: exponent > 0),
-              textInputAction: widget.textInputAction,
-              inputFormatters: const [NumberInputFormatter()],
-              autocorrect: false,
-              enableSuggestions: false,
-              onChanged: (_) => _changed(),
-              onSubmitted: widget.onSubmitted,
-              textDirection: TextDirection.ltr,
-              textAlign: rtl ? TextAlign.end : TextAlign.start,
-              style: _figure(context, constraints.maxWidth, currency),
-              strutStyle: StrutStyle(fontFamily: AppText.fontFamily, fontSize: _large.fontSize, height: 1.3),
-              decoration: InputDecoration(
-                hintText: '0',
-                hintStyle: _large.copyWith(color: AppColors.muted),
-                hintTextDirection: TextDirection.ltr,
-                // Widgets, because the plain texts would follow the alignment of the number.
-                helper: widget.help == null
-                    ? null
-                    : Text(widget.help!, style: AppText.caption, textAlign: TextAlign.start),
-                error: error == null
-                    ? null
-                    : Text(
-                        error,
-                        style: AppText.caption.copyWith(color: AppColors.danger),
-                        textAlign: TextAlign.start,
-                      ),
-                prefixIcon: before ? unit : null,
-                suffixIcon: before ? null : unit,
-                prefixIconConstraints: slot,
-                suffixIconConstraints: slot,
+        NumberFieldFocus(
+          controller: _text,
+          onChanged: (inside) => setState(() => _inside = inside),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Semantics(
+              label: '${widget.label}${context.t('common.list_separator')}$currency',
+              child: TextField(
+                controller: _text,
+                enabled: widget.enabled,
+                autofocus: widget.autofocus,
+                keyboardType: TextInputType.numberWithOptions(decimal: exponent > 0),
+                textInputAction: widget.textInputAction,
+                inputFormatters: const [NumberInputFormatter()],
+                autocorrect: false,
+                enableSuggestions: false,
+                onChanged: _typed,
+                onSubmitted: widget.onSubmitted,
+                textDirection: TextDirection.ltr,
+                textAlign: rtl ? TextAlign.end : TextAlign.start,
+                style: _figure(context, constraints.maxWidth, currency),
+                strutStyle: StrutStyle(fontFamily: AppText.fontFamily, fontSize: _large.fontSize, height: 1.3),
+                decoration: InputDecoration(
+                  hintText: '0',
+                  hintStyle: _large.copyWith(color: AppColors.muted),
+                  hintTextDirection: TextDirection.ltr,
+                  // Widgets, because the plain texts would follow the alignment of the number.
+                  helper: widget.help == null
+                      ? null
+                      : Text(widget.help!, style: AppText.caption, textAlign: TextAlign.start),
+                  error: error == null
+                      ? null
+                      : Text(
+                          error,
+                          style: AppText.caption.copyWith(color: AppColors.danger),
+                          textAlign: TextAlign.start,
+                        ),
+                  prefixIcon: before ? unit : null,
+                  suffixIcon: before ? null : unit,
+                  prefixIconConstraints: slot,
+                  suffixIconConstraints: slot,
+                ),
               ),
             ),
           ),
         ),
+        if (_comma case final comma? when problem == null)
+          CommaReading(
+            reading: written(comma),
+            other: decimal == null || decimal.fraction.length > exponent ? null : written(decimal),
+            onOther: () {
+              _text.value = decimal!.toEdit;
+              _comma = null;
+              _changed();
+            },
+          ),
       ],
     );
   }

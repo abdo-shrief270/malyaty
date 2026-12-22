@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:malyaty/core/session/session_providers.dart';
 import 'package:malyaty/features/attachments/attachments_feature.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
+import '../../support/fixtures.dart';
 import '../../support/harness.dart';
 import 'support.dart';
 
@@ -309,6 +311,36 @@ void main() {
       await tapVisible(tester, button('common.try_again', 'a.jpg'));
       expect(find.byType(RecordForm), findsNothing);
       expect(h.api.sent('POST /dues'), hasLength(1));
+    });
+
+    testWidgets('never go to another workspace, nor a second time after coming back', (tester) async {
+      final h = await form(tester, source: FakeAttachmentSource());
+      h.api.json('GET /me/workspaces', {
+        'data': [workspaceJson(), workspaceJson(id: '01WSSHOP', name: 'Shop')],
+      });
+      h.container.invalidate(workspacesLoaderProvider);
+      await tester.pumpAndSettle();
+      await addFiles(tester, h, [phoneFile('a.jpg'), phoneFile('b.jpg')]);
+      final answer = Completer<http.Response>();
+      h.api.on('POST /attachments', (_) => answer.future);
+      await scrollTo(tester, find.byKey(const Key('record-save')));
+      await tester.tap(find.byKey(const Key('record-save')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(uploads(h), hasLength(1));
+
+      for (final workspace in ['01WSSHOP', '01WSHOME']) {
+        h.container.read(selectedWorkspaceIdProvider.notifier).set(workspace);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(uploads(h), hasLength(1), reason: workspace);
+        expect(find.text(t('attachments.left_workspace')), findsOneWidget);
+      }
+      answer.complete(FakeApi.jsonResponse({'data': fileJson('n1', 'a.jpg')}, 201));
+      await tester.pumpAndSettle();
+      expect(uploads(h), hasLength(1));
+      await tapVisible(tester, find.byKey(const Key('attachments-done')));
+      expect(find.byType(RecordForm), findsNothing);
     });
 
     testWidgets('or left behind', (tester) async {

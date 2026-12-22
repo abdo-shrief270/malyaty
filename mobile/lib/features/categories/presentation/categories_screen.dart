@@ -103,7 +103,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     return AppPage(
       title: context.t('categories.title'),
       onRefresh: () async {
-        ref.invalidate(onTags ? tagFeedProvider(_tagQuery) : categoriesLoaderProvider);
+        ref.invalidate(onTags ? tagFeedLoaderProvider(_tagQuery) : categoriesLoaderProvider);
       },
       actions: [
         if (canReorder)

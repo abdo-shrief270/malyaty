@@ -44,6 +44,9 @@ const Map<String, String> currencyAr = {
 
   // The parts for forms
   'rates.pick_currency': 'اختر العملة',
+  'amount.reads_as': 'يعني: {number}',
+  'amount.read_other': 'أقصد {number}',
+  'amount.number': 'اكتب رقمًا، مثل 1250.50.',
   'amount.decimals': 'أقصى عدد للأرقام بعد الفاصلة مع {currency}: {count}.',
   'amount.no_decimals': 'المبالغ بعملة {currency} بلا أرقام بعد الفاصلة. اكتب رقمًا صحيحًا.',
   'amount.too_large': 'هذا المبلغ أكبر من المسموح.',

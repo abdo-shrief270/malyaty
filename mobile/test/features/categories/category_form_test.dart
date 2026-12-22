@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:malyaty/core/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fakes.dart';
 import '../../support/harness.dart';
 import 'support.dart';
 
@@ -73,6 +75,27 @@ void main() {
     expect(h.api.lastBody('POST /categories'), containsPair('budget_group', null));
     expect(find.text(t('categories.error.limit', params: {'limit': 500})).hitTestable(), findsOneWidget);
   });
+
+  for (final (name, lost) in <(String, http.Response Function())>[
+    ('no answer', () => throw http.ClientException('lost')),
+    ('a 500', () => FakeApi.error(500, 'server_error', '')),
+    ('an answer nobody can read', () => FakeApi.jsonResponse({'data': null}, 201)),
+  ]) {
+    testWidgets('add, then $name: it may be saved, and the list behind the form is fresh', (tester) async {
+      final h = await openCategories(tester);
+      await tapVisible(tester, find.byKey(const Key('categories-add')));
+      await type(tester, 'category-name', 'شاي');
+      h.api
+        ..json('GET /categories', {
+          'data': [...categoriesJson()['data'] as List, categoryJson('tea', 'شاي')],
+        })
+        ..on('POST /categories', (_) => lost());
+      await tapVisible(tester, save);
+      expect(find.text(t('categories.error.maybe_added')).hitTestable(), findsOneWidget);
+      await goBack(tester);
+      await scrollTo(tester, category('tea'));
+    });
+  }
 
   testWidgets('add inside: the main category is chosen already', (tester) async {
     await openCategories(tester);
@@ -177,6 +200,16 @@ void main() {
     expect(h.api.lastBody('PATCH /categories/food'), {'is_archived': true});
     await scrollTo(tester, find.text(t('categories.archived', params: {'count': 2})));
     expect(category('food'), findsNothing);
+  });
+
+  testWidgets('archiving saves what was changed in the form with it', (tester) async {
+    final h = await openCategories(tester);
+    await tapVisible(tester, category('home'));
+    await type(tester, 'category-name', 'بيتنا');
+    h.api.json('PATCH /categories/home', {'data': categoryJson('home', 'بيتنا', archived: true)});
+    await tapVisible(tester, find.byKey(const Key('category-archive')));
+    expect(h.api.lastBody('PATCH /categories/home'), {'name': 'بيتنا', 'is_archived': true});
+    expect(find.text(t('categories.archived_done', params: {'name': 'بيتنا'})), findsOneWidget);
   });
 
   testWidgets('a child comes back only to a main category that is not archived', (tester) async {

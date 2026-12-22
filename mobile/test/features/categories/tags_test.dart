@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:malyaty/core/session/session_providers.dart';
 import 'package:malyaty/core/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
+import '../../support/fixtures.dart';
 import '../../support/harness.dart';
 import 'support.dart';
 
@@ -95,6 +98,78 @@ void main() {
       ..json('GET /tags', tagsJson([tagJson('t5', 'المدرسه 2')]));
     await tapVisible(tester, find.byKey(const Key('tag-save')));
     expect(tag('t5'), findsOneWidget);
+  });
+
+  testWidgets('what was added, renamed or deleted stays so when the tags cannot load again after it', (tester) async {
+    final h = await openTags(tester);
+    h.api.fails('GET /tags', 500, 'server_error');
+    h.api.json('POST /tags', {'data': tagJson('t5', 'رمضان')}, status: 201);
+    await tapVisible(tester, find.byKey(const Key('categories-add')));
+    await type(tester, 'tag-name', 'رمضان');
+    await tapVisible(tester, find.byKey(const Key('tag-save')));
+    await scrollTo(tester, tag('t5'));
+
+    h.api.json('PATCH /tags/t1', {'data': tagJson('t1', 'الجامعة')});
+    await tapVisible(tester, tag('t1'));
+    await type(tester, 'tag-name', 'الجامعة');
+    await tapVisible(tester, find.byKey(const Key('tag-save')));
+    await scrollTo(tester, find.text('الجامعة'));
+
+    h.api.noContent('DELETE /tags/t2');
+    await tapVisible(tester, tag('t2'));
+    await tapVisible(tester, find.byKey(const Key('tag-delete')));
+    await tester.tap(find.widgetWithText(AppButton, t('tags.delete')).last);
+    await tester.pumpAndSettle();
+    await scrollTo(tester, tag('t5'));
+    expect(tag('t2'), findsNothing);
+  });
+
+  for (final (name, answer, sentence) in <(String, http.Response Function(), String)>[
+    ('a lost answer', () => throw http.ClientException('lost'), 'categories.error.maybe_added'),
+    (
+      'a name that exists',
+      () => FakeApi.error(422, 'validation_failed', '', {
+        'fields': {
+          'name': ['There is one already.'],
+        },
+      }),
+      '',
+    ),
+  ]) {
+    testWidgets('after $name the tags load again', (tester) async {
+      final h = await openTags(tester);
+      await tapVisible(tester, find.byKey(const Key('categories-add')));
+      await type(tester, 'tag-name', 'رمضان');
+      h.api
+        ..json('GET /tags', tagsJson([tagJson('t5', 'رمضان')]))
+        ..on('POST /tags', (_) => answer());
+      await tapVisible(tester, find.byKey(const Key('tag-save')));
+      expect(find.text(sentence.isEmpty ? 'There is one already.' : t(sentence)), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, tag('t5'));
+    });
+  }
+
+  testWidgets('another workspace never sees the tags of the last one, also when its own do not load', (tester) async {
+    final h = await openTags(
+      tester,
+      prepare: (api) => api
+        ..json('GET /me/workspaces', {
+          'data': [workspaceJson(), workspaceJson(id: '01WSSHOP', name: 'Shop')],
+        })
+        ..on(
+          'GET /tags',
+          (r) => r.headers['X-Workspace-Id'] == '01WSSHOP'
+              ? FakeApi.error(500, 'server_error', '')
+              : FakeApi.jsonResponse(tagsJson([tagJson('t1', 'المدرسة')])),
+        ),
+    );
+    await scrollTo(tester, tag('t1'));
+    h.container.read(selectedWorkspaceIdProvider.notifier).set('01WSSHOP');
+    await tester.pumpAndSettle();
+    expect(find.text(t('error.generic')), findsOneWidget);
+    expect(tag('t1'), findsNothing);
   });
 
   testWidgets('deleting warns that the tag leaves every entry, and only `can.delete` offers it', (tester) async {

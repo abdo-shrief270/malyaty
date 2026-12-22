@@ -28,7 +28,8 @@ const Map<String, String> attachmentsEn = {
   'attachments.ends': 'End date',
   'attachments.ends_none': 'Not set',
   'attachments.ends_clear': 'Clear the end date',
-  'attachments.ends_help': 'Optional. If you set it, the app reminds you two weeks before.',
+  'attachments.ends_help':
+      'Optional. If you set it, the app reminds you two weeks before, or the next day if it is closer than that.',
   'attachments.from.camera': 'Camera',
   'attachments.from.gallery': 'Photos',
   'attachments.from.files': 'Files',
@@ -36,6 +37,7 @@ const Map<String, String> attachmentsEn = {
   'attachments.after_saving': 'Files are added after you save.',
   'attachments.adding': 'Adding files',
   'attachments.saved_adding': 'Saved. Only your files are left to add.',
+  'attachments.left_workspace': 'You moved to another workspace. Files that had not arrived are not added. Open the record in its own workspace to add them.',
   'attachments.go_on': 'Continue',
 
   // On its way

@@ -77,6 +77,8 @@ const Map<String, String> categoriesAr = {
   'categories.in_archive': 'في الأرشيف',
 
   // What the API refuses
+  'categories.error.maybe_added':
+      'انقطع الاتصال، وربما تمت الإضافة. انظر في القائمة أولًا: إن وجدته فيها فلا تضفه مرة أخرى.',
   'categories.error.has_children': 'بداخل هذا التصنيف تصنيفات أخرى، وقد يكون بعضها في الأرشيف. انقلها أو احذفها أولًا.',
   'categories.error.in_use': 'لا يمكن حذفه لأن فيه ما سُجّل. يبقى في الأرشيف.',
   'categories.error.kind_in_use': 'في هذا التصنيف ما سُجّل، لذلك لا يمكن تحويله بين مصروف ودخل.',

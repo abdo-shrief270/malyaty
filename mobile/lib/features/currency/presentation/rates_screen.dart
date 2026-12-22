@@ -27,9 +27,18 @@ class _RatesScreenState extends ConsumerState<RatesScreen> {
   /// Null for today, whichever day that is in the workspace.
   String? _day;
   final _search = TextEditingController();
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Midnight may have passed while the app was in the background, and only the API knows the workspace's day.
+    _lifecycle = AppLifecycleListener(onShow: () => ref.invalidate(ratesLoaderProvider(null)));
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _search.dispose();
     super.dispose();
   }

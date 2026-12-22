@@ -28,7 +28,7 @@ const Map<String, String> attachmentsAr = {
   'attachments.ends': 'تاريخ الانتهاء',
   'attachments.ends_none': 'غير محدد',
   'attachments.ends_clear': 'امسح تاريخ الانتهاء',
-  'attachments.ends_help': 'اختياري. إذا حددته، يذكّرك التطبيق قبله بأسبوعين.',
+  'attachments.ends_help': 'اختياري. إذا حددته، يذكّرك التطبيق قبله بأسبوعين، أو في اليوم التالي إذا كان أقرب من ذلك.',
   'attachments.from.camera': 'صوّر',
   'attachments.from.gallery': 'الصور',
   'attachments.from.files': 'الملفات',
@@ -36,6 +36,8 @@ const Map<String, String> attachmentsAr = {
   'attachments.after_saving': 'تُضاف الملفات بعد الحفظ.',
   'attachments.adding': 'إضافة الملفات',
   'attachments.saved_adding': 'تم الحفظ. بقيت إضافة ملفاتك.',
+  'attachments.left_workspace':
+      'انتقلت إلى مساحة عمل أخرى، ولم تُضف الملفات التي لم تصل. لإضافتها ارجع إلى مساحة العمل السابقة.',
   'attachments.go_on': 'متابعة',
 
   // On its way

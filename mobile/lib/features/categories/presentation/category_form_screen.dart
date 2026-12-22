@@ -166,7 +166,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     }
   }
 
+  /// Saves what changed in the form with it.
   Future<void> _archive({required bool withChildren}) async {
+    if (!_hasName()) return;
     final category = widget.category!;
     if (withChildren) {
       final confirmed = await showAppConfirm(
@@ -178,8 +180,8 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       if (!confirmed || !mounted) return;
     }
     await _run(
-      () => _writer.save(category.id, {'is_archived': true}),
-      done: context.t('categories.archived_done', {'name': category.name}),
+      () => _writer.save(category.id, {..._body(), 'is_archived': true}),
+      done: context.t('categories.archived_done', {'name': _name.text.trim()}),
     );
   }
 
@@ -280,7 +282,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     final isSystem = category?.isSystem ?? false;
     final parent = list.find(_parentId);
     final kindError = fieldError(_error, 'kind');
-    final error = CategoryError(_error, fields: _fields, deleting: _deleting);
+    final error = CategoryError(_error, fields: _fields, deleting: _deleting, adding: category == null);
 
     Widget row(String field, String title, String value, VoidCallback onTap, {Widget? leading}) => AppListRow(
       key: Key('category-$field'),
