@@ -1,0 +1,355 @@
+# Accounts (WP-102): where money is. Reconciliation comes with WP-108, limits and statements of a card with WP-301,
+# issuing and settling a custody with WP-403.
+#
+# Types: `cash`, `bank`, `wallet`, `credit_card` and `custody` (company money in the hands of a member, `holder`; only in
+# a business workspace). The type and the holder are chosen once. A credit card's balance is what is owed on it: a
+# negative number, or zero. Its opening balance cannot be above zero; its current balance is above zero only after more
+# was paid or refunded than was owed.
+#
+# Balances are in the account's own currency. `current_balance` starts as the opening balance and then follows posted
+# transactions. No balance goes beyond 9007199254740991 minor units in either direction, so every client can hold it.
+#
+# Visibility. A `workspace` account is there for every member with `accounts.view`. A `private` one is there for its
+# owner only: for everybody else, the owner of the workspace included, it does not exist (404), and it is in no list and
+# no total of theirs. Only the member who created an account can make it private, and only its owner can share it again.
+#
+# Who may do what: everybody with `accounts.view` reads. `accounts.create` adds accounts. `accounts.update` and
+# `accounts.delete` reach the accounts the caller created; with `accounts.manage` they reach every shared account too. So
+# with the system roles a viewer reads, a member also creates accounts and changes their own, and an admin changes every
+# shared account. Each account says in `can` what the caller may do with it.
+openapi: 3.1.0
+info:
+  title: Accounts
+  version: 1.0.0
+paths:
+  /accounts:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listAccounts
+      summary: The accounts the caller may see, with their totals
+      description: >-
+        Needs `accounts.view`. Cursor-paginated, by `sort` and then by age. `meta.totals` covers every account that
+        matches the filters, not only the page: ask with `filter[is_archived]=false` for the totals of the accounts in use.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[type]"
+          in: query
+          required: false
+          schema: { type: string, enum: [cash, bank, wallet, credit_card, custody] }
+        - name: "filter[is_archived]"
+          in: query
+          required: false
+          description: Without it the list, and with it the totals, have both.
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+        - name: "filter[visibility]"
+          in: query
+          required: false
+          description: "`private` gives the caller's own private accounts."
+          schema: { type: string, enum: [workspace, private] }
+        - name: "filter[currency]"
+          in: query
+          required: false
+          schema: { type: string, description: ISO 4217 code. }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Account" } }
+                  meta:
+                    type: object
+                    required: [next_cursor, totals]
+                    additionalProperties: false
+                    properties:
+                      next_cursor: { type: [string, "null"] }
+                      totals: { $ref: "#/components/schemas/AccountTotals" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createAccount
+      summary: Create an account
+      description: >-
+        Needs `accounts.create`. The new account goes to the end of the caller's list.
+
+
+        An account that is not private can switch a module on for the workspace: one in another currency than the base
+        currency switches on `multi_currency`, unless somebody switched that off before. `meta.modules_enabled` names what
+        was switched on now, for a notice with an undo (PATCH /modules/{key}); load the capabilities again when it is
+        not empty. A private account switches nothing on, because that would tell the others about it.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, name, currency]
+              properties:
+                type:
+                  type: string
+                  enum: [cash, bank, wallet, credit_card, custody]
+                  description: "`custody` only in a business workspace."
+                name: { type: string, maxLength: 100 }
+                currency: { type: string, description: "A code of GET /currencies." }
+                opening_balance:
+                  $ref: "#/components/schemas/Money"
+                  description: In the account's currency. Zero when it is left out. Not above zero on a credit card.
+                opening_on:
+                  type: [string, "null"]
+                  format: date
+                  description: >-
+                    The day of the opening balance, from 1900-01-01 to today in the workspace's timezone. Today when it is left
+                    out. A day in the future is refused: the opening balance counts from now on.
+                institution: { $ref: "#/components/schemas/AccountInstitution" }
+                last_four: { $ref: "#/components/schemas/AccountLastFour" }
+                visibility:
+                  type: string
+                  enum: [workspace, private]
+                  default: workspace
+                  description: "`private` makes the caller its owner. A custody cannot be private."
+                holder_user_id:
+                  type: [string, "null"]
+                  description: Required for a custody, refused for the other types. The user id of an active member of the workspace.
+                include_in_safe_to_spend:
+                  type: boolean
+                  description: Left out, it is true for cash, bank and wallet, and false for a credit card and a custody.
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { $ref: "#/components/schemas/Account" }
+                  meta:
+                    type: object
+                    required: [modules_enabled]
+                    additionalProperties: false
+                    properties:
+                      modules_enabled:
+                        type: array
+                        description: The keys of the modules this switched on. Mostly empty.
+                        items: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /accounts/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showAccount
+      summary: One account
+      description: Needs `accounts.view`. Somebody else's private account answers 404.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AccountResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateAccount
+      summary: Change, share, hide or restore an account
+      description: >-
+        Needs `accounts.update`, on an account the caller created, or `accounts.manage`. Send only what changes.
+        `type`, `holder_user_id` and `current_balance` cannot be changed here and answer 422.
+
+
+        Another opening balance moves the current balance by the difference. The currency can change only while nothing
+        uses the account (`409 account_in_use`); send the opening balance in the new currency with it, unless it is zero.
+
+
+        `visibility` needs more than the rest: see `can.change_visibility`. Without it the answer is 403.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100 }
+                currency: { type: string, description: "A code of GET /currencies." }
+                opening_balance: { $ref: "#/components/schemas/Money", description: Not above zero on a credit card. }
+                opening_on: { type: string, format: date, description: As in createAccount. }
+                institution: { $ref: "#/components/schemas/AccountInstitution" }
+                last_four: { $ref: "#/components/schemas/AccountLastFour" }
+                visibility: { type: string, enum: [workspace, private] }
+                include_in_safe_to_spend: { type: boolean }
+                is_archived:
+                  type: boolean
+                  enum: [false]
+                  description: False restores an archived account. To archive one, POST /accounts/{id}/archive.
+                sort:
+                  type: integer
+                  minimum: 0
+                  maximum: 1000000
+                  description: >-
+                    The position in the list. Several accounts can have the same one; the older account then comes
+                    first. The order is the same for everybody who sees the account.
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AccountResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`account_in_use`: something is recorded in it, so its currency cannot change."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`, or `balance_out_of_range`: with this opening balance the current balance would be too
+            large (`details.currency`).
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: deleteAccount
+      summary: Delete an account nothing uses
+      description: >-
+        Needs `accounts.delete`, on an account the caller created, or `accounts.manage`. An account in use cannot be
+        deleted; archive it instead.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`account_in_use`: something is recorded in it, archive it instead."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /accounts/{id}/archive:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: archiveAccount
+      summary: Archive an account
+      description: >-
+        Needs what updateAccount needs. The account keeps its balance and its history and takes nothing new. Archiving an
+        archived account changes nothing and answers the same. To restore it, PATCH `is_archived: false`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AccountResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    AccountInstitution:
+      type: [string, "null"]
+      maxLength: 100
+      description: The bank or the provider. A text with eight digits or more is refused, so that no card or account number lands here.
+    AccountLastFour:
+      type: [string, "null"]
+      description: >-
+        Exactly four digits, 0-9, as a string. Anything longer is refused and not cut. Never send a whole card or account number.
+    Account:
+      type: object
+      required:
+        - id
+        - type
+        - name
+        - currency
+        - opening_balance
+        - opening_on
+        - current_balance
+        - institution
+        - last_four
+        - visibility
+        - owner_user_id
+        - holder
+        - include_in_safe_to_spend
+        - is_archived
+        - sort
+        - can
+        - created_at
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        type: { type: string, enum: [cash, bank, wallet, credit_card, custody] }
+        name: { type: string }
+        currency: { type: string, description: ISO 4217 code. }
+        opening_balance: { $ref: "#/components/schemas/Money" }
+        opening_on: { type: string, format: date }
+        current_balance:
+          $ref: "#/components/schemas/Money"
+          description: In the account's currency, never converted. On a credit card, what is owed as a negative number.
+        institution: { type: [string, "null"] }
+        last_four: { type: [string, "null"] }
+        visibility: { type: string, enum: [workspace, private] }
+        owner_user_id: { type: [string, "null"], description: "Whose private account it is: always the caller. Null on a shared account." }
+        holder:
+          type: [object, "null"]
+          description: Who holds the money of a custody. Null on the other types.
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        include_in_safe_to_spend: { type: boolean }
+        is_archived: { type: boolean, description: "Kept for what is recorded in it, not offered for new entries." }
+        sort: { type: integer }
+        can:
+          type: object
+          description: What the caller may do with it.
+          required: [update, delete, archive, change_visibility]
+          additionalProperties: false
+          properties:
+            update: { type: boolean, description: Also decides about restoring it. }
+            delete: { type: boolean, description: An account in use is still refused. }
+            archive: { type: boolean }
+            change_visibility:
+              type: boolean
+              description: True for the creator of a shared account and for the owner of a private one. Always false on a custody.
+        created_at: { type: string, format: date-time }
+    AccountResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/Account" }
+    AccountTotals:
+      type: object
+      description: >-
+        What all accounts that match the filters come to, in the workspace's base currency. Only accounts the caller may see
+        are in it, so two members can get different totals. An account counts by its balance and not by its type: a card
+        that is owed on and an overdrawn bank account are debts, a card with money left on it is an asset. A custody is
+        an asset, because the money still belongs to the company. Archived accounts count when the filter lets them in.
+      required: [assets, debts, net, is_converted, rates_on, missing_currencies]
+      additionalProperties: false
+      properties:
+        assets: { $ref: "#/components/schemas/Money", description: The balances above zero. }
+        debts: { $ref: "#/components/schemas/Money", description: "The balances below zero, as a negative number or zero." }
+        net: { $ref: "#/components/schemas/Money", description: "`assets` plus `debts`." }
+        is_converted:
+          type: boolean
+          description: True when a part comes from another currency at today's rate. Show the totals as converted then.
+        rates_on:
+          type: [string, "null"]
+          format: date
+          description: The day of the oldest rate that was used. Null when nothing was converted.
+        missing_currencies:
+          type: array
+          description: >-
+            Currencies whose accounts are NOT in the totals, because there is no exchange rate (or the amount is too large
+            to convert). Say so next to the totals when it is not empty.
+          items: { type: string }
