@@ -16,7 +16,7 @@ return [
     'server_error' => 'حدث خطأ من جانبنا. حاول بعد قليل.',
     'workspace_forbidden' => 'ليست لديك صلاحية الوصول إلى مساحة العمل هذه.',
     'module_disabled' => 'هذه الميزة متوقفة في مساحة العمل هذه.',
-    'quota_exceeded' => 'وصلت إلى الحد المسموح في خطتك لهذه الميزة.',
+    'quota_exceeded' => 'وصلت إلى الحد المسموح في باقتك لهذه الميزة.',
     'idempotency_in_progress' => 'الطلب نفسه ما زال قيد التنفيذ.',
     'idempotency_key_reused' => 'سبق استخدام Idempotency-Key هذا مع طلب مختلف.',
 ];

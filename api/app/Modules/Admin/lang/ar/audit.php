@@ -15,10 +15,10 @@ return [
         ],
         'workspace' => [
             'plan_changed' => 'تغيير الباقة',
-            'module_enabled' => 'تشغيل وحدة',
+            'module_enabled' => 'تفعيل وحدة',
             'module_disabled' => 'إيقاف وحدة',
             'closed' => 'إغلاق مساحة عمل',
-            'restored' => 'استعادة مساحة عمل',
+            'restored' => 'إعادة فتح مساحة عمل',
         ],
         'plan' => [
             'created' => 'إنشاء باقة',
@@ -26,8 +26,8 @@ return [
             'deleted' => 'حذف باقة',
         ],
         'impersonation' => [
-            'started' => 'بدء الدخول بصفة مستخدم',
-            'stopped' => 'إنهاء الدخول بصفة مستخدم',
+            'started' => 'بدء الدخول بحساب مستخدم',
+            'stopped' => 'إنهاء الدخول بحساب مستخدم',
         ],
     ],
 ];

@@ -5,6 +5,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
@@ -56,6 +57,11 @@ it('pages through the users with a cursor', function () {
 
     panel()->getJson('/api/v1/admin/users?cursor=not-a-cursor')->assertValidationFailed(['cursor'])->assertContract();
     panel()->getJson('/api/v1/admin/users?limit=1000')->assertValidationFailed(['limit']);
+
+    // Written by hand: the right columns, with a date the database cannot read.
+    $position = json_decode(base64_decode(strtr($first->json('meta.next_cursor'), '-_', '+/')), true);
+    $forged = (new Cursor([...array_diff_key($position, ['_pointsToNextItems' => 0]), array_key_first($position) => 'yesterday-ish']))->encode();
+    panel()->getJson('/api/v1/admin/users?cursor='.$forged)->assertValidationFailed(['cursor'])->assertContract();
 });
 
 it('searches the users by name and by email', function () {

@@ -10,6 +10,8 @@ use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Modules\Manifest;
 use App\Modules\Kernel\Modules\ModuleRegistry;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Tenancy\Models\Workspace;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,6 +39,50 @@ final class SwitchModule
     {
         $manifest = $this->feature($moduleKey);
 
+        return $this->inTurn(fn (): array => $this->switchOn($manifest, $via));
+    }
+
+    /**
+     * @return list<string> the keys that were switched off now: the module, or nothing when it was off already
+     */
+    public function disable(string $moduleKey): array
+    {
+        $manifest = $this->feature($moduleKey);
+        if ($manifest->alwaysOn()) {
+            throw ApiException::unprocessable('module_is_core', __('entitlements::errors.module_is_core'), ['module' => $moduleKey]);
+        }
+
+        return $this->inTurn(fn (): array => $this->switchOff($moduleKey));
+    }
+
+    /**
+     * Two switches at once in a workspace take turns, and each decides on what the one before it left behind: both
+     * would insert the same row otherwise, or one would switch off what the other just built on.
+     *
+     * @param  Closure(): list<string>  $switch
+     * @return list<string>
+     */
+    private function inTurn(Closure $switch): array
+    {
+        $changed = DB::transaction(function () use ($switch): array {
+            Workspace::withTrashed()->lockForUpdate()->findOrFail($this->context->requireId());
+            $this->entitlements->forget();
+
+            return $switch();
+        });
+
+        $this->entitlements->forget();
+        if ($changed !== []) {
+            $this->cache->forgetWorkspace($this->context->requireId());
+        }
+
+        return $changed;
+    }
+
+    /** @return list<string> */
+    private function switchOn(Manifest $manifest, string $via): array
+    {
+        $moduleKey = $manifest->key;
         $wanted = [];
         foreach ([...$this->modules->requirementsOf($moduleKey), $moduleKey] as $key) {
             $needed = $this->modules->get($key);
@@ -56,28 +102,18 @@ final class SwitchModule
             return [];
         }
 
-        DB::transaction(function () use ($wanted, $via): void {
-            foreach ($wanted as $key) {
-                $row = WorkspaceModule::query()->firstOrNew(['module_key' => $key]);
-                $row->fill(['enabled' => true, 'enabled_via' => $via, 'enabled_by' => $this->context->userId(), 'enabled_at' => now()])->save();
-                $this->activity->record('module.enabled', $row, ['module' => $key, 'via' => $via]);
-            }
-        });
-        $this->changed();
+        foreach ($wanted as $key) {
+            $row = WorkspaceModule::query()->firstOrNew(['module_key' => $key]);
+            $row->fill(['enabled' => true, 'enabled_via' => $via, 'enabled_by' => $this->context->userId(), 'enabled_at' => now()])->save();
+            $this->activity->record('module.enabled', $row, ['module' => $key, 'via' => $via]);
+        }
 
         return $wanted;
     }
 
-    /**
-     * @return list<string> the keys that were switched off now: the module, or nothing when it was off already
-     */
-    public function disable(string $moduleKey): array
+    /** @return list<string> */
+    private function switchOff(string $moduleKey): array
     {
-        $manifest = $this->feature($moduleKey);
-        if ($manifest->alwaysOn()) {
-            throw ApiException::unprocessable('module_is_core', __('entitlements::errors.module_is_core'), ['module' => $moduleKey]);
-        }
-
         $dependants = array_values(array_filter($this->modules->dependantsOf($moduleKey), fn (string $key) => $this->entitlements->switchedOn($key)));
         if ($dependants !== []) {
             throw ApiException::conflict('module_required', __('entitlements::errors.module_required'), ['module' => $moduleKey, 'dependants' => $dependants]);
@@ -88,11 +124,8 @@ final class SwitchModule
             return [];
         }
 
-        DB::transaction(function () use ($row, $moduleKey): void {
-            $row->update(['enabled' => false]);
-            $this->activity->record('module.disabled', $row, ['module' => $moduleKey]);
-        });
-        $this->changed();
+        $row->update(['enabled' => false]);
+        $this->activity->record('module.disabled', $row, ['module' => $moduleKey]);
 
         return [$moduleKey];
     }
@@ -103,11 +136,5 @@ final class SwitchModule
         $manifest = $this->modules->find($moduleKey);
 
         return $manifest !== null && ! $manifest->system ? $manifest : throw ApiException::notFound();
-    }
-
-    private function changed(): void
-    {
-        $this->entitlements->forget();
-        $this->cache->forgetWorkspace($this->context->requireId());
     }
 }

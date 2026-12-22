@@ -23,7 +23,8 @@ return [
 
     'allowed_headers' => ['*'],
 
-    'exposed_headers' => [],
+    // `Date`: countdowns in the web app follow the server's clock. The Admin module adds its impersonation headers.
+    'exposed_headers' => ['Date'],
 
     'max_age' => 0,
 

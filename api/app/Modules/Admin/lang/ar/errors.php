@@ -11,9 +11,9 @@ return [
     'workspace_not_closed' => 'مساحة العمل هذه ليست مغلقة.',
     'plan_is_default' => 'لا يمكن حذف الباقة الافتراضية. اجعل باقة أخرى هي الافتراضية أولاً.',
     'plan_in_use' => 'توجد مساحة عمل على هذه الباقة الآن أو كانت عليها من قبل، لذلك لا يمكن حذفها.',
-    'cannot_impersonate_super_admin' => 'لا يمكنك الدخول بصفة مشرف عام.',
-    'cannot_impersonate_suspended' => 'لا يمكنك الدخول بصفة مستخدم موقوف.',
-    'not_impersonating' => 'هذه الجلسة لا تعمل بصفة أي مستخدم.',
+    'cannot_impersonate_super_admin' => 'لا يمكنك الدخول بحساب مشرف عام.',
+    'cannot_impersonate_suspended' => 'لا يمكنك الدخول بحساب مستخدم موقوف.',
+    'not_impersonating' => 'هذه الجلسة لا تعمل بحساب أي مستخدم.',
     'impersonation_expired' => 'انتهت جلسة الدعم. سجّل الدخول من جديد.',
-    'impersonation_forbidden' => 'لا يمكن تنفيذ هذا الإجراء أثناء دخول موظف الدعم بصفة المستخدم.',
+    'impersonation_forbidden' => 'لا يمكن تنفيذ هذا الإجراء أثناء دخول موظف الدعم بحساب المستخدم.',
 ];
