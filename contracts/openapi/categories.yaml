@@ -1,0 +1,356 @@
+# Categories and tags (WP-103).
+#
+# A category is shared by the whole workspace: there are no private categories or tags. Categories have two levels, a
+# parent and its children. The whole tree is one short list that is not paged; tags are a cursor-paginated list.
+#
+# Who may do what: everybody with `categories.view` reads. `categories.create` adds categories and tags.
+# `categories.update` and `categories.delete` reach the categories and tags the caller made; with `categories.manage`
+# they reach every one, the default ones included. Reordering moves other people's categories too, so it needs
+# `categories.manage`. Each category and tag says in `can` what the caller may do with it.
+openapi: 3.1.0
+info:
+  title: Categories
+  version: 1.0.0
+paths:
+  /categories:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listCategories
+      summary: Every category of the workspace
+      description: >-
+        Needs `categories.view`. Not paged: a workspace has at most 500 categories and a picker needs all of them. One
+        flat list in the order to show it: expense categories first, then income; each parent followed by its
+        children. With a filter, a child can be in the list without its parent.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: "filter[kind]"
+          in: query
+          required: false
+          schema: { type: string, enum: [income, expense] }
+        - name: "filter[is_archived]"
+          in: query
+          required: false
+          description: Without it the list has both. A picker asks for `false`.
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CategoryListResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createCategory
+      summary: Create a category
+      description: Needs `categories.create`. The new category goes to the end of its parent's children, or of the parents of its kind.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 100 }
+                kind:
+                  type: string
+                  enum: [income, expense]
+                  description: Required without `parent_id`. With a parent it can be left out; if sent it must be the parent's.
+                parent_id:
+                  type: [string, "null"]
+                  description: A category of this workspace that is not archived and has no parent itself.
+                icon: { type: [string, "null"], maxLength: 50, description: "A Lucide icon name in kebab-case, such as `shopping-cart`." }
+                color: { type: [string, "null"], description: "`#RRGGBB`." }
+                budget_group:
+                  type: [string, "null"]
+                  enum: [needs, wants, savings, null]
+                  description: Only for an expense. Left out on a child, it is copied from the parent.
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CategoryResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`category_limit_reached`: the workspace has 500 categories, archived ones included (`details.limit`)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /categories/reorder:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: reorderCategories
+      summary: Put the categories of one group in a new order
+      description: >-
+        Needs `categories.update` and `categories.manage`. A group is the children of one parent, or the parents of
+        one kind. The list names every category of the group once, archived ones included; anything else (one missing,
+        one twice, one of another group, one that does not exist) answers `422 validation_failed` on `ids` and changes
+        nothing. After a 422 that was not expected, load the list again: somebody may have added a category.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: { $ref: "#/components/schemas/Ulid" }
+      responses:
+        "200":
+          description: The group in its new order.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CategoryListResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /categories/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showCategory
+      summary: One category
+      description: Needs `categories.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CategoryResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateCategory
+      summary: Change, move, archive or restore a category
+      description: >-
+        Needs `categories.update`, on a category the caller made, or `categories.manage`. Send only what changes.
+
+
+        Archiving a parent archives its children with it, which needs the right to change each of them. Restoring a
+        parent restores only the parent. A child cannot be restored while its parent is archived
+        (`409 category_parent_archived`), unless the same request moves it to another parent.
+
+
+        A category that has children, or that is in use, keeps its kind. A category with children cannot get a parent.
+
+
+        A system category (`system_key` is not null) can change its name, icon, colour and budget group, nothing else.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100 }
+                kind: { type: string, enum: [income, expense], description: A child has the kind of its parent. Changing to income clears the budget group. }
+                parent_id: { type: [string, "null"], description: Null makes it a parent of its own. A moved category goes to the end of its new group. }
+                icon: { type: [string, "null"], maxLength: 50 }
+                color: { type: [string, "null"], description: "`#RRGGBB`." }
+                budget_group: { type: [string, "null"], enum: [needs, wants, savings, null] }
+                is_archived: { type: boolean }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CategoryResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`category_has_children` or `category_in_use` (its kind cannot change), or `category_parent_archived`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`, or `system_category_is_fixed`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: deleteCategory
+      summary: Delete a category nothing uses
+      description: >-
+        Needs `categories.delete`, on a category the caller made, or `categories.manage`. A category in use cannot be
+        deleted; archive it instead (PATCH `is_archived: true`).
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`category_has_children`, or `category_in_use`: something is recorded in it, archive it instead."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`system_category_is_fixed`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /tags:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listTags
+      summary: The tags of the workspace
+      description: Needs `categories.view`. Cursor-paginated, by name.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[name]"
+          in: query
+          required: false
+          description: Tags whose name contains this text, whatever its case.
+          schema: { type: string, maxLength: 50 }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Tag" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createTag
+      summary: Create a tag
+      description: >-
+        Needs `categories.create`. A name is used once in a workspace, compared without case and without spaces around
+        it; one that exists already answers `422 validation_failed` on `name`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 50 }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TagResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /tags/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showTag
+      summary: One tag
+      description: Needs `categories.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TagResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateTag
+      summary: Rename a tag
+      description: Needs `categories.update`, on a tag the caller made, or `categories.manage`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 50 }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TagResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteTag
+      summary: Delete a tag
+      description: >-
+        Needs `categories.delete`, on a tag the caller made, or `categories.manage`. The tag is taken off everything
+        that carries it; nothing else is deleted.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    Category:
+      type: object
+      required: [id, parent_id, kind, name, icon, color, budget_group, system_key, is_archived, sort, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        parent_id: { type: [string, "null"], description: Null for a parent. }
+        kind: { type: string, enum: [income, expense] }
+        name: { type: string, description: As entered. Default categories are named in the language of the workspace. }
+        icon: { type: [string, "null"], description: "A Lucide icon name. Show a neutral icon for null and for a name the client does not know." }
+        color: { type: [string, "null"], description: "`#RRGGBB` in capitals. For small dots and icon tints only." }
+        budget_group: { type: [string, "null"], enum: [needs, wants, savings, null], description: Always null on an income category. }
+        system_key:
+          type: [string, "null"]
+          description: "Set on the categories the app itself records in, such as `card_interest`. They cannot be deleted, archived, moved or changed in kind."
+        is_archived: { type: boolean, description: "Kept for what is recorded in it, not offered for new entries." }
+        sort: { type: integer, description: Position inside its group. GET /categories is in this order already. }
+        can:
+          type: object
+          description: What the caller may do with it.
+          required: [update, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean, description: Always false on a system category. A category in use is still refused. }
+        created_at: { type: string, format: date-time }
+    CategoryResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Category" }
+    CategoryListResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Category" } }
+    Tag:
+      type: object
+      required: [id, name, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        can:
+          type: object
+          description: What the caller may do with it.
+          required: [update, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean }
+        created_at: { type: string, format: date-time }
+    TagResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Tag" }
