@@ -21,4 +21,16 @@ interface RateFeed
      * @throws RateFeedUnavailable when the source does not answer, answers an error, or answers something unreadable
      */
     public function rates(string $base, ?string $on = null): array;
+
+    /**
+     * The rates of every day of a range, both days included, in one request. Empty when nothing was published in it.
+     * The caller keeps the range short (about a month).
+     *
+     * @param  string  $from  YYYY-MM-DD
+     * @param  string  $to  YYYY-MM-DD
+     * @return list<FeedRate>
+     *
+     * @throws RateFeedUnavailable as `rates()`
+     */
+    public function between(string $base, string $from, string $to): array;
 }

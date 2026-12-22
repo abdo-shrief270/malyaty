@@ -45,6 +45,11 @@ final class Rates
             {
                 return $this->rows;
             }
+
+            public function between(string $base, string $from, string $to): array
+            {
+                return $this->rows;
+            }
         }])->handle($on);
     }
 
