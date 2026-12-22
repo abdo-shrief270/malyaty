@@ -35,7 +35,8 @@ final class PruneFilesCommand extends Command
 
             $context->runAs($workspaceId, function () use ($disk, $diskName, $folder, $files, &$found): void {
                 foreach (array_chunk($this->settledFiles($disk, $folder), 500) as $paths) {
-                    $known = Attachment::query()->where('disk', $diskName)->whereIn('path', $paths)->pluck('path')->all();
+                    // Whatever disk the row names: after a change of the setting, two names can stand for one place.
+                    $known = Attachment::query()->whereIn('path', $paths)->pluck('path')->all();
                     foreach (array_diff($paths, $known) as $path) {
                         $found++;
                         $this->line($path);
@@ -61,7 +62,8 @@ final class PruneFilesCommand extends Command
         $paths = [];
         // One listing with the times in it: asking for each file's time would be a request per file on a bucket.
         foreach ($disk->getDriver()->listContents($folder, true) as $file) {
-            if ($file->isFile() && $file->lastModified() < $before) {
+            // A file whose age the disk does not tell counts as new.
+            if ($file->isFile() && ($file->lastModified() ?? PHP_INT_MAX) < $before) {
                 $paths[] = $file->path();
             }
         }

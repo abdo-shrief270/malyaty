@@ -8,9 +8,12 @@ use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\DirectoryListing;
+use League\Flysystem\FileAttributes;
 
 beforeEach(function () {
     setUpAttachments();
@@ -102,4 +105,36 @@ it('prunes files without a row, once they are old enough to be nobody\'s upload'
 
     $this->artisan('attachments:prune-files')->assertSuccessful();
     expect($disk->allFiles())->toEqualCanonicalizing([$known, $fresh, 'exports/other.pdf']);
+});
+
+it('does not prune a file whose row names the disk by another name', function () {
+    upload($this->workspace->owner, $this->workspace, $this->record)->assertCreated();
+    $disk = Storage::disk('local');
+    $known = $disk->allFiles()[0];
+    touch($disk->path($known), now()->subDays(2)->getTimestamp());
+
+    // The setting changed; the place is the same.
+    config(['filesystems.disks.renamed' => ['driver' => 'local', 'root' => $disk->path('')], 'attachments.disk' => 'renamed']);
+    $this->artisan('attachments:prune-files')->assertSuccessful();
+
+    expect($disk->allFiles())->toBe([$known]);
+});
+
+it('does not prune a file whose age the disk does not tell', function () {
+    $folder = "attachments/{$this->workspace->id}";
+    $listed = new DirectoryListing([new FileAttributes("{$folder}/ageless.pdf", 1), new FileAttributes("{$folder}/old.pdf", 1, null, now()->subDays(2)->getTimestamp())]);
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('directories')->andReturn([$folder]);
+    $disk->shouldReceive('getDriver->listContents')->andReturn($listed);
+    $deleted = [];
+    $disk->shouldReceive('delete')->andReturnUsing(function (string $path) use (&$deleted): bool {
+        $deleted[] = $path;
+
+        return true;
+    });
+    Storage::set('local', $disk);
+
+    $this->artisan('attachments:prune-files')->assertSuccessful();
+
+    expect($deleted)->toBe(["{$folder}/old.pdf"]);
 });
