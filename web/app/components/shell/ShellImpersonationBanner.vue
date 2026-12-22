@@ -11,13 +11,14 @@ const error = ref<string | null>(null)
 let timer: number | undefined
 
 const visible = computed(() => impersonation.state.value.active || impersonation.state.value.expired)
-const timeLeft = computed(() => (impersonation.secondsLeft.value === null ? null : formatDuration(impersonation.secondsLeft.value)))
+// No time at zero: until the API says that it is over, it is this computer's clock that is wrong.
+const timeLeft = computed(() => (impersonation.secondsLeft.value ? formatDuration(impersonation.secondsLeft.value) : null))
 
-async function end(): Promise<void> {
+async function run(action: () => Promise<void>): Promise<void> {
   ending.value = true
   error.value = null
   try {
-    await impersonation.end()
+    await action()
   } catch (cause) {
     error.value = describe(cause)
   } finally {
@@ -28,8 +29,7 @@ async function end(): Promise<void> {
 onMounted(() => {
   timer = window.setInterval(() => {
     impersonation.now.value = Date.now()
-    // The clock reached the end: no need to wait for the next call to be refused.
-    if (impersonation.state.value.active && impersonation.secondsLeft.value === 0) impersonation.markExpired()
+    if (impersonation.secondsLeft.value === 0) impersonation.askWhetherOver()
   }, 1000)
 })
 onBeforeUnmount(() => window.clearInterval(timer))
@@ -45,8 +45,18 @@ onBeforeUnmount(() => window.clearInterval(timer))
   >
     <UiIcon name="shield-check" :size="24" />
     <template v-if="impersonation.state.value.expired">
-      <p class="min-w-0 flex-1 text-body font-bold" role="alert">{{ t('impersonation.expired') }}</p>
-      <button type="button" class="inline-flex min-h-11 items-center rounded-button-sm bg-white px-4 text-button text-attention focus-visible:outline-white" data-testid="impersonation-leave" @click="impersonation.leave()">
+      <div class="min-w-0 flex-1">
+        <p class="text-body font-bold" role="alert">{{ t('impersonation.expired') }}</p>
+        <p v-if="error" role="alert" class="text-caption font-bold">{{ error }}</p>
+      </div>
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center rounded-button-sm bg-white px-4 text-button text-attention focus-visible:outline-white disabled:opacity-60"
+        :disabled="ending"
+        :aria-busy="ending || undefined"
+        data-testid="impersonation-leave"
+        @click="run(impersonation.leave)"
+      >
         {{ t('impersonation.back_to_admin') }}
       </button>
     </template>
@@ -71,7 +81,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
         :disabled="ending"
         :aria-busy="ending || undefined"
         data-testid="impersonation-end"
-        @click="end"
+        @click="run(impersonation.end)"
       >
         {{ t('impersonation.end') }}
       </button>

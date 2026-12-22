@@ -85,6 +85,25 @@ export default defineNuxtPlugin(() => {
 - Optional form fields: `useCapabilities().field('transaction.project')`. When it is false, still show the value
   read-only on a record that has one. Controls: `useCapabilities().can('cards.manage')`, never the role's name.
 
+### State that outlives a page
+
+A page and what it loaded go away when the user or the workspace changes. What a layer keeps outside its pages, in
+`useState()` or in a variable of a module, does not. Register once, in the layer's plugin, what empties it:
+
+```ts
+const draft = useState<Draft | null>('cards:draft', () => null)
+registerStateReset((change) => (draft.value = null)) // change: 'user' | 'workspace'
+```
+
+`user` runs when somebody signs in or out and when the session ends (the workspace goes with them), `workspace` when
+another workspace opens. Signing out and a session that ended also load the page again from the start; signing in and
+changing the workspace do not, so without the reset the next user or workspace sees the old state.
+
+### Work of several calls
+
+`useWorkspaceApi()` uses the workspace that is open when a call starts. When several calls belong together (read,
+change, write back), take the id once and give it to each: `{ workspaceId: useWorkspaces().currentId.value }`.
+
 ## What the shell offers
 
 Auto-imported in the app and in every layer.
@@ -100,12 +119,18 @@ Auto-imported in the app and in every layer.
 | An error as a sentence | `useApiErrorMessage()(error)`; add a code's text as `errors.codes.<code>` |
 | Short confirmations | `useToasts().success() / .error()` |
 | Who is signed in | `useSession()`: `user`, `status`, `load()`, `login()`, `logout()` |
-| The workspace | `useWorkspaces()`: `current`, `list`, `switchTo(id)`, `create()` |
+| The workspace | `useWorkspaces()`: `current`, `list`, `open(id)` (switch and go Home), `create()` |
+| A two-factor code | `<UiCodeInput :recovery>` with `twoFactorAnswer(code, recovery)` as the body: takes "123 456" and Arabic digits |
+| Currencies, countries, timezones | `currencyChoices()`, `countryChoices()`, `timezoneChoices()`: only codes the API accepts |
 | What to show | `useCapabilities()`: `can()`, `field()`, `refresh({ fresh: true })` after changing modules or preferences |
 | Money and dates | `<UiMoney :amount :currency plus>`, `formatMoney()`, `formatDate()`, `formatDateTime()` |
 
 Handled centrally, so no screen repeats it: the CSRF cookie, 401 (to sign-in and back), `403 module_disabled`
-(capabilities again), `403 workspace_forbidden` (another workspace), and the impersonation banner.
+(capabilities again), `403 workspace_forbidden` (another workspace), the impersonation banner, and another tab that
+changed who is signed in (`useIdentity()`: the page loads again, and a write that waited fails with
+`identity_changed` instead of going into the wrong account).
+
+The `account` sections under /app/settings open without a workspace too. A page there must not need one.
 
 Base components are `app/components/ui/Ui*.vue`; each file starts with how to use it. The design tokens are in
 `app/assets/css/main.css`: use `bg-surface`, `text-muted`, `text-section`, `rounded-card` and so on, never a raw hex
@@ -121,7 +146,8 @@ It builds on the same pieces, without workspaces or capabilities:
 - `app/layouts/admin.vue` around `<ShellFrame>` (slots `brand`, `nav`, `banner`, default) with `<ShellLogo>`,
   `<ShellNavItem>`, `<ShellLocaleSwitcher>` and one `<UiToasts />`.
 - `useApi()` for `/admin/...`.
-- After `POST /admin/impersonations`, call `hardNavigate(localePath('/app'))`: a full page load, so nothing of the
+- After `POST /admin/impersonations` (sent with `changesSession: true`, since the session is somebody else's from the
+  answer on), call `hardNavigate(localePath('/app'))`: a full page load, so nothing of the
   admin stays in memory. The banner appears by itself from the `X-Impersonation` header, and "End" returns to
   `/admin`.
 

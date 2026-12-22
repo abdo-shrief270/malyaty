@@ -1,9 +1,14 @@
+import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { describe, expect, it, vi } from 'vitest'
 import * as data from './fixtures/data'
+import { useState } from '#imports'
 import { FakeApi, fail, noContent, ok } from './support/fake-api'
 import { addMessages, isolateTests, open, settle } from './support/nuxt'
 
 // The settings pages. Controls follow the permission keys of the capabilities, and refusals are explained.
+
+const { hardReload } = vi.hoisted(() => ({ hardReload: vi.fn() }))
+mockNuxtImport('hardReload', () => hardReload)
 
 isolateTests()
 
@@ -240,6 +245,17 @@ describe('features', () => {
     expect(api.calls('PUT', '/me/ui-prefs')[0]?.body).toEqual({ ...data.uiPrefs, hidden_modules: ['zakat', 'goals'] })
   })
 
+  it('writes the arrangement back to the workspace it was read from, whichever is open by then', async () => {
+    const api = new FakeApi()
+    const view = await open(path, api)
+    api.on('GET', '/me/ui-prefs', () => {
+      useState('workspaces:current').value = data.ids.shop
+      return ok({ data: data.uiPrefs })
+    })
+    await toggle(view, 'hide', 'goals')
+    expect(api.calls('PUT', '/me/ui-prefs')[0]?.headers['x-workspace-id']).toBe(data.ids.personal)
+  })
+
   it('lets a member who cannot manage hide modules, from the capabilities alone', async () => {
     addMessages({ ar: { modules: { fx_ledger: { name: 'الدفتر' } } }, en: { modules: { fx_ledger: { name: 'Ledger' } } } })
     const api = asViewer()
@@ -268,6 +284,18 @@ describe('usage, activity and the workspace', () => {
     const view = await open('/en/app/settings/activity', new FakeApi())
     expect(view.get('activity').text()).toContain('Invited a member')
     expect(view.get('activity').text()).toContain('The system')
+    expect(view.find('via-support').exists()).toBe(false)
+  })
+
+  it.each([
+    ['/en/app/settings/activity', 'by support'],
+    ['/app/settings/activity', 'عن طريق الدعم'],
+  ])('marks what support did as the user: %s', async (path, label) => {
+    const [first, second] = data.activity
+    const api = new FakeApi().on('GET', '/activity', ok({ data: [{ ...first, via_support: true }, { ...second, via_support: false }], meta: { next_cursor: null } }))
+    const view = await open(path, api)
+    const labels = view.get('activity').findAll('[data-testid="via-support"]')
+    expect(labels.map((item) => item.text())).toEqual([label])
   })
 
   it('saves the workspace and shows the new name in the switcher', async () => {
@@ -297,6 +325,28 @@ describe('usage, activity and the workspace', () => {
 })
 
 describe('the account', () => {
+  it('saves nothing into the account of somebody who signed in from another tab', async () => {
+    const api = new FakeApi()
+    const view = await open('/en/app/settings/profile', api)
+    api.user = { ...data.user, id: data.ids.sara, name: 'Sara Nabil' }
+    await view.get('profile-form').trigger('submit')
+    await settle()
+    expect(api.calls('PATCH', '/me')).toHaveLength(0)
+    expect(view.get('form-error').text()).toContain('nothing was saved')
+    expect(hardReload).toHaveBeenCalled()
+  })
+
+  it('changes no password there either', async () => {
+    const api = new FakeApi()
+    const view = await open('/en/app/settings/security', api)
+    api.user = { ...data.user, id: data.ids.sara, name: 'Sara Nabil' }
+    const form = view.get('password-form')
+    for (const name of ['current_password', 'password', 'password_confirmation']) await form.get(`input[name="${name}"]`).setValue('new-password')
+    await form.trigger('submit')
+    await click(view, 'two-factor-enable')
+    expect(api.requests.filter((request) => request.method !== 'GET')).toEqual([])
+  })
+
   it('saves the profile and moves to the chosen language', async () => {
     const api = new FakeApi({ ...data.user, locale: 'en' })
     const view = await open('/en/app/settings/profile', api)
@@ -340,7 +390,7 @@ describe('the account', () => {
     const api = new FakeApi({ ...data.user, two_factor_enabled: true }).on('POST', '/auth/2fa/disable', noContent())
     const view = await open('/en/app/settings/security', api)
     await click(view, 'two-factor-disable')
-    await view.wrapper.get('dialog[open] input[name="code"]').setValue('123456')
+    await view.wrapper.get('dialog[open] input[name="code"]').setValue('١٢٣ ٤٥٦')
     await confirmOpen(view)
     expect(api.calls('POST', '/auth/2fa/disable')[0]?.body).toEqual({ code: '123456' })
     expect(view.get('two-factor-status').text()).toBe('Off')

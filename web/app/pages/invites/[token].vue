@@ -58,7 +58,7 @@ async function resend(): Promise<void> {
 async function useOtherAccount(): Promise<void> {
   // Signing out leaves with a full page load; this address is where the sign-in screen then leads back to.
   try {
-    await api.post('/auth/logout', undefined, { guest: true })
+    await api.post('/auth/logout', undefined, { guest: true, changesSession: true })
   } catch {
     // Already signed out is fine.
   }

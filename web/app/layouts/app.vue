@@ -4,10 +4,13 @@
 // What the navigation holds comes from `GET /me/capabilities` and nothing else (CLAUDE.md rule 6): `nav` in the
 // API's order, and `nav_more` faded under a collapsed "More". The only entries the shell adds are its own pages,
 // which exist in every workspace: Home (unless the API's navigation already leads to /app) and Settings.
+//
+// The pages about the user's own account (isAccountPath()) also open without a workspace, or when it does not load.
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const session = useSession()
 const workspaces = useWorkspaces()
+const route = useRoute()
 const { status, error, refresh } = useCapabilities()
 const nav = useAppNav()
 const toasts = useToasts()
@@ -27,8 +30,17 @@ async function retry(): Promise<void> {
 // The API names the system roles in the request language.
 watch(locale, () => void workspaces.load(true))
 
+const onAccountPage = computed(() => isAccountPath(route.path))
+const failure = computed(() => workspaces.error.value ?? error.value)
+const nothingLoaded = computed(() => !workspaces.loaded.value || status.value === 'error')
+// A failure takes the place of the page only when there is no page to show. Otherwise what is open stays, with
+// whatever is being typed in it, under a notice.
+const blocked = computed(() => !!failure.value && nothingLoaded.value && !onAccountPage.value)
+// Between two workspaces, or before the first answer, no page is on screen: it would belong to neither.
+const waiting = computed(() => !onAccountPage.value && (workspaces.moving.value || status.value === 'loading'))
+
 // The last workspace went away while the app was open (closed, or the member was removed).
-const homeless = computed(() => workspaces.loaded.value && !workspaces.error.value && !workspaces.current.value)
+const homeless = computed(() => workspaces.loaded.value && !workspaces.current.value && !workspaces.moving.value && !onAccountPage.value)
 watch(homeless, (value) => {
   if (value) void navigateTo(localePath('/app/workspaces/new'))
 })
@@ -121,9 +133,14 @@ async function signOut(): Promise<void> {
       </template>
 
       <ShellEmailNotice />
-      <UiErrorState v-if="workspaces.error.value" :error="workspaces.error.value" @retry="retry" />
-      <UiSkeleton v-else-if="status === 'loading'" shape="card" />
-      <UiErrorState v-else-if="status === 'error'" :error="error" @retry="retry" />
+      <UiNotice v-if="failure && !blocked && !waiting" kind="attention" :title="nothingLoaded ? undefined : t('shell.refresh_failed')" class="mb-[22px]" data-testid="refresh-notice">
+        {{ describe(failure) }}
+        <template #action>
+          <UiButton variant="secondary" size="sm" data-testid="refresh-retry" @click="retry">{{ t('states.retry') }}</UiButton>
+        </template>
+      </UiNotice>
+      <UiSkeleton v-if="waiting" shape="card" />
+      <UiErrorState v-else-if="blocked" :error="failure" @retry="retry" />
       <slot v-else />
     </ShellFrame>
     <UiToasts />

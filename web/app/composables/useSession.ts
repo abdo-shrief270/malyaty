@@ -42,12 +42,14 @@ export function useSession() {
     status.value = 'guest'
     workspaces.reset()
     capabilities.reset()
+    resetLayerState('user')
   }
 
   /** Somebody signed in: nothing of an earlier user may stay. */
   function begin(next: User): void {
     workspaces.reset()
     capabilities.reset()
+    resetLayerState('user')
     // The "support session ran out" notice belongs to the session before this one.
     impersonation.reset()
     establish(next)
@@ -91,9 +93,17 @@ export function useSession() {
     return data
   }
 
-  /** Creates the account; the answer signs the browser in. */
-  async function register(input: RegisterInput): Promise<AuthResult> {
-    const { data } = await api.post<ApiData<AuthResult>>('/auth/register', input, { guest: true })
+  /**
+   * Creates the account; the answer signs the browser in. Nobody picks the timezone, so a name the API does not
+   * know must not stand in the way: then the account starts with the API's default.
+   */
+  async function register({ timezone, ...input }: RegisterInput): Promise<AuthResult> {
+    const send = (body: RegisterInput) => api.post<ApiData<AuthResult>>('/auth/register', body, { guest: true })
+    const { data } = await send({ ...input, ...(timezone ? { timezone } : {}) }).catch((error: unknown) => {
+      const onlyTimezone = timezone && isApiError(error) && Object.keys(error.fields).join() === 'timezone'
+      if (!onlyTimezone) throw error
+      return send(input)
+    })
     if (data.user) begin(data.user)
     return data
   }
@@ -101,7 +111,7 @@ export function useSession() {
   /** Signs out and leaves for the sign-in screen with a full page load (see utils/navigation.ts). */
   async function logout(): Promise<void> {
     try {
-      await api.post('/auth/logout', undefined, { guest: true })
+      await api.post('/auth/logout', undefined, { guest: true, changesSession: true })
     } catch (error) {
       // Already signed out is as good as signed out; anything else must not look like success.
       if (!isApiError(error) || error.status !== 401) throw error
@@ -124,9 +134,13 @@ export function useSession() {
     if (status.value !== 'user') return
     clear()
     const route = nuxtApp.$router.currentRoute.value
-    toasts.push(nuxtApp.$i18n.t('auth.session_ended'), 'attention')
-    if (/^(\/[a-z]{2})?\/auth(\/|$)/.test(route.path)) return
-    void nuxtApp.$router.push(nuxtApp.$localePath({ path: '/auth/sign-in', query: { redirect: route.fullPath } }))
+    if (/^\/auth(\/|$)/.test(barePath(route.path))) {
+      toasts.push(nuxtApp.$i18n.t('auth.session_ended'), 'attention')
+      return
+    }
+    // The next one to sign in may be somebody else: a full page load leaves nothing behind. The sign-in screen
+    // says why (`session=ended`).
+    hardNavigate(nuxtApp.$localePath({ path: '/auth/sign-in', query: { redirect: route.fullPath, session: 'ended' } }))
   }
 
   return { user, status, load, login, answerChallenge, register, logout, expire, establish, clear }
