@@ -1,6 +1,7 @@
 import '../features/categories/categories_feature.dart';
 import '../features/currency/currency_feature.dart';
 import '../features/attachments/attachments_feature.dart';
+import '../features/accounts/accounts_feature.dart';
 import 'feature.dart';
 
 // APPEND-ONLY. This is the one shared file a feature's work package touches (docs/05-work-packages.md).
@@ -20,4 +21,5 @@ final List<Feature> featureRegistry = [
   categoriesFeature,
   currencyFeature,
   attachmentsFeature,
+  accountsFeature,
 ];
