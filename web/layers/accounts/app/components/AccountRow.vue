@@ -17,7 +17,7 @@ const caption = computed(() => {
 <template>
   <li :data-account-id="account.id">
     <NuxtLink :to="localePath(`/app/accounts/${account.id}`)" class="group flex min-h-[68px] flex-wrap items-center gap-x-3 gap-y-1 rounded-nav py-3">
-      <span class="flex min-w-0 flex-1 basis-44 items-center gap-3">
+      <span class="flex min-w-0 flex-1 basis-36 items-center gap-3">
         <AccountIcon :type="account.type" />
         <span class="min-w-0 flex-1">
           <span class="block text-row break-words text-ink group-hover:text-primary-strong group-hover:underline">{{ account.name }}</span>

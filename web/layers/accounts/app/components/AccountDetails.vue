@@ -34,7 +34,7 @@ const opening = computed(() => props.account.opening_balance)
       </div>
       <div v-for="row in rows" :key="row.key" class="flex flex-wrap justify-between gap-x-6 gap-y-0.5 py-3" :data-detail="row.key">
         <dt class="text-body text-muted">{{ t(`accounts.details.${row.key}`) }}</dt>
-        <dd class="text-body font-semibold break-words text-ink"><bdi>{{ row.value }}</bdi></dd>
+        <dd class="text-body font-semibold break-words text-ink">{{ row.value }}</dd>
       </div>
     </dl>
   </UiCard>
