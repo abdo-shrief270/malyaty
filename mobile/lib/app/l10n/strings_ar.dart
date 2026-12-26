@@ -466,6 +466,6 @@ const Map<String, String> stringsAr = {
   'modules.approvals.description': 'المصروف فوق حدّ معيّن ينتظر الموافقة.',
   'modules.custody.name': 'العُهد',
   'modules.custody.description': 'نقدية مسلّمة لموظف، وكيف صُرفت.',
-  'modules.claims.name': 'مطالبات المصاريف',
+  'modules.claims.name': 'مطالبات المصروفات',
   'modules.claims.description': 'الموظف يطلب استرداد ما صرفه.',
 };

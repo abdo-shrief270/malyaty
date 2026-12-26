@@ -126,7 +126,7 @@ class _RoleEditorScreenState extends ConsumerState<RoleEditorScreen> {
       // The member's own role may be the one that changed.
       ref.invalidate(capabilitiesLoaderProvider);
       showAppMessage(context, done);
-      Navigator.of(context).pop();
+      closePage<void>(context);
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure);
     } finally {

@@ -133,7 +133,7 @@ class _CreateWorkspaceScreenState extends ConsumerState<CreateWorkspaceScreen> {
             timezoneIsGuess: !_chosen.contains('timezone'),
           );
       if (!mounted) return;
-      if (!widget.first) Navigator.of(context).pop();
+      if (!widget.first) closePage<void>(context);
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure);
     } finally {

@@ -114,7 +114,7 @@ class _MemberActionsState extends ConsumerState<_MemberActions> {
         Navigator.of(context).popUntil((route) => route.isFirst);
         ref.invalidate(workspacesLoaderProvider);
       } else {
-        Navigator.of(context).pop();
+        closePage<void>(context);
         ref.invalidate(membersProvider);
       }
       if (handedOver) {
@@ -364,7 +364,7 @@ class _InviteFormState extends ConsumerState<_InviteForm> {
       if (!mounted) return;
       final message = context.t('members.invited', {'email': email});
       final messenger = ScaffoldMessenger.of(context);
-      Navigator.of(context).pop();
+      closePage<void>(context);
       ref.invalidate(membersProvider);
       messenger.showSnackBar(SnackBar(content: Text(message)));
     } on ApiFailure catch (failure) {
