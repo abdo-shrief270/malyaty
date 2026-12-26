@@ -12,10 +12,10 @@ const Map<String, String> contactsEn = {
   'contacts.only.vendor': 'Vendors',
   'contacts.only.employee': 'Employees',
   'contacts.only.person': 'People',
-  'contacts.archive_list': 'Archive',
+  'contacts.archive_list': 'Archived',
   'contacts.empty': 'No contacts yet. Add the people and companies you deal with.',
   'contacts.empty_role': 'There is nobody of this kind.',
-  'contacts.empty_archive': 'The archive is empty.',
+  'contacts.empty_archive': 'Nobody is archived.',
   'contacts.read_only': 'Your role lets you see contacts but not change them.',
   'contacts.own_only': 'You can change the contacts you added. The rest is for whoever manages contacts.',
   'contacts.role.client': 'Client',
@@ -26,10 +26,10 @@ const Map<String, String> contactsEn = {
   // What is open with somebody
   'balance.owes_you': 'Owes you {amounts}',
   'balance.you_owe': 'You owe {amounts}',
-  'balance.title': 'Between you now',
+  'balance.title': 'Open between you',
   'balance.receivable': 'Owes you',
   'balance.payable': 'You owe',
-  'balance.none': 'Nothing is owed either way now.',
+  'balance.none': 'Nothing is open between you.',
   'balance.net_receivable': 'In all, owes you',
   'balance.net_payable': 'In all, you owe',
   'balance.net_even': 'In all, you are even',
@@ -37,7 +37,7 @@ const Map<String, String> contactsEn = {
   'balance.unconverted': 'Not counted in it, because their rate is not known: {currencies}.',
 
   // One contact
-  'contacts.archived_notice': 'This contact is in the archive. Its records stay, and it is not offered for new ones.',
+  'contacts.archived_notice': 'This contact is archived. Its records stay, and it is not offered for new ones.',
   'contacts.phone': 'Phone',
   'contacts.email': 'Email',
   'contacts.notes': 'Notes',
@@ -64,8 +64,8 @@ const Map<String, String> contactsEn = {
   'contacts.pick_none': 'No contact',
 
   // Archiving and deleting
-  'contacts.archive': 'Move to the archive',
-  'contacts.archived_done': '{name} is in the archive now.',
+  'contacts.archive': 'Archive',
+  'contacts.archived_done': '{name} was archived.',
   'contacts.restore': 'Restore',
   'contacts.restored': '{name} is back.',
   'contacts.delete': 'Delete contact',
@@ -74,11 +74,13 @@ const Map<String, String> contactsEn = {
   'contacts.deleted': '{name} was deleted.',
   'contacts.in_use_title': '{name} cannot be deleted',
   'contacts.in_use_archive':
-      'There are amounts or other records with them. You can move them to the archive: the records stay.',
+      'There are amounts or other records with them. You can archive them instead: the records stay.',
 
   // The list of dues
   'dues.receivable': 'They owe you',
   'dues.payable': 'You owe',
+  'dues.receivable_past': 'They owed you',
+  'dues.payable_past': 'You owed',
   'dues.total_receivable': 'Still owed to you',
   'dues.total_payable': 'You still owe',
   'dues.total_paid_receivable': 'Paid to you',
@@ -102,12 +104,12 @@ const Map<String, String> contactsEn = {
   'dues.filter_day_help': 'With a day chosen, amounts without a day are left out.',
   'dues.filter_from_on': 'From {date}',
   'dues.filter_to_on': 'Until {date}',
-  'dues.empty_receivable': 'Nobody owes you anything. Record here what you lent or have not received yet.',
-  'dues.empty_payable': 'You do not owe anybody anything. Record here what you borrowed or have to pay somebody.',
+  'dues.empty_receivable': 'Nobody owes you anything. Add here what you lent or have not received yet.',
+  'dues.empty_payable': 'You do not owe anybody anything. Add here what you borrowed or have to pay somebody.',
   'dues.empty_filter': 'No amounts match these choices.',
   'dues.read_only': 'Your role lets you see these amounts but not change them.',
-  'dues.own_only': 'You can change the amounts you recorded. The rest is for whoever manages them.',
-  'dues.needs_contacts': 'To record a new amount you need to see the contacts, and your role does not allow that.',
+  'dues.own_only': 'You can change the amounts you added. The rest is for whoever manages them.',
+  'dues.needs_contacts': 'To add an amount you need to see the contacts, and your role does not allow that.',
   'dues.late': 'Late, was due on {date}',
   'dues.on_day': 'Due on {date}',
   'dues.no_day': 'No day set',
@@ -119,6 +121,8 @@ const Map<String, String> contactsEn = {
   'dues.one': 'Amount owed',
   'dues.you_get': '{name} owes you',
   'dues.you_give': 'You owe {name}',
+  'dues.you_got': '{name} owed you',
+  'dues.you_gave': 'You owed {name}',
   'dues.remaining': 'Still owed',
   'dues.amount': 'Whole amount',
   'dues.settled_so_far': 'Paid so far',
@@ -129,7 +133,7 @@ const Map<String, String> contactsEn = {
   'dues.notes': 'Notes',
   'dues.origin': 'Where it came from',
   'dues.origin_help': 'This amount comes from another record and is changed there.',
-  'dues.kind.other': 'Recorded here',
+  'dues.kind.other': 'Something else',
   'dues.kind.loan': 'Loan',
   'dues.kind.shared_expense': 'Shared expense',
   'dues.kind.milestone': 'Project milestone',
@@ -139,7 +143,7 @@ const Map<String, String> contactsEn = {
   'dues.origin_other': 'Another record',
 
   // Adding and editing a due
-  'dues.add': 'Record an amount',
+  'dues.add': 'Add an amount',
   'dues.edit': 'Edit amount',
   'dues.who_owes': 'Who owes?',
   'dues.receivable_help': 'A person or a company will pay you this amount.',
@@ -154,37 +158,37 @@ const Map<String, String> contactsEn = {
   'dues.amount_change': 'Show it to change it',
   'dues.fixed_help': 'Part of this amount is paid, so the contact, the currency and who owes stay as they are.',
   'dues.shared_help': 'Everybody in this workspace who may see money owed will see it.',
-  'dues.added': 'The amount is recorded.',
+  'dues.added': 'The amount was added.',
+  'dues.added_no_files': 'The amount was added, but not its files, because you left. Open it to add them.',
+  'dues.leave_saving_files':
+      'The amount is still being saved. We will tell you how it went. The files you chose will not be added.',
 
   // Cancelling, reopening and deleting
   'dues.cancel': 'No longer owed',
-  'dues.cancel_title': 'Cancel this amount?',
-  'dues.cancel_confirm': 'It is no longer counted as owed. It stays in the records, and you can bring it back.',
-  'dues.cancel_yes': 'Cancel the amount',
+  'dues.cancel_title': 'Is "{title}" no longer owed?',
+  'dues.cancel_confirm':
+      'It is marked as cancelled and leaves the total. It stays in the list, and you can bring it back at any time.',
+  'dues.cancel_yes': 'No longer owed',
   'dues.cancel_no': 'Go back',
   'dues.cancelled_done': 'The amount is cancelled.',
-  'dues.reopen': 'Bring it back as owed',
+  'dues.reopen': 'Owed again',
   'dues.reopened': 'The amount is owed again.',
   'dues.delete': 'Delete the amount',
   'dues.delete_title': 'Delete this amount?',
-  'dues.delete_confirm': 'Delete what was recorded by mistake. This cannot be undone.',
+  'dues.delete_confirm': 'Delete what was added by mistake. This cannot be undone.',
   'dues.deleted': 'The amount was deleted.',
 
   // Leaving a form
-  'contacts.leave_title': 'Leave without saving?',
-  'contacts.leave_confirm': 'What you entered will not be saved.',
-  'contacts.leave': 'Leave without saving',
-  'contacts.stay': 'Keep editing',
 
   // What went wrong
   'contacts.error.maybe_added':
       'No answer came, and the contact may have been added. Search for the name before you add it again.',
   'contacts.error.maybe_done': 'No answer came, and it may have been done. Check before you try again.',
   'contacts.error.in_use': 'There are amounts or other records with them, so they cannot be deleted.',
-  'dues.error.maybe_added': 'No answer came, and the amount may have been recorded. Trying again without a change never records it twice. If you want to change something, look in the list first.',
+  'dues.error.maybe_added': 'No answer came, and the amount may have been added. Trying again without a change never adds it twice. If you want to change something, look in the list first.',
   'dues.error.maybe_added_look':
-      'Something went wrong, and the amount may have been recorded. Look in the list before you record it again.',
-  'dues.error.in_progress': 'Your first request is still being recorded. Wait a moment and try again.',
+      'Something went wrong, and the amount may have been added. Look in the list before you add it again.',
+  'dues.error.in_progress': 'Your first request is still being saved. Wait a moment and try again.',
   'dues.error.has_payments': 'Part of this amount is paid, so it cannot be cancelled or deleted, and the contact, the currency and who owes stay as they are.',
   'dues.error.has_origin': 'This amount comes from another record. Change it there.',
 
@@ -192,7 +196,7 @@ const Map<String, String> contactsEn = {
   'activity.action.contact.created': 'Added a contact',
   'activity.action.contact.updated': 'Changed a contact',
   'activity.action.contact.deleted': 'Deleted a contact',
-  'activity.action.due.created': 'Recorded money owed',
-  'activity.action.due.updated': 'Changed money owed',
-  'activity.action.due.deleted': 'Deleted money owed',
+  'activity.action.due.created': 'Added an amount owed',
+  'activity.action.due.updated': 'Changed an amount owed',
+  'activity.action.due.deleted': 'Deleted an amount owed',
 };

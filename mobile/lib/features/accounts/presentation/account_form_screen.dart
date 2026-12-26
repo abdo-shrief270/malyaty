@@ -42,12 +42,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   late AccountType? _type = widget.account?.type;
   late String _currency;
 
-  /// As it stands in the field: zero or more, or null while there is no amount in it. [_belowZero] and the type say which
-  /// way it goes.
-  late Money? _amount = switch (widget.account?.openingBalance) {
-    null => null,
-    final opening => Money(opening.amount.abs(), opening.currency),
-  };
+  /// As it stands in the field: zero or more, zero for an empty one, or null while what is typed is no amount.
+  /// [_belowZero] and the type say which way it goes.
+  late Money? _amount;
   late bool _belowZero = widget.account?.openingBalance.isNegative ?? false;
 
   /// Null for today, whichever day that is in the workspace.
@@ -98,6 +95,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         ref.read(capabilitiesProvider).value?.baseCurrency ??
         ref.read(currentWorkspaceProvider)?.baseCurrency ??
         '';
+    _amount = Money(widget.account?.openingBalance.amount.abs() ?? 0, _currency);
     _untouched = _now;
     for (final field in [_name, _institution, _lastFour]) {
       // Whether something would be lost by leaving follows the typing.
@@ -219,12 +217,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (problems.isNotEmpty) return _show(localValidation(problems));
     final account = widget.account;
     final body = _body();
-    if (account != null && body.isEmpty) return Navigator.of(context).pop();
+    if (account != null && body.isEmpty) return closePage<void>(context);
 
     // The answer may come after the user left the form or the workspace.
     final notices = AccountNotices(context);
     final container = ProviderScope.containerOf(context, listen: false);
-    final strings = context.strings;
     final writer = ref.read(accountsLoaderProvider.notifier);
     bool isHere() => container.read(accountsOwnerProvider) == _owner;
     setState(() {
@@ -239,31 +236,18 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         if (isHere()) notices.added(saved.name, answer.modulesEnabled);
       } else {
         saved = await writer.save(account.id, body);
-        if (isHere()) notices.say(strings.t('common.saved'));
+        if (isHere()) notices.say(notices.strings.t('common.saved'));
       }
-      if (mounted) Navigator.of(context).pop(saved);
+      if (mounted) closePage(context, saved);
     } on ApiFailure catch (failure) {
-      if (mounted) {
+      if (mounted && isPageOpen(context)) {
         _show(failure);
       } else if (isHere() && failure is! UnauthenticatedFailure) {
-        notices.say(accountFailureMessage(strings, failure, adding: account == null));
+        notices.failed(failure, adding: account == null);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Future<void> _askToLeave(bool didPop) async {
-    if (didPop) return;
-    final leave = await showAppConfirm(
-      context,
-      title: context.t('accounts.leave_title'),
-      message: context.t(_busy ? 'accounts.leave_busy' : 'accounts.leave_help'),
-      confirmLabel: context.t('accounts.leave'),
-      cancelLabel: context.t('accounts.stay'),
-      danger: true,
-    );
-    if (leave && mounted) Navigator.of(context).pop();
   }
 
   /// Shows the fields of [type] from the top, or with null the types again. What was typed is kept.
@@ -271,6 +255,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     setState(() {
       _type = type;
       _error = null;
+      // The field goes with what is typed in it, and comes back empty when that was no amount.
+      _amount ??= Money(0, _currency);
     });
     final scroll = PrimaryScrollController.maybeOf(context);
     if (scroll?.hasClients ?? false) scroll!.jumpTo(0);
@@ -312,9 +298,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       );
     }
 
-    return PopScope(
-      canPop: !_isTouched && !_busy,
-      onPopInvokedWithResult: (didPop, _) => _askToLeave(didPop),
+    return LeaveGuard(
+      unsaved: _isTouched,
+      saving: _busy,
       child: AppPage(
         title: title,
         bottom: _type == null
@@ -461,9 +447,14 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               (false, true) => 'accounts.amount.card_edit',
               (false, false) => 'accounts.amount.edit',
             }),
-            help: isNew ? null : context.t('accounts.amount.edit_help'),
+            help: context.t(switch ((isNew, isCard)) {
+              (true, true) => 'accounts.amount.card_help',
+              (true, false) => 'accounts.amount.help',
+              (false, _) => 'accounts.amount.edit_help',
+            }),
             currency: _currency,
-            initialAmount: _amount?.amount,
+            initialAmount: isNew && _amount?.amount == 0 ? null : _amount?.amount,
+            emptyIsZero: true,
             error: fieldError(_error, 'opening_balance'),
             onChanged: (amount) {
               _changed('opening_balance');

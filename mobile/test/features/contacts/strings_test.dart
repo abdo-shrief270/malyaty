@@ -57,7 +57,7 @@ void main() {
       for (final role in ContactRole.values) ...['contacts.role.${role.name}', 'contacts.only.${role.name}'],
       for (final direction in DueDirection.values)
         for (final key in ['', 'total_', 'total_paid_', 'empty_']) 'dues.$key${direction.name}',
-      for (final direction in DueDirection.values) 'dues.${direction.name}_help',
+      for (final direction in DueDirection.values) ...['dues.${direction.name}_help', 'dues.${direction.name}_past'],
       for (final state in DueState.values) 'dues.state.${state.name}',
       for (final kind in DueKind.values) 'dues.kind.${kind.api}',
     ];

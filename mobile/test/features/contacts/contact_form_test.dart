@@ -86,7 +86,7 @@ void main() {
         // What was typed is still there.
         await scrollTo(tester, find.text('ليلى'));
         await goBack(tester);
-        await tester.tap(find.text(t('contacts.leave')));
+        await tester.tap(find.text(t('leave.unsaved')));
         await tester.pumpAndSettle();
         expect(h.api.sent('GET /contacts').length, before + 1);
       });
@@ -103,14 +103,76 @@ void main() {
       await tester.pumpAndSettle();
       await fill(tester, 'contact-name', 'ليلى');
       await goBack(tester);
-      expect(find.text(t('contacts.leave_confirm')), findsOneWidget);
-      await tester.tap(find.text(t('contacts.stay')));
+      expect(find.text(t('leave.help')), findsOneWidget);
+      await tester.tap(find.text(t('leave.stay')));
       await tester.pumpAndSettle();
       expect(find.text('ليلى'), findsOneWidget);
       await goBack(tester);
-      await tester.tap(find.text(t('contacts.leave')));
+      await tester.tap(find.text(t('leave.unsaved')));
       await tester.pumpAndSettle();
       expect(byKey('contact-save'), findsNothing);
+    });
+  });
+
+  group('leaving while a new contact is being saved', () {
+    /// The question about leaving is open, and the save is not answered yet.
+    Future<(ContactsHarness, Completer<http.Response>)> leaving(WidgetTester tester) async {
+      final h = ContactsHarness();
+      await h.go(tester, 'contacts');
+      await tapVisible(tester, byKey('contacts-add'));
+      await fill(tester, 'contact-name', 'ليلى');
+      final late = Completer<http.Response>();
+      h.api.on('POST /contacts', (_) => late.future);
+      await scrollTo(tester, byKey('contact-save'));
+      await tester.tap(byKey('contact-save'));
+      await tester.pump();
+      await tester.tap(find.byType(BackButton).hitTestable());
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(t('leave.saving')), findsOneWidget);
+      expect(find.text(t('leave.help')), findsNothing, reason: 'it may well be saved');
+      return (h, late);
+    }
+
+    Future<void> leave(WidgetTester tester) async {
+      await tester.tap(find.text(t('leave.go')));
+      await tester.pumpAndSettle();
+      expect(byKey('contact-save'), findsNothing);
+    }
+
+    http.Response made() => FakeApi.jsonResponse({'data': contactJson('new1', 'ليلى')}, 201);
+
+    testWidgets('it is saved before the answer: the form closes', (tester) async {
+      final (_, late) = await leaving(tester);
+      late.complete(made());
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(byKey('contact-save'), findsNothing);
+      expect(find.text(t('contacts.added', params: {'name': 'ليلى'})), findsOneWidget);
+    });
+
+    testWidgets('it is saved afterwards, and says so', (tester) async {
+      final (_, late) = await leaving(tester);
+      await leave(tester);
+      late.complete(made());
+      await tester.pumpAndSettle();
+      expect(find.text(t('contacts.added', params: {'name': 'ليلى'})), findsOneWidget);
+      expect(byKey('contacts-add'), findsOneWidget, reason: 'nothing else closed');
+    });
+
+    testWidgets('it fails afterwards, and says why', (tester) async {
+      final (_, late) = await leaving(tester);
+      await leave(tester);
+      late.complete(FakeApi.error(403, 'forbidden', ''));
+      await tester.pumpAndSettle();
+      expect(find.text(t('leave.not_saved', params: {'reason': t('error.forbidden')})), findsOneWidget);
+    });
+
+    testWidgets('nobody knows afterwards, and it says so', (tester) async {
+      final (_, late) = await leaving(tester);
+      await leave(tester);
+      late.completeError(http.ClientException('lost'));
+      await tester.pumpAndSettle();
+      expect(find.text(t('contacts.error.maybe_added')), findsOneWidget);
     });
   });
 

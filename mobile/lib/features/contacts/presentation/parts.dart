@@ -60,47 +60,17 @@ class _OwnerGuardState extends ConsumerState<OwnerGuard> {
   }
 }
 
-/// Closes the page [context] belongs to with [result], and a question or a sheet that is still open on top of it.
-void closePage<T>(BuildContext context, [T? result]) {
-  final page = ModalRoute.of(context);
-  Navigator.of(context)
-    ..popUntil((route) => route == page || route.isFirst)
-    ..pop(result);
-}
-
-/// Asks before a form with something in it is left by the back button or the back gesture.
-class LeaveGuard extends StatelessWidget {
-  const LeaveGuard({super.key, required this.unsaved, required this.child});
-
-  final bool unsaved;
-  final Widget child;
-
-  Future<void> _ask(BuildContext context) async {
-    final leave = await showAppConfirm(
-      context,
-      title: context.t('contacts.leave_title'),
-      message: context.t('contacts.leave_confirm'),
-      confirmLabel: context.t('contacts.leave'),
-      cancelLabel: context.t('contacts.stay'),
-      danger: true,
-    );
-    if (leave && context.mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      PopScope(canPop: !unsaved, onPopInvokedWithResult: (didPop, _) => didPop ? null : _ask(context), child: child);
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Failures
 
 /// What was tried when something failed: a lost answer means something else for each.
 enum Tried { load, addContact, addDue, change }
 
+/// Whether nobody knows what became of the write that ended with [error].
+bool _isLost(Object error) => error is NetworkFailure || (error is ServerFailure && error.status != 503);
+
 String contactsFailureMessage(AppStrings strings, Object error, [Tried tried = Tried.change]) {
-  final lost = error is NetworkFailure || (error is ServerFailure && error.status != 503);
-  if (lost && tried != Tried.load) {
+  if (_isLost(error) && tried != Tried.load) {
     return strings.t(switch (tried) {
       Tried.addContact => 'contacts.error.maybe_added',
       // The API keeps its answer to a request that failed there: sending it again brings the same one.
@@ -119,6 +89,15 @@ String contactsFailureMessage(AppStrings strings, Object error, [Tried tried = T
     'idempotency_key_reused' => strings.t('dues.error.maybe_added_look'),
     _ => failureMessage(strings, error),
   };
+}
+
+/// What to say about a save that failed after its form was left. The next form records a due anew, so it never promises
+/// that a second try is safe.
+String leftFormMessage(AppStrings strings, ApiFailure failure, Tried tried) {
+  final unknown = _isLost(failure) || failure.code.startsWith('idempotency_');
+  if (unknown && tried == Tried.addDue) return strings.t('dues.error.maybe_added_look');
+  if (unknown) return contactsFailureMessage(strings, failure, tried);
+  return strings.t('leave.not_saved', {'reason': contactsFailureMessage(strings, failure, tried)});
 }
 
 /// The sentence under a form for [error]. Shows nothing when one of the form's [fields] says it already.
@@ -633,9 +612,16 @@ List<Widget> dueStatus(BuildContext context, Due due) {
   ];
 }
 
-/// Who owes whom, in words.
-String dueSentence(AppStrings strings, Due due) =>
-    strings.t(due.direction == DueDirection.receivable ? 'dues.you_get' : 'dues.you_give', {'name': due.contact.name});
+/// Who owes whom, in words, or who did once it is paid or cancelled.
+String dueSentence(AppStrings strings, Due due) => strings.t(
+  switch ((due.direction, due.isOwed)) {
+    (DueDirection.receivable, true) => 'dues.you_get',
+    (DueDirection.receivable, false) => 'dues.you_got',
+    (DueDirection.payable, true) => 'dues.you_give',
+    (DueDirection.payable, false) => 'dues.you_gave',
+  },
+  {'name': due.contact.name},
+);
 
 /// A due in a list. On the screen of its contact it is named by what it is for.
 class DueRow extends StatelessWidget {
@@ -652,7 +638,10 @@ class DueRow extends StatelessWidget {
     onTap: onTap,
     amount: DueFigure(due),
     lines: [
-      Text(withContact ? due.title : context.t('dues.${due.direction.name}'), style: AppText.caption),
+      Text(
+        withContact ? due.title : context.t('dues.${due.direction.name}${due.isOwed ? '' : '_past'}'),
+        style: AppText.caption,
+      ),
       ...dueStatus(context, due),
     ],
   );

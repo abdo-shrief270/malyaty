@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/core/session/session_providers.dart';
 import 'package:malyaty/core/widgets/widgets.dart';
+import 'package:malyaty/features/categories/presentation/categories_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
@@ -202,6 +205,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(t('tags.deleted', params: {'name': 'المدرسة'})), findsOneWidget);
     expect(tag('t1'), findsNothing);
+  });
+
+  testWidgets('what the API refused does not come back while it is out of reach, nor from the phone', (tester) async {
+    final h = await openTags(tester);
+    expect(tag('t1'), findsOneWidget);
+    expect(h.prefs.values['cache.tags.01WSHOME'], contains('t1'));
+
+    h.api.fails('GET /tags', 403, 'forbidden', message: '');
+    h.container.invalidate(tagFeedLoaderProvider(''));
+    await tester.pumpAndSettle();
+    expect(find.text(t('error.forbidden')), findsOneWidget);
+    expect(h.prefs.values['cache.tags.01WSHOME'], isNot(contains('t1')));
+
+    final late = Completer<http.Response>();
+    h.api.on('GET /tags', (_) => late.future);
+    h.container.invalidate(tagFeedLoaderProvider(''));
+    await tester.pump();
+    expect(tag('t1'), findsNothing, reason: 'also while it loads again');
+    late.completeError(http.ClientException('lost'));
+    await tester.pumpAndSettle();
+    expect(tag('t1'), findsNothing);
+    expect(find.text(t('error.forbidden')), findsOneWidget);
+  });
+
+  testWidgets('it is saved while a question is in front of the form: the form closes with it', (tester) async {
+    final h = await openTags(tester);
+    await tapVisible(tester, tag('t1'));
+    await type(tester, 'tag-name', 'الحضانة');
+    final late = Completer<http.Response>();
+    h.api.on('PATCH /tags/t1', (_) => late.future);
+    await tester.tap(find.byKey(const Key('tag-save')));
+    await tester.pump();
+    // Whatever opens above it.
+    showAppConfirm(
+      tester.element(find.byKey(const Key('tag-save'))),
+      title: '?',
+      message: 'above',
+      confirmLabel: 'yes',
+    ).ignore();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('above'), findsOneWidget);
+    late.complete(FakeApi.jsonResponse({'data': tagJson('t1', 'الحضانة')}));
+    await tester.pumpAndSettle();
+    expect(find.text('above'), findsNothing);
+    expect(find.byKey(const Key('tag-save')), findsNothing);
+    expect(tag('t2'), findsOneWidget);
   });
 
   testWidgets('a viewer reads tags, also the last ones without a connection', (tester) async {

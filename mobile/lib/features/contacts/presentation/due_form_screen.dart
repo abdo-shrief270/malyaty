@@ -148,24 +148,34 @@ class _FormState extends ConsumerState<_Form> {
       for (final MapEntry(:key, :value) in _now().entries)
         if (due == null ? value != null : value != _before[key]) key: value is Money ? value.toJson() : value,
     };
-    if (body.isEmpty) return closePage(context);
+    if (body.isEmpty) return closePage<void>(context);
 
     setState(() {
       _busy = true;
       _error = null;
     });
-    final owner = ref.read(contactsOwnerProvider);
+    // The answer may come after the user left the form or the workspace.
+    final messages = LateMessages(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final owner = container.read(contactsOwnerProvider);
+    bool isHere() => container.read(contactsOwnerProvider) == owner;
     final api = ref.read(contactsApiProvider);
     final changes = ref.read(contactsChangesProvider.notifier);
     try {
       final saved = due == null ? await changes.createDue(body, once: _once) : await changes.saveDue(due.id, body);
       // From here on the due exists: whatever happens to its files, the form is not sent again.
-      if (!mounted || ref.read(contactsOwnerProvider) != owner) return;
-      showAppMessage(context, context.t(due == null ? 'dues.added' : 'common.saved'));
+      if (!isHere()) return;
+      final open = mounted && isPageOpen(context);
+      final done = due != null
+          ? 'common.saved'
+          : open || _files.isEmpty
+          ? 'dues.added'
+          : 'dues.added_no_files';
+      messages.say(messages.strings.t(done));
+      if (!open || !mounted) return;
       if (_files.isNotEmpty) {
         // A question about leaving may still be open.
-        final page = ModalRoute.of(context);
-        Navigator.of(context).popUntil((route) => route == page || route.isFirst);
+        closeAbove(context);
         await uploadChosenFiles(
           context,
           recordType: 'due',
@@ -173,13 +183,16 @@ class _FormState extends ConsumerState<_Form> {
           files: _files,
           load: () async => (await api.due(saved.id)).attachments,
         );
-        if (!mounted || ref.read(contactsOwnerProvider) != owner) return;
+        if (!mounted || !isHere()) return;
       }
       closePage(context, saved);
     } on ApiFailure catch (failure) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      _show(failure);
+      if (mounted && isPageOpen(context)) {
+        setState(() => _busy = false);
+        _show(failure);
+      } else if (isHere() && failure is! UnauthenticatedFailure) {
+        messages.say(leftFormMessage(messages.strings, failure, due == null ? Tried.addDue : Tried.change));
+      }
     }
   }
 
@@ -207,7 +220,9 @@ class _FormState extends ConsumerState<_Form> {
     final fixed = due?.hasPayments ?? false;
     void changed([String? _]) => setState(() {});
     return LeaveGuard(
-      unsaved: _busy || _amountTouched || _files.isNotEmpty || !mapEquals(_now(), _before),
+      unsaved: _amountTouched || _files.isNotEmpty || !mapEquals(_now(), _before),
+      saving: _busy,
+      savingMessage: _files.isEmpty ? null : context.t('dues.leave_saving_files'),
       child: AppPage(
         title: context.t(due == null ? 'dues.add' : 'dues.edit'),
         bottom: Column(

@@ -135,6 +135,31 @@ void main() {
       expect(h.kept, isNot(contains('قديم جدًا')));
     });
 
+    testWidgets('what the API refused does not come back while it is out of reach', (tester) async {
+      final h = ContactsHarness();
+      await h.go(tester, 'dues');
+      await scrollTo(tester, byKey('due-d1'));
+      h.api.fails('GET /dues', 403, 'forbidden', message: '');
+      h.container.read(contactsChangesProvider.notifier).reload();
+      await tester.pumpAndSettle();
+      expect(find.text(t('error.forbidden')), findsOneWidget);
+
+      final late = Completer<http.Response>();
+      h.api.on('GET /dues', (_) => late.future);
+      h.container.read(contactsChangesProvider.notifier).reload();
+      await tester.pump();
+      expect(byKey('due-d1'), findsNothing, reason: 'also while it loads again');
+      late.completeError(http.ClientException('lost'));
+      await tester.pumpAndSettle();
+      expect(byKey('due-d1'), findsNothing);
+      expect(find.text(t('error.forbidden')), findsOneWidget);
+
+      h.api.on('GET /dues', (request) => FakeApi.jsonResponse(h.duesPage(request.url.queryParameters)));
+      h.container.read(contactsChangesProvider.notifier).reload();
+      await tester.pumpAndSettle();
+      await scrollTo(tester, byKey('due-d1'));
+    });
+
     testWidgets('a viewer changes nothing', (tester) async {
       final h = ContactsHarness(permissions: viewerRights)..knowsDue('d1');
       await h.go(tester, 'dues');
@@ -236,6 +261,30 @@ void main() {
       }
     });
 
+    for (final (status, direction, sentence) in [
+      ('settled', 'receivable', 'dues.you_got'),
+      ('cancelled', 'receivable', 'dues.you_got'),
+      ('settled', 'payable', 'dues.you_gave'),
+      ('cancelled', 'payable', 'dues.you_gave'),
+    ]) {
+      testWidgets('$status, $direction: it is not owed any more, here and beside the contact', (tester) async {
+        final h = ContactsHarness()
+          ..knowsContact('mona')
+          ..knowsDue('d9');
+        h.owed = [dueJson('d9', direction: direction, settled: status == 'settled' ? 500000 : 0, status: status)];
+        await h.start(tester, (c) => openContact(c, 'mona'));
+        await tapVisible(tester, byKey('dues-all'));
+        await scrollTo(tester, byKey('due-d9'));
+        final row = find.descendant(of: byKey('due-d9'), matching: find.textContaining(t('dues.${direction}_past')));
+        expect(row, findsOneWidget);
+        await tapVisible(tester, byKey('due-d9'));
+        expect(find.text(t(sentence, params: {'name': 'منى السيد'})), findsOneWidget);
+        for (final present in ['dues.you_get', 'dues.you_give']) {
+          expect(find.text(t(present, params: {'name': 'منى السيد'})), findsNothing);
+        }
+      });
+    }
+
     testWidgets('is cancelled after a question, opened again, and deleted; the list behind follows', (tester) async {
       final h = ContactsHarness()..knowsDue('d1');
       await h.go(tester, 'dues');
@@ -287,6 +336,23 @@ void main() {
       await say(tester, 'dues.delete');
       expect(find.text(t('dues.deleted')), findsOneWidget);
     });
+
+    for (final (status, code) in [(403, 'forbidden'), (404, 'not_found')]) {
+      testWidgets('after a $status it does not come back while the API is out of reach', (tester) async {
+        final h = ContactsHarness()..knowsDue('d1');
+        await h.start(tester, (c) => openDue(c, 'd1'));
+        expect(find.text('سلفة للسيارة'), findsOneWidget);
+        h.api.fails('GET /dues/d1', status, code, message: '');
+        h.container.read(contactsChangesProvider.notifier).reload();
+        await tester.pumpAndSettle();
+        expect(find.text('سلفة للسيارة'), findsNothing);
+        h.api.on('GET /dues/d1', (_) => throw http.ClientException('lost'));
+        h.container.read(contactsChangesProvider.notifier).reload();
+        await tester.pumpAndSettle();
+        expect(find.text('سلفة للسيارة'), findsNothing);
+        expect(byKey('due-edit'), findsNothing);
+      });
+    }
 
     testWidgets('closes with its workspace, and is not asked for in the next', (tester) async {
       final h = ContactsHarness()..knowsDue('d1');
@@ -406,7 +472,7 @@ void main() {
       await complete(tester);
       await tapVisible(tester, byKey('due-save'));
       await goBack(tester);
-      await say(tester, 'contacts.leave');
+      await say(tester, 'leave.unsaved');
       await scrollTo(tester, byKey('due-made1'));
     });
 
@@ -488,9 +554,92 @@ void main() {
       await fill(tester, 'due-amount', '-');
       await fill(tester, 'due-amount', '5');
       await goBack(tester);
-      expect(find.text(t('contacts.leave_confirm')), findsOneWidget);
-      await say(tester, 'contacts.leave');
+      expect(find.text(t('leave.help')), findsOneWidget);
+      await say(tester, 'leave.unsaved');
       expect(byKey('due-save'), findsNothing);
+    });
+
+    group('leaving while it is being saved', () {
+      /// The question about leaving is open, and the save is not answered yet.
+      Future<(ContactsHarness, Completer<http.Response>)> leaving(WidgetTester tester, {bool file = false}) async {
+        final h = ContactsHarness(source: FakeAttachmentSource()..next = [phoneFile('عقد.pdf')]);
+        final late = Completer<http.Response>();
+        h.api.on('POST /dues', (_) => late.future);
+        await h.start(tester, addDue);
+        await complete(tester);
+        if (file) {
+          await tapVisible(tester, byKey('attachment-add'));
+          await tapVisible(tester, byKey('attachment-from-files'));
+        }
+        await scrollTo(tester, byKey('due-save'));
+        await tester.tap(byKey('due-save'));
+        await tester.pump();
+        await tester.tap(find.byType(BackButton).hitTestable());
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(t('leave.help')), findsNothing, reason: 'it may well be recorded');
+        expect(find.text(t(file ? 'dues.leave_saving_files' : 'leave.saving')), findsOneWidget);
+        return (h, late);
+      }
+
+      Future<void> leave(WidgetTester tester) async {
+        await say(tester, 'leave.go');
+        expect(byKey('due-save'), findsNothing);
+      }
+
+      http.Response made() => FakeApi.jsonResponse({'data': dueJson('made1')}, 201);
+
+      testWidgets('it is recorded before the answer: the form closes', (tester) async {
+        final (_, late) = await leaving(tester);
+        late.complete(made());
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(byKey('due-save'), findsNothing);
+        expect(find.text(t('dues.added')), findsOneWidget);
+      });
+
+      testWidgets('it is recorded afterwards, and says so', (tester) async {
+        final (_, late) = await leaving(tester);
+        await leave(tester);
+        late.complete(made());
+        await tester.pumpAndSettle();
+        expect(find.text(t('dues.added')), findsOneWidget);
+      });
+
+      testWidgets('its files stay behind, and it says so', (tester) async {
+        final (h, late) = await leaving(tester, file: true);
+        await leave(tester);
+        late.complete(made());
+        await tester.pumpAndSettle();
+        expect(find.text(t('dues.added_no_files')), findsOneWidget);
+        expect(h.api.sent('POST /attachments'), isEmpty);
+      });
+
+      testWidgets('its files go up when the question was not answered yet', (tester) async {
+        final (h, late) = await leaving(tester, file: true);
+        h.api.json('POST /attachments', {'data': fileJson('f1', 'عقد.pdf')}, status: 201);
+        h.knowsDue('made1');
+        late.complete(made());
+        await tester.pumpAndSettle();
+        expect(h.api.sent('POST /attachments'), hasLength(1));
+        expect(byKey('due-save'), findsNothing);
+      });
+
+      for (final (reason, answer, sentence) in <(String, void Function(Completer<http.Response>), String)>[
+        (
+          'it is refused',
+          (late) => late.complete(FakeApi.error(403, 'forbidden', '')),
+          t('leave.not_saved', params: {'reason': t('error.forbidden')}),
+        ),
+        ('nobody knows', (late) => late.completeError(http.ClientException('lost')), t('dues.error.maybe_added_look')),
+      ]) {
+        testWidgets('$reason afterwards, and it says so', (tester) async {
+          final (_, late) = await leaving(tester);
+          await leave(tester);
+          answer(late);
+          await tester.pumpAndSettle();
+          expect(find.text(sentence), findsOneWidget);
+        });
+      }
     });
 
     testWidgets('an untouched form closes without a question', (tester) async {
@@ -498,7 +647,7 @@ void main() {
       await h.start(tester, (c) => openDue(c, 'd1'));
       await tapVisible(tester, byKey('due-edit'));
       await goBack(tester);
-      expect(find.text(t('contacts.leave_confirm')), findsNothing);
+      expect(find.text(t('leave.help')), findsNothing);
       expect(byKey('due-save'), findsNothing);
     });
 

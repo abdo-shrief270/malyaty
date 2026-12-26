@@ -39,7 +39,7 @@ void main() {
       await tapVisible(tester, save);
       expect(find.text(t('accounts.error.check', language: language)), findsOneWidget);
       expect(find.text(t('validation.required', language: language)), findsOneWidget);
-      expect(find.text(t('accounts.error.amount', language: language)), findsOneWidget);
+      expect(find.text(t('accounts.error.amount', language: language)), findsNothing, reason: 'nothing typed is 0');
       expect(h.api.sent('POST /accounts'), isEmpty);
 
       await write(tester, 'account-name', '  بطاقتي ');
@@ -212,7 +212,7 @@ void main() {
       await tapVisible(tester, save);
       expect(find.text(t('accounts.error.maybe_added')).hitTestable(), findsOneWidget);
       await goBack(tester);
-      await answer(tester, t('accounts.leave'));
+      await answer(tester, t('leave.unsaved'));
       await scrollTo(tester, account('new'));
     });
   }
@@ -229,8 +229,8 @@ void main() {
       await openForm(tester, 'cash');
       await write(tester, 'account-name', 'درج');
       await goBack(tester);
-      expect(find.text(t('accounts.leave_help')), findsOneWidget);
-      await answer(tester, t('accounts.stay'));
+      expect(find.text(t('leave.help')), findsOneWidget);
+      await answer(tester, t('leave.stay'));
       expect(find.text('درج'), findsOneWidget);
 
       await write(tester, 'account-opening_balance', '5');
@@ -240,14 +240,128 @@ void main() {
       await tester.pump();
       await tester.tap(find.byType(BackButton).hitTestable());
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text(t('accounts.leave_busy')), findsOneWidget);
-      await tester.tap(find.text(t('accounts.leave')));
+      expect(find.text(t('leave.saving')), findsOneWidget);
+      await tester.tap(find.text(t('leave.go')));
       await tester.pumpAndSettle();
       late.complete(FakeApi.error(500, 'server_error', ''));
       await tester.pumpAndSettle();
       expect(find.text(t('accounts.error.maybe_added')), findsOneWidget);
     },
   );
+
+  /// A new account whose save has been sent and is not answered yet.
+  Future<(Harness, Completer<http.Response>)> saving(WidgetTester tester, {String type = 'cash'}) async {
+    final h = await openAccounts(tester, type: type == 'custody' ? 'business' : 'personal');
+    await openForm(tester, type);
+    if (type == 'custody') {
+      h.api.json('GET /members', {
+        'data': [memberJson(id: 'm1', name: 'Sara Adel', isMe: true)],
+        'meta': {'next_cursor': null},
+      });
+      await tapVisible(tester, field('holder_user_id'));
+      await tester.tap(find.text('Sara Adel').last);
+      await tester.pumpAndSettle();
+    }
+    await write(tester, 'account-name', 'درج');
+    final late = Completer<http.Response>();
+    h.api.on('POST /accounts', (_) => late.future);
+    await scrollTo(tester, save);
+    await tester.tap(save);
+    await tester.pump();
+    return (h, late);
+  }
+
+  void arrives(Harness h, Completer<http.Response> late) {
+    final made = accountJson('new', 'درج', type: 'cash');
+    serveAccounts(h.api, [...someAccounts(), made]);
+    late.complete(FakeApi.jsonResponse(created(made), 201));
+  }
+
+  testWidgets('it is saved while the question about leaving is open: the form closes with it', (tester) async {
+    final (h, late) = await saving(tester);
+    await tester.tap(find.byType(BackButton).hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(t('leave.saving')), findsOneWidget);
+    arrives(h, late);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(save, findsNothing, reason: 'a second Save would add it again');
+    expect(find.text(t('accounts.added', params: {'name': 'درج'})), findsOneWidget);
+    await scrollTo(tester, account('new'));
+  });
+
+  for (final (sheet, type) in [('currency', 'cash'), ('opening_on', 'cash'), ('holder_user_id', 'custody')]) {
+    testWidgets('it is saved while the choice of $sheet is open: the form closes with it', (tester) async {
+      final (h, late) = await saving(tester, type: type);
+      await Scrollable.ensureVisible(tester.element(field(sheet)));
+      await tester.pump();
+      await tester.tap(field(sheet));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(save.hitTestable(), findsNothing, reason: 'something is in front of the form');
+      arrives(h, late);
+      await tester.pumpAndSettle();
+      expect(save, findsNothing);
+      expect(account('cash'), findsOneWidget, reason: 'the list is in front');
+    });
+  }
+
+  testWidgets('it is saved while the form is closing: only the form goes', (tester) async {
+    final (h, late) = await saving(tester);
+    await tester.tap(find.byType(BackButton).hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text(t('leave.go')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    arrives(h, late);
+    await tester.pumpAndSettle();
+    expect(save, findsNothing);
+    expect(accountsTab, findsOneWidget);
+    expect(find.text(t('accounts.added', params: {'name': 'درج'})), findsOneWidget);
+  });
+
+  testWidgets('it fails while the question about leaving is open: the question goes and the reason stands', (
+    tester,
+  ) async {
+    final (_, late) = await saving(tester);
+    await tester.tap(find.byType(BackButton).hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    late.complete(FakeApi.error(403, 'forbidden', ''));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(t('error.forbidden')).hitTestable(), findsOneWidget);
+    expect(find.text('درج'), findsOneWidget);
+  });
+
+  testWidgets('it is refused after the form was left: it says that nothing was saved', (tester) async {
+    final (_, late) = await saving(tester);
+    await tester.tap(find.byType(BackButton).hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text(t('leave.go')));
+    await tester.pumpAndSettle();
+    late.complete(FakeApi.error(403, 'forbidden', ''));
+    await tester.pumpAndSettle();
+    expect(find.text(t('leave.not_saved', params: {'reason': t('error.forbidden')})), findsOneWidget);
+  });
+
+  testWidgets('no amount is 0, untouched or emptied; what is no amount is refused', (tester) async {
+    final h = await openAccounts(tester);
+    await openForm(tester, 'bank');
+    await write(tester, 'account-name', 'فارغ');
+    final amount = find.descendant(of: field('opening_balance'), matching: find.byType(TextField));
+    expect(tester.widget<TextField>(amount).controller!.text, isEmpty);
+    expect(find.text(t('accounts.amount.help')), findsOneWidget);
+
+    await write(tester, 'account-opening_balance', '1.2.3');
+    await tapVisible(tester, save);
+    expect(find.text(t('amount.number')), findsOneWidget);
+    expect(h.api.sent('POST /accounts'), isEmpty);
+
+    await write(tester, 'account-opening_balance', '');
+    accepts(h, accountJson('new', 'فارغ'));
+    await tapVisible(tester, save);
+    expect(h.api.lastBody('POST /accounts'), containsPair('opening_balance', moneyJson(0)));
+  });
 
   testWidgets('another workspace became the current one: nothing typed is sent to it', (tester) async {
     final h = await openAccounts(
@@ -419,7 +533,7 @@ void main() {
       await tapVisible(tester, save);
       expect(find.text(t('error.generic')), findsOneWidget);
       await goBack(tester);
-      await answer(tester, t('accounts.leave'));
+      await answer(tester, t('leave.unsaved'));
       expect(find.text('راتبي'), findsOneWidget, reason: 'the account behind the form is fresh');
     });
   });

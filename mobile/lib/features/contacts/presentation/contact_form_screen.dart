@@ -118,25 +118,34 @@ class _FormState extends ConsumerState<_Form> {
       for (final MapEntry(:key, :value) in now.entries)
         if (contact == null || value != _before[key]) key: value,
     };
-    if (body.isEmpty) return closePage(context);
+    if (body.isEmpty) return closePage<void>(context);
 
     setState(() {
       _busy = true;
       _error = null;
     });
+    // The answer may come after the user left the form or the workspace.
+    final messages = LateMessages(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final owner = container.read(contactsOwnerProvider);
+    bool isHere() => container.read(contactsOwnerProvider) == owner;
     final changes = ref.read(contactsChangesProvider.notifier);
     try {
       final saved = contact == null ? await changes.createContact(body) : await changes.saveContact(contact.id, body);
-      if (!mounted) return;
-      showAppMessage(
-        context,
-        contact == null ? context.t('contacts.added', {'name': saved.name}) : context.t('common.saved'),
+      if (!isHere()) return;
+      messages.say(
+        contact == null
+            ? messages.strings.t('contacts.added', {'name': saved.name})
+            : messages.strings.t('common.saved'),
       );
-      closePage(context, saved);
+      if (mounted) closePage(context, saved);
     } on ApiFailure catch (failure) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      _show(failure);
+      if (mounted && isPageOpen(context)) {
+        setState(() => _busy = false);
+        _show(failure);
+      } else if (isHere() && failure is! UnauthenticatedFailure) {
+        messages.say(leftFormMessage(messages.strings, failure, contact == null ? Tried.addContact : Tried.change));
+      }
     }
   }
 
@@ -154,7 +163,8 @@ class _FormState extends ConsumerState<_Form> {
     final contact = widget.contact;
     void changed([String? _]) => setState(() {});
     return LeaveGuard(
-      unsaved: _busy || !mapEquals(_now(), _before),
+      unsaved: !mapEquals(_now(), _before),
+      saving: _busy,
       child: AppPage(
         title: context.t(contact == null ? 'contacts.add' : 'contacts.edit'),
         bottom: Column(
