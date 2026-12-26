@@ -27,6 +27,13 @@
     "error": "We could not load this.",
     "retry": "Try again"
   },
+  "unsaved": {
+    "title": "Leave without saving?",
+    "text": "What you typed is not saved yet.",
+    "stay": "Keep writing",
+    "leave": "Leave without saving",
+    "gone": "What you typed was not saved."
+  },
   "errors": {
     "unknown": "Something went wrong. Try again.",
     "server": "We could not reach the service. Check your connection and try again.",

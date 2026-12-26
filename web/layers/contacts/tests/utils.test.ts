@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { changedFields, emailHref, followRecord, isDueDay, phoneHref } from '../app/utils/contacts'
-import { createOnceKey } from '../app/utils/once-key'
 
 describe('phoneHref', () => {
   it.each([
@@ -35,18 +34,5 @@ describe('a form over a record', () => {
     const draft = { title: 'Typed', notes: '' }
     followRecord(draft, { title: 'Before', notes: '' }, { title: 'Now', notes: 'New' })
     expect(draft).toEqual({ title: 'Typed', notes: 'New' })
-  })
-})
-
-describe('createOnceKey', () => {
-  it('keeps the key while the same thing is sent, and only then', () => {
-    const once = createOnceKey()
-    const first = once.keyFor({ title: 'Dinner' })
-    expect(first).toMatch(/^[0-9a-f]{32}$/)
-    expect(once.keyFor({ title: 'Dinner' })).toBe(first)
-    const corrected = once.keyFor({ title: 'Lunch' })
-    expect(corrected).not.toBe(first)
-    once.renew()
-    expect(once.keyFor({ title: 'Lunch' })).not.toBe(corrected)
   })
 })

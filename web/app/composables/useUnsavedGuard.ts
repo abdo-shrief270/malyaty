@@ -1,8 +1,7 @@
-import { onRelease } from '#layers/attachments/app/utils/releases'
-
 /**
  * Keeps what somebody typed from going away without a word: asks before the page is left or a dialog is closed, and
- * says so afterwards where nobody can be asked (another workspace was opened).
+ * says so afterwards where nobody can be asked (another workspace was opened, or the form went away with the right to
+ * change the record).
  *
  *   const guard = useUnsavedGuard(() => dirty.value)
  *   <UnsavedQuestion :guard="guard" />
@@ -48,7 +47,7 @@ export function useUnsavedGuard(isDirty: () => boolean) {
   onRelease(() => {
     window.removeEventListener('beforeunload', onUnload)
     if (off) return
-    if (isDirty()) toasts.push(t('contacts.unsaved.gone'), 'attention')
+    if (isDirty()) toasts.push(t('unsaved.gone'), 'attention')
     off = true
     settle(false)
   })
