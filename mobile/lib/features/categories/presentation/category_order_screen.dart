@@ -56,7 +56,7 @@ class _CategoryOrderScreenState extends ConsumerState<CategoryOrderScreen> {
       ]);
       if (!mounted) return;
       showAppMessage(context, context.t('categories.reorder_saved'));
-      Navigator.of(context).pop();
+      closePage<void>(context);
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure);
     } finally {

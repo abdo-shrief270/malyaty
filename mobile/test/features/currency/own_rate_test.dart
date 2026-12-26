@@ -148,6 +148,23 @@ void main() {
     expect(h.api.lastBody(put)['on'], '2026-12-15');
   });
 
+  testWidgets('it is saved while the form is closing: the list behind it stays', (tester) async {
+    final h = await openRate(tester, 'USD');
+    await write(tester, 'rate-number', '60');
+    final late = Completer<http.Response>();
+    h.api.on(put, (_) => late.future);
+    await scrollTo(tester, save);
+    await tester.tap(save);
+    await tester.pump();
+    await tester.tap(find.byType(BackButton).hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    late.complete(FakeApi.jsonResponse({'data': rateJson('USD', '60.00000000', own: true)}));
+    await tester.pumpAndSettle();
+    expect(save, findsNothing);
+    expect(rate('USD'), findsOneWidget);
+  });
+
   testWidgets('what is no rate is said before anything is sent', (tester) async {
     final h = await openRate(tester, 'USD');
     await tester.tap(save);

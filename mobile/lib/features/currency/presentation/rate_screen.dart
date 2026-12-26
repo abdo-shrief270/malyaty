@@ -68,7 +68,7 @@ class _RateScreenState extends ConsumerState<RateScreen> {
       await write();
       if (!mounted) return;
       showAppMessage(context, done);
-      Navigator.of(context).pop();
+      closePage<void>(context);
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure);
     } finally {

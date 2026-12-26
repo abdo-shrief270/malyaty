@@ -126,7 +126,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       danger: true,
     );
     if (!mounted) return;
-    if (deleted) return Navigator.of(context).pop();
+    if (deleted) return closePage<void>(context);
     final error = _error;
     if (error is ApiFailure && error.code == 'account_in_use' && !account.isArchived && account.canArchive) {
       setState(() => _error = null);

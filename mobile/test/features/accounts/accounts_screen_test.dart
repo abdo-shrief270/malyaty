@@ -44,8 +44,10 @@ void main() {
         totals: totalsJson(converted: true, ratesOn: '2026-12-21', missing: ['USD']),
       );
       expect(figure(tester, total), '13,400.50');
-      expect(find.text(s('accounts.total.left')), findsOneWidget);
-      expect(find.textContaining('16,900.50'), findsOneWidget);
+      expect(find.text(s('accounts.total.all')), findsOneWidget);
+      expect(find.textContaining('16,900.50'), findsNothing, reason: 'one number and what was taken off it');
+      expect(find.textContaining(RegExp('(خصم|taking off).*3,500')), findsOneWidget);
+      expect(find.text(s('accounts.total.private')), findsOneWidget);
       expect(find.textContaining('2026'), findsOneWidget, reason: 'the day of the rates');
       expect(find.textContaining('(USD)'), findsOneWidget, reason: 'a currency without a rate is named');
 
@@ -80,6 +82,9 @@ void main() {
     );
     expect(find.text(t('accounts.total.owed')), findsOneWidget);
     expect(figure(tester, total), '2,500');
+    expect(find.textContaining('1,000'), findsOneWidget, reason: 'what there is');
+    expect(find.textContaining('3,500'), findsOneWidget, reason: 'and what is owed');
+    expect(find.text(t('accounts.total.private')), findsNothing, reason: 'none of them is private');
     await scrollTo(tester, account('b'));
     expect(inside(account('a'), t('accounts.owed_nothing')), findsOneWidget);
     expect(inside(account('b'), t('accounts.paid_over')), findsOneWidget);
@@ -121,7 +126,7 @@ void main() {
     void nothingShows() {
       expect(find.textContaining('75'), findsNothing);
       expect(find.textContaining('3,500'), findsNothing);
-      for (final key in ['accounts.owed', 'accounts.below_zero', 'accounts.total.owed', 'accounts.total.left']) {
+      for (final key in ['accounts.owed', 'accounts.below_zero', 'accounts.total.owed', 'accounts.total.all']) {
         expect(find.text(t(key)), findsNothing, reason: key);
       }
     }
@@ -231,6 +236,50 @@ void main() {
     expect(find.text(t('home.offline')), findsOneWidget);
     await scrollTo(tester, account('salary'));
     expect(h.api.sent('GET /accounts'), isNotEmpty);
+  });
+
+  testWidgets('what the API refused does not come back while it is out of reach, nor from the phone', (tester) async {
+    final h = await openAccounts(tester);
+    expect(total, findsOneWidget);
+    expect(h.prefs.values['cache.accounts.01WSHOME.01USER'], contains('salary'));
+
+    h.api.fails('GET /accounts', 403, 'forbidden', message: '');
+    h.container.invalidate(accountsLoaderProvider);
+    await tester.pumpAndSettle();
+    expect(find.text(t('error.forbidden')), findsOneWidget);
+    expect(h.prefs.values['cache.accounts.01WSHOME.01USER'], isNot(contains('salary')));
+
+    final late = Completer<http.Response>();
+    h.api.on('GET /accounts', (_) => late.future);
+    h.container.invalidate(accountsLoaderProvider);
+    await tester.pump();
+    expect(total, findsNothing, reason: 'also while it loads again');
+    late.completeError(http.ClientException('lost'));
+    await tester.pumpAndSettle();
+    expect(total, findsNothing);
+    expect(find.text(t('error.forbidden')), findsOneWidget);
+
+    // Nor when somebody records something, until the API answers again.
+    h.container.read(accountsLoaderProvider.notifier).balancesChanged();
+    await tester.pumpAndSettle();
+    expect(total, findsNothing);
+    serveAccounts(h.api, someAccounts());
+    h.container.invalidate(accountsLoaderProvider);
+    await tester.pumpAndSettle();
+    expect(total, findsOneWidget);
+  });
+
+  testWidgets('a start without a connection after a refusal shows nothing of the phone', (tester) async {
+    await openAccounts(
+      tester,
+      prepare: (h) {
+        h.prefs.values['cache.accounts.01WSHOME.01USER'] = '{}';
+        h.api.fails('GET /accounts', 503, 'server_error');
+      },
+    );
+    expect(total, findsNothing);
+    expect(find.text(t('accounts.empty')), findsNothing);
+    expect(find.text(t('common.try_again')), findsOneWidget);
   });
 
   testWidgets('what was saved stays when the list cannot load again, and the old total goes', (tester) async {
@@ -346,7 +395,11 @@ void main() {
         await tester.fling(find.byType(ListView).first, const Offset(0, 400), 1200);
         await tester.pumpAndSettle();
         expect(figure(tester, tile), '2,500');
-        expect(inside(tile, t('accounts.tile.owed', language: language)), findsOneWidget);
+        // Not "You owe 2,500": 3,500 is owed.
+        expect(
+          inside(tile, language == 'ar' ? 'ما عليك أكثر مما معك بـ' : 'You owe more than you have, by'),
+          findsOneWidget,
+        );
 
         await tester.tap(tile);
         await tester.pumpAndSettle();
@@ -364,7 +417,7 @@ void main() {
       h.container.read(balanceHiddenProvider.notifier).set(true);
       await tester.pumpAndSettle();
       expect(figure(tester, tile), '••••');
-      expect(inside(tile, t('accounts.tile.owed')), findsNothing);
+      expect(inside(tile, t('accounts.total.owed')), findsNothing);
     });
 
     testWidgets('says that it could not load, and the screen behind it tries again', (tester) async {

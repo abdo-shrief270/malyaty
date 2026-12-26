@@ -21,34 +21,60 @@ final _ownerProvider = Provider<String>(
   (ref) => CapabilitiesLoader.owner(ref.watch(_userIdProvider), ref.watch(currentWorkspaceIdProvider)),
 );
 
+/// For a loader that shows its last answer while the API is out of reach: a refusal is the API's last word until it
+/// answers again. What was on the screen before it is not shown any more, also when the next try gets no answer.
+mixin _KeepsRefusal<T> on AsyncNotifier<Owned<T>> {
+  /// Which load is the latest: an older answer that comes in after it says nothing.
+  int _load = 0;
+  ({String owner, ApiFailure failure})? _refused;
+
+  /// What is on the screen. After a failure `state` still holds the answer from before it.
+  Owned<T>? get _shown => _refused == null ? state.value : null;
+
+  void _answered(int load) {
+    if (load == _load) _refused = null;
+  }
+
+  /// Throws what [failure] comes to for [owner], unless the last answer may stand in for it.
+  void _failed(int load, String owner, ApiFailure failure) {
+    if (failure is ForbiddenFailure && load == _load) _refused = (owner: owner, failure: failure);
+    if (!_mayShowLast(failure)) throw failure;
+    if (_refused case (owner: final refused, failure: final refusal) when refused == owner) throw refusal;
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Categories
 
 /// Loads `GET /categories` for the current workspace and keeps it for every screen and picker. The writes go through
 /// here too, so the list follows each of them at once.
-class CategoriesLoader extends AsyncNotifier<Owned<CategoryList>> {
+class CategoriesLoader extends AsyncNotifier<Owned<CategoryList>> with _KeepsRefusal<CategoryList> {
   @override
   Future<Owned<CategoryList>> build() async {
     final owner = ref.watch(_ownerProvider);
     final userId = ref.watch(_userIdProvider);
     final workspaceId = ref.watch(currentWorkspaceIdProvider);
+    final load = ++_load;
     if (userId.isEmpty || workspaceId == null) return (owner: owner, value: const CategoryList([]));
     final cache = ref.read(displayCacheProvider);
     final session = ref.read(sessionProvider.notifier);
     final cacheName = 'categories.$workspaceId';
     try {
       final json = await ref.read(categoriesApiProvider).listRaw();
+      _answered(load);
       if (session.isUser(userId)) unawaited(cache.write(cacheName, json));
       return (owner: owner, value: CategoryList(CategoriesApi.parseList(json)));
     } on ApiFailure catch (failure) {
-      if (!_mayShowLast(failure)) rethrow;
+      // No longer allowed to see them: nothing of them stays on the phone.
+      if (failure is ForbiddenFailure && session.isUser(userId)) unawaited(cache.write(cacheName, const {}));
+      _failed(load, owner, failure);
       // What is on the screen is newer than what the phone kept: something may have been saved since.
-      final last = state.value;
+      final last = _shown;
       if (last != null && last.owner == owner) {
         return (owner: owner, value: CategoryList(last.value.all, fromCache: true));
       }
       final cached = cache.read(cacheName);
-      if (cached == null) rethrow;
+      if (cached == null || cached.isEmpty) rethrow;
       return (owner: owner, value: CategoryList(CategoriesApi.parseList(cached), fromCache: true));
     }
   }
@@ -85,11 +111,11 @@ class CategoriesLoader extends AsyncNotifier<Owned<CategoryList>> {
     Future<T> Function(CategoriesApi api) send,
     List<Category> Function(List<Category> list, T answer) shown,
   ) async {
-    final owner = state.value?.owner;
+    final owner = _shown?.owner;
     try {
       final answer = await send(ref.read(categoriesApiProvider));
       if (ref.mounted) {
-        final now = state.value;
+        final now = _shown;
         if (now != null && now.owner == owner) {
           state = AsyncData((owner: now.owner, value: CategoryList(shown(now.value.all, answer))));
         }
@@ -110,9 +136,9 @@ final categoriesLoaderProvider = AsyncNotifierProvider<CategoriesLoader, Owned<C
 AsyncValue<T> _onlyOf<T>(AsyncValue<Owned<T>> loaded, String owner) {
   final last = loaded.value;
   final failed = loaded.hasError && !loaded.isLoading;
-  if (last != null && last.owner == owner && !(failed && loaded.error is ForbiddenFailure)) {
-    return AsyncData(last.value);
-  }
+  // Also while it loads again after a refusal.
+  final refused = loaded.error is ForbiddenFailure;
+  if (last != null && last.owner == owner && !refused) return AsyncData(last.value);
   return failed ? AsyncError(loaded.error!, loaded.stackTrace!) : AsyncLoading<T>();
 }
 
@@ -199,7 +225,7 @@ class TagFeed {
 }
 
 /// `GET /tags`, a page at a time, for one search ([query], empty for all).
-class TagFeedLoader extends AsyncNotifier<Owned<TagFeed>> {
+class TagFeedLoader extends AsyncNotifier<Owned<TagFeed>> with _KeepsRefusal<TagFeed> {
   TagFeedLoader(this.query);
 
   final String query;
@@ -215,6 +241,7 @@ class TagFeedLoader extends AsyncNotifier<Owned<TagFeed>> {
     final workspaceId = ref.watch(currentWorkspaceIdProvider);
     // Not `watch`: the list stays on the screen while it loads again.
     ref.listen(tagChangesProvider, (_, change) => _follow(change));
+    final load = ++_load;
     if (owner != _shownFor) _pages = 1;
     _shownFor = owner;
     final api = ref.read(categoriesApiProvider);
@@ -223,6 +250,7 @@ class TagFeedLoader extends AsyncNotifier<Owned<TagFeed>> {
     final cacheName = 'tags.$workspaceId';
     try {
       final json = await api.tagsRaw(name: query);
+      _answered(load);
       if (query.isEmpty && session.isUser(userId)) unawaited(cache.write(cacheName, json));
       var page = CategoriesApi.parseTags(json);
       final tags = [...page.tags];
@@ -232,19 +260,21 @@ class TagFeedLoader extends AsyncNotifier<Owned<TagFeed>> {
       }
       return (owner: owner, value: TagFeed(tags: tags, nextCursor: page.nextCursor));
     } on ApiFailure catch (failure) {
-      if (!_mayShowLast(failure)) rethrow;
+      // No longer allowed to see them: nothing of them stays on the phone.
+      if (failure is ForbiddenFailure && session.isUser(userId)) unawaited(cache.write(cacheName, const {}));
+      _failed(load, owner, failure);
       // What is on the screen is newer than what the phone kept: something may have been saved since.
-      final last = state.value;
+      final last = _shown;
       if (last != null && last.owner == owner) return (owner: owner, value: last.value._with(fromCache: true));
       final cached = query.isEmpty ? cache.read(cacheName) : null;
-      if (cached == null) rethrow;
+      if (cached == null || cached.isEmpty) rethrow;
       return (owner: owner, value: TagFeed(tags: CategoriesApi.parseTags(cached).tags, fromCache: true));
     }
   }
 
   /// Shows a write at once and loads the tags again behind it. A new tag stands first until then.
   void _follow(TagChange? change) {
-    final now = state.value;
+    final now = _shown;
     if (change != null && now != null && now.owner == change.owner) {
       final saved = change.saved;
       final isKnown = now.value.tags.any((tag) => tag.id == saved?.id);
@@ -259,7 +289,7 @@ class TagFeedLoader extends AsyncNotifier<Owned<TagFeed>> {
   }
 
   Future<void> loadMore() async {
-    final now = state.value;
+    final now = _shown;
     if (now == null || state.isLoading) return;
     final (:owner, value: feed) = now;
     if (feed.nextCursor == null || feed.loadingMore) return;

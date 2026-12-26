@@ -7,6 +7,7 @@ export 'app_card.dart';
 export 'app_page.dart';
 export 'app_text_field.dart';
 export 'failure_message.dart';
+export 'leaving.dart';
 export 'money_text.dart';
 export 'sheets.dart';
 export 'states.dart';

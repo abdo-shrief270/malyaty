@@ -69,7 +69,7 @@ class _DuePageState extends ConsumerState<_DuePage> {
   Future<void> _cancel(Due due) async {
     final confirmed = await showAppConfirm(
       context,
-      title: context.t('dues.cancel_title'),
+      title: context.t('dues.cancel_title', {'title': due.title}),
       message: context.t('dues.cancel_confirm'),
       confirmLabel: context.t('dues.cancel_yes'),
       cancelLabel: context.t('dues.cancel_no'),

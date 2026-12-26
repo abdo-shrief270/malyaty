@@ -14,7 +14,8 @@ import 'accounts_providers.dart';
 import 'accounts_screen.dart';
 
 /// What the accounts in use come to: a label, one large number in the base currency and a plain sentence. More debts than
-/// money is said in words and not as a bare minus. Currencies that are not in it are named.
+/// money is said in words and not as a bare minus. Currencies that are not in it are named, and so is it when accounts
+/// that only this member sees are.
 class AccountsTotal extends ConsumerWidget {
   const AccountsTotal(this.list, {super.key});
 
@@ -37,9 +38,12 @@ class AccountsTotal extends ConsumerWidget {
         ? 'accounts.total.hidden'
         : totals.net.isNegative
         ? 'accounts.total.owed'
-        : hasDebts
-        ? 'accounts.total.left'
         : 'accounts.total.all';
+    final sentence = totals.net.isNegative
+        ? context.t('accounts.total.sentence_owed', {'assets': money(totals.assets), 'debts': money(totals.debts)})
+        : hasDebts
+        ? context.t('accounts.total.sentence_debts', {'debts': money(totals.debts)})
+        : context.t('accounts.total.sentence');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,16 +51,9 @@ class AccountsTotal extends ConsumerWidget {
         if (list.hasTotal) ...[
           Text(context.t(label), style: AppText.heroLabel),
           MoneyText(totals.net, key: const Key('accounts-total'), style: AppText.heroFigure, sign: MoneySign.none),
-          if (!hidden && hasDebts)
-            Text(
-              context.t('accounts.total.sentence_debts', {
-                'assets': money(totals.assets),
-                'debts': money(totals.debts),
-              }),
-              style: muted,
-            )
-          else
-            Text(context.t('accounts.total.sentence'), style: muted),
+          if (!hidden) Text(sentence, style: muted),
+          if (list.inUse.any((account) => account.isPrivate))
+            Text(context.t('accounts.total.private'), key: const Key('accounts-total-private'), style: AppText.caption),
           if (totals.isConverted)
             Text(
               totals.ratesOn == null
@@ -133,6 +130,8 @@ class _AccountBalancesTileState extends ConsumerState<AccountBalancesTile> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Not in the label, which has one line. While amounts are hidden nothing tells which way they go.
+          if (!hidden && totals!.net.isNegative) words('accounts.total.owed'),
           MoneyText(totals!.net, style: AppText.statFigure, sign: MoneySign.none),
           if (missing.isNotEmpty)
             words('accounts.tile.missing', {'currencies': missing.join(context.t('common.list_separator'))}),
@@ -142,9 +141,7 @@ class _AccountBalancesTileState extends ConsumerState<AccountBalancesTile> {
 
     return StatTile(
       key: const Key('account-balances'),
-      label: context.t(
-        !hidden && (list?.hasTotal ?? false) && totals!.net.isNegative ? 'accounts.tile.owed' : 'accounts.tile.label',
-      ),
+      label: context.t('accounts.tile.label'),
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountsScreen())),
       child: figure,
     );

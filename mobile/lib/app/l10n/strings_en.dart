@@ -28,6 +28,17 @@ const Map<String, String> stringsEn = {
   'common.show_more': 'Show more',
   'common.try_again': 'Try again',
 
+  // Leaving a form
+  'leave.title': 'Leave without saving?',
+  'leave.help': 'What you entered will not be saved.',
+  'leave.unsaved': 'Leave without saving',
+  'leave.saving_title': 'Leave now?',
+  'leave.saving': 'It is still being saved. We will tell you how it went.',
+  'leave.go': 'Leave',
+  'leave.stay': 'Stay here',
+  'leave.not_saved': 'What you entered was not saved. {reason}',
+  'leave.maybe_saved': 'No answer came, so what you entered may not be saved. Check it before you try again.',
+
   // Dates
   'date.day': '{month} {day}, {year}',
   'date.moment': '{day} at {time}',
@@ -393,7 +404,7 @@ const Map<String, String> stringsEn = {
   'modules.entitlements.name': 'Features and plan',
   'modules.entitlements.description': 'Which features are on, and usage against the plan.',
   'modules.accounts.name': 'Accounts',
-  'modules.accounts.description': 'Cash, bank accounts and wallets.',
+  'modules.accounts.description': 'Cash, bank accounts and mobile wallets.',
   'modules.categories.name': 'Categories',
   'modules.categories.description': 'How transactions are grouped.',
   'modules.contacts.name': 'Contacts',

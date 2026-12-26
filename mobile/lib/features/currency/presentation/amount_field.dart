@@ -15,7 +15,9 @@ import 'number_input.dart';
 /// on the web (`readNumber`), and the field says how.
 ///
 /// The form keeps what [onChanged] gives and sends it. It is null while the field is empty or holds no valid amount, and
-/// the field itself explains the second case; for the first the form passes [error] when it is submitted. Another
+/// the field itself explains the second case; for the first the form passes [error] when it is submitted. Where nothing
+/// typed is as good as 0, [emptyIsZero] tells the two apart: an empty field gives 0, and null is left for text that is no
+/// amount. Nothing is given before something changes: until then the form has [initialAmount], or 0. Another
 /// [currency] reads the same digits again and calls [onChanged] too. The amount is never negative: which way the money
 /// goes is the form's to ask. To show another amount from outside, give the field another key.
 class AmountField extends ConsumerStatefulWidget {
@@ -25,6 +27,7 @@ class AmountField extends ConsumerStatefulWidget {
     required this.currency,
     required this.onChanged,
     this.initialAmount,
+    this.emptyIsZero = false,
     this.onCurrencyTap,
     this.error,
     this.help,
@@ -42,6 +45,9 @@ class AmountField extends ConsumerStatefulWidget {
 
   /// In minor units.
   final int? initialAmount;
+
+  /// An empty field counts as 0, which it shows as its hint.
+  final bool emptyIsZero;
 
   /// Makes the currency a button, for a form that lets the user pick another one (`pickCurrency`).
   final VoidCallback? onCurrencyTap;
@@ -95,7 +101,8 @@ class _AmountFieldState extends ConsumerState<AmountField> {
 
   void _changed() {
     setState(() {});
-    final amount = typedAmount(_text.text, exponent: _exponent).amount;
+    final (:amount, :problem) = typedAmount(_text.text, exponent: _exponent);
+    if (amount == null && problem == null && widget.emptyIsZero) return widget.onChanged(Money(0, widget.currency));
     widget.onChanged(amount == null ? null : Money(amount, widget.currency));
   }
 

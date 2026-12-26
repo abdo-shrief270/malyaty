@@ -5,31 +5,32 @@ const Map<String, String> accountsEn = {
   // The list
   'accounts.title': 'Accounts',
   'accounts.one': 'Account',
-  'accounts.empty': 'No accounts yet. Add the first place you keep money in: your cash, a bank account or a wallet.',
+  'accounts.empty':
+      'No accounts yet. Add the first place you keep money in: your cash, a bank account or a mobile wallet.',
   'accounts.empty_read_only': 'No accounts here yet.',
   'accounts.read_only': 'Your role lets you see the accounts but not change them.',
   'accounts.group.money': 'Cash and bank',
-  'accounts.group.wallets': 'Wallets',
+  'accounts.group.wallets': 'Mobile wallets',
   'accounts.group.cards': 'Credit cards',
   'accounts.group.custody': 'Custody',
-  'accounts.archived': 'In the archive: {count}',
+  'accounts.archived': 'Archived: {count}',
   'accounts.archived_help':
       'They keep what is recorded in them. They are not in the total and not offered for anything new.',
 
   // What everything comes to
-  'accounts.total.all': 'In your accounts',
-  'accounts.total.left': 'Yours after what you owe',
+  'accounts.total.all': 'You have now',
   'accounts.total.owed': 'You owe more than you have, by',
   'accounts.total.hidden': 'All your accounts',
-  'accounts.total.sentence': 'This is what the accounts you use come to now.',
-  'accounts.total.sentence_debts': 'Your accounts hold {assets}, and you owe {debts}.',
+  'accounts.total.sentence': 'in all your accounts together',
+  'accounts.total.sentence_debts': 'after taking off the {debts} you owe',
+  'accounts.total.sentence_owed': 'You have {assets} and you owe {debts}.',
+  'accounts.total.private': 'Your private accounts are counted too. Nobody else sees them in their total.',
   'accounts.total.converted': 'Other currencies are counted at today’s rate.',
   'accounts.total.converted_on': 'Other currencies are counted at the rate of {date}.',
   'accounts.total.missing': 'Not in this total, because we could not convert them: {currencies}.',
   'accounts.total.missing_all': 'We cannot show a total, because we could not convert: {currencies}.',
   'accounts.total_unknown': 'Your balances have changed. The total comes back with your connection.',
-  'accounts.tile.label': 'Balance',
-  'accounts.tile.owed': 'You owe',
+  'accounts.tile.label': 'Account balances',
   'accounts.tile.failed': 'Could not load. Tap to try again.',
   'accounts.tile.empty': 'Add an account',
   'accounts.tile.no_total': 'See your accounts',
@@ -41,7 +42,7 @@ const Map<String, String> accountsEn = {
   'accounts.paid_over': 'Paid more than owed',
   'accounts.below_zero': 'Below zero',
   'accounts.private': 'Only you see it',
-  'accounts.in_archive': 'In the archive',
+  'accounts.in_archive': 'Archived',
   'accounts.held_by': 'With {name}',
   'accounts.institution': 'Bank',
   'accounts.provider': 'Company',
@@ -58,8 +59,7 @@ const Map<String, String> accountsEn = {
   'accounts.no': 'No',
   'accounts.fixed_help': 'You cannot change this account. Ask whoever manages the accounts.',
   'accounts.gone': 'This account is not here any more. It was deleted, or its owner hid it.',
-  'accounts.archived_notice':
-      'This account is in the archive. It is not in the total and not offered for anything new.',
+  'accounts.archived_notice': 'This account is archived. It is not in the total and not offered for anything new.',
 
   // Adding and changing
   'accounts.add': 'Add an account',
@@ -82,7 +82,7 @@ const Map<String, String> accountsEn = {
   'accounts.type.custody': 'Custody',
   'accounts.type.custody_help': 'Money of the company in the hands of a member.',
   'accounts.name': 'Name',
-  'accounts.name_hint.cash': 'For example: My wallet',
+  'accounts.name_hint.cash': 'For example: Cash at home',
   'accounts.name_hint.bank': 'For example: Salary account',
   'accounts.name_hint.wallet': 'For example: Wallet on my phone',
   'accounts.name_hint.credit_card': 'For example: Shopping card',
@@ -91,6 +91,8 @@ const Map<String, String> accountsEn = {
   'accounts.amount.card': 'What do you owe on it now?',
   'accounts.amount.edit': 'How much was in it at the start?',
   'accounts.amount.card_edit': 'What did you owe on it at the start?',
+  'accounts.amount.help': 'Leave it empty if there is nothing.',
+  'accounts.amount.card_help': 'Leave it empty if you owe nothing.',
   'accounts.amount.edit_help': 'Changing it moves the balance of today by the same difference.',
   'accounts.opening_hidden': 'Amounts are hidden, so the balance you started with is not shown.',
   'accounts.opening_reveal': 'Show it to change it',
@@ -114,11 +116,6 @@ const Map<String, String> accountsEn = {
   'accounts.holder_fixed': 'Cannot be changed.',
   'accounts.custody_shared':
       'Everyone who may see the accounts of this workspace will see it: it is the company’s money.',
-  'accounts.leave_title': 'Leave without saving?',
-  'accounts.leave_help': 'What you entered will be lost.',
-  'accounts.leave_busy': 'It is still being saved. We will tell you how it went.',
-  'accounts.leave': 'Leave',
-  'accounts.stay': 'Stay here',
   'accounts.moved': 'You are in another workspace now, so nothing was saved. Go back and add it again.',
 
   // Hiding, sharing, archiving, deleting
@@ -130,12 +127,12 @@ const Map<String, String> accountsEn = {
   'accounts.share_title': 'Share {name}?',
   'accounts.share_help': 'Everyone who may see the accounts of this workspace will see it with its whole history.',
   'accounts.share_done': '{name} is shared with the workspace now.',
-  'accounts.archive': 'Move to the archive',
-  'accounts.archive_title': 'Move {name} to the archive?',
-  'accounts.archive_help': 'It keeps its balance and its history, leaves the total, and is not offered for anything new. You can bring it back at any time.',
-  'accounts.archived_done': '{name} is in the archive.',
-  'accounts.restore': 'Bring it back',
-  'accounts.restore_title': 'Bring {name} back?',
+  'accounts.archive': 'Archive',
+  'accounts.archive_title': 'Archive {name}?',
+  'accounts.archive_help': 'It keeps its balance and its history, leaves the total, and is not offered for anything new. You can restore it at any time.',
+  'accounts.archived_done': '{name} was archived.',
+  'accounts.restore': 'Restore',
+  'accounts.restore_title': 'Restore {name}?',
   'accounts.restore_help': 'It is in the total again, and offered when you record something new.',
   'accounts.restored': '{name} is back.',
   'accounts.delete': 'Delete the account',
@@ -143,7 +140,8 @@ const Map<String, String> accountsEn = {
   'accounts.delete_help': 'Deleting cannot be undone. Only an account in which nothing is recorded can be deleted.',
   'accounts.deleted': '{name} is deleted.',
   'accounts.in_use_title': '{name} is in use',
-  'accounts.in_use_archive': 'It cannot be deleted, because something is recorded in it. Move it to the archive instead: everything in it stays.',
+  'accounts.in_use_archive':
+      'It cannot be deleted, because something is recorded in it. Archive it instead: everything in it stays.',
 
   // Picking one
   'accounts.pick': 'Choose an account',
@@ -164,7 +162,7 @@ const Map<String, String> accountsEn = {
   // What the activity log says was done
   'activity.action.account.created': 'Added an account',
   'activity.action.account.updated': 'Changed an account',
-  'activity.action.account.archived': 'Moved an account to the archive',
+  'activity.action.account.archived': 'Archived an account',
   'activity.action.account.deleted': 'Deleted an account',
   'activity.action.account.visibility_changed': 'Changed who sees an account',
 };

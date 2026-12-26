@@ -126,7 +126,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       final answer = await write();
       if (!mounted) return;
       if (done != null) showAppMessage(context, done);
-      Navigator.of(context).pop(answer is Category ? answer : null);
+      closePage(context, answer is Category ? answer : null);
     } on ApiFailure catch (caught) {
       failure = caught;
     } finally {
@@ -160,7 +160,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       final done = context.t('categories.added', {'name': body['name']});
       await _run(() => _writer.create(body), done: done);
     } else if (body.isEmpty) {
-      Navigator.of(context).pop();
+      closePage<void>(context);
     } else {
       await _run(() => _writer.save(category.id, body), done: context.t('common.saved'));
     }
