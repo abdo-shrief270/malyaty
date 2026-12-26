@@ -32,7 +32,18 @@ The Play API cannot set these:
 - **App content:** privacy policy URL, ads (none), app access (a synthetic test account for the reviewers), content
   rating, target audience (18 and over), financial features declaration, data safety, government app (no).
 - **Data safety** follows what the app really collects. Fill the form when the app is complete, keep the answers in
-  this file, and update both whenever the app starts collecting something new.
+  this file, and update both whenever the app starts collecting something new. Answers so far:
+
+  | Data type | Answer |
+  |---|---|
+  | Photos and videos → Photos | Collected, not shared, optional. Purpose: app functionality (a photo of a receipt on a record) |
+  | Files and docs | Collected, not shared, optional. Purpose: app functionality (a PDF or an office file on a record) |
+  | Location | Not collected through photos: the app removes the place, the phone's model and the like from a JPEG photo before it is sent. A file picked in the file browser is sent as it is |
+
+  Both are encrypted on their way, kept on the server (not "processed ephemerally"), and the user can delete them.
+- **Photo and video permissions declaration:** not needed. The app asks for no photo, storage or camera permission: it
+  uses the system's photo picker and camera app. `AndroidManifest.xml` removes the ones a package brings. If Play
+  Console asks all the same, a permission came back: look at the merged manifest.
 
 The contact website (`google_play.contact_website`) and support email (the repository variable `CONTACT_EMAIL`) are
 sent by **Store listing**.
