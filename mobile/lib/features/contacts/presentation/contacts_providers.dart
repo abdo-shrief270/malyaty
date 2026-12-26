@@ -15,6 +15,9 @@ import '../domain/due.dart';
 bool _mayShowLast(ApiFailure failure) =>
     failure is NetworkFailure || failure is ServerFailure || failure is RateLimitedFailure;
 
+/// No longer allowed to see it, or the record is gone.
+bool _isRefusal(Object? error) => error is ForbiddenFailure || error is NotFoundFailure;
+
 final _userIdProvider = Provider<String>((ref) => ref.watch(currentUserProvider)?.id ?? '');
 
 /// Who everything here belongs to: a user in one workspace.
@@ -27,8 +30,8 @@ final contactsOwnerProvider = Provider<String>(
 AsyncValue<T> _onlyOf<T>(AsyncValue<Owned<T>> loaded, String owner) {
   final last = loaded.value;
   final failed = loaded.hasError && !loaded.isLoading;
-  final refused = failed && (loaded.error is ForbiddenFailure || loaded.error is NotFoundFailure);
-  if (last != null && last.owner == owner && !refused) return AsyncData(last.value);
+  // Also while it loads again after a refusal.
+  if (last != null && last.owner == owner && !_isRefusal(loaded.error)) return AsyncData(last.value);
   return failed ? AsyncError(loaded.error!, loaded.stackTrace!) : AsyncLoading<T>();
 }
 
@@ -139,9 +142,31 @@ class Feed<T> {
   final bool fromCache;
 }
 
+/// For a loader that shows its last answer while the API is out of reach: a refusal is the API's last word until it
+/// answers again. What was on the screen before it is not shown any more, also when the next try gets no answer.
+mixin _KeepsRefusal<T> on AsyncNotifier<Owned<T>> {
+  /// Which load is the latest: an older answer that comes in after it says nothing.
+  int _load = 0;
+  ({String owner, ApiFailure failure})? _refused;
+
+  /// What is on the screen. After a failure `state` still holds the answer from before it.
+  Owned<T>? get _shown => _refused == null ? state.value : null;
+
+  void _answered(int load) {
+    if (load == _load) _refused = null;
+  }
+
+  /// Throws what [failure] comes to for [owner], unless the last answer may stand in for it.
+  void _failed(int load, String owner, ApiFailure failure) {
+    if (_isRefusal(failure) && load == _load) _refused = (owner: owner, failure: failure);
+    if (!_mayShowLast(failure)) throw failure;
+    if (_refused case (owner: final refused, failure: final refusal) when refused == owner) throw refusal;
+  }
+}
+
 /// A list of the API, a page at a time. It follows every write at once and loads again behind it. The first page of the
 /// list a screen opens with is kept on the phone for display, for one user in one workspace.
-abstract class FeedLoader<T> extends AsyncNotifier<Owned<Feed<T>>> {
+abstract class FeedLoader<T> extends AsyncNotifier<Owned<Feed<T>>> with _KeepsRefusal<Feed<T>> {
   /// How many pages are on the screen: loading again after a change brings as many.
   int _pages = 1;
   String? _shownFor;
@@ -188,6 +213,7 @@ abstract class FeedLoader<T> extends AsyncNotifier<Owned<Feed<T>>> {
     final workspaceId = ref.watch(currentWorkspaceIdProvider);
     // Not `watch`: the list stays on the screen while it loads again.
     ref.listen(contactsChangesProvider, (_, change) => _follow(change));
+    final load = ++_load;
     if (userId.isEmpty || workspaceId == null) return (owner: owner, value: Feed<T>(items: const []));
     if (_shownFor != null && _shownFor != owner && isOfOneWorkspace) return _never();
     if (owner != _shownFor) _pages = 1;
@@ -202,6 +228,7 @@ abstract class FeedLoader<T> extends AsyncNotifier<Owned<Feed<T>>> {
 
     try {
       final json = await fetch(api, null);
+      _answered(load);
       keep({
         'data': asJsonList(json['data']).map(forPhone).toList(),
         'meta': {'next_cursor': null, 'totals': asJson(json['meta'])['totals']},
@@ -219,9 +246,9 @@ abstract class FeedLoader<T> extends AsyncNotifier<Owned<Feed<T>>> {
     } on ApiFailure catch (failure) {
       // No longer allowed to see them: nothing of them stays on the phone.
       if (failure is ForbiddenFailure) keep(const {});
-      if (!_mayShowLast(failure)) rethrow;
+      _failed(load, owner, failure);
       // What is on the screen is newer than what the phone kept: something may have been saved since.
-      final last = state.value;
+      final last = _shown;
       if (last != null && last.owner == owner) {
         final Feed(:items, :totals, :nextCursor) = last.value;
         return (owner: owner, value: Feed(items: items, totals: totals, nextCursor: nextCursor, fromCache: true));
@@ -236,7 +263,7 @@ abstract class FeedLoader<T> extends AsyncNotifier<Owned<Feed<T>>> {
   /// Shows a write at once and loads the list again behind it. A new record stands first until then, and the totals are
   /// left out: only the API adds.
   void _follow(ContactsChange? change) {
-    final now = state.value;
+    final now = _shown;
     if (change != null && now != null && now.owner == change.owner) {
       final saved = savedBy(change);
       final id = saved == null ? null : idOf(saved);
@@ -266,7 +293,7 @@ abstract class FeedLoader<T> extends AsyncNotifier<Owned<Feed<T>>> {
   }
 
   Future<void> loadMore() async {
-    final now = state.value;
+    final now = _shown;
     if (now == null || state.isLoading) return;
     final (:owner, value: feed) = now;
     if (feed.nextCursor == null || feed.loadingMore) return;
@@ -386,7 +413,7 @@ final dueFeedProvider = Provider.autoDispose.family<AsyncValue<Feed<Due>>, DueQu
 typedef Loaded<T> = ({T value, bool stale});
 
 /// One record by its id. It stays in memory only: what a list leaves out (a phone number, notes) is never kept.
-abstract class RecordLoader<T> extends AsyncNotifier<Owned<Loaded<T>>> {
+abstract class RecordLoader<T> extends AsyncNotifier<Owned<Loaded<T>>> with _KeepsRefusal<Loaded<T>> {
   RecordLoader(this.id);
 
   final String id;
@@ -404,11 +431,15 @@ abstract class RecordLoader<T> extends AsyncNotifier<Owned<Loaded<T>>> {
     final owner = ref.watch(contactsOwnerProvider);
     if (owner != (_owner ??= owner)) return _never();
     ref.listen(contactsChangesProvider, (_, change) => _follow(change));
+    final load = ++_load;
     try {
-      return (owner: owner, value: (value: await fetch(ref.read(contactsApiProvider)), stale: false));
+      final value = await fetch(ref.read(contactsApiProvider));
+      _answered(load);
+      return (owner: owner, value: (value: value, stale: false));
     } on ApiFailure catch (failure) {
-      final last = state.value;
-      if (!_mayShowLast(failure) || last == null || last.owner != owner) rethrow;
+      _failed(load, owner, failure);
+      final last = _shown;
+      if (last == null || last.owner != owner) rethrow;
       return (owner: owner, value: (value: last.value.value, stale: true));
     }
   }
@@ -416,7 +447,7 @@ abstract class RecordLoader<T> extends AsyncNotifier<Owned<Loaded<T>>> {
   void _follow(ContactsChange? change) {
     // Its screen closes by itself.
     if (change?.goneId == id) return;
-    final now = state.value;
+    final now = _shown;
     final saved = change == null ? null : savedBy(change);
     if (saved != null && now != null && now.owner == change!.owner) {
       state = AsyncData((owner: now.owner, value: (value: saved, stale: now.value.stale)));

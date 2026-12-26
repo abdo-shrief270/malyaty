@@ -31,6 +31,13 @@ class AccountsLoader extends AsyncNotifier<Owned<AccountList>> {
   /// Which load is the latest: an older answer that comes in after it is not kept on the phone.
   int _load = 0;
 
+  /// The refusal that was the API's last word to an owner. It stands until the API answers again: what was on the screen
+  /// before it is not shown any more, also when the next try gets no answer.
+  ({String owner, ApiFailure failure})? _refused;
+
+  /// What is on the screen. After a failure `state` still holds the answer from before it.
+  Owned<AccountList>? get _shown => _refused == null ? state.value : null;
+
   @override
   Future<Owned<AccountList>> build() async {
     final owner = ref.watch(accountsOwnerProvider);
@@ -45,12 +52,21 @@ class AccountsLoader extends AsyncNotifier<Owned<AccountList>> {
     final cacheName = 'accounts.$workspaceId.$userId';
     try {
       final json = await ref.read(accountsApiProvider).listRaw();
-      if (load == _load && session.isUser(userId)) unawaited(cache.write(cacheName, json));
+      if (load == _load) {
+        _refused = null;
+        if (session.isUser(userId)) unawaited(cache.write(cacheName, json));
+      }
       return (owner: owner, value: AccountsApi.parseList(json));
     } on ApiFailure catch (failure) {
+      if (failure is ForbiddenFailure && load == _load) {
+        _refused = (owner: owner, failure: failure);
+        // No longer allowed to see them: nothing of them stays on the phone.
+        if (session.isUser(userId)) unawaited(cache.write(cacheName, const {}));
+      }
       if (!_mayShowLast(failure)) rethrow;
+      if (_refused case (owner: final refused, failure: final refusal) when refused == owner) throw refusal;
       // What is on the screen is newer than what the phone kept: something may have been saved since.
-      final last = state.value;
+      final last = _shown;
       if (last != null && last.owner == owner) {
         final AccountList(:all, :totals, :changed) = last.value;
         // The old total does not fit accounts that have changed.
@@ -60,7 +76,7 @@ class AccountsLoader extends AsyncNotifier<Owned<AccountList>> {
         );
       }
       final cached = cache.read(cacheName);
-      if (cached == null) rethrow;
+      if (cached == null || cached.isEmpty) rethrow;
       return (owner: owner, value: AccountsApi.parseList(cached, fromCache: true));
     }
   }
@@ -73,7 +89,7 @@ class AccountsLoader extends AsyncNotifier<Owned<AccountList>> {
   /// For other features, after a write that moved balances (a transaction was posted, a transfer deleted...): the
   /// accounts stay on the screen and load again. A load that is on its way does not count, it may be from before.
   void balancesChanged() {
-    final now = state.value;
+    final now = _shown;
     if (now != null) {
       final AccountList(:all, :totals, :fromCache) = now.value;
       state = AsyncData((
@@ -114,7 +130,7 @@ class AccountsLoader extends AsyncNotifier<Owned<AccountList>> {
     try {
       final answer = await send(ref.read(accountsApiProvider));
       if (ref.mounted) {
-        final now = state.value;
+        final now = _shown;
         if (now != null && now.owner == owner) {
           final next = AccountList(shown(now.value.all, answer), totals: now.value.totals, changed: true);
           state = AsyncData((owner: owner, value: next));
@@ -138,9 +154,9 @@ final accountsProvider = Provider<AsyncValue<AccountList>>((ref) {
   final loaded = ref.watch(accountsLoaderProvider);
   final last = loaded.value;
   final failed = loaded.hasError && !loaded.isLoading;
-  if (last != null && last.owner == ref.watch(accountsOwnerProvider) && !(failed && loaded.error is ForbiddenFailure)) {
-    return AsyncData(last.value);
-  }
+  // Also while it loads again after a refusal.
+  final refused = loaded.error is ForbiddenFailure;
+  if (last != null && last.owner == ref.watch(accountsOwnerProvider) && !refused) return AsyncData(last.value);
   return failed ? AsyncError(loaded.error!, loaded.stackTrace!) : const AsyncLoading();
 });
 

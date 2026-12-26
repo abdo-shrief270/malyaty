@@ -187,6 +187,28 @@ void main() {
     expect(rate('USD'), findsNothing);
   });
 
+  testWidgets('what the API refused does not come back while it is out of reach, nor from the phone', (tester) async {
+    final h = await openRates(tester, small: false);
+    expect(rate('USD'), findsOneWidget);
+    expect(h.prefs.values['cache.exchange_rates.01WSHOME'], contains('USD'));
+
+    h.api.fails('GET /exchange-rates', 403, 'forbidden', message: '');
+    h.container.invalidate(ratesLoaderProvider(null));
+    await tester.pumpAndSettle();
+    expect(find.text(t('error.forbidden')), findsOneWidget);
+    expect(h.prefs.values['cache.exchange_rates.01WSHOME'], isNot(contains('USD')));
+
+    final late = Completer<http.Response>();
+    h.api.on('GET /exchange-rates', (_) => late.future);
+    h.container.invalidate(ratesLoaderProvider(null));
+    await tester.pump();
+    expect(rate('USD'), findsNothing, reason: 'also while it loads again');
+    late.completeError(http.ClientException('lost'));
+    await tester.pumpAndSettle();
+    expect(rate('USD'), findsNothing);
+    expect(find.text(t('error.forbidden')), findsOneWidget);
+  });
+
   testWidgets('after midnight in the background today is the new day', (tester) async {
     final h = await openRates(tester);
     expect(find.text(t('rates.today', params: {'date': '22 ديسمبر 2026'})), findsOneWidget);

@@ -133,6 +133,16 @@ class RatesLoader extends AsyncNotifier<Owned<DayRates>> {
 
   final String? day;
 
+  /// Which load is the latest: an older answer that comes in after it says nothing.
+  int _load = 0;
+
+  /// The refusal that was the API's last word to an owner. It stands until the API answers again: what was on the screen
+  /// before it is not shown any more, also when the next try gets no answer.
+  ({String owner, ApiFailure failure})? _refused;
+
+  /// What is on the screen. After a failure `state` still holds the answer from before it.
+  Owned<DayRates>? get _shown => _refused == null ? state.value : null;
+
   @override
   Future<Owned<DayRates>> build() async {
     final owner = ref.watch(_ownerProvider);
@@ -140,6 +150,7 @@ class RatesLoader extends AsyncNotifier<Owned<DayRates>> {
     final workspaceId = ref.watch(currentWorkspaceIdProvider);
     // Not `watch`: the rates stay on the screen while they load again.
     ref.listen(rateChangesProvider, (_, change) => _follow(change));
+    final load = ++_load;
     if (userId.isEmpty || workspaceId == null) {
       return (owner: owner, value: const DayRates(on: '', baseCurrency: '', rates: []));
     }
@@ -148,22 +159,29 @@ class RatesLoader extends AsyncNotifier<Owned<DayRates>> {
     final cacheName = 'exchange_rates.$workspaceId';
     try {
       final json = await ref.read(currencyApiProvider).ratesRaw(day);
+      if (load == _load) _refused = null;
       if (day == null && session.isUser(userId)) unawaited(cache.write(cacheName, json));
       return (owner: owner, value: DayRates.fromJson(json));
     } on ApiFailure catch (failure) {
+      if (failure is ForbiddenFailure) {
+        if (load == _load) _refused = (owner: owner, failure: failure);
+        // No longer allowed to see them: nothing of them stays on the phone.
+        if (session.isUser(userId)) unawaited(cache.write(cacheName, const {}));
+      }
       if (!_mayShowLast(failure)) rethrow;
+      if (_refused case (owner: final refused, failure: final refusal) when refused == owner) throw refusal;
       // What is on the screen is newer than what the phone kept: a rate may have been set since.
-      final last = state.value;
+      final last = _shown;
       if (last != null && last.owner == owner) return (owner: owner, value: last.value.asLast());
       final cached = day == null ? cache.read(cacheName) : null;
-      if (cached == null) rethrow;
+      if (cached == null || cached.isEmpty) rethrow;
       return (owner: owner, value: DayRates.fromJson(cached, fromCache: true));
     }
   }
 
   /// Shows a write at once and loads the day again behind it.
   void _follow(RateChange? change) {
-    final now = state.value;
+    final now = _shown;
     if (change == null || now == null || now.owner != change.owner || now.value.on != change.on) return;
     state = AsyncData((owner: now.owner, value: now.value.withRate(change.foreign, change.rate)));
     ref.invalidateSelf();
@@ -180,9 +198,9 @@ final ratesProvider = Provider.autoDispose.family<AsyncValue<DayRates>, String?>
   final loaded = ref.watch(ratesLoaderProvider(day));
   final last = loaded.value;
   final failed = loaded.hasError && !loaded.isLoading;
-  if (last != null && last.owner == ref.watch(_ownerProvider) && !(failed && loaded.error is ForbiddenFailure)) {
-    return AsyncData(last.value);
-  }
+  // Also while it loads again after a refusal.
+  final refused = loaded.error is ForbiddenFailure;
+  if (last != null && last.owner == ref.watch(_ownerProvider) && !refused) return AsyncData(last.value);
   return failed ? AsyncError(loaded.error!, loaded.stackTrace!) : const AsyncLoading();
 });
 
