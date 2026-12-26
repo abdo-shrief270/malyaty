@@ -82,6 +82,7 @@ user picks another) and `LOCK_MAX_ATTEMPTS` (wrong PINs before the user is signe
          onSelected: (context, ref) => openNotifications(context),
        ),
      ],
+     onStart: (ref) => ref.read(oldReportsProvider),                // rarely: what an earlier run left on the phone
    );
    ```
 
@@ -89,6 +90,10 @@ user picks another) and `LOCK_MAX_ATTEMPTS` (wrong PINs before the user is signe
 
 The shell shows a key only when `GET /me/capabilities` names it, and ignores keys nobody registered. `icons` adds an
 icon name the shell does not know. The first feature to register a key keeps it.
+
+`onStart` runs once, right after the app's first frame, also when nobody is signed in and before the capabilities are
+there. It is for cleaning up what an earlier run may have left on the phone: it calls no API and shows nothing.
+`attachments` deletes with it the files it gave to other apps.
 
 Settings rows and header actions are not named by the capabilities: they show to every member who holds their
 `permission`, or to everybody without one. The API leaves a permission in the capabilities when its module is off, as
@@ -104,6 +109,12 @@ Rules for a feature:
 - Ask `canProvider('<module>.<action>')` before showing a control, never a role name or a module key.
 - Show every amount with `MoneyText`. It is the one widget that hides amounts.
 - Writes need a connection. They are never queued. `displayCacheProvider` keeps answers for display only.
+- A form closes itself with `closePage(context, result)` once its save has answered. `Navigator.pop` closes what is on
+  top by then, such as an open sheet, and the form would stay to be sent again. Put the form in a `LeaveGuard`: it asks
+  before something typed is lost, and says while a save is under way that it cannot be taken back. Whoever leaves then
+  still has to hear how it went: make a `LateMessages` before the request and use it for the result.
+- A refusal (`403`) is the last word until the API answers again. A loader that shows its last answer without a
+  connection must not bring back what was refused after it, and deletes its copy on the phone.
 - Use `EdgeInsetsDirectional` and `start`/`end`, so Arabic works by itself.
 
 ## Money, uploads and downloads
@@ -167,7 +178,16 @@ A field for a code of digits takes `CodeDigitsFormatter`, so pasted spaces and A
   Backups are off (`allowBackup`, `data_extraction_rules.xml`), because the token cannot be read on another phone. From
   Android 13 the app switcher shows no picture of the app; on every phone, once the app lock is on,
   the app also covers itself when it leaves the front.
-- iOS: `NSFaceIDUsageDescription` in `Info.plist` holds both languages.
+- Android permissions: `open_filex` brings `READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` and
+  `READ_MEDIA_AUDIO`, and the manifest removes them (`tools:node="remove"`): the app opens only its own files and picks
+  photos with the system's picker. After an update of a package that handles files, look at the merged manifest again.
+- Android `FileProvider`: the manifest limits the one of `open_filex` (`com.crazecoder.openfile.FileProvider`) to the
+  folder `attachments/opened/` in the cache, with `res/xml/opened_files.xml`. Another app can read only what was opened
+  in it.
+- iOS texts in `Info.plist`, each with both languages in one string: `NSFaceIDUsageDescription` for the app lock,
+  `NSCameraUsageDescription` for photos of receipts and documents, and `NSPhotoLibraryUsageDescription`, which the App
+  Store asks for because of `image_picker`, although the system's photo picker needs no permission. There is no text for
+  the microphone, because the app records no video.
 - Both: `MainActivity.kt` and `AppDelegate.swift` answer the method channel `app/device`, `bootMillis` (time since the
   phone started, sleep included) and `timezone` (its name). The Dart side is `lib/core/device/device_channel.dart`.
 
