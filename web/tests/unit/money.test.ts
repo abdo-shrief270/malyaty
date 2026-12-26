@@ -16,6 +16,10 @@ describe('money', () => {
     expect(formatMoney(amount, currency, locale)).toBe(expected)
   })
 
+  it('keeps a currency in Latin letters together inside Arabic text', () => {
+    expect(formatMoney(425000, 'USD', 'ar')).toBe(`4,250 \u2066${currencyLabel('USD', 'ar')}\u2069`)
+  })
+
   it('keeps every digit of amounts a float would round', () => {
     expect(formatMoney(Number.MAX_SAFE_INTEGER, 'EGP', 'en')).toBe('EGP 90,071,992,547,409.91')
   })

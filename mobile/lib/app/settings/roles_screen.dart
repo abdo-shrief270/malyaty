@@ -182,14 +182,16 @@ class _RoleEditorScreenState extends ConsumerState<RoleEditorScreen> {
           value: permissions,
           onRetry: () => ref.invalidate(permissionsProvider),
           builder: (context, all) {
-            final modules = <String, List<PermissionInfo>>{};
+            // By what they are about: `contacts.view` and `dues.view` belong to one module and are two things to decide.
+            final areas = <String, List<PermissionInfo>>{};
             for (final permission in all) {
-              modules.putIfAbsent(permission.module, () => []).add(permission);
+              final area = permission.key.substring(0, permission.key.lastIndexOf('.'));
+              areas.putIfAbsent(area, () => []).add(permission);
             }
-            if (modules.isEmpty) return EmptyState(message: context.t('roles.no_permissions'));
+            if (areas.isEmpty) return EmptyState(message: context.t('roles.no_permissions'));
             return Column(
               children: [
-                for (final entry in modules.entries) ...[
+                for (final entry in areas.entries) ...[
                   AppListCard(
                     children: [
                       AppListRow(title: moduleName(context.strings, entry.key)),

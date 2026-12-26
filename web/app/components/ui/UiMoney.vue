@@ -17,6 +17,7 @@ const parts = computed(() => moneyParts(props.amount, props.currency, locale.val
   <span class="inline-flex items-baseline gap-1.5 tabular-nums" :class="plus && amount > 0 ? 'text-positive' : ''" data-testid="money">
     <span v-if="parts.currencyFirst" class="text-[0.72em] font-normal text-muted">{{ parts.currency }}</span>
     <span class="ltr-run">{{ parts.sign }}{{ parts.number }}</span>
-    <span v-if="!parts.currencyFirst" class="text-[0.72em] font-normal text-muted">{{ parts.currency }}</span>
+    <!-- A label of its own direction: "US$" inside Arabic text would read "$US". -->
+    <bdi v-if="!parts.currencyFirst" class="text-[0.72em] font-normal text-muted">{{ parts.currency }}</bdi>
   </span>
 </template>

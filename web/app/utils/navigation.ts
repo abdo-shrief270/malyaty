@@ -2,11 +2,21 @@
 // ends, the browser holds another identity: a full page load drops every piece of state the previous one left in
 // memory, in the shell and in every feature layer.
 export function hardNavigate(path: string): void {
+  leaveUnasked()
   window.location.assign(path)
+}
+
+/**
+ * A form with unsaved text asks before its page is left (`beforeunload`). Not here: the session it was typed in is over,
+ * so it cannot be saved any more, and "stay" would keep the previous identity's data on screen.
+ */
+function leaveUnasked(): void {
+  window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), { capture: true })
 }
 
 /** The same for the page that is open, when the session turns out to belong to somebody else (useIdentity()). */
 export function hardReload(): void {
+  leaveUnasked()
   window.location.reload()
 }
 
