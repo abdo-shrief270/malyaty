@@ -12,7 +12,7 @@ import 'attachments_providers.dart';
 import 'parts.dart';
 
 /// Asks what the files are and picks them with the camera, the gallery or the file browser. Returns them, or null when
-/// the person went back.
+/// the person went back. The caller owns the files: see [PhoneFile.discard].
 Future<List<ChosenFile>?> chooseFiles(BuildContext context, {AttachmentKind kind = AttachmentKind.receipt}) =>
     showAppSheet<List<ChosenFile>>(
       context,
@@ -71,9 +71,11 @@ class _AddFilesState extends ConsumerState<_AddFiles> {
     });
     try {
       final files = await source.pick(origin);
-      if (!mounted || files.isEmpty) return;
       final endsOn = _kind.canExpire && _endsOn != null ? _isoDay(_endsOn!) : null;
-      Navigator.of(context).pop([for (final file in files) ChosenFile(file: file, kind: _kind, expiresOn: endsOn)]);
+      final chosen = [for (final file in files) ChosenFile(file: file, kind: _kind, expiresOn: endsOn)];
+      // Closed in the meantime, or closing: the person changed their mind, or was signed out.
+      if (!mounted || !ModalRoute.of(context)!.isCurrent) return chosen.discard();
+      if (chosen.isNotEmpty) Navigator.of(context).pop(chosen);
     } on Exception catch (error) {
       if (mounted) {
         setState(() => _error = error is AttachmentSourceFailure ? error : const AttachmentSourceFailure());
@@ -97,7 +99,8 @@ class _AddFilesState extends ConsumerState<_AddFiles> {
               title: context.t('attachments.kind'),
               caption: context.t('attachments.kind.${_kind.name}'),
               chevron: true,
-              onTap: _pickKind,
+              // Nothing may lie on this sheet when the files come back.
+              onTap: _picking ? null : _pickKind,
             ),
             if (_kind.canExpire)
               AppListRow(
@@ -105,7 +108,7 @@ class _AddFilesState extends ConsumerState<_AddFiles> {
                 title: context.t('attachments.ends'),
                 caption: _endsOn == null ? context.t('attachments.ends_none') : formatDay(context.strings, _endsOn!),
                 chevron: _endsOn == null,
-                onTap: _pickEnd,
+                onTap: _picking ? null : _pickEnd,
                 trailing: _endsOn == null
                     ? null
                     : IconButton(
@@ -149,7 +152,16 @@ class _AddFilesState extends ConsumerState<_AddFiles> {
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(context.t('attachments.accepted', {'max': maxAttachmentBytes ~/ 1048576}), style: AppText.caption),
+        // Large photos take a phone some seconds after the camera or the gallery is closed.
+        Semantics(
+          liveRegion: _picking,
+          child: Text(
+            _picking
+                ? context.t('attachments.preparing')
+                : context.t('attachments.accepted', {'max': maxAttachmentBytes ~/ 1048576}),
+            style: AppText.caption,
+          ),
+        ),
         if (_error != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(top: AppSpacing.md),
@@ -170,6 +182,8 @@ class _AddFilesState extends ConsumerState<_AddFiles> {
 /// The files of a record that does not exist yet: a new transaction with its receipt. The form keeps [files] in its own
 /// state and sends them with `uploadChosenFiles` once the record has an id. Shows nothing when the member may not add
 /// files or the phone cannot pick them.
+///
+/// The phone's copies of [files] are deleted with this field, so it stays on the form until `uploadChosenFiles` is done.
 class AttachmentFilesField extends ConsumerStatefulWidget {
   const AttachmentFilesField({
     super.key,
@@ -188,24 +202,44 @@ class AttachmentFilesField extends ConsumerStatefulWidget {
   ConsumerState<AttachmentFilesField> createState() => _AttachmentFilesFieldState();
 }
 
-class _AttachmentFilesFieldState extends ConsumerState<AttachmentFilesField> {
+class _AttachmentFilesFieldState extends ConsumerState<AttachmentFilesField> with AutomaticKeepAliveClientMixin {
   /// Picked, but surely not taken by the API. They are shown with the reason and never reach the form.
   final _refused = <ChosenFile>[];
 
+  /// A list drops the rows that are scrolled away, and the files would be deleted while the form still has them.
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    widget.files.discard();
+    super.dispose();
+  }
+
   Future<void> _add() async {
     final chosen = await chooseFiles(context, kind: widget.kind);
-    if (chosen == null || !mounted) return;
-    setState(() => _refused.addAll(chosen.where((f) => f.problem != null)));
+    if (chosen == null) return;
+    if (!mounted) return chosen.discard();
+    final refused = chosen.where((f) => f.problem != null).toList()..discard();
+    setState(() => _refused.addAll(refused));
     final good = chosen.where((f) => f.problem == null).toList();
     if (good.isNotEmpty) widget.onChanged([...widget.files, ...good]);
   }
 
+  void _remove(ChosenFile file) {
+    file.file.discard();
+    widget.onChanged([...widget.files.where((f) => f != file)]);
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     // The record will be made in the other workspace: what was picked for this one does not go there.
     ref.listen(currentWorkspaceIdProvider, (_, _) {
       setState(_refused.clear);
-      if (widget.files.isNotEmpty) widget.onChanged(const []);
+      if (widget.files.isEmpty) return;
+      widget.files.discard();
+      widget.onChanged(const []);
     });
     if (!ref.watch(canPickFilesProvider)) return const SizedBox.shrink();
     return Column(
@@ -217,12 +251,7 @@ class _AttachmentFilesFieldState extends ConsumerState<AttachmentFilesField> {
         if (widget.files.isNotEmpty || _refused.isNotEmpty) ...[
           AppListCard(
             children: [
-              for (final file in widget.files)
-                ChosenFileRow.waiting(
-                  context,
-                  file,
-                  onRemove: () => widget.onChanged([...widget.files.where((f) => f != file)]),
-                ),
+              for (final file in widget.files) ChosenFileRow.waiting(context, file, onRemove: () => _remove(file)),
               for (final file in _refused)
                 ChosenFileRow.waiting(context, file, onRemove: () => setState(() => _refused.remove(file))),
             ],

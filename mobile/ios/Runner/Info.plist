@@ -42,6 +42,13 @@
 	<!-- Face ID for the app lock (local_auth). Both languages in one text: the project has no InfoPlist.strings. -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>نستخدم الوجه لفتح قفل التطبيق. Face ID unlocks the app.</string>
+	<!-- Photos of receipts (image_picker). No microphone text: the app takes no videos. -->
+	<key>NSCameraUsageDescription</key>
+	<string>نستخدم الكاميرا لتصوير الإيصالات والمستندات التي ترفقها. The camera takes photos of the receipts and documents you attach.</string>
+	<!-- Never asked: iOS hands over only the photos somebody picks. The App Store wants the text all the same, because
+	     image_picker can ask. -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>نستخدم الصور التي تختارها فقط لإرفاقها. Only the photos you choose are used, to attach them.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

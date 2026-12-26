@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/app/app_strings.dart';
@@ -31,6 +32,23 @@ String t(String key, {String language = 'ar', Map<String, Object?> params = cons
 /// A picture of 4 x 4 pixels.
 final pngBytes = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGOQDX0BRwzEcQAl4hWh98Cs6gAAAABJRU5ErkJggg==',
+);
+
+/// A photo of 16 x 8 pixels, red and blue, that is shown standing (orientation 6). Beside the picture it has a colour
+/// profile, and a place, a maker, a model and a comment that all begin with "Secret".
+final photoWithPlace = base64Decode(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/4QDcRXhpZgAATU0AKgAAAAgABAEPAAIAAAAMAAAAPgEQAAIAAAAMAAAASgESAAMAAAABAAYAAIglAAQA'
+  'AAABAAAAVgAAAABTZWNyZXRNYWtlcgBTZWNyZXRNb2RlbAAABQABAAIAAAACTgAAAAACAAUAAAADAAAAmAADAAIAAAACRQAAAAAEAAUAAAAD'
+  'AAAAsAAbAAcAAAALAAAAyAAAAAAAAAAeAAAAAQAAAAIAAAABAAAAJwAAAAEAAAAfAAAAAQAAAA4AAAABAAAACAAAAAFTZWNyZXRQbGFjZQD/'
+  '4gAbSUNDX1BST0ZJTEUAAQFmYWtlcHJvZmlsZf/+AA9TZWNyZXRDb21tZW50/9sAQwANCQoLCggNCwoLDg4NDxMgFRMSEhMnHB4XIC4pMTAu'
+  'KS0sMzpKPjM2RjcsLUBXQUZMTlJTUjI+WmFaUGBKUVJP/9sAQwEODg4TERMmFRUmTzUtNU9PT09PT09PT09PT09PT09PT09PT09PT09PT09P'
+  'T09PT09PT09PT09PT09PT09PT09P/8AAEQgACAAQAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIB'
+  'AwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RV'
+  'VldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn'
+  '6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEH'
+  'YXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWG'
+  'h4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/aAAwDAQACEQMRAD8A'
+  '5+sKiivY4T/5ff8Abv8A7ce9xN/y6/7e/Q//2Q==',
 );
 
 const linkSecret = 'signature=s3cret';
@@ -82,9 +100,13 @@ class FakeAttachmentSource implements AttachmentSource {
   Object? error;
   final picked = <FileOrigin>[];
 
+  /// The phone's own screen stays open until this completes.
+  Completer<void>? busy;
+
   @override
   Future<List<PhoneFile>> pick(FileOrigin origin) async {
     picked.add(origin);
+    await busy?.future;
     if (error != null) throw error!;
     return next;
   }
@@ -101,7 +123,9 @@ class FakeAttachmentOpener implements AttachmentOpener {
   }
 }
 
-PhoneFile phoneFile(String name, {int size = 2048}) => PhoneFile(
+/// A picked file. Its name is added to [deleted] when the phone's copy of it is deleted.
+PhoneFile phoneFile(String name, {int size = 2048, List<String>? deleted}) => PhoneFile(
+  delete: () async => deleted?.add(name),
   name: name,
   size: size,
   upload: UploadFile.bytes(Uint8List.fromList(utf8.encode('content of $name')), name: name),
@@ -236,23 +260,29 @@ class FilesHarness extends Harness {
   late final _container = ProviderContainer(
     retry: noRetry,
     overrides: [
-      secureStoreProvider.overrideWithValue(secure),
-      keyValueStoreProvider.overrideWithValue(prefs),
-      httpClientProvider.overrideWithValue(api.client),
-      deviceIdentityProvider.overrideWithValue(const FakeDeviceIdentity()),
-      biometricAuthenticatorProvider.overrideWithValue(biometrics),
-      pinHasherProvider.overrideWithValue(PinHasher(iterations: 2)),
-      clockProvider.overrideWithValue(() => now),
-      bootClockProvider.overrideWithValue(bootClock),
-      deviceTimezoneProvider.overrideWithValue(timezone),
-      featuresProvider.overrideWithValue(FeatureIndex(features)),
+      ...shellOverrides,
       attachmentSourceProvider.overrideWithValue(source),
       attachmentOpenerProvider.overrideWithValue(opener),
     ],
   );
 
-  Future<void> open(WidgetTester tester, Widget screen, {bool small = true}) async {
+  List<Override> get shellOverrides => [
+    secureStoreProvider.overrideWithValue(secure),
+    keyValueStoreProvider.overrideWithValue(prefs),
+    httpClientProvider.overrideWithValue(api.client),
+    deviceIdentityProvider.overrideWithValue(const FakeDeviceIdentity()),
+    biometricAuthenticatorProvider.overrideWithValue(biometrics),
+    pinHasherProvider.overrideWithValue(PinHasher(iterations: 2)),
+    clockProvider.overrideWithValue(() => now),
+    bootClockProvider.overrideWithValue(bootClock),
+    deviceTimezoneProvider.overrideWithValue(timezone),
+    featuresProvider.overrideWithValue(FeatureIndex(features)),
+  ];
+
+  /// With a [pin], the app is locked and opened with it first.
+  Future<void> open(WidgetTester tester, Widget screen, {bool small = true, String? pin}) async {
     await pump(tester, small: small);
+    if (pin != null) await enterPin(tester, pin);
     unawaited(
       Navigator.of(tester.element(find.byKey(const ValueKey('nav-\u0000more'))))
           .push(MaterialPageRoute<void>(builder: (_) => screen)),
