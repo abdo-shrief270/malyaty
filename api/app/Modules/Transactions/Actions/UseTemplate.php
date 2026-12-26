@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Modules\Transactions\Actions;
+
+use App\Modules\Transactions\Models\Transaction;
+use App\Modules\Transactions\Models\TransactionTemplate;
+use App\Modules\Transactions\Support\EntryInput;
+
+/**
+ * Records what a template says, today unless the request says otherwise. Each field of the request takes the place of the
+ * one in the template. The whole is then checked like any new transaction, because what the template names may be gone,
+ * archived or hidden since it was saved.
+ */
+final class UseTemplate
+{
+    public function __construct(private readonly CreateTransaction $create, private readonly CreateTransfer $transfer) {}
+
+    /**
+     * @param  array<string, mixed>  $overrides  as the request sent them
+     */
+    public function handle(TransactionTemplate $template, array $overrides): Transaction
+    {
+        $input = [...$template->payload, ...$overrides, 'type' => $template->payload['type']];
+        $from = ['source' => Transaction::TEMPLATE, 'source_ref' => $template->id];
+
+        return $input['type'] === Transaction::TRANSFER
+            ? $this->transfer->handle([...EntryInput::newTransfer($input), ...$from])
+            : $this->create->handle([...EntryInput::newEntry($input), ...$from]);
+    }
+}
