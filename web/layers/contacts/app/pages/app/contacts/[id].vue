@@ -183,7 +183,7 @@ async function restore(): Promise<void> {
         <UiCard :title="t('contacts.about')">
           <dl class="flex flex-col divide-y divide-line">
             <div class="py-3">
-              <dt class="text-caption text-muted">{{ t('contacts.form.roles') }}</dt>
+              <dt class="text-caption text-muted">{{ t('contacts.role_filter.label') }}</dt>
               <dd class="text-body text-ink" data-testid="contact-roles">{{ labels.list(rolesOf(shown).map((role) => t(`contacts.roles.${role}`))) }}</dd>
             </div>
             <div v-if="shown.phone" class="py-3">

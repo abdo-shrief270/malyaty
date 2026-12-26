@@ -103,7 +103,8 @@ const openContact = (contact: Contact) => navigateTo(localePath(`/app/contacts/$
           <UiEmptyState v-else :message="t(canCreate ? 'contacts.empty_add' : 'contacts.empty')" :action-label="canCreate ? t('contacts.add') : undefined" action-icon="user-plus" @action="formOpen = true" />
         </template>
         <UiList data-testid="contacts">
-          <UiListRow v-for="contact in contacts.items.value" :key="contact.id" class="relative" :data-contact-id="contact.id">
+          <!-- The name keeps some room beside the amounts, which go under it when there is not enough. -->
+          <UiListRow v-for="contact in contacts.items.value" :key="contact.id" class="relative [&>:nth-child(2)]:min-w-20" :data-contact-id="contact.id">
             <template #start><UiAvatar :name="contact.name" /></template>
             <template #title>
               <NuxtLink :to="localePath(`/app/contacts/${contact.id}`)" class="after:absolute after:inset-0 after:rounded-nav focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"><bdi>{{ contact.name }}</bdi></NuxtLink>

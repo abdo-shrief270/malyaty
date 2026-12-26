@@ -16,14 +16,15 @@ const facts = computed(() => [
 </script>
 
 <template>
-  <UiListRow class="relative" :data-due-id="due.id">
+  <!-- The title keeps some room beside a large amount, which goes under it when there is not enough. -->
+  <UiListRow class="relative [&>:first-child]:min-w-32" :data-due-id="due.id">
     <template #title>
       <!-- The whole row opens it. -->
       <NuxtLink :to="localePath(`/app/dues/${due.id}`)" class="after:absolute after:inset-0 after:rounded-nav focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"><bdi>{{ due.title }}</bdi></NuxtLink>
     </template>
     <template #caption>
       <span v-for="(fact, index) in facts" :key="index">{{ index ? ' · ' : '' }}{{ fact }}</span>
-      <DueStatusText :due="due" class="block" />
+      <DueStatusText :due="due" />
     </template>
     <template #end>
       <UiMoney v-if="isOwed" v-bind="due.remaining" :plus="due.direction === 'receivable'" class="wrap-anywhere text-amount" />
