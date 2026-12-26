@@ -101,6 +101,7 @@ class Feature {
     this.headerActions = const [],
     this.icons = const {},
     this.strings = const {},
+    this.onStart,
   });
 
   /// The module's folder name, for error messages.
@@ -126,12 +127,17 @@ class Feature {
 
   /// The feature's strings: `{'ar': {...}, 'en': {...}}` with the same keys in both.
   final Map<String, Map<String, String>> strings;
+
+  /// Runs once, right after the first frame of the app, also when nobody is signed in: for what an earlier run may have
+  /// left on the phone. The capabilities are not there yet, so it asks the API for nothing and shows nothing.
+  final void Function(WidgetRef ref)? onStart;
 }
 
 /// Everything the registered features bring, looked up by key.
 class FeatureIndex {
   FeatureIndex(List<Feature> features) {
     for (final feature in features) {
+      if (feature.onStart case final start?) starts.add(start);
       // The first registration of a key wins, so a later feature cannot take over an earlier one's screen.
       feature.screens.forEach((key, value) => _screens.putIfAbsent(key, () => value));
       feature.homeWidgets.forEach((key, value) => _homeWidgets.putIfAbsent(key, () => value));
@@ -156,6 +162,9 @@ class FeatureIndex {
   final _settingsSections = <String, SettingsSection>{};
   final _headerActions = <String, HeaderAction>{};
   final _icons = <String, IconData>{};
+
+  /// The features' [Feature.onStart], in the order of the registry.
+  final starts = <void Function(WidgetRef ref)>[];
 
   /// The features' strings by language code, for the localisation delegate.
   final Map<String, Map<String, String>> strings = {};

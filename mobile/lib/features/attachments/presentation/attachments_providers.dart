@@ -23,12 +23,17 @@ final onPhoneProvider = Provider<bool>((ref) => Platform.isAndroid || Platform.i
 final fileCopiesProvider = Provider<FileCopies>((ref) => watchedCopies(ref, FileCopies(now: ref.watch(clockProvider))));
 
 /// Cleans [copies] up, and from now on deletes what other apps were given whenever the user or the workspace changes.
+/// Getting the first one is no change: the app has just started and reads who is signed in.
 @visibleForTesting
 FileCopies watchedCopies(Ref ref, FileCopies copies) {
   unawaited(copies.ready());
   // Listened to by the container: a provider pauses what it listens to itself while no screen uses it.
-  final user = ref.container.listen(currentUserProvider.select((user) => user?.id), (_, _) => copies.deleteOpened());
-  final workspace = ref.container.listen(currentWorkspaceIdProvider, (_, _) => copies.deleteOpened());
+  void changed(String? before) {
+    if (before != null) unawaited(copies.deleteOpened());
+  }
+
+  final user = ref.container.listen(currentUserProvider.select((user) => user?.id), (before, _) => changed(before));
+  final workspace = ref.container.listen(currentWorkspaceIdProvider, (before, _) => changed(before));
   ref.onDispose(() {
     user.close();
     workspace.close();

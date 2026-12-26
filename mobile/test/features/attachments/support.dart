@@ -213,7 +213,7 @@ class _RecordFormState extends ConsumerState<RecordForm> {
 
 /// The shell's harness with this feature and, instead of the phone, a source and an opener for files.
 class FilesHarness extends Harness {
-  FilesHarness({super.language, List<String> permissions = allFileRights, this.source, this.opener})
+  FilesHarness({super.signedIn, super.language, List<String> permissions = allFileRights, this.source, this.opener})
     : super(features: const [attachmentsFeature]) {
     api.json('GET /me/capabilities', capabilitiesJson(permissions: permissions));
     record();

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:malyaty/app/app.dart';
 import 'package:malyaty/core/api/api_client.dart';
 import 'package:malyaty/core/api/api_failure.dart';
 import 'package:malyaty/core/session/session_providers.dart';
@@ -436,6 +437,45 @@ void main() {
         await change(container);
         await settle();
         expect(files(), isEmpty);
+      });
+    }
+  });
+
+  group('the start of the app', () {
+    for (final (who, signedIn, onPhone) in [
+      ('somebody signed in', true, true),
+      ('nobody signed in', false, true),
+      ('a computer', true, false),
+    ]) {
+      testWidgets('cleans up what an earlier run gave to other apps: $who', (tester) async {
+        // Given away two hours ago and just now, by a run of the app that was stopped before it could clean up.
+        await tester.runAsync(() async {
+          final content = utf8.encode('content');
+          final old = await copiesOf().writeOpened(content, name: 'old.pdf', mime: 'application/pdf');
+          await copiesOf().writeOpened(content, name: 'new.pdf', mime: 'application/pdf');
+          Process.runSync('touch', ['-d', '2 hours ago', old.parent.path]);
+        });
+        expect(files(), hasLength(2));
+        final h = FilesHarness(signedIn: signedIn);
+        final container = ProviderContainer(
+          retry: noRetry,
+          overrides: [
+            ...h.shellOverrides,
+            onPhoneProvider.overrideWithValue(onPhone),
+            fileCopiesProvider.overrideWith((ref) => watchedCopies(ref, copiesOf(clock: DateTime.now))),
+          ],
+        );
+        addTearDown(container.dispose);
+        await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const App()));
+        // Every step of the clean-up on the disk needs a turn of the real clock and one of the test's.
+        for (var i = 0; i < 40; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+        expect(container.read(sessionProvider).isSignedIn, signedIn);
+        // The one from just now may still be on the screen of the other app.
+        expect(files().map((file) => file.split('/').last), onPhone ? ['new.pdf'] : hasLength(2));
       });
     }
   });
