@@ -49,12 +49,6 @@
       "unsure_new": "No answer came back, so {name} may have been added. Look in the list before you try again.",
       "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure."
     },
-    "unsaved": {
-      "title": "Leave without saving?",
-      "text": "What you typed is not saved yet.",
-      "leave": "Leave without saving",
-      "gone": "You left before saving, so what you typed was not kept."
-    },
     "archive": {
       "filter": "Archived",
       "about": "These are not offered for anything new. What is recorded with them stays.",
@@ -148,7 +142,9 @@
     "totals": {
       "about": "about",
       "converted": "Amounts in other currencies are in the total at today's rates.",
-      "unconverted": "Not in the total: {currencies}. There is no exchange rate for them."
+      "unconverted": "Not in the total: {currencies}. There is no exchange rate for them.",
+      "without": "Without {currencies}: no exchange rate",
+      "no_total": "No total: no exchange rate for {currencies}"
     },
     "filter": {
       "label": "What the list shows",
@@ -222,11 +218,13 @@
       },
       "below_paid": "{paid} was paid of it, so it cannot be less.",
       "unsure_new": "No answer came back, so the amount may have been added. Press \"Add\" again as it is: it is not recorded twice. If you want to change something first, look in the list.",
+      "unsure_running": "The first attempt is still being saved. Wait a moment, then press \"Add\" again as it is: it is not recorded twice. If you want to change something first, look in the list.",
       "unsure_stuck": "Something went wrong on our side, and the amount may have been added. Look in the list first. If it is not there, add it as a new one.",
       "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure.",
       "look": "Open the list in a new tab",
       "save_as_new": "It is not there, add it",
       "saved_with_files": "The amount was added. Only its files are left.",
+      "files_stay": "Stay here",
       "files_left": "The amount is saved, but some of its files have not arrived yet.",
       "open": "Open the amount"
     }

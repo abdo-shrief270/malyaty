@@ -53,6 +53,8 @@ const queryOf = (direction: string) => () => {
 }
 const lists = { receivable: useDueList(queryOf('receivable')), payable: useDueList(queryOf('payable')) }
 const list = computed(() => lists[filter.value.direction])
+/** One of the two totals holds other currencies. */
+const isConverted = computed(() => filter.value.status !== 'cancelled' && Object.values(lists).some(({ totals }) => totals.value?.is_converted))
 
 const statuses = computed(() => (['owed', 'settled', 'cancelled'] as const).map((value) => ({ value, label: t(`dues.filter.${value}`) })))
 const kinds = computed(() => dueKinds.map((value) => ({ value, label: t(`dues.kinds.${value}`) })))
@@ -116,7 +118,7 @@ const dayClasses = 'min-h-12 w-full rounded-button border border-muted/70 bg-gro
           @click="filter.direction = direction"
         />
       </div>
-      <DueConversionNote v-if="list.totals.value && filter.status !== 'cancelled'" :conversion="list.totals.value" />
+      <p v-if="isConverted" class="text-caption text-muted" data-testid="converted">{{ t('dues.totals.converted') }}</p>
 
       <UiCard as="div">
         <div class="mb-3 flex flex-col gap-3">

@@ -95,10 +95,25 @@ async function toFirstError(): Promise<void> {
 
 // --- saving -----------------------------------------------------------------------------------------------------------
 const once = createOnceKey()
-/** No answer came back, so it may be saved. `new`: sending it again as it is does no harm. */
-const unsure = ref<'new' | 'change' | null>(null)
-/** The API keeps its answer to a key, also one that says it failed. Then only a new key gets another. */
-const stuck = ref(false)
+/**
+ * It may be saved. A new one can be sent again as it is after a lost answer (`new`) and while the first attempt is on
+ * its way (`running`). `stuck`: the API keeps its answer to a key, also one that says it failed, so only a new key gets
+ * another; and a new key can record it twice.
+ */
+const unsure = ref<'new' | 'running' | 'stuck' | 'change' | null>(null)
+/** The API lets a request run for a minute (api/docker/php.prod.ini). One that crashed holds its key for longer. */
+const LONGEST_REQUEST = 2 * 60_000
+let running: { key: string; since: number } | null = null
+
+function doubt(cause: unknown, key: string): typeof unsure.value {
+  if (isApiError(cause) && cause.is('idempotency_in_progress')) {
+    if (running?.key !== key) running = { key, since: Date.now() }
+    return Date.now() - running.since > LONGEST_REQUEST ? 'stuck' : 'running'
+  }
+  if (!isAnswerLost(cause)) return null
+  // 502 and 504 are of a proxy that got no answer: the request may still be running, and its key says so.
+  return isApiError(cause) && cause.status >= 500 && ![502, 504].includes(cause.status) ? 'stuck' : 'new'
+}
 
 const input = (fields: Fields): DueInput => ({
   contact_id: fields.contact?.id ?? '',
@@ -112,12 +127,11 @@ const changes = (due: Due): Partial<DueInput> => changedFields(input({ ...draft 
 
 async function create(): Promise<Due> {
   const body = input({ ...draft })
+  const key = once.keyFor(body)
   try {
-    return (await api.post<ApiData<Due>>('/dues', body, { headers: { 'Idempotency-Key': once.keyFor(body) } })).data
+    return (await api.post<ApiData<Due>>('/dues', body, { headers: { 'Idempotency-Key': key } })).data
   } catch (cause) {
-    const running = isApiError(cause) && cause.is('idempotency_in_progress')
-    if (isAnswerLost(cause)) unsure.value = 'new'
-    stuck.value = running || (isApiError(cause) && cause.status >= 500)
+    unsure.value = doubt(cause, key)
     throw cause
   }
 }
@@ -145,7 +159,6 @@ async function save(): Promise<void> {
   dayIncomplete.value = element.value?.querySelector<HTMLInputElement>('[name="due_on"]')?.validity?.badInput ?? false
   if (dayIncomplete.value || amountInvalid.value || Object.values(missing.value).some(Boolean)) return toFirstError()
   unsure.value = null
-  stuck.value = false
   const { ok, value } = await form.run(() => (props.due ? change(props.due) : create()))
   if (!stillHere()) return
   if (!ok) return toFirstError()
@@ -213,12 +226,12 @@ const isAlone = computed(() => capabilities.value?.workspace.type === 'personal'
       <AttachmentPicker :uploads="uploads" />
     </div>
 
-    <UiNotice v-if="unsure || stuck" kind="attention" data-testid="due-unsure">
-      <p>{{ unsure === 'change' ? t('dues.form.unsure_change') : unsure ? t(stuck ? 'dues.form.unsure_stuck' : 'dues.form.unsure_new') : form.error.value }}</p>
+    <UiNotice v-if="unsure" kind="attention" data-testid="due-unsure">
+      <p>{{ t(`dues.form.unsure_${unsure}`) }}</p>
       <template v-if="unsure !== 'change'" #action>
         <!-- Beside this one, where everything typed stays. -->
         <a :href="localePath('/app/dues')" target="_blank" class="inline-flex min-h-11 items-center rounded-nav px-1 text-button text-primary underline-offset-4 hover:underline" data-testid="look-in-list">{{ t('dues.form.look') }}</a>
-        <UiButton v-if="stuck" variant="secondary" size="sm" :disabled="form.pending.value" data-testid="save-as-new" @click="saveAsNew">{{ t('dues.form.save_as_new') }}</UiButton>
+        <UiButton v-if="unsure === 'stuck'" variant="secondary" size="sm" :disabled="form.pending.value" data-testid="save-as-new" @click="saveAsNew">{{ t('dues.form.save_as_new') }}</UiButton>
       </template>
     </UiNotice>
     <UiNotice v-else-if="form.error.value && !fieldFailed" kind="danger" data-testid="due-form-error">{{ form.error.value }}</UiNotice>

@@ -71,7 +71,27 @@ describe('the list', () => {
     expect(view.text('direction-receivable')).toContain('26,450.50')
     expect(view.text('direction-receivable')).not.toContain('about')
     expect(view.text('direction-payable')).toContain('2,200')
-    expect(view.text('unconverted')).toMatch(/Not in the total: .*(USD|dollar)/i)
+    expect(view.get('direction-receivable').get('[data-testid="without"]').text()).toBe('Without USD: no exchange rate')
+    expect(view.get('direction-payable').find('[data-testid="without"]').exists()).toBe(false)
+  })
+
+  it('names what is missing in both directions, and shows no zero where nothing could be converted', async () => {
+    const api = new ContactsApi()
+    api.rates = { EGP: 1 }
+    api.dues = [...api.dues.filter((item) => item.direction === 'receivable'), data.due(ids.paper, ids.delta, 'Paper', { direction: 'payable', amount: data.usd(100) })]
+    const view = await openPage(path, api)
+    // The other one is pressed.
+    expect(view.get('direction-payable').attributes('aria-pressed')).toBe('false')
+    expect(view.text('direction-payable')).toMatch(/^You owe ?No total: no exchange rate for USD$/)
+    expect(view.text('direction-receivable')).toContain('Without USD: no exchange rate')
+  })
+
+  it('shows a zero where there is nothing', async () => {
+    const api = new ContactsApi()
+    api.dues = []
+    const view = await openPage(path, api)
+    expect(view.text('direction-payable')).toMatch(/EGP ?0$/)
+    expect(view.has('without')).toBe(false)
   })
 
   it('says that a total holds other currencies', async () => {
@@ -354,8 +374,8 @@ describe('noting an amount', () => {
     expect(keyOf(second)).not.toBe(keyOf(first))
   })
 
-  it.each([fail(500, 'server_error'), fail(409, 'idempotency_in_progress')])('has a way on when the API keeps answering the same', async (answer) => {
-    const api = withoutFiles().on('POST', '/dues', answer)
+  it('has a way on when the API keeps answering that it failed', async () => {
+    const api = withoutFiles().on('POST', '/dues', fail(500, 'server_error'))
     const view = await openPage(`${path}/new`, api)
     await fillNew(view)
     await view.submit('due-form')
@@ -365,6 +385,53 @@ describe('noting an amount', () => {
     const keys = api.calls('POST', '/dues').map(keyOf)
     expect(keys[1]).toBe(keys[0])
     expect(keys[2]).not.toBe(keys[0])
+  })
+
+  it('waits for a first attempt that is still running, and is recorded once', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T09:00:00Z') })
+    const api = withoutFiles()
+    const view = await openPage(`${path}/new`, api)
+    await fillNew(view)
+    const net = loseAnswers('POST', '/dues')
+    await view.submit('due-form')
+    net.stop()
+    api.on('POST', '/dues', fail(409, 'idempotency_in_progress'))
+    // Again and again, for as long as a request can take.
+    for (const seconds of [2, 30, 85]) {
+      vi.setSystemTime(Date.now() + seconds * 1000)
+      await view.submit('due-form')
+      expect(view.text('due-unsure')).toContain('still being saved')
+      expect(view.has('look-in-list')).toBe(true)
+      expect(view.has('save-as-new')).toBe(false)
+      expect(view.field('title')).toBe('Lunch')
+      expect(view.get('due-save').attributes('disabled')).toBeUndefined()
+    }
+    expect(new Set(api.calls('POST', '/dues').map(keyOf)).size).toBe(1)
+  })
+
+  it('has a way on when the first attempt broke down and holds its key', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T09:00:00Z') })
+    const api = withoutFiles().on('POST', '/dues', fail(409, 'idempotency_in_progress'))
+    const view = await openPage(`${path}/new`, api)
+    await fillNew(view)
+    await view.submit('due-form')
+    expect(view.has('save-as-new')).toBe(false)
+    vi.setSystemTime(Date.now() + 121_000)
+    await view.submit('due-form')
+    await view.press('save-as-new')
+    const keys = api.calls('POST', '/dues').map(keyOf)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+    // The new one waits for itself again.
+    expect(view.has('save-as-new')).toBe(false)
+  })
+
+  it('offers no second one after the answer of a proxy that heard nothing', async () => {
+    const view = await openPage(`${path}/new`, withoutFiles().on('POST', '/dues', fail(504, 'server_error')))
+    await fillNew(view)
+    await view.submit('due-form')
+    expect(view.text('due-unsure')).toContain('Press "Add" again as it is')
+    expect(view.has('save-as-new')).toBe(false)
   })
 
   it('asks before what was typed is left behind', async () => {
@@ -385,7 +452,7 @@ describe('noting an amount', () => {
     const view = await openPage(`${path}/new`, api)
     await view.fill({ title: 'Lunch' })
     await toShop()
-    expect(view.toasts()).toContain('You left before saving')
+    expect(view.toasts()).toContain('What you typed was not saved.')
     expect(api.calls('POST', '/dues')).toHaveLength(0)
   })
 
@@ -445,6 +512,7 @@ describe('files with a new amount', () => {
     expect(document.activeElement).not.toBe(document.body)
     // Leaving now loses a file: asked first.
     await view.press('due-open')
+    expect(view.get('unsaved').get('[data-testid="cancel"]').text()).toBe('Stay here')
     expect(view.text('unsaved')).toContain('some of its files have not arrived')
     await view.get('unsaved').get('[data-testid="cancel"]').trigger('click')
     await settle()
@@ -518,6 +586,17 @@ describe('changing an amount', () => {
     expect(view.field('title')).toBe('Dinner')
   })
 
+  it('says what became of the typed text when the right to change it goes away', async () => {
+    const api = new ContactsApi().on('PATCH', '/dues/*', fail(403, 'forbidden'))
+    const view = await openPage(edit(ids.dinner), api)
+    await view.fill({ title: 'Dinner' })
+    api.dues = api.dues.map((item) => ({ ...item, can: { update: false, cancel: false, delete: false } }))
+    await view.submit('due-form')
+    expect(view.has('no-change')).toBe(true)
+    expect(view.path()).toBe(edit(ids.dinner))
+    expect(view.toasts()).toContain('What you typed was not saved.')
+  })
+
   it('changes nothing of another record, or without the permission', async () => {
     const other = await openPage(edit(ids.invoice), new ContactsApi())
     expect(other.has('due-form')).toBe(false)
@@ -546,5 +625,6 @@ it('has nobody\'s name, number or notes in an address or in the browser', async 
 
 it('speaks Arabic', async () => {
   const view = await openPage('/app/dues', new ContactsApi())
+  expect(view.wrapper.get('h1').text()).toBe('لك وعليك')
   expect(view.row('due', ids.kitchen).text()).toContain('متأخر')
 })

@@ -74,7 +74,7 @@ const back = computed(() => localePath(from && contact.data.value ? `/app/contac
       <UiNotice kind="positive">{{ t('dues.form.saved_with_files') }}</UiNotice>
       <AttachmentsPanel v-model:attachments="attachments" type="due" :record-id="saved.id" :can="saved.can" :load="loadFiles" :uploads="files" />
       <div><UiButton data-testid="due-open" @click="openDue(saved)">{{ t('dues.form.open') }}</UiButton></div>
-      <UnsavedQuestion :guard="guard" :message="t('dues.form.files_left')" />
+      <UnsavedQuestion :guard="guard" :message="t('dues.form.files_left')" :stay="t('dues.form.files_stay')" />
     </div>
     <DueForm v-else :contact="contact.data.value" :direction="direction" :uploads="mayAttach ? files : undefined" @saved="onSaved" @cancel="navigateTo(back)" />
   </div>

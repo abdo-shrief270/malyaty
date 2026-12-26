@@ -11,7 +11,7 @@ const picker = (page: Page) => page.getByTestId('contact-picker')
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date(`${data.today}T09:00:00Z`)))
 
 for (const { name, prefix, dir, contacts, search, dues, who, owes, late, added } of [
-  { name: 'Arabic', prefix: '', dir: 'rtl', contacts: 'جهات الاتصال', search: 'احمد', dues: 'المستحقات', who: 'أحمد سمير', owes: 'لك', late: 'متأخر', added: '120.50' },
+  { name: 'Arabic', prefix: '', dir: 'rtl', contacts: 'جهات الاتصال', search: 'احمد', dues: 'لك وعليك', who: 'أحمد سمير', owes: 'لك', late: 'متأخر', added: '120.50' },
   { name: 'English', prefix: '/en', dir: 'ltr', contacts: 'Contacts', search: 'احمد', dues: 'Money owed', who: 'أحمد سمير', owes: 'Owes you', late: 'Late', added: '120.50' },
 ]) {
   test(`in ${name}: a contact is found, an amount is noted with them, and it is in the list`, async ({ page }) => {
