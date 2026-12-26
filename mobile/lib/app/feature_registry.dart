@@ -1,3 +1,6 @@
+import '../features/categories/categories_feature.dart';
+import '../features/currency/currency_feature.dart';
+import '../features/attachments/attachments_feature.dart';
 import 'feature.dart';
 
 // APPEND-ONLY. This is the one shared file a feature's work package touches (docs/05-work-packages.md).
@@ -14,4 +17,7 @@ import 'feature.dart';
 /// `GET /me/capabilities`: registering a feature only tells the shell how to draw the keys the API may name.
 final List<Feature> featureRegistry = [
   // (features are appended here)
+  categoriesFeature,
+  currencyFeature,
+  attachmentsFeature,
 ];

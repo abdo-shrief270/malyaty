@@ -121,6 +121,7 @@ accounts [Accounts] T SD
   holder_user_id? fk users   -- custody holder
   branch_id?
   include_in_safe_to_spend bool | is_archived bool | sort int
+  created_by? fk users   -- only they may make it private
 
 reconciliations [Accounts] T
   account_id fk | statement_on | statement_balance_amount
@@ -177,14 +178,16 @@ attachments [Attachments] T
 contacts [Contacts] T SD
   name | phone? | email? | notes?
   is_client bool | is_vendor bool | is_employee bool | is_person bool
-  linked_user_id? fk users | is_archived bool
+  linked_user_id? fk users | is_archived bool | created_by? fk users
+  name_key | search_key   -- folded for sorting and searching: case, Arabic letter forms and marks
 
 dues [Contacts] T SD
   contact_id fk | direction enum(receivable,payable)
   kind enum(loan,shared_expense,milestone,invoice,vendor_bill,expense_claim,other)
   title | amount | currency | settled_amount
   due_on? | status enum(open,partial,settled,cancelled)
-  origin_type? | origin_id? | project_id? | notes?
+  origin_type? | origin_id? | project_id? | notes? | created_by? fk users
+  -- a vendor_bill and a loan may have no origin: the bill has no table of its own
 
 due_payments [Contacts] T
   due_id fk | transaction_id fk | amount
