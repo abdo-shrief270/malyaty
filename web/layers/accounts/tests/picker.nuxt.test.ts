@@ -127,7 +127,7 @@ describe('AccountPicker', () => {
     await picker.click()
     expect(picker.keys()).toContain(ids.oldBank)
     expect(picker.keys()).not.toContain(ids.oldCard)
-    expect(picker.list().get(`[data-option="${ids.oldBank}"]`).text()).toContain('In the archive')
+    expect(picker.list().get(`[data-option="${ids.oldBank}"]`).text()).toContain('Archived')
     await picker.pick(ids.cash)
     await picker.click()
     expect(picker.keys()).toContain(ids.oldBank)

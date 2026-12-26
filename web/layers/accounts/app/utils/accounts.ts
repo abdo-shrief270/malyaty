@@ -1,4 +1,4 @@
-import type { Account, AccountType } from '../types/accounts'
+import type { Account, AccountChanges, AccountType } from '../types/accounts'
 
 /** The order accounts are listed in: their position, then the older first. An id sorts by its age. */
 export const orderAccounts = (accounts: Account[]): Account[] => [...accounts].sort((a, b) => a.sort - b.sort || (a.id < b.id ? -1 : 1))
@@ -41,6 +41,15 @@ export function balanceState(type: AccountType, amount: number): BalanceState {
 
 /** The number to show with the words: what is owed is said, not shown as a minus. */
 export const shownBalance = (type: AccountType, amount: number): number => (balanceState(type, amount) === 'owed' ? -amount : amount)
+
+/** Whether an account is as a change wanted it: how to tell that it was made when its answer got lost. */
+export const isAsWanted = (account: Account, wanted: Partial<AccountChanges>): boolean =>
+  Object.entries(wanted).every(([key, value]) => {
+    const now = account[key as keyof AccountChanges]
+    // Money field by field, whatever their order in the answer.
+    if (value && typeof value === 'object') return typeof now === 'object' && now?.amount === value.amount && now.currency === value.currency
+    return now === value
+  })
 
 const westernDigits = (text: string): string =>
   text.replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))

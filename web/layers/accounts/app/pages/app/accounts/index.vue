@@ -49,7 +49,7 @@ watch(formOpen, (isOpen) => {
 
     <UiAsync :pending="accounts.pending.value" :error="accounts.error.value" :skeleton-count="6" @retry="accounts.refresh()">
       <template v-if="groups.length">
-        <AccountsTotal v-if="accounts.totals.value" :totals="accounts.totals.value" :has-private="hasPrivate" />
+        <AccountsTotal v-if="accounts.totals.value" :totals="accounts.totals.value" :has-total="accounts.hasTotal.value" :has-private="hasPrivate" />
         <!-- Columns and not a grid: the groups are of very different heights. -->
         <div class="gap-[22px] [&>*+*]:mt-[18px] xl:[&>*+*]:mt-0" :class="{ 'xl:columns-2': groups.length > 1 }" data-testid="accounts">
           <UiCard v-for="group in groups" :key="group.key" :title="t(`accounts.groups.${group.key}`)" class="break-inside-avoid xl:mb-[22px]" :data-group="group.key">

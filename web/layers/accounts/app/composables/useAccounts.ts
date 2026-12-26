@@ -42,10 +42,11 @@ export function useAccountsReset(): () => void {
  *   accounts.active.value               // the ones in use
  *   accounts.find(row.account_id)       // the account of a record: its name, currency and balance
  *   accounts.totals.value               // in the base currency, from the API: never add balances up yourself
+ *   accounts.hasTotal.value             // false when nothing could be converted: `totals` is no figure then
  *   accounts.balancesChanged()          // after your layer posted, changed or deleted something in an account
  *
  * Every change of an account goes through here, so the list everybody shows is never stale. One that fails throws the
- * ApiError.
+ * ApiError; when that one isAnswerLost(), the change may have been made all the same.
  */
 export function useAccounts() {
   const api = useWorkspaceApi()
@@ -61,6 +62,8 @@ export function useAccounts() {
   const isBehind = computed(() => !!list.value && !!failure.value)
   const pending = computed(() => canView.value && !list.value && !failure.value)
   const active = computed(() => (list.value ?? []).filter((account) => !account.is_archived))
+  /** None of the accounts in use could be converted, so `totals` says nothing: show no figure. */
+  const hasTotal = computed(() => !!totals.value && (!totals.value.missing_currencies.length || active.value.some((account) => !totals.value!.missing_currencies.includes(account.currency))))
   const archived = computed(() => (list.value ?? []).filter((account) => account.is_archived))
   const byId = computed(() => new Map((list.value ?? []).map((account) => [account.id, account])))
   const find = (id: string | null | undefined): Account | null => (id ? (byId.value.get(id) ?? null) : null)
@@ -127,6 +130,13 @@ export function useAccounts() {
     return load()
   }
 
+  /** Waits for the newest list, also when another load overtakes this one. False when none came: what is there may be old. */
+  async function isNewest(): Promise<boolean> {
+    await refresh()
+    while (inFlight) await inFlight.request
+    return !!list.value && !failure.value
+  }
+
   /** For other layers, after something they did moved a balance. Asks for nothing when nobody has the list. */
   function balancesChanged(): Promise<void> {
     return list.value || inFlight ? refresh() : Promise.resolve()
@@ -137,8 +147,11 @@ export function useAccounts() {
     list.value = orderAccounts([...(list.value ?? []).filter((item) => item.id !== account.id), account])
   }
 
-  /** Sends a change, shows it at once and then asks for the list again: the totals follow, and so can the order. */
-  async function change<T>(send: (options: { workspaceId: string | null }) => Promise<T>, apply: (result: T) => void): Promise<T> {
+  /**
+   * Sends a change, shows it at once and then asks for the list again: the totals follow, and so can the order.
+   * When its answer gets lost, `made` looks in the newest list whether it was made after all; if so, it is a success.
+   */
+  async function change<T>(send: (options: { workspaceId: string | null }) => Promise<T>, apply: (result: T) => void, made?: () => T | null): Promise<T> {
     const same = here()
     try {
       const result = await send({ workspaceId: currentId.value })
@@ -150,7 +163,12 @@ export function useAccounts() {
     } catch (cause) {
       // Gone, refused because of its state or of new rights, or made without us hearing of it: the list is behind.
       const behind = isAnswerLost(cause) || (isApiError(cause) && [403, 404, 409].includes(cause.status))
-      if (behind && same()) void refresh()
+      if (!behind || !same()) throw cause
+      if (!isAnswerLost(cause) || !made) void refresh()
+      else if ((await isNewest()) && same()) {
+        const result = made()
+        if (result !== null) return result
+      }
       throw cause
     }
   }
@@ -173,22 +191,36 @@ export function useAccounts() {
     return data
   }
 
+  /** The account, when it is as it was wanted. */
+  const ifSo = (id: string, isSo: (account: Account) => boolean) => (): Account | null => {
+    const account = find(id)
+    return account && isSo(account) ? account : null
+  }
+
   const update = (id: string, input: Partial<AccountChanges>): Promise<Account> =>
-    change(async (options) => (await api.patch<ApiData<Account>>(`/accounts/${id}`, input, options)).data, put)
+    change(async (options) => (await api.patch<ApiData<Account>>(`/accounts/${id}`, input, options)).data, put, ifSo(id, (account) => isAsWanted(account, input)))
 
-  const archive = (id: string): Promise<Account> => change(async (options) => (await api.post<ApiData<Account>>(`/accounts/${id}/archive`, undefined, options)).data, put)
+  const archive = (id: string): Promise<Account> =>
+    change(async (options) => (await api.post<ApiData<Account>>(`/accounts/${id}/archive`, undefined, options)).data, put, ifSo(id, (account) => account.is_archived))
 
-  const restore = (id: string): Promise<Account> => change(async (options) => (await api.patch<ApiData<Account>>(`/accounts/${id}`, { is_archived: false }, options)).data, put)
+  const restore = (id: string): Promise<Account> =>
+    change(async (options) => (await api.patch<ApiData<Account>>(`/accounts/${id}`, { is_archived: false }, options)).data, put, ifSo(id, (account) => !account.is_archived))
 
-  const remove = (id: string): Promise<void> =>
-    change(
+  /** One that is gone already is a success: that is what was wanted. */
+  async function remove(id: string): Promise<void> {
+    await change(
       async (options) => {
-        await api.delete(`/accounts/${id}`, options)
+        await api.delete(`/accounts/${id}`, options).catch((cause: unknown) => {
+          if (!isApiError(cause) || cause.status !== 404) throw cause
+        })
+        return true
       },
       () => {
         list.value = (list.value ?? []).filter((account) => account.id !== id)
       },
+      () => (find(id) ? null : true),
     )
+  }
 
   /** Switches off again what a new account switched on. The account stays. */
   async function undoSwitchOn(): Promise<void> {
@@ -205,5 +237,5 @@ export function useAccounts() {
     }
   }
 
-  return { list, active, archived, totals, error, failure, isBehind, pending, canView, canCreate, switchedOn, here, find, load, freshen, refresh, balancesChanged, create, update, archive, restore, remove, undoSwitchOn }
+  return { list, active, archived, totals, hasTotal, error, failure, isBehind, pending, canView, canCreate, switchedOn, here, find, load, freshen, refresh, balancesChanged, create, update, archive, restore, remove, undoSwitchOn }
 }

@@ -48,10 +48,8 @@ const amountInvalid = ref(false)
 const spendChosen = ref(false)
 /** Somebody pressed Save: say what is missing. */
 const checked = ref(false)
-/** The name of a new one no answer came back for: it may be there, and trying again could add a second. */
+/** No answer came back: the name of a new one, which may be there so that trying again could add a second, or of a changed one. */
 const unsure = ref<string | null>(null)
-/** "Close without saving?" is asked. */
-const discarding = ref(false)
 // The fields start afresh each time the form opens.
 const opened = ref(0)
 
@@ -82,7 +80,6 @@ watch(
     spendChosen.value = false
     checked.value = false
     unsure.value = null
-    discarding.value = false
     opened.value += 1
   },
   { immediate: true },
@@ -160,8 +157,10 @@ async function showProblem(): Promise<void> {
   await nextTick()
   const element = document.getElementById(formId)
   const field = element?.querySelector<HTMLElement>('[aria-invalid="true"]')
-  if (field) field.focus()
-  else element?.querySelector('[data-over-form]')?.scrollIntoView?.({ block: 'center' })
+  if (field) return field.focus()
+  // The button was off while it was sent, and lost the focus.
+  if (isFocusLost()) document.querySelector<HTMLElement>(`[type="submit"][form="${formId}"]`)?.focus({ preventScroll: true })
+  element?.querySelector('[data-over-form]')?.scrollIntoView?.({ block: 'center' })
 }
 
 // --- save -----------------------------------------------------------------------------------------------------------
@@ -210,15 +209,14 @@ async function save(): Promise<void> {
   const before = original.value
   const here = accounts.here()
   const { ok, value } = await form.run(async () => {
-    if (!before) {
-      const account = added(type, currency)
-      return accounts.create(account).catch((cause: unknown) => {
-        if (isAnswerLost(cause)) unsure.value = account.name
-        throw cause
-      })
+    try {
+      if (!before) return await accounts.create(added(type, currency))
+      const changed = changes(before, accounts.find(before.id) ?? before)
+      return Object.keys(changed).length ? await accounts.update(before.id, changed) : before
+    } catch (cause) {
+      if (isAnswerLost(cause)) unsure.value = draft.name.trim()
+      throw cause
     }
-    const changed = changes(before, accounts.find(before.id) ?? before)
-    return Object.keys(changed).length ? accounts.update(before.id, changed) : before
   })
   if (!here()) return
   if (!ok) return void showProblem()
@@ -231,142 +229,123 @@ async function save(): Promise<void> {
 const isTyped = computed(() => {
   // Choosing a type alone is not worth a question.
   const chosen = original.value ? {} : { type: draft.type, holder: draft.holder, ...(spendChosen.value ? {} : { spend: draft.spend }) }
-  return opened.value > 0 && (amountInvalid.value || JSON.stringify({ ...draft }) !== JSON.stringify({ ...start, ...chosen }))
+  return open.value && opened.value > 0 && (amountInvalid.value || JSON.stringify({ ...draft }) !== JSON.stringify({ ...start, ...chosen }))
 })
-const locked = computed(() => form.pending.value || isTyped.value)
-watch(isTyped, (typed) => {
-  if (!typed) discarding.value = false
-})
-
-function askToClose(): void {
-  if (form.pending.value) return
-  if (!isTyped.value) {
-    open.value = false
-    return
-  }
-  discarding.value = true
-  void nextTick(() => document.querySelector<HTMLElement>('[data-testid="discard-no"]')?.focus())
-}
-
-// The ground around the dialog is the dialog element itself. Without typed text the dialog closes by itself.
-function onGround(event: MouseEvent): void {
-  if (event.target === event.currentTarget && locked.value) askToClose()
-}
-
-function keepWriting(): void {
-  discarding.value = false
-  void nextTick(() => document.getElementById(formId)?.querySelector<HTMLElement>('input[name="name"]')?.focus())
-}
+const guard = useUnsavedGuard(() => isTyped.value)
+const close = (): Promise<void> => guard.attempt(() => (open.value = false))
 </script>
 
 <template>
-  <UiDialog v-model:open="open" :title="account ? t('accounts.form.edit_title', { name: account.name }) : t('accounts.form.add_title')" :locked="locked" @cancel="locked && askToClose()" @click="onGround">
-    <form :id="formId" :key="opened" class="flex flex-col gap-4" novalidate data-testid="account-form" @submit.prevent="save">
-      <UiNotice v-if="unsure" kind="attention" data-over-form data-testid="account-unsure">{{ t('accounts.unsure', { name: unsure }) }}</UiNotice>
-      <UiNotice v-else-if="failure" kind="danger" data-over-form data-testid="account-form-error">{{ failure }}</UiNotice>
+  <div class="contents">
+    <!-- With something typed in it, Escape and a click beside it ask first. -->
+    <UiDialog
+      v-model:open="open"
+      :title="account ? t('accounts.form.edit_title', { name: account.name }) : t('accounts.form.add_title')"
+      :locked="form.pending.value || isTyped"
+      @cancel.self="isTyped && !form.pending.value && close()"
+      @click.self="isTyped && !form.pending.value && close()"
+    >
+      <form :id="formId" :key="opened" class="flex flex-col gap-4" novalidate data-testid="account-form" @submit.prevent="save">
+        <UiNotice v-if="unsure" kind="attention" data-over-form data-testid="account-unsure">{{ original ? t('accounts.form.unsure_change') : t('accounts.unsure', { name: unsure }) }}</UiNotice>
+        <UiNotice v-else-if="failure" kind="danger" data-over-form data-testid="account-form-error">{{ failure }}</UiNotice>
 
-      <div v-if="original" class="flex items-center gap-3 rounded-tile bg-surface p-3" data-testid="type-fixed">
-        <AccountIcon :type="original.type" />
-        <div class="min-w-0">
-          <p class="text-body font-semibold text-ink">{{ t(`accounts.types.${original.type}`) }}<template v-if="original.holder"> · {{ t('accounts.balance.held_by', { name: original.holder.name }) }}</template></p>
-          <p class="text-caption text-muted">{{ t(original.holder ? 'accounts.form.type_holder_fixed' : 'accounts.form.type_fixed') }}</p>
+        <div v-if="original" class="flex items-center gap-3 rounded-tile bg-surface p-3" data-testid="type-fixed">
+          <AccountIcon :type="original.type" />
+          <div class="min-w-0">
+            <p class="text-body font-semibold text-ink">{{ t(`accounts.types.${original.type}`) }}<template v-if="original.holder"> · {{ t('accounts.balance.held_by', { name: original.holder.name }) }}</template></p>
+            <p class="text-caption text-muted">{{ t(original.holder ? 'accounts.form.type_holder_fixed' : 'accounts.form.type_fixed') }}</p>
+          </div>
         </div>
-      </div>
-      <AccountTypeChoice v-else v-model="draft.type" :types="types" :error="errorOf('type')" />
+        <AccountTypeChoice v-else v-model="draft.type" :types="types" :error="errorOf('type')" />
 
-      <template v-if="draft.type">
-        <UiInput v-model="draft.name" :label="t('accounts.form.name')" name="name" :maxlength="100" required autocomplete="off" :error="errorOf('name')" />
-        <template v-if="isCustody && !original">
-          <UiErrorState v-if="holders.error.value" :error="holders.error.value" @retry="holders.reload()" />
+        <template v-if="draft.type">
+          <UiInput v-model="draft.name" :label="t('accounts.form.name')" name="name" :maxlength="100" required autocomplete="off" :error="errorOf('name')" />
+          <template v-if="isCustody && !original">
+            <UiErrorState v-if="holders.error.value" :error="holders.error.value" @retry="holders.reload()" />
+            <UiSelect
+              v-else
+              v-model="draft.holder"
+              :label="t('accounts.form.holder')"
+              :options="holders.data.value ?? []"
+              :placeholder="t(holders.pending.value ? 'states.loading' : 'accounts.form.holder_choose')"
+              :hint="t(holders.onlySelf.value ? 'accounts.form.holder_self' : 'accounts.form.holder_hint')"
+              name="holder_user_id"
+              required
+              :error="errorOf('holder')"
+            />
+          </template>
+          <CurrencyPicker v-model="draft.currency" :label="t('accounts.form.currency')" name="currency" required :error="currencyError" />
+          <MoneyInput
+            v-model="draft.amount"
+            v-model:invalid="amountInvalid"
+            :currency="draft.currency ?? workspace?.base_currency ?? ''"
+            :label="amountLabel"
+            :hint="amountHint"
+            name="opening_balance"
+            :negative="canBeBelow"
+            :required="!!original"
+            :error="errorOf('amount')"
+          />
+          <UiField v-slot="{ id, describedBy, invalid }" :label="t('accounts.form.opening_on')" :error="errorOf('day')">
+            <input
+              :id="id"
+              v-model="draft.day"
+              type="date"
+              name="opening_on"
+              :min="FIRST_DAY"
+              :max="today"
+              :aria-describedby="describedBy"
+              :aria-invalid="invalid || undefined"
+              class="min-h-12 w-full rounded-button border bg-ground px-4 text-body text-ink"
+              :class="invalid ? 'border-danger' : 'border-muted/70'"
+              data-testid="opening-on"
+            >
+          </UiField>
+          <UiInput
+            v-if="asksInstitution"
+            v-model="draft.institution"
+            :label="t(draft.type === 'wallet' ? 'accounts.form.institution_wallet' : 'accounts.form.institution_bank')"
+            :hint="t('accounts.form.institution_hint')"
+            name="institution"
+            :maxlength="100"
+            autocomplete="off"
+            :error="errorOf('institution')"
+          />
+          <!-- No length limit: it would cut a whole card number to four digits and look as if that were welcome. -->
+          <UiInput
+            v-if="asksLastFour"
+            v-model="draft.lastFour"
+            :label="t('accounts.form.last_four')"
+            :hint="t('accounts.form.last_four_hint')"
+            name="last_four"
+            inputmode="numeric"
+            dir="ltr"
+            autocomplete="off"
+            :error="errorOf('last_four')"
+          />
           <UiSelect
-            v-else
-            v-model="draft.holder"
-            :label="t('accounts.form.holder')"
-            :options="holders.data.value ?? []"
-            :placeholder="t(holders.pending.value ? 'states.loading' : 'accounts.form.holder_choose')"
-            :hint="t(holders.onlySelf.value ? 'accounts.form.holder_self' : 'accounts.form.holder_hint')"
-            name="holder_user_id"
-            required
-            :error="errorOf('holder')"
+            v-if="!original && !isCustody"
+            v-model="draft.visibility"
+            :label="t('accounts.form.visibility')"
+            :options="visibilities"
+            :hint="t(`accounts.form.visibility_hint_${draft.visibility}`)"
+            name="visibility"
+            :error="form.fieldError('visibility')"
+          />
+          <UiCheckbox
+            v-model="draft.spend"
+            :label="t('accounts.form.spend')"
+            :hint="t(isCard ? 'accounts.form.spend_hint_card' : 'accounts.form.spend_hint')"
+            name="include_in_safe_to_spend"
+            @update:model-value="spendChosen = true"
           />
         </template>
-        <CurrencyPicker v-model="draft.currency" :label="t('accounts.form.currency')" name="currency" required :error="currencyError" />
-        <MoneyInput
-          v-model="draft.amount"
-          v-model:invalid="amountInvalid"
-          :currency="draft.currency ?? workspace?.base_currency ?? ''"
-          :label="amountLabel"
-          :hint="amountHint"
-          name="opening_balance"
-          :negative="canBeBelow"
-          :required="!!original"
-          :error="errorOf('amount')"
-        />
-        <UiField v-slot="{ id, describedBy, invalid }" :label="t('accounts.form.opening_on')" :error="errorOf('day')">
-          <input
-            :id="id"
-            v-model="draft.day"
-            type="date"
-            name="opening_on"
-            :min="FIRST_DAY"
-            :max="today"
-            :aria-describedby="describedBy"
-            :aria-invalid="invalid || undefined"
-            class="min-h-12 w-full rounded-button border bg-ground px-4 text-body text-ink"
-            :class="invalid ? 'border-danger' : 'border-muted/70'"
-            data-testid="opening-on"
-          >
-        </UiField>
-        <UiInput
-          v-if="asksInstitution"
-          v-model="draft.institution"
-          :label="t(draft.type === 'wallet' ? 'accounts.form.institution_wallet' : 'accounts.form.institution_bank')"
-          :hint="t('accounts.form.institution_hint')"
-          name="institution"
-          :maxlength="100"
-          autocomplete="off"
-          :error="errorOf('institution')"
-        />
-        <!-- No length limit: it would cut a whole card number to four digits and look as if that were welcome. -->
-        <UiInput
-          v-if="asksLastFour"
-          v-model="draft.lastFour"
-          :label="t('accounts.form.last_four')"
-          :hint="t('accounts.form.last_four_hint')"
-          name="last_four"
-          inputmode="numeric"
-          dir="ltr"
-          autocomplete="off"
-          :error="errorOf('last_four')"
-        />
-        <UiSelect
-          v-if="!original && !isCustody"
-          v-model="draft.visibility"
-          :label="t('accounts.form.visibility')"
-          :options="visibilities"
-          :hint="t(`accounts.form.visibility_hint_${draft.visibility}`)"
-          name="visibility"
-          :error="form.fieldError('visibility')"
-        />
-        <UiCheckbox
-          v-model="draft.spend"
-          :label="t('accounts.form.spend')"
-          :hint="t(isCard ? 'accounts.form.spend_hint_card' : 'accounts.form.spend_hint')"
-          name="include_in_safe_to_spend"
-          @update:model-value="spendChosen = true"
-        />
-      </template>
-    </form>
-    <div v-if="discarding" role="alert" class="rounded-tile bg-surface p-4 text-body text-ink" data-testid="discard">{{ t('accounts.form.discard') }}</div>
-    <template #actions>
-      <template v-if="discarding">
-        <UiButton variant="danger" size="sm" data-testid="discard-yes" @click="open = false">{{ t('accounts.form.discard_yes') }}</UiButton>
-        <UiButton size="sm" data-testid="discard-no" @click="keepWriting">{{ t('accounts.form.discard_no') }}</UiButton>
-      </template>
-      <template v-else>
-        <UiButton variant="secondary" size="sm" :disabled="form.pending.value" data-testid="account-cancel" @click="askToClose">{{ t('common.cancel') }}</UiButton>
+      </form>
+      <template #actions>
+        <UiButton variant="secondary" size="sm" :disabled="form.pending.value" data-testid="account-cancel" @click="close">{{ t('common.cancel') }}</UiButton>
         <UiButton type="submit" :form="formId" size="sm" :loading="form.pending.value" data-testid="account-save">{{ original ? t('common.save') : t('accounts.form.add') }}</UiButton>
       </template>
-    </template>
-  </UiDialog>
+    </UiDialog>
+    <UnsavedQuestion :guard="guard" />
+  </div>
 </template>

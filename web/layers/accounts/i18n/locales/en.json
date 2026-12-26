@@ -4,14 +4,15 @@
     "add": "Add account",
     "added": "{name} was added.",
     "unsure": "No answer came back, so {name} may have been added. Check the list before you try again.",
+    "unsure_done": "No answer came back, so this may not have been done. Try again to be sure.",
     "ends_in": "ends in {digits}",
     "private": "Private",
     "private_long": "Private: only you see it",
-    "archived": "In the archive",
+    "archived": "Archived",
     "all": "All accounts",
     "empty": "You have no accounts here yet. Add the first one: the cash you carry, a bank account or a card.",
     "empty_viewer": "There are no accounts here yet.",
-    "empty_active": "All accounts are in the archive.",
+    "empty_active": "All accounts are archived.",
     "groups": {
       "money": "Cash and bank",
       "wallets": "Mobile wallets",
@@ -47,14 +48,16 @@
       "short_text": "You have {assets} and you owe {debts}.",
       "converted": "Other currencies are counted at the rates of {date}.",
       "private": "Your private accounts are counted too. Nobody else sees them in their total.",
+      "none_title": "There is no total",
+      "none": "We could not convert {currencies} to {base}, so we cannot add up your accounts.",
       "missing_title": "Not everything is counted",
       "missing": "Not in this total: {currencies}. We could not convert them to {base}.",
       "rates": "See exchange rates"
     },
     "archive_list": {
-      "show": "Archive ({count})",
-      "title": "Archive",
-      "text": "These accounts are not in the total and take nothing new. Open one to bring it back."
+      "show": "Archived ({count})",
+      "title": "Archived",
+      "text": "These accounts are not in the total and take nothing new. Open one to restore it."
     },
     "details": {
       "balance": "Balance now",
@@ -78,18 +81,15 @@
       "title": "This account is not here",
       "text": "It may have been deleted, or it is not shared with you."
     },
-    "manage": {
-      "title": "What you can do"
-    },
     "archive": {
-      "action": "Move to the archive",
-      "title": "Move {name} to the archive?",
-      "text": "It leaves the lists and the total and takes nothing new. What is recorded in it stays, and you can bring it back at any time.",
-      "done": "{name} is in the archive."
+      "is": "Archived: not in the lists or the total, and takes nothing new.",
+      "action": "Archive",
+      "title": "Archive {name}?",
+      "text": "It leaves the lists and the total and takes nothing new. What is recorded in it stays, and you can restore it at any time.",
+      "done": "{name} was archived."
     },
     "restore": {
-      "action": "Bring it back",
-      "text": "It comes back to the lists and the total, with the balance it has.",
+      "action": "Restore",
       "done": "{name} is back in the list."
     },
     "hide": {
@@ -105,17 +105,15 @@
       "done": "{name} is shared with the workspace now."
     },
     "remove": {
-      "action": "Delete the account",
       "title": "Delete {name}?",
-      "text": "It is deleted for good. This works only while nothing is recorded in it.",
+      "text": "It is gone for good. If something is recorded in it, it cannot be deleted, but it can be archived.",
       "done": "{name} was deleted."
     },
     "in_use": {
-      "title": "{name} is in use",
-      "text": "Something is recorded in it, so it cannot be deleted. Move it to the archive instead: it leaves the lists and what is recorded stays.",
-      "archived": "Something is recorded in it, so it cannot be deleted. It stays in the archive.",
-      "ask_manager": "Something is recorded in it, so it cannot be deleted. Ask somebody who manages the workspace to archive it.",
-      "action": "Archive instead"
+      "title": "{name} cannot be deleted",
+      "text": "Something is recorded in it. Archive it instead: it leaves the lists and the total, and what is recorded in it stays.",
+      "archived": "Something is recorded in it, so it stays in the archive.",
+      "ask_manager": "Something is recorded in it. Ask somebody who manages the workspace to archive it."
     },
     "modules": {
       "title": "Something new is on",
@@ -163,9 +161,7 @@
       "spend_hint": "Leave it off for money you do not want to touch, such as savings.",
       "spend_hint_card": "What you owe on it is then taken off what you can spend.",
       "currency_in_use": "Something is recorded in this account, so its currency cannot change.",
-      "discard": "Close without saving? What you wrote is lost.",
-      "discard_yes": "Close without saving",
-      "discard_no": "Keep writing",
+      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure.",
       "problems": {
         "type": "Choose what kind of account it is.",
         "name": "Write a name.",
@@ -188,7 +184,9 @@
     "widget": {
       "have": "Account balances",
       "short": "You owe more than you have",
+      "about": "about",
       "partly": "Without {currencies}",
+      "no_total": "No total: no exchange rate for {currencies}",
       "none": "No accounts yet"
     }
   },
@@ -203,7 +201,7 @@
       "account": {
         "created": "Added an account",
         "updated": "Changed an account",
-        "archived": "Moved an account to the archive",
+        "archived": "Archived an account",
         "visibility_changed": "Changed who sees an account",
         "deleted": "Deleted an account"
       }

@@ -10,8 +10,8 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-22T09:00:00Z')))
 
 for (const { name, prefix, dir, nav, on, owed, inUse } of [
-  { name: 'Arabic', prefix: '', dir: 'rtl', nav: 'الحسابات', on: 'أكثر من عملة', owed: 'عليك', inUse: 'مستخدم' },
-  { name: 'English', prefix: '/en', dir: 'ltr', nav: 'Accounts', on: 'More than one currency', owed: 'You owe', inUse: 'is in use' },
+  { name: 'Arabic', prefix: '', dir: 'rtl', nav: 'الحسابات', on: 'أكثر من عملة', owed: 'عليك', inUse: 'لا يمكن حذف' },
+  { name: 'English', prefix: '/en', dir: 'ltr', nav: 'Accounts', on: 'More than one currency', owed: 'You owe', inUse: 'cannot be deleted' },
 ]) {
   test(`in ${name}: an account in another currency is added, which switches a feature on, and is archived when it cannot be deleted`, async ({ page }) => {
     const api = await stubApi(page, new AccountsApi())
@@ -62,12 +62,15 @@ test('the keyboard alone adds an account, and stays near what goes away', async 
   await dialog.locator('input[name="name"]').fill('Blue')
 
   // Escape does not take what was typed, however often it is pressed.
+  const question = page.getByTestId('unsaved')
   await page.keyboard.press('Escape')
-  await expect(dialog.getByTestId('discard-no')).toBeFocused()
+  await expect(question.getByTestId('cancel')).toBeFocused()
   await page.keyboard.press('Escape')
+  await expect(question).toBeHidden()
   await page.keyboard.press('Escape')
-  await expect(dialog.getByTestId('discard-no')).toBeVisible()
-  await dialog.getByTestId('discard-no').press('Enter')
+  await expect(question.getByTestId('cancel')).toBeFocused()
+  await expect(question.getByTestId('cancel')).toHaveText('Keep writing')
+  await question.getByTestId('cancel').press('Enter')
   await expect(dialog.locator('input[name="name"]')).toHaveValue('Blue')
   await expect(dialog.locator('input[name="name"]')).toBeFocused()
 
@@ -79,13 +82,36 @@ test('the keyboard alone adds an account, and stays near what goes away', async 
   expect(api.calls('POST', '/accounts')[0]?.body).toMatchObject({ type: 'credit_card', opening_balance: { amount: -30_000, currency: 'EGP' } })
 
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Blue' })).toBeVisible()
   await page.getByTestId('account-hide').press('Enter')
   await dialog.getByTestId('confirm').press('Enter')
-  await expect(page.getByTestId('account-actions').getByRole('button').first()).toBeFocused()
+  await expect(page.getByTestId('account-share')).toBeFocused()
+  await page.getByTestId('account-archive').press('Enter')
+  await dialog.getByTestId('confirm').press('Enter')
+  await expect(page.getByTestId('account-restore')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('account-archive')).toBeFocused()
   await page.getByTestId('account-remove').press('Enter')
   await dialog.getByTestId('confirm').press('Enter')
   await expect(page).toHaveURL(/\/en\/app\/accounts\/?$/)
   await expect(page.getByTestId('empty-state').getByRole('button')).toBeFocused()
+})
+
+test('a refused form gives the focus back to its button, and typed text is asked about before the page goes', async ({ page }) => {
+  const api = await stubApi(page, new AccountsApi())
+  api.on('POST', '/accounts', { status: 403, body: { error: { code: 'forbidden', message: 'Your role does not allow this.', details: {} } } })
+  await page.goto('/en/app')
+  await page.getByTestId('app-nav').getByRole('link', { name: 'Accounts' }).click()
+  await page.getByTestId('add-account').click()
+  await page.getByTestId('type-bank').check()
+  await page.locator('dialog[open] input[name="name"]').fill('Main')
+  await page.getByTestId('account-save').click()
+  await expect(page.getByTestId('account-form-error')).toBeInViewport()
+  await expect(page.getByTestId('account-save')).toBeFocused()
+  await page.goBack()
+  await page.getByTestId('unsaved').getByTestId('cancel').click()
+  await expect(page.locator('dialog[open] input[name="name"]')).toHaveValue('Main')
+  await expect(page).toHaveURL(/\/en\/app\/accounts\/?$/)
 })
 
 test('nothing of the pages is wider than a phone, whatever the balance', async ({ page }) => {

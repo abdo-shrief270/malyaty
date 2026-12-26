@@ -2,8 +2,8 @@
 import type { AccountTotals } from '../types/accounts'
 
 // What all accounts in use come to (`meta.totals` of the API) as the one large number of the page, a sentence that says
-// what it means, and what is not in it.
-const props = defineProps<{ totals: AccountTotals; hasPrivate: boolean }>()
+// what it means, and what is not in it. Without `hasTotal` nothing could be converted, and only that is said.
+const props = defineProps<{ totals: AccountTotals; hasTotal: boolean; hasPrivate: boolean }>()
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
@@ -23,13 +23,15 @@ const missing = computed(() => labels.list(props.totals.missing_currencies.map(c
 
 <template>
   <section class="mb-[22px] flex flex-col items-start gap-1" data-testid="accounts-total">
-    <h2 class="text-section font-medium text-muted">{{ t(isShort ? 'accounts.total.short' : 'accounts.total.have') }}</h2>
-    <AccountFigure :amount="Math.abs(totals.net.amount)" :currency="totals.net.currency" />
-    <p class="text-body text-muted" data-testid="total-sentence">{{ sentence }}</p>
-    <p v-if="totals.is_converted" class="text-caption text-muted" data-testid="total-converted">{{ t('accounts.total.converted', { date: formatDate(totals.rates_on, locale) }) }}</p>
-    <p v-if="hasPrivate" class="text-caption text-muted" data-testid="total-private">{{ t('accounts.total.private') }}</p>
-    <UiNotice v-if="totals.missing_currencies.length" kind="attention" :title="t('accounts.total.missing_title')" class="mt-3 w-full" data-testid="total-missing">
-      {{ t('accounts.total.missing', { currencies: missing, base: currencies.nameOf(totals.net.currency) }) }}
+    <template v-if="hasTotal">
+      <h2 class="text-section font-medium text-muted">{{ t(isShort ? 'accounts.total.short' : 'accounts.total.have') }}</h2>
+      <AccountFigure :amount="Math.abs(totals.net.amount)" :currency="totals.net.currency" />
+      <p class="text-body text-muted" data-testid="total-sentence">{{ sentence }}</p>
+      <p v-if="totals.is_converted" class="text-caption text-muted" data-testid="total-converted">{{ t('accounts.total.converted', { date: formatDate(totals.rates_on, locale) }) }}</p>
+      <p v-if="hasPrivate" class="text-caption text-muted" data-testid="total-private">{{ t('accounts.total.private') }}</p>
+    </template>
+    <UiNotice v-if="totals.missing_currencies.length" kind="attention" :title="t(hasTotal ? 'accounts.total.missing_title' : 'accounts.total.none_title')" class="w-full" :class="{ 'mt-3': hasTotal }" data-testid="total-missing">
+      {{ t(hasTotal ? 'accounts.total.missing' : 'accounts.total.none', { currencies: missing, base: currencies.nameOf(totals.net.currency) }) }}
       <template v-if="can('multi_currency.view')" #action>
         <UiButton variant="secondary" size="sm" :to="localePath('/app/settings/exchange-rates')">{{ t('accounts.total.rates') }}</UiButton>
       </template>
