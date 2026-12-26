@@ -116,7 +116,7 @@ class _TagFormState extends ConsumerState<_TagForm> {
       await write(ref.read(tagChangesProvider.notifier));
       if (!mounted) return;
       showAppMessage(context, done);
-      Navigator.of(context).pop();
+      closePage<void>(context);
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure);
     } finally {

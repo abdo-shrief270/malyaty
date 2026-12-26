@@ -49,7 +49,8 @@ bool _mayHaveArrived(ApiFailure failure) =>
     (failure is ServerFailure && (failure.status ?? 500) >= 500 && failure.code != 'service_unavailable');
 
 /// Sends files to one record, one after the other, and keeps those that did not arrive with the reason. It lives as long
-/// as the widget that shows it: nothing is sent behind the person's back.
+/// as the widget that shows it: nothing is sent behind the person's back. The phone's copy of a file is deleted when it
+/// arrived, when it is removed, and with the queue; one that was not taken keeps its copy for another try.
 class UploadQueue extends ChangeNotifier {
   UploadQueue({required this.send, required this.onArrived, required this.reload, required this.isCurrent});
 
@@ -72,7 +73,10 @@ class UploadQueue extends ChangeNotifier {
   bool get isSending => _items.any((i) => i.status == UploadStatus.waiting || i.status == UploadStatus.sending);
 
   void add(List<ChosenFile> files) {
-    _items.addAll(files.map(UploadItem._));
+    for (final item in files.map(UploadItem._)) {
+      _items.add(item);
+      if (item.problem != null) item.file.file.discard();
+    }
     _start();
   }
 
@@ -87,7 +91,13 @@ class UploadQueue extends ChangeNotifier {
   /// Takes it off the screen. Nothing happens on the record.
   void remove(UploadItem item) {
     _items.remove(item);
+    item.file.file.discard();
     notifyListeners();
+  }
+
+  void _clear() {
+    _items.map((item) => item.file).discard();
+    _items.clear();
   }
 
   /// Loads the list again for a file nobody knows about.
@@ -109,16 +119,17 @@ class UploadQueue extends ChangeNotifier {
       final item = _items.where((i) => i.status == UploadStatus.waiting).firstOrNull;
       if (item == null) break;
       if (!isCurrent()) {
-        _items.clear();
+        _clear();
         break;
       }
       item.status = UploadStatus.sending;
       notifyListeners();
       try {
-        final attachment = await send(item.file);
+        final attachment = await item.file.file.use(() => send(item.file));
         if (_disposed) return;
         arrived = true;
         _items.remove(item);
+        item.file.file.discard();
         onArrived(attachment);
       } on ApiFailure catch (failure) {
         if (_disposed) return;
@@ -158,7 +169,7 @@ class UploadQueue extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _items.clear();
+    _clear();
     super.dispose();
   }
 }

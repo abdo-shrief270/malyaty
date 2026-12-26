@@ -31,6 +31,12 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     super.initState();
     // Registered before the navigator's own observer, so it hears the back button first.
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final start in ref.read(featuresProvider).starts) {
+        start(ref);
+      }
+    });
   }
 
   @override

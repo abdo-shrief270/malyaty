@@ -2,7 +2,8 @@
 import type { ApiData, Permission, Role } from '~/types/api'
 
 // Create or edit a custom role (POST /roles, PATCH /roles/{id}) from the permission keys of GET /permissions,
-// grouped by module. A system role is shown read-only. Two kinds of keys cannot be ticked: the owner-only ones
+// grouped by what they are about: `contacts.view` and `dues.view` belong to one module and are two things to decide. A
+// system role is shown read-only. Two kinds of keys cannot be ticked: the owner-only ones
 // (a custom role never has them) and the ones the caller does not hold (nobody hands out more than they hold;
 // the API would answer `403 cannot_grant_more`).
 const props = defineProps<{ role?: Role | null }>()
@@ -25,11 +26,12 @@ const own = computed(() => !!props.role && props.role.key === capabilities.value
 const readOnly = computed(() => !can('tenancy.manage') || !!props.role?.is_system || own.value)
 
 const groups = computed(() => {
-  const byModule = new Map<string, Permission[]>()
+  const byArea = new Map<string, Permission[]>()
   for (const permission of permissions.data.value ?? []) {
-    byModule.set(permission.module, [...(byModule.get(permission.module) ?? []), permission])
+    const area = permission.key.slice(0, permission.key.lastIndexOf('.'))
+    byArea.set(area, [...(byArea.get(area) ?? []), permission])
   }
-  return [...byModule.entries()].map(([module, items]) => ({ module, name: labels.moduleName(module), items }))
+  return [...byArea.entries()].map(([area, items]) => ({ area, name: labels.moduleName(area), items }))
 })
 
 function locked(permission: Permission): string | null {
@@ -72,7 +74,7 @@ async function save(): Promise<void> {
 
     <UiAsync :pending="permissions.pending.value" :error="permissions.error.value" :empty="!groups.length" :empty-message="t('roles.editor.no_permissions')" @retry="permissions.reload()">
       <div class="grid gap-4 md:grid-cols-2">
-        <fieldset v-for="group in groups" :key="group.module" class="rounded-tile bg-ground p-4" :data-permission-module="group.module">
+        <fieldset v-for="group in groups" :key="group.area" class="rounded-tile bg-ground p-4" :data-permission-area="group.area">
           <legend class="float-start mb-1 w-full text-body font-bold text-ink">{{ group.name }}</legend>
           <div class="clear-both">
             <UiCheckbox

@@ -1,22 +1,66 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../../core/session/session_providers.dart';
 import '../data/attachments_api.dart';
+import '../data/file_copies.dart';
+import '../data/phone_attachment_opener.dart';
+import '../data/phone_attachment_source.dart';
 import '../domain/attachment.dart';
 import '../domain/phone_files.dart';
 
-/// Picks files on the phone. Null until a package for it is chosen: nothing offers to add a file then.
-final attachmentSourceProvider = Provider<AttachmentSource?>((ref) => null);
+/// The packages that pick and open files work on phones alone. Tests bring their own source and opener.
+final onPhoneProvider = Provider<bool>((ref) => Platform.isAndroid || Platform.isIOS);
 
-/// Opens a PDF or an office file in another app. Null until a package for it is chosen: such files are listed, and a
-/// sentence says that they open on the web.
-final attachmentOpenerProvider = Provider<AttachmentOpener?>((ref) => null);
+/// The app's copies of picked and opened files.
+final fileCopiesProvider = Provider<FileCopies>((ref) => watchedCopies(ref, FileCopies(now: ref.watch(clockProvider))));
+
+/// Cleans [copies] up, and from now on deletes what other apps were given whenever the user or the workspace changes.
+/// Getting the first one is no change: the app has just started and reads who is signed in.
+@visibleForTesting
+FileCopies watchedCopies(Ref ref, FileCopies copies) {
+  unawaited(copies.ready());
+  // Listened to by the container: a provider pauses what it listens to itself while no screen uses it.
+  void changed(String? before) {
+    if (before != null) unawaited(copies.deleteOpened());
+  }
+
+  final user = ref.container.listen(currentUserProvider.select((user) => user?.id), (before, _) => changed(before));
+  final workspace = ref.container.listen(currentWorkspaceIdProvider, (before, _) => changed(before));
+  ref.onDispose(() {
+    user.close();
+    workspace.close();
+    copies.dispose();
+  });
+  return copies;
+}
+
+/// Picks files on the phone. Null where the app cannot: nothing offers to add a file then.
+final attachmentSourceProvider = Provider<AttachmentSource?>(
+  (ref) => ref.watch(onPhoneProvider)
+      ? PhoneAttachmentSource(ref.watch(fileCopiesProvider), now: ref.watch(clockProvider))
+      : null,
+);
+
+/// Opens a PDF or an office file in another app. Null where the app cannot: such files are listed, and a sentence says
+/// that they open on the web.
+///
+/// So it is on an iPhone with the app lock on. Its preview is a part of this app that lies above everything Flutter
+/// draws, the lock screen too: whoever opened the app later would see the document without the PIN. This goes once the
+/// shell closes the preview when the app leaves the front.
+final attachmentOpenerProvider = Provider<AttachmentOpener?>((ref) {
+  if (!ref.watch(onPhoneProvider)) return null;
+  final aboveTheLock =
+      defaultTargetPlatform == TargetPlatform.iOS && ref.watch(appLockProvider.select((lock) => lock.enabled));
+  return aboveTheLock ? null : PhoneAttachmentOpener(ref.watch(fileCopiesProvider));
+});
 
 /// Whether the member may add files at all and the phone can pick them. The record decides the rest. Somebody who may
 /// add but not see files is offered nothing: they could not tell what arrived.

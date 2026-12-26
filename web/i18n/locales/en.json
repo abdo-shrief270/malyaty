@@ -27,6 +27,13 @@
     "error": "We could not load this.",
     "retry": "Try again"
   },
+  "unsaved": {
+    "title": "Leave without saving?",
+    "text": "What you typed is not saved yet.",
+    "stay": "Keep writing",
+    "leave": "Leave without saving",
+    "gone": "What you typed was not saved."
+  },
   "errors": {
     "unknown": "Something went wrong. Try again.",
     "server": "We could not reach the service. Check your connection and try again.",
@@ -470,7 +477,7 @@
     "auth": { "name": "Account", "description": "Signing in and your profile." },
     "tenancy": { "name": "Workspace and members", "description": "The workspace, its members and their roles." },
     "entitlements": { "name": "Features and plan", "description": "Which features are on, and usage against the plan." },
-    "accounts": { "name": "Accounts", "description": "Cash, bank accounts and wallets." },
+    "accounts": { "name": "Accounts", "description": "Cash, bank accounts and mobile wallets." },
     "categories": { "name": "Categories", "description": "How transactions are grouped." },
     "contacts": { "name": "Contacts", "description": "People and companies you deal with." },
     "transactions": { "name": "Transactions", "description": "What you spent, received and moved." },

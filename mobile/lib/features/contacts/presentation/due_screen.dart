@@ -1,0 +1,217 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/app_strings.dart';
+import '../../../core/api/api_failure.dart';
+import '../../../core/session/session_providers.dart';
+import '../../../core/widgets/widgets.dart';
+import '../../attachments/attachments_feature.dart';
+import '../domain/due.dart';
+import 'contact_screen.dart';
+import 'contacts_providers.dart';
+import 'due_form_screen.dart';
+import 'parts.dart';
+
+/// Opens the screen of the due [id]. It needs `dues.view`.
+Future<void> openDue(BuildContext context, String id) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DueScreen(id: id)));
+
+/// One due: what is still owed and to whom, how it came about, its files, and what `can` allows. One that another module
+/// made is changed there.
+class DueScreen extends StatelessWidget {
+  const DueScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) => OwnerGuard(child: _DuePage(id: id));
+}
+
+class _DuePage extends ConsumerStatefulWidget {
+  const _DuePage({required this.id});
+
+  final String id;
+
+  @override
+  ConsumerState<_DuePage> createState() => _DuePageState();
+}
+
+class _DuePageState extends ConsumerState<_DuePage> {
+  bool _busy = false;
+  Object? _error;
+
+  Future<bool> _reload() => ref.read(dueLoaderProvider(widget.id).notifier).reload();
+
+  Future<bool> _run(Future<void> Function(ContactsChanges changes) write, String done) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await write(ref.read(contactsChangesProvider.notifier));
+      if (!mounted) return false;
+      showAppMessage(context, done);
+      setState(() => _busy = false);
+      return true;
+    } on ApiFailure catch (failure) {
+      if (!mounted) return false;
+      setState(() {
+        _busy = false;
+        _error = failure;
+      });
+      return false;
+    }
+  }
+
+  Future<void> _cancel(Due due) async {
+    final confirmed = await showAppConfirm(
+      context,
+      title: context.t('dues.cancel_title', {'title': due.title}),
+      message: context.t('dues.cancel_confirm'),
+      confirmLabel: context.t('dues.cancel_yes'),
+      cancelLabel: context.t('dues.cancel_no'),
+      danger: true,
+    );
+    if (!confirmed || !mounted) return;
+    await _run((changes) => changes.saveDue(due.id, {'is_cancelled': true}), context.t('dues.cancelled_done'));
+  }
+
+  Future<void> _reopen(Due due) =>
+      _run((changes) => changes.saveDue(due.id, {'is_cancelled': false}), context.t('dues.reopened'));
+
+  Future<void> _delete(Due due) async {
+    final confirmed = await showAppConfirm(
+      context,
+      title: context.t('dues.delete_title'),
+      message: context.t('dues.delete_confirm'),
+      confirmLabel: context.t('dues.delete'),
+      danger: true,
+    );
+    if (!confirmed || !mounted) return;
+    final deleted = await _run((changes) => changes.deleteDue(due.id), context.t('dues.deleted'));
+    if (deleted && mounted) closePage(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(dueProvider(widget.id), (before, now) {
+      // Deleted by somebody else: the lists behind this screen still name it.
+      if (now.error is NotFoundFailure && before?.error is! NotFoundFailure) {
+        ref.read(contactsChangesProvider.notifier).gone(widget.id);
+      }
+    });
+    final loaded = ref.watch(dueProvider(widget.id));
+    return AppPage(
+      title: context.t('dues.one'),
+      onRefresh: _reload,
+      actions: [if (loaded.hasValue) const EyeAction()],
+      children: [
+        Loading<Loaded<Due>>(
+          value: loaded,
+          onRetry: () => ref.invalidate(dueLoaderProvider(widget.id)),
+          builder: (context, loaded) =>
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _content(context, loaded)),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _content(BuildContext context, Loaded<Due> loaded) {
+    final (value: due, :stale) = loaded;
+    final strings = context.strings;
+    final contact = due.contact;
+    Widget money(String label, Money amount) => RecordRow(
+      title: context.t(label),
+      onTap: null,
+      amount: MoneyText(amount, sign: MoneySign.none),
+    );
+    return [
+      if (stale) OfflineNotice(onRetry: () => unawaited(_reload())),
+      if (due.hasOrigin) ...[
+        NoticeCard(icon: LucideIcons.link, message: context.t('dues.origin_help')),
+        const SectionGap(),
+      ],
+      Text(dueSentence(strings, due), style: AppText.heroLabel),
+      DueFigure(due, style: AppText.heroFigure),
+      Text(due.title, style: AppText.rowTitle),
+      ...dueStatus(context, due),
+      const SectionGap(),
+      AppListCard(
+        children: [
+          // Under a paid or cancelled one the large figure is the whole amount already.
+          if (due.isOwed) money('dues.remaining', due.remaining),
+          money('dues.settled_so_far', due.settled),
+          money('dues.amount', due.amount),
+          AppListRow(
+            title: context.t('dues.day'),
+            caption: due.dueOn == null ? context.t('dues.day_none') : formatIsoDay(strings, due.dueOn!),
+          ),
+          AppListRow(
+            key: const Key('due-contact'),
+            title: context.t('dues.contact'),
+            caption: contact.name,
+            chevron: ref.watch(canProvider('contacts.view')),
+            onTap: ref.watch(canProvider('contacts.view')) ? () => openContact(context, contact.id) : null,
+          ),
+          if (due.hasOrigin || due.kind != DueKind.other)
+            AppListRow(
+              title: context.t('dues.origin'),
+              caption: context.t(due.kind == DueKind.other ? 'dues.origin_other' : 'dues.kind.${due.kind.api}'),
+            ),
+          if (due.notes case final notes?) AppListRow(title: context.t('dues.notes'), caption: notes),
+        ],
+      ),
+      const SectionGap(),
+      AttachmentsSection(
+        recordType: 'due',
+        recordId: due.id,
+        attachments: due.attachments,
+        canChange: due.canUpdate,
+        onReload: _reload,
+      ),
+      const SectionGap(),
+      ContactsError(_error),
+      if (due.canUpdate)
+        AppButton(
+          key: const Key('due-edit'),
+          label: context.t('dues.edit'),
+          kind: AppButtonKind.secondary,
+          icon: LucideIcons.pencil,
+          onPressed: _busy
+              ? null
+              : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DueFormScreen(due: due))),
+        ),
+      if (due.canCancel) ...[
+        const SizedBox(height: AppSpacing.sm),
+        due.isCancelled
+            ? AppButton(
+                key: const Key('due-reopen'),
+                label: context.t('dues.reopen'),
+                kind: AppButtonKind.secondary,
+                icon: LucideIcons.rotateCcw,
+                onPressed: _busy ? null : () => _reopen(due),
+              )
+            : AppButton(
+                key: const Key('due-cancel'),
+                label: context.t('dues.cancel'),
+                kind: AppButtonKind.secondary,
+                icon: LucideIcons.ban,
+                onPressed: _busy ? null : () => _cancel(due),
+              ),
+      ],
+      if (due.canDelete) ...[
+        const SizedBox(height: AppSpacing.sm),
+        AppButton(
+          key: const Key('due-delete'),
+          label: context.t('dues.delete'),
+          kind: AppButtonKind.danger,
+          icon: LucideIcons.trash2,
+          onPressed: _busy ? null : () => _delete(due),
+        ),
+      ],
+    ];
+  }
+}

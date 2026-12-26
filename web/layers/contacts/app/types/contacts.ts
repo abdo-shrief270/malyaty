@@ -1,0 +1,114 @@
+import type { Attachment } from '#layers/attachments/app/types/attachments'
+import type { Money } from '~/types/api'
+
+// Shapes of /contracts/openapi/contacts.yaml.
+
+export type ContactRole = 'client' | 'vendor' | 'employee' | 'person'
+
+/** What records carry of their contact, and what <ContactPicker> holds. */
+export interface ContactSummary {
+  id: string
+  name: string
+}
+
+/** What is still open, one amount for each currency. */
+export interface ContactOpenBalance {
+  /** They owe the workspace. */
+  receivable: Money[]
+  /** The workspace owes them. */
+  payable: Money[]
+}
+
+export interface Contact {
+  id: string
+  name: string
+  phone: string | null
+  email: string | null
+  notes: string | null
+  is_client: boolean
+  is_vendor: boolean
+  is_employee: boolean
+  is_person: boolean
+  linked_user_id: string | null
+  is_archived: boolean
+  /** Null without `dues.view`. */
+  balance: ContactOpenBalance | null
+  can: { update: boolean; delete: boolean }
+  created_at: string
+}
+
+/** The body of POST and, in part, of PATCH /contacts. */
+export interface ContactInput {
+  name: string
+  phone: string | null
+  email: string | null
+  notes: string | null
+  is_client: boolean
+  is_vendor: boolean
+  is_employee: boolean
+  is_person: boolean
+  linked_user_id: string | null
+}
+
+/** How a total in the base currency came about. */
+export interface Conversion {
+  /** Amounts of other currencies are in it, at today's rates. */
+  is_converted: boolean
+  /** Currencies without a rate: not in the total. */
+  unconverted_currencies: string[]
+}
+
+export interface ContactBalance extends ContactOpenBalance {
+  contact_id: string
+  in_base: Conversion & { receivable: Money; payable: Money; net: Money }
+}
+
+export type DueDirection = 'receivable' | 'payable'
+export type DueKind = 'loan' | 'shared_expense' | 'milestone' | 'invoice' | 'vendor_bill' | 'expense_claim' | 'other'
+export type DueStatus = 'open' | 'partial' | 'settled' | 'cancelled'
+
+export interface Due {
+  id: string
+  contact: ContactSummary
+  direction: DueDirection
+  kind: DueKind
+  title: string
+  amount: Money
+  settled: Money
+  remaining: Money
+  due_on: string | null
+  status: DueStatus
+  is_overdue: boolean
+  /** The record of another module that made it. */
+  origin: { type: string; id: string } | null
+  project_id: string | null
+  notes: string | null
+  attachments: Attachment[]
+  can: { update: boolean; cancel: boolean; delete: boolean }
+  created_at: string
+}
+
+/** The body of POST and, in part, of PATCH /dues. */
+export interface DueInput {
+  contact_id: string
+  direction: DueDirection
+  title: string
+  amount: Money
+  due_on: string | null
+  notes: string | null
+}
+
+export interface DueTotal {
+  amount: Money
+  remaining: Money
+}
+
+export interface DueTotals extends Conversion {
+  receivable: DueTotal
+  payable: DueTotal
+}
+
+export interface DuePage {
+  data: Due[]
+  meta: { next_cursor: string | null; totals: DueTotals }
+}

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:malyaty/app/feature.dart';
+import 'package:malyaty/app/locale_controller.dart';
 import 'package:malyaty/core/session/session_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -222,6 +223,26 @@ void main() {
       });
     });
   }
+
+  testWidgets('runs what a feature does at the start once, also when nobody is signed in', (tester) async {
+    final started = <String>[];
+    Feature feature(String key) => Feature(key: key, onStart: (ref) => started.add('$key ${ref.context.mounted}'));
+    final h = Harness(
+      signedIn: false,
+      features: [
+        feature('first'),
+        const Feature(key: 'none'),
+        feature('second'),
+      ],
+    );
+    await h.pump(tester);
+    expect(started, ['first true', 'second true']);
+    await background(tester);
+    await foreground(tester);
+    h.container.read(localeProvider.notifier).set(const Locale('en'));
+    await tester.pumpAndSettle();
+    expect(started, hasLength(2));
+  });
 
   group('what a feature adds without touching the shell', () {
     final chosen = <String>[];

@@ -33,6 +33,7 @@ const Map<String, String> attachmentsAr = {
   'attachments.from.gallery': 'الصور',
   'attachments.from.files': 'الملفات',
   'attachments.accepted': 'صور أو PDF أو Word أو Excel أو CSV أو نص، حتى {max} م.ب للملف.',
+  'attachments.preparing': 'نجهّز ملفاتك. قد يستغرق ذلك لحظات.',
   'attachments.after_saving': 'تُضاف الملفات بعد الحفظ.',
   'attachments.adding': 'إضافة الملفات',
   'attachments.saved_adding': 'تم الحفظ. بقيت إضافة ملفاتك.',

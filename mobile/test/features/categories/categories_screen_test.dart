@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/core/session/session_providers.dart';
-import 'package:malyaty/features/categories/categories_feature.dart';
+import 'package:malyaty/features/categories/presentation/categories_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
@@ -144,6 +144,28 @@ void main() {
     await type(tester, 'category-name', 'بيتنا');
     await tapVisible(tester, find.byKey(const Key('category-save')));
     expect(find.text(t('error.network')), findsOneWidget);
+  });
+
+  testWidgets('what the API refused does not come back while it is out of reach, nor from the phone', (tester) async {
+    final h = await openCategories(tester);
+    expect(category('home'), findsOneWidget);
+    expect(h.prefs.values['cache.categories.01WSHOME'], contains('home'));
+
+    h.api.fails('GET /categories', 403, 'forbidden', message: '');
+    h.container.invalidate(categoriesLoaderProvider);
+    await tester.pumpAndSettle();
+    expect(find.text(t('error.forbidden')), findsOneWidget);
+    expect(h.prefs.values['cache.categories.01WSHOME'], isNot(contains('home')));
+
+    final late = Completer<http.Response>();
+    h.api.on('GET /categories', (_) => late.future);
+    h.container.invalidate(categoriesLoaderProvider);
+    await tester.pump();
+    expect(category('home'), findsNothing, reason: 'also while it loads again');
+    late.completeError(http.ClientException('lost'));
+    await tester.pumpAndSettle();
+    expect(category('home'), findsNothing);
+    expect(find.text(t('error.forbidden')), findsOneWidget);
   });
 
   testWidgets('what was saved stays when the list cannot load again after it', (tester) async {

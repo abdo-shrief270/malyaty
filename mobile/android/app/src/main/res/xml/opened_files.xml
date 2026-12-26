@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What open_filex may hand to another app: see lib/features/attachments/data/file_copies.dart. -->
+<paths>
+    <cache-path name="opened" path="attachments/opened/" />
+</paths>

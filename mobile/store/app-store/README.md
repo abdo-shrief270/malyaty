@@ -38,6 +38,18 @@ Apple's API cannot do these: the app record itself (Apps → New App, after regi
 Privacy**, **Pricing and Availability**, and the Digital Services Act trader status when the app is offered in an EU
 country.
 
+**App Privacy** answers so far, for the files people attach to their records; add the rest when the app is complete:
+
+| Data type | Answer |
+|---|---|
+| User Content → Photos or Videos | Collected, linked to the user, not used for tracking. Purpose: App Functionality |
+| User Content → Other User Content (PDF and office files) | The same |
+| Location | Not through photos: the app removes the place from a JPEG photo before it is sent. A file from the file browser is sent as it is |
+
+iOS asks for the camera when somebody first takes a photo, never for the photo library: only the chosen photos reach the
+app. The texts are in `ios/Runner/Info.plist`. App Review may want to see where the camera is used: a record → **Add
+files** → **Camera**.
+
 ## Releases
 
 From GitHub Actions only: [`docs/store-release.md`](../../../docs/store-release.md).

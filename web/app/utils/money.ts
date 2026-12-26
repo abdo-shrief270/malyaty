@@ -83,5 +83,7 @@ export function moneyParts(amount: number, currency: string, locale: string, opt
 export function formatMoney(amount: number, currency: string, locale: string, options: MoneyFormatOptions = {}): string {
   const parts = moneyParts(amount, currency, locale, options)
   const figure = `${parts.sign}${parts.number}`
-  return parts.currencyFirst ? `${parts.currency} ${figure}` : `${figure} ${parts.currency}`
+  // "US$" is laid out left to right also inside an Arabic sentence, or it would read "$US".
+  const label = /[A-Z]/i.test(parts.currency) ? `\u2066${parts.currency}\u2069` : parts.currency
+  return parts.currencyFirst ? `${parts.currency} ${figure}` : `${figure} ${label}`
 }

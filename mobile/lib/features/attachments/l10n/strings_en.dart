@@ -34,6 +34,7 @@ const Map<String, String> attachmentsEn = {
   'attachments.from.gallery': 'Photos',
   'attachments.from.files': 'Files',
   'attachments.accepted': 'Pictures, PDF, Word, Excel, CSV or text, up to {max} MB each.',
+  'attachments.preparing': 'Getting your files ready. This can take a moment.',
   'attachments.after_saving': 'Files are added after you save.',
   'attachments.adding': 'Adding files',
   'attachments.saved_adding': 'Saved. Only your files are left to add.',

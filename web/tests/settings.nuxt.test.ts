@@ -177,6 +177,16 @@ describe('roles', () => {
     expect(api.calls('POST', '/roles')[0]?.body).toEqual({ name: 'Bookkeeper', permissions: ['entitlements.view', 'tenancy.view'] })
   })
 
+  it('names each thing a module has permissions for, so two "View" are told apart', async () => {
+    const extra = (['contacts.view', 'dues.view'] as const).map((key) => ({ key, module: 'contacts', action: 'view' as const, owner_only: false }))
+    const api = new FakeApi().on('GET', '/permissions', { status: 200, body: { data: [...data.permissions, ...extra] } })
+    const view = await open('/en/app/settings/roles/new', api)
+    const group = (area: string) => view.wrapper.get(`[data-permission-area="${area}"]`)
+    expect(group('contacts').get('legend').text()).toBe('Contacts')
+    expect(group('dues').get('legend').text()).toBe('Money owed')
+    expect(group('dues').findAll('input').map((box) => box.attributes('name'))).toEqual(['dues.view'])
+  })
+
   it('explains cannot_grant_more with the names of the permissions', async () => {
     const api = new FakeApi().on('PATCH', '/roles/*', fail(403, 'cannot_grant_more', { permissions: ['tenancy.manage', 'entitlements.manage'] }))
     const view = await open(`/en/app/settings/roles/${data.ids.roleAccountant}`, api)

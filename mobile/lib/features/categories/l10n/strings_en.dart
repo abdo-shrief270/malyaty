@@ -11,7 +11,7 @@ const Map<String, String> categoriesEn = {
   'categories.used_by_app': 'Used by the app',
   'categories.expand': 'Show what is inside {name}',
   'categories.collapse': 'Hide what is inside {name}',
-  'categories.archived': 'In the archive: {count}',
+  'categories.archived': 'Archived: {count}',
   'categories.archived_help': 'Kept with what is recorded in them, and not offered for new entries.',
   'categories.inside_of': 'Inside {name}',
 
@@ -43,14 +43,14 @@ const Map<String, String> categoriesEn = {
   'categories.group.savings_help': 'What you put aside for later.',
   'categories.system_help': 'The app records in this category itself. You can change its name and its looks.',
   'categories.fixed_help': 'You cannot edit this category. Ask whoever manages categories.',
-  'categories.archived_notice': 'This category is in the archive. It is not offered for new entries.',
+  'categories.archived_notice': 'This category is archived. It is not offered for new entries.',
   'categories.added': '{name} is added.',
 
   // Archiving and deleting
-  'categories.archive': 'Move to the archive',
-  'categories.archive_title': 'Move {name} to the archive?',
+  'categories.archive': 'Archive',
+  'categories.archive_title': 'Archive {name}?',
   'categories.archive_children': 'The categories inside it go with it. What is recorded in them stays.',
-  'categories.archived_done': '{name} is in the archive now.',
+  'categories.archived_done': '{name} was archived.',
   'categories.restore': 'Restore',
   'categories.restored': '{name} is back.',
   'categories.restored_alone': '{name} is back. Restore the categories inside it one by one.',
@@ -59,7 +59,8 @@ const Map<String, String> categoriesEn = {
   'categories.delete_confirm': 'This cannot be undone.',
   'categories.deleted': '{name} is deleted.',
   'categories.in_use_title': '{name} is in use',
-  'categories.in_use_archive': 'It cannot be deleted because something is recorded in it. Move it to the archive instead: what is recorded stays.',
+  'categories.in_use_archive':
+      'It cannot be deleted because something is recorded in it. Archive it instead: what is recorded stays.',
 
   // The order
   'categories.reorder': 'Change the order',
@@ -75,19 +76,19 @@ const Map<String, String> categoriesEn = {
   // Picking one
   'categories.pick': 'Choose a category',
   'categories.pick_none': 'No category',
-  'categories.in_archive': 'In the archive',
+  'categories.in_archive': 'Archived',
 
   // What the API refuses
   'categories.error.maybe_added': 'The connection was lost and it may have been added. Look at the list first: if it is there, do not add it again.',
   'categories.error.has_children':
       'There are categories inside this one, archived ones included. Move or delete them first.',
-  'categories.error.in_use': 'It cannot be deleted because something is recorded in it. It stays in the archive.',
+  'categories.error.in_use': 'It cannot be deleted because something is recorded in it. It stays archived.',
   'categories.error.kind_in_use':
       'Something is recorded in this category, so it cannot change between expense and income.',
   'categories.error.limit':
       'This workspace has all the categories it can have: {limit}. Delete the ones you do not use.',
   'categories.error.parent_archived':
-      'Its main category is in the archive. Restore that one first, or choose another main category here.',
+      'Its main category is archived. Restore that one first, or choose another main category here.',
   'categories.error.system_fixed':
       'The app uses this category itself. You can change its name and its looks, nothing else.',
 

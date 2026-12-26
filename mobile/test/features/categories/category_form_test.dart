@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/core/widgets/widgets.dart';
@@ -59,6 +61,27 @@ void main() {
       await scrollTo(tester, category('tea'));
     });
   }
+
+  testWidgets('it is saved while the choice of an icon is open: the form closes with it', (tester) async {
+    final h = await openCategories(tester);
+    await tapVisible(tester, find.byKey(const Key('categories-add')));
+    await type(tester, 'category-name', 'شاي');
+    final late = Completer<http.Response>();
+    h.api.on('POST /categories', (_) => late.future);
+    await scrollTo(tester, save);
+    await tester.tap(save);
+    await tester.pump();
+    await Scrollable.ensureVisible(tester.element(find.byKey(const Key('category-icon'))));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('category-icon')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('icon-house')), findsOneWidget);
+    late.complete(FakeApi.jsonResponse({'data': categoryJson('tea', 'شاي')}, 201));
+    await tester.pumpAndSettle();
+    expect(save, findsNothing, reason: 'a second Save would add it again');
+    expect(category('home'), findsOneWidget);
+  });
 
   testWidgets('add: income has no budget group, and the limit is explained', (tester) async {
     final h = await openCategories(tester);

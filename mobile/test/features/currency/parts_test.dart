@@ -146,13 +146,19 @@ void main() {
   group('the amount field', () {
     final field = find.byKey(const Key('amount'));
 
-    Future<_FormState> open(WidgetTester tester, {String language = 'ar', String currency = 'EGP', int? amount}) async {
+    Future<_FormState> open(
+      WidgetTester tester, {
+      String language = 'ar',
+      String currency = 'EGP',
+      int? amount,
+      bool emptyIsZero = false,
+    }) async {
       final h = currencyHarness(language: language);
       await h.pump(tester, small: true);
       unawaited(
         Navigator.of(tester.element(moreTab)).push(
           MaterialPageRoute<void>(
-            builder: (_) => _Form(currency: currency, amount: amount),
+            builder: (_) => _Form(currency: currency, amount: amount, emptyIsZero: emptyIsZero),
           ),
         ),
       );
@@ -262,6 +268,15 @@ void main() {
       });
     }
 
+    testWidgets('where nothing is as good as 0, an empty field gives 0 and only no amount gives null', (tester) async {
+      final form = await open(tester, emptyIsZero: true);
+      await write(tester, 'amount', '5');
+      await write(tester, 'amount', '');
+      expect(form.amount, const Money(0, 'EGP'));
+      await write(tester, 'amount', '1.2.3');
+      expect(form.amount, isNull);
+    });
+
     testWidgets('the keypad has decimals only where the currency does', (tester) async {
       final form = await open(tester);
       TextInputType? keypad() =>
@@ -319,10 +334,11 @@ void main() {
 
 /// A form of another feature.
 class _Form extends StatefulWidget {
-  const _Form({required this.currency, this.amount});
+  const _Form({required this.currency, this.amount, this.emptyIsZero = false});
 
   final String currency;
   final int? amount;
+  final bool emptyIsZero;
 
   @override
   State<_Form> createState() => _FormState();
@@ -344,6 +360,7 @@ class _FormState extends State<_Form> {
         label: 'المبلغ',
         currency: currency,
         initialAmount: widget.amount,
+        emptyIsZero: widget.emptyIsZero,
         onChanged: (money) => setState(() => amount = money),
         onCurrencyTap: () => asked++,
       ),

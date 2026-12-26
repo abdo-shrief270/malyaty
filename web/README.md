@@ -123,6 +123,11 @@ Auto-imported in the app and in every layer.
 | A two-factor code | `<UiCodeInput :recovery>` with `twoFactorAnswer(code, recovery)` as the body: takes "123 456" and Arabic digits |
 | Currencies, countries, timezones | `currencyChoices()`, `countryChoices()`, `timezoneChoices()`: only codes the API accepts |
 | What to show | `useCapabilities()`: `can()`, `field()`, `refresh({ fresh: true })` after changing modules or preferences |
+| Typed text that must not vanish | `useUnsavedGuard(() => dirty.value)` with `<UnsavedQuestion :guard>`: asks before the page or a dialog closes, and says so when the form goes away by itself |
+| One record on its own page | `useRecord(loader)`: like `useLoad()`, with `set(changed)`, and `refresh()` behind what is on screen (`stale` when that failed) |
+| An answer that comes late | `useStillHere()`: whether the page and the workspace are still the ones that asked |
+| A POST that must not run twice | `createOnceKey()`: `keyFor(body)` as the `Idempotency-Key`, the same one until the body changes |
+| The keyboard focus of a page | `usePageFocus(root)`: gives it to the page when what had it is gone |
 | Money and dates | `<UiMoney :amount :currency plus>`, `formatMoney()`, `formatDate()`, `formatDateTime()` |
 
 Handled centrally, so no screen repeats it: the CSRF cookie, 401 (to sign-in and back), `403 module_disabled`

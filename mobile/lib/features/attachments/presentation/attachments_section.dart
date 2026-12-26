@@ -135,7 +135,8 @@ class _FilesState extends ConsumerState<_Files> with AutomaticKeepAliveClientMix
 
   Future<void> _add() async {
     final chosen = await chooseFiles(context, kind: _section.kind);
-    if (chosen != null && mounted) _queue.add(chosen);
+    if (chosen == null) return;
+    mounted ? _queue.add(chosen) : chosen.discard();
   }
 
   Future<void> _reload() async {
@@ -268,7 +269,8 @@ class _FilesState extends ConsumerState<_Files> with AutomaticKeepAliveClientMix
 
 /// Sends the [files] a form collected before its record existed, once it has an id. A screen shows each one on its way
 /// and closes by itself when all arrived; when one did not, the person tries again or goes on without it. It returns when
-/// that screen is closed. The record is saved by then: the form closes too and never sends itself again.
+/// that screen is closed. The record is saved by then: the form closes too and never sends itself again. The phone's
+/// copies of the files are deleted then, those that did not arrive too.
 ///
 /// [load] returns the files on the record as the API has them now (`GET /<records>/{id}`) and throws when it cannot.
 Future<void> uploadChosenFiles(
@@ -284,6 +286,7 @@ Future<void> uploadChosenFiles(
       builder: (_) => _UploadScreen(recordType: recordType, recordId: recordId, files: files, load: load),
     ),
   );
+  files.discard();
 }
 
 class _UploadScreen extends ConsumerStatefulWidget {

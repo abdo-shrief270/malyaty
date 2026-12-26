@@ -28,6 +28,17 @@ const Map<String, String> stringsAr = {
   'common.show_more': 'اعرض المزيد',
   'common.try_again': 'حاول مرة أخرى',
 
+  // Leaving a form
+  'leave.title': 'هل تخرج دون حفظ؟',
+  'leave.help': 'لن يُحفظ ما أدخلته.',
+  'leave.unsaved': 'اخرج دون حفظ',
+  'leave.saving_title': 'هل تخرج الآن؟',
+  'leave.saving': 'ما زال الحفظ جاريًا. سنخبرك بالنتيجة.',
+  'leave.go': 'اخرج',
+  'leave.stay': 'ابقَ هنا',
+  'leave.not_saved': 'لم يُحفظ ما أدخلته. {reason}',
+  'leave.maybe_saved': 'لم يصل الرد، وربما لم يُحفظ ما أدخلته. راجعه قبل أن تحاول مرة أخرى.',
+
   // Dates
   'date.day': '{day} {month} {year}',
   'date.moment': '{day} الساعة {time}',
@@ -384,7 +395,7 @@ const Map<String, String> stringsAr = {
   'modules.entitlements.name': 'المزايا والباقة',
   'modules.entitlements.description': 'المزايا المفعّلة والاستخدام مقابل الباقة.',
   'modules.accounts.name': 'الحسابات',
-  'modules.accounts.description': 'النقدية والحسابات البنكية والمحافظ.',
+  'modules.accounts.description': 'النقدية والحسابات البنكية والمحافظ الإلكترونية.',
   'modules.categories.name': 'التصنيفات',
   'modules.categories.description': 'كيف تُجمع المعاملات.',
   'modules.contacts.name': 'جهات الاتصال',
@@ -455,6 +466,6 @@ const Map<String, String> stringsAr = {
   'modules.approvals.description': 'المصروف فوق حدّ معيّن ينتظر الموافقة.',
   'modules.custody.name': 'العُهد',
   'modules.custody.description': 'نقدية مسلّمة لموظف، وكيف صُرفت.',
-  'modules.claims.name': 'مطالبات المصاريف',
+  'modules.claims.name': 'مطالبات المصروفات',
   'modules.claims.description': 'الموظف يطلب استرداد ما صرفه.',
 };

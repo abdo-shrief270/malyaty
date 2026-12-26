@@ -24,11 +24,19 @@ dependencies:
   local_auth_darwin: ^2.2.0
   lucide_icons_flutter: ^4.0.5 # the outline icon set of the design system
   shared_preferences: ^2.5.6 # language, balance hiding, current workspace, the display cache
+  # Files on records (WP-105), behind the interfaces in lib/features/attachments/domain/phone_files.dart.
+  file_selector: ^1.1.0 # the phone's file browser
+  image_picker: ^1.2.4 # the camera and the photos
+  image_picker_android: ^0.8.13+26 # switches on Android's photo picker, also before Android 16
+  image_picker_platform_interface: ^2.11.2 # where that switch is found
+  open_filex: ^5.0.0 # hands a PDF or an office file to another app
+  path_provider: ^2.1.7 # the cache folder
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  file_selector_platform_interface: ^2.7.0 # replaced by a fake in the tests of attachments
 
 flutter:
   # `flutter run` without --flavor builds staging (android/app/build.gradle.kts); releases use tool/build_release.sh.
