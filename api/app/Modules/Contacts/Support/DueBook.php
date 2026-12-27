@@ -9,16 +9,33 @@ use App\Modules\Contacts\Models\Due;
 use App\Modules\Currency\Support\Currencies;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Http\Errors\ApiException;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
 /**
  * The one place where dues are written. It locks the due, keeps the rules between amount, settled amount and status,
- * writes the activity log and raises the events; what is changed is the business of the Actions that call it.
+ * writes the activity log and raises the events; what is changed is the business of the Actions that call it. What the
+ * payments of a due come to is counted by DuePayments, which goes through here too.
  */
 final class DueBook
 {
-    public function __construct(private readonly Currencies $currencies, private readonly ActivityLogger $activity) {}
+    public function __construct(
+        private readonly Currencies $currencies,
+        private readonly ActivityLogger $activity,
+        private readonly WorkspaceContext $context,
+    ) {}
+
+    /**
+     * Whoever is going to lock a due takes turns with all others in the workspace first, until the transaction ends.
+     *
+     * Many transactions can be voided as one, and each tells its dues when its turn comes, in an order nobody chose. Two of
+     * those with the same dues would wait for each other for good if the dues were all that is locked.
+     */
+    public function takeTurn(): void
+    {
+        DB::select('select pg_advisory_xact_lock(hashtextextended(?, 0))', ['dues:'.$this->context->requireId('Changing dues')]);
+    }
 
     /** Inside the transaction that holds the contact. */
     public function add(Due $due): Due
@@ -46,11 +63,12 @@ final class DueBook
     public function change(string $dueId, Closure $change): Due
     {
         return DB::transaction(function () use ($dueId, $change): Due {
+            $this->takeTurn();
             $due = self::locked($dueId);
             $before = ['status' => $due->status, 'settled' => $due->settled->amount];
             $change($due);
 
-            if ($before['settled'] > 0 && $due->isDirty(['contact_id', 'direction', 'currency'])) {
+            if ($due->isDirty(['contact_id', 'direction', 'currency']) && ($before['settled'] > 0 || ! $due->waiting()->isZero())) {
                 throw self::hasPayments();
             }
             $this->ensureAmountIsRight($due);
@@ -79,8 +97,9 @@ final class DueBook
     public function remove(string $dueId): void
     {
         DB::transaction(function () use ($dueId): void {
+            $this->takeTurn();
             $due = self::locked($dueId);
-            if ($due->settled->isPositive()) {
+            if ($due->hasStandingPayments()) {
                 throw self::hasPayments();
             }
             $this->activity->record('due.deleted', $due, [
@@ -120,7 +139,8 @@ final class DueBook
         }
         // Refuses a code that is no currency.
         $this->currencies->minorUnit($amount->currency);
-        if ($amount->compare($due->settled) < 0) {
+        // What waits is going to be settled, so there has to be room for it.
+        if ($due->exists && $amount->compare($due->settled->plus($due->waiting())) < 0) {
             throw Invalid::field('amount', 'amount_below_settled');
         }
     }
@@ -129,7 +149,7 @@ final class DueBook
     {
         $settled = $due->settled;
         if ($due->status === Due::CANCELLED) {
-            return $settled->isZero() ? Due::CANCELLED : throw self::hasPayments();
+            return $due->hasStandingPayments() ? throw self::hasPayments() : Due::CANCELLED;
         }
 
         return match (true) {

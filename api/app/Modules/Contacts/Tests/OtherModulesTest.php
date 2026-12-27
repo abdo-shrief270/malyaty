@@ -46,7 +46,7 @@ it('makes, changes, cancels and reopens the due of a record', function () {
         ->and(($this->in)(fn () => Due::query()->ofOrigin($this->origin)->sole()->id))->toBe($due->id);
     ($this->client)()->getJson("/api/v1/dues/{$due->id}")->assertOk()->assertContract()
         ->assertJsonPath('data.origin', ['type' => 'contact', 'id' => $this->origin->id])->assertJsonPath('data.kind', 'invoice')
-        ->assertJsonPath('data.can', ['update' => false, 'cancel' => false, 'delete' => false]);
+        ->assertJsonPath('data.can', ['update' => false, 'cancel' => false, 'delete' => false, 'settle' => true]);
 
     $changed = ($this->in)(fn () => app(ChangeModuleDue::class)->handle($due, ['amount' => Money::of(12000, 'USD'), 'due_on' => '2027-01-31', 'title' => 'Invoice 7b']));
     expect($changed->amount->toArray())->toBe(['amount' => 12000, 'currency' => 'USD'])->and($changed->due_on)->toBe('2027-01-31');

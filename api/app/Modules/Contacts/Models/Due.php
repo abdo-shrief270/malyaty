@@ -8,8 +8,10 @@ use App\Modules\Kernel\Concerns\HasUlid;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Money\MoneyCast;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -35,6 +37,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $created_by
  * @property Carbon $created_at
  * @property-read Contact $contact
+ * @property-read Collection<int, DuePayment> $payments
  */
 class Due extends Model
 {
@@ -91,6 +94,9 @@ class Due extends Model
 
     public const int MAX_TITLE = 150;
 
+    /** Where withWaiting() puts what it read. */
+    private const string WAITING_COLUMN = 'waiting_amount';
+
     /** What the outstanding dues of a query still owe, as SQL. */
     public const string REMAINING_SQL = "case when status in ('open', 'partial') then amount - settled_amount else 0 end";
 
@@ -115,6 +121,51 @@ class Due extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
+    }
+
+    /**
+     * The first one first. All of them, whoever may see their transactions, and the void ones too.
+     *
+     * @return HasMany<DuePayment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(DuePayment::class)->orderBy('id');
+    }
+
+    /** What the payments come to that are recorded and do not count yet. A list reads it with withWaiting(). */
+    public function waiting(): Money
+    {
+        $amount = match (true) {
+            $this->relationLoaded('payments') => $this->payments->sum(fn (DuePayment $payment): int => $payment->isWaiting() ? $payment->amount->amount : 0),
+            array_key_exists(self::WAITING_COLUMN, $this->attributes) => $this->attributes[self::WAITING_COLUMN],
+            ! $this->exists => 0,
+            default => DuePayment::query()->where('due_id', $this->id)->waiting()->sum('amount'),
+        };
+
+        return Money::of((int) $amount, $this->currency);
+    }
+
+    /** What can still be paid: what is owed without what waits. */
+    public function unpaid(): Money
+    {
+        return $this->isOutstanding() ? $this->remaining()->minus($this->waiting()) : Money::zero($this->currency);
+    }
+
+    /** Something is settled or waits to be, so what the payments were made for is fixed. */
+    public function hasStandingPayments(): bool
+    {
+        return $this->settled->isPositive() || $this->waiting()->isPositive();
+    }
+
+    /**
+     * Reads waiting() of every due of a list with the list itself.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeWithWaiting(Builder $query): void
+    {
+        $query->addSelect([self::WAITING_COLUMN => DuePayment::query()->whereColumn('due_payments.due_id', 'dues.id')->waiting()->selectRaw('coalesce(sum(due_payments.amount), 0)')]);
     }
 
     /** What is still owed. Nothing when it is settled or cancelled. */
