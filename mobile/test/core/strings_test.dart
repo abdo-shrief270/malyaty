@@ -57,6 +57,7 @@ void main() {
     // Keys put together at run time: every value the contracts allow.
     for (final key in [
       for (var month = 1; month <= 12; month++) 'date.month.$month',
+      for (final action in ['up', 'down', 'show', 'hide']) 'home.arrange.$action',
       for (final platform in ['web', 'android', 'ios']) 'devices.platform.$platform',
       for (final code in ['ar', 'en']) 'language.$code',
       for (final type in ['personal', 'business']) ...['workspace.type.$type', 'workspace.type.${type}_help'],
@@ -92,6 +93,7 @@ void main() {
       'activity.action',
       'date',
       'devices.platform',
+      'home.widget',
       'language',
       'workspace.type',
       'permission',
@@ -100,12 +102,24 @@ void main() {
     final unused = ar.keys.where(
       (key) =>
           !used.contains(key) &&
+          !const {'home.arrange.up', 'home.arrange.down', 'home.arrange.show', 'home.arrange.hide'}.contains(key) &&
           !key.startsWith('modules.') &&
           !key.startsWith('country.') &&
           !key.startsWith('currency.') &&
           !dynamicPrefixes.any((prefix) => key.startsWith('$prefix.')),
     );
     expect(unused, isEmpty);
+  });
+
+  test('every widget of the home screen has a name for arranging it, and no name is without one', () {
+    final widgets = {for (final feature in featureRegistry) ...feature.homeWidgets.keys};
+    for (final language in ['ar', 'en']) {
+      final names = {
+        ...AppStrings.values[language]!,
+        for (final feature in featureRegistry) ...feature.strings[language]!,
+      }.keys.where((key) => key.startsWith('home.widget.'));
+      expect(names.toSet(), {for (final key in widgets) 'home.widget.$key'}, reason: language);
+    }
   });
 
   test('Arabic has one word for one thing', () {
