@@ -12,4 +12,14 @@ describe('createOnceKey', () => {
     once.renew()
     expect(once.keyFor({ title: 'Lunch' })).not.toBe(corrected)
   })
+
+  it('has the key of the first one again when it is sent after another', () => {
+    const once = createOnceKey()
+    const first = once.keyFor({ title: 'Dinner' })
+    const second = once.keyFor({ title: 'Lunch' })
+    expect(once.keyFor({ title: 'Dinner' })).toBe(first)
+    once.renew({ title: 'Dinner' })
+    expect(once.keyFor({ title: 'Dinner' })).not.toBe(first)
+    expect(once.keyFor({ title: 'Lunch' })).toBe(second)
+  })
 })
