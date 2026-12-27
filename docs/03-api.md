@@ -70,10 +70,12 @@ suggestions                GET /suggestions, POST /suggestions/{id}/accept|dismi
 accounts                   CRUD + POST /accounts/{id}/archive
                            PATCH restores it: { is_archived: false }
                            POST /accounts/{id}/reconcile, GET /accounts/{id}/reconciliations
+                           GET /accounts/{id}/balance?on=
 categories                 CRUD + POST /categories/reorder
 tags                       CRUD
 contacts                   CRUD + GET /contacts/{id}/balance
 dues                       CRUD + POST /dues/{id}/settle
+                           DELETE /dues/{id}/payments/{payment}
 transactions               CRUD + POST /transactions/transfer
                            POST /transactions/{id}/post | /submit | /void
                            POST /transactions/bulk
