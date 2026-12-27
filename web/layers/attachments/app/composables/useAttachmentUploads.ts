@@ -1,5 +1,4 @@
 import type { Attachment, AttachmentKind, AttachmentTarget } from '../types/attachments'
-import { onRelease } from '../utils/releases'
 
 export type AttachmentDraftStatus =
   /** Chosen, not sent. */

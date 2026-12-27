@@ -12,5 +12,4 @@ export default defineNuxtPlugin(() => {
     paperclip: Paperclip,
     upload: Upload,
   })
-  registerStateReset(releaseAll)
 })

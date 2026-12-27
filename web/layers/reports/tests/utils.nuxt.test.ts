@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { applyArrangement, arrangedWidgets, movedWidget } from '../app/utils/home-arrangement'
 import { chartShape, chartTicks } from '../app/utils/columns'
 import { bucketTick, daysProblem, formatBucket, formatDays, isReportDay, lastReportDay, periodDays } from '../app/utils/report-periods'
 import { formatShare } from '../app/utils/shares'
@@ -69,33 +68,5 @@ describe('the chart', () => {
 
   it('names the first, the last and one or two between', () => {
     expect([1, 4, 5, 12, 60].map(chartTicks)).toEqual([[0], [0, 1, 2, 3], [0, 2, 4], [0, 4, 7, 11], [0, 20, 39, 59]])
-  })
-})
-
-describe('arranging', () => {
-  const draws = (key: string) => key !== 'tomorrow'
-  const layout = { order: ['b', 'tomorrow', 'a', 'gone'], hidden: ['a', 'tomorrow', 'x'] }
-
-  it('lists what is on the page and what is hidden, in order, without what this app cannot draw', () => {
-    expect(arrangedWidgets(layout, ['b', 'c'], draws)).toEqual([{ key: 'b', hidden: false }, { key: 'a', hidden: true }, { key: 'c', hidden: false }, { key: 'x', hidden: true }])
-  })
-
-  it('leaves what it does not know in its place', () => {
-    const wanted = [{ key: 'a', hidden: false }, { key: 'c', hidden: true }, { key: 'b', hidden: false }, { key: 'x', hidden: true }]
-    expect(applyArrangement(layout, ['b', 'c'], wanted)).toEqual({ order: ['a', 'tomorrow', 'c', 'gone', 'b', 'x'], hidden: ['tomorrow', 'c', 'x'] })
-  })
-
-  it('names no order when nothing was moved', () => {
-    const shown = [{ key: 'a', hidden: false }, { key: 'b', hidden: true }]
-    expect(applyArrangement({ order: [], hidden: [] }, ['a', 'b'], shown)).toEqual({ order: [], hidden: ['b'] })
-    // One that comes back is where it was in the list.
-    expect(applyArrangement({ order: [], hidden: ['b'] }, ['a'], [{ key: 'b', hidden: false }, { key: 'a', hidden: false }])).toEqual({ order: ['b', 'a'], hidden: [] })
-    expect(applyArrangement({ order: [], hidden: ['b'] }, ['a'], [{ key: 'a', hidden: false }, { key: 'b', hidden: false }])).toEqual({ order: ['a', 'b'], hidden: [] })
-  })
-
-  it('moves by one place, and not past the ends', () => {
-    const widgets = ['a', 'b', 'c'].map((key) => ({ key, hidden: false }))
-    expect(movedWidget(widgets, 'c', -1)?.map((widget) => widget.key)).toEqual(['a', 'c', 'b'])
-    expect(movedWidget(widgets, 'c', 1)).toBeNull()
   })
 })

@@ -233,10 +233,24 @@
       "below_taken": "{paid} is paid or waiting, so it cannot be less."
     },
     "waiting_of": "{amount} waiting",
+    "owed": {
+      "after": {
+        "none": "Nothing stays owed after this.",
+        "some": "{left} stays owed after this.",
+        "part_waits": "{left} stays owed after this, and {waiting} of it is waiting to be counted.",
+        "all_waits": "{left} stays owed after this, and all of it is waiting to be counted."
+      },
+      "now": {
+        "none": "Nothing is owed any more.",
+        "some": "{left} is still owed.",
+        "part_waits": "{left} is still owed, and {waiting} of it is waiting to be counted.",
+        "all_waits": "{left} is still owed, and all of it is waiting to be counted."
+      }
+    },
     "parts": {
       "paid": "Paid",
       "waiting": "Waiting",
-      "left": "Left"
+      "left": "Left to pay"
     },
     "pay": {
       "title": {
@@ -251,9 +265,7 @@
         "receivable": "{name} still has to pay you",
         "payable": "You still have to pay {name}"
       },
-      "waiting_too": "Another {amount} is waiting to be counted.",
-      "stays": "{left} stays owed after this.",
-      "stays_none": "Nothing stays owed after this.",
+      "waits": "{waiting} of it is waiting to be counted, so you can record up to {left} now.",
       "over": "Only {left} is left to pay.",
       "account": {
         "receivable": "Which account did it go to?",
@@ -272,11 +284,10 @@
         "receivable": "This account is private. The others who may see money owed will see the amount and the day, and nothing about the account or who received it.",
         "payable": "This account is private. The others who may see money owed will see the amount and the day, and nothing about the account or who paid."
       },
-      "left_changed": "Something was paid of this amount meanwhile. {left} is left now.",
+      "left_changed": "Something was paid of this amount meanwhile. {left} is left to pay now.",
       "to_contact": "Open the contact",
       "done": {
-        "all": "{paid} is recorded. Nothing is owed any more.",
-        "part": "{paid} is recorded. {left} is still owed.",
+        "posted": "{paid} is recorded.",
         "planned": "{paid} is kept as planned. It counts when you record it.",
         "linked": "{paid} is noted as paid. It counts when the transaction is recorded."
       },

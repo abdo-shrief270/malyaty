@@ -17,8 +17,9 @@ export function useReportWords(of: Pick<ReportFilters, 'period' | 'today'>) {
     return period.from === period.to ? t('reports.during.day', { day: day(period.from) }) : t('reports.during.days', { from: day(period.from), to: day(period.to) })
   }
 
-  /** "by this day last month": until today in a period that goes on, else the whole one before. */
-  function before(period: Days): string {
+  /** "by this day last month": until today in a period that goes on, else the whole one before. Own days have no such name: the ones compared with. */
+  function before(period: Days, { from, to }: Days): string {
+    if (of.period.value === 'days') return from === to ? t('reports.before.day', { day: day(from) }) : t('reports.before.days', { from: day(from), to: day(to) })
     const goesOn = period.from <= of.today.value && of.today.value < period.to
     return t(`reports.before.${of.period.value}${goesOn && ['this-month', 'this-year', 'last-12-months'].includes(of.period.value) ? '_so_far' : ''}`)
   }

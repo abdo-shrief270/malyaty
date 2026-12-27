@@ -4,6 +4,7 @@ import type { Due, DuePayment } from '../../../../types/contacts'
 
 // Pays one amount somebody owes, or a part of it. `can.settle` decides, also for one that another record made.
 const { t, locale } = useI18n()
+const owedText = useOwedText()
 const localePath = useLocalePath()
 const route = useRoute()
 const api = useWorkspaceApi()
@@ -42,12 +43,11 @@ const reason = computed(() => {
 })
 const hasNoAccount = computed(() => accounts.list.value !== null && !accounts.active.value.length)
 
-function tell({ remaining }: Due, { amount, status, occurred_on: day }: DuePayment, how: 'now' | 'recorded'): void {
-  const [paid, left] = [amount, remaining].map((money) => isolate(formatMoney(money.amount, money.currency, locale.value)))
-  if (status === 'posted') toasts.success(t(remaining.amount ? 'dues.pay.done.part' : 'dues.pay.done.all', { paid, left }))
-  else if (how === 'recorded') toasts.push(t('dues.pay.done.linked', { paid }), 'attention')
-  else if (day > today.value) toasts.success(t('dues.pay.done.planned', { paid }))
-  else toasts.push(t('transactions.done.approval'), 'attention')
+function tell(now: Due, { amount, status, occurred_on: day }: DuePayment, how: 'now' | 'recorded'): void {
+  const isPlanned = how === 'now' && day > today.value
+  const done = status === 'posted' ? 'dues.pay.done.posted' : how === 'recorded' ? 'dues.pay.done.linked' : isPlanned ? 'dues.pay.done.planned' : 'transactions.done.approval'
+  const said = t(done, { paid: isolate(formatMoney(amount.amount, amount.currency, locale.value)) })
+  toasts.push(`${said} ${owedText(now, 'now')}`, status === 'posted' || isPlanned ? 'positive' : 'attention')
 }
 async function onSaved(now: Due, payment: DuePayment, how: 'now' | 'recorded'): Promise<void> {
   tell(now, payment, how)

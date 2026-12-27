@@ -28,6 +28,8 @@ const dayName = (day: string): string => {
 
 /** Only what is recorded counts, and a transfer neither comes in nor goes out. */
 const hasTotals = computed(() => filters.type.value !== 'transfer' && (!filters.status.value || filters.status.value === 'posted'))
+/** A split transaction is there for one of its lines. */
+const isByCategory = computed(() => !!filters.filter.value.category_id || filters.uncategorised.value)
 const totals = computed(() => {
   const now = list.totals.value
   return now && [
@@ -151,7 +153,10 @@ const addTo = computed(() => localePath({ path: '/app/transactions/new', query: 
           </UiStatTile>
         </div>
         <UiSkeleton v-else shape="tiles" :count="3" />
-        <p class="mt-1.5 text-caption text-muted">{{ t('transactions.totals.note') }}</p>
+        <p class="mt-1.5 text-caption text-muted" data-testid="totals-note">
+          {{ t('transactions.totals.note') }}
+          <template v-if="isByCategory">{{ t('transactions.totals.split') }}</template>
+        </p>
       </div>
 
       <UiCard as="div">

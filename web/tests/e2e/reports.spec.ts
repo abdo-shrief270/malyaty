@@ -75,7 +75,7 @@ test('the home page is arranged with the keyboard alone, and stays that way', as
   // At the top this one is off, and the other has the focus.
   await expect(page.getByRole('button', { name: 'Move down: Where it went' })).toBeFocused()
   for (let tab = 0; tab < 4; tab++) await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Hide: What you have in your accounts' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Hide: Account balances' })).toBeFocused()
   await page.keyboard.press('Enter')
   // An arrangement that is not saved does not go away by Escape.
   await page.keyboard.press('Escape')

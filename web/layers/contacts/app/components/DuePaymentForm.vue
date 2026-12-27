@@ -27,6 +27,7 @@ const sender = useOncePost()
 const isIncoming = computed(() => props.due.direction === 'receivable')
 const base = computed(() => workspace.value?.base_currency ?? capabilities.value?.workspace.base_currency ?? 'EGP')
 const left = computed(() => leftOf(props.due))
+const owedText = useOwedText()
 const inWords = ({ amount, currency }: Money): string => isolate(formatMoney(amount, currency, locale.value))
 
 const mode = ref<'now' | 'recorded'>('now')
@@ -75,8 +76,10 @@ const rateKey = computed(() => `${accountCurrency.value} ${draft.day}`)
 const emptied = ref(false)
 watch(accountCurrency, (now, before) => {
   if (!now || now === before) return
-  emptied.value = draft.paid !== null
+  emptied.value = draft.paid !== null || invalid.paid
   draft.paid = rate.value = null
+  // The fields start over with the currency, and say nothing about it themselves.
+  invalid.paid = invalid.rate = false
 })
 const cost = computed(() => (asksPaid.value && draft.amount && draft.paid ? unitCost({ amount: draft.amount, currency: props.due.amount.currency }, { amount: draft.paid, currency: accountCurrency.value! }) : null))
 
@@ -88,8 +91,11 @@ const isAhead = computed(() => isEntryDay(draft.day) && draft.day > today.value)
 const chosen = shallowRef<Transaction | null>(null)
 const linked = ref<number | null>(null)
 watch(chosen, (now, before) => {
-  // Of another currency, it was worth something else.
-  if (now && before && now.id !== before.id) linked.value = null
+  // What was typed was about the one before.
+  if (now?.id !== before?.id) {
+    linked.value = null
+    invalid.linked = false
+  }
   forget()
 })
 const asksWorth = computed(() => !!chosen.value && chosen.value.amount.currency !== props.due.amount.currency)
@@ -100,8 +106,8 @@ const isPrivate = computed(() => !isAlone.value && (mode.value === 'now' ? accou
 
 // --- what is wrong --------------------------------------------------------------------------------------------------------
 function ofAmount(amount: number | null, isInvalid: boolean, most: Money | null = null): string | null {
-  // <MoneyInput> says itself what is wrong with what is typed.
-  if (isInvalid) return null
+  // <MoneyInput> says itself what is wrong with what is typed, but not while somebody is still in the field.
+  if (isInvalid) return t('currency.money.number')
   if (amount === null) return t('transactions.form.missing.amount')
   if (amount <= 0) return t('transactions.form.missing.zero')
   if (most && amount > most.amount) return t('dues.pay.over', { left: inWords(most) })
@@ -118,7 +124,7 @@ const problems = computed<Partial<Record<Field, string | null>>>(() =>
       }
     : {
         transaction: chosen.value ? null : t('dues.link.missing'),
-        amount: linked.value === null && !asksWorth.value ? null : ofAmount(linked.value, invalid.linked, left.value),
+        amount: linked.value === null && !invalid.linked && !asksWorth.value ? null : ofAmount(linked.value, invalid.linked, left.value),
       },
 )
 const hasInvalid = computed(() => (mode.value === 'now' ? invalid.amount || (asksPaid.value && invalid.paid) || (takesRate.value && invalid.rate) : invalid.linked))
@@ -143,8 +149,7 @@ const choiceError = computed(() => {
 /** What stays owed, while the amount is typed. */
 const stays = computed(() => {
   if (invalid.amount || !draft.amount || draft.amount <= 0 || isOver.value) return null
-  const rest = left.value.amount - draft.amount
-  return rest ? t('dues.pay.stays', { left: inWords({ ...left.value, amount: rest }) }) : t('dues.pay.stays_none')
+  return owedText(owedAfter(props.due, draft.amount, !isAhead.value), 'after')
 })
 
 /** Fields the API can name; an error about any other shows on its own. */
@@ -250,8 +255,8 @@ function saveAsNew(): void {
   <form ref="element" class="flex max-w-xl flex-col gap-5" novalidate autocomplete="off" data-testid="payment-form" @submit.prevent="save">
     <div class="rounded-tile bg-surface p-4" data-testid="payment-left">
       <p class="text-body text-muted">{{ t(`dues.pay.left_of.${due.direction}`, { name: isolate(due.contact.name) }) }}</p>
-      <p class="text-ink"><UiMoney v-bind="left" class="wrap-anywhere text-stat" /></p>
-      <p v-if="due.waiting.amount" class="text-body text-muted" data-testid="payment-waiting">{{ t('dues.pay.waiting_too', { amount: inWords(due.waiting) }) }}</p>
+      <p class="text-ink"><UiMoney v-bind="due.remaining" class="wrap-anywhere text-stat" /></p>
+      <p v-if="due.waiting.amount" class="text-body text-muted" data-testid="payment-waiting">{{ t('dues.pay.waits', { waiting: inWords(due.waiting), left: inWords(left) }) }}</p>
     </div>
 
     <div v-if="can('transactions.view')" role="group" :aria-label="t('dues.pay.how')" class="grid grid-cols-[auto_1fr] gap-2 sm:grid-cols-2" data-testid="payment-mode">
@@ -287,6 +292,7 @@ function saveAsNew(): void {
       <AccountPicker v-model="draft.account" :label="t(`dues.pay.account.${due.direction}`)" required :error="problem('account') ?? form.fieldError('account_id')" data-field="account" />
       <div v-if="asksPaid">
         <MoneyInput
+          :key="accountCurrency!"
           v-model="draft.paid"
           v-model:invalid="invalid.paid"
           :currency="accountCurrency!"
@@ -337,6 +343,7 @@ function saveAsNew(): void {
       <DueTransactionPicker v-if="mode === 'recorded' || chosen" v-model="chosen" :due="due" :error="mode === 'recorded' ? choiceError : undefined" />
       <MoneyInput
         v-if="chosen"
+        :key="chosen.id"
         v-model="linked"
         v-model:invalid="invalid.linked"
         :currency="due.amount.currency"

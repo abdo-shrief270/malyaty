@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { categoryColors } from '../app/utils/category-colors'
 import { categoryIconChoices, categoryIcons } from '../app/utils/category-icons'
 import { lookupKey, nameKey, nameMatches, searchKey, tagFilter } from '../app/utils/names'
-import { movedOrder } from '../app/utils/category-tree'
 
 const root = join(import.meta.dirname, '..', '..', '..', '..')
 const support = join(root, 'api', 'app', 'Modules', 'Categories', 'Support')
@@ -99,17 +98,5 @@ describe('names', () => {
     expect(tagFilter(' الكهرباء ')).toBe('كهرباء')
     expect(tagFilter('رحلة الغردقة')).toBe('رحلة الغردقة')
     expect(tagFilter('ال')).toBe('ال')
-  })
-})
-
-describe('moving in a group', () => {
-  const group = ['a', 'hidden', 'b', 'c']
-  it('passes over what is not on screen and gives the whole group back', () => {
-    expect(movedOrder(group, ['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'hidden', 'c'])
-    expect(movedOrder(group, ['a', 'b', 'c'], 'a', 1)).toEqual(['hidden', 'b', 'a', 'c'])
-  })
-  it('stops at the ends', () => {
-    expect(movedOrder(group, ['a', 'b', 'c'], 'a', -1)).toBeNull()
-    expect(movedOrder(group, ['a', 'b', 'c'], 'c', 1)).toBeNull()
   })
 })

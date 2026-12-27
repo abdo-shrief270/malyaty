@@ -128,6 +128,16 @@ describe('the list', () => {
     expect(view.path()).toBe(`${path}?type=income`)
   })
 
+  it.each([
+    [`${path}?category=${categoryIds.food}`, true],
+    [`${path}?uncategorised=true`, true],
+    [path, false],
+    [`${path}?type=expense`, false],
+  ])('says of %s whether a split one counts whole', async (address, isSaid) => {
+    const view = await openPage(address, new TransactionsApi())
+    expect(view.text('totals-note').includes('A split transaction counts here with its whole amount.')).toBe(isSaid)
+  })
+
   it('asks for amounts in the currency of the account', async () => {
     const view = await openPage(`${path}?account=${accountIds.dollars}`, new TransactionsApi())
     await view.wrapper.get('input[name="min"]').setValue('15')

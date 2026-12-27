@@ -1,4 +1,5 @@
 import type { UiPrefs } from '~/types/api'
+import { movedOrder } from './moved-order'
 
 // The order of the widgets on the home page in the member's preferences (`dashboard_layout`, PUT /me/ui-prefs). It can name
 // widgets this app cannot draw: they keep their place and stay as hidden as they were.

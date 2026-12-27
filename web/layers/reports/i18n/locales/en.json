@@ -60,7 +60,8 @@
       "this-year_so_far": "by this day last year",
       "last-12-months": "the 12 months before",
       "last-12-months_so_far": "by this day a year earlier",
-      "days": "in the days before"
+      "days": "from {from} to {to}",
+      "day": "on {day}"
     },
     "compared": {
       "less": "{amount} less than {when}",
@@ -93,9 +94,9 @@
       "empty_income": "Nothing was received in these days."
     },
     "trend": {
-      "left": "{income} came in and {expense} went out {during}, so {net} is left.",
-      "short": "{income} came in and {expense} went out {during}: {net} more went out than came in.",
-      "even": "{income} came in and as much went out {during}, so nothing is left.",
+      "more": "{income} came in and {expense} went out {during}: {net} more came in than went out.",
+      "less": "{income} came in and {expense} went out {during}: {net} more went out than came in.",
+      "even": "{income} came in and as much went out {during}.",
       "nothing": "Nothing was recorded {during}.",
       "in": "In",
       "out": "Out",
@@ -133,7 +134,7 @@
       "moved_in": "Moved in from other accounts",
       "moved_out": "Moved out to other accounts",
       "rate_difference": "Change in exchange rates",
-      "rate_difference_missing": "Exchange rates, and what has none",
+      "rate_difference_missing": "Difference because an exchange rate is missing",
       "missing_title": "Something is missing in these numbers",
       "missing": "There is no exchange rate for some of the days, so what you have in this currency is not fully counted: {currencies}. What came in and went out is complete.",
       "rates": "Exchange rates",
@@ -146,7 +147,7 @@
       "list_month": "Each month",
       "list_week": "Each week",
       "at_end": "At the end",
-      "nothing": "There is nothing in your accounts and nothing moved in these days."
+      "nothing": "There are no accounts yet, so there is nothing to show here."
     },
     "widgets": {
       "month_summary": "This month",
@@ -163,38 +164,9 @@
     }
   },
   "dashboard": {
-    "all_hidden": "You hid every card of this page.",
     "widgets": {
-      "account_balances": "What you have in your accounts",
-      "recent_transactions": "Latest transactions",
       "month_summary": "This month",
       "top_categories": "Where it went"
-    },
-    "arrange": {
-      "action": "Arrange",
-      "title": "Arrange your home page",
-      "text": "This is only your own view. Nobody else's home page changes.",
-      "empty": "There is no card to arrange yet.",
-      "other": "Another card",
-      "hidden": "Hidden",
-      "up": "Move up",
-      "down": "Move down",
-      "show": "Show",
-      "hide": "Hide",
-      "up_of": "Move up: {name}",
-      "down_of": "Move down: {name}",
-      "show_of": "Show: {name}",
-      "hide_of": "Hide: {name}",
-      "moved": "{name}: place {position} of {total}",
-      "now_hidden": "{name}: hidden",
-      "now_shown": "{name}: shown",
-      "standard": "Standard order",
-      "standard_done": "The cards are in the standard order again.",
-      "done": "Your home page is arranged.",
-      "failed": "Nothing was changed. {reason}",
-      "unsure": "We do not know whether this was saved. Look at the page behind this, or save again.",
-      "unsaved": "The new arrangement is not saved yet.",
-      "stay": "Keep arranging"
     }
   }
 }

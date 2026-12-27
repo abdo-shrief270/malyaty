@@ -1,6 +1,5 @@
 import type { ApiData } from '~/types/api'
 import type { Attachment } from '../types/attachments'
-import { onRelease } from '../utils/releases'
 
 /**
  * Opens and saves a file of a record. Each time with a link asked for at that moment: one lives five minutes and ends

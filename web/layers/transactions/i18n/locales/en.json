@@ -40,7 +40,8 @@
       "income": "In",
       "expense": "Out",
       "net": "Difference",
-      "note": "Only what is recorded counts, without money you moved between accounts."
+      "note": "Only what is recorded counts, without money you moved between accounts.",
+      "split": "A split transaction counts here with its whole amount."
     },
     "filter": {
       "label": "Search and filters",
@@ -333,6 +334,11 @@
         "visibility_changed": "Changed who can use a template",
         "account_removed": "Took a private account out of a template"
       }
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "recent_transactions": "Latest transactions"
     }
   }
 }
