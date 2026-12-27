@@ -268,7 +268,8 @@ final class TransactionBook
     private function storeLines(Transaction $transaction, Collection $lines, bool $isNew): void
     {
         if (! $isNew) {
-            TransactionLine::query()->where('transaction_id', $transaction->id)->whereKeyNot($lines->modelKeys())->delete();
+            // A new one has no id yet, and nothing is unequal to null.
+            TransactionLine::query()->where('transaction_id', $transaction->id)->whereKeyNot(array_values(array_filter($lines->modelKeys())))->delete();
         }
         foreach ($lines as $line) {
             $line->transaction_id = $transaction->id;
