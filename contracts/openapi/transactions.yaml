@@ -825,7 +825,10 @@ components:
         void_reason: { type: [string, "null"] }
         in_use_by:
           type: [object, "null"]
-          description: Why it cannot be changed or voided although the caller's role would allow it. The message is for people.
+          description: >-
+            Another module needs it as it is, so some or all changes are refused although the caller's role would allow
+            them. `can` says what is left; its description, contact, tags and categories may still be open to change. The
+            message is for people.
           required: [module, message]
           additionalProperties: false
           properties:
