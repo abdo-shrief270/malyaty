@@ -29,6 +29,12 @@ watch(account, (now) => {
   // Gone from under an open page: the focus was on something that is not there any more.
   if (!now) void keepFocusOn('[data-testid="back"]')
 })
+
+// What was recorded in it, by the layer of transactions: a member who may not see those has no way there.
+const { can } = useCapabilities()
+const transactionsOf = computed(() => (can('transactions.view') && account.value ? localePath({ path: '/app/transactions', query: { account: account.value.id } }) : null))
+const addTo = computed(() => (transactionsOf.value && can('transactions.create') && !account.value?.is_archived ? localePath({ path: '/app/transactions/new', query: { account: account.value!.id } }) : null))
+
 const failed = computed(() => (asked.value ? accounts.failure.value : null))
 
 useHead({ title: () => account.value?.name ?? t('accounts.title') })
@@ -160,6 +166,10 @@ async function onRemoved(): Promise<void> {
           <h2 class="text-section font-medium text-muted">{{ state === 'plain' ? t('accounts.details.balance') : t(`accounts.balance.${state}`) }}</h2>
           <AccountFigure :amount="shownBalance(account.type, account.current_balance.amount)" :currency="account.current_balance.currency" />
           <p v-if="account.holder" class="text-body text-muted">{{ t('accounts.balance.held_by', { name: account.holder.name }) }}</p>
+          <div v-if="transactionsOf" class="mt-2 flex flex-wrap gap-3">
+            <UiButton v-if="addTo" size="sm" icon="plus" :to="addTo" data-testid="account-add-transaction">{{ t('accounts.transactions.add') }}</UiButton>
+            <UiButton variant="secondary" size="sm" :to="transactionsOf" data-testid="account-transactions">{{ t('accounts.transactions.see') }}</UiButton>
+          </div>
         </section>
 
         <div class="grid items-start gap-[18px] lg:gap-[22px] xl:grid-cols-2">

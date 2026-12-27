@@ -70,6 +70,10 @@ async function more(): Promise<void> {
 }
 const addDue = computed(() => (seesDues.value && can('dues.create') && shown.value && !shown.value.is_archived ? localePath({ path: '/app/dues/new', query: { contact: id } }) : null))
 
+// What was recorded with them, by the layer of transactions: a member who may not see those has no way there.
+const transactionsOf = computed(() => (can('transactions.view') ? localePath({ path: '/app/transactions', query: { contact: id } }) : null))
+const addTransaction = computed(() => (transactionsOf.value && can('transactions.create') && !shown.value?.is_archived ? localePath({ path: '/app/transactions/new', query: { contact: id } }) : null))
+
 // --- change ---------------------------------------------------------------------------------------------------------
 const formOpen = ref(false)
 
@@ -178,6 +182,11 @@ async function restore(): Promise<void> {
         <template #action><UiButton variant="secondary" size="sm" @click="retry(contact.refresh)">{{ t('states.retry') }}</UiButton></template>
       </UiNotice>
       <UiNotice v-if="shown.is_archived" data-testid="contact-archived">{{ t('contacts.archive.is') }}</UiNotice>
+
+      <div v-if="transactionsOf" class="flex flex-wrap gap-3">
+        <UiButton v-if="addTransaction" size="sm" icon="plus" :to="addTransaction" data-testid="contact-add-transaction">{{ t('contacts.transactions.add') }}</UiButton>
+        <UiButton variant="secondary" size="sm" :to="transactionsOf" data-testid="contact-transactions">{{ t('contacts.transactions.see') }}</UiButton>
+      </div>
 
       <div class="grid items-start gap-[22px] lg:grid-cols-2">
         <UiCard :title="t('contacts.about')">

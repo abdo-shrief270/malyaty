@@ -10,6 +10,7 @@ import '../../../core/api/api_failure.dart';
 import '../../../core/privacy/balance_visibility.dart';
 import '../../../core/widgets/widgets.dart';
 import '../domain/account.dart';
+import 'account_extras.dart';
 import 'account_form_screen.dart';
 import 'accounts_providers.dart';
 import 'parts.dart';
@@ -194,6 +195,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         AccountBalance(account, key: const Key('account-balance'), style: AppText.heroFigure),
         if (words != null) Text(words, style: AppText.body.copyWith(color: AppColors.muted)),
         if (account.isPrivate) const PrivateMark(),
+        for (final extra in ref.watch(accountExtrasProvider)) extra(context, account),
         const SectionGap(),
         _details(context, account),
         ..._actions(context, account),

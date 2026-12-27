@@ -126,7 +126,7 @@ Auto-imported in the app and in every layer.
 | Typed text that must not vanish | `useUnsavedGuard(() => dirty.value)` with `<UnsavedQuestion :guard>`: asks before the page or a dialog closes, and says so when the form goes away by itself |
 | One record on its own page | `useRecord(loader)`: like `useLoad()`, with `set(changed)`, and `refresh()` behind what is on screen (`stale` when that failed) |
 | An answer that comes late | `useStillHere()`: whether the page and the workspace are still the ones that asked |
-| A POST that must not run twice | `createOnceKey()`: `keyFor(body)` as the `Idempotency-Key`, the same one until the body changes |
+| A POST that must not run twice | `createOnceKey()`: `keyFor(body)` as the `Idempotency-Key`: each body keeps its own until `renew()`, also when another one is sent in between |
 | The keyboard focus of a page | `usePageFocus(root)`: gives it to the page when what had it is gone |
 | Money and dates | `<UiMoney :amount :currency plus>`, `formatMoney()`, `formatDate()`, `formatDateTime()` |
 

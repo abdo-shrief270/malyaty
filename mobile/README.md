@@ -92,8 +92,9 @@ The shell shows a key only when `GET /me/capabilities` names it, and ignores key
 icon name the shell does not know. The first feature to register a key keeps it.
 
 `onStart` runs once, right after the app's first frame, also when nobody is signed in and before the capabilities are
-there. It is for cleaning up what an earlier run may have left on the phone: it calls no API and shows nothing.
-`attachments` deletes with it the files it gave to other apps.
+there. It is for cleaning up what an earlier run may have left on the phone, and for handing another feature what it shows on
+its own screens (`transactions` gives accounts and contacts their links, so that neither imports it). It calls no API and
+shows nothing. `attachments` deletes with it the files it gave to other apps.
 
 Settings rows and header actions are not named by the capabilities: they show to every member who holds their
 `permission`, or to everybody without one. The API leaves a permission in the capabilities when its module is off, as

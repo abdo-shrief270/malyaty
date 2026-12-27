@@ -297,6 +297,40 @@ describe('MoneyInput', () => {
     expect(money.view.get('money-reads-as').text()).toBe('')
   })
 
+  it('keeps the selection when the commas go, so that typing takes the place of the amount', async () => {
+    form.amount = 1_234_567_50
+    const money = await openMoney()
+    const input = money.input.element as HTMLInputElement
+    const at = async (from: number, to: number) => {
+      input.focus()
+      // Some browsers and programs select right after the field has the focus.
+      input.setSelectionRange(from, to)
+      await settle()
+      const now = [input.value, input.value.slice(input.selectionStart!, input.selectionEnd!), input.selectionEnd]
+      input.blur()
+      await settle()
+      expect(money.value()).toBe('1,234,567.50')
+      return now
+    }
+    expect(await at(0, 12)).toEqual(['1234567.50', '1234567.50', 10])
+    // The caret behind "1,234", and "567" selected.
+    expect(await at(5, 5)).toEqual(['1234567.50', '', 4])
+    expect(await at(6, 9)).toEqual(['1234567.50', '567', 7])
+    expect(await at(12, 12)).toEqual(['1234567.50', '', 10])
+  })
+
+  it('is as it was left when somebody comes back from another window', async () => {
+    form.amount = 495_000
+    const money = await openMoney()
+    const input = money.input.element as HTMLInputElement
+    input.focus()
+    input.select()
+    // The window loses the focus, the field in it stays the active one.
+    await money.leave()
+    await money.input.trigger('focus')
+    expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(['4950', 0, 4])
+  })
+
   it('reads the number on screen again when the currency changes', async () => {
     const money = await openMoney()
     await money.type('12.50')
