@@ -4,7 +4,6 @@ namespace App\Modules\Reports\Support;
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Support\AccountRules;
-use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Currency\Support\Rate;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
@@ -39,7 +38,7 @@ final class CashFlow
 
     public function __construct(
         private readonly WorkspaceContext $context,
-        private readonly ExchangeRates $rates,
+        private readonly RatesOfDays $rates,
         private readonly Sums $sums,
     ) {}
 
@@ -54,10 +53,10 @@ final class CashFlow
 
         // What has an amount and nothing that says what it was worth in the base currency on its day.
         $rows = [...$this->openingBalances($period, $interval, $accountId), ...($isConverted ? $this->movesWithoutWorth($period, $interval, $accountId) : [])];
-        $rates = $missing = [];
+        $rates = $this->rates->in($this->base(), array_map(fn (object $row): array => [$row->currency, $row->on], $rows));
+        $missing = [];
         foreach ($rows as $row) {
-            $rates[$row->on][$row->currency] ??= $this->rates->find($row->currency, $this->base(), $row->on);
-            $worth = self::worth(Sums::read($row->amount), $row->currency, $rates[$row->on][$row->currency]);
+            $worth = self::worth(Sums::read($row->amount), $row->currency, $rates[$row->currency][$row->on] ?? null);
             if ($worth === null) {
                 $missing[$row->currency] = true;
 
@@ -169,7 +168,8 @@ final class CashFlow
             ->where('transactions.occurred_on', '<=', $period->to)
             ->when($accountId !== null, fn (Builder $query) => $query->where('transactions.account_id', $accountId))
             ->leftJoin('transactions as other', fn (JoinClause $join) => $join->on('other.transfer_group_id', '=', 'transactions.transfer_group_id')
-                ->on('other.workspace_id', '=', 'transactions.workspace_id')
+                // Not `=`: see PostedLines.
+                ->whereRaw('other.workspace_id is not distinct from transactions.workspace_id')
                 ->on('other.id', '<>', 'transactions.id'))
             ->select(['transactions.type', 'transactions.direction', 'transactions.currency', 'transactions.occurred_on', 'transactions.amount', 'transactions.base_amount'])
             ->selectRaw('case when transactions.occurred_on < ? then null else '.$interval->sql('transactions.occurred_on').' end as bucket', [$period->from])

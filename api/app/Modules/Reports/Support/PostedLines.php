@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reports\Support;
 
+use App\Modules\Categories\Models\Taggable;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Transactions\Models\Transaction;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,9 +32,11 @@ final class PostedLines
     {
         $transactions = Transaction::query()->visibleTo((string) $this->context->userId())->posted()
             ->whereBetween('transactions.occurred_on', [$period->from, $period->to])
-            // A line has no visibility of its own, so it is only ever read through its transaction.
+            // A line has no visibility of its own, so it is only ever read through its transaction. The workspace is compared in
+            // a way no index can answer: with `=`, PostgreSQL goes through all lines of the workspace for each transaction
+            // while its statistics are old, right after an import. That took 30 seconds for 50,000 transactions.
             ->join('transaction_lines', fn (JoinClause $join) => $join->on('transaction_lines.transaction_id', '=', 'transactions.id')
-                ->on('transaction_lines.workspace_id', '=', 'transactions.workspace_id'));
+                ->whereRaw('transaction_lines.workspace_id is not distinct from transactions.workspace_id'));
 
         $filters->type === null
             ? $transactions->where('transactions.type', '<>', Transaction::TRANSFER)
@@ -45,7 +48,12 @@ final class PostedLines
             $transactions->where('transactions.contact_id', $filters->contactId);
         }
         if ($filters->tagId !== null) {
-            $transactions->taggedWith([$filters->tagId]);
+            // Not taggedWith(), which joins the tags and reads all links of the tag for each transaction, for the same reason.
+            $transactions->whereExists(Taggable::query()
+                ->where('tag_id', $filters->tagId)
+                ->where('taggable_type', (new Transaction)->getMorphClass())
+                ->whereColumn('taggables.taggable_id', 'transactions.id')
+                ->toBase());
         }
         if ($filters->categoryIds !== null) {
             $transactions->whereIn('transaction_lines.category_id', $filters->categoryIds);
