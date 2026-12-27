@@ -25,7 +25,18 @@ final class ReconciliationController
         $account = $this->account($id);
         $day = $request->day() ?? $rates->today();
 
-        return new JsonResponse(['data' => ['on' => $day, 'balance' => $balances->of($account, $day)]]);
+        $waiting = Reconciliation::query()->where('account_id', $account->id)->waiting()->with('adjustment')->first();
+
+        return new JsonResponse(['data' => [
+            'on' => $day,
+            'balance' => $balances->of($account, $day),
+            'waiting_adjustment' => $waiting?->adjustment === null ? null : [
+                'transaction_id' => $waiting->adjustment->id,
+                'status' => $waiting->adjustment->status,
+                'statement_on' => $waiting->statement_on,
+                'difference' => $waiting->difference,
+            ],
+        ]]);
     }
 
     public function store(ReconcileAccountRequest $request, string $id, ReconcileAccount $reconcile): JsonResponse

@@ -52,7 +52,9 @@ has to decide what becomes of the entries other members made in an account that 
   with the new one, and nothing is recorded. So nobody corrects an entry away that came in between.
 - A difference becomes one transaction, the adjustment, with the `source_ref` `reconciliation:<id>`. It keeps its amount,
   type, account, day, rate and split (`409 transaction_in_use`, module `accounts`), and can be voided. The history then
-  shows it as void. A rule can hold it back, and then the balance is not the real one yet.
+  shows it as void. A rule can hold it back, and then the balance is not the real one yet. Until that adjustment is posted
+  or voided the account is not compared again (`409 adjustment_pending`), or the same difference would be recorded twice.
+  `GET /accounts/{id}/balance` has it as `waiting_adjustment`.
 - A reconciliation has no visibility of its own: read it through its account, which went through `visibleTo`. An account
   that has one is in use and cannot be deleted.
 - **Lock order:** `ReconcileAccount` takes the account `for update` before anything else. It waits for every entry that is

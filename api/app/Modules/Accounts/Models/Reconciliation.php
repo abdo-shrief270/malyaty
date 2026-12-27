@@ -8,6 +8,7 @@ use App\Modules\Kernel\Concerns\HasUlid;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Money\MoneyCast;
 use App\Modules\Transactions\Models\Transaction;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -46,6 +47,16 @@ class Reconciliation extends Model
     {
         // All three write `currency` too, so they cannot be in different ones.
         return ['statement_balance' => MoneyCast::class, 'app_balance' => MoneyCast::class, 'difference' => MoneyCast::class];
+    }
+
+    /**
+     * Those whose difference is recorded and does not count yet: a rule holds the adjustment back.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeWaiting(Builder $query): void
+    {
+        $query->whereHas('adjustment', fn (Builder $adjustment) => $adjustment->whereIn('status', [Transaction::DRAFT, Transaction::PENDING]));
     }
 
     /**

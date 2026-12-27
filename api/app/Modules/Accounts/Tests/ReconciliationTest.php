@@ -6,6 +6,7 @@ use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Currency\Testing\Rates;
 use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Tenancy\Testing\Tenants;
+use App\Modules\Transactions\Actions\PostTransaction;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\PostingRule;
 use App\Modules\Transactions\Support\PostingRules;
@@ -78,9 +79,9 @@ it('knows the balance at the end of a day', function () {
 
     // What was recorded for a day before the opening balance is in the balance, too.
     foreach (['2026-03-01' => 10005, '2026-03-04' => 10005, '2026-03-05' => 9935, '2026-03-06' => 8935] as $day => $balance) {
-        $on($day)->assertOk()->assertContract()->assertExactJson(['data' => ['on' => $day, 'balance' => money($balance)]]);
+        $on($day)->assertOk()->assertContract()->assertExactJson(['data' => ['on' => $day, 'balance' => money($balance), 'waiting_adjustment' => null]]);
     }
-    $on(null)->assertOk()->assertJsonPath('data', ['on' => '2026-03-16', 'balance' => money(8935)]);
+    $on(null)->assertOk()->assertJsonPath('data', ['on' => '2026-03-16', 'balance' => money(8935), 'waiting_adjustment' => null]);
     foreach (['2026-03-17', '2026-02-28', '2026-3-1', 'x', '9999-12-31'] as $day) {
         $on($day)->assertValidationFailed(['on'])->assertContract();
     }
@@ -170,6 +171,23 @@ it('waits when a rule holds the adjustment back', function () {
     app(PostingRules::class)->register('approvals', $rule::class);
     $id = ($this->reconcile)($this->account, 9000, 10000)->assertCreated()->assertContract()->assertJsonPath('data.adjustment.status', 'pending')->json('data.adjustment.transaction_id');
     expect($rule->asked)->toBe([$id])->and(balanceOf($this->account))->toBe(10000);
+
+    // The difference is recorded already: a second one would count twice once both are let through.
+    $waiting = fn (Account $account, string $query = '') => ($this->client)()->getJson("/api/v1/accounts/{$account->id}/balance{$query}")->assertOk()->assertContract()->json('data.waiting_adjustment');
+    expect($waiting($this->account, '?on=2026-03-05'))->toBe(['transaction_id' => $id, 'status' => 'pending', 'statement_on' => '2026-03-16', 'difference' => money(-1000)]);
+    foreach ([[9000, []], [10000, []], [9000, ['statement_on' => '2026-03-05']]] as [$real, $data]) {
+        ($this->reconcile)($this->account, $real, 10000, $data)->assertApiError(409, 'adjustment_pending')->assertContract()->assertJsonPath('error.details.transaction_id', $id);
+    }
+    expect(($this->count)())->toBe(2)->and($waiting($other = Accounts::make($this->workspace)))->toBeNull();
+    ($this->reconcile)($other, 0, 0)->assertCreated();
+
+    // Until it is let through, or voided.
+    Tenants::within($this->workspace, fn () => app(PostTransaction::class)->handle(Transaction::query()->findOrFail($id), by: 'approvals'), as: $this->owner);
+    expect(balanceOf($this->account))->toBe(9000)->and($waiting($this->account))->toBeNull();
+    $id = ($this->reconcile)($this->account, 9500, 9000)->assertCreated()->json('data.adjustment.transaction_id');
+    ($this->client)()->postJson("/api/v1/transactions/{$id}/void", ['reason' => 'x'])->assertOk();
+    expect($waiting($this->account))->toBeNull();
+    ($this->reconcile)($this->account, 9500, 9000)->assertCreated();
 });
 
 it('keeps the adjustment as it is, except for its words, and shows that it was voided', function () {
@@ -279,5 +297,17 @@ it('does it once for one key', function () {
     $first = $send(9000)->assertCreated();
     expect($send(9000)->assertCreated()->assertHeader('Idempotency-Replayed', 'true')->json())->toBe($first->json());
     $send(8000)->assertApiError(422, 'idempotency_key_reused')->assertContract();
+    expect(balanceOf($this->account))->toBe(9000)->and(($this->count)())->toBe(2);
+});
+
+it('answers a repeated key as the first time, also when the account was hidden meanwhile', function () {
+    $member = Tenants::member($this->workspace);
+    $send = fn (string $key) => ($this->client)($member)->postJson("/api/v1/accounts/{$this->account->id}/reconcile", ['statement_balance' => money(9000), 'app_balance' => money(10000)], ['Idempotency-Key' => $key]);
+    $first = $send('one')->assertCreated();
+    ($this->client)()->patchJson("/api/v1/accounts/{$this->account->id}", ['visibility' => 'private'])->assertOk();
+
+    // What they were told then, word for word.
+    expect($send('one')->assertCreated()->assertContract()->assertHeader('Idempotency-Replayed', 'true')->json())->toBe($first->json());
+    $send('two')->assertApiError(404, 'not_found');
     expect(balanceOf($this->account))->toBe(9000)->and(($this->count)())->toBe(2);
 });
