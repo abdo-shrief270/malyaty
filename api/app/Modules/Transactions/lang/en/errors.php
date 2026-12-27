@@ -16,7 +16,7 @@ return [
 
     'amount_of_other_currency' => 'The amount must be in :currency, the currency of the account.',
     'amount_out_of_range' => 'Enter an amount above zero that is not too large.',
-    'posted_in_the_future' => 'This day has not come yet. Save it as a draft, or choose today or an earlier day.',
+    'posted_in_the_future' => 'This day has not come yet. Choose today or an earlier day.',
     'line_unknown' => 'This line does not belong to the transaction.',
     'line_needs_amount' => 'Enter the amount of this line.',
     'lines_do_not_add_up' => 'The lines must add up to the whole amount.',

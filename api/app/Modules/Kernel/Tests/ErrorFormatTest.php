@@ -28,6 +28,10 @@ it('answers every API error as { error: { code, message, details } }', function 
     'an unexpected exception' => ['/api/v1/kernel-errors/crash', 500, 'server_error'],
 ]);
 
+it('answers 401 to a request that does not say it accepts JSON', function () {
+    $this->get('/api/v1/kernel-errors/auth')->assertApiError(401, 'unauthenticated');
+});
+
 it('carries the details of the error code', function () {
     $this->getJson('/api/v1/kernel-errors/api')
         ->assertJsonPath('error.details', ['metric' => 'ai_credits', 'resets_on' => '2027-01-01']);

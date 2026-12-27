@@ -22,6 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
         if ($proxies !== []) {
             $middleware->trustProxies(at: $proxies);
         }
+
+        // There is no sign-in page to send anybody to: a request without a session or token is a 401, also when it does
+        // not say that it accepts JSON.
+        $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
