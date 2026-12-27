@@ -289,7 +289,7 @@ describe('adding', () => {
     const second = view.draft('new.pdf')
     expect(second.find('input[name="expires_on"]').exists()).toBe(false)
     await second.get('select').setValue('warranty')
-    expect(second.text()).toContain('We remind you once, 14 days before that day, or tomorrow if it is nearer than that.')
+    expect(second.text()).toContain('Kept with the file, so you can see when it ends.')
     await second.get('input[name="expires_on"]').setValue('2028-01-31')
     expect(uploads.all).toHaveLength(0)
     await view.press('upload')

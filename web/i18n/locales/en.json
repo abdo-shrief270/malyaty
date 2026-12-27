@@ -109,7 +109,13 @@
       "text": "It takes a minute. We will email you a link to confirm your address.",
       "submit": "Create account",
       "have_account": "Already have an account?",
-      "sign_in": "Sign in"
+      "sign_in": "Sign in",
+      "agree": "I agree to the {terms} and the {privacy}, and to my money records being kept to run the service.",
+      "agree_label": "I agree to the terms and the privacy policy",
+      "agree_missing": "Tick this box to create an account.",
+      "terms": "terms",
+      "privacy": "privacy policy",
+      "free": "It is free now. Paid plans may come later. We will tell you before that, and nothing is charged unless you agree."
     },
     "forgot": {
       "title": "Forgot your password?",

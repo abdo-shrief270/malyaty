@@ -9,6 +9,8 @@ export interface RegisterInput {
   password: string
   locale?: string
   timezone?: string
+  /** The version of the privacy policy and terms the person agreed to (LEGAL_VERSION). */
+  terms_version?: string
 }
 
 // One "who am I" request at a time, shared by every caller (the middleware of several pages, the layouts).

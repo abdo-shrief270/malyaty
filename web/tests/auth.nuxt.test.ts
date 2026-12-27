@@ -117,8 +117,13 @@ describe('register and the emailed links', () => {
     })
     const view = await open('/auth/register', api)
     await fill(view, 'register-form', { name: 'Mona', ...credentials })
+    // Nothing is sent before the person agreed.
+    expect(api.calls('POST', '/auth/register')).toHaveLength(0)
+    expect(view.get('register-form').get('input[name="agree"]').attributes('aria-invalid')).toBe('true')
+    await view.get('register-form').get('input[name="agree"]').setValue(true)
+    await fill(view, 'register-form', {})
     await arrives(view, '/app')
-    expect(api.calls('POST', '/auth/register')[0]?.body).toMatchObject({ name: 'Mona', email: credentials.email, locale: 'ar', timezone: 'Asia/Kolkata' })
+    expect(api.calls('POST', '/auth/register')[0]?.body).toMatchObject({ name: 'Mona', email: credentials.email, locale: 'ar', timezone: 'Asia/Kolkata', terms_version: LEGAL_VERSION })
     vi.restoreAllMocks()
   })
 
