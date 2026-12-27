@@ -532,7 +532,8 @@ class _SettleFormState extends ConsumerState<_SettleForm> {
             if (partError(_error, 'amount') != null) _error = null;
           }),
         ),
-        if (_unsure == null) StaysLine(left: _due.left, amount: _amount),
+        // Not next to the API's word that something else is left.
+        if (_unsure == null && partError(_error, 'amount') == null) StaysLine(left: _due.left, amount: _amount),
       ] else
         AppListCard(
           children: [

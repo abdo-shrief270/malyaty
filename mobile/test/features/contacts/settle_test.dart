@@ -552,6 +552,7 @@ void main() {
         final asked = h.api.sent(one).length;
         await save(tester);
         await scrollTo(tester, find.text(message));
+        if (code == 'due_over_settled') expect(byKey('payment-stays'), findsNothing);
         // What is on the screen was old.
         expect(h.api.sent(one).length, greaterThan(asked));
         expect(h.api.sent(settle), hasLength(1));
