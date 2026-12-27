@@ -193,7 +193,9 @@ describe('the page of one', () => {
     const view = await openPage(of(ids.kitchen), new ContactsApi())
     expect(view.text('due-direction')).toMatch(/منى عادل.* owes you/)
     expect(view.text('due-remaining')).toContain('7,500')
-    expect(view.text('due-settled')).toContain('2,500')
+    expect(view.text('due-paid')).toMatch(/^Paid.*2,500/)
+    expect(view.text('due-left')).toMatch(/^Left.*7,500/)
+    expect(view.has('due-waiting')).toBe(false)
     expect(view.text('due-day')).toContain('Dec')
     expect(view.text('due-status')).toContain('Late')
     expect(view.get('due-contact').attributes('href')).toBe(`/en/app/contacts/${ids.mona}`)
@@ -201,8 +203,6 @@ describe('the page of one', () => {
     expect(view.has('due-edit')).toBe(true)
     expect(view.has('due-cancel')).toBe(false)
     expect(view.has('due-delete')).toBe(false)
-    // Paying comes with another feature.
-    expect(view.wrapper.text()).not.toMatch(/record a payment|settle/i)
   })
 
   it('names the contact without a link where contacts are closed', async () => {
@@ -254,8 +254,8 @@ describe('the page of one', () => {
     api.dues = api.dues.map((item) => (item.id === ids.dinner ? { ...item, settled: data.egp(5000), remaining: data.egp(40050), status: 'partial', can: { update: true, cancel: false, delete: false } } : item))
     await view.press('due-delete')
     await view.inDialog('confirm')
-    expect(view.dialog().text()).toContain('Something was paid of this amount.')
-    expect(view.text('due-settled')).toContain('50')
+    expect(view.dialog().text()).toContain('Something was paid of this amount')
+    expect(view.text('due-paid')).toContain('50')
   })
 
   it.each(['cancel', 'delete'])('notices that the %s was done though its answer got lost', async (what) => {
@@ -574,7 +574,7 @@ describe('changing an amount', () => {
     await view.wrapper.get('input[value="payable"]').setValue(true)
     api.dues = api.dues.map((item) => (item.id === ids.dinner ? { ...item, settled: data.egp(5000), status: 'partial' } : item))
     await view.submit('due-form')
-    expect(view.text('due-form-error')).toContain('Something was paid of this amount.')
+    expect(view.text('due-form-error')).toContain('Something was paid of this amount')
     expect(view.has('due-fixed')).toBe(true)
     expect(view.field('title')).toBe('Dinner')
     expect((view.wrapper.get('input[value="receivable"]').element as HTMLInputElement).checked).toBe(true)

@@ -4,7 +4,7 @@ import type { Attachment } from '#layers/attachments/app/types/attachments'
 import type { Due } from '../../../../types/contacts'
 
 // One amount somebody owes (contracts/openapi/contacts.yaml): what is left of it, since when and what for, where it
-// came from, and its files. What a person may do comes from `can`.
+// came from, what was paid of it, and its files. What a person may do comes from `can`.
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
@@ -101,7 +101,8 @@ async function reopen(): Promise<void> {
     <ContactRecordError v-else-if="!shown" :error="due.error.value" :gone="t('dues.gone')" @retry="retry(due.load)" />
     <div v-else class="flex flex-col gap-[22px]" data-testid="due">
       <UiPageHeader :title="shown.title" class="mb-0!">
-        <template v-if="shown.can.update || shown.can.cancel || shown.can.delete" #actions>
+        <template v-if="shown.can.settle || shown.can.update || shown.can.cancel || shown.can.delete" #actions>
+          <UiButton v-if="shown.can.settle" size="sm" :to="localePath(`/app/dues/${id}/pay`)" data-testid="due-pay">{{ t(`dues.pay.title.${shown.direction}`) }}</UiButton>
           <UiButton v-if="shown.can.update" variant="secondary" size="sm" :to="localePath(`/app/dues/${id}/edit`)" data-testid="due-edit">{{ t('common.edit') }}</UiButton>
           <UiButton v-if="shown.can.cancel && shown.status === 'cancelled'" variant="secondary" size="sm" :loading="reopening.pending.value" data-testid="due-reopen" @click="reopen">{{ t('dues.reopen.action') }}</UiButton>
           <UiButton v-else-if="shown.can.cancel" variant="secondary" size="sm" data-testid="due-cancel" @click="question('cancel')">{{ t('dues.cancel.action') }}</UiButton>
@@ -123,7 +124,8 @@ async function reopen(): Promise<void> {
         <UiCard as="div">
           <p class="text-body text-muted" data-testid="due-direction">{{ t(`dues.directions.${shown.direction}.${isOwed ? 'of_named' : 'of_named_past'}`, { name: isolate(shown.contact.name) }) }}</p>
           <p class="text-ink" data-testid="due-remaining"><UiMoney v-bind="isOwed ? shown.remaining : shown.amount" :plus="isOwed && shown.direction === 'receivable'" class="wrap-anywhere text-page-title" /></p>
-          <DueStatusText :due="shown" />
+          <DueStatusText :due="shown" :parts="false" />
+          <DueProgress :due="shown" />
           <dl class="mt-3 flex flex-col divide-y divide-line border-t border-line">
             <div class="flex flex-wrap items-baseline justify-between gap-x-4 py-3">
               <dt class="text-body text-muted">{{ t('dues.facts.contact') }}</dt>
@@ -135,10 +137,6 @@ async function reopen(): Promise<void> {
             <div class="flex flex-wrap items-baseline justify-between gap-x-4 py-3">
               <dt class="text-body text-muted">{{ t('dues.facts.amount') }}</dt>
               <dd class="text-row text-ink"><UiMoney v-bind="shown.amount" class="wrap-anywhere" /></dd>
-            </div>
-            <div class="flex flex-wrap items-baseline justify-between gap-x-4 py-3">
-              <dt class="text-body text-muted">{{ t('dues.facts.settled') }}</dt>
-              <dd class="text-row text-ink" data-testid="due-settled"><UiMoney v-bind="shown.settled" class="wrap-anywhere" /></dd>
             </div>
             <div class="flex flex-wrap items-baseline justify-between gap-x-4 py-3">
               <dt class="text-body text-muted">{{ t('dues.facts.day') }}</dt>
@@ -159,7 +157,10 @@ async function reopen(): Promise<void> {
           </dl>
         </UiCard>
 
-        <AttachmentsPanel v-model:attachments="attachments" type="due" :record-id="shown.id" :can="shown.can" :load="loadFiles" />
+        <div class="flex flex-col gap-[22px]">
+          <DuePayments :due="shown" :reload="due.refresh" />
+          <AttachmentsPanel v-model:attachments="attachments" type="due" :record-id="shown.id" :can="shown.can" :load="loadFiles" />
+        </div>
       </div>
     </div>
 

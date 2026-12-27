@@ -3,8 +3,8 @@ import type { AttachmentUploads } from '#layers/attachments/app/composables/useA
 import type { ApiData } from '~/types/api'
 import type { ContactSummary, Due, DueDirection, DueInput } from '../types/contacts'
 
-// Notes an amount somebody owes, or changes one (`due`). A change sends only what is different; once something is paid,
-// the contact, the direction and the currency are fixed and the amount cannot go below what was paid.
+// Notes an amount somebody owes, or changes one (`due`). A change sends only what is different; once something is paid
+// or waits to be, the contact, the direction and the currency are fixed and the amount cannot go below that.
 //
 //   contact, direction   what a new one starts with
 //   uploads              files for a new one; the page sends them after `saved`
@@ -45,8 +45,10 @@ const amountInvalid = ref(false)
 const checked = ref(false)
 const saved = ref(false)
 
-/** Something was paid of it: what the payment was about stays. */
-const isFixed = computed(() => !!props.due && props.due.settled.amount !== 0)
+/** Paid of it, or waiting to be. */
+const taken = computed(() => (props.due ? takenOf(props.due) : null))
+/** What a payment was about stays. */
+const isFixed = computed(() => !!taken.value?.amount)
 
 watch(
   () => props.due,
@@ -73,8 +75,7 @@ const missing = computed(() => ({
 const amountProblem = computed(() => {
   if (draft.amount === null) return t('dues.form.missing.amount')
   if (draft.amount <= 0) return t('dues.form.missing.zero')
-  const settled = props.due?.settled
-  if (settled && draft.amount < settled.amount) return t('dues.form.below_paid', { paid: isolate(formatMoney(settled.amount, settled.currency, locale.value)) })
+  if (taken.value && draft.amount < taken.value.amount) return t(props.due!.waiting.amount ? 'dues.form.below_taken' : 'dues.form.below_paid', { paid: isolate(formatMoney(taken.value.amount, taken.value.currency, locale.value)) })
   return null
 })
 /** A day of which only a part is typed: the browser hands it over as no day at all. */

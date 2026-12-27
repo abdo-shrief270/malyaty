@@ -100,7 +100,7 @@ describe('checking the balance', () => {
     await type(view, '8000')
     expect((view.get('category-picker').element as HTMLInputElement).value).toBe('')
     await type(view, '800')
-    expect((view.get('category-picker').element as HTMLInputElement).value).toBe('Groceries')
+    expect((view.get('category-picker').element as HTMLInputElement).value).toBe('Groceries (Food)')
     await save(view)
     expect(sent(api, ids.cash)[0]).toMatchObject({ note: 'The drawer', category_id: categoryIds.groceries })
   })

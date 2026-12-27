@@ -29,6 +29,8 @@ const facts = computed(() => [
     <template #end>
       <UiMoney v-if="isOwed" v-bind="due.remaining" :plus="due.direction === 'receivable'" class="wrap-anywhere text-amount" />
       <UiMoney v-else v-bind="due.amount" class="wrap-anywhere text-amount text-muted" />
+      <!-- Above the link of the row. -->
+      <UiButton v-if="due.can.settle" variant="secondary" size="sm" class="relative z-10" :to="localePath(`/app/dues/${due.id}/pay`)" :aria-label="t('dues.pay.of', { action: t(`dues.pay.title.${due.direction}`), title: isolate(due.title) })" data-testid="row-pay">{{ t(`dues.pay.title.${due.direction}`) }}</UiButton>
     </template>
   </UiListRow>
 </template>
