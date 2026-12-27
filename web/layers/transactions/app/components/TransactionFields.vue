@@ -36,7 +36,11 @@ const lineProblem = (at: number, field: string): string | undefined => props.pro
 
 const root = useTemplateRef<HTMLElement>('root')
 onMounted(() => {
-  if (props.focusAmount) root.value?.querySelector<HTMLElement>('[name="amount"]')?.focus({ preventScroll: true })
+  if (!props.focusAmount) return
+  const amount = root.value?.querySelector<HTMLInputElement>('[name="amount"]')
+  amount?.focus({ preventScroll: true })
+  // The one of a template: what is typed takes its place.
+  amount?.select()
 })
 </script>
 
@@ -70,16 +74,20 @@ onMounted(() => {
       :error="problemOf('amount', 'amount.amount', 'amount.currency')"
       class="[&_input]:text-stat [&_input]:font-bold"
     />
-    <AccountPicker v-if="!isTransfer" v-model="draft.account" :label="t('transactions.form.account')" :required="!template" :error="problemOf('account_id')" data-field="account" />
+    <AccountPicker v-if="!isTransfer" :model-value="draft.account" :label="t('transactions.form.account')" :required="!template" :error="problemOf('account_id')" data-field="account" @update:model-value="entry.setAccount" />
     <template v-else>
-      <AccountPicker v-model="draft.account" :exclude="draft.to" :label="t('transactions.form.from')" :required="!template" :error="problemOf('from_account_id')" data-field="from" />
-      <AccountPicker v-model="draft.to" :exclude="draft.account" :label="t('transactions.form.to')" :required="!template" :error="problemOf('to_account_id')" data-field="to" />
+      <AccountPicker :model-value="draft.account" :exclude="draft.to" :label="t('transactions.form.from')" :required="!template" :error="problemOf('from_account_id')" data-field="from" @update:model-value="entry.setAccount" />
+      <AccountPicker :model-value="draft.to" :exclude="draft.account" :label="t('transactions.form.to')" :required="!template" :error="problemOf('to_account_id')" data-field="to" @update:model-value="entry.setTo" />
       <div v-if="entry.asksReceived.value">
         <MoneyInput v-model="draft.received" v-model:invalid="draft.receivedInvalid" :currency="entry.arrives.value ?? entry.base.value" :label="t('transactions.form.received')" name="received" :required="!template" :error="problemOf('received', 'received.amount', 'received.currency')" />
         <p v-if="cost" role="status" class="mt-1.5 text-body text-muted" data-testid="unit-cost"><ExchangeRateText v-bind="cost" /></p>
       </div>
     </template>
-    <p v-if="entry.privacy.value" class="flex items-center gap-2 text-body font-semibold text-ink" data-testid="only-you"><UiIcon name="lock" :size="18" />{{ t(entry.privacy.value === 'all' ? 'transactions.only_you' : 'transactions.only_you_part') }}</p>
+    <div v-if="entry.privacy.value">
+      <p class="flex items-center gap-2 text-body font-semibold text-ink" data-testid="only-you"><UiIcon name="lock" :size="18" />{{ t(entry.privacy.value === 'all' ? 'transactions.only_you' : 'transactions.only_you_part') }}</p>
+      <p v-if="entry.privacy.value === 'part'" class="text-caption text-muted" data-testid="others-see">{{ t('transactions.others_see') }}</p>
+    </div>
+    <UiNotice v-if="entry.asksAgain.value" data-testid="asks-again">{{ t('transactions.form.currency_changed') }}</UiNotice>
     <slot name="after-accounts" />
 
     <TransactionSplit

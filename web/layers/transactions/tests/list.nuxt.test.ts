@@ -45,13 +45,31 @@ describe('the list', () => {
     expect(view.has('totals')).toBe(false)
   })
 
+  it('has the plus of what comes in also before it is recorded, muted, and not on what is cancelled', async () => {
+    const api = new TransactionsApi()
+    const income = (id: string, status: 'posted' | 'pending' | 'draft' | 'void') => data.transaction(id, data.egp(5_000), { type: 'income', direction: 'in', status })
+    api.transactions = [income(ids.lunch, 'posted'), income(ids.rent, 'pending'), income(ids.gift, 'draft'), income(ids.twice, 'void')]
+    const view = await openPage(path, api)
+    const money = (id: string) => view.row(id).get('[data-testid="money"]')
+    for (const id of [ids.lunch, ids.rent, ids.gift]) expect(money(id).text()).toContain('+50')
+    expect([ids.lunch, ids.rent, ids.gift].map((id) => money(id).classes().includes('text-muted!'))).toEqual([false, true, true])
+    await view.wrapper.get('select[name="status"]').setValue('void')
+    await settle()
+    expect(money(ids.twice).text()).not.toContain('+')
+  })
+
   it('has a transfer once per account, with where it went', async () => {
     const api = new TransactionsApi()
     api.transactions = [...data.transactions, data.hidden]
     const view = await openPage(path, api)
-    expect(view.rowText(ids.toSavings)).toContain('Salary · to Savings')
-    expect(view.rowText(ids.inSavings)).toMatch(/Savings · from Salary.*Private.*\+1,000/)
-    expect(view.rowText(ids.hidden)).toContain("to Another member's private account")
+    expect(view.rowText(ids.toSavings)).toMatch(/^ ?Moved to Savings ?Salary ?EGP/)
+    expect(view.rowText(ids.inSavings)).toMatch(/^ ?Moved from Salary ?Savings.*Private.*\+1,000/)
+    expect(view.rowText(ids.hidden)).toContain("Moved to another member's private account")
+    // What was written about it comes first.
+    api.transactions = [{ ...data.hidden, description: 'For the trip' }]
+    await go('/en/app/accounts')
+    await go(path)
+    expect(view.rowText(ids.hidden)).toMatch(/^ ?For the trip ?Salary · Moved to another member's private account/)
   })
 
   it('takes its filters from the address, and forgets a value that is none', async () => {
@@ -117,6 +135,19 @@ describe('the list', () => {
     expect(view.asked()).toMatchObject({ 'filter[amount][currency]': 'USD', 'filter[amount][from]': '1500' })
     expect(view.rows()).toEqual([ids.hosting])
     expect(view.get('add-transaction').attributes('href')).toBe(`${path}/new?account=${accountIds.dollars}`)
+  })
+
+  it('does not bring back what was typed just before the filters were cleared', async () => {
+    const api = new TransactionsApi()
+    const view = await openPage(`${path}?type=expense`, api)
+    await view.wrapper.get('input[name="min"]').setValue('15')
+    await view.wrapper.get('input[name="from"]').setValue('2026-12-22')
+    await view.press('clear-filters')
+    expect((view.wrapper.get('input[name="min"]').element as HTMLInputElement).value).toBe('')
+    await pause()
+    expect(view.path()).toBe(path)
+    expect(view.asked()).toEqual({ limit: '25' })
+    expect((view.wrapper.get('input[name="from"]').element as HTMLInputElement).value).toBe('')
   })
 
   it('does not go through the year 2 while a day is typed', async () => {
@@ -195,7 +226,7 @@ describe('the list', () => {
   it('reads in Arabic', async () => {
     const view = await openPage('/app/transactions', new TransactionsApi())
     expect(view.text('page-title')).toBe('المعاملات')
-    expect(view.rowText(ids.toSavings)).toContain('إلى Savings')
+    expect(view.rowText(ids.toSavings)).toContain('حُوّل إلى Savings')
     expect(view.rowText(ids.rent)).toContain('مخطّطة')
   })
 })
@@ -301,6 +332,20 @@ describe('many at once', () => {
     expect(api.transactions.find((item) => item.id === ids.waiting)!.status).toBe('posted')
   })
 
+  it('does not call recorded what is not in the new list', async () => {
+    const api = new TransactionsApi()
+    const view = await openPage(`${path}?status=pending`, api)
+    for (const needsApproval of [true, false]) {
+      api.needsApproval = needsApproval
+      await choose(view, ids.waiting)
+      await bulk(view, 'post')
+      await view.inDialog('confirm')
+      expect(view.toasts()).not.toContain('Recorded:')
+      expect(view.toasts()).toContain('What needs an approval first still waits for it.')
+    }
+    expect(view.rows()).not.toContain(ids.waiting)
+  })
+
   it('does not lose the choice to a filter without a word', async () => {
     const view = await openPage(path, new TransactionsApi())
     await choose(view, ids.lunch)
@@ -318,8 +363,30 @@ describe('many at once', () => {
     await view.inDialog('confirm')
     lost.stop()
     expect(view.text('bulk-unsure')).toContain('it may have been done')
+    // It is gone with the choice, which is said.
+    expect(view.text('bulk-unsure')).toContain('no longer chosen: 1.')
+    expect(view.text('bulk-count')).toBe('Chosen: 0')
     expect(view.rows()).not.toContain(ids.gift)
     expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('says how many of the chosen are left out when a lost answer brings a shorter list', async () => {
+    const api = new TransactionsApi()
+    api.transactions = many(30)
+    const view = await openPage(path, api)
+    await view.press('load-more')
+    const [first, last] = [view.rows()[0]!, view.rows()[29]!]
+    await choose(view, first, last)
+    await bulk(view, 'category')
+    await view.pick(view.dialog().get('[data-testid="category-picker"]').element, 'Home')
+    const lost = loseAnswers('POST', '/transactions/bulk')
+    await view.inDialog('confirm')
+    lost.stop()
+    expect(view.text('bulk-count')).toBe('Chosen: 1')
+    expect(view.text('bulk-unsure')).toContain('no longer chosen: 1.')
+    // Not chosen again behind somebody's back.
+    await view.press('load-more')
+    expect(view.text('bulk-count')).toBe('Chosen: 1')
   })
 
   it('offers what the chosen ones allow, up to a hundred of them', async () => {

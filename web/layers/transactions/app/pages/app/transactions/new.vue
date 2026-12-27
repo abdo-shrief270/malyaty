@@ -37,7 +37,7 @@ const start = useLoad(async () => {
   const account = accounts.find(asked('account'))
   if (account && !account.is_archived) draft.account = account.id
   // Without it the form is just as good: the person chooses.
-  draft.contact = await names.contact(asked('contact'))
+  if (can('contacts.view')) draft.contact = await names.contact(asked('contact'))
   return { template: null, draft }
 })
 const hasNoAccount = computed(() => accounts.list.value !== null && !accounts.active.value.length)

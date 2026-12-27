@@ -26,8 +26,10 @@ const path = computed(() => `/templates/${props.template.id}`)
 const accountOf = (id?: string | null) => accounts.find(id)
 const account = computed(() => accountOf(payload.value.account_id ?? payload.value.from_account_id))
 const facts = computed(() => {
-  const { to_account_id: to, description } = payload.value
+  const { type, to_account_id: to, description } = payload.value
   return [
+    // "Moved to Savings" says what it is as well.
+    ...(accountOf(to) ? [] : [t(`transactions.types.${type}`)]),
     ...(description && description !== props.template.name ? [isolate(description)] : []),
     ...(account.value ? [isolate(account.value.name)] : []),
     ...(accountOf(to) ? [t('transactions.row.to', { name: isolate(accountOf(to)!.name) })] : []),
@@ -79,11 +81,11 @@ async function record(body?: object): Promise<void> {
   if (isDone.value) return
   sent = body
   const { ok, value } = await using.run(() => sender.post<ApiData<Transaction>>(`${path.value}/use`, body))
-  if (ok || sender.unsure.value) recorded.balancesChanged()
+  if (ok || sender.isLast.value) recorded.balancesChanged()
   if (!stillHere()) return
   if (!ok) {
     // What is known now stands on the page, not in the dialog.
-    if (sender.unsure.value) askOpen.value = false
+    if (sender.isLast.value) askOpen.value = false
     return
   }
   askOpen.value = false
@@ -142,7 +144,7 @@ async function remove(): Promise<void> {
       <div class="min-w-32 flex-1">
         <p class="text-row wrap-anywhere text-ink"><bdi>{{ template.name }}</bdi></p>
         <p class="text-caption wrap-anywhere text-muted">
-          <span>{{ t(`transactions.types.${payload.type}`) }}</span><span v-for="(fact, index) in facts" :key="index"> · {{ fact }}</span>
+          <span v-for="(fact, index) in facts" :key="index">{{ index ? ' · ' : '' }}{{ fact }}</span>
         </p>
       </div>
       <p class="text-end text-amount text-ink" data-testid="template-amount">
@@ -171,7 +173,7 @@ async function remove(): Promise<void> {
     </div>
 
     <TransactionUnsure v-if="sender.unsure.value" :unsure="sender.unsure.value" :pending="using.pending.value" class="mt-2 bg-ground" @again="asNew" />
-    <UiNotice v-else-if="using.error.value && !askOpen" kind="danger" class="mt-2 bg-ground" data-testid="template-refused">
+    <UiNotice v-if="using.error.value && !askOpen && !sender.isLast.value" kind="danger" class="mt-2 bg-ground" data-testid="template-refused">
       {{ Object.values(using.fieldErrors.value)[0]?.[0] ?? using.error.value }}
       <template #action><UiButton variant="secondary" size="sm" :to="inForm" data-testid="template-in-form">{{ t('transactions.templates.in_form') }}</UiButton></template>
     </UiNotice>

@@ -24,10 +24,15 @@ export function useLastAccount() {
     }
   }
 
-  /** The id to start with; null when there is no account to record in. */
-  function first(): string | null {
+  /**
+   * The id to start with; null when there is no account to record in.
+   *
+   *   currency   only one in this currency, for an amount that is there already
+   *   except     the other side of a transfer
+   */
+  function first({ currency, except }: { currency?: string | null; except?: string | null } = {}): string | null {
     const last = remembered()
-    const open = accounts.active.value
+    const open = accounts.active.value.filter((account) => account.id !== except && (!currency || account.currency === currency))
     return (open.find((account) => account.id === last) ?? open.find((account) => account.include_in_safe_to_spend) ?? open[0])?.id ?? null
   }
 

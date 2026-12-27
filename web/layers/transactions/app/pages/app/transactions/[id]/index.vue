@@ -171,7 +171,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
         <UiCard as="div">
           <p class="flex items-center gap-2 text-body text-muted"><UiIcon :name="transactionIcons[shown.type]" :size="20" />{{ t(`transactions.types.${shown.type}`) }}</p>
           <p :class="shown.status === 'posted' ? 'text-ink' : 'text-muted'" data-testid="amount">
-            <UiMoney v-bind="shown.amount" :plus="shown.direction === 'in' && shown.status === 'posted'" class="wrap-anywhere text-page-title" :class="{ 'line-through': shown.status === 'void' }" />
+            <UiMoney v-bind="shown.amount" :plus="shown.direction === 'in' && shown.status !== 'void'" class="wrap-anywhere text-page-title" :class="{ 'text-muted!': shown.status !== 'posted', 'line-through': shown.status === 'void' }" />
           </p>
           <TransactionStatusText :transaction="shown" />
           <p v-if="shown.visibility === 'private'" class="mt-1 flex items-center gap-2 text-body font-semibold text-ink" data-testid="only-you"><UiIcon name="lock" :size="18" />{{ t('transactions.only_you') }}</p>

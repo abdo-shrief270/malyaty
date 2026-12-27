@@ -96,14 +96,17 @@ export function useTransactionFilters() {
   const moreCount = computed(() => [id('account'), filter.value.category_id, id('tag'), id('contact'), day('from') ?? day('to'), amount.value].filter(Boolean).length)
   const isFiltered = computed(() => moreCount.value > 0 || !!type.value || !!status.value || uncategorised.value || !!wanted.value)
 
+  /** Counts the clearings, for whoever holds text that is not taken over yet. */
+  const clearings = ref(0)
   function clear(): void {
+    clearings.value += 1
     search.value = ''
     window.clearTimeout(timer)
     wanted.value = ''
     reset()
   }
 
-  return { filters, search, filter, amountCurrency, type, status, uncategorised, moreCount, isFiltered, clear }
+  return { filters, search, filter, amountCurrency, type, status, uncategorised, moreCount, isFiltered, clearings, clear }
 }
 
 export type TransactionFilters = ReturnType<typeof useTransactionFilters>

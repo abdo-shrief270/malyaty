@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fail } from '../../../tests/support/fake-api'
 import { isolateTests, settle } from '../../../tests/support/nuxt'
-import { ids as accountIds } from '../../accounts/tests/fixtures/accounts'
+import { allKeys as accountKeys, ids as accountIds } from '../../accounts/tests/fixtures/accounts'
 import { ids as categoryIds } from '../../categories/tests/fixtures/categories'
+import { ids as contactIds } from '../../contacts/tests/fixtures/contacts'
 import * as data from './fixtures/transactions'
 import { TransactionsApi, viewer } from './support/transactions-api'
 import { arrive, leave, loseAnswers, onFixtureDay, openPage, type Page } from './support/view'
@@ -23,7 +24,7 @@ describe('the list of templates', () => {
     const view = await openPage(path, new TransactionsApi())
     expect(order(view)).toEqual([ids.coffee, ids.monthly, ids.save])
     expect(view.rowText(ids.monthly)).toMatch(/Rent.*Spent · Salary · For everyone here.*6,500/)
-    expect(view.rowText(ids.save)).toMatch(/Moved · Salary · to Savings · Only for me.*Asks for the amount/)
+    expect(view.rowText(ids.save)).toMatch(/Salary · Moved to Savings · Only for me.*Asks for the amount/)
   })
 
   it('loads all of them, page after page', async () => {
@@ -124,8 +125,131 @@ describe('using one', () => {
     expect(view.text('page-title')).toBe('Coffee')
     expect(view.wrapper.findAll('input[type="radio"]')).toHaveLength(0)
     await view.submit('transaction-form')
-    expect(uses(api, ids.coffee)[0]!.body).toMatchObject({ account_id: accountIds.cash, amount: data.egp(4_500), lines: [{ category_id: categoryIds.eatingOut }], tag_ids: [categoryIds.work] })
+    expect(uses(api, ids.coffee)[0]!.body).toMatchObject({ account_id: accountIds.cash, amount: data.egp(4_500), lines: [{ category_id: categoryIds.eatingOut }] })
+    // It has those itself.
+    for (const own of ['contact_id', 'tag_ids']) expect(uses(api, ids.coffee)[0]!.body).not.toHaveProperty(own)
     expect(uses(api, ids.coffee)[0]!.body).not.toHaveProperty('type')
+  })
+
+  describe('with an amount in another currency and no account', () => {
+    const inDollars = (changes: object = {}) => {
+      const api = new TransactionsApi()
+      api.templates = [data.template(ids.coffee, 'Hosting', { type: 'expense', amount: data.usd(10_000), ...changes })]
+      return api
+    }
+    const openIt = (api: TransactionsApi) => openPage(`/en/app/transactions/new?template=${ids.coffee}`, api)
+
+    it('starts with an account in that currency, not with the last one', async () => {
+      const api = inDollars()
+      const view = await openIt(api)
+      expect(view.accountName('account')).toBe('Dollars')
+      expect(view.field('amount')).toBe('100')
+      await view.submit('transaction-form')
+      expect(uses(api, ids.coffee)[0]!.body).toMatchObject({ account_id: accountIds.dollars, amount: data.usd(10_000) })
+    })
+
+    it('leaves the account open when there is none, says why, and does not read the number in another one', async () => {
+      const api = inDollars()
+      api.accounts = api.accounts.filter((account) => account.id !== accountIds.dollars)
+      const view = await openIt(api)
+      expect(view.accountName('account')).toBe('')
+      expect(view.text('money-currency')).toBe('USD')
+      expect(view.text('other-currency')).toContain('The amount of this template is in USD')
+      await view.account('account', 'Pocket')
+      expect(view.has('other-currency')).toBe(false)
+      expect(view.text('money-currency')).toBe('EGP')
+      expect(view.field('amount')).toBe('')
+      expect(view.text('asks-again')).toContain('write the amount again')
+      await view.submit('transaction-form')
+      expect(uses(api, ids.coffee)).toHaveLength(0)
+      await view.fill({ amount: '5000' })
+      await view.submit('transaction-form')
+      expect(uses(api, ids.coffee)[0]!.body).toMatchObject({ account_id: accountIds.cash, amount: data.egp(500_000) })
+    })
+
+    it('takes another account than the one a transfer goes to', async () => {
+      const api = inDollars({ type: 'transfer', to_account_id: accountIds.dollars, amount: data.usd(10_000) })
+      const view = await openIt(api)
+      expect(view.accountName('from')).toBe('')
+      expect(view.accountName('to')).toBe('Dollars')
+      expect(view.has('other-currency')).toBe(true)
+    })
+
+    it('keeps the currency when the template is changed', async () => {
+      const api = inDollars()
+      const view = await openPage(`${path}/${ids.coffee}`, api)
+      expect(view.text('money-currency')).toBe('USD')
+      await view.fill({ amount: '120' })
+      await view.submit('template-form')
+      expect(api.calls('PATCH', `/templates/${ids.coffee}`)[0]!.body).toEqual({ payload: { type: 'expense', amount: data.usd(12_000) } })
+    })
+
+    it('keeps it when its account is taken out', async () => {
+      const api = inDollars({ account_id: accountIds.dollars })
+      const view = await openPage(`${path}/${ids.coffee}`, api)
+      const picker = view.wrapper.get('[data-field="account"] [data-testid="account-picker"]')
+      await picker.setValue('')
+      await picker.trigger('blur')
+      await settle()
+      expect(view.accountName('account')).toBe('')
+      await view.submit('template-form')
+      expect(api.calls('PATCH', `/templates/${ids.coffee}`)[0]!.body).toEqual({ payload: { type: 'expense', amount: data.usd(10_000) } })
+    })
+  })
+
+  describe('with a contact and tags that cannot be named', () => {
+    const named = { contact_id: contactIds.delta, tag_ids: [categoryIds.work] }
+    const withNames = (keys?: string[]) => {
+      const api = new TransactionsApi(keys)
+      api.templates = [data.template(ids.coffee, 'Coffee', { type: 'expense', account_id: accountIds.cash, amount: data.egp(4_500), ...named })]
+      return api
+    }
+    const blind = () => withNames([...data.allKeys, ...accountKeys])
+    const busy = () => withNames().on('GET', '/contacts/*', fail(503, 'service_unavailable')).on('GET', '/tags/*', fail(503, 'service_unavailable'))
+
+    it.each([['without the right', blind], ['while the API is busy', busy]])('changes the rest and keeps them, %s', async (_why, make) => {
+      const api = make()
+      const view = await openPage(`${path}/${ids.coffee}`, api)
+      expect((view.get('contact-picker').element as HTMLInputElement).value).toBe('Cannot be shown')
+      await view.fill({ amount: '50' })
+      await view.submit('template-form')
+      expect(api.calls('PATCH', `/templates/${ids.coffee}`)[0]!.body).toEqual({ payload: { type: 'expense', account_id: accountIds.cash, amount: data.egp(5_000), ...named } })
+    })
+
+    it.each([['without the right', blind], ['while the API is busy', busy]])('leaves them to the template when it is used, %s', async (_why, make) => {
+      const api = make()
+      const view = await openPage(`/en/app/transactions/new?template=${ids.coffee}`, api)
+      await view.submit('transaction-form')
+      const { body } = uses(api, ids.coffee)[0]!
+      expect(body).not.toHaveProperty('contact_id')
+      expect(body).not.toHaveProperty('tag_ids')
+    })
+
+    it('takes off what is gone', async () => {
+      const api = withNames().on('GET', '/contacts/*', fail(404, 'not_found')).on('GET', '/tags/*', fail(404, 'not_found'))
+      const view = await openPage(`/en/app/transactions/new?template=${ids.coffee}`, api)
+      await view.submit('transaction-form')
+      expect(uses(api, ids.coffee)[0]!.body).toMatchObject({ contact_id: null, tag_ids: [] })
+    })
+  })
+
+  it('shows a refusal beside what may be recorded already', async () => {
+    const api = new TransactionsApi()
+    const view = await openPage(path, api)
+    const amount = async (value: string) => {
+      await tap(view, ids.save)
+      await view.dialog().get('input').setValue(value)
+      await view.dialog().get('form').trigger('submit')
+      await settle()
+    }
+    const lost = loseAnswers('POST', `/templates/${ids.save}/use`)
+    await amount('300')
+    lost.stop()
+    expect(view.wrapper.find('dialog[open]').exists()).toBe(false)
+    api.on('POST', '/templates/*/use', fail(422, 'amount_out_of_range', { currency: 'EGP' }))
+    await amount('400')
+    expect(view.dialog().text()).toContain('Enter an amount above zero')
+    expect(view.row(ids.save).find('[data-testid="unsure"]').exists()).toBe(true)
   })
 
   it('leads to the form when something it names is gone', async () => {
@@ -187,6 +311,14 @@ describe('the form of a template', () => {
         ],
       },
     })
+  })
+
+  it('says that a favourite for everyone is one for all of them', async () => {
+    const view = await openPage(`${path}/new`, new TransactionsApi())
+    expect(view.get('template-form').text()).toContain('Favourites come first in the list.')
+    expect(view.get('template-form').text()).not.toContain('a favourite for all of them')
+    await view.click(view.wrapper.get('[data-shared="true"]').element)
+    expect(view.get('template-form').text()).toContain('it becomes a favourite for all of them')
   })
 
   it('does not share a private account', async () => {

@@ -148,7 +148,7 @@ async function confirm(): Promise<void> {
           <CategoryFilterChip :label="t('transactions.bulk.tags.add')" :pressed="!takesOff" data-testid="tags-add" @click="takesOff = false" />
           <CategoryFilterChip :label="t('transactions.bulk.tags.remove')" :pressed="takesOff" data-testid="tags-remove" @click="takesOff = true" />
         </div>
-        <TagPicker v-model="tags" :create="!takesOff" :label="t('transactions.form.tags')" :error="checked ? missing : undefined" />
+        <TagPicker v-model="tags" :create="!takesOff" :stay-open="false" :label="t('transactions.form.tags')" :error="checked ? missing : undefined" />
       </template>
     </UiConfirmDialog>
   </div>

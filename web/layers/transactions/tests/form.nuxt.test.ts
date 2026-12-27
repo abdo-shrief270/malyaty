@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import * as shell from '../../../tests/fixtures/data'
 import { fail } from '../../../tests/support/fake-api'
 import { isolateTests, settle } from '../../../tests/support/nuxt'
-import { allKeys as accountKeys, ids as accountIds } from '../../accounts/tests/fixtures/accounts'
+import { account, allKeys as accountKeys, ids as accountIds } from '../../accounts/tests/fixtures/accounts'
 import { FakeUpload, useFakeUploads } from '../../attachments/tests/support/fake-upload'
 import { ids as categoryIds } from '../../categories/tests/fixtures/categories'
 import { contactKeys, ids as contactIds } from '../../contacts/tests/fixtures/contacts'
@@ -105,7 +105,7 @@ describe('recording', () => {
     await save(view)
     expect(sent(api)).toMatchObject({ occurred_on: '2027-01-01', status: 'pending' })
     await arrive(path)
-    expect(view.toasts()).toContain('Your balance has not changed.')
+    expect(view.toasts()).toContain('It is not in the balance yet.')
   })
 
   it('keeps one waiting, or as a draft', async () => {
@@ -125,17 +125,19 @@ describe('recording', () => {
     await view.fill({ amount: '10' })
     await save(view)
     await arrive(path)
-    expect(view.toasts()).toContain('It waits for approval.')
+    expect(view.toasts()).toContain('It waits for approval before it counts.')
   })
 
   it('says before saving that nobody else sees it', async () => {
     const view = await openPage(`${path}/new`, withoutFiles())
     expect(view.has('only-you')).toBe(false)
     await view.account('account', 'Savings')
-    expect(view.text('only-you')).toBe('Only you see this')
+    expect(view.text('only-you')).toBe('Only you see it')
+    expect(view.has('others-see')).toBe(false)
     await view.wrapper.get('input[data-type="transfer"]').setValue(true)
     await view.account('to', 'Pocket')
     expect(view.text('only-you')).toBe('Only you see the side of the private account')
+    expect(view.text('others-see')).toBe('The others see the other side, with what you write here.')
   })
 
   it('puts what the API refuses next to its field', async () => {
@@ -220,6 +222,45 @@ describe('when no answer comes', () => {
     await save(view)
     const [first, second] = keys(api)
     expect(second).not.toBe(first)
+  })
+
+  it('has the first key again after a changed form was refused, and still says what may be recorded', async () => {
+    const api = withoutFiles()
+    const view = await openPage(`${path}/new`, api)
+    await view.fill({ amount: '10' })
+    const lost = loseAnswers('POST', '/transactions')
+    await save(view)
+    lost.stop()
+    api.on('POST', '/transactions', fail(422, 'validation_failed', { fields: { description: ['Too odd.'], branch_id: ['Not here.'] } }))
+    await view.fill({ description: 'Tea' })
+    await save(view)
+    expect(view.wrapper.text()).toContain('Too odd.')
+    // Both: what may be there already, and why this one is not.
+    expect(view.text('form-error')).toBe('Not here.')
+    expect(view.get('unsure').attributes('data-unsure')).toBe('lost')
+    await view.fill({ description: '' })
+    await save(view)
+    const [first, second, third] = keys(api)
+    expect(second).not.toBe(first)
+    expect(third).toBe(first)
+    // Now there is an answer to it, and it says no.
+    expect(view.has('unsure')).toBe(false)
+  })
+
+  it('records the first one once when the form is changed back', async () => {
+    const api = withoutFiles()
+    const view = await openPage(`${path}/new`, api)
+    await view.fill({ amount: '10' })
+    const lost = loseAnswers('POST', '/transactions')
+    await save(view)
+    await view.fill({ amount: '20' })
+    await save(view)
+    lost.stop()
+    await view.fill({ amount: '10' })
+    await save(view)
+    await arrive(path)
+    expect(keys(api)[2]).toBe(keys(api)[0])
+    expect(api.transactions.filter((item) => item.amount.amount === 1_000)).toHaveLength(1)
   })
 
   it('asks to look first when the API failed, and records it anew only when told so', async () => {
@@ -339,6 +380,54 @@ describe('a transfer', () => {
     await save(view)
     expect(sent(api, '/transactions/transfer')).toMatchObject({ amount: data.usd(10_000), received: data.egp(542_300) })
     expect(sent(api, '/transactions/transfer')).not.toHaveProperty('fx_typed')
+  })
+})
+
+describe('another currency', () => {
+  const kuwaiti = account({ id: accountIds.unknown, type: 'bank', name: 'Kuwait', currency: 'KWD', sort: 9 })
+  const withKuwait = () => {
+    const api = withoutFiles()
+    api.accounts = [...api.accounts, kuwaiti]
+    return api
+  }
+
+  it('does not read what arrives in the currency of the next account', async () => {
+    const api = withKuwait()
+    const view = await openPage(`${path}/new?type=transfer&account=${accountIds.dollars}`, api)
+    await view.account('to', 'Pocket')
+    await view.fill({ amount: '100', received: '5423' })
+    // While the field is away.
+    await view.wrapper.get('input[data-type="expense"]').setValue(true)
+    await view.wrapper.get('input[data-type="transfer"]').setValue(true)
+    expect(view.field('received')).toBe('5,423')
+    await view.account('to', 'Kuwait')
+    expect(view.field('received')).toBe('')
+    expect(view.text('asks-again')).toBe('The currency changed, so write the amount again.')
+    await save(view)
+    expect(api.calls('POST', '/transactions/transfer')).toHaveLength(0)
+    await view.fill({ received: '30' })
+    expect(view.has('asks-again')).toBe(false)
+    await save(view)
+    expect(sent(api, '/transactions/transfer')).toMatchObject({ amount: data.usd(10_000), received: { amount: 30_000, currency: 'KWD' } })
+  })
+
+  it('does not take the amounts of the parts along, also when they are out of sight', async () => {
+    const api = withKuwait()
+    const view = await openPage(`${path}/new`, api)
+    await view.fill({ amount: '100' })
+    await view.press('split-start')
+    const amounts = () => view.wrapper.findAll('[data-testid="split-line"] [data-testid="money-input"]')
+    await amounts()[0]!.setValue('60')
+    await amounts()[1]!.setValue('40')
+    await view.account('account', 'Phone')
+    expect((amounts()[0]!.element as HTMLInputElement).value).toBe('60')
+    await view.wrapper.get('input[data-type="transfer"]').setValue(true)
+    await view.account('from', 'Kuwait')
+    await view.wrapper.get('input[data-type="expense"]').setValue(true)
+    expect(amounts().map((input) => (input.element as HTMLInputElement).value)).toEqual(['', ''])
+    expect(view.has('asks-again')).toBe(true)
+    // The whole one is in sight beside its currency, and stays.
+    expect(view.field('amount')).toBe('100')
   })
 })
 
@@ -500,6 +589,31 @@ describe('changing one', () => {
     await view.press('rate-of-day')
     await save(view)
     expect(api.calls('PATCH', `/transactions/${ids.hosting}`)[0]!.body).toEqual({ fx_typed: null })
+  })
+
+  it('shows the rate of what left the first account, also from the side where it arrived', async () => {
+    const kuwaiti = account({ id: accountIds.unknown, type: 'bank', name: 'Kuwait', currency: 'KWD', sort: 9 })
+    const own = { id: kuwaiti.id, name: kuwaiti.name, type: kuwaiti.type }
+    const [out, into] = [data.usd(10_000), { amount: 30_710, currency: 'KWD' }]
+    const both = { type: 'transfer' as const, base_amount: data.egp(542_300) }
+    const api = withoutFiles()
+    api.accounts = [...api.accounts, kuwaiti]
+    api.transactions = [
+      data.transaction(ids.toSavings, out, { ...both, account: data.accountOf(accountIds.dollars), fx_rate: '54.23000000', counterpart: { is_hidden: false, transaction_id: ids.inSavings, account: own, amount: into } }),
+      data.transaction(ids.inSavings, into, { ...both, direction: 'in', account: own, fx_rate: '176.58742999', counterpart: { is_hidden: false, transaction_id: ids.toSavings, account: data.accountOf(accountIds.dollars), amount: out } }),
+    ]
+    const view = await openPage(`${path}/${ids.inSavings}/edit`, api)
+    expect(view.text('entry-rate')).toContain('1 USD = 54.23 EGP')
+    // One that was typed is of the outgoing side as well.
+    api.transactions = api.transactions.map((item) => (item.id === ids.toSavings ? { ...item, fx_typed: { rate: '54', per: 'USD' } } : item))
+    await leave(path)
+    await arrive(path)
+    await leave(`${path}/${ids.inSavings}/edit`)
+    await arrive(`${path}/${ids.inSavings}/edit`)
+    expect((view.get('rate-input').element as HTMLInputElement).value).toBe('54')
+    await view.press('rate-of-day')
+    await save(view)
+    expect(api.calls('PATCH', `/transactions/${ids.inSavings}`)[0]!.body).toEqual({ fx_typed: null })
   })
 
   it('takes a change that was saved after all for saved', async () => {

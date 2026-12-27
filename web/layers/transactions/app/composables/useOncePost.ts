@@ -10,19 +10,25 @@ export type Unsure = 'lost' | 'running' | 'stuck'
 const LONGEST_REQUEST = 2 * 60_000
 
 /**
- * A POST that records money: sent with an `Idempotency-Key` that stays the same for the same path and body until there
- * is an answer, so that trying again after a lost one records it once. `unsure` says what is known after a failure.
+ * A POST that records money: sent with an `Idempotency-Key` that belongs to its path and body until something is
+ * recorded, so that trying again after a lost answer records it once, also when something else was tried in between.
  *
  *   const sender = useOncePost()
  *   const { data } = await sender.post<ApiData<Transaction>>('/transactions', body)
- *   <TransactionUnsure :unsure="sender.unsure.value" @again="saveAsNew" />
+ *   <TransactionUnsure v-if="sender.unsure.value" :unsure="sender.unsure.value" @again="saveAsNew" />
  *
+ *   unsure         something that was sent may be recorded, and what is known of it. It stays while a changed body is
+ *                  tried and refused, until there is a success or the answer to the first one.
+ *   isLast         that something is what was sent last, so nothing else needs to be said about the failure
  *   statusSaysIt   the record itself refuses to be posted, cancelled or deleted twice, so a new key does no harm
  */
 export function useOncePost(options: { statusSaysIt?: boolean } = {}) {
   const api = useWorkspaceApi()
   const once = createOnceKey()
-  const unsure = ref<Unsure | null>(null)
+  /** What got no answer, by what was sent; the newest at the end. */
+  const open = shallowRef<ReadonlyMap<string, { sent: unknown; unsure: Unsure }>>(new Map())
+  const unsure = computed<Unsure | null>(() => [...open.value.values()].at(-1)?.unsure ?? null)
+  const isLast = ref(false)
   let running: { key: string; since: number } | null = null
 
   function doubt(cause: unknown, key: string): Unsure | null {
@@ -36,25 +42,31 @@ export function useOncePost(options: { statusSaysIt?: boolean } = {}) {
   }
 
   async function post<T>(path: string, body?: unknown, workspaceId?: string | null): Promise<T> {
-    const key = once.keyFor([path, body ?? null])
-    unsure.value = null
+    const sent = [path, body ?? null]
+    const key = once.keyFor(sent)
+    isLast.value = false
     try {
       const answer = await api.post<T>(path, body, { headers: { 'Idempotency-Key': key }, workspaceId })
       once.renew()
+      open.value = new Map()
       return answer
     } catch (cause) {
       const now = doubt(cause, key)
-      if (now === 'stuck' && options.statusSaysIt) once.renew()
-      unsure.value = now === 'stuck' && options.statusSaysIt ? 'lost' : now
+      const isFree = now === 'stuck' && !!options.statusSaysIt
+      if (isFree) once.renew(sent)
+      const others = [...open.value].filter(([text]) => text !== JSON.stringify(sent))
+      open.value = new Map(now ? [...others, [JSON.stringify(sent), { sent, unsure: isFree ? 'lost' : now }]] : others)
+      isLast.value = now !== null
       throw cause
     }
   }
 
-  /** What is sent next is something new, also when it says the same. */
+  /** Somebody looked, and it is not there: what the API keeps a failure of is something new when it is sent again. */
   function renew(): void {
-    once.renew()
-    unsure.value = null
+    const stuck = [...open.value.values()].filter((item) => item.unsure === 'stuck')
+    for (const { sent } of stuck) once.renew(sent)
+    open.value = new Map([...open.value].filter(([, item]) => item.unsure !== 'stuck'))
   }
 
-  return { post, renew, unsure }
+  return { post, renew, unsure, isLast }
 }

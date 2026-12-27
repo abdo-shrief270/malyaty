@@ -124,7 +124,7 @@ const maySetShared = computed(() => !props.template || props.template.can.share)
         </div>
         <p v-if="sharesPrivate || form.fieldError('is_shared')" id="shared-problem" role="alert" class="mt-1.5 text-caption font-semibold text-danger" data-testid="shared-problem">{{ sharesPrivate ? t('transactions.templates.shared_private') : form.fieldError('is_shared') }}</p>
       </fieldset>
-      <UiCheckbox v-model="facts.is_favorite" :label="t('transactions.templates.favourite')" :hint="t('transactions.templates.favourite_hint')" name="is_favorite" class="mt-3" />
+      <UiCheckbox v-model="facts.is_favorite" :label="t('transactions.templates.favourite')" :hint="t(facts.is_shared ? 'transactions.templates.favourite_hint_shared' : 'transactions.templates.favourite_hint')" name="is_favorite" class="mt-3" />
     </div>
 
     <UiNotice v-if="unsure" kind="attention" data-testid="template-unsure">
