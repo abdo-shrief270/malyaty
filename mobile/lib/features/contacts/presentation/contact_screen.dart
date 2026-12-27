@@ -11,6 +11,7 @@ import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../domain/contact.dart';
 import '../domain/due.dart';
+import 'contact_extras.dart';
 import 'contact_form_screen.dart';
 import 'contacts_providers.dart';
 import 'due_form_screen.dart';
@@ -166,6 +167,7 @@ class _ContactPageState extends ConsumerState<_ContactPage> {
       const SizedBox(height: AppSpacing.md),
       if (seesDues) ...[_Balance(id: contact.id), const SectionGap()],
       _Details(contact: contact),
+      for (final extra in ref.watch(contactExtrasProvider)) extra(context, contact),
       if (seesDues) ...[
         const SectionGap(factor: 1.5),
         SectionTitle(title: context.t('nav.dues')),

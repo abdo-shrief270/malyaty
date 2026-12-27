@@ -6,6 +6,7 @@ import 'domain/transaction.dart';
 import 'l10n/strings_ar.dart';
 import 'l10n/strings_en.dart';
 import 'presentation/entry_form_screen.dart';
+import 'presentation/links.dart';
 import 'presentation/recent_transactions.dart';
 import 'presentation/transactions_screen.dart';
 
@@ -18,7 +19,7 @@ export 'presentation/transactions_providers.dart'
 export 'presentation/transactions_screen.dart' show openTransactions;
 
 /// Transactions and templates (WP-106): the `transactions` entry of the navigation, three quick actions and the
-/// `recent_transactions` widget. Other features import this file for [addTransaction], `openTransaction` and
+/// `recent_transactions` widget. The screens of an account and of a contact get the way to their transactions. Other features import this file for [addTransaction], `openTransaction` and
 /// [openTransactions]. After a write of their own that records or changes a transaction they call
 /// `ref.read(transactionChangesProvider.notifier).reload()`, and every list follows.
 final transactionsFeature = Feature(
@@ -31,6 +32,7 @@ final transactionsFeature = Feature(
     'transaction.income': _action(TransactionType.income, LucideIcons.arrowDownLeft),
     'transaction.transfer': _action(TransactionType.transfer, LucideIcons.arrowLeftRight),
   },
+  onStart: addTransactionLinks,
   icons: const {'arrow-left-right': LucideIcons.arrowLeftRight},
 );
 
