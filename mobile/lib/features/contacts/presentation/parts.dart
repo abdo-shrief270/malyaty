@@ -64,7 +64,7 @@ class _OwnerGuardState extends ConsumerState<OwnerGuard> {
 // Failures
 
 /// What was tried when something failed: a lost answer means something else for each.
-enum Tried { load, addContact, addDue, change }
+enum Tried { load, addContact, addDue, pay, change }
 
 /// Whether nobody knows what became of the write that ended with [error].
 bool _isLost(Object error) => error is NetworkFailure || (error is ServerFailure && error.status != 503);
@@ -76,6 +76,7 @@ String contactsFailureMessage(AppStrings strings, Object error, [Tried tried = T
       // The API keeps its answer to a request that failed there: sending it again brings the same one.
       Tried.addDue when error is ServerFailure => 'dues.error.maybe_added_look',
       Tried.addDue => 'dues.error.maybe_added',
+      Tried.pay => 'dues.error.maybe_paid',
       _ => 'contacts.error.maybe_done',
     });
   }
@@ -85,6 +86,17 @@ String contactsFailureMessage(AppStrings strings, Object error, [Tried tried = T
     'contact_in_use' => strings.t('contacts.error.in_use'),
     'due_has_payments' => strings.t('dues.error.has_payments'),
     'due_has_origin' => strings.t('dues.error.has_origin'),
+    'due_busy' => strings.t('dues.error.busy'),
+    'due_cancelled' => strings.t('dues.error.cancelled'),
+    'due_changed' => strings.t('dues.error.changed'),
+    'due_over_settled' => strings.t('dues.error.over_settled'),
+    'due_currency_mismatch' => strings.t('dues.error.currency'),
+    'contact_is_archived' => strings.t('dues.error.contact_archived'),
+    'transaction_over_used' => strings.t('dues.error.over_used'),
+    'transaction_already_linked' => strings.t('dues.error.already_linked'),
+    'exchange_rate_missing' => strings.t('transactions.rate_needed'),
+    'amount_out_of_range' => strings.t('amount.too_large'),
+    'balance_out_of_range' => strings.t('transactions.error.balance'),
     'idempotency_in_progress' => strings.t('dues.error.in_progress'),
     'idempotency_key_reused' => strings.t('dues.error.maybe_added_look'),
     _ => failureMessage(strings, error),
@@ -96,6 +108,7 @@ String contactsFailureMessage(AppStrings strings, Object error, [Tried tried = T
 String leftFormMessage(AppStrings strings, ApiFailure failure, Tried tried) {
   final unknown = _isLost(failure) || failure.code.startsWith('idempotency_');
   if (unknown && tried == Tried.addDue) return strings.t('dues.error.maybe_added_look');
+  if (unknown && tried == Tried.pay) return strings.t('dues.error.maybe_paid');
   if (unknown) return contactsFailureMessage(strings, failure, tried);
   return strings.t('leave.not_saved', {'reason': contactsFailureMessage(strings, failure, tried)});
 }
@@ -609,6 +622,8 @@ List<Widget> dueStatus(BuildContext context, Due due) {
     else
       Text(due.dueOn == null ? context.t('dues.no_day') : on('dues.on_day'), style: AppText.caption),
     if (due.status == DueStatus.partial) Text(context.t('dues.partly'), style: AppText.caption),
+    if (due.isOwed && (due.waiting?.amount ?? 0) != 0)
+      StatusText(context.t('dues.payment_waiting'), color: AppColors.attention),
   ];
 }
 
@@ -623,28 +638,49 @@ String dueSentence(AppStrings strings, Due due) => strings.t(
   {'name': due.contact.name},
 );
 
-/// A due in a list. On the screen of its contact it is named by what it is for.
+/// A due in a list. On the screen of its contact it is named by what it is for. With [onSettle] a payment can be recorded
+/// from here.
 class DueRow extends StatelessWidget {
-  const DueRow({super.key, required this.due, required this.onTap, this.withContact = true});
+  const DueRow({super.key, required this.due, required this.onTap, this.onSettle, this.withContact = true});
 
   final Due due;
   final bool withContact;
   final VoidCallback onTap;
+  final VoidCallback? onSettle;
 
   @override
-  Widget build(BuildContext context) => RecordRow(
-    title: withContact ? due.contact.name : due.title,
-    faded: due.isCancelled,
-    onTap: onTap,
-    amount: DueFigure(due),
-    lines: [
-      Text(
-        withContact ? due.title : context.t('dues.${due.direction.name}${due.isOwed ? '' : '_past'}'),
-        style: AppText.caption,
-      ),
-      ...dueStatus(context, due),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final row = RecordRow(
+      title: withContact ? due.contact.name : due.title,
+      faded: due.isCancelled,
+      onTap: onTap,
+      amount: DueFigure(due),
+      lines: [
+        Text(
+          withContact ? due.title : context.t('dues.${due.direction.name}${due.isOwed ? '' : '_past'}'),
+          style: AppText.caption,
+        ),
+        ...dueStatus(context, due),
+      ],
+    );
+    if (onSettle == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm, bottom: AppSpacing.xs),
+          child: AppButton(
+            key: ValueKey('settle-${due.id}'),
+            label: context.t('dues.pay.${due.direction.name}'),
+            kind: AppButtonKind.text,
+            expand: false,
+            onPressed: onSettle,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// What is still owed of a due, or the whole amount once it is paid or cancelled. What comes in has its `+`.

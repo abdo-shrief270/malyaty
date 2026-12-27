@@ -64,6 +64,16 @@ class ContactsApi {
 
   Future<void> deleteDue(String id) => _api.delete('/dues/$id');
 
+  /// Records a payment, or links a transaction that is there. [payment] is the new one.
+  Future<({Due due, DuePayment? payment})> settle(String id, Json body, {required IdempotencyKey once}) async {
+    final json = await _api.post('/dues/$id/settle', body: body, idempotency: once);
+    final due = Due.fromJson(_record(json));
+    final paymentId = asJson(json['meta'])['payment_id'];
+    return (due: due, payment: due.payments.where((payment) => payment.id == paymentId).firstOrNull);
+  }
+
+  Future<void> removePayment(String dueId, String paymentId) => _api.delete('/dues/$dueId/payments/$paymentId');
+
   /// Without an id nobody knows what the answer is about: the same as no answer.
   static Json _record(Json json) {
     final data = asJson(json['data']);

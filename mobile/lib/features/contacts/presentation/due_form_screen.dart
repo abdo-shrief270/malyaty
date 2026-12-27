@@ -43,7 +43,7 @@ class _DueKey extends IdempotencyKey {
   void renew() {}
 }
 
-/// A new due, or changing [due]. Once something is paid, the contact, the currency and who owes are fixed.
+/// A new due, or changing [due]. Once something is paid or waits, the contact, the currency and who owes are fixed.
 class DueFormScreen extends StatelessWidget {
   const DueFormScreen({super.key, this.due, this.direction = DueDirection.receivable, this.contact});
 
@@ -139,8 +139,8 @@ class _FormState extends ConsumerState<_Form> {
       if (_title.text.trim().isEmpty) 'title': context.t('validation.required'),
       if (amount == null || amount.amount <= 0)
         'amount': context.t(amount == null ? 'validation.required' : 'dues.amount_positive')
-      else if (due != null && due.hasPayments && amount.amount < due.settled.amount)
-        'amount': context.t('dues.amount_below', {'amount': ref.read(moneyFormatterProvider).format(due.settled)}),
+      else if (due != null && due.hasPayments && amount.amount < due.taken.amount)
+        'amount': context.t('dues.amount_below', {'amount': ref.read(moneyFormatterProvider).format(due.taken)}),
     };
     if (missing.isNotEmpty) return _show(localValidation(missing));
 
