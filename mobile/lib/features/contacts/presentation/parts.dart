@@ -638,6 +638,20 @@ String dueSentence(AppStrings strings, Due due) => strings.t(
   {'name': due.contact.name},
 );
 
+/// What stays owed of [due], in words, with what of it waits to be counted. With [adding] it is said before that is saved:
+/// [waits] when it will not count at once. The one sentence for every place that tells it.
+String staysOwedSentence(AppStrings strings, MoneyFormatter formatter, Due due, {Money? adding, bool waits = false}) {
+  final (:owed, :waiting) = staysOwed(due, adding: adding, waits: waits);
+  if (owed.amount <= 0) return strings.t(adding == null ? 'dues.stays_none.now' : 'dues.stays_none.after');
+  return [
+    strings.t(adding == null ? 'dues.stays.now' : 'dues.stays.after', {'amount': formatter.format(owed)}),
+    if (waiting.amount >= owed.amount)
+      strings.t('dues.stays.all_waiting')
+    else if (waiting.amount > 0)
+      strings.t('dues.stays.waiting', {'amount': formatter.format(waiting)}),
+  ].join(' ');
+}
+
 /// A due in a list. On the screen of its contact it is named by what it is for. With [onSettle] a payment can be recorded
 /// from here.
 class DueRow extends StatelessWidget {

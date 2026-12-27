@@ -87,9 +87,14 @@ class _DuePageState extends ConsumerState<_DuePage> {
     final confirmed = await showAppConfirm(
       context,
       title: context.t('dues.payment.remove_title'),
-      message: payment.status == TransactionStatus.recorded
-          ? context.t('dues.payment.remove_help', {'amount': ref.read(moneyFormatterProvider).format(payment.amount)})
-          : context.t('dues.payment.remove_help_uncounted'),
+      message: context.t(
+        switch (payment.status) {
+          TransactionStatus.recorded => 'dues.payment.remove_help',
+          TransactionStatus.cancelled => 'dues.payment.remove_help_cancelled',
+          _ => 'dues.payment.remove_help_waiting',
+        },
+        {'amount': ref.read(moneyFormatterProvider).format(payment.amount)},
+      ),
       confirmLabel: context.t('dues.payment.remove'),
       danger: true,
     );
@@ -193,7 +198,7 @@ class _DuePageState extends ConsumerState<_DuePage> {
       ),
       if (due.payments.isNotEmpty) ...[
         const SectionGap(),
-        PaymentsSection(payments: due.payments, onRemove: _busy ? null : (payment) => _removePayment(due, payment)),
+        PaymentsSection(due: due, onRemove: _busy ? null : (payment) => _removePayment(due, payment)),
       ],
       const SectionGap(),
       AttachmentsSection(

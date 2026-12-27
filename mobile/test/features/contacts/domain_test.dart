@@ -1,6 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:malyaty/app/app_strings.dart';
+import 'package:malyaty/core/money/money.dart';
+import 'package:malyaty/core/money/money_formatter.dart';
 import 'package:malyaty/features/contacts/domain/contact.dart';
 import 'package:malyaty/features/contacts/domain/due.dart';
+import 'package:malyaty/features/contacts/l10n/strings_en.dart';
+import 'package:malyaty/features/contacts/presentation/parts.dart';
+import 'package:material_ui/material_ui.dart' show Locale;
 
 import 'support.dart';
 
@@ -32,6 +38,43 @@ void main() {
     // What the list shows is all there.
     expect(Due.fromJson(due).title, 'سلفة للسيارة');
     expect(Due.fromJson(due).contact.name, 'منى السيد');
+  });
+
+  test('what stays owed counts what waits as owed, and says how much that is', () {
+    ({int owed, int waiting}) of(Due due, {int? adding, bool waits = false}) {
+      final stays = staysOwed(due, adding: adding == null ? null : Money(adding, 'EGP'), waits: waits);
+      return (owed: stays.owed.amount, waiting: stays.waiting.amount);
+    }
+
+    final due = Due.fromJson(dueJson('d1', amount: 45050, waiting: 10000));
+    expect(of(due), (owed: 45050, waiting: 10000));
+    expect(of(due, adding: 20000), (owed: 25050, waiting: 10000));
+    expect(of(due, adding: 35050), (owed: 10000, waiting: 10000));
+    expect(of(due, adding: 20000, waits: true), (owed: 45050, waiting: 30000));
+    expect(of(due, adding: 35050, waits: true), (owed: 45050, waiting: 45050));
+    final plain = Due.fromJson(dueJson('d1', amount: 45050));
+    expect(of(plain, adding: 45050), (owed: 0, waiting: 0));
+    expect(of(plain, adding: 45050, waits: true), (owed: 45050, waiting: 45050));
+    expect(of(Due.fromJson(dueJson('d1', status: 'settled', settled: 500000))), (owed: 0, waiting: 0));
+  });
+
+  test('and it is one sentence for every place', () {
+    const formatter = MoneyFormatter(languageCode: 'en', hidden: false);
+    const strings = AppStrings(Locale('en'), {'en': contactsEn});
+    String of(Due due, {int? adding, bool waits = false}) =>
+        staysOwedSentence(strings, formatter, due, adding: adding == null ? null : Money(adding, 'EGP'), waits: waits);
+    final due = Due.fromJson(dueJson('d1', amount: 45050, waiting: 10000));
+    expect(of(due, adding: 20000), 'EGP 250.50 stays owed after this. EGP 100 of it is waiting to be counted.');
+    expect(of(due, adding: 35050), 'EGP 100 stays owed after this. All of it is waiting to be counted.');
+    expect(
+      of(due, adding: 35050, waits: true),
+      'EGP 450.50 stays owed after this. All of it is waiting to be counted.',
+    );
+    final plain = Due.fromJson(dueJson('d1', amount: 45050));
+    expect(of(plain, adding: 45050), 'Nothing stays owed after this.');
+    expect(of(plain, adding: 45050, waits: true), isNot(contains('Nothing')));
+    expect(of(due), 'EGP 450.50 is still owed. EGP 100 of it is waiting to be counted.');
+    expect(of(Due.fromJson(dueJson('d1', status: 'settled', settled: 500000))), 'Nothing is owed any more.');
   });
 
   test('a whole name that was searched for comes first, letters written one for another included', () {

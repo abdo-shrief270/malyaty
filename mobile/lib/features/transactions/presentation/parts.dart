@@ -157,9 +157,19 @@ class TransactionsError extends StatelessWidget {
 
 /// Says that something may be recorded, after [failure], and how to find out. Sending the same again does no harm
 /// (`OnceKey`). Only when it [isStuck] a new request is needed: that one can record it twice, so it is asked for on
-/// purpose, with [onAgain].
+/// purpose, with [onAgain]. A form that leads elsewhere than to the list of transactions brings its own words.
 class UnsureNotice extends ConsumerWidget {
-  const UnsureNotice(this.failure, {super.key, required this.isStuck, required this.onLook, required this.onAgain});
+  const UnsureNotice(
+    this.failure, {
+    super.key,
+    required this.isStuck,
+    required this.onLook,
+    required this.onAgain,
+    this.message,
+    this.lookLabel,
+    this.againLabel,
+    this.lookPermission = 'transactions.view',
+  });
 
   final ApiFailure failure;
   final bool isStuck;
@@ -169,6 +179,12 @@ class UnsureNotice extends ConsumerWidget {
 
   /// Null while it is on its way.
   final VoidCallback? onAgain;
+  final String? message;
+  final String? lookLabel;
+  final String? againLabel;
+
+  /// What [onLook] needs.
+  final String lookPermission;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Semantics(
@@ -180,16 +196,17 @@ class UnsureNotice extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            isStuck
-                ? context.t('transactions.error.maybe_added_new')
-                : transactionsFailureMessage(context.strings, failure, Tried.record),
+            message ??
+                (isStuck
+                    ? context.t('transactions.error.maybe_added_new')
+                    : transactionsFailureMessage(context.strings, failure, Tried.record)),
             key: const Key('form-error'),
             style: AppText.body.copyWith(color: AppColors.primaryStrong),
           ),
-          if (ref.watch(canProvider('transactions.view')))
+          if (ref.watch(canProvider(lookPermission)))
             AppButton(
               key: const Key('unsure-look'),
-              label: context.t('transactions.unsure.look'),
+              label: lookLabel ?? context.t('transactions.unsure.look'),
               kind: AppButtonKind.text,
               expand: false,
               onPressed: onLook,
@@ -197,7 +214,7 @@ class UnsureNotice extends ConsumerWidget {
           if (isStuck)
             AppButton(
               key: const Key('unsure-again'),
-              label: context.t('transactions.unsure.again'),
+              label: againLabel ?? context.t('transactions.unsure.again'),
               kind: AppButtonKind.secondary,
               onPressed: onAgain,
             ),

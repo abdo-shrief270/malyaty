@@ -10,11 +10,11 @@ import '../domain/due.dart';
 import 'parts.dart';
 
 /// The payments of a due: the day, the amount and what became of each, with the way to its transaction. One that is
-/// private to somebody else says only that. [onRemove] takes one off, where its `can.remove` allows it.
+/// private to somebody else says only that, and so does each for a role that does not show transactions. [onRemove] takes one off, where its `can.remove` allows it.
 class PaymentsSection extends ConsumerWidget {
-  const PaymentsSection({super.key, required this.payments, required this.onRemove});
+  const PaymentsSection({super.key, required this.due, required this.onRemove});
 
-  final List<DuePayment> payments;
+  final Due due;
 
   /// Null while something else is on its way.
   final ValueChanged<DuePayment>? onRemove;
@@ -30,7 +30,7 @@ class PaymentsSection extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         AppListCard(
           children: [
-            for (final payment in payments)
+            for (final payment in due.payments)
               Row(
                 children: [
                   Expanded(child: _row(context, payment, sees: sees)),
@@ -70,7 +70,18 @@ class PaymentsSection extends ConsumerWidget {
         style: isCancelled ? AppText.rowAmount.copyWith(color: AppColors.muted) : AppText.rowAmount,
       ),
       lines: [
-        if (payment.isHidden) Text(context.t('dues.payment.hidden'), style: AppText.caption),
+        // Without the right to see transactions the API hides them all, private or not.
+        if (payment.isHidden)
+          Text(
+            context.t(
+              !sees
+                  ? 'dues.payment.not_shown'
+                  : due.direction == DueDirection.receivable
+                  ? 'dues.payment.hidden_in'
+                  : 'dues.payment.hidden_out',
+            ),
+            style: AppText.caption,
+          ),
         if (isCancelled)
           StatusText(context.t('dues.payment.cancelled'), color: AppColors.muted)
         else if (payment.status != TransactionStatus.recorded)
