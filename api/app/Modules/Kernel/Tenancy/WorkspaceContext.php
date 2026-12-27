@@ -5,6 +5,7 @@ namespace App\Modules\Kernel\Tenancy;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use Closure;
 use Illuminate\Database\ConnectionInterface;
+use Throwable;
 
 /**
  * The workspace this request or job works in, and what its user may do there (docs/01-architecture.md §2, §3).
@@ -146,15 +147,15 @@ final class WorkspaceContext
     {
         $before = [$this->workspaceId, $this->workspace, $this->userId, $this->role, $this->permissions];
 
-        $workspace instanceof Workspace ? $this->bind($workspace) : $this->bindId($workspace);
+        return self::restoring(function () use ($workspace, $callback) {
+            $workspace instanceof Workspace ? $this->bind($workspace) : $this->bindId($workspace);
 
-        try {
             return $callback();
-        } finally {
+        }, function () use ($before): void {
             [$id, $this->workspace, $this->userId, $this->role, $this->permissions] = $before;
             $this->workspaceId = $id;
             $this->writeSetting('app.workspace_id', $id ?? '');
-        }
+        });
     }
 
     /**
@@ -167,22 +168,50 @@ final class WorkspaceContext
      */
     public function withoutTenancy(Closure $callback): mixed
     {
-        if ($this->bypassDepth++ === 0) {
-            $this->writeSetting('app.tenancy_bypass', 'on');
-        }
+        return self::restoring(function () use ($callback) {
+            if ($this->bypassDepth++ === 0) {
+                $this->writeSetting('app.tenancy_bypass', 'on');
+            }
 
-        try {
             return $callback();
-        } finally {
+        }, function (): void {
             if (--$this->bypassDepth === 0) {
                 $this->writeSetting('app.tenancy_bypass', '');
             }
-        }
+        });
     }
 
     public function bypassing(): bool
     {
         return $this->bypassDepth > 0;
+    }
+
+    /**
+     * Runs the callback and restores afterwards, whatever happens. When both fail the first error is the one to see:
+     * after a database error inside a transaction every further statement is refused (25P02), the one that restores the
+     * setting too. The rollback that has to follow takes the setting back by itself.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @param  Closure(): void  $restore  puts back what is in memory before it asks the database
+     * @return T
+     */
+    private static function restoring(Closure $callback, Closure $restore): mixed
+    {
+        try {
+            $result = $callback();
+        } catch (Throwable $e) {
+            try {
+                $restore();
+            } catch (Throwable) {
+            }
+
+            throw $e;
+        }
+        $restore();
+
+        return $result;
     }
 
     private function forgetActor(): void

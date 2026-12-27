@@ -79,6 +79,32 @@ it('refuses a query string that is not valid text, whatever the route, and names
         ->and($refused->json('error.details.fields')['filter.deep.name'])->toBe([__('kernel::validation.encoding')]);
 });
 
+it('refuses a JSON body that is no object and no list, whatever the route', function (string $body) {
+    Route::middleware('api')->match(['POST', 'PATCH', 'DELETE'], 'api/v1/kernel-echo', fn () => ['data' => request()->all()]);
+
+    foreach (['POST', 'PATCH', 'DELETE'] as $method) {
+        foreach (['application/json', 'application/vnd.api+json; charset=utf-8'] as $type) {
+            $refused = $this->call($method, '/api/v1/kernel-echo', server: ['CONTENT_TYPE' => $type, 'HTTP_ACCEPT' => 'application/json'], content: $body)->assertValidationFailed(['body']);
+            expect($refused->json('error.details.fields.body'))->toBe([__('kernel::validation.body')]);
+        }
+    }
+})->with(['a string' => ['"abc"'], 'a number' => ['5'], 'null' => ['null'], 'a boolean' => ['true'], 'half an object' => ['{'], 'no UTF-8' => ["{\"a\":\"\xff\"}"], 'half a character' => ['{"a":"\ud800"}'], 'a form' => ['a=1']]);
+
+it('takes a body that is an object, a list, empty or no JSON at all', function (string $type, string $body, array $parameters, array $data) {
+    Route::middleware('api')->post('api/v1/kernel-echo', fn () => ['data' => request()->all(), 'raw' => request()->getContent()]);
+
+    $this->call('POST', '/api/v1/kernel-echo', $parameters, server: ['CONTENT_TYPE' => $type, 'HTTP_ACCEPT' => 'application/json'], content: $body)
+        ->assertOk()->assertExactJson(['data' => $data, 'raw' => $body]);
+})->with([
+    'an object' => ['application/json', '{"a":1}', [], ['a' => 1]],
+    'a list' => ['application/json', '[1]', [], [1]],
+    'an empty object' => ['application/json', '{}', [], []],
+    'nothing' => ['application/json', '', [], []],
+    'white space' => ['application/json', " \n", [], []],
+    'a form' => ['multipart/form-data', '', ['a' => '1'], ['a' => '1']],
+    'something a receiver reads itself' => ['text/plain', 'x=5', [], []],
+]);
+
 it('keeps refusals out of the error log, and faults in it', function () {
     Exceptions::fake();
 
