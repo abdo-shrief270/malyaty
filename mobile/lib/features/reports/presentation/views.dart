@@ -232,31 +232,33 @@ class TrendView extends ConsumerWidget {
         if (totals.isEmpty)
           EmptyState(message: strings.t('reports.empty'))
         else ...[
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpacing.md,
-              children: [
-                if (only != false) ColourKey(color: AppColors.positive, label: strings.t('reports.picture.in')),
-                ColumnsPicture(
-                  key: const Key('trend-picture'),
-                  description: strings.t('reports.picture.trend_${interval.name}'),
-                  aboveColor: AppColors.positive,
-                  belowColor: AppColors.ink,
-                  marks: [
-                    for (final bucket in buckets)
-                      (
-                        label: bucketMark(strings, interval, bucket.days, withYear: buckets.length > 12),
-                        above: bucket.figures.income.amount,
-                        below: bucket.figures.expense.amount,
-                      ),
-                  ],
-                ),
-                if (only != true) ColourKey(color: AppColors.ink, label: strings.t('reports.picture.out')),
-              ],
+          if (!hidden) ...[
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpacing.md,
+                children: [
+                  if (only != false) ColourKey(color: AppColors.positive, label: strings.t('reports.picture.in')),
+                  ColumnsPicture(
+                    key: const Key('trend-picture'),
+                    description: strings.t('reports.picture.trend_${interval.name}'),
+                    aboveColor: AppColors.positive,
+                    belowColor: AppColors.ink,
+                    marks: [
+                      for (final bucket in buckets)
+                        (
+                          label: bucketMark(strings, interval, bucket.days, withYear: buckets.length > 12),
+                          above: bucket.figures.income.amount,
+                          below: bucket.figures.expense.amount,
+                        ),
+                    ],
+                  ),
+                  if (only != true) ColourKey(color: AppColors.ink, label: strings.t('reports.picture.out')),
+                ],
+              ),
             ),
-          ),
-          const SectionGap(),
+            const SectionGap(),
+          ],
           if (buckets.length > 1) ...[
             AppCard(
               key: const Key('trend-totals'),
@@ -339,8 +341,20 @@ class CashFlowView extends ConsumerWidget {
               key: const Key('flow-missing'),
             ),
           ),
+        if (report.isConverted)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: AppSpacing.sm),
+            child: Text(
+              strings.t('reports.flow.converted', {
+                'currency': strings.maybe('currency.${totals.end.currency}') ?? totals.end.currency,
+              }),
+              key: const Key('flow-converted'),
+              style: AppText.caption,
+            ),
+          ),
         const SectionGap(),
-        if (hasBalances) ...[
+        // A column below the line would say that they are below zero.
+        if (hasBalances && !hidden) ...[
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
+import '../../../core/privacy/balance_visibility.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../categories/categories_feature.dart' show CategoryIcon;
 import '../../transactions/transactions_feature.dart' show TransactionType;
@@ -12,8 +13,8 @@ import 'columns.dart';
 import 'parts.dart';
 
 /// A category with its bar, its share and its amount. The amount stands at the end where there is room, and under the
-/// bar on a small phone or with large text.
-class ShareRow extends StatelessWidget {
+/// bar on a small phone or with large text. While amounts are hidden there is no bar and no share.
+class ShareRow extends ConsumerWidget {
   const ShareRow({
     super.key,
     required this.title,
@@ -38,8 +39,9 @@ class ShareRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final share = this.share;
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The bars and shares beside each other tell which amount is the bigger one, and by how much.
+    final share = ref.watch(balanceHiddenProvider) ? null : this.share;
     final row = LayoutBuilder(
       builder: (context, constraints) {
         final beside = isWide(context, constraints.maxWidth - 60);
@@ -135,17 +137,24 @@ class CategoryRow extends ConsumerStatefulWidget {
 class _CategoryRowState extends ConsumerState<CategoryRow> {
   bool _isOpen = false;
 
-  VoidCallback? _action(CategoryEntry entry) => entriesAction(
-    context,
-    ref,
-    entry.amount,
-    widget.query.entries(
-      widget.type,
-      widget.days,
-      inside: entry.category == null ? null : (id: entry.category!.id, name: entry.category!.name),
-      withoutCategory: entry.category == null,
-    ),
-  );
+  VoidCallback? _action(CategoryEntry entry, {bool isInside = false}) {
+    final category = switch (entry.category) {
+      null => null,
+      final category => (id: category.id, name: category.name),
+    };
+    return entriesAction(
+      context,
+      ref,
+      entry.amount,
+      widget.query.entries(
+        widget.type,
+        widget.days,
+        row: isInside ? null : category,
+        inside: isInside ? category : null,
+        withoutCategory: category == null,
+      ),
+    );
+  }
 
   String? _note(ReportCategory? category) => category?.isArchived ?? false ? context.t('categories.in_archive') : null;
 
@@ -193,7 +202,7 @@ class _CategoryRowState extends ConsumerState<CategoryRow> {
                 note: _note(child.category),
                 share: child.share,
                 amount: child.amount,
-                onTap: _action(child),
+                onTap: _action(child, isInside: true),
               ),
             // The list of transactions cannot leave the children out: this number leads nowhere.
             if (own != null && own.amount != 0)

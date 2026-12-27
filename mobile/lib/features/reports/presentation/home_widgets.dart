@@ -187,7 +187,7 @@ class _TopCategories extends ConsumerWidget {
               query.entries(
                 TransactionType.expense,
                 top.days,
-                inside: category == null ? null : (id: category.id, name: category.name),
+                row: category == null ? null : (id: category.id, name: category.name),
                 withoutCategory: category == null,
               ),
             ),

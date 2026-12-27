@@ -67,7 +67,7 @@ const reportsEn = <String, String>{
   'reports.compare.income_more': 'That is {amount} more than you received {days}.',
   'reports.compare.income_same': 'That is as much as you received {days}.',
   'reports.compare.income_nothing': 'You received nothing {days}.',
-  'reports.share.tiny': 'less than 1%',
+  'reports.share.tiny': 'less than 0.1%',
   'reports.inside_show': 'Show what is inside {name}',
   'reports.inside_hide': 'Hide what is inside {name}',
   'reports.inside_own': 'In {name} itself',
@@ -78,7 +78,7 @@ const reportsEn = <String, String>{
   'reports.trend_more': '{amount} more came in than went out.',
   'reports.trend_less': '{amount} more went out than came in.',
   'reports.trend_even': 'As much came in as went out.',
-  'reports.bucket.running': 'Not over yet',
+  'reports.bucket.running': 'So far',
   'reports.bucket.part_month': 'Not the whole month: only {days}',
   'reports.bucket.part_week': 'Not a whole week',
 
@@ -109,6 +109,7 @@ const reportsEn = <String, String>{
   'reports.flow.end': 'You have',
   'reports.flow.end_over': 'You had at the end',
   'reports.flow.missing': 'Not all of this is counted, because there is no exchange rate for some days: {currencies}.',
+  'reports.flow.converted': 'Other currencies are counted in {currency}, at the rate of each day.',
   'reports.flow.moves_help': 'This money was moved from or to an account that you cannot see, so it is shown here.',
 
   // The widgets.

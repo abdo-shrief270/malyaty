@@ -199,6 +199,20 @@ class Due {
   bool get hasPayments => taken.amount != 0;
 }
 
+/// What stays owed of a due, and how much of it waits to be counted.
+typedef StaysOwed = ({Money owed, Money waiting});
+
+/// What stays owed of [due], or what will once [adding] is paid of it. Money that [waits], for a day to come or for an
+/// approval, is owed until it is recorded.
+StaysOwed staysOwed(Due due, {Money? adding, bool waits = false}) {
+  final more = adding?.amount ?? 0;
+  final currency = due.remaining.currency;
+  return (
+    owed: Money(due.remaining.amount - (waits ? 0 : more), currency),
+    waiting: Money((due.waiting?.amount ?? 0) + (waits ? more : 0), currency),
+  );
+}
+
 /// What a list of dues adds up to in the base currency. The API adds, over every page.
 class DueTotals {
   const DueTotals({

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/core/session/session_providers.dart';
+import 'package:malyaty/features/reports/reports_feature.dart' show ShareBar;
 import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
@@ -130,6 +131,9 @@ void main() {
     await scrollTo(tester, byKey('widget-month_summary'));
     expect(byKey('month-comparison'), findsNothing);
     expect(find.textContaining(RegExp(r'\d,\d\d\d'), findRichText: true), findsNothing);
+    await scrollTo(tester, byKey('top-rest'));
+    expect(find.byType(ShareBar), findsNothing);
+    expect(find.textContaining('%'), findsNothing);
   });
 
   testWidgets('without a connection the last ones are shown', (tester) async {

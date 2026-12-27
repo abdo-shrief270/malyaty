@@ -92,6 +92,24 @@ void main() {
     expect(byKey('transaction-e5'), findsNothing);
   });
 
+  for (final (language, words) in [
+    ('ar', 'المعاملة المقسّمة تُحسب هنا بمبلغها كله.'),
+    ('en', 'A split transaction counts here with its whole amount.'),
+  ]) {
+    testWidgets('the totals of a category say that a split one counts whole ($language)', (tester) async {
+      final h = EntriesHarness(language: language);
+      await h.openList(tester);
+      await scrollTo(tester, byKey('transactions-totals'));
+      expect(find.text(words), findsNothing);
+      await tapKey(tester, 'transactions-filter');
+      await tapKey(tester, 'filter-category-expense');
+      await tapText(tester, 'البيت');
+      await tapKey(tester, 'filter-apply');
+      await scrollTo(tester, byKey('transactions-totals'));
+      expect(inside('transactions-totals', words), findsOneWidget);
+    });
+  }
+
   testWidgets('without a category stands instead of one, and turned amounts are refused', (tester) async {
     final h = EntriesHarness();
     await h.openList(tester);

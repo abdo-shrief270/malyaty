@@ -31,10 +31,10 @@ import '../../transactions/transactions_feature.dart'
         maxDescription,
         maxEntryAmount,
         mayBeRecorded,
-        openTransactions,
         todayOnPhone;
 import '../domain/due.dart';
 import 'contacts_providers.dart';
+import 'due_screen.dart';
 import 'link_screen.dart';
 import 'parts.dart';
 
@@ -79,41 +79,75 @@ ApiFailure paymentProblem(AppStrings strings, MoneyFormatter formatter, ApiFailu
   };
 }
 
-/// Says that the others see a payment from a private account, and what they do not see of it.
-class PrivatePaymentNotice extends StatelessWidget {
-  const PrivatePaymentNotice({super.key});
+/// Says that the payment of [due] may be saved after [failure], and leads to its payments: the transaction tells nothing,
+/// because one that is linked was there before.
+class UnsurePayment extends StatelessWidget {
+  const UnsurePayment(this.failure, {super.key, required this.due, required this.isStuck, required this.onAgain});
+
+  final ApiFailure failure;
+  final Due due;
+  final bool isStuck;
+
+  /// Null while it is on its way.
+  final VoidCallback? onAgain;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(top: AppSpacing.md),
-    child: NoticeCard(
-      key: const Key('payment-private'),
-      icon: LucideIcons.lock,
-      message: context.t('dues.pay.private'),
+  Widget build(BuildContext context) => UnsureNotice(
+    failure,
+    isStuck: isStuck,
+    message: context.t(
+      isStuck
+          ? 'dues.pay.unsure.stuck'
+          : failure.code == 'idempotency_in_progress'
+          ? 'dues.pay.unsure.running'
+          : 'dues.pay.unsure.lost',
     ),
+    lookLabel: context.t('dues.pay.unsure.look'),
+    lookPermission: 'dues.view',
+    onLook: () => openDue(context, due.id),
+    againLabel: context.t('dues.pay.unsure.again'),
+    onAgain: onAgain,
   );
 }
 
-/// What stays owed after [amount] is paid of [left]. Shows nothing without an amount that can be paid.
-class StaysLine extends ConsumerWidget {
-  const StaysLine({super.key, required this.left, required this.amount});
+/// Says that the others see a payment from a private account, and what they do not see of it. Shows nothing when there is
+/// nobody else.
+class PrivatePaymentNotice extends ConsumerWidget {
+  const PrivatePaymentNotice({super.key});
 
-  final Money left;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ref.watch(isAloneProvider)
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsetsDirectional.only(top: AppSpacing.md),
+          child: NoticeCard(
+            key: const Key('payment-private'),
+            icon: LucideIcons.lock,
+            message: context.t('dues.pay.private'),
+          ),
+        );
+}
+
+/// What stays owed of [due] after [amount] is paid. Shows nothing without an amount that can be paid.
+class StaysLine extends ConsumerWidget {
+  const StaysLine({super.key, required this.due, required this.amount, required this.waits});
+
+  final Due due;
   final Money? amount;
+
+  /// It will not count at once.
+  final bool waits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final amount = this.amount;
-    if (amount == null || amount.amount <= 0 || amount.amount > left.amount) return const SizedBox.shrink();
-    final rest = Money(left.amount - amount.amount, left.currency);
+    if (amount == null || amount.amount <= 0 || amount.amount > due.left.amount) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsetsDirectional.only(top: AppSpacing.sm, start: AppSpacing.xs),
       child: Semantics(
         liveRegion: true,
         child: Text(
-          rest.amount == 0
-              ? context.t('dues.pay.all')
-              : context.t('dues.pay.stays', {'amount': ref.watch(moneyFormatterProvider).format(rest)}),
+          staysOwedSentence(context.strings, ref.watch(moneyFormatterProvider), due, adding: amount, waits: waits),
           key: const Key('payment-stays'),
           style: AppText.body.copyWith(color: AppColors.muted),
         ),
@@ -278,13 +312,12 @@ class _SettleFormState extends ConsumerState<_SettleForm> {
       final (:due, :payment) = await changes.settle(_due.id, body, once: _once);
       if (!isHere()) return;
       last.remember(account.id);
-      messages.say(switch (payment?.status) {
-        TransactionStatus.waiting || TransactionStatus.draft => messages.strings.t(
-          planned ? 'transactions.added_waiting' : 'transactions.needs_approval',
-        ),
-        _ when due.left.amount <= 0 => messages.strings.t('dues.pay.done_all'),
-        _ => messages.strings.t('dues.pay.done_left', {'amount': formatter.format(due.left)}),
+      final saved = messages.strings.t(switch (payment?.status) {
+        TransactionStatus.waiting ||
+        TransactionStatus.draft => planned ? 'transactions.added_waiting' : 'transactions.needs_approval',
+        _ => 'dues.pay.done',
       });
+      messages.say('$saved ${staysOwedSentence(messages.strings, formatter, due)}');
       if (mounted) closePage(context, due);
     } on ApiFailure catch (failure) {
       if (mounted && isPageOpen(context)) {
@@ -396,12 +429,7 @@ class _SettleFormState extends ConsumerState<_SettleForm> {
     final today = todayOnPhone(ref);
     return [
       if (_unsure case (:final failure, :final isStuck)) ...[
-        UnsureNotice(
-          failure,
-          isStuck: isStuck,
-          onLook: () => openTransactions(context),
-          onAgain: _busy ? null : _saveAsNew,
-        ),
+        UnsurePayment(failure, due: _due, isStuck: isStuck, onAgain: _busy ? null : _saveAsNew),
         const SectionGap(),
       ],
       Text(dueSentence(context.strings, _due), style: AppText.heroLabel),
@@ -533,7 +561,8 @@ class _SettleFormState extends ConsumerState<_SettleForm> {
           }),
         ),
         // Not next to the API's word that something else is left.
-        if (_unsure == null && partError(_error, 'amount') == null) StaysLine(left: _due.left, amount: _amount),
+        if (_unsure == null && partError(_error, 'amount') == null)
+          StaysLine(due: _due, amount: _amount, waits: _isAhead),
       ] else
         AppListCard(
           children: [

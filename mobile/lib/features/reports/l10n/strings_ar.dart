@@ -23,8 +23,8 @@ const reportsAr = <String, String>{
   'reports.period.thisMonth_in': 'هذا الشهر',
   'reports.period.lastMonth': 'الشهر الماضي',
   'reports.period.lastMonth_in': 'الشهر الماضي',
-  'reports.period.thisYear': 'هذه السنة',
-  'reports.period.thisYear_in': 'هذه السنة',
+  'reports.period.thisYear': 'هذا العام',
+  'reports.period.thisYear_in': 'هذا العام',
   'reports.period.lastTwelveMonths': 'آخر 12 شهرًا',
   'reports.period.lastTwelveMonths_in': 'في آخر 12 شهرًا',
   'reports.period.own': 'أيام تختارها',
@@ -67,7 +67,7 @@ const reportsAr = <String, String>{
   'reports.compare.income_more': 'هذا أكثر بمقدار {amount} مما استلمته {days}.',
   'reports.compare.income_same': 'هذا يساوي ما استلمته {days}.',
   'reports.compare.income_nothing': 'لم تستلم شيئًا {days}.',
-  'reports.share.tiny': 'أقل من \u20661%\u2069',
+  'reports.share.tiny': 'أقل من \u20660.1%\u2069',
   'reports.inside_show': 'اعرض ما داخل {name}',
   'reports.inside_hide': 'أخفِ ما داخل {name}',
   'reports.inside_own': 'في {name} نفسه',
@@ -78,7 +78,7 @@ const reportsAr = <String, String>{
   'reports.trend_more': 'الداخل أكثر من الخارج بمقدار {amount}.',
   'reports.trend_less': 'الخارج أكثر من الداخل بمقدار {amount}.',
   'reports.trend_even': 'الداخل يساوي الخارج.',
-  'reports.bucket.running': 'لم ينتهِ بعد',
+  'reports.bucket.running': 'حتى الآن',
   'reports.bucket.part_month': 'ليس الشهر كاملًا: {days} فقط',
   'reports.bucket.part_week': 'ليس أسبوعًا كاملًا',
 
@@ -108,6 +108,7 @@ const reportsAr = <String, String>{
   'reports.flow.end': 'معك',
   'reports.flow.end_over': 'كان معك في النهاية',
   'reports.flow.missing': 'ليس كل شيء محسوبًا هنا، لأن سعر الصرف غير موجود في بعض الأيام: {currencies}.',
+  'reports.flow.converted': 'العملات الأخرى محسوبة بعملة {currency}، بسعر كل يوم.',
   'reports.flow.moves_help': 'هذا مال حُوّل من حساب لا تراه أو إليه، لذلك يظهر هنا.',
 
   // The widgets.

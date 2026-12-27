@@ -32,6 +32,7 @@ const Map<String, String> transactionsAr = {
   'transactions.total.in': 'الداخل',
   'transactions.total.out': 'الخارج',
   'transactions.total.net': 'الفرق',
+  'transactions.total.split': 'المعاملة المقسّمة تُحسب هنا بمبلغها كله.',
   'transactions.total.help': 'يُحسب المسجّل فقط، دون ما حوّلته بين الحسابات.',
 
   // Filters

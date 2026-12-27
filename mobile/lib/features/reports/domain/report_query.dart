@@ -128,17 +128,24 @@ class ReportQuery {
   };
 
   /// The list of the transactions behind a number of this report: those of [type] in [days], only what is recorded, with
-  /// the same filters. [inside] is one category of the report, and [withoutCategory] its entry without one.
-  TransactionQuery entries(TransactionType type, Days days, {Named? inside, bool withoutCategory = false}) =>
-      TransactionQuery(
-        type: type,
-        status: TransactionStatus.recorded,
-        from: days.from,
-        to: days.to,
-        account: account,
-        contact: _isCashFlow ? null : contact,
-        tag: _isCashFlow ? null : tag,
-        category: _isCashFlow ? null : inside ?? category,
-        withoutCategory: withoutCategory,
-      );
+  /// the same filters. [row] is a category of the report, [inside] one of the categories in it, and [withoutCategory] its
+  /// entry without one. With a filter on a category, the row of its parent holds only what fits the filter: it leads to
+  /// that, not to all of the parent.
+  TransactionQuery entries(
+    TransactionType type,
+    Days days, {
+    Named? row,
+    Named? inside,
+    bool withoutCategory = false,
+  }) => TransactionQuery(
+    type: type,
+    status: TransactionStatus.recorded,
+    from: days.from,
+    to: days.to,
+    account: account,
+    contact: _isCashFlow ? null : contact,
+    tag: _isCashFlow ? null : tag,
+    category: _isCashFlow ? null : inside ?? category ?? row,
+    withoutCategory: withoutCategory,
+  );
 }

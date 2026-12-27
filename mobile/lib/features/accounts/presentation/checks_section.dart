@@ -100,7 +100,7 @@ class _CheckRow extends ConsumerWidget {
       else if (hidden)
         strings.t('accounts.checks.difference')
       else
-        strings.t('accounts.checks.${differenceKey(account, difference.amount)}', {
+        strings.t('accounts.checks.${differenceKey(account, real: check.real, app: check.app)}', {
           'amount': ref.watch(moneyFormatterProvider).format(Money(difference.amount.abs(), difference.currency)),
         }),
       ?check.note,

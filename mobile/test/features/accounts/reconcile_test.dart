@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/core/privacy/balance_visibility.dart';
+import 'package:malyaty/core/widgets/widgets.dart';
 import 'package:malyaty/features/accounts/accounts_feature.dart';
 import 'package:malyaty/features/transactions/transactions_feature.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,13 +37,25 @@ Map<String, dynamic> checkJson(
   'created_at': '2026-12-22T10:00:00Z',
 };
 
-Map<String, dynamic> dayJson(int amount, {String on = today, String currency = 'EGP', String? waiting}) => {
+Map<String, dynamic> dayJson(
+  int amount, {
+  String on = today,
+  String currency = 'EGP',
+  String? waiting,
+  String waitingDay = today,
+  int waitingAmount = 100,
+}) => {
   'data': {
     'on': on,
     'balance': money(amount, currency),
     'waiting_adjustment': waiting == null
         ? null
-        : {'transaction_id': waiting, 'status': 'pending', 'statement_on': on, 'difference': money(100, currency)},
+        : {
+            'transaction_id': waiting,
+            'status': 'pending',
+            'statement_on': waitingDay,
+            'difference': money(waitingAmount, currency),
+          },
   },
 };
 
@@ -149,6 +162,32 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('the earlier checks of a card say what was owed, and what the bank owed', (tester) async {
+      await openPage(
+        tester,
+        type: 'credit_card',
+        balance: 50000,
+        checks: [
+          checkJson('c1', real: 50000, app: 20000),
+          checkJson('c2', real: 20000, app: 50000, on: '2026-12-20'),
+          checkJson('c3', real: -30000, app: -20000, on: '2026-12-10'),
+          checkJson('c4', real: -20000, app: -30000, on: '2026-12-05'),
+          checkJson('c5', real: -30000, app: 50000, on: '2026-12-02'),
+        ],
+      );
+      for (final (id, words, amount) in [
+        ('c1', 'ahead_more', 300),
+        ('c2', 'ahead_less', 300),
+        ('c3', 'owed_more', 100),
+        ('c4', 'owed_less', 100),
+        ('c5', 'owed_more', 800),
+      ]) {
+        await scrollTo(tester, byKey('check-$id'));
+        final said = t('accounts.checks.$words', params: {'amount': '\u2066$amount\u2069 ج.م'});
+        expect(inside('check-$id', said), findsOneWidget, reason: id);
+      }
+    });
 
     testWidgets('a check leads to its correction, not for who cannot see transactions', (tester) async {
       await openPage(tester, checks: [checkJson('c1', correction: 'e1')]);
@@ -327,6 +366,41 @@ void main() {
       expect(h.api.lastBody(check)['statement_balance'], money(2000));
     });
 
+    // Whatever the app has, the question of a card is what the person owes, until they say that the bank owes them.
+    for (final (app, bankOwes, real, words, difference) in [
+      (-20000, false, -30000, 'owed_more', 100),
+      (-50000, false, -30000, 'owed_less', 200),
+      (0, false, -30000, 'owed_more', 300),
+      (50000, false, -30000, 'owed_more', 800),
+      (-20000, true, 30000, 'owed_less', 500),
+      (0, true, 30000, 'ahead_more', 300),
+      (20000, true, 30000, 'ahead_more', 100),
+      (50000, true, 30000, 'ahead_less', 200),
+      (50000, false, 0, 'ahead_less', 500),
+      (-20000, true, 0, 'owed_less', 200),
+    ]) {
+      testWidgets('a card with $app in the app, the bank owes: $bankOwes, sends $real', (tester) async {
+        final h = await openForm(tester, type: 'credit_card', balance: app);
+        expect(tester.widget<AppSwitchRow>(byKey('check-turn')).value, isFalse);
+        expect(inside('check-real', t('accounts.check.real_card')), findsOneWidget);
+        if (bankOwes) {
+          await tapKey(tester, 'check-turn');
+          expect(inside('check-real', t('accounts.check.real_card')), findsNothing);
+          expect(inside('check-real', t('accounts.check.real_ahead')), findsOneWidget);
+        }
+        await fill(tester, 'check-real', '${real.abs() ~/ 100}');
+        final said = t('accounts.check.$words', params: {'amount': '\u2066$difference\u2069 ج.م'});
+        await scrollTo(tester, byKey('check-difference'));
+        expect(inside('check-difference', said), findsOneWidget);
+        await save(tester);
+        expect(h.api.lastBody(check), {
+          'statement_balance': money(real),
+          'app_balance': money(app),
+          'statement_on': today,
+        });
+      });
+    }
+
     testWidgets('another day compares with the balance of that day', (tester) async {
       final h = await openForm(
         tester,
@@ -421,6 +495,22 @@ void main() {
       await goBack(tester);
       expect(byKey('check-real'), findsOneWidget);
       expect(inside('check-app', '1,900'), findsOneWidget);
+    });
+
+    testWidgets('it names the day and the amount of the correction, which stays hidden with the others', (
+      tester,
+    ) async {
+      final h = await openForm(
+        tester,
+        prepare: (h) =>
+            h.api.json(onDay, dayJson(145000, waiting: 'e3', waitingDay: '2026-12-15', waitingAmount: -12000)),
+      );
+      String said(String amount) =>
+          t('accounts.check.waiting_of', params: {'date': '15 ديسمبر 2026', 'amount': '\u2066$amount\u2069 ج.م'});
+      expect(find.text(said('120')), findsOneWidget);
+      h.container.read(balanceHiddenProvider.notifier).toggle();
+      await tester.pumpAndSettle();
+      expect(find.text(said('••••')), findsOneWidget);
     });
 
     testWidgets('one that started to wait in the meantime', (tester) async {

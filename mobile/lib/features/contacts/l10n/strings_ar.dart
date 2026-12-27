@@ -168,15 +168,24 @@ const Map<String, String> contactsAr = {
   'dues.pay.receivable': 'دفع لك',
   'dues.pay.payable': 'دفعت',
   'dues.pay.how_much': 'كم المبلغ؟',
-  'dues.pay.stays': 'سيبقى {amount} بعد ذلك.',
-  'dues.pay.all': 'هذا كل الباقي.',
+  'dues.stays.after': 'يبقى {amount} مستحقًا بعدها.',
+  'dues.stays.now': 'ما زال {amount} مستحقًا.',
+  'dues.stays.waiting': 'منه {amount} في الانتظار.',
+  'dues.stays.all_waiting': 'كله في الانتظار.',
+  'dues.stays_none.after': 'لا يبقى شيء مستحقًا بعدها.',
+  'dues.stays_none.now': 'لم يعد هناك شيء مستحق.',
   'dues.pay.too_much': 'هذا أكثر من الباقي: {amount}.',
   'dues.pay.nothing_left': 'لم يبقَ شيء للدفع، والدفعات التي في الانتظار محسوبة أيضًا.',
   'dues.pay.moved_in': 'كم وصل إلى الحساب؟',
   'dues.pay.moved_out': 'كم خرج من الحساب؟',
   'dues.pay.private': 'هذا الحساب خاص. يرى الآخرون مبلغ الدفعة ويومها، ولا يرون الحساب ولا من سجّلها.',
-  'dues.pay.done_all': 'تم تسجيلها، ولم يبقَ شيء.',
-  'dues.pay.done_left': 'تم تسجيلها. الباقي: {amount}.',
+  'dues.pay.done': 'تم تسجيلها.',
+  'dues.pay.unsure.lost': 'لم يصلنا رد، فربما سُجّلت الدفعة. حاول مرة أخرى كما هي: لن تُسجّل مرتين. إذا أردت تغيير شيء أولًا، فراجع الدفعات.',
+  'dues.pay.unsure.running': 'ما زلنا نحفظ المحاولة الأولى. انتظر قليلًا ثم حاول مرة أخرى كما هي: لن تُسجّل مرتين. إذا أردت تغيير شيء أولًا، فراجع الدفعات.',
+  'dues.pay.unsure.stuck':
+      'حدث خطأ عندنا، وربما سُجّلت الدفعة. راجع الدفعات أولًا. إذا لم تجدها فيها، فسجّلها من جديد.',
+  'dues.pay.unsure.look': 'افتح الدفعات',
+  'dues.pay.unsure.again': 'ليست فيها، سجّلها',
 
   // Linking a transaction that is there
   'dues.link': 'مسجّلة من قبل',
@@ -189,17 +198,20 @@ const Map<String, String> contactsAr = {
   'dues.link.amount': 'كم منها؟',
   'dues.link.amount_other': 'كم تسدّد من هذا المبلغ؟',
   'dues.link.done': 'أُخذ منها {amount}.',
-  'dues.link.done_waiting': 'أُخذ منها {amount}، ويُحسب عندما تُسجَّل المعاملة.',
 
   // The payments of a due
   'dues.payments': 'الدفعات',
   'dues.payment.waiting': 'في الانتظار',
   'dues.payment.cancelled': 'ملغاة',
-  'dues.payment.hidden': 'دُفعت من حساب خاص',
+  'dues.payment.hidden_in': 'وصلت إلى حساب خاص',
+  'dues.payment.hidden_out': 'دُفعت من حساب خاص',
+  'dues.payment.not_shown': 'دورك لا يعرض المعاملات.',
   'dues.payment.remove': 'أزل هذه الدفعة',
   'dues.payment.remove_title': 'إزالة هذه الدفعة؟',
-  'dues.payment.remove_help': 'تبقى المعاملة كما هي، ويعود {amount} مستحقًا.',
-  'dues.payment.remove_help_uncounted': 'تبقى المعاملة كما هي، ولا تعود تسدّد هذا المبلغ.',
+  'dues.payment.remove_help':
+      'يعود {amount} مستحقًا. تبقى المعاملة كما هي، وفي الرصيد أيضًا. إذا لم ينتقل المال أصلًا، فألغِ المعاملة أيضًا.',
+  'dues.payment.remove_help_waiting': 'يعود {amount} إلى الباقي. تبقى المعاملة كما هي.',
+  'dues.payment.remove_help_cancelled': 'معاملة {amount} ملغاة ولا تُحسب. تبقى في السجل.',
   'dues.payment.removed': 'أُزيلت الدفعة.',
 
   // Cancelling, reopening and deleting

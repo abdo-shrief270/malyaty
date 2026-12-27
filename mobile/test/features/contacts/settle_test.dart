@@ -62,6 +62,17 @@ class DuesHarness extends EntriesHarness {
 
   late Map<String, dynamic> due;
 
+  /// Nobody else is in the workspace.
+  bool alone = false;
+
+  @override
+  Map<String, dynamic> capabilities(String workspace) => {
+    ...super.capabilities(workspace),
+    'limits': {
+      'members': {'used': alone ? 1 : 2, 'limit': null, 'period': null},
+    },
+  };
+
   /// By key, as the real one: the same key pays once.
   final _paid = <String, String>{};
 
@@ -148,6 +159,13 @@ void main() {
     await tapText(tester, name);
   }
 
+  /// A text by its words, without the marks around its amounts.
+  String plain(String text) => text.replaceAll(RegExp('[\u2066\u2069]'), '');
+  Finder said(String words) => find.byWidgetPredicate(
+    (widget) => widget is Text && widget.data != null && plain(widget.data!) == words,
+    description: words,
+  );
+
   String text(String key, String amount, {String language = 'ar'}) =>
       t(key, language: language, params: {'amount': language == 'ar' ? '\u2066$amount\u2069 ج.م' : 'EGP $amount'});
 
@@ -195,7 +213,7 @@ void main() {
         await scrollTo(tester, byKey('payment-p4'));
         expect(inside('payment-p2', s('dues.payment.waiting')), findsOneWidget);
         expect(inside('payment-p3', s('dues.payment.cancelled')), findsOneWidget);
-        expect(inside('payment-p4', s('dues.payment.hidden')), findsOneWidget);
+        expect(inside('payment-p4', s('dues.payment.hidden_in')), findsOneWidget);
         expect(byKey('payment-remove-p4'), findsNothing);
         expect(find.descendant(of: byKey('payment-p4'), matching: find.byType(InkWell)), findsNothing);
         expect(tester.takeException(), isNull);
@@ -234,6 +252,32 @@ void main() {
       expect(asked('GET /accounts'), greaterThan(before.$1));
       expect(asked('GET /transactions'), greaterThan(before.$2));
     });
+
+    for (final (status, key) in [
+      ('pending', 'dues.payment.remove_help_waiting'),
+      ('draft', 'dues.payment.remove_help_waiting'),
+      ('void', 'dues.payment.remove_help_cancelled'),
+    ]) {
+      testWidgets('taking off one that is $status says what that does', (tester) async {
+        await openPage(
+          tester,
+          due: dueJson('d1', payments: [paymentJson('p1', status: status)]),
+        );
+        await tapKey(tester, 'payment-remove-p1');
+        expect(find.text(text(key, '1,000')), findsOneWidget);
+      });
+    }
+
+    for (final (direction, key) in [('receivable', 'dues.payment.hidden_in'), ('payable', 'dues.payment.hidden_out')]) {
+      testWidgets('one in a private account of somebody else says which way it went: $direction', (tester) async {
+        await openPage(
+          tester,
+          due: dueJson('d1', direction: direction, payments: [paymentJson('p1', hidden: true, remove: false)]),
+        );
+        await scrollTo(tester, byKey('payment-p1'));
+        expect(inside('payment-p1', t(key)), findsOneWidget);
+      });
+    }
 
     testWidgets('taking one off: gone already is as wanted; a lost answer loads again and says so', (tester) async {
       final h = await openPage(
@@ -277,6 +321,9 @@ void main() {
         ),
       );
       await scrollTo(tester, byKey('payment-p1'));
+      // The API hides every payment from this role: that says nothing about whose account it was.
+      expect(inside('payment-p1', t('dues.payment.not_shown')), findsOneWidget);
+      expect(inside('payment-p1', t('dues.payment.hidden_in')), findsNothing);
       expect(byKey('due-settle'), findsNothing);
       expect(byKey('payment-remove-p1'), findsNothing);
     });
@@ -328,19 +375,43 @@ void main() {
 
   group('recording a payment', () {
     for (final language in ['ar', 'en']) {
-      testWidgets('all that is left is filled in, and a part says what stays ($language)', (tester) async {
+      testWidgets('all that can be paid is filled in, and what stays owed names what waits ($language)', (
+        tester,
+      ) async {
         final h = await openForm(
           tester,
           language: language,
           due: dueJson('d1', settled: 100000, waiting: 50000, status: 'partial', settle: true, payments: const []),
         );
         expect(find.descendant(of: amount(), matching: find.text('3,500')), findsOneWidget);
-        expect(inside('payment-stays', t('dues.pay.all', language: language)), findsOneWidget);
+        expect(
+          said(
+            language == 'ar'
+                ? 'يبقى 500 ج.م مستحقًا بعدها. كله في الانتظار.'
+                : 'EGP 500 stays owed after this. All of it is waiting to be counted.',
+          ),
+          findsOneWidget,
+        );
         await enter(tester, amount(), '1500');
-        expect(find.text(text('dues.pay.stays', '2,000', language: language)), findsOneWidget);
+        expect(
+          said(
+            language == 'ar'
+                ? 'يبقى 2,500 ج.م مستحقًا بعدها. منه 500 ج.م في الانتظار.'
+                : 'EGP 2,500 stays owed after this. EGP 500 of it is waiting to be counted.',
+          ),
+          findsOneWidget,
+        );
         await save(tester);
         expect(h.api.lastBody(settle), {'account_id': 'cash', 'amount': money(150000), 'status': 'posted'});
-        expect(find.text(text('dues.pay.done_left', '2,000', language: language)), findsOneWidget);
+        // The same number as before it was saved.
+        expect(
+          said(
+            language == 'ar'
+                ? 'تم تسجيلها. ما زال 2,500 ج.م مستحقًا. منه 500 ج.م في الانتظار.'
+                : 'It is recorded. EGP 2,500 is still owed. EGP 500 of it is waiting to be counted.',
+          ),
+          findsOneWidget,
+        );
         expect(byKey('payment-save'), findsNothing);
         await waitForMessage(tester);
         await scrollTo(tester, byKey('payment-p1'));
@@ -349,9 +420,10 @@ void main() {
 
     testWidgets('all of it at once', (tester) async {
       final h = await openForm(tester);
+      expect(find.text(t('dues.stays_none.after')), findsOneWidget);
       await save(tester);
       expect(h.api.lastBody(settle)['amount'], money(500000));
-      expect(find.text(t('dues.pay.done_all')), findsOneWidget);
+      expect(find.text('${t('dues.pay.done')} ${t('dues.stays_none.now')}'), findsOneWidget);
       expect(byKey('due-settle'), findsNothing);
     });
 
@@ -428,6 +500,12 @@ void main() {
       expect(find.text(t('dues.pay.private')), findsOneWidget);
     });
 
+    testWidgets('a private account says nothing of others to who is alone', (tester) async {
+      await openForm(tester, prepare: (h) => h.alone = true);
+      await chooseAccount(tester, 'محفظة الهاتف');
+      expect(byKey('payment-private'), findsNothing);
+    });
+
     testWidgets('an account in another currency asks for what moved there', (tester) async {
       final h = await openForm(
         tester,
@@ -468,10 +546,17 @@ void main() {
       await tester.tap(find.byType(TextButton).last);
       await tester.pumpAndSettle();
       expect(byKey('payment-ahead'), findsOneWidget);
+      // Until then nothing of it is paid.
+      expect(said('يبقى 5,000 ج.م مستحقًا بعدها. كله في الانتظار.'), findsOneWidget);
+      await enter(tester, amount(), '2000');
+      expect(said('يبقى 5,000 ج.م مستحقًا بعدها. منه 2,000 ج.م في الانتظار.'), findsOneWidget);
       await save(tester);
       expect(h.api.lastBody(settle), containsPair('status', 'pending'));
       expect(h.api.lastBody(settle), containsPair('occurred_on', '2026-12-25'));
-      expect(find.text(t('transactions.added_waiting')), findsOneWidget);
+      expect(
+        said('${t('transactions.added_waiting')} ما زال 5,000 ج.م مستحقًا. منه 2,000 ج.م في الانتظار.'),
+        findsOneWidget,
+      );
       await waitForMessage(tester);
       await scrollTo(tester, byKey('payment-p1'));
       expect(inside('payment-p1', t('dues.payment.waiting')), findsOneWidget);
@@ -486,7 +571,7 @@ void main() {
         }, status: 201),
       );
       await save(tester);
-      expect(find.text(t('transactions.needs_approval')), findsOneWidget);
+      expect(said('${t('transactions.needs_approval')} ما زال 5,000 ج.م مستحقًا. كله في الانتظار.'), findsOneWidget);
     });
 
     testWidgets('a category of the fitting kind and what it was for', (tester) async {
@@ -593,8 +678,12 @@ void main() {
       final asked = h.api.sent(one).length;
       await enter(tester, amount(), '3000');
       await save(tester);
-      expect(find.text(t('transactions.error.maybe_added')), findsOneWidget);
+      expect(find.text(t('dues.pay.unsure.lost')), findsOneWidget);
       expect(h.api.sent(one).length, greaterThan(asked));
+      // The payments tell whether it was saved.
+      await tapText(tester, t('dues.pay.unsure.look'));
+      await scrollTo(tester, byKey('payment-p1'));
+      await goBack(tester);
       h.api.on(settle, h.pay);
       await save(tester);
       expect(h.keysOf(settle).toSet(), hasLength(1));
@@ -619,11 +708,26 @@ void main() {
     testWidgets('an answer nobody can read is one, and it can be sent as new on purpose', (tester) async {
       final h = await openForm(tester, prepare: (h) => h.api.json(settle, {'data': <String, dynamic>{}}, status: 201));
       await save(tester);
-      expect(find.text(t('transactions.error.maybe_added_new')), findsOneWidget);
+      expect(find.text(t('dues.pay.unsure.stuck')), findsOneWidget);
       h.api.on(settle, h.pay);
       await tapKey(tester, 'unsure-again');
       expect(h.keysOf(settle).toSet(), hasLength(2));
       expect(byKey('payment-save'), findsNothing);
+    });
+
+    testWidgets('the first try is still being saved', (tester) async {
+      await openForm(tester, prepare: (h) => h.api.fails(settle, 409, 'idempotency_in_progress'));
+      await save(tester);
+      expect(find.text(t('dues.pay.unsure.running')), findsOneWidget);
+    });
+
+    testWidgets('who does not see transactions can look at the payments too', (tester) async {
+      final h = DuesHarness(permissions: [...rights.where((right) => right != 'transactions.view')]);
+      h.api.on(settle, (_) => throw http.ClientException('lost'));
+      await h.start(tester, (context) => openDue(context, 'd1'));
+      await tapKey(tester, 'due-settle');
+      await save(tester);
+      expect(byKey('unsure-look'), findsOneWidget);
     });
 
     testWidgets('after the form was left it is still said', (tester) async {
@@ -669,7 +773,7 @@ void main() {
       }, 201),
     );
     await tester.pumpAndSettle();
-    expect(find.text(t('dues.pay.done_all')), findsNothing);
+    expect(find.textContaining(t('dues.pay.done')), findsNothing);
     expect(h.api.sent(one).length, asked);
   });
 
@@ -767,7 +871,7 @@ void main() {
       expect(find.text(t('dues.link.all')), findsOneWidget);
       await tapKey(tester, 'link-save');
       expect(h.api.lastBody(settle), {'transaction_id': 'i2'});
-      expect(find.text(text('dues.link.done', '2,000')), findsOneWidget);
+      expect(said('أُخذ منها 2,000 ج.م. ما زال 3,000 ج.م مستحقًا.'), findsOneWidget);
       expect(byKey('link-search'), findsNothing);
       expect(byKey('payment-save'), findsNothing);
       expect(byKey('due-settle'), findsOneWidget);
@@ -784,9 +888,39 @@ void main() {
       expect(find.text(text('dues.error.over_used_left', '2,000')), findsOneWidget);
       expect(h.api.sent(settle), isEmpty);
       await fill(tester, 'link-amount', '500');
-      expect(find.text(text('dues.pay.stays', '4,500')), findsOneWidget);
+      expect(find.text(text('dues.stays.after', '4,500')), findsOneWidget);
       await tapKey(tester, 'link-save');
       expect(h.api.lastBody(settle), {'transaction_id': 'i2', 'amount': money(50000)});
+    });
+
+    testWidgets('a transaction that waits pays nothing yet, and says so before and after', (tester) async {
+      await openPicker(
+        tester,
+        prepare: (h) => h.entries = [entryJson('w1', type: 'income', amount: 200000, status: 'pending')],
+      );
+      await tapKey(tester, 'link-w1');
+      await tapKey(tester, 'link-part');
+      await fill(tester, 'link-amount', '500');
+      expect(said('يبقى 5,000 ج.م مستحقًا بعدها. منه 500 ج.م في الانتظار.'), findsOneWidget);
+    });
+
+    testWidgets('the message after linking one that waits says the same', (tester) async {
+      final h = await openPicker(
+        tester,
+        prepare: (h) => h.entries = [entryJson('w1', type: 'income', amount: 50000, status: 'pending')],
+      );
+      h.api.json(settle, {
+        'data': dueJson(
+          'd1',
+          waiting: 50000,
+          settle: true,
+          payments: [paymentJson('p1', amount: 50000, status: 'pending', transaction: 'w1')],
+        ),
+        'meta': {'payment_id': 'p1'},
+      }, status: 201);
+      await tapKey(tester, 'link-w1');
+      await tapKey(tester, 'link-save');
+      expect(said('أُخذ منها 500 ج.م. ما زال 5,000 ج.م مستحقًا. منه 500 ج.م في الانتظار.'), findsOneWidget);
     });
 
     testWidgets('one in another currency needs the amount', (tester) async {
@@ -840,7 +974,10 @@ void main() {
       });
       await tapKey(tester, 'link-i2');
       await tapKey(tester, 'link-save');
-      expect(find.text(t('transactions.error.maybe_added')), findsOneWidget);
+      expect(find.text(t('dues.pay.unsure.lost')), findsOneWidget);
+      await tapText(tester, t('dues.pay.unsure.look'));
+      await scrollTo(tester, byKey('payment-p1'));
+      await goBack(tester);
       h.api.on(settle, h.pay);
       await tapKey(tester, 'link-save');
       expect(h.keysOf(settle).toSet(), hasLength(1));
@@ -913,6 +1050,21 @@ void main() {
       await openPicker(tester, prepare: (h) => h.entries = [entryJson('i9', type: 'income', private: true)]);
       await tapKey(tester, 'link-i9');
       await scrollTo(tester, byKey('payment-private'));
+    });
+
+    testWidgets('and nothing of others to who is alone', (tester) async {
+      await openPicker(
+        tester,
+        prepare: (h) => h
+          ..alone = true
+          ..entries = [entryJson('i9', type: 'income', private: true)],
+      );
+      await tapKey(tester, 'link-i9');
+      // It would stand at the end.
+      await scrollTo(tester, byKey('link-part'));
+      await tester.drag(find.byType(ListView).hitTestable().last, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(byKey('payment-private'), findsNothing);
     });
   });
 

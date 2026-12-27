@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:malyaty/app/app_strings.dart';
+import 'package:malyaty/app/feature.dart';
+import 'package:malyaty/app/feature_registry.dart';
 import 'package:malyaty/app/shell/home_screen.dart';
 import 'package:malyaty/core/session/session_providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -113,18 +116,71 @@ void main() {
     await scrollTo(tester, byKey('home-widget-top_categories'));
   });
 
-  testWidgets('the standard order forgets the own one and keeps what is hidden', (tester) async {
+  testWidgets('the standard order is shown at once, and what was hidden meanwhile waits for "Save"', (tester) async {
     final h = ReportsHarness()..layout = (order: ['top_categories', 'month_summary'], hidden: ['account_balances']);
     await open(tester, on: h);
+    await tapKey(tester, 'arrange-show-account_balances');
+    await tapKey(tester, 'arrange-hide-recent_transactions');
+    await tapKey(tester, 'arrange-down-top_categories');
     await tapKey(tester, 'arrange-standard');
     expect(h.order, isEmpty);
     expect(h.hidden, ['account_balances']);
     expect(find.text(t('home.arrange.standard_done')), findsOneWidget);
-    expect(onHome(tester), ['recent_transactions', 'month_summary', 'top_categories']);
+    // The page is still open, in the order of the API.
+    expect(rows(tester), ['recent_transactions', 'month_summary', 'top_categories', 'account_balances']);
+    expect(byKey('arrange-hide-account_balances'), findsOneWidget);
+    expect(byKey('arrange-show-recent_transactions'), findsOneWidget);
     // Nothing to put back any more.
-    await waitForMessage(tester);
-    await tapKey(tester, 'home-arrange');
     expect(byKey('arrange-standard'), findsNothing);
+    await waitForMessage(tester);
+    await tester.tap(find.byType(CloseButton).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text(t('leave.title')), findsOneWidget);
+    await tapText(tester, t('leave.stay'));
+    await tapKey(tester, 'arrange-save');
+    expect(h.hidden, ['recent_transactions']);
+    expect(onHome(tester), ['month_summary', 'top_categories', 'account_balances']);
+  });
+
+  testWidgets('nothing waits after the standard order when nothing was hidden, and a load that fails can be repeated', (
+    tester,
+  ) async {
+    final h = ReportsHarness()..layout = (order: ['top_categories'], hidden: []);
+    await open(tester, on: h);
+    var asked = 0;
+    h.api.on(
+      read,
+      (_) => ++asked == 2 ? FakeApi.error(500, 'server_error', 'x') : FakeApi.jsonResponse({'data': h.prefsJson}),
+    );
+    await tapKey(tester, 'arrange-standard');
+    expect(byKey('arrange-save'), findsNothing);
+    await waitForMessage(tester);
+    await tapText(tester, t('common.try_again'));
+    expect(rows(tester), ['account_balances', 'recent_transactions', 'month_summary', 'top_categories']);
+    await tapKey(tester, 'arrange-save');
+    expect(h.api.sent(write), hasLength(1));
+    expect(byKey('arrange-save'), findsNothing);
+  });
+
+  testWidgets('hiding one leaves the order to the API, so a widget that comes later has its place', (tester) async {
+    final h = await open(tester);
+    await tapKey(tester, 'arrange-hide-month_summary');
+    await tapKey(tester, 'arrange-save');
+    expect(h.order, isEmpty);
+    expect(h.hidden, ['month_summary']);
+  });
+
+  test('every widget of the home screen has a name in both languages', () {
+    for (final language in ['ar', 'en']) {
+      final strings = AppStrings(Locale(language), FeatureIndex(featureRegistry).strings);
+      final keys = [for (final feature in featureRegistry) ...feature.homeWidgets.keys];
+      expect(keys, isNotEmpty);
+      for (final key in keys) {
+        expect(strings.maybe('home.widget.$key'), isNotNull, reason: '$language $key');
+      }
+      expect(strings.t('home.widget.account_balances'), language == 'ar' ? 'رصيد الحسابات' : 'Account balances');
+      expect(strings.t('accounts.tile.label'), strings.t('home.widget.account_balances'));
+    }
   });
 
   testWidgets('saving without a change sends nothing', (tester) async {
@@ -264,7 +320,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(rows(tester).take(2), ['recent_transactions', 'account_balances']);
-    expect(said.toString(), contains('Balances: 2 of 4'));
+    expect(said.toString(), contains('Account balances: 2 of 4'));
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(rows(tester)[2], 'account_balances');
@@ -292,6 +348,48 @@ void main() {
         'density': 'compact',
       },
       'other': 1,
+    });
+  });
+
+  group('the order that is sent', () {
+    List<Object?> of(List<String> order, List<String> hidden, List<String> rows, Set<String> wanted) {
+      final next =
+          arrangedPrefs(
+                {
+                  'dashboard_layout': {'order': order, 'hidden': hidden},
+                },
+                offered: ['a', 'b', 'c'],
+                rows: rows,
+                hidden: wanted,
+              )['dashboard_layout']!
+              as Map;
+      return [next['order'], next['hidden']];
+    }
+
+    test('is the one that was there when nothing moved', () {
+      expect(of([], [], ['a', 'b', 'c'], {'b'}), [
+        <String>[],
+        ['b'],
+      ]);
+      expect(of(['c'], [], ['c', 'a', 'b'], {'b'}), [
+        ['c'],
+        ['b'],
+      ]);
+    });
+
+    test('names all when one moved, and when one is shown again that had no place', () {
+      expect(of([], [], ['b', 'a', 'c'], {}), [
+        ['b', 'a', 'c'],
+        <String>[],
+      ]);
+      expect(of([], ['d'], ['a', 'b', 'c', 'd'], {}), [
+        ['a', 'b', 'c', 'd'],
+        <String>[],
+      ]);
+      expect(of(['d'], ['d'], ['d', 'a', 'b', 'c'], {}), [
+        ['d'],
+        <String>[],
+      ]);
     });
   });
 }

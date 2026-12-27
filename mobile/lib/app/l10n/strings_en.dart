@@ -144,7 +144,7 @@ const Map<String, String> stringsEn = {
   'home.greeting': 'Hi {name}',
   'home.offline': 'No connection. You are seeing what was last saved on your phone.',
   // The names of the widgets where they are arranged. A feature brings the names of its own: `home.widget.<key>`.
-  'home.widget.account_balances': 'Balances',
+  'home.widget.account_balances': 'Account balances',
   'home.widget.recent_transactions': 'Latest transactions',
   'more.available': 'Features that are off',
   'more.available_ask': 'Ask the owner of the workspace to turn this feature on.',

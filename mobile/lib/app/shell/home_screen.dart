@@ -332,24 +332,27 @@ List<String> _places(Json prefs, List<String> offered) {
 
 /// [prefs] with the widgets [rows] in that order and [hidden] ones among them taken off. Everything else stays as it is:
 /// the other preferences, and in the layout the widgets that this app cannot draw or that are not offered, each in its
-/// place. With [standard] the order is forgotten, and the API's own is used again.
+/// place. When none has moved, the order stays as it was too, so that a widget that comes later is put where the API wants
+/// it. Only one that is shown again is named, to stand where it stood in the list.
 @visibleForTesting
 Json arrangedPrefs(
   Json prefs, {
   required List<String> offered,
   required List<String> rows,
   required Set<String> hidden,
-  bool standard = false,
 }) {
   final layout = asJson(prefs['dashboard_layout']);
+  final order = asStringList(layout['order']);
   final before = asStringList(layout['hidden']);
   var next = 0;
-  final places = <String>{..._places(prefs, offered), ...rows};
+  final places = <String>{..._places(prefs, offered), ...rows}.toList();
+  final arranged = [for (final key in places) rows.contains(key) ? rows[next++] : key];
+  final comesBack = rows.any((key) => !hidden.contains(key) && before.contains(key) && !order.contains(key));
   return {
     ...prefs,
     'dashboard_layout': {
       ...layout,
-      'order': standard ? <String>[] : [for (final key in places) rows.contains(key) ? rows[next++] : key],
+      'order': comesBack || !listEquals(arranged, places) ? arranged : order,
       'hidden': [
         ...before.where((key) => !rows.contains(key) || hidden.contains(key)),
         ...rows.where((key) => hidden.contains(key) && !before.contains(key)),
@@ -357,6 +360,12 @@ Json arrangedPrefs(
     },
   };
 }
+
+/// [prefs] without an order of their own: the API's is used again. What is hidden stays hidden.
+Json _standardPrefs(Json prefs) => {
+  ...prefs,
+  'dashboard_layout': {...asJson(prefs['dashboard_layout']), 'order': <String>[]},
+};
 
 /// Puts the member's own home screen in another order, and hides or shows what is on it (`dashboard_layout` in
 /// `PUT /me/ui-prefs`). The hidden widgets are not in the capabilities: they come from the preferences, which are read
@@ -406,6 +415,7 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
     _load();
   }
 
+  /// What was hidden or shown on the page and is not saved yet stays that way.
   Future<void> _load() async {
     final container = ProviderScope.containerOf(context, listen: false);
     try {
@@ -419,14 +429,22 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
         for (final key in _places(prefs, offered))
           if (features.homeWidget(key) != null && (offered.contains(key) || hidden.contains(key))) key,
       ];
+      final known = _rows ?? const <String>[];
       setState(() {
         _loadError = null;
+        _busy = false;
+        _isUnsure = false;
         _rows = _rowsBefore = rows;
-        _hidden = _hiddenBefore = {...hidden.where(rows.contains)};
+        _hiddenBefore = {...hidden.where(rows.contains)};
+        _hidden = {...rows.where((key) => (known.contains(key) ? _hidden : _hiddenBefore).contains(key))};
         _hasOwnOrder = asStringList(layout['order']).isNotEmpty;
       });
     } on ApiFailure catch (failure) {
-      if (mounted) setState(() => _loadError = failure);
+      if (!mounted) return;
+      setState(() {
+        _loadError = failure;
+        _busy = false;
+      });
     }
   }
 
@@ -457,34 +475,29 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
     _problem = null;
   });
 
-  Future<void> _save({bool standard = false}) async {
-    if (!_isChanged && !standard) return closePage<void>(context);
+  /// Reads the preferences of now and saves what [change] makes of them. True when the API has them and this is still the
+  /// same workspace; a failure is said.
+  Future<bool> _write(
+    LateMessages messages,
+    ProviderContainer container,
+    Json Function(Json prefs, List<String> offered) change,
+  ) async {
     setState(() {
       _busy = true;
       _problem = null;
     });
-    // The answer may come after the page was left.
-    final messages = LateMessages(context);
-    final container = ProviderScope.containerOf(context, listen: false);
     final api = ref.read(apiClientProvider);
-    final (rows, hidden) = (_rows!, _hidden);
     // What is arranged here is never sent to another workspace.
     bool isHere() => _ownerIn(container) == _owner;
     var isSent = false;
     try {
       final prefs = asJson((await api.get(_path))['data']);
-      if (!isHere()) return;
+      if (!isHere()) return false;
       isSent = true;
-      await api.put(
-        _path,
-        body: arrangedPrefs(prefs, offered: _offeredIn(container), rows: rows, hidden: hidden, standard: standard),
-      );
-      if (!isHere()) return;
-      container.invalidate(capabilitiesLoaderProvider);
-      messages.say(messages.strings.t(standard ? 'home.arrange.standard_done' : 'common.saved'));
-      if (mounted) closePage<void>(context);
+      await api.put(_path, body: change(prefs, _offeredIn(container)));
+      return isHere();
     } on ApiFailure catch (failure) {
-      if (!isHere()) return;
+      if (!isHere()) return false;
       // The answer to the PUT was lost: it may have been saved, and the home screen shows what is true.
       final isLost = isSent && (failure is NetworkFailure || failure is ServerFailure);
       if (isLost) container.invalidate(capabilitiesLoaderProvider);
@@ -500,7 +513,42 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
       } else {
         messages.say(problem);
       }
+      return false;
     }
+  }
+
+  Future<void> _save() async {
+    if (!_isChanged) return closePage<void>(context);
+    // The answer may come after the page was left.
+    final messages = LateMessages(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final (rows, hidden) = (_rows!, _hidden);
+    final isSaved = await _write(
+      messages,
+      container,
+      (prefs, offered) => arrangedPrefs(prefs, offered: offered, rows: rows, hidden: hidden),
+    );
+    if (!isSaved) return;
+    container.invalidate(capabilitiesLoaderProvider);
+    messages.say(messages.strings.t('common.saved'));
+    if (mounted) closePage<void>(context);
+  }
+
+  /// The API alone knows its order, so it is saved at once and then shown. The page stays open: what was hidden or shown
+  /// meanwhile still waits for "Save".
+  Future<void> _useStandard() async {
+    final messages = LateMessages(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await _write(messages, container, (prefs, _) => _standardPrefs(prefs))) return;
+    messages.say(messages.strings.t('home.arrange.standard_done'));
+    container.invalidate(capabilitiesLoaderProvider);
+    if (!mounted) return;
+    try {
+      await container.read(capabilitiesLoaderProvider.future);
+    } on ApiFailure {
+      // The home screen says it.
+    }
+    if (mounted) await _load();
   }
 
   @override
@@ -516,7 +564,7 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
       saving: _busy,
       child: AppPage(
         title: context.t('home.arrange.title'),
-        bottom: rows == null || rows.isEmpty
+        bottom: rows == null || rows.isEmpty || _loadError != null
             ? null
             : Column(
                 mainAxisSize: MainAxisSize.min,
@@ -543,17 +591,20 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
                 ],
               ),
         children: [
-          if (rows == null)
-            _loadError == null
-                ? const LoadingBlocks(rows: 4, rowHeight: 112)
-                : ErrorState.of(
-                    context,
-                    _loadError!,
-                    onRetry: () {
-                      setState(() => _loadError = null);
-                      _load();
-                    },
-                  )
+          if (_loadError case final error?)
+            ErrorState.of(
+              context,
+              error,
+              onRetry: () {
+                setState(() {
+                  _loadError = null;
+                  _busy = _rows != null;
+                });
+                _load();
+              },
+            )
+          else if (rows == null)
+            const LoadingBlocks(rows: 4, rowHeight: 112)
           else if (rows.isEmpty)
             EmptyState(message: context.t('home.arrange.empty'))
           else ...[
@@ -575,7 +626,7 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
                 label: context.t('home.arrange.standard'),
                 kind: AppButtonKind.text,
                 icon: LucideIcons.rotateCcw,
-                onPressed: _busy ? null : () => _save(standard: true),
+                onPressed: _busy ? null : _useStandard,
               ),
           ],
         ],

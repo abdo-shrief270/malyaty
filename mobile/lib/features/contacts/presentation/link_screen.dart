@@ -19,10 +19,8 @@ import '../../transactions/transactions_feature.dart'
         Transaction,
         TransactionQuery,
         TransactionStatus,
-        UnsureNotice,
         maxEntryAmount,
         mayBeRecorded,
-        openTransactions,
         transactionFeedLoaderProvider,
         transactionFeedProvider;
 import '../domain/due.dart';
@@ -251,14 +249,10 @@ class _LinkFormState extends ConsumerState<_LinkForm> {
     try {
       final (due: saved, :payment) = await changes.settle(due.id, body, once: _once);
       if (!isHere()) return;
-      messages.say(
-        payment == null
-            ? messages.strings.t('common.saved')
-            : messages.strings.t(
-                payment.status == TransactionStatus.recorded ? 'dues.link.done' : 'dues.link.done_waiting',
-                {'amount': formatter.format(payment.amount)},
-              ),
-      );
+      final done = payment == null
+          ? messages.strings.t('common.saved')
+          : messages.strings.t('dues.link.done', {'amount': formatter.format(payment.amount)});
+      messages.say('$done ${staysOwedSentence(messages.strings, formatter, saved)}');
       if (mounted) closePage(context, saved);
     } on ApiFailure catch (failure) {
       if (mounted && isPageOpen(context)) {
@@ -302,12 +296,7 @@ class _LinkFormState extends ConsumerState<_LinkForm> {
         ),
         children: [
           if (_unsure case (:final failure, :final isStuck)) ...[
-            UnsureNotice(
-              failure,
-              isStuck: isStuck,
-              onLook: () => openTransactions(context),
-              onAgain: _busy ? null : () => _saveAsNew(due),
-            ),
+            UnsurePayment(failure, due: due, isStuck: isStuck, onAgain: _busy ? null : () => _saveAsNew(due)),
             const SectionGap(),
           ],
           Text(dueSentence(context.strings, due), style: AppText.heroLabel),
@@ -340,7 +329,8 @@ class _LinkFormState extends ConsumerState<_LinkForm> {
               }),
             ),
             // Not next to the API's word that something else is left.
-            if (_unsure == null && partError(_error, 'amount') == null) StaysLine(left: due.left, amount: _amount),
+            if (_unsure == null && partError(_error, 'amount') == null)
+              StaysLine(due: due, amount: _amount, waits: _entry.status != TransactionStatus.recorded),
           ] else ...[
             Text(context.t('dues.link.all'), style: AppText.body),
             FieldProblem(partError(_error, 'amount')),

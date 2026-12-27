@@ -142,7 +142,7 @@ const Map<String, String> stringsAr = {
   'home.greeting': 'أهلًا {name}',
   'home.offline': 'لا يوجد اتصال. ترى آخر ما حُفظ على هاتفك.',
   // The names of the widgets where they are arranged. A feature brings the names of its own: `home.widget.<key>`.
-  'home.widget.account_balances': 'الأرصدة',
+  'home.widget.account_balances': 'رصيد الحسابات',
   'home.widget.recent_transactions': 'آخر المعاملات',
   'more.available': 'مزايا غير مفعّلة',
   'more.available_ask': 'اطلب من مالك مساحة العمل أن يفعّل هذه الميزة.',
