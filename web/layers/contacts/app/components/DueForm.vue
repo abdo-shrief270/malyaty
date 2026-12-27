@@ -158,9 +158,12 @@ async function save(): Promise<void> {
   checked.value = true
   dayIncomplete.value = element.value?.querySelector<HTMLInputElement>('[name="due_on"]')?.validity?.badInput ?? false
   if (dayIncomplete.value || amountInvalid.value || Object.values(missing.value).some(Boolean)) return toFirstError()
+  const before = props.due ? null : unsure.value
   unsure.value = null
   const { ok, value } = await form.run(() => (props.due ? change(props.due) : create()))
   if (!stillHere()) return
+  // What was sent first may still be recorded, whatever was said to the corrected one.
+  if (!ok) unsure.value ??= before
   if (!ok) return toFirstError()
   saved.value = true
   emit('saved', value)

@@ -130,8 +130,7 @@ const Map<String, String> transactionsAr = {
   'transactions.pick_from': 'من أي حساب؟',
   'transactions.pick_to': 'إلى أي حساب؟',
   'transactions.first_account': 'أضف حسابًا أولًا، ثم سجّل ما يدخل إليه ويخرج منه.',
-  'transactions.private_side':
-      'أنت فقط ترى جانب الحساب الخاص. يرى الآخرون الجانب الآخر، ومعه ما تكتبه هنا: لأي شيء كان، وجهة الاتصال، والوسوم.',
+  'transactions.private_side': 'جانب الحساب الخاص لا يراه غيرك. يرى الآخرون الجانب الآخر، ومعه ما تكتبه هنا: لأي شيء كان، وجهة الاتصال، والوسوم.',
   'transactions.no_name': 'لا يمكن عرضه',
   'transactions.amount_show': 'أظهره لتعديله',
   'transactions.rate_none': 'لا يوجد سعر لهذا اليوم. اكتب السعر الذي تعرفه.',

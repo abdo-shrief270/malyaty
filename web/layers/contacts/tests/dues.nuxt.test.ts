@@ -361,6 +361,20 @@ describe('noting an amount', () => {
     await arrive(/\/en\/app\/dues\/01jnew/)
   })
 
+  it('still says that it may be recorded when the corrected one is refused', async () => {
+    const api = withoutFiles()
+    const view = await openPage(`${path}/new`, api)
+    await fillNew(view)
+    const net = loseAnswers('POST', '/dues')
+    await view.submit('due-form')
+    net.stop()
+    api.on('POST', '/dues', fail(422, 'validation_failed', { fields: { title: ['This is too long.'] } }))
+    await view.fill({ title: 'Dinner' })
+    await view.submit('due-form')
+    expect(view.text('due-form')).toContain('This is too long.')
+    expect(view.text('due-unsure')).toContain('may have been added')
+  })
+
   it('takes a new key for what was corrected', async () => {
     const api = withoutFiles().on('POST', '/dues', fail(422, 'validation_failed', { fields: { title: ['This is too long.'] } }))
     const view = await openPage(`${path}/new`, api)
