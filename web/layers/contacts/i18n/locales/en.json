@@ -88,6 +88,10 @@
       "no_access": "Your role in this workspace does not include contacts.",
       "create_named": "Add \"{name}\"",
       "more": "There are more. Type more of the name to find the one you want."
+    },
+    "transactions": {
+      "see": "See transactions",
+      "add": "Add a transaction"
     }
   },
   "dues": {

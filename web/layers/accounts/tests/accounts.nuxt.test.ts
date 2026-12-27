@@ -530,6 +530,22 @@ describe('the page of an account', () => {
     expect(held.get('account-balance').text()).toContain('With Sara Nabil')
   })
 
+  it('leads to what is recorded in it, and to a new one, by the rights of the member', async () => {
+    const ways = async (id: string, ...keys: string[]) => {
+      const view = await open(at(id), new AccountsApi([...data.allKeys, ...keys]))
+      const found = ['account-transactions', 'account-add-transaction'].map((way) => (view.find(way).exists() ? view.get(way).attributes('href') : null))
+      view.wrapper.unmount()
+      return found
+    }
+    const [list, add] = [`/en/app/transactions?account=${ids.bank}`, `/en/app/transactions/new?account=${ids.bank}`]
+    expect(await ways(ids.bank, 'transactions.view', 'transactions.create')).toEqual([list, add])
+    expect(await ways(ids.bank, 'transactions.view')).toEqual([list, null])
+    expect(await ways(ids.bank, 'transactions.create')).toEqual([null, null])
+    expect(await ways(ids.bank)).toEqual([null, null])
+    // Nothing is recorded in the archive.
+    expect(await ways(ids.oldBank, 'transactions.view', 'transactions.create')).toEqual([`/en/app/transactions?account=${ids.oldBank}`, null])
+  })
+
   it('goes from an account that is not there any more with the focus', async () => {
     const api = new AccountsApi()
     const view = await open(at(ids.bank), api)

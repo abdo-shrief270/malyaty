@@ -305,6 +305,20 @@ describe('the page of one', () => {
     expect(view.get('add-due').attributes('href')).toBe(`/en/app/dues/new?contact=${ids.ahmed}`)
   })
 
+  it('leads to what is recorded with them, and to a new one, by the rights of the member', async () => {
+    const ways = async (id: string, ...keys: string[]) => {
+      const view = await openPage(of(id), only(...data.contactKeys, ...keys))
+      const found = ['contact-transactions', 'contact-add-transaction'].map((way) => (view.has(way) ? view.get(way).attributes('href') : null))
+      view.wrapper.unmount()
+      return found
+    }
+    const [list, add] = [`/en/app/transactions?contact=${ids.ahmed}`, `/en/app/transactions/new?contact=${ids.ahmed}`]
+    expect(await ways(ids.ahmed, 'transactions.view', 'transactions.create')).toEqual([list, add])
+    expect(await ways(ids.ahmed, 'transactions.view')).toEqual([list, null])
+    expect(await ways(ids.ahmed, 'transactions.create')).toEqual([null, null])
+    expect(await ways(ids.old, 'transactions.view', 'transactions.create')).toEqual([`/en/app/transactions?contact=${ids.old}`, null])
+  })
+
   it('shows no balance and no amounts without the permission, and asks for none', async () => {
     const api = only(...data.contactKeys)
     const view = await openPage(of(ids.ahmed), api)
