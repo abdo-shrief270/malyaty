@@ -5,7 +5,15 @@
 # On a server shared with another app, COMPOSE_FILE=compose.yaml:compose.shared-host.yaml in .env (README).
 name: malyaty
 
+# Without a limit Docker keeps every log line until the disk is full. Log lines may name people, so they also should not
+# stay for ever.
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
 x-app: &app
+  <<: *logging
   image: ${REGISTRY:?}/malyaty-api:${IMAGE_TAG:?}
   restart: unless-stopped
   env_file: [app.env]
@@ -34,6 +42,7 @@ x-app: &app
 
 services:
   caddy:
+    <<: *logging
     image: ${REGISTRY:?}/malyaty-web:${WEB_TAG:-${IMAGE_TAG:?}}
     restart: unless-stopped
     ports: ["80:80", "443:443", "443:443/udp"]
@@ -70,6 +79,7 @@ services:
       app: { condition: service_healthy }
 
   postgres:
+    <<: *logging
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -87,6 +97,7 @@ services:
       retries: 30
 
   redis:
+    <<: *logging
     image: redis:7.4-alpine
     restart: unless-stopped
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?}", "--appendonly", "yes"]

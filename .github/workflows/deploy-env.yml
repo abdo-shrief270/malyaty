@@ -1,7 +1,7 @@
 # One environment's deploy, called by deploy.yml: build the edge image (Caddy + the web app's static build, which
 # needs the environment's hosts at build time), then copy the Compose files to the server and run
 # infra/prod/deploy.sh there.
-# GitHub environment settings: variables API_HOST and SITE_HOST; secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY,
+# GitHub environment settings: variables API_HOST, SITE_HOST, CONTACT_EMAIL and OPERATOR_NAME; secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY,
 # DEPLOY_KNOWN_HOSTS; `production` also has required reviewers.
 name: Deploy environment
 
@@ -25,6 +25,8 @@ jobs:
       ENVIRONMENT: ${{ inputs.environment }}
       API_HOST: ${{ vars.API_HOST }}
       SITE_HOST: ${{ vars.SITE_HOST }}
+      CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+      OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
       HAS_SERVER: ${{ secrets.DEPLOY_HOST != '' }}
     steps:
       - name: Check configuration
@@ -33,6 +35,10 @@ jobs:
           if [ -z "$API_HOST" ] || [ -z "$SITE_HOST" ]; then
             echo "::notice::$ENVIRONMENT: API_HOST and SITE_HOST are not set yet; nothing to deploy."
             echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ "$ENVIRONMENT" = production ] && { [ -z "$CONTACT_EMAIL" ] || [ -z "$OPERATOR_NAME" ]; }; then
+            # The privacy policy and the terms must say who runs the service and how to reach them.
+            echo "::error::production: set the variables CONTACT_EMAIL and OPERATOR_NAME first."
+            exit 1
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
@@ -54,6 +60,8 @@ jobs:
         env:
           NUXT_PUBLIC_API_BASE: https://${{ vars.API_HOST }}
           NUXT_PUBLIC_SITE_URL: https://${{ vars.SITE_HOST }}
+          NUXT_PUBLIC_CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          NUXT_PUBLIC_OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
         run: |
           pnpm install --frozen-lockfile
           pnpm build
@@ -93,6 +101,9 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           target="$DEPLOY_USER@$DEPLOY_HOST"
           scp infra/prod/compose.yaml infra/prod/compose.shared-host.yaml infra/prod/deploy.sh infra/prod/postgres-init.sh "$target:/srv/malyaty/"
+          # The backup and alarm scripts (infra/ops/README.md); cron runs them.
+          ssh "$target" "mkdir -p /srv/malyaty/ops"
+          scp infra/ops/*.sh "$target:/srv/malyaty/ops/"
           ssh "$target" "bash /srv/malyaty/deploy.sh $ENVIRONMENT $GITHUB_SHA $WEB_TAG"
       - name: No server yet
         if: steps.config.outputs.ready == 'true' && env.HAS_SERVER != 'true'

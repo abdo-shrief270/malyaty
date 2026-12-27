@@ -17,7 +17,10 @@ Images (GHCR, tagged with the commit SHA): `malyaty-api`, and `malyaty-web` per 
 staging on every push to `main` (once the repository variable `STAGING_DEPLOY` is `true`), production on a `v*` tag
 after approval.
 
-Backups, monitoring and production sizing are not here yet: they belong to WP-705 (launch readiness).
+Backups, the restore check and the alarm are in [`infra/ops`](../ops/README.md). Set them up before people sign up.
+
+**Size.** For the start, one server with 2 CPUs, 4 GB of memory and 40 GB of disk. The database, the uploaded files and the
+logs share the disk (logs: 100 MB for each container at most). `host-alert.sh` says when it is time for more.
 
 ## One-time server setup
 
@@ -39,10 +42,15 @@ As root on a fresh Ubuntu 24.04 server:
 7. **DNS:** A (and AAAA) records for `api.<domain>`, the bare domain and `www.<domain>` pointing at the server.
    Caddy gets the certificates on first start.
 8. **GitHub environment** (`staging`, `production`; Settings → Environments): variables `API_HOST`
-   (`api.<domain>`) and `SITE_HOST` (`<domain>`); secrets `DEPLOY_HOST`, `DEPLOY_USER` (`deploy`), `DEPLOY_SSH_KEY`
+   (`api.<domain>`), `SITE_HOST` (`<domain>`), `CONTACT_EMAIL` (where people write to) and `OPERATOR_NAME` (the person or
+   company that runs the service, as the privacy policy and the terms name them); production does not deploy without the
+   last two. Secrets `DEPLOY_HOST`, `DEPLOY_USER` (`deploy`), `DEPLOY_SSH_KEY`
    (a key used only for deploys) and `DEPLOY_KNOWN_HOSTS` (from `ssh-keyscan <host>`). Give `production` required
    reviewers and limit it to `v*` tags.
-9. **First deploy:** set the repository variable `STAGING_DEPLOY` to `true` and re-run the latest **Deploy**
+9. **Email:** `log` in `app.env` sends nothing, and without email nobody can confirm an address, reset a password or
+   accept an invitation. Open an account with a provider, set `MAIL_MAILER=smtp` and the other `MAIL_*` values, and add
+   the SPF, DKIM and DMARC records it asks for to the domain. Try it with the first registration.
+10. **First deploy:** set the repository variable `STAGING_DEPLOY` to `true` and re-run the latest **Deploy**
    workflow (staging), or push a `v*` tag (production).
 
 Until the variables and secrets exist, the deploy jobs say what is missing and stop without failing.
