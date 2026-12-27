@@ -335,5 +335,10 @@
         "account_removed": "Took a private account out of a template"
       }
     }
+  },
+  "dashboard": {
+    "widgets": {
+      "recent_transactions": "Latest transactions"
+    }
   }
 }

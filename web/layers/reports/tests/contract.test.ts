@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import Ajv2020 from 'ajv/dist/2020'
 import { errorsOf } from '../../../tests/support/contract'
 import * as data from './fixtures/reports'
-import { ReportsApi } from './support/reports-api'
 
 // The fixtures of this layer's tests follow /contracts/openapi/reports.yaml. The answers of the reports have no schema of
 // their own there: theirs is taken from the path.
@@ -32,7 +31,6 @@ describe('reports follow the contract', () => {
   it.each<[string, unknown[]]>([
     ['MonthSummaryWidget', [data.monthSummary, data.emptyMonth]],
     ['TopCategoriesWidget', [data.topCategories, data.noCategories]],
-    ['UiPrefs', Object.values(new ReportsApi().prefs)],
   ])('%s', (schema, values) => {
     for (const value of values) expect(errorsOf(schema, value)).toEqual([])
   })

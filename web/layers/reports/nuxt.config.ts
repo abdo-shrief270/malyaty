@@ -1,4 +1,4 @@
-// Reports (WP-107): the page /app/reports, the widgets month_summary and top_categories, and arranging the home page.
+// Reports (WP-107): the page /app/reports and the widgets month_summary and top_categories.
 export default defineNuxtConfig({
   i18n: {
     locales: [

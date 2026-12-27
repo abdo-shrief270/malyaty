@@ -14,7 +14,7 @@ export function onRelease(release: () => void): void {
   })
 }
 
-/** For registerStateReset() in the layer's plugin. */
+/** Called at every change of user and workspace (plugins/shell.ts). */
 export function releaseAll(): void {
   for (const release of releases) release()
 }

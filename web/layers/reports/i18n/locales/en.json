@@ -164,38 +164,9 @@
     }
   },
   "dashboard": {
-    "all_hidden": "You hid every card of this page.",
     "widgets": {
-      "account_balances": "What you have in your accounts",
-      "recent_transactions": "Latest transactions",
       "month_summary": "This month",
       "top_categories": "Where it went"
-    },
-    "arrange": {
-      "action": "Arrange",
-      "title": "Arrange your home page",
-      "text": "This is only your own view. Nobody else's home page changes.",
-      "empty": "There is no card to arrange yet.",
-      "other": "Another card",
-      "hidden": "Hidden",
-      "up": "Move up",
-      "down": "Move down",
-      "show": "Show",
-      "hide": "Hide",
-      "up_of": "Move up: {name}",
-      "down_of": "Move down: {name}",
-      "show_of": "Show: {name}",
-      "hide_of": "Hide: {name}",
-      "moved": "{name}: place {position} of {total}",
-      "now_hidden": "{name}: hidden",
-      "now_shown": "{name}: shown",
-      "standard": "Standard order",
-      "standard_done": "The cards are in the standard order again.",
-      "done": "Your home page is arranged.",
-      "failed": "Nothing was changed. {reason}",
-      "unsure": "We do not know whether this was saved. Look at the page behind this, or save again.",
-      "unsaved": "The new arrangement is not saved yet.",
-      "stay": "Keep arranging"
     }
   }
 }

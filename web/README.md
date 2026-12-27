@@ -78,7 +78,8 @@ export default defineNuxtPlugin(() => {
 - A nav entry goes to the `route` the API sends and uses the icon name it sends unless the definition has its own.
   Instead of `registerNav`, a layer may just add the message `nav.<key>`. The same definition labels the faded entry
   under "More" (`nav_more`).
-- A widget gets the props `widgetKey` and `size` (`sm`, `md`, `lg` or `full` on the grid) and loads its own data.
+- A widget gets the props `widgetKey` and `size` (`sm`, `md`, `lg` or `full` on the grid) and loads its own data. Name it
+  with the message `dashboard.widgets.<key>` in both languages: that is what the member sees when they arrange the home page.
 - A quick action has `to`, or `run()` to open something. The first one is the primary tile.
 - Name the module with the messages `modules.<key>.name` and `.description` (features page, permissions).
 - Paths in a registration have no language prefix. In templates use `localePath('/app/...')`.
@@ -106,7 +107,7 @@ change, write back), take the id once and give it to each: `{ workspaceId: useWo
 
 ## What the shell offers
 
-Auto-imported in the app and in every layer.
+Auto-imported in the app and in every layer. The app itself uses nothing of a layer.
 
 | For | Use |
 |---|---|
@@ -127,7 +128,9 @@ Auto-imported in the app and in every layer.
 | One record on its own page | `useRecord(loader)`: like `useLoad()`, with `set(changed)`, and `refresh()` behind what is on screen (`stale` when that failed) |
 | An answer that comes late | `useStillHere()`: whether the page and the workspace are still the ones that asked |
 | A POST that must not run twice | `createOnceKey()`: `keyFor(body)` as the `Idempotency-Key`: each body keeps its own until `renew()`, also when another one is sent in between |
-| The keyboard focus of a page | `usePageFocus(root)`: gives it to the page when what had it is gone |
+| The keyboard focus of a page | `usePageFocus(root)`: gives it to the page when what had it is gone. For one part of it `keepFocus(selector)`, and `rowPlace()` for a list whose row goes away |
+| A change whose answer got lost | `isAnswerLost(error)`: it may have been made all the same, so ask for the list again |
+| Moving something up or down | `movedOrder(group, shown, id, step)`: the whole group in its new order |
 | Money and dates | `<UiMoney :amount :currency plus>`, `formatMoney()`, `formatDate()`, `formatDateTime()` |
 
 Handled centrally, so no screen repeats it: the CSRF cookie, 401 (to sign-in and back), `403 module_disabled`
@@ -164,6 +167,8 @@ mounts the whole app at an address, and `stubApi(page)` from `tests/e2e/support.
 
 ## Rules that tests enforce
 
+- Every registered widget has its name `dashboard.widgets.<key>` in both languages (`tests/widget-names.nuxt.test.ts`).
+- The app uses no composable, helper or component of a layer (`tests/unit/shell-alone.test.ts`).
 - Every i18n key exists in both `i18n/locales/ar.json` and `en.json` (`tests/unit/i18n-parity.test.ts`).
 - The product name is never written in code or templates: use the `app.name` key.
 - Use logical CSS properties (`ms-`, `me-`, `ps-`, `pe-`) so right-to-left works without overrides.

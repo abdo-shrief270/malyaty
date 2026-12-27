@@ -285,5 +285,10 @@
         "reconciled": "Compared an account with its statement"
       }
     }
+  },
+  "dashboard": {
+    "widgets": {
+      "account_balances": "Account balances"
+    }
   }
 }

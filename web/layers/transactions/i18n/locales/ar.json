@@ -335,5 +335,10 @@
         "account_removed": "أزال حسابًا خاصًا من قالب"
       }
     }
+  },
+  "dashboard": {
+    "widgets": {
+      "recent_transactions": "آخر المعاملات"
+    }
   }
 }

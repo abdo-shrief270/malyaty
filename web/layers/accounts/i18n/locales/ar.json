@@ -285,5 +285,10 @@
         "reconciled": "طابق حسابًا مع كشفه"
       }
     }
+  },
+  "dashboard": {
+    "widgets": {
+      "account_balances": "رصيد الحسابات"
+    }
   }
 }
