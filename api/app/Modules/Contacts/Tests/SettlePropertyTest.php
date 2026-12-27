@@ -53,7 +53,7 @@ it('keeps every due equal to what is paid', function (int $seed) {
         $action = $random->getInt(0, 17);
         $response = match ($action) {
             0, 1, 2, 3 => $client->postJson("{$url}/settle", ['account_id' => $account->id, 'status' => $status, ...($random->getInt(0, 3) === 0 ? [] : ['amount' => money($amount, $due->currency)]), ...($account->currency === $due->currency ? [] : ['paid' => money($random->getInt(1, 9999), $account->currency)])]),
-            4, 5, 6 => $client->postJson("{$url}/settle", ['transaction_id' => $id, 'amount' => money($amount, $due->currency)]),
+            4, 5, 6 => $client->postJson("{$url}/settle", ['transaction_id' => $id, ...($random->getInt(0, 3) === 0 ? [] : ['amount' => money($amount, $due->currency)])]),
             7 => is_string($payment) ? $client->deleteJson("{$url}/payments/{$payment}") : $client->deleteJson("/api/v1/dues/{$payment->due_id}/payments/{$payment->id}"),
             8 => $client->patchJson($url, $pick([['is_cancelled' => true], ['is_cancelled' => false], ['direction' => 'payable'], ['contact_id' => $pick($contacts)->id], ['amount' => money(5000, 'USD')]])),
             9 => $client->patchJson($url, ['amount' => money($random->getInt(1, 9000), $due->currency)]),

@@ -265,7 +265,8 @@ paths:
       summary: The balance of an account at the end of a day
       description: >-
         Needs `accounts.view`. The opening balance and every posted transaction up to and with that day; those of later
-        days are not in it. For today that is `current_balance`. Also for an archived account.
+        days are not in it. For today that is `current_balance`. Also for an archived account. `waiting_adjustment` says
+        beforehand that `POST /accounts/{id}/reconcile` would be refused.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - name: "on"
@@ -312,6 +313,10 @@ paths:
         `app_balance` is what `GET /accounts/{id}/balance` answered for the same day, the number the person compared
         with. When the app has another one by now, because somebody recorded something in between, the answer is
         `409 balance_changed` with the new one, and nothing is recorded.
+
+
+        While an earlier adjustment of the account waits, its difference is not in the balance yet and would be recorded a
+        second time. So the answer is `409 adjustment_pending`, for every day and amount, until that one is approved or voided.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -370,8 +375,8 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
-            `balance_changed` (`details.app_balance`): the app's balance of that day is another one now. `account_is_archived`:
-            restore the account first. `idempotency_in_progress`: the first request with this key is still running.
+            `balance_changed` (`details.app_balance`): the app's balance of that day is another one now. `adjustment_pending`
+            (`details.transaction_id`): the last adjustment still waits. `account_is_archived`: restore the account first. `idempotency_in_progress`: the first request with this key is still running.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422":
           description: >-
@@ -415,11 +420,25 @@ components:
   schemas:
     AccountBalanceOnDay:
       type: object
-      required: ["on", balance]
+      required: ["on", balance, waiting_adjustment]
       additionalProperties: false
       properties:
         "on": { type: string, format: date, description: The day that was asked for. }
         balance: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "At the end of that day, with the sign of `current_balance`." }
+        waiting_adjustment:
+          description: >-
+            The adjustment of an earlier comparison that is not in the balance yet, whatever day was asked for. Null when there
+            is none, which is what comparing again needs.
+          anyOf:
+            - type: object
+              required: [transaction_id, status, statement_on, difference]
+              additionalProperties: false
+              properties:
+                transaction_id: { $ref: "#/components/schemas/Ulid" }
+                status: { type: string, enum: [draft, pending] }
+                statement_on: { type: string, format: date, description: The day that was compared. }
+                difference: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What it will change the balance by, signed as `difference` of a reconciliation." }
+            - { type: "null" }
     Reconciliation:
       type: object
       required: [id, statement_on, statement_balance, app_balance, difference, note, adjustment, created_by, created_at]

@@ -25,7 +25,8 @@ use Illuminate\Support\Str;
  * comes in until it is done. So the balance it compares is the one it corrects. Not inside TransactionBook::together(),
  * where balances have not moved yet.
  *
- * It checks no permission. A rule can hold the adjustment back: look at its status.
+ * It checks no permission. A rule can hold the adjustment back: look at its status. Until that one is posted or voided the
+ * account is not compared again (`409 adjustment_pending`).
  */
 final class ReconcileAccount
 {
@@ -47,6 +48,12 @@ final class ReconcileAccount
             $account = Account::query()->visibleTo((string) $this->context->userId())->lockForUpdate()->findOrFail($account->id);
             if ($account->is_archived) {
                 throw ApiException::conflict('account_is_archived', __('accounts::errors.reconcile_archived'));
+            }
+            // Under the lock, which keeps it from being posted meanwhile. The balance does not have that difference yet, so it
+            // would be found and recorded once more.
+            $waiting = Reconciliation::query()->where('account_id', $account->id)->waiting()->first();
+            if ($waiting !== null) {
+                throw ApiException::conflict('adjustment_pending', __('accounts::errors.adjustment_pending'), ['transaction_id' => $waiting->adjustment_transaction_id]);
             }
 
             $real = $data['statement_balance'];

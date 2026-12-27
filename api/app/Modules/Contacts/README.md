@@ -46,9 +46,9 @@ more than its own amount together; one in another currency than the due pays tha
 | Need | Use |
 |---|---|
 | Pay a due with money that moves now (a bill, a claim) | `Actions\RecordDuePayment::handle($due, ['account_id' => ..., 'occurred_on' => ...])`: all that is left, or `amount`. It records the income or the expense with the contact of the due |
-| Pay it with a transaction that is there (an import, a bank's message) | `Actions\LinkDuePayment::handle($due, $transactionId, $amount)`. The acting member has to see the transaction |
+| Pay it with a transaction that is there (an import, a bank's message) | `Actions\LinkDuePayment::handle($due, $transactionId, $amount)`. The acting member has to see the transaction. Without an amount: the smaller of what is left of the two, in one currency |
 | It was the wrong due | `Actions\RemoveDuePayment::handle($due, $paymentId)`. The transaction stays as it is, in the balance too |
-| The payments of a due | `$due->payments()`, with `$due->waiting()` and `$due->unpaid()`. Never show the transaction of one, or who made it, to somebody who does not see it: `Http\Resources\DuePaymentResource` |
+| The payments of a due | `$due->payments()`, with `$due->waiting()` and `$due->unpaid()`. Somebody who does not see the transaction of one is not told which it is, its account, or who made it: `Http\Resources\DuePaymentResource`. Amount, day, status and `created_at` are for everybody who sees the due |
 | A status of your own (`invoices.status`) | Listen to `Events\DueSettledAmountChanged`: every change of what is settled, in the same database transaction. `due.settled` alone says nothing of a part, or of a payment that is taken back |
 
 None of them checks a permission. Look at the `status` of the transaction afterwards: a rule can hold it back.
@@ -63,6 +63,10 @@ None of them checks a permission. Look at the `status` of the transaction afterw
 - **The transaction keeps** type, account, amount, currency and contact while it pays a due (`409 transaction_in_use`,
   module `contacts`). Day, rate, words, categories and tags may change. It can be voided, and a draft be deleted, which
   takes the payment along.
+- **The activity log does not say who paid from a private account.** The payment, the change of the due that follows when it
+  is posted or voided, and taking it off have no actor when the owner of a private transaction does it. Somebody else who
+  takes it off is named. A listener to `DueSettledAmountChanged` that writes an entry of its own must not name the acting
+  member either.
 
 ### Lock order
 
@@ -77,6 +81,11 @@ Everybody takes locks in this order, and skips what they do not need:
 
 Why the turn: a bulk void tells its dues one transaction at a time, in an order nobody chose, and two of those with the
 same dues would wait for each other. It is why everything that changes a due goes through `DueBook`.
+
+Deleting a due is the exception. It needs `for update`, which the foreign key of a payment that is being written and the
+upload of a file hold off, and whoever pays may still wait for a balance and then for the turn. So `DueBook::lockToDelete()`
+takes the turn and does not wait for the due: `409 due_busy`. Everything else that has the turn locks dues with
+`for no key update`, which a payment that is being written does not hold off. Never take `for update` on a due with the turn.
 
 What follows from it for you:
 
@@ -99,13 +108,15 @@ What follows from it for you:
 - **Events.** `Events\DueCreated` (`due.created`) and `Events\DueSettled` (`due.settled`), after the commit, with ids. An
   amount that is lowered to what was paid settles the due as well. A due can be settled more than once, when a payment
   was taken back in between.
-- **Forecast and calendar.** `Support\UpcomingDues::between($from, $to)` gives `DueMovement`s: the day, the remaining
-  Money (negative when it goes out), the title, the contact. Without a start it includes the overdue ones. Dues without a
-  date are never in it. Ask `dues.view` before you show it. A payment that waits is still in what remains: whoever adds
-  pending transactions to a forecast counts it twice unless they take `$due->waiting()` off.
+- **Forecast and calendar.** `Support\UpcomingDues::between($from, $to)` gives `DueMovement`s: the day, what is still to
+  be paid (negative when it goes out), the title, the contact. Without a start it includes the overdue ones. Dues
+  without a date are never in it. Ask `dues.view` before you show it. A payment that waits is taken off, because it is a
+  draft or pending transaction with a day of its own: a forecast adds those from Transactions, and nothing is counted
+  twice.
 - **Totals** in the base currency are converted at today's rates (`Support\BaseTotals`). A currency without a rate is left
   out and named, so a list never fails for want of a rate.
 
 Who may do what: `contacts.*` for contacts, `dues.*` for dues and balances, both with `view`, `create`, `update`, `delete`
 and `manage`. Without `manage`, `update` and `delete` reach what the member made. Paying a due takes `update` for it and
-`transactions.create`, linking also `transactions.view`; taking a payment off takes `update`.
+`transactions.create`, linking also `transactions.view`. Taking a payment off
+takes `update` for the due or for the transaction, which cannot be changed while the payment is there.

@@ -23,7 +23,7 @@ final class CountDuePayments
 
         $this->payments->count(
             DuePayment::query()->where('transaction_id', $event->transaction->id)->pluck('due_id')->all(),
-            $event->transaction->id,
+            $event->transaction,
         );
     }
 }

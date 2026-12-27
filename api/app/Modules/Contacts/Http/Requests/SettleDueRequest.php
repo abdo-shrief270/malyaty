@@ -27,7 +27,7 @@ final class SettleDueRequest extends FormRequest
             return [
                 ...array_fill_keys(self::TO_RECORD, ['missing']),
                 'transaction_id' => ['required', 'bail', 'string', 'ulid'],
-                'amount' => ['required', ...$amount],
+                'amount' => ['filled', ...$amount],
                 'amount.currency' => ['bail', 'string', new KnownCurrency],
             ];
         }
@@ -60,9 +60,12 @@ final class SettleDueRequest extends FormRequest
         return Str::lower((string) $this->validated('transaction_id'));
     }
 
-    public function amount(): Money
+    /** What a link says of it, null for as much as fits. */
+    public function amount(): ?Money
     {
-        return Money::fromArray($this->validated('amount'));
+        $amount = $this->validated('amount');
+
+        return $amount === null ? null : Money::fromArray($amount);
     }
 
     /**

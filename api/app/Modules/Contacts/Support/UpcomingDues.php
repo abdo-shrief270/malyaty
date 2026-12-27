@@ -9,7 +9,8 @@ use App\Modules\Contacts\Models\Due;
  * (docs/01-architecture.md §6, §10). Read-only.
  *
  * Dues without a date are not in it. Overdue ones have a date in the past: ask from null to get them, and decide what
- * day they count for. It does not check who asks: show it only to a member who holds `dues.view`.
+ * day they count for. A payment that is recorded and waits is a transaction of its own, so its part of the due is not in
+ * it. It does not check who asks: show it only to a member who holds `dues.view`.
  */
 final class UpcomingDues
 {
@@ -20,11 +21,11 @@ final class UpcomingDues
      */
     public function between(?string $from, string $to): array
     {
-        $query = Due::query()->outstanding()->with('contact')->where('due_on', '<=', $to)->orderBy('due_on')->orderBy('id');
+        $query = Due::query()->withWaiting()->outstanding()->with('contact')->where('due_on', '<=', $to)->orderBy('due_on')->orderBy('id');
         if ($from !== null) {
             $query->where('due_on', '>=', $from);
         }
 
-        return array_values($query->get()->map(fn (Due $due) => DueMovement::of($due, (string) $due->due_on))->all());
+        return array_values($query->get()->filter(fn (Due $due) => $due->unpaid()->isPositive())->map(fn (Due $due) => DueMovement::of($due, (string) $due->due_on))->all());
     }
 }

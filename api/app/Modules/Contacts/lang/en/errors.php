@@ -12,6 +12,7 @@ return [
     'amount_out_of_range' => 'The amount must be more than zero, and it cannot be this large.',
     'amount_below_settled' => 'The amount cannot be less than what has been paid of it. Payments that are waiting count too.',
     'due_has_payments' => 'Something has been paid of this amount, or a payment is waiting. Its contact, direction and currency are fixed, and it cannot be cancelled or deleted.',
+    'due_busy' => 'Somebody is paying this amount or adding a file to it right now. Try again in a moment.',
     'due_has_origin' => 'This amount comes from another record. Change it there.',
     'due_cancelled' => 'This amount is cancelled, so nothing can be paid of it.',
     'due_over_settled' => 'This is more than what is still owed.',
@@ -24,6 +25,7 @@ return [
     'paid_of_other_currency' => 'Enter what moved in the account in its currency, :currency.',
     'paid_is_amount' => 'The account has the same currency, so the same amount moves.',
 
+    'amount_needed' => 'The transaction has another currency. Enter what it pays here, in :currency.',
     'transaction_unknown' => 'This transaction does not exist in this workspace.',
     'transaction_is_void' => 'This transaction is void, so it pays nothing.',
     'transaction_is_transfer' => 'A transfer between accounts pays nobody. Choose an income or an expense.',

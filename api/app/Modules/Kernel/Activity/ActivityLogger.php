@@ -33,12 +33,15 @@ final class ActivityLogger
 
     /**
      * @param  array<string, mixed>  $changes
+     * @param  bool  $withoutActor  says what happened and not who did it: no user, address or device. For an entry about a
+     *                              shared row that everybody reads, where who acted would give away something private. What
+     *                              support did is still marked as such
      */
-    public function record(string $action, Model $subject, array $changes = [], ?string $userId = null): ActivityLog
+    public function record(string $action, Model $subject, array $changes = [], ?string $userId = null, bool $withoutActor = false): ActivityLog
     {
         $this->workspace->requireId('Writing the activity log');
 
-        $user = $userId ?? $this->workspace->userId() ?? $this->auth->guard()->id();
+        $user = $withoutActor ? null : $userId ?? $this->workspace->userId() ?? $this->auth->guard()->id();
 
         return ActivityLog::query()->create([
             'user_id' => $user === null ? null : (string) $user,
@@ -49,8 +52,8 @@ final class ActivityLogger
             'subject_id' => (string) $subject->getKey(),
             'changes' => $changes,
             'private_to' => $this->privateTo($subject),
-            'ip' => $this->request->ip(),
-            'user_agent' => mb_substr((string) $this->request->userAgent(), 0, 500) ?: null,
+            'ip' => $withoutActor ? null : $this->request->ip(),
+            'user_agent' => $withoutActor ? null : (mb_substr((string) $this->request->userAgent(), 0, 500) ?: null),
         ]);
     }
 
