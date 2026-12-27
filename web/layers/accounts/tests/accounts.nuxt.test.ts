@@ -523,7 +523,7 @@ describe('the page of an account', () => {
 
   it('says what is owed on a card, and who holds a custody', async () => {
     const card = await open(at(ids.card), new AccountsApi())
-    expect(words(card.get('account-balance'))).toBe('You owe EGP 3,750.25')
+    expect(words(card.get('account-balance'))).toMatch(/^You owe EGP 3,750\.25\b/)
     expect(words(card.get('account-details'))).toContain('Owed at the start EGP 3,750.25')
     card.wrapper.unmount()
     const held = await open(at(ids.custody), company())

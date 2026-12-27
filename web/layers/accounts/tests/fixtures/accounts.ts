@@ -1,4 +1,4 @@
-import type { Account, AccountTotals } from '#layers/accounts/app/types/accounts'
+import type { Account, AccountTotals, Reconciliation } from '#layers/accounts/app/types/accounts'
 import * as shell from '../../../../tests/fixtures/data'
 
 // Sample answers of GET /accounts, checked against the contract in contract.test.ts.
@@ -51,6 +51,7 @@ export const accounts: Account[] = [
 /** Only in a business workspace. */
 export const custody = account({ id: ids.custody, type: 'custody', name: 'Site expenses', holder: { id: sara, name: 'Sara Nabil' }, amount: 500_000, include_in_safe_to_spend: false, can: { ...everything, change_visibility: false }, sort: 9 })
 
+export const today = '2026-12-22'
 export const egp = (amount: number) => ({ amount, currency: 'EGP' })
 export const totals = (changes: Partial<AccountTotals> = {}): AccountTotals => ({
   assets: egp(14_469_650),
@@ -61,3 +62,24 @@ export const totals = (changes: Partial<AccountTotals> = {}): AccountTotals => (
   missing_currencies: [],
   ...changes,
 })
+
+export const check = (changes: Partial<Reconciliation> = {}): Reconciliation => ({
+  id: id(51),
+  statement_on: '2026-12-15',
+  statement_balance: egp(85_000),
+  app_balance: egp(85_000),
+  difference: egp(0),
+  note: null,
+  adjustment: null,
+  created_by: { id: shell.ids.user, name: 'Omar Adel' },
+  created_at: '2026-12-15T18:00:00Z',
+  ...changes,
+})
+
+/** The last one first: one that waits, one that was cancelled, one that is recorded, one that matched. */
+export const checks: Reconciliation[] = [
+  check({ id: id(55), statement_on: '2026-12-21', statement_balance: egp(97_000), difference: egp(12_000), adjustment: { transaction_id: id(65), status: 'pending' } }),
+  check({ id: id(54), statement_on: '2026-12-10', statement_balance: egp(80_000), difference: egp(-5_000), note: 'Counted twice', adjustment: { transaction_id: id(64), status: 'void' } }),
+  check({ id: id(53), statement_on: '2026-12-05', statement_balance: egp(80_000), difference: egp(-5_000), adjustment: { transaction_id: id(63), status: 'posted' } }),
+  check({ id: id(52), statement_on: '2026-12-01', created_by: null }),
+]
