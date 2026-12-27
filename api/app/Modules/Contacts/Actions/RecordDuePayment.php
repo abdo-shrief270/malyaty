@@ -25,8 +25,8 @@ use Illuminate\Support\Str;
  * It checks no permission. Look at `$payment->transaction->status`: a rule can hold it back, and then the due waits too. The
  * due you passed is stale afterwards.
  *
- * One due in one database transaction: it ends by locking the due, and nothing may lock an account after that. For the
- * same reason lock the row of your own record before you call it or in DueSettledAmountChanged, not a due.
+ * One due in one database transaction: it ends by locking the due, and nothing may lock an account after that. The row of
+ * your own record comes after the due, in DueSettledAmountChanged: do not lock it before you call this (README.md).
  */
 final class RecordDuePayment
 {

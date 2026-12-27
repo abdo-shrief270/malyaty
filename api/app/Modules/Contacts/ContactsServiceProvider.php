@@ -29,7 +29,7 @@ final class ContactsServiceProvider extends ServiceProvider
         Relation::morphMap(['contact' => Contact::class]);
         $this->app->make(AttachableTypes::class)->register('due', Due::class, 'contacts');
 
-        // What pays a due (WP-108).
+        // The transactions that pay a due.
         Event::listen(TransactionEffectChanged::class, CountDuePayments::class);
         $this->app->make(TransactionHolds::class)->register('contacts', KeepPayingTransaction::holds(...));
         Event::listen('eloquent.updating: '.Transaction::class, [KeepPayingTransaction::class, 'updating']);

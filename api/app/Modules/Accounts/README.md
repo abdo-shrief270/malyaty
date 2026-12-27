@@ -1,7 +1,8 @@
 # Accounts
 
-Accounts, their balances and who sees them (WP-102). A core module: always on. The endpoints, the types and the totals
-are described in `/contracts/openapi/accounts.yaml`. Reconciliation is WP-108, cards are WP-301, custody flows are WP-403.
+Accounts, their balances, who sees them (WP-102), and the comparison with a statement (WP-108). A core module: always on.
+The endpoints, the types and the totals are described in `/contracts/openapi/accounts.yaml`. Cards are WP-301, custody
+flows are WP-403.
 
 What other modules use:
 
@@ -16,6 +17,8 @@ What other modules use:
 | To create an account | `Actions\CreateAccount::handle([...])` for the acting member, then `Actions\SwitchOnModulesForAccount::handle($account)` after the outermost transaction has ended |
 | Accounts in the base currency | `Support\AccountTotals::of($query)` for a query that went through `visibleTo` |
 | The number of private accounts on the members screen | `Support\PrivateAccountCount::byMember()`: `[user id => count]`. Nothing else about a private account may be shown to others |
+| What a balance was at the end of a day | `Support\BalanceOnDay::of($account, '2026-03-31')` for an account that went through `visibleTo` |
+| To bring an account in line with its statement | `Actions\ReconcileAccount::handle($account, ['statement_balance' => $real, 'app_balance' => $seen, 'statement_on' => ...])`, not inside `TransactionBook::together()` |
 | Tests | `Testing\Accounts::make($workspace, ['type' => 'bank', 'visibility' => 'private'], 5000, as: $member)` |
 
 ## Balances
@@ -41,8 +44,24 @@ were being recorded in it are committed and visible, and no new one comes in. A 
 **every** row of the account (other members' rows too, without `visibleTo`), and undoes the change when it throws. WP-106
 has to decide what becomes of the entries other members made in an account that is hidden from them.
 
+## Reconciliation
+
+- The balance of a day is the opening balance plus what is posted up to and with that day. What was recorded for a day
+  before the opening balance counts, as it does in `current_balance`.
+- The person sends the balance they saw in the app with the real one. When it is another one by now: `409 balance_changed`
+  with the new one, and nothing is recorded. So nobody corrects an entry away that came in between.
+- A difference becomes one transaction, the adjustment, with the `source_ref` `reconciliation:<id>`. It keeps its amount,
+  type, account, day, rate and split (`409 transaction_in_use`, module `accounts`), and can be voided. The history then
+  shows it as void. A rule can hold it back, and then the balance is not the real one yet.
+- A reconciliation has no visibility of its own: read it through its account, which went through `visibleTo`. An account
+  that has one is in use and cannot be deleted.
+- **Lock order:** `ReconcileAccount` takes the account `for update` before anything else. It waits for every entry that is
+  being recorded in the account, and no new one comes in. After it come the rows and the balance of the adjustment, as in
+  README.md of Transactions. Lock no other account before you call it.
+
 ## Who may do what
 
 `accounts.view` reads, `accounts.create` creates, `accounts.update` (with archive and restore) and `accounts.delete` reach
-the accounts the member created, with `accounts.manage` every shared one. So a viewer reads, a member also creates accounts
+the accounts the member created, with `accounts.manage` every shared one. To reconcile takes `accounts.view` for the account
+and `transactions.create`, because it changes nothing but the balance. So a viewer reads, a member also creates accounts
 and changes their own, an admin and the owner change every shared one.
