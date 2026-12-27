@@ -89,12 +89,11 @@ const categoryOf = (kind: string): string | null => (categories.find(filters.cat
 
 const nameOf = (keys: ReportNarrowing[]): string => keys.map((key) => t(`reports.filter.${key}`)).join(t('categories.comma'))
 
-async function clear(): Promise<void> {
-  props.of.clear()
-  // The button goes away with the filters.
-  await nextTick()
-  await keepFocus(`[aria-controls="${id}-more"]`)
-}
+// The button that cleared them goes away with the last one.
+watch(
+  () => used.value.length,
+  (count) => !count && void keepFocus(`[aria-controls="${id}-more"]`),
+)
 
 const dayClasses = 'min-h-12 w-full rounded-button border bg-ground px-4 text-body text-ink'
 </script>
@@ -113,7 +112,7 @@ const dayClasses = 'min-h-12 w-full rounded-button border bg-ground px-4 text-bo
       </div>
       <div class="flex min-h-12 flex-wrap items-center gap-3">
         <UiButton v-if="hasMore" variant="secondary" size="sm" icon="filter" :aria-expanded="isOpen" :aria-controls="`${id}-more`" data-testid="more-filters" @click="isOpen = !isOpen">{{ used.length ? t('reports.filter.more_count', { count: used.length }) : t('reports.filter.more') }}</UiButton>
-        <UiButton v-if="used.length" variant="link" data-testid="clear-filters" @click="clear">{{ t('reports.filter.clear') }}</UiButton>
+        <UiButton v-if="used.length" variant="link" data-testid="clear-filters" @click="of.clear()">{{ t('reports.filter.clear') }}</UiButton>
       </div>
     </div>
     <div v-if="period === 'days'" class="grid max-w-2xl items-start gap-3 sm:grid-cols-2" data-testid="own-days">

@@ -14,11 +14,12 @@ const isEmpty = computed(() => !!data.value && !data.value.categories.length)
 </script>
 
 <template>
-  <UiCard :title="t('reports.widgets.top_categories')" class="h-full" data-testid="top-categories">
+  <UiCard :title="t('reports.widgets.top_categories')" class="h-full outline-none" tabindex="-1" data-testid="top-categories">
     <template v-if="data && !isEmpty" #action>
       <NuxtLink :to="localePath('/app/reports')" class="-my-2 inline-flex min-h-11 items-center text-button text-primary hover:text-primary-strong" data-testid="all-categories">{{ t('reports.widgets.all') }}</NuxtLink>
     </template>
-    <UiAsync :pending="!data && !failed" :error="failed" :empty="isEmpty" @retry="retry">
+    <UiErrorState v-if="failed" :message="t('states.error')" @retry="retry" />
+    <UiAsync v-else :pending="!data" :empty="isEmpty">
       <template #empty>
         <UiEmptyState :message="t('reports.widgets.empty_expense')" :action-label="can('transactions.create') ? t('reports.widgets.first') : undefined" :action-to="can('transactions.create') ? localePath('/app/transactions/new?type=expense') : undefined" />
       </template>

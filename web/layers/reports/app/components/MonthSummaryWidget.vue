@@ -29,11 +29,12 @@ const comparison = computed(() => {
 </script>
 
 <template>
-  <UiCard :title="t('reports.widgets.month_summary')" class="h-full" data-testid="month-summary">
+  <UiCard :title="t('reports.widgets.month_summary')" class="h-full outline-none" tabindex="-1" data-testid="month-summary">
     <template v-if="data" #action>
       <NuxtLink :to="localePath('/app/reports')" class="-my-2 inline-flex min-h-11 items-center text-button text-primary hover:text-primary-strong" data-testid="to-reports">{{ t('reports.widgets.open') }}</NuxtLink>
     </template>
-    <UiAsync :pending="!data && !failed" :error="failed" :empty="isEmpty" :skeleton-count="2" @retry="retry">
+    <UiErrorState v-if="failed" :message="t('states.error')" @retry="retry" />
+    <UiAsync v-else :pending="!data" :empty="isEmpty" :skeleton-count="2">
       <template #empty>
         <UiEmptyState :message="t('reports.widgets.empty')" :action-label="can('transactions.create') ? t('reports.widgets.first') : undefined" :action-to="can('transactions.create') ? localePath('/app/transactions/new') : undefined" />
       </template>

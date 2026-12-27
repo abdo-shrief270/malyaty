@@ -65,10 +65,12 @@ export function useReportWidget<K extends ReportWidgetKey>(key: K) {
     }
   }
 
-  const retry = (): Promise<void> => {
+  function retry(): void {
     const failed = there().filter((item) => failures.value[item])
     failures.value = {}
-    return ask(failed)
+    void ask(failed)
+    // The button went away: the focus stays with the card.
+    void keepFocus(`[data-widget="${key}"] [tabindex="-1"]`)
   }
 
   /** Both widgets notice a change at the same moment. */

@@ -66,6 +66,7 @@ async function send(what: 'save' | 'standard'): Promise<void> {
   if (saving.value) return
   saving.value = what
   failure.value = null
+  let back = `[data-testid="arrange-${what}"]`
   try {
     if (what === 'save') await arrangement.save(widgets.value)
     else await arrangement.standard()
@@ -73,6 +74,7 @@ async function send(what: 'save' | 'standard'): Promise<void> {
     if (what === 'save') {
       start.value = widgets.value
       open.value = false
+      back = '[data-testid="arrange-home"]'
       toasts.success(t('dashboard.arrange.done'))
     } else {
       // What was chosen to be shown or hidden meanwhile stays, to be saved.
@@ -89,7 +91,7 @@ async function send(what: 'save' | 'standard'): Promise<void> {
     saving.value = null
   }
   // The button was off meanwhile.
-  await keepFocus(open.value ? `[data-testid="arrange-${what}"]` : '[data-testid="arrange-home"]')
+  await keepFocus(back)
 }
 </script>
 
