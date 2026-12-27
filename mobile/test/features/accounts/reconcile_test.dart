@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/core/privacy/balance_visibility.dart';
 import 'package:malyaty/features/accounts/accounts_feature.dart';
+import 'package:malyaty/features/transactions/transactions_feature.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
@@ -204,6 +205,18 @@ void main() {
         find.descendant(of: byKey('account-checks'), matching: find.text(t('common.try_again'))),
       );
       expect(byKey('check-c1'), findsOneWidget);
+    });
+
+    testWidgets('loading again without an answer keeps what was there, and a refusal does not', (tester) async {
+      final h = await openPage(tester, checks: [checkJson('c1')]);
+      h.api.on(history, (_) => throw http.ClientException('lost'));
+      h.container.read(transactionChangesProvider.notifier).reload();
+      await tester.pumpAndSettle();
+      await scrollTo(tester, byKey('check-c1'));
+      h.api.fails(history, 403, 'forbidden');
+      h.container.read(transactionChangesProvider.notifier).reload();
+      await tester.pumpAndSettle();
+      expect(byKey('check-c1'), findsNothing);
     });
 
     testWidgets('hidden amounts give nothing away, also not which way it went', (tester) async {
