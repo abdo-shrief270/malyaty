@@ -67,6 +67,8 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
       setState(() => _busy = null);
       return true;
     } on ApiFailure catch (failure) {
+      // Its status says whether it was done: it is never cancelled or recorded twice.
+      _once.forgetIfStuck(failure, container.read(clockProvider)());
       if (mounted && isPageOpen(context)) {
         setState(() {
           _busy = null;

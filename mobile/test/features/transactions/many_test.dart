@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/features/transactions/domain/transaction.dart' show maxAtOnce;
 
+import '../../support/fakes.dart';
 import '../../support/harness.dart';
+
 import 'support.dart';
 
 void main() {
@@ -124,6 +126,55 @@ void main() {
     expect(find.text(t('transactions.error.maybe_done')), findsOneWidget);
     expect(h.keysOf(bulk), hasLength(2));
     expect(h.keysOf(bulk).toSet(), hasLength(1));
+  });
+
+  testWidgets('after an error of the service the same change is asked anew', (tester) async {
+    final h = await choose(tester, ['e4']);
+    h.api.fails(bulk, 500, 'server_error');
+    for (var i = 0; i < 2; i++) {
+      await tapKey(tester, 'many-change');
+      await tapKey(tester, 'many-contact');
+      await tapText(tester, t('contacts.pick_none'));
+    }
+    expect(h.keysOf(bulk).toSet(), hasLength(2));
+  });
+
+  group('recording several', () {
+    Future<EntriesHarness> record(
+      WidgetTester tester,
+      List<String> ids, {
+      required List<String> recorded,
+      List<String> gone = const [],
+    }) async {
+      final h = await choose(tester, ids);
+      h.api.on(bulk, (_) {
+        for (final id in recorded) {
+          h.change(id, {'status': 'posted'});
+        }
+        h.entries = [...h.entries.where((entry) => !gone.contains(entry['id']))];
+        return FakeApi.jsonResponse({'data': <String, dynamic>{}});
+      });
+      await tapKey(tester, 'many-change');
+      await tapKey(tester, 'many-post');
+      await tapText(tester, t('transactions.post'));
+      return h;
+    }
+
+    testWidgets('says how many when all of them are recorded', (tester) async {
+      await record(tester, ['e3', 'e4'], recorded: ['e3', 'e4']);
+      expect(find.text(t('transactions.many.done', params: {'count': 2})), findsOneWidget);
+    });
+
+    testWidgets('does not count one that waits for approval', (tester) async {
+      await record(tester, ['e3', 'e4'], recorded: ['e4']);
+      expect(find.text(t('transactions.many.done_approval')), findsOneWidget);
+      expect(find.text(t('transactions.many.done', params: {'count': 2})), findsNothing);
+    });
+
+    testWidgets('promises nothing about one that is not in the list any more', (tester) async {
+      await record(tester, ['e3', 'e4'], recorded: ['e3', 'e4'], gone: ['e3']);
+      expect(find.text(t('transactions.many.done_approval')), findsOneWidget);
+    });
   });
 
   testWidgets('another filter lets the choice go, and says so', (tester) async {

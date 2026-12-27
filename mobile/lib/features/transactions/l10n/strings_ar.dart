@@ -62,6 +62,7 @@ const Map<String, String> transactionsAr = {
   'transactions.many.let_go': 'تغيّرت القائمة، فأُلغي اختيارك.',
   'transactions.many.limit': 'يمكنك تعديل {count} كحد أقصى في المرة الواحدة.',
   'transactions.many.done': 'تم. عدد ما تغيّر: {count}.',
+  'transactions.many.done_approval': 'تم. ما يحتاج موافقة أولًا ما زال ينتظرها.',
   'transactions.many.what': 'ماذا تريد أن تفعل؟',
   'transactions.many.nothing': 'لا يمكنك تعديل هذه المعاملات.',
   'transactions.many.one_kind': 'اختر ما صرفته فقط، أو ما استلمته فقط.',
@@ -120,6 +121,7 @@ const Map<String, String> transactionsAr = {
 
   // Adding and changing
   'transactions.add': 'أضف',
+  'transactions.add_one': 'أضف معاملة',
   'transactions.description': 'لأي شيء كان؟',
   'transactions.description_hint': 'مثال: غداء، تاكسي',
   'transactions.more': 'تفاصيل أكثر',
@@ -128,6 +130,8 @@ const Map<String, String> transactionsAr = {
   'transactions.pick_from': 'من أي حساب؟',
   'transactions.pick_to': 'إلى أي حساب؟',
   'transactions.first_account': 'أضف حسابًا أولًا، ثم سجّل ما يدخل إليه ويخرج منه.',
+  'transactions.private_side':
+      'أنت فقط ترى جانب الحساب الخاص. يرى الآخرون الجانب الآخر، ومعه ما تكتبه هنا: لأي شيء كان، وجهة الاتصال، والوسوم.',
   'transactions.no_name': 'لا يمكن عرضه',
   'transactions.amount_show': 'أظهره لتعديله',
   'transactions.rate_none': 'لا يوجد سعر لهذا اليوم. اكتب السعر الذي تعرفه.',
@@ -180,6 +184,8 @@ const Map<String, String> transactionsAr = {
   'templates.shared_off': 'لا يراه غيرك.',
   'templates.actions': 'المزيد من {name}',
   'templates.used': 'تم تسجيل {name}.',
+  'templates.in_form': 'افتحه وغيّر ما يلزم',
+  'templates.other_currency': 'المبلغ في القالب بعملة {currency}. اختر حسابًا بها، أو حسابًا آخر واكتب المبلغ من جديد.',
   'templates.delete': 'احذف القالب',
   'templates.delete_title': 'حذف {name}؟',
   'templates.delete_help': 'ما سُجّل به يبقى كما هو.',
@@ -193,6 +199,10 @@ const Map<String, String> transactionsAr = {
   // What went wrong
   'transactions.error.maybe_added': 'لم يصل الرد، وربما سُجّلت. إذا حاولت مرة أخرى دون تغيير شيء فلن تُسجّل مرتين. إذا أردت التغيير فراجع القائمة أولًا.',
   'transactions.error.maybe_added_look': 'حدث خطأ، وربما سُجّلت. راجع القائمة قبل أن تضيفها مرة أخرى.',
+  'transactions.error.maybe_added_new':
+      'حدث خطأ عندنا، وربما سُجّلت المعاملة. راجع القائمة أولًا. إذا لم تجدها فيها، فسجّلها من جديد.',
+  'transactions.unsure.look': 'افتح القائمة',
+  'transactions.unsure.again': 'ليست في القائمة، سجّلها',
   'transactions.error.maybe_done': 'لم يصل الرد، وربما تم ما طلبته. راجعه قبل أن تحاول مرة أخرى.',
   'templates.error.maybe_added': 'لم يصل الرد، وربما حُفظ القالب. راجع القائمة قبل أن تضيفه مرة أخرى.',
   'transactions.error.in_progress': 'ما زال طلبك الأول قيد الحفظ. انتظر قليلًا ثم حاول مرة أخرى.',

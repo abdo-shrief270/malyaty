@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -51,12 +52,45 @@ Future<T> _never<T>() => Completer<T>().future;
 // ---------------------------------------------------------------------------------------------------------------
 // Writes
 
-/// The key of one thing somebody records. The shell's key ends with every answer that could be read as JSON; this one
-/// stays also after an answer without a transaction in it, so that "try again" can never record it twice. It ends with
-/// the form or the sheet it belongs to.
+/// The keys of one thing somebody records, one for each content it was sent with. The shell's key ends with every answer
+/// that could be read as JSON, and with every change of the content. Here each content keeps its own until it is
+/// recorded: whoever loses an answer, changes something, is refused and changes it back sends the first request again,
+/// and that is not recorded twice. The keys end with the form or the sheet they belong to.
 class OnceKey extends IdempotencyKey {
+  final _keys = <String, String>{};
+
+  /// When the API first said of a key that its request is still running.
+  final _running = <String, DateTime>{};
+  String? _last;
+
+  /// The API lets a request run for a minute. One that crashed holds its key for longer.
+  static const _longestRequest = Duration(minutes: 2);
+
+  @override
+  String forBody(Object? body) => _last = _keys.putIfAbsent(jsonEncode(body), () => IdempotencyKey().forBody(body));
+
   @override
   void renew() {}
+
+  /// Whether sending the same again, after [failure] at the moment [now], brings nothing but the same failure: the API
+  /// keeps its answer to a key for a day, also one that says it failed. After `502` and `504` it may still be working on
+  /// the request, and its key says so.
+  bool isStuck(ApiFailure failure, DateTime now) => switch (failure) {
+    ApiFailure(code: 'idempotency_in_progress') =>
+      now.difference(_running.putIfAbsent(_last ?? '', () => now)) > _longestRequest,
+    ApiFailure(code: 'idempotency_key_reused') => true,
+    ServerFailure(:final status) => !const {502, 503, 504}.contains(status),
+    _ => false,
+  };
+
+  /// What is sent next is something new, also when it says the same.
+  void forget() => _keys.clear();
+
+  /// After the [failure] of something that is not done twice anyway, because the status of the record or the nature of
+  /// the change prevents it: a new key where only that brings another answer.
+  void forgetIfStuck(ApiFailure failure, DateTime now) {
+    if (isStuck(failure, now) || failure.status == 503) forget();
+  }
 }
 
 /// What a write did in the workspace of [owner]: [saved] is new or changed, [goneId] is deleted. Neither when nobody
@@ -577,7 +611,7 @@ final transactionProvider = Provider.autoDispose.family<AsyncValue<Loaded<Transa
 // What a form starts with
 
 /// The account a new transaction starts with: the last one that was used on this phone by this user in this workspace,
-/// or the first one money is spent from. The id is kept with what the phone shows, so signing out forgets it.
+/// or the first one that counts in what can be spent. The id is kept with what the phone shows, so signing out forgets it.
 class LastAccount {
   const LastAccount(this._ref);
 
@@ -589,7 +623,7 @@ class LastAccount {
   Account? choose(List<Account> inUse) {
     final last = asString(_ref.read(displayCacheProvider).read(_name)?['id']);
     return inUse.where((account) => account.id == last).firstOrNull ??
-        inUse.where((account) => account.type.isSpendable).firstOrNull ??
+        inUse.where((account) => account.inSafeToSpend).firstOrNull ??
         inUse.firstOrNull;
   }
 

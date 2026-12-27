@@ -93,14 +93,16 @@ String transactionsFailureMessage(AppStrings strings, Object error, [Tried tried
   final code = error is ApiFailure ? error.code : '';
   if (isLost(error) && tried != Tried.load) {
     return strings.t(switch (tried) {
-      // The API keeps its answer to a request that failed there: sending it again brings the same one.
-      Tried.record when error is ServerFailure => 'transactions.error.maybe_added_look',
+      // The API keeps its answer to a request that failed there: sending it again brings the same one. 502 and 504 are of
+      // a proxy that got no answer.
+      Tried.record when error is ServerFailure && !const {502, 504}.contains(error.status) =>
+        'transactions.error.maybe_added_new',
       Tried.record => 'transactions.error.maybe_added',
       Tried.addTemplate => 'templates.error.maybe_added',
       _ => 'transactions.error.maybe_done',
     });
   }
-  if (code == 'idempotency_key_reused') return strings.t('transactions.error.maybe_added_look');
+  if (code == 'idempotency_key_reused') return strings.t('transactions.error.maybe_added_new');
   // A field no form shows by itself: its own message says more than "check what you entered".
   if (error is ValidationFailure && error.fields.isNotEmpty) return error.first(error.fields.keys.first)!;
   if (error is ApiFailure && code == 'exchange_rate_missing') {
@@ -113,10 +115,13 @@ String transactionsFailureMessage(AppStrings strings, Object error, [Tried tried
   return refusalMessage(strings, code) ?? failureMessage(strings, error);
 }
 
+/// Whether nobody knows if what ended with [failure] was recorded. While the first try is still running too.
+bool mayBeRecorded(ApiFailure failure) => isLost(failure) || failure.code.startsWith('idempotency_');
+
 /// What to say about something that failed after its form was left. The next form records anew, so it never promises
 /// that a second try is safe.
 String leftFormMessage(AppStrings strings, ApiFailure failure, Tried tried) {
-  final unknown = isLost(failure) || failure.code.startsWith('idempotency_');
+  final unknown = mayBeRecorded(failure);
   if (unknown && tried == Tried.record) return strings.t('transactions.error.maybe_added_look');
   if (unknown) return transactionsFailureMessage(strings, failure, tried);
   return strings.t('leave.not_saved', {'reason': transactionsFailureMessage(strings, failure, tried)});
@@ -148,6 +153,58 @@ class TransactionsError extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Says that something may be recorded, after [failure], and how to find out. Sending the same again does no harm
+/// (`OnceKey`). Only when it [isStuck] a new request is needed: that one can record it twice, so it is asked for on
+/// purpose, with [onAgain].
+class UnsureNotice extends ConsumerWidget {
+  const UnsureNotice(this.failure, {super.key, required this.isStuck, required this.onLook, required this.onAgain});
+
+  final ApiFailure failure;
+  final bool isStuck;
+
+  /// Opens the list.
+  final VoidCallback onLook;
+
+  /// Null while it is on its way.
+  final VoidCallback? onAgain;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
+    liveRegion: true,
+    child: Container(
+      padding: const EdgeInsetsDirectional.all(AppSpacing.lg),
+      decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isStuck
+                ? context.t('transactions.error.maybe_added_new')
+                : transactionsFailureMessage(context.strings, failure, Tried.record),
+            key: const Key('form-error'),
+            style: AppText.body.copyWith(color: AppColors.primaryStrong),
+          ),
+          if (ref.watch(canProvider('transactions.view')))
+            AppButton(
+              key: const Key('unsure-look'),
+              label: context.t('transactions.unsure.look'),
+              kind: AppButtonKind.text,
+              expand: false,
+              onPressed: onLook,
+            ),
+          if (isStuck)
+            AppButton(
+              key: const Key('unsure-again'),
+              label: context.t('transactions.unsure.again'),
+              kind: AppButtonKind.secondary,
+              onPressed: onAgain,
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// `lines` of `payload.lines.2.amount`.

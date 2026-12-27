@@ -63,6 +63,7 @@ const Map<String, String> transactionsEn = {
   'transactions.many.let_go': 'The list changed, so nothing is chosen any more.',
   'transactions.many.limit': 'You can change up to {count} at once.',
   'transactions.many.done': 'Done. Changed: {count}.',
+  'transactions.many.done_approval': 'Done. What needs approval first still waits for it.',
   'transactions.many.what': 'What do you want to do?',
   'transactions.many.nothing': 'You cannot change these transactions.',
   'transactions.many.one_kind': 'Choose only what you spent, or only what you received.',
@@ -122,6 +123,7 @@ const Map<String, String> transactionsEn = {
 
   // Adding and changing
   'transactions.add': 'Add',
+  'transactions.add_one': 'Add a transaction',
   'transactions.description': 'What was it for?',
   'transactions.description_hint': 'For example: lunch, taxi',
   'transactions.more': 'More details',
@@ -130,6 +132,7 @@ const Map<String, String> transactionsEn = {
   'transactions.pick_from': 'From which account?',
   'transactions.pick_to': 'To which account?',
   'transactions.first_account': 'Add an account first, then record what goes in and out of it.',
+  'transactions.private_side': 'Only you see the side of the private account. The others see the other side, with what you write here: what it was for, the contact and the tags.',
   'transactions.no_name': 'Cannot be shown',
   'transactions.amount_show': 'Show it to change it',
   'transactions.rate_none': 'There is no rate for this day. Type the rate you know.',
@@ -185,6 +188,9 @@ const Map<String, String> transactionsEn = {
   'templates.shared_off': 'Only you see it.',
   'templates.actions': 'More for {name}',
   'templates.used': '{name} is recorded.',
+  'templates.in_form': 'Open it and change what is needed',
+  'templates.other_currency':
+      'The amount in the template is in {currency}. Choose an account in it, or another one and type the amount again.',
   'templates.delete': 'Delete the template',
   'templates.delete_title': 'Delete {name}?',
   'templates.delete_help': 'What was recorded with it stays.',
@@ -199,6 +205,9 @@ const Map<String, String> transactionsEn = {
   'transactions.error.maybe_added': 'No answer came, and it may have been recorded. Trying again without a change never records it twice. If you want to change something, look in the list first.',
   'transactions.error.maybe_added_look':
       'Something went wrong, and it may have been recorded. Look in the list before you add it again.',
+  'transactions.error.maybe_added_new': 'Something went wrong on our side, and it may be recorded. Look in the list first. If it is not there, record it as a new one.',
+  'transactions.unsure.look': 'Open the list',
+  'transactions.unsure.again': 'It is not there, record it',
   'transactions.error.maybe_done': 'No answer came, and it may have been done. Check before you try again.',
   'templates.error.maybe_added':
       'No answer came, and the template may have been saved. Look in the list before you add it again.',
