@@ -60,15 +60,19 @@ final class DuePayments
             'amount' => $amount,
             'created_by' => $this->context->userId(),
         ]);
-        $this->log('due.payment_added', $payment);
+        $this->log('due.payment_added', $payment, $transaction);
 
         return $payment;
     }
 
-    /** Without counting: the caller does that, except for a draft that is deleted, which never counted. */
-    public function remove(DuePayment $payment): void
+    /**
+     * Without counting: the caller does that, except for a draft that is deleted, which never counted.
+     *
+     * @param  Transaction  $transaction  that of the payment, deleted or not
+     */
+    public function remove(DuePayment $payment, Transaction $transaction): void
     {
-        $this->log('due.payment_removed', $payment);
+        $this->log('due.payment_removed', $payment, $transaction);
         $payment->delete();
     }
 
@@ -80,7 +84,7 @@ final class DuePayments
      */
     public function confirm(Due $asRead, DuePayment $payment, bool $isRest = false): void
     {
-        $this->count([$asRead->id], $payment->transaction_id);
+        $this->count([$asRead->id], $payment->transaction);
 
         $due = Due::query()->findOrFail($asRead->id);
         if ($due->contact_id !== $asRead->contact_id || $due->direction !== $asRead->direction || ($isRest && ! $due->unpaid()->isZero())) {
@@ -92,9 +96,9 @@ final class DuePayments
      * Brings the settled amount of these dues in line with their payments.
      *
      * @param  array<string>  $dueIds
-     * @param  string  $transactionId  whose payments changed: what is refused is refused to them
+     * @param  Transaction  $transaction  whose payments changed: what is refused is refused to them
      */
-    public function count(array $dueIds, string $transactionId): void
+    public function count(array $dueIds, Transaction $transaction): void
     {
         if ($dueIds === []) {
             return;
@@ -110,15 +114,38 @@ final class DuePayments
                 continue;
             }
             // Read after the lock: whoever changed one of them before us had to have it, too.
-            $standing = $due->payments()->with('transaction')->get()->filter(fn (DuePayment $payment) => $payment->stands());
+            $payments = $due->payments()->with('transaction')->get();
+            $standing = $payments->filter(fn (DuePayment $payment) => $payment->stands());
             if ($standing->isNotEmpty()) {
-                $this->ensureFits($due, $standing, $transactionId);
+                $this->ensureFits($due, $standing, $transaction->id);
             }
-            $posted = self::sum($standing->filter(fn (DuePayment $payment) => $payment->transaction->isPosted()));
-            if ($posted !== $due->settled->amount) {
-                $this->changeSettledAmount->handle($due, Money::of($posted - $due->settled->amount, $due->currency));
+            $change = self::sum($standing->filter(fn (DuePayment $payment) => $payment->transaction->isPosted())) - $due->settled->amount;
+            if ($change !== 0) {
+                $this->changeSettledAmount->handle($due, Money::of($change, $due->currency), $this->isPrivateChange($change, $payments, $transaction));
             }
         }
+    }
+
+    /**
+     * Whether the entry about this change would tell everybody who paid from a private account. Many that are posted or voided
+     * as one are all counted with the first of them, so there the others are looked at, too.
+     *
+     * @param  Collection<int, DuePayment>  $payments
+     */
+    private function isPrivateChange(int $change, Collection $payments, Transaction $transaction): bool
+    {
+        if ($this->isOwnPrivate($transaction)) {
+            return true;
+        }
+        $own = $payments->firstWhere('transaction_id', $transaction->id);
+
+        return $own !== null && abs($change) !== $own->amount->amount && $payments->contains(fn (DuePayment $payment) => $this->isOwnPrivate($payment->transaction));
+    }
+
+    /** Only its owner posts, voids or links a private transaction. Somebody else can take its payment off, and is named. */
+    private function isOwnPrivate(Transaction $transaction): bool
+    {
+        return $transaction->isPrivate() && $transaction->owner_user_id === $this->context->userId();
     }
 
     /**
@@ -148,12 +175,16 @@ final class DuePayments
     }
 
     /**
-     * Everybody who sees the due reads this, so it says nothing about the transaction, which may be private.
+     * Everybody who sees the due reads this, so it says nothing about the transaction, which may be private, nor who the
+     * owner of a private one is.
      */
-    private function log(string $action, DuePayment $payment): void
+    private function log(string $action, DuePayment $payment, Transaction $transaction): void
     {
         $due = Due::query()->findOrFail($payment->due_id);
-        $this->activity->record($action, $due, ['payment_id' => $payment->id, 'amount' => $payment->amount->amount, 'currency' => $payment->currency]);
+        $this->activity->record(
+            $action, $due, ['payment_id' => $payment->id, 'amount' => $payment->amount->amount, 'currency' => $payment->currency],
+            withoutActor: $this->isOwnPrivate($transaction),
+        );
     }
 
     private static function overSettled(Money $left): ApiException

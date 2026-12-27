@@ -95,9 +95,10 @@ it('refuses bad input and records nothing', function (array $data, string $field
     'both ways, by accident' => [['transaction_id' => '01jabcdefghjkmnpqrstvwxyz0', 'amount' => ['amount' => 1, 'currency' => 'EGP']], 'account_id'],
 ]);
 
-it('refuses to link without an amount, or something that is no transaction', function () {
+it('refuses to link nothing, or something that is no transaction', function () {
     $due = ($this->make)();
-    ($this->settle)($due, ['transaction_id' => '01jabcdefghjkmnpqrstvwxyz0'])->assertValidationFailed(['amount'])->assertContract();
+    ($this->settle)($due, ['transaction_id' => '01jabcdefghjkmnpqrstvwxyz0'])->assertValidationFailed(['transaction_id'])->assertContract();
+    ($this->settle)($due, ['transaction_id' => '01jabcdefghjkmnpqrstvwxyz0', 'amount' => null])->assertValidationFailed(['amount'])->assertContract();
     ($this->settle)($due, ['transaction_id' => 'x', 'amount' => money(1)])->assertValidationFailed(['transaction_id'])->assertContract();
     ($this->link)($due, '01jabcdefghjkmnpqrstvwxyz0', 1)->assertValidationFailed(['transaction_id'])->assertContract();
     ($this->settle)($due)->assertValidationFailed(['account_id'])->assertContract();
@@ -191,10 +192,13 @@ it('takes a payment off, and leaves the transaction as it is', function () {
     $due = ($this->make)();
     $payment = ($this->pay)($due)->json('data.payments.0');
     $url = "/api/v1/dues/{$due}/payments/";
-    ($this->client)()->deleteJson('/api/v1/dues/'.($this->make)()."/payments/{$payment['id']}")->assertApiError(404, 'not_found')->assertContract();
+    // A payment of another due, which has one of its own.
+    ($this->pay)($other = ($this->make)())->assertCreated();
+    ($this->client)()->deleteJson("/api/v1/dues/{$other}/payments/{$payment['id']}")->assertApiError(404, 'not_found')->assertContract();
+    expect(($this->state)($due))->toBe(['settled', 10000, 0, 0])->and(($this->state)($other))->toBe(['settled', 10000, 0, 0]);
     ($this->client)()->deleteJson($url.strtoupper($payment['id']))->assertNoContent()->assertContract();
     ($this->client)()->deleteJson($url.$payment['id'])->assertApiError(404, 'not_found')->assertContract();
-    expect(($this->state)($due))->toBe(['open', 0, 0, 10000])->and(balanceOf($this->account))->toBe(110000)->and(stored($this->workspace, $payment['transaction_id'])->status)->toBe('posted');
+    expect(($this->state)($due))->toBe(['open', 0, 0, 10000])->and(balanceOf($this->account))->toBe(120000)->and(stored($this->workspace, $payment['transaction_id'])->status)->toBe('posted');
     // Free again, for the right due or this one.
     ($this->client)()->patchJson("/api/v1/transactions/{$payment['transaction_id']}", ['amount' => money(9000)])->assertOk();
     ($this->link)($due, $payment['transaction_id'], 9000)->assertCreated()->assertJsonPath('data.status', 'partial');
@@ -217,6 +221,27 @@ it('links what is recorded already, and gives it the contact', function () {
 
     $draft = Transactions::income($this->workspace, $this->account, 500, ['status' => 'draft']);
     ($this->link)($two, $draft->id, 500)->assertCreated()->assertJsonPath('data.waiting.amount', 500)->assertJsonPath('data.settled.amount', 0);
+});
+
+it('links as much as fits when no amount is given', function () {
+    $income = Transactions::income($this->workspace, $this->account, 15000);
+    $link = fn (string $due, string $transaction) => ($this->settle)($due, ['transaction_id' => $transaction]);
+    $link($one = ($this->make)(), $income->id)->assertCreated()->assertContract()->assertJsonPath('data.status', 'settled')->assertJsonPath('data.payments.0.amount', money(10000));
+    $link($two = ($this->make)(), $income->id)->assertCreated()->assertJsonPath('data.payments.0.amount', money(5000))->assertJsonPath('data.remaining', money(5000));
+
+    // Nothing is left of the transaction, or of the due.
+    $link(($this->make)(), $income->id)->assertApiError(409, 'transaction_over_used')->assertContract()->assertJsonPath('error.details.remaining', money(0));
+    $other = Transactions::income($this->workspace, $this->account, 200000);
+    $link($one, $other->id)->assertApiError(409, 'due_over_settled')->assertContract()->assertJsonPath('error.details.remaining', money(0));
+    // What waits is taken.
+    ($this->pay)($two, ['amount' => money(1000), 'status' => 'draft'])->assertCreated();
+    $link($two, $other->id)->assertCreated()->assertJsonPath('data.settled', money(9000))->assertJsonPath('data.waiting', money(1000));
+
+    // Nobody but the person knows what pounds are worth in dollars.
+    $dollars = ($this->make)(10000, ['amount' => money(10000, 'USD')]);
+    $third = Transactions::income($this->workspace, $this->account, 200000);
+    $link($dollars, $third->id)->assertValidationFailed(['amount'])->assertContract()->assertJsonPath('error.details.fields.amount.0', __('contacts::errors.amount_needed', ['currency' => 'USD']));
+    ($this->link)($dollars, $third->id, 4000, 'USD')->assertCreated();
 });
 
 it('links only what can have paid the due', function () {
@@ -347,7 +372,7 @@ it('shows of a payment from a private account the amount and the day, and nothin
     $mine = ($this->settle)($due, ['account_id' => $safe->id, 'amount' => money(3000), 'description' => 'Sold the ring'], $member)->assertCreated()->assertContract()->json('data.payments.0');
     expect($mine['is_hidden'])->toBeFalse()->and($mine['transaction_id'])->not->toBeNull();
 
-    $theirs = ['id' => $mine['id'], 'amount' => money(3000), 'occurred_on' => '2026-03-16', 'status' => 'posted', 'is_hidden' => true, 'transaction_id' => null, 'created_by' => null, 'created_at' => null, 'can' => ['remove' => true]];
+    $theirs = ['id' => $mine['id'], 'amount' => money(3000), 'occurred_on' => '2026-03-16', 'status' => 'posted', 'is_hidden' => true, 'transaction_id' => null, 'created_by' => null, 'created_at' => '2026-03-15T22:30:00Z', 'can' => ['remove' => true]];
     $hides = fn (string $body) => expect($body)->not->toContain($mine['transaction_id'])->not->toContain($safe->id)->not->toContain('Hidden safe')->not->toContain('Sold the ring');
     $shown = ($this->show)($due)->assertJsonPath('data.payments', [$theirs])->assertJsonPath('data.settled.amount', 3000);
     $hides($shown->getContent());
@@ -371,6 +396,78 @@ it('shows of a payment from a private account the amount and the day, and nothin
     // The due is theirs to put right.
     ($this->client)()->deleteJson("/api/v1/dues/{$due}/payments/{$mine['id']}")->assertNoContent();
     expect(stored($this->workspace, $mine['transaction_id'])->status)->toBe('posted');
+});
+
+it('says in the log what was paid from a private account, and not who did it', function () {
+    $payer = Tenants::member($this->workspace, 'admin');
+    $payer->forceFill(['name' => 'Payer Nobody Knows'])->save();
+    $reader = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Auditor', ['tenancy.manage', 'dues.view', 'dues.update', 'dues.manage', 'transactions.view', 'transactions.manage', 'accounts.view', 'accounts.manage']));
+    $safe = Accounts::make($this->workspace, ['name' => 'Hidden safe', 'visibility' => 'private'], as: $payer);
+    $due = ($this->make)(50000);
+    $log = fn (): array => ($this->client)($reader)->getJson('/api/v1/activity?limit=100')->assertOk()->assertContract()->json('data');
+    // What the reader gets to see of a step: [action, who], the first one first.
+    $says = function (Closure $step) use ($log): array {
+        $known = array_column($log(), 'id');
+        $step();
+
+        return array_reverse(array_values(array_filter($log(), fn (array $entry) => ! in_array($entry['id'], $known, true))));
+    };
+    $actors = fn (array $entries): array => array_map(fn (array $entry) => [$entry['action'], $entry['user']['id'] ?? null], $entries);
+    $hides = function (Closure $step, array $actions) use ($says, $actors, $payer, $safe): void {
+        $entries = $says($step);
+        expect($actors($entries))->toBe(array_map(fn (string $action) => [$action, null], $actions))
+            ->and(json_encode($entries))->not->toContain($payer->id)->not->toContain($payer->name)->not->toContain($safe->id);
+        // Nor is it in the row, where only the database shows it.
+        $rows = Tenants::within($this->workspace, fn () => ActivityLog::query()->whereKey(array_column($entries, 'id'))->get());
+        expect($rows->flatMap(fn (ActivityLog $row) => [$row->user_id, $row->ip, $row->user_agent])->filter()->all())->toBe([]);
+    };
+    $payment = fn (string $status): DuePayment => Tenants::within($this->workspace, fn () => DuePayment::query()->with('transaction')->get()->last(fn (DuePayment $payment) => $payment->transaction->status === $status && $payment->transaction->isPrivate()));
+    $private = ['account_id' => $safe->id, 'amount' => money(3000)];
+    $url = '/api/v1/transactions/';
+
+    $hides(fn () => ($this->client)($payer)->postJson("/api/v1/dues/{$due}/settle", $private, ['Idempotency-Key' => 'one'])->assertCreated(), ['due.payment_added', 'due.updated']);
+    $this->flushHeaders();
+    $hides(fn () => ($this->void)($payment('posted')->transaction_id, $payer)->assertOk(), ['due.updated']);
+    $hides(fn () => ($this->settle)($due, [...$private, 'status' => 'draft'], $payer)->assertCreated(), ['due.payment_added']);
+    $hides(fn () => ($this->client)($payer)->postJson($url.$payment('draft')->transaction_id.'/post')->assertOk(), ['due.updated']);
+    $hides(fn () => ($this->client)($payer)->deleteJson("/api/v1/dues/{$due}/payments/{$payment('posted')->id}")->assertNoContent(), ['due.payment_removed', 'due.updated']);
+    ($this->settle)($due, [...$private, 'status' => 'draft'], $payer);
+    $hides(fn () => ($this->client)($payer)->deleteJson($url.$payment('draft')->transaction_id)->assertNoContent(), ['due.payment_removed']);
+    $income = Transactions::income($this->workspace, $safe, 700, as: $payer);
+    $hides(fn () => ($this->link)($due, $income->id, 700, user: $payer)->assertCreated(), ['due.payment_added', 'due.updated']);
+
+    // Voided together with a shared one: one entry of the due stands for both.
+    $shared = ($this->pay)($due, ['amount' => money(100)], $payer)->assertCreated()->json('meta.payment_id');
+    $shared = Tenants::within($this->workspace, fn () => DuePayment::query()->findOrFail($shared)->transaction_id);
+    $entries = $says(fn () => ($this->client)($payer)->postJson($url.'bulk', ['ids' => [$shared, $income->id], 'action' => 'void', 'reason' => 'x'])->assertOk());
+    expect($actors($entries))->toEqualCanonicalizing([['transaction.voided', $payer->id], ['due.updated', null]]);
+
+    // Somebody else who takes it off is named, and so is whoever pays from a shared account.
+    ($this->settle)($due, $private, $payer)->assertCreated();
+    expect($actors($says(fn () => ($this->client)($reader)->deleteJson("/api/v1/dues/{$due}/payments/{$payment('posted')->id}")->assertNoContent())))->toBe([['due.payment_removed', $reader->id], ['due.updated', $reader->id]])
+        ->and($actors($says(fn () => ($this->pay)($due, ['amount' => money(100)], $payer)->assertCreated())))->toBe([['transaction.created', $payer->id], ['due.payment_added', $payer->id], ['due.updated', $payer->id]]);
+});
+
+it('lets the owner of a transaction take it back from a due of somebody else', function () {
+    [$mine, $theirs, $third] = [Tenants::member($this->workspace), Tenants::member($this->workspace), Tenants::member($this->workspace)];
+    $account = Accounts::make($this->workspace, [], as: $mine);
+    $income = Transactions::income($this->workspace, $account, 5000, as: $mine);
+    $due = ($this->make)(10000, [], $theirs);
+    $payment = ($this->link)($due, $income->id, 5000, user: $theirs)->assertCreated()->json('meta.payment_id');
+    $url = "/api/v1/dues/{$due}/payments/{$payment}";
+    $removes = fn ($user) => ($this->show)($due, $user)->json('data.payments.0.can.remove');
+    expect([$removes($mine), $removes($theirs), $removes($third)])->toBe([true, true, false]);
+
+    ($this->client)($mine)->patchJson("/api/v1/accounts/{$account->id}", ['visibility' => 'private'])->assertOk();
+    ($this->client)($mine)->patchJson("/api/v1/transactions/{$income->id}", ['amount' => money(4000)])->assertApiError(409, 'transaction_in_use');
+    expect([$removes($mine), $removes($theirs), $removes($third)])->toBe([true, true, false]);
+    // The same for one that is there and one that is not.
+    ($this->client)($third)->deleteJson($url)->assertApiError(403, 'forbidden')->assertContract();
+    ($this->client)($third)->deleteJson("/api/v1/dues/{$due}/payments/01jabcdefghjkmnpqrstvwxyz0")->assertApiError(403, 'forbidden')->assertContract();
+    ($this->client)($mine)->deleteJson($url)->assertNoContent()->assertContract();
+    ($this->client)($mine)->patchJson("/api/v1/transactions/{$income->id}", ['amount' => money(4000)])->assertOk();
+    // Only that: the due is not theirs to pay or change.
+    ($this->settle)($due, ['transaction_id' => $income->id], $mine)->assertApiError(403, 'forbidden');
 });
 
 it('does not say more about a transaction than its reader may know when it is used up', function () {
@@ -414,6 +511,20 @@ it('pays once for one key', function () {
     $first = $send(100)->assertCreated();
     expect($send(100)->assertCreated()->assertHeader('Idempotency-Replayed', 'true')->json())->toBe($first->json());
     $send(200)->assertApiError(422, 'idempotency_key_reused')->assertContract();
+    expect(($this->rows)())->toBe([1, 1])->and(($this->state)($due))->toBe(['partial', 100, 0, 9900]);
+});
+
+it('answers a repeated key as the first time, also when the account was hidden meanwhile', function () {
+    $member = Tenants::member($this->workspace);
+    $due = ($this->make)(10000, [], $member);
+    $send = fn (string $key) => ($this->client)($member)->postJson("/api/v1/dues/{$due}/settle", ['account_id' => $this->account->id, 'amount' => money(100)], ['Idempotency-Key' => $key]);
+    $first = $send('one')->assertCreated();
+    ($this->client)()->patchJson("/api/v1/accounts/{$this->account->id}", ['visibility' => 'private'])->assertOk();
+
+    // What they were told then, word for word, and nothing that was changed since.
+    ($this->client)()->patchJson("/api/v1/transactions/{$first->json('data.payments.0.transaction_id')}", ['occurred_on' => '2026-03-01', 'description' => 'Secret'])->assertOk();
+    expect($send('one')->assertCreated()->assertContract()->assertHeader('Idempotency-Replayed', 'true')->json())->toBe($first->json());
+    $send('two')->assertValidationFailed(['account_id']);
     expect(($this->rows)())->toBe([1, 1])->and(($this->state)($due))->toBe(['partial', 100, 0, 9900]);
 });
 

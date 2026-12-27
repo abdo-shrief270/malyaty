@@ -9,7 +9,7 @@ use App\Modules\Kernel\Money\Money;
 final readonly class DueMovement
 {
     /**
-     * @param  Money  $amount  what is still owed, in the currency of the due: positive when it comes in, negative when it goes out
+     * @param  Money  $amount  what nobody has paid or recorded a payment for, in the currency of the due: positive when it comes in, negative when it goes out
      */
     public function __construct(
         public string $dueId,
@@ -24,12 +24,12 @@ final readonly class DueMovement
 
     public static function of(Due $due, string $on): self
     {
-        $remaining = $due->remaining();
+        $amount = $due->unpaid();
 
         return new self(
             dueId: $due->id,
             on: $on,
-            amount: $due->direction === Due::RECEIVABLE ? $remaining : $remaining->negated(),
+            amount: $due->direction === Due::RECEIVABLE ? $amount : $amount->negated(),
             direction: $due->direction,
             kind: $due->kind,
             title: $due->title,

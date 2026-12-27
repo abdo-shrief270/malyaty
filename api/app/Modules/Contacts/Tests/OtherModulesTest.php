@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Contacts\Actions\CancelModuleDue;
 use App\Modules\Contacts\Actions\ChangeModuleDue;
 use App\Modules\Contacts\Actions\ChangeSettledAmount;
@@ -160,7 +161,7 @@ it('does not settle a due of another workspace', function () {
 it('gives the forecast and the calendar what is still to move', function () {
     $late = ($this->invoice)(10000, '2026-12-01');
     ($this->settle)($late, 4000);
-    ($this->invoice)(500, '2026-12-31');
+    $last = ($this->invoice)(500, '2026-12-31')->id;
     ($this->invoice)(600, '2027-01-01');
     ($this->invoice)(700);
     ($this->settle)(($this->invoice)(800, '2026-12-10'), 800);
@@ -175,6 +176,14 @@ it('gives the forecast and the calendar what is still to move', function () {
         ->and(Tenants::within(Tenants::workspace(), fn () => app(UpcomingDues::class)->between(null, '2030-01-01')))->toBe([]);
     $rent = ($this->in)(fn () => app(UpcomingDues::class)->between('2026-12-15', '2026-12-15'))[0];
     expect([$rent->dueId, $rent->direction, $rent->kind, $rent->title, $rent->contactId, $rent->contactName])->toBe([$bill, 'payable', 'other', 'Rent', $this->contact->id, 'Ahmed']);
+
+    // What waits is a transaction already: whoever adds up both would count it twice.
+    $account = Accounts::make($this->workspace, ['currency' => 'EGP']);
+    $wait = fn (string $status, array $data) => ($this->client)()->postJson("/api/v1/dues/{$last}/settle", ['account_id' => $account->id, 'status' => $status, ...$data])->assertCreated();
+    $wait('draft', ['amount' => ['amount' => 200, 'currency' => 'EGP']]);
+    expect($movements('2026-12-31', '2026-12-31'))->toBe([['2026-12-31', 300, 'EGP']]);
+    $wait('pending', []);
+    expect($movements('2026-12-31', '2026-12-31'))->toBe([]);
 });
 
 it('keeps a contact that has dues, whatever became of them', function () {

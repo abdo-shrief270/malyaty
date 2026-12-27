@@ -11,6 +11,7 @@ use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class DueBook
 {
+    private const string LOCK_NOT_AVAILABLE = '55P03';
+
     public function __construct(
         private readonly Currencies $currencies,
         private readonly ActivityLogger $activity,
@@ -59,10 +62,11 @@ final class DueBook
      * same time, and two payments at once do not wait for each other in a circle.
      *
      * @param  Closure(Due): mixed  $change  gets the locked due; sets attributes and does not save
+     * @param  bool  $withoutActor  the activity log does not say who did it, see DuePayments
      */
-    public function change(string $dueId, Closure $change): Due
+    public function change(string $dueId, Closure $change, bool $withoutActor = false): Due
     {
-        return DB::transaction(function () use ($dueId, $change): Due {
+        return DB::transaction(function () use ($dueId, $change, $withoutActor): Due {
             $this->takeTurn();
             $due = self::locked($dueId);
             $before = ['status' => $due->status, 'settled' => $due->settled->amount];
@@ -82,7 +86,7 @@ final class DueBook
                 $changes['also_changed'] = ['notes'];
             }
             PrivateQuery::run(fn () => $due->unsetRelation('contact')->save());
-            $this->activity->record('due.updated', $due, $changes);
+            $this->activity->record('due.updated', $due, $changes, withoutActor: $withoutActor);
             if ($due->settled->amount !== $before['settled']) {
                 event(new DueSettledAmountChanged($due));
             }
@@ -92,6 +96,24 @@ final class DueBook
 
             return $due;
         });
+    }
+
+    /**
+     * Takes the turn, and then the lock a deletion needs, inside the transaction of the caller. Whoever writes a payment of
+     * the due or adds a file to it holds the row against that lock, and may be waiting for something before they take their
+     * turn: they would wait for us and we for them. So this one does not wait.
+     *
+     * @throws ApiException `409 due_busy`
+     */
+    public function lockToDelete(string $dueId): void
+    {
+        $this->takeTurn();
+        try {
+            // In a savepoint, so the transaction of the caller survives the refusal.
+            DB::transaction(fn () => Due::query()->lock('for update nowait')->findOrFail($dueId));
+        } catch (QueryException $e) {
+            throw $e->getCode() === self::LOCK_NOT_AVAILABLE ? ApiException::conflict('due_busy', __('contacts::errors.due_busy')) : $e;
+        }
     }
 
     public function remove(string $dueId): void

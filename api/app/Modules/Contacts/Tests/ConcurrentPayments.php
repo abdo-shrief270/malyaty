@@ -34,9 +34,9 @@ function performPayment(array $work): string
     $due = fn () => Due::query()->findOrFail($id);
     try {
         match ($what) {
-            // Without an amount: all that is left.
+            // Without an amount: all that is left, also when it is linked.
             'settle' => app(RecordDuePayment::class)->handle($due(), ['account_id' => $work[2], ...(isset($work[3]) ? ['amount' => $pounds($work[3])] : []), 'status' => $work[4] ?? 'posted']),
-            'link' => app(LinkDuePayment::class)->handle($due(), $work[2], $pounds($work[3])),
+            'link' => app(LinkDuePayment::class)->handle($due(), $work[2], isset($work[3]) ? $pounds($work[3]) : null),
             'take_off' => app(RemoveDuePayment::class)->handle($due(), $work[2] ?? $due()->payments()->firstOrFail()->id),
             'cancel' => app(UpdateDue::class)->handle($due(), ['is_cancelled' => true]),
             'owe' => app(UpdateDue::class)->handle($due(), ['amount' => $pounds($work[2])]),

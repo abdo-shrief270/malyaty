@@ -115,6 +115,29 @@ it('lets the second of two wait, and decides on what the first left', function (
     'cancelling while the draft is deleted' => [['delete', 'Q'], ['cancel', 'D'], 'due_has_payments', 'open', 0],
 ]);
 
+it('does not delete a due that is being paid, and keeps nobody waiting for its turn', function () {
+    $due = ($this->due)();
+    // The entry holds the balance, and the payment, which is written already, waits for it before it takes its turn.
+    $entry = ($this->start)([['expense', $this->a->id, 5]], 3000);
+    $payment = ($this->start)([['settle', $due, $this->a->id, 40]]);
+    $isWaiting = fn (): bool => DB::table('pg_stat_activity')->whereRaw("datname = current_database() and wait_event_type = 'Lock'")->exists();
+    for ($i = 0; $i < 100 && ! $isWaiting(); $i++) {
+        usleep(20_000);
+    }
+    expect($isWaiting())->toBeTrue();
+
+    expect(($this->do)(['forget', $due]))->toBe('due_busy')->and($entry->running())->toBeTrue()
+        ->and(($this->answers)($entry))->toBe(['ok'])->and(($this->answers)($payment))->toBe(['ok'])->and(($this->state)($due))->toBe(['partial', 40]);
+});
+
+it('does not link a part as if it were all that is left', function () {
+    $due = ($this->due)(60);
+    $income = Transactions::income($this->workspace, $this->a, 100)->id;
+    $other = ($this->start)([['owe', $due, 150]], 400);
+    expect(($this->do)(['link', $due, $income]))->toBe('due_changed')->and(($this->answers)($other))->toBe(['ok'])
+        ->and(($this->do)(['link', $due, $income]))->toBe('ok')->and(($this->state)($due))->toBe(['partial', 100]);
+});
+
 it('never lets payments, voids and dues wait for each other', function () {
     $dues = array_map(fn () => ($this->due)(1000), range(1, 4));
     $ids = [];
@@ -131,7 +154,7 @@ it('never lets payments, voids and dues wait for each other', function () {
         $random = new Randomizer(new Mt19937($seed));
         $pick = fn (array $from) => $from[$random->getInt(0, count($from) - 1)];
 
-        return array_map(fn () => match ($random->getInt(0, 11)) {
+        return array_map(fn () => match ($random->getInt(0, 12)) {
             0, 1, 2 => ['settle', $pick($dues), $pick($accounts), $random->getInt(1, 150), $pick(['posted', 'posted', 'draft'])],
             3, 4 => ['link', $pick($dues), $pick($ids), $random->getInt(1, 40)],
             5, 6 => ['take_off', $pick($dues)],
@@ -140,6 +163,7 @@ it('never lets payments, voids and dues wait for each other', function () {
             9 => $random->getInt(0, 3) === 0 ? ['void', $pick($ids)] : ['expense', $pick($accounts), 5],
             10 => $random->getInt(0, 3) === 0 ? ['bulk', array_values(array_unique([$pick($ids), $pick($ids), $pick($ids)]))] : ['transfer', $accounts[0], $accounts[1], 5],
             11 => [$pick(['hide', 'share']), $accounts[0]],
+            12 => ['forget', $pick($dues)],
         }, range(1, 60));
     };
     $others = array_map(fn (int $seed) => ($this->start)($plan($seed), as: $seed % 2 ? $this->owner : $this->member), range(1, 4));

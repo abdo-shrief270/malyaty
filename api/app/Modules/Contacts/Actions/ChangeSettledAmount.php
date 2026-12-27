@@ -24,8 +24,9 @@ final class ChangeSettledAmount
 
     /**
      * @param  Money  $change  in the currency of the due: positive for a payment, negative for one that is taken back
+     * @param  bool  $withoutActor  the activity log does not say who did it, see DuePayments
      */
-    public function handle(Due $due, Money $change): Due
+    public function handle(Due $due, Money $change, bool $withoutActor = false): Due
     {
         if ($change->isZero()) {
             throw new InvalidArgumentException('A payment of nothing changes nothing.');
@@ -47,6 +48,6 @@ final class ChangeSettledAmount
             }
 
             $due->settled = $due->settled->plus($change);
-        });
+        }, $withoutActor);
     }
 }

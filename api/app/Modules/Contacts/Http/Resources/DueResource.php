@@ -49,7 +49,7 @@ final class DueResource extends JsonResource
             'project_id' => $this->project_id,
             'notes' => $this->notes,
             'attachments' => AttachmentResource::ofRecord($this->resource),
-            'payments' => $this->whenLoaded('payments', fn () => DuePaymentResource::of($this->payments, mayRemove: $maySettle)),
+            'payments' => $this->whenLoaded('payments', fn () => DuePaymentResource::of($this->resource, $this->payments)),
             'can' => [
                 'update' => $mayUpdate,
                 'cancel' => $mayUpdate && $isUnpaid,

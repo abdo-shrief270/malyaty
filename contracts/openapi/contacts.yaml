@@ -16,8 +16,9 @@
 # account, type and contact (`409 transaction_in_use` in the transactions API); its other fields may change.
 #
 # A due is shared, so the amounts, days and statuses of its payments are too, also when one is paid from a private account.
-# Which account and which transaction that is, and who did it, only its owner is told: the others get `is_hidden: true`.
-# Say so in the form when somebody pays from a private account.
+# Three things only its owner is told, here and in the activity log: which transaction it is, which account, and who did it.
+# The others get `is_hidden: true`. When the payment was tied to the due they do see. Say so in the form when somebody pays
+# from a private account.
 openapi: 3.1.0
 info:
   title: Contacts
@@ -368,7 +369,9 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`due_has_payments`, or `due_has_origin` (`details.origin_type`)."
+          description: >-
+            `due_has_payments`, or `due_has_origin` (`details.origin_type`). `due_busy`: somebody is paying it or adding a file to
+            it at this very moment; nothing was deleted, and the same request can be sent again a little later.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /dues/{id}/settle:
@@ -392,7 +395,9 @@ paths:
         and no transfer, it goes the right way (an income for a receivable, an expense for a payable), and its contact is
         that of the due or none. One without a contact gets that of the due when the caller may change the transaction and
         nothing else stands against it; otherwise it stays without. No more than its own amount can be tied to dues; when it
-        is in another currency than the due it pays this due alone, with whatever `amount` that is worth.
+        is in another currency than the due it pays this due alone, with whatever `amount` that is worth. Without `amount` it
+        pays the smaller of what is left of the due and of the transaction; when nothing is left of one of them the answer is
+        `409 due_over_settled` or `409 transaction_over_used`, as for an amount that is too much.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -435,7 +440,7 @@ paths:
         "422":
           description: >-
             `validation_failed`; `transaction_id` for a transaction that is not there for the caller or does not fit, `paid` when
-            the account is in another currency. `due_currency_mismatch` (`details.currency`): `amount` is not in the currency of the due.
+            the account is in another currency, `amount` when a transaction in another currency is linked without one. `due_currency_mismatch` (`details.currency`): `amount` is not in the currency of the due.
             `exchange_rate_missing` (`details.base`, `details.quote`, `details.on`): there is no rate for that day or before,
             send `fx_typed`. `amount_out_of_range` and `balance_out_of_range` (`details.currency`). `idempotency_key_reused`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
@@ -449,9 +454,10 @@ paths:
       operationId: removeDuePayment
       summary: Take a payment off a due
       description: >-
-        Needs `dues.update` on a due the caller made, or `dues.manage`. For a payment that was tied to the wrong due. What it
-        had settled is owed again. The transaction stays as it is, in the balance too: void it if the money never moved.
-        Also possible for a payment whose transaction the caller does not see.
+        For whoever may change the due (`dues.update` on a due the caller made, or `dues.manage`), also when they do not see
+        the transaction, and for whoever may change the transaction: it is fixed while it pays the due, and somebody else may
+        have tied the two. `can.remove` of the payment says so. For a payment that was tied to the wrong due. What it had
+        settled is owed again. The transaction stays as it is, in the balance too: void it if the money never moved.
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Taken off. }
@@ -645,7 +651,7 @@ components:
           type: boolean
           description: >-
             True when the caller does not see the transaction: it is in somebody's private account, or their role does not let them see
-            transactions. `transaction_id`, `created_by` and `created_at` are null then.
+            transactions. `transaction_id` and `created_by` are null then.
         transaction_id: { type: [string, "null"] }
         created_by:
           description: Who tied it to the due. Null when it is hidden or the app no longer knows.
@@ -657,7 +663,7 @@ components:
                 id: { $ref: "#/components/schemas/Ulid" }
                 name: { type: string }
             - { type: "null" }
-        created_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time, description: "When it was tied to the due. For everybody." }
         can:
           type: object
           required: [remove]
@@ -697,10 +703,14 @@ components:
     DuePaymentToLink:
       type: object
       description: A transaction that is there pays it. Nothing but these two fields goes with it.
-      required: [transaction_id, amount]
+      required: [transaction_id]
       properties:
         transaction_id: { $ref: "#/components/schemas/Ulid" }
-        amount: { allOf: [{ $ref: "#/components/schemas/DueAmount" }], description: "What of the due it pays, in the currency of the due." }
+        amount:
+          allOf: [{ $ref: "#/components/schemas/DueAmount" }]
+          description: >-
+            What of the due it pays, in the currency of the due. When it is left out: the smaller of what is left of the due
+            (`remaining` minus `waiting`) and of the transaction. Required when the transaction is in another currency.
     DueTotals:
       type: object
       description: >-

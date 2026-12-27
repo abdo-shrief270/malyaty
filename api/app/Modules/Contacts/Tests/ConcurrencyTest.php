@@ -92,6 +92,17 @@ it('lets two payments write their rows first and lock the due after', function (
     expect($other->wait()->errorOutput())->toBe('');
 });
 
+it('does not delete a due while something is added to it, and says so', function (string $lock) {
+    $due = ($this->createDue)();
+    $other = ($this->meanwhile)("select 1 from dues where id = ? for {$lock}", [$due->id]);
+    $delete = fn () => Tenants::as($this, $this->workspace->owner, $this->workspace)->deleteJson("/api/v1/dues/{$due->id}");
+
+    $delete()->assertApiError(409, 'due_busy')->assertContract();
+    expect($other->wait()->errorOutput())->toBe('');
+    $delete()->assertNoContent();
+    $delete()->assertApiError(404, 'not_found');
+})->with(['a payment' => 'key share', 'a file' => 'share']);
+
 it('does not delete a contact while a due is written for it', function () {
     $other = ($this->meanwhile)("insert into dues (id, workspace_id, contact_id, direction, kind, title, amount, currency) values ('01jzzzzzzzzzzzzzzzzzzzzzzz', ?, ?, 'payable', 'other', 'X', 1, 'EGP')", [$this->workspace->id, $this->contact->id]);
 

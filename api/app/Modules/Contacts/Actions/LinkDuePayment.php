@@ -31,28 +31,29 @@ final class LinkDuePayment
     ) {}
 
     /**
-     * @param  Money  $amount  what it pays, in the currency of the due
+     * @param  Money|null  $amount  what it pays, in the currency of the due; null for the smaller of what is left of the due and
+     *                              of the transaction, which have to be in one currency then
      */
-    public function handle(Due $due, string $transactionId, Money $amount): DuePayment
+    public function handle(Due $due, string $transactionId, ?Money $amount = null): DuePayment
     {
         $transactionId = Str::lower($transactionId);
 
         return DB::transaction(function () use ($due, $transactionId, $amount): DuePayment {
             // Without a lock: a due comes after accounts and transactions. confirm() looks again.
             $due = Due::query()->findOrFail($due->id);
-            $this->payments->amountFor($due, $amount);
+            $most = $this->payments->amountFor($due, $amount);
 
-            $payment = $this->book->together(function () use ($due, $transactionId, $amount): DuePayment {
+            $payment = $this->book->together(function () use ($due, $transactionId, $most, $amount): DuePayment {
                 // `for update`, not only held: two who link it at once take turns, so it never pays more than it is.
                 $transaction = $this->book->lock([$transactionId])[$transactionId] ?? throw Invalid::field('transaction_id', 'transaction_unknown');
                 $this->ensureFits($due, $transaction);
-                $this->ensureIsLeft($due, $transaction, $amount);
+                $pays = $this->pays($due, $transaction, $most, isGiven: $amount !== null);
                 $this->giveContact($due, $transaction);
 
-                return $this->payments->add($due, $transaction, $amount);
+                return $this->payments->add($due, $transaction, $pays);
             });
             // A posted one counts now; nothing about the transaction itself says so.
-            $this->payments->confirm($due, $payment);
+            $this->payments->confirm($due, $payment, isRest: $amount === null && $payment->amount->equals($most));
 
             return $payment;
         });
@@ -72,7 +73,12 @@ final class LinkDuePayment
         }
     }
 
-    private function ensureIsLeft(Due $due, Transaction $transaction, Money $amount): void
+    /**
+     * What the transaction pays, or why it cannot.
+     *
+     * @param  Money  $amount  the amount that was given, else all that is left of the due
+     */
+    private function pays(Due $due, Transaction $transaction, Money $amount, bool $isGiven): Money
     {
         $links = DuePayment::query()->where('transaction_id', $transaction->id)->get();
         if ($links->contains('due_id', $due->id)) {
@@ -86,9 +92,16 @@ final class LinkDuePayment
             ! $isComparable || $links->contains(fn (DuePayment $link) => $link->currency !== $transaction->currency) => Money::zero($transaction->currency),
             default => $transaction->amount->minus(Money::of((int) $links->sum(fn (DuePayment $link): int => $link->amount->amount), $transaction->currency)),
         };
-        if ($left->isZero() || ($isComparable && $amount->compare($left) > 0)) {
+        $isTooMuch = $isComparable && $amount->compare($left) > 0;
+        if ($left->isZero() || ($isGiven && $isTooMuch)) {
             throw ApiException::conflict('transaction_over_used', __('contacts::errors.transaction_over_used'), ['remaining' => $left->toArray()]);
         }
+        if (! $isGiven && ! $isComparable) {
+            // What one is worth in the other is for the person to say.
+            throw Invalid::field('amount', 'amount_needed', ['currency' => $due->currency]);
+        }
+
+        return $isTooMuch ? $left : $amount;
     }
 
     private function giveContact(Due $due, Transaction $transaction): void

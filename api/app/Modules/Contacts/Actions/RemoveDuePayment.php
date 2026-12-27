@@ -20,8 +20,9 @@ final class RemoveDuePayment
         DB::transaction(function () use ($due, $paymentId): void {
             // The payment before the due, as everywhere. Twice at once, the second one finds nothing.
             $payment = DuePayment::query()->where('due_id', $due->id)->lockForUpdate()->findOrFail($paymentId);
-            $this->payments->remove($payment);
-            $this->payments->count([$due->id], $payment->transaction_id);
+            $transaction = $payment->transaction;
+            $this->payments->remove($payment, $transaction);
+            $this->payments->count([$due->id], $transaction);
         });
     }
 }

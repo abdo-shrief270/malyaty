@@ -49,7 +49,7 @@ final class KeepPayingTransaction
     public function deleted(Transaction $transaction): void
     {
         foreach (DuePayment::query()->where('transaction_id', $transaction->id)->orderBy('id')->lockForUpdate()->get() as $payment) {
-            $this->payments->remove($payment);
+            $this->payments->remove($payment, $transaction);
         }
     }
 }

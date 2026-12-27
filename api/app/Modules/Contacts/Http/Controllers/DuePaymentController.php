@@ -17,7 +17,9 @@ final class DuePaymentController
 {
     public function store(SettleDueRequest $request, string $id, RecordDuePayment $record, LinkDuePayment $link): JsonResponse
     {
-        $due = $this->due($id);
+        // Also one that another module made: what is paid of it is settled here.
+        $due = Due::query()->findOrFail($id);
+        Gate::authorize('update', $due);
         Gate::authorize('create', Transaction::class);
         if ($request->isLink()) {
             Gate::authorize('viewAny', Transaction::class);
@@ -32,17 +34,11 @@ final class DuePaymentController
 
     public function destroy(string $id, string $payment, RemoveDuePayment $remove): Response
     {
-        $remove->handle($this->due($id), strtolower($payment));
+        $due = Due::query()->findOrFail($id);
+        $payment = strtolower($payment);
+        Gate::authorize('removePayment', [$due, $due->payments()->with('transaction')->find($payment)]);
+        $remove->handle($due, $payment);
 
         return response()->noContent();
-    }
-
-    /** Also one that another module made: what is paid of it is settled here. */
-    private function due(string $id): Due
-    {
-        $due = Due::query()->findOrFail($id);
-        Gate::authorize('update', $due);
-
-        return $due;
     }
 }
