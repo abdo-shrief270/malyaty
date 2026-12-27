@@ -305,18 +305,17 @@ describe('the page of one', () => {
     expect(view.get('add-due').attributes('href')).toBe(`/en/app/dues/new?contact=${ids.ahmed}`)
   })
 
-  it('leads to what is recorded with them, and to a new one, by the rights of the member', async () => {
-    const ways = async (id: string, ...keys: string[]) => {
-      const view = await openPage(of(id), only(...data.contactKeys, ...keys))
-      const found = ['contact-transactions', 'contact-add-transaction'].map((way) => (view.has(way) ? view.get(way).attributes('href') : null))
-      view.wrapper.unmount()
-      return found
-    }
-    const [list, add] = [`/en/app/transactions?contact=${ids.ahmed}`, `/en/app/transactions/new?contact=${ids.ahmed}`]
-    expect(await ways(ids.ahmed, 'transactions.view', 'transactions.create')).toEqual([list, add])
-    expect(await ways(ids.ahmed, 'transactions.view')).toEqual([list, null])
-    expect(await ways(ids.ahmed, 'transactions.create')).toEqual([null, null])
-    expect(await ways(ids.old, 'transactions.view', 'transactions.create')).toEqual([`/en/app/transactions?contact=${ids.old}`, null])
+  it.each([
+    { of: 'ahmed', rights: ['transactions.view', 'transactions.create'], ways: ['', '/new'] },
+    { of: 'ahmed', rights: ['transactions.view'], ways: ['', null] },
+    { of: 'ahmed', rights: ['transactions.create'], ways: [null, null] },
+    { of: 'ahmed', rights: [], ways: [null, null] },
+    // Nothing is recorded in the archive.
+    { of: 'old', rights: ['transactions.view', 'transactions.create'], ways: ['', null] },
+  ] as const)('leads from $of to what is recorded with them, and to a new one, with the rights $rights', async ({ of, rights, ways }) => {
+    const view = await openPage(`/en/app/contacts/${ids[of]}`, only(...data.contactKeys, ...rights))
+    const found = ['contact-transactions', 'contact-add-transaction'].map((way) => (view.has(way) ? view.get(way).attributes('href') : null))
+    expect(found).toEqual(ways.map((way) => (way === null ? null : `/en/app/transactions${way}?contact=${ids[of]}`)))
   })
 
   it('shows no balance and no amounts without the permission, and asks for none', async () => {
