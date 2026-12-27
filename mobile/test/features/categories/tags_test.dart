@@ -117,6 +117,9 @@ void main() {
     await type(tester, 'tag-name', 'الجامعة');
     await tapVisible(tester, find.byKey(const Key('tag-save')));
     await scrollTo(tester, find.text('الجامعة'));
+    // The message stands over a row for a while.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
 
     h.api.noContent('DELETE /tags/t2');
     await tapVisible(tester, tag('t2'));
