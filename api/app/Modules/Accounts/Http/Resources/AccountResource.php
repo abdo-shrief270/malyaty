@@ -41,6 +41,7 @@ final class AccountResource extends JsonResource
                 'delete' => Gate::allows('delete', $this->resource),
                 'archive' => $update,
                 'change_visibility' => Gate::allows('changeVisibility', $this->resource),
+                'reconcile' => ! $this->is_archived && Gate::allows('reconcile', $this->resource),
             ],
             'created_at' => $this->created_at->toIso8601ZuluString(),
         ];

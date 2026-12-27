@@ -33,7 +33,7 @@ it('creates, shows, changes and deletes an account', function () {
         ->assertJsonPath('data.owner_user_id', null)
         ->assertJsonPath('data.holder', null)
         ->assertJsonPath('data.is_archived', false)
-        ->assertJsonPath('data.can', ['update' => true, 'delete' => true, 'archive' => true, 'change_visibility' => true])
+        ->assertJsonPath('data.can', ['update' => true, 'delete' => true, 'archive' => true, 'change_visibility' => true, 'reconcile' => true])
         ->assertJsonPath('meta.modules_enabled', []);
     $id = $created->json('data.id');
 
@@ -296,7 +296,7 @@ it('lets a viewer read and nothing else', function () {
     $account = Accounts::make($this->workspace);
 
     ($this->client)($viewer)->getJson('/api/v1/accounts')->assertOk()->assertContract()
-        ->assertJsonPath('data.0.can', ['update' => false, 'delete' => false, 'archive' => false, 'change_visibility' => false]);
+        ->assertJsonPath('data.0.can', ['update' => false, 'delete' => false, 'archive' => false, 'change_visibility' => false, 'reconcile' => false]);
     ($this->client)($viewer)->getJson("/api/v1/accounts/{$account->id}")->assertOk();
     ($this->post)([], $viewer)->assertApiError(403, 'forbidden')->assertContract();
     ($this->patch)($account->id, ['name' => 'X'], $viewer)->assertApiError(403, 'forbidden')->assertContract();
@@ -315,15 +315,15 @@ it('lets a member add accounts and change their own, and an admin change every s
     $member = Tenants::member($this->workspace);
     $admin = Tenants::member($this->workspace, Role::ADMIN);
     $shared = Accounts::make($this->workspace);
-    $own = ($this->post)([], $member)->assertCreated()->assertJsonPath('data.can', ['update' => true, 'delete' => true, 'archive' => true, 'change_visibility' => true])->json('data.id');
+    $own = ($this->post)([], $member)->assertCreated()->assertJsonPath('data.can', ['update' => true, 'delete' => true, 'archive' => true, 'change_visibility' => true, 'reconcile' => true])->json('data.id');
 
     ($this->patch)($own, ['name' => 'Mine'], $member)->assertOk();
-    ($this->client)($member)->getJson("/api/v1/accounts/{$shared->id}")->assertJsonPath('data.can', ['update' => false, 'delete' => false, 'archive' => false, 'change_visibility' => false]);
+    ($this->client)($member)->getJson("/api/v1/accounts/{$shared->id}")->assertJsonPath('data.can', ['update' => false, 'delete' => false, 'archive' => false, 'change_visibility' => false, 'reconcile' => true]);
     ($this->patch)($shared->id, ['name' => 'X'], $member)->assertApiError(403, 'forbidden');
     ($this->client)($member)->postJson("/api/v1/accounts/{$shared->id}/archive")->assertApiError(403, 'forbidden');
     ($this->client)($member)->deleteJson("/api/v1/accounts/{$shared->id}")->assertApiError(403, 'forbidden');
 
-    ($this->client)($admin)->getJson("/api/v1/accounts/{$own}")->assertJsonPath('data.can', ['update' => true, 'delete' => true, 'archive' => true, 'change_visibility' => false]);
+    ($this->client)($admin)->getJson("/api/v1/accounts/{$own}")->assertJsonPath('data.can', ['update' => true, 'delete' => true, 'archive' => true, 'change_visibility' => false, 'reconcile' => true]);
     ($this->patch)($own, ['name' => 'Ours'], $admin)->assertOk();
     ($this->client)($admin)->deleteJson("/api/v1/accounts/{$own}")->assertNoContent();
 });

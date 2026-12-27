@@ -44,7 +44,7 @@ it('is there for its owner only', function (string $who) {
     expect($mine->json('data.*.id'))->toEqualCanonicalizing([$this->private->id, $this->shared->id]);
     ($this->client)($this->member)->getJson($url)->assertOk()->assertContract()
         ->assertJsonPath('data.name', 'Secret savings')->assertJsonPath('data.owner_user_id', $this->member->id)
-        ->assertJsonPath('data.can', ['update' => true, 'delete' => true, 'archive' => true, 'change_visibility' => true]);
+        ->assertJsonPath('data.can', ['update' => true, 'delete' => true, 'archive' => true, 'change_visibility' => true, 'reconcile' => true]);
 })->with(['owner', 'admin', 'member']);
 
 it('leaves no trace of itself in the position of a new account or the activity log', function () {
