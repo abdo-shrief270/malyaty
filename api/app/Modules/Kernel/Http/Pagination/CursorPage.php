@@ -100,8 +100,12 @@ final class CursorPage
         }
 
         $cursor = is_string($encoded) ? Cursor::fromEncoded($encoded) : null;
+        // A position is made of plain values. Null or a list is written by hand, and the query builder takes neither.
+        if ($cursor === null || ! array_all($cursor->toArray(), fn (mixed $value) => is_scalar($value))) {
+            throw self::invalidCursor();
+        }
 
-        return $cursor ?? throw self::invalidCursor();
+        return $cursor;
     }
 
     private static function invalidCursor(): ApiException

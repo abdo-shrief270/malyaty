@@ -68,6 +68,12 @@ describe('cursor pagination', function () {
         $this->getJson('/api/v1/kernel-notes?cursor='.$foreign)->assertValidationFailed(['cursor']);
     });
 
+    it('refuses a cursor written by hand with values that are no position', function (mixed $id) {
+        $forged = base64_encode((string) json_encode(['kernel_test_notes.id' => $id, '_pointsToNextItems' => true]));
+
+        $this->getJson('/api/v1/kernel-notes?cursor='.$forged)->assertValidationFailed(['cursor']);
+    })->with(['null' => [null], 'a list' => [['x']], 'an object' => [['a' => ['b' => 1]]]]);
+
     it('refuses a limit or a cursor that is not valid', function (string $query, string $field) {
         $this->getJson('/api/v1/kernel-notes?'.$query)->assertValidationFailed([$field]);
     })->with([

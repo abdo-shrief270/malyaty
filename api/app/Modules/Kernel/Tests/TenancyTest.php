@@ -82,6 +82,34 @@ it('restores the previous workspace and member after runAs, even when the callba
         ->and(DB::scalar("select current_setting('app.workspace_id', true)"))->toBe($this->first);
 });
 
+it('shows the first error when the database refuses every statement after it', function (Closure $run) {
+    $this->context->bindId($this->first);
+    $this->context->actingAs('user-1', 'owner', []);
+
+    // Inside a transaction: after a failed statement PostgreSQL takes nothing until it is rolled back.
+    expect(fn () => DB::transaction(fn () => $run($this->context, $this->second, fn () => DB::select('select 1/0'))))
+        ->toThrow(fn (QueryException $e) => expect($e->getCode())->toBe('22012'));
+
+    expect($this->context->id())->toBe($this->first)->and($this->context->userId())->toBe('user-1')->and($this->context->bypassing())->toBeFalse()
+        ->and(DB::scalar("select current_setting('app.workspace_id', true)"))->toBe($this->first)
+        ->and((string) DB::scalar("select current_setting('app.tenancy_bypass', true)"))->toBe('');
+})->with([
+    'runAs' => [fn (WorkspaceContext $context, string $other, Closure $fail) => $context->runAs($other, $fail)],
+    'withoutTenancy' => [fn (WorkspaceContext $context, string $other, Closure $fail) => $context->withoutTenancy($fail)],
+    'when it cannot even start' => [function (WorkspaceContext $context, string $other, Closure $fail) {
+        try {
+            $fail();
+        } catch (QueryException $e) {
+            foreach ([fn () => $context->runAs($other, fn () => null), fn () => $context->withoutTenancy(fn () => null)] as $late) {
+                expect($late)->toThrow(QueryException::class);
+            }
+            expect($context->id())->not->toBe($other)->and($context->bypassing())->toBeFalse();
+
+            throw $e;
+        }
+    }],
+]);
+
 it('crosses workspaces only inside withoutTenancy', function () {
     $this->context->runAs($this->first, fn () => Note::query()->create(['title' => 'First']));
     $this->context->runAs($this->second, fn () => Note::query()->create(['title' => 'Second']));

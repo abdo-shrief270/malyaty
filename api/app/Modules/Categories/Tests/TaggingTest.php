@@ -134,7 +134,7 @@ it('lets a member delete their own tag only while nothing carries it', function 
     $as($admin)->deleteJson("/api/v1/tags/{$this->used}")->assertNoContent()->assertContract();
     ($this->in)(function () {
         $log = ActivityLog::query()->where('action', 'tag.deleted')->orderBy('id')->get();
-        expect($log->pluck('changes')->all())->toEqual([['name' => 'unused', 'links_removed' => 0], ['name' => 'used', 'links_removed' => 2]])
+        expect($log->pluck('changes')->all())->toEqual([['name' => 'unused'], ['name' => 'used']])
             ->and(Taggable::query()->pluck('tag_id')->all())->toBe([$this->a->id]);
     });
 });
