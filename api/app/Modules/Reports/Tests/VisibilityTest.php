@@ -25,8 +25,8 @@ it('answers the others the same before and after somebody records in private', f
     $answers = function () use ($workspace, $everybodyElse, $food, $tag, $contact, $shared): array {
         $answers = [];
         foreach ($everybodyElse as $who => $user) {
-            foreach ([[], ['from' => '2025-01-01', 'to' => '2026-12-31'], ['category_id' => $food->id], ['tag_id' => $tag->id], ['contact_id' => $contact->id], ['account_id' => $shared->id]] as $query) {
-                foreach (['by-category', 'trend', ...(array_diff_key($query, ['from' => 1, 'to' => 1, 'account_id' => 1]) === [] ? ['cash-flow'] : [])] as $report) {
+            foreach ([[], ['from' => '2025-01-01', 'to' => '2026-12-31'], ['filter' => ['category_id' => $food->id]], ['filter' => ['tag_id' => $tag->id]], ['filter' => ['contact_id' => $contact->id]], ['filter' => ['account_id' => $shared->id]]] as $query) {
+                foreach (['by-category', 'trend', ...(array_diff_key($query['filter'] ?? [], ['account_id' => 1]) === [] ? ['cash-flow'] : [])] as $report) {
                     $answers["{$who} {$report} ".http_build_query($query)] = reportFor($this, $workspace, $user, $report, $query);
                 }
             }

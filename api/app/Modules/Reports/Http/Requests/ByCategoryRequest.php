@@ -6,6 +6,6 @@ final class ByCategoryRequest extends ReportRequest
 {
     public function rules(): array
     {
-        return [...parent::rules(), ...self::filterRules()];
+        return [...parent::rules(), 'type' => self::typeRules(), ...self::filterRules(['account_id', 'contact_id', 'tag_id', 'category_id'])];
     }
 }

@@ -60,11 +60,11 @@ it('answers quickly over 50,000 transactions, also right after an import', funct
         foreach (['five years' => $years, 'a month' => $month] as $span => $period) {
             foreach (['by-category', 'trend'] as $report) {
                 foreach ([[], ['account_id' => $accounts[0]->id], ['contact_id' => $contact->id], ['tag_id' => $tag->id], ['category_id' => $food->id]] as $filter) {
-                    $answers[] = $time("{$when}: {$report}, {$span}, ".array_key_first([...$filter, 'all' => 1]), "reports/{$report}", [...$period, ...$filter, ...($report === 'trend' ? ['interval' => 'week'] : [])])->json('data');
+                    $answers[] = $time("{$when}: {$report}, {$span}, ".array_key_first([...$filter, 'all' => 1]), "reports/{$report}", [...$period, 'filter' => $filter, ...($report === 'trend' ? ['interval' => 'week'] : [])])->json('data');
                 }
             }
             $answers[] = $time("{$when}: cash-flow, {$span}", 'reports/cash-flow', $period)->json('data');
-            $answers[] = $time("{$when}: cash-flow, {$span}, account_id", 'reports/cash-flow', [...$period, 'account_id' => $accounts[3]->id, 'interval' => 'week'])->json('data');
+            $answers[] = $time("{$when}: cash-flow, {$span}, account_id", 'reports/cash-flow', [...$period, 'filter' => ['account_id' => $accounts[3]->id], 'interval' => 'week'])->json('data');
         }
         $time("{$when}: dashboard", 'dashboard');
 

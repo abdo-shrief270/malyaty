@@ -27,21 +27,34 @@ A report by project (WP-304) is a class like `ByCategory` that groups `PostedLin
 `transaction_lines.project_id`. It needs no second way to decide what counts.
 
 An id in a filter that does not exist, is in another workspace or is private to somebody else gives the same 422.
+Filters are `filter[...]`, as in the list of transactions. One that only another report has is refused, one that none has is
+ignored. `type` is a parameter of by-category, which is always about one type, and a filter of the trend.
+
+`Period::previous($today)` says what a period is compared with: whole months with whole months, one that is not over with the
+same days until today, the others with as many days before.
 
 ## Cash flow
 
-It starts with what the accounts had, adds what each bucket did and ends with what they have. Archived accounts are in it.
-Opening balances count on their `opening_on`. Transfers between two accounts of the report cancel out; the ones to any other
-account (another member's private one, or every other account when the report is about one) are `moved_in` and `moved_out`.
+Two kinds of numbers. What the accounts had and have is their balance in their own currency at the end of a day, valued at the
+rate of that day (of today when the day is to come). What came in, went out and moved counts with `base_amount`, as in the
+other reports, and an opening balance on its `opening_on` with the rate of that day. For a foreign account the two do not meet,
+and the rest is `rate_difference`, in each bucket and in total:
 
-Everything counts with the worth of its own day, so the buckets add up without a gap. For accounts in the base currency the
-end is their balance. For an account in another currency it is not what `GET /accounts` says, which converts the balance with
-the rate of today: the difference is what the rates did since.
+    start + opening + income - expense + moved in - moved out + rate difference = end
+
+So a bucket starts with what the one before ended with, and the end of a period that ends today or later is the net worth of
+`GET /accounts`, archived accounts included. `CashFlow::valued()` repeats the rules of `AccountTotals` for that, and
+`Tests/CashFlowPropertyTest.php` holds the two together.
+
+Transfers between two accounts of the report cancel out; the ones to any other account (another member's private one, or every
+other account when the report is about one) are `moved_in` and `moved_out`.
 
 The worth of a transfer between currencies can come from its other side only. When that side is hidden, the amount seen here is
-converted with the rate of its day, as in `Transaction::worthFor()`, so the total does not give away the hidden amount.
+converted with the rate of its day, as in `Transaction::worthFor()`, so neither the moves nor `rate_difference` give away the
+hidden amount.
 
-An amount in a currency without a rate is left out and named in `missing_currencies`.
+A balance, an opening balance or such a transfer without a rate for its day is left out and its currency named in
+`missing_currencies`. `rate_difference` takes up what is left out, so the sum still holds.
 
 ## Speed
 

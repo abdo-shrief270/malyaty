@@ -45,7 +45,11 @@ final class ResolveFilters
         }
 
         if ($problems !== []) {
-            throw ApiException::unprocessable('validation_failed', details: ['fields' => array_map(fn (string $message) => [__('reports::errors.'.$message)], $problems)]);
+            $fields = [];
+            foreach ($problems as $field => $message) {
+                $fields["filter.{$field}"] = [__('reports::errors.'.$message)];
+            }
+            throw ApiException::unprocessable('validation_failed', details: ['fields' => $fields]);
         }
 
         return new ReportFilters(

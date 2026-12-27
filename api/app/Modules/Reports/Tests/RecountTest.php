@@ -81,13 +81,14 @@ it('says what the rows say, to each member', function (int $seed) {
         foreach ([
             ['2028-02-01', '2028-02-29', '2028-01-01', '2028-01-31'],
             ['2028-01-15', '2028-03-15', '2027-11-15', '2028-01-14'],
+            ['2028-03-01', '2028-03-31', '2028-02-01', '2028-02-15'],
             ['2027-12-01', '2028-03-15', '2027-08-17', '2027-11-30'],
             ['2028-02-10', '2028-02-10', '2028-02-09', '2028-02-09'],
         ] as [$from, $to, $before, $until]) {
             foreach ([[], ['account_id' => $pick($visible)[1]->id], ['tag_id' => $tag->id], ['contact_id' => $contact->id], ['category_id' => $food->id], ['category_id' => $expenses[2]->id, 'tag_id' => $tag->id]] as $filters) {
                 $period = ['from' => $from, 'to' => $to];
                 foreach (isset($filters['category_id']) ? ['expense'] : ['expense', 'income'] as $type) {
-                    $report = reportFor($this, $workspace, $user, 'by-category', [...$period, ...$filters, 'type' => $type]);
+                    $report = reportFor($this, $workspace, $user, 'by-category', [...$period, 'filter' => $filters, 'type' => $type]);
                     [$total, $parents, $all] = $recount->byCategory($from, $to, [...$filters, 'type' => $type]);
                     expect($report['total'])->toBe(money($total))
                         ->and($report['previous'])->toBe(['from' => $before, 'to' => $until, 'total' => money($recount->byCategory($before, $until, [...$filters, 'type' => $type])[0])])
@@ -105,7 +106,7 @@ it('says what the rows say, to each member', function (int $seed) {
                 }
 
                 foreach ($filters === [] ? ['month', 'week'] : [$pick(['month', 'week'])] as $interval) {
-                    $trend = reportFor($this, $workspace, $user, 'trend', [...$period, ...$filters, 'interval' => $interval]);
+                    $trend = reportFor($this, $workspace, $user, 'trend', [...$period, 'filter' => $filters, 'interval' => $interval]);
                     expect(amountsOf($trend['totals']))->toBe($recount->trend($from, $to, $filters));
                     foreach ($trend['buckets'] as $bucket) {
                         expect(amountsOf($bucket))->toBe($recount->trend($bucket['from'], $bucket['to'], $filters));
@@ -113,7 +114,7 @@ it('says what the rows say, to each member', function (int $seed) {
                     if (array_diff_key($filters, ['account_id' => 1]) !== []) {
                         continue;
                     }
-                    $flow = reportFor($this, $workspace, $user, 'cash-flow', [...$period, ...$filters, 'interval' => $interval]);
+                    $flow = reportFor($this, $workspace, $user, 'cash-flow', [...$period, 'filter' => $filters, 'interval' => $interval]);
                     expect(amountsOf($flow['totals']))->toBe($recount->cashFlow($from, $to, $filters['account_id'] ?? null))
                         ->and($flow['missing_currencies'])->toBe([])
                         ->and(amountsOf($flow['totals']))->toMatchArray(['income' => $trend['totals']['income']['amount'], 'expense' => $trend['totals']['expense']['amount']]);
@@ -127,7 +128,7 @@ it('says what the rows say, to each member', function (int $seed) {
         // The accounts in the base currency end today with their balances.
         foreach ($visible as [, $account]) {
             if ($account->currency === 'EGP') {
-                expect(reportFor($this, $workspace, $user, 'cash-flow', ['from' => '2028-03-01', 'to' => '2028-03-15', 'account_id' => $account->id])['totals']['end_balance']['amount'])->toBe(balanceOf($account));
+                expect(reportFor($this, $workspace, $user, 'cash-flow', ['from' => '2028-03-01', 'to' => '2028-03-15', 'filter' => ['account_id' => $account->id]])['totals']['end_balance']['amount'])->toBe(balanceOf($account));
             }
         }
         $seen[] = reportFor($this, $workspace, $user, 'cash-flow', ['from' => '2027-12-01', 'to' => '2028-03-15'])['totals'];

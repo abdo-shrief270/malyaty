@@ -8,7 +8,6 @@ use App\Modules\Reports\Support\Period;
 use App\Modules\Transactions\Models\Transaction;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 /** What the reports have in common: the period, and how each other parameter looks. */
@@ -44,9 +43,10 @@ abstract class ReportRequest extends FormRequest
         return Interval::from($this->text('interval') ?? Interval::Month->value);
     }
 
+    /** Income or expense: a parameter of by-category, which is about one of them, and a filter of the trend. */
     public function type(): ?string
     {
-        return $this->text('type');
+        return $this->text('type') ?? $this->text('filter.type');
     }
 
     /**
@@ -54,17 +54,40 @@ abstract class ReportRequest extends FormRequest
      */
     public function ids(): array
     {
-        return ['account_id' => $this->text('account_id'), 'contact_id' => $this->text('contact_id'), 'tag_id' => $this->text('tag_id'), 'category_id' => $this->text('category_id')];
+        return [
+            'account_id' => $this->text('filter.account_id'),
+            'contact_id' => $this->text('filter.contact_id'),
+            'tag_id' => $this->text('filter.tag_id'),
+            'category_id' => $this->text('filter.category_id'),
+        ];
     }
 
     /**
+     * What a list does with a filter it does not know, this does too: nothing. One that another report has is refused,
+     * because the numbers would not be what was asked for.
+     *
+     * @param  list<string>  $has  which of the filters this report has
      * @return array<string, mixed>
      */
-    protected static function filterRules(): array
+    protected static function filterRules(array $has): array
     {
         $id = ['nullable', 'bail', 'string', 'ulid'];
+        $rules = ['type' => self::typeRules(), 'account_id' => $id, 'contact_id' => $id, 'tag_id' => $id, 'category_id' => $id];
 
-        return ['type' => ['nullable', Rule::in([Transaction::INCOME, Transaction::EXPENSE])], 'account_id' => $id, 'contact_id' => $id, 'tag_id' => $id, 'category_id' => $id];
+        $filters = ['filter' => ['nullable', 'array']];
+        foreach ($rules as $filter => $rule) {
+            $filters["filter.{$filter}"] = in_array($filter, $has, true) ? $rule : ['prohibited'];
+        }
+
+        return $filters;
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected static function typeRules(): array
+    {
+        return ['nullable', Rule::in([Transaction::INCOME, Transaction::EXPENSE])];
     }
 
     /**
@@ -86,7 +109,7 @@ abstract class ReportRequest extends FormRequest
     {
         $from = $this->input('from');
         // Its own rules say what is wrong with a day that is none.
-        if (is_string($from) && Carbon::hasFormat($from, 'Y-m-d') && $value > Period::lastDayFrom($from)) {
+        if (is_string($from) && Period::isDay($from) && $value > Period::lastDayFrom($from)) {
             $fail(__('reports::errors.period_too_long', ['years' => Period::MAX_YEARS]));
         }
     }

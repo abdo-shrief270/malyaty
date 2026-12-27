@@ -4,6 +4,7 @@ namespace App\Modules\Reports\Support;
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Support\AccountRules;
+use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Currency\Support\Rate;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
@@ -17,14 +18,20 @@ use Illuminate\Support\Facades\DB;
 /**
  * What the accounts a member sees had, what came in and went out, and what they have, for each month or week of a period.
  *
- * Everything counts with its `base_amount`, the worth of its own day, and an opening balance with the rate of its day. So a
- * bucket always starts with what the one before ended with, and in the base currency the end is the balance itself. For
- * another currency it is not: that would need a line for what the rates did.
+ * What came in, went out or moved counts with its `base_amount`, the worth of its own day, and an opening balance with the
+ * rate of its day. What the accounts had and have is the balance itself, at the rate of the day it is of. The two do not
+ * meet for another currency, so what is left between them is a number of its own, `rate_difference`: what the rates did to
+ * the balances meanwhile, with the roundings, and a currency that has no rate on some of the days.
+ *
+ * It says nothing about the hidden side of a transfer: it is made of balances and moves this member sees, and a worth that
+ * only the hidden side knows is in none of them (movesWithoutWorth()).
  *
  * Moves between two of the accounts cancel out. The ones to and from any other account are numbers of their own.
  *
  * @phpstan-type Flow array<string, numeric-string>
- * @phpstan-type Foreign object{bucket: string|null, kind: string, currency: string, on: string, amount: string}
+ * @phpstan-type Changes array<string, array<string, numeric-string>>
+ * @phpstan-type Foreign object{bucket: string|null, account_id: string, kind: string, currency: string, on: string, amount: string}
+ * @phpstan-type RatesByDay array<string, array<string, Rate>>
  */
 final class CashFlow
 {
@@ -38,6 +45,7 @@ final class CashFlow
 
     public function __construct(
         private readonly WorkspaceContext $context,
+        private readonly ExchangeRates $exchange,
         private readonly RatesOfDays $rates,
         private readonly Sums $sums,
     ) {}
@@ -49,11 +57,32 @@ final class CashFlow
     public function of(Period $period, Interval $interval, ?string $accountId = null): array
     {
         $isConverted = $this->accounts($accountId)->where('currency', '<>', $this->base())->exists();
-        $flows = $this->flows($period, $interval, $accountId);
+        [$flows, $changes, $currencies] = $this->flows($period, $interval, $accountId);
+        $opened = $this->openingBalances($period, $interval, $accountId);
+        foreach ($opened as $row) {
+            $currencies[$row->account_id] = $row->currency;
+            $changes[(string) $row->bucket][$row->account_id] = bcadd($changes[(string) $row->bucket][$row->account_id] ?? '0', Sums::read($row->amount), 0);
+        }
 
-        // What has an amount and nothing that says what it was worth in the base currency on its day.
-        $rows = [...$this->openingBalances($period, $interval, $accountId), ...($isConverted ? $this->movesWithoutWorth($period, $interval, $accountId) : [])];
-        $rates = $this->rates->in($this->base(), array_map(fn (object $row): array => [$row->currency, $row->on], $rows));
+        // The day each balance is valued on. For one to come that is today, as in `GET /accounts`.
+        $today = $this->exchange->today();
+        $buckets = $period->buckets($interval);
+        $days = [self::BEFORE => min($period->dayBefore(), $today)];
+        foreach ($buckets as $bucket) {
+            $days[$bucket->key] = min($bucket->to, $today);
+        }
+
+        // What has an amount and nothing that says what it was worth in the base currency on its day. What was before the
+        // period is in the balance it starts with.
+        $rows = [...array_filter($opened, fn (object $row): bool => $row->bucket !== null), ...($isConverted ? $this->movesWithoutWorth($period, $interval, $accountId) : [])];
+        $wanted = array_map(fn (object $row): array => [$row->currency, $row->on], $rows);
+        foreach (array_unique($currencies) as $currency) {
+            foreach ($days as $day) {
+                $wanted[] = [$currency, $day];
+            }
+        }
+        $rates = $this->rates->in($this->base(), $wanted);
+
         $missing = [];
         foreach ($rows as $row) {
             $worth = self::worth(Sums::read($row->amount), $row->currency, $rates[$row->currency][$row->on] ?? null);
@@ -66,55 +95,63 @@ final class CashFlow
             $flows[$bucket] ??= self::NOTHING;
             $flows[$bucket][$row->kind] = bcadd($flows[$bucket][$row->kind], $worth, 0);
         }
-        ksort($missing);
 
-        $balance = $start = self::after('0', $flows[self::BEFORE] ?? self::NOTHING);
+        $had = $changes[self::BEFORE] ?? [];
+        $balance = $start = self::valued($had, $currencies, $days[self::BEFORE], $rates, $missing);
         $totals = self::NOTHING;
-        $buckets = [];
-        foreach ($period->buckets($interval) as $bucket) {
+        $answers = [];
+        foreach ($buckets as $bucket) {
+            foreach ($changes[$bucket->key] ?? [] as $id => $change) {
+                $had[$id] = bcadd($had[$id] ?? '0', $change, 0);
+            }
             $flow = $flows[$bucket->key] ?? self::NOTHING;
-            $buckets[] = [...$bucket->toArray(), ...$this->answer($balance, $flow)];
-            $balance = self::after($balance, $flow);
+            $end = self::valued($had, $currencies, $days[$bucket->key], $rates, $missing);
+            $answers[] = [...$bucket->toArray(), ...$this->answer($balance, $flow, $end)];
+            $balance = $end;
             foreach ($flow as $kind => $sum) {
                 $totals[$kind] = bcadd($totals[$kind], $sum, 0);
             }
         }
+        ksort($missing);
 
         return [
             'is_converted' => $isConverted,
             'missing_currencies' => array_keys($missing),
-            'totals' => $this->answer($start, $totals),
-            'buckets' => $buckets,
+            'totals' => $this->answer($start, $totals, $balance),
+            'buckets' => $answers,
         ];
     }
 
     /**
-     * What the transactions did, by bucket.
+     * What the transactions did, by bucket: in the base currency, and to the balance of each account in its own. One query
+     * for both, so they are about the same transactions whatever is being posted meanwhile.
      *
-     * @return array<string, Flow>
+     * @return array{array<string, Flow>, Changes, array<string, string>} the last one is the currency of each account
      */
     private function flows(Period $period, Interval $interval, ?string $accountId): array
     {
         $rows = $this->entries($period, $interval, $accountId)
+            ->addSelect(['account_id', 'currency'])
             ->selectRaw("sum(base_amount) filter (where type = 'income')::text as income")
             ->selectRaw("sum(base_amount) filter (where type = 'expense')::text as expense")
             ->selectRaw("sum(base_amount) filter (where type = 'transfer' and is_outside and not is_unpriced and direction = 'in')::text as moved_in")
             ->selectRaw("sum(base_amount) filter (where type = 'transfer' and is_outside and not is_unpriced and direction = 'out')::text as moved_out")
-            ->groupBy('bucket')
+            ->selectRaw("sum(case direction when 'in' then amount else -amount end)::text as change")
+            ->groupBy('bucket', 'account_id', 'currency')
             ->get();
 
-        $flows = [];
+        $flows = $changes = $currencies = [];
         foreach ($rows as $row) {
-            $flows[(string) $row->bucket] = [
-                'opening_balances' => '0',
-                'income' => Sums::read($row->income),
-                'expense' => Sums::read($row->expense),
-                'moved_in' => Sums::read($row->moved_in),
-                'moved_out' => Sums::read($row->moved_out),
-            ];
+            $bucket = (string) $row->bucket;
+            $flows[$bucket] ??= self::NOTHING;
+            foreach (['income', 'expense', 'moved_in', 'moved_out'] as $kind) {
+                $flows[$bucket][$kind] = bcadd($flows[$bucket][$kind], Sums::read($row->{$kind}), 0);
+            }
+            $changes[$bucket][$row->account_id] = Sums::read($row->change);
+            $currencies[$row->account_id] = $row->currency;
         }
 
-        return $flows;
+        return [$flows, $changes, $currencies];
     }
 
     /**
@@ -127,10 +164,10 @@ final class CashFlow
     {
         /** @var list<Foreign> $rows */
         $rows = $this->entries($period, $interval, $accountId)
-            ->where('is_unpriced', true)
+            ->where('is_unpriced', true)->whereNotNull('bucket')
             ->selectRaw("case direction when 'in' then 'moved_in' else 'moved_out' end as kind")
-            ->selectRaw('currency, occurred_on as on, sum(amount)::text as amount')
-            ->groupBy('bucket', 'direction', 'currency', 'occurred_on')
+            ->selectRaw('account_id, currency, occurred_on as on, sum(amount)::text as amount')
+            ->groupBy('bucket', 'account_id', 'direction', 'currency', 'occurred_on')
             ->get()->all();
 
         return $rows;
@@ -147,8 +184,7 @@ final class CashFlow
             ->where('opening_balance_amount', '<>', 0)
             ->where('opening_on', '<=', $period->to)
             ->selectRaw('case when opening_on < ? then null else '.$interval->sql('opening_on').' end as bucket', [$period->from])
-            ->selectRaw("'opening_balances' as kind, currency, opening_on as on, sum(opening_balance_amount)::text as amount")
-            ->groupBy('currency', 'opening_on')
+            ->selectRaw("'opening_balances' as kind, id as account_id, currency, opening_on as on, opening_balance_amount::text as amount")
             ->get()->all();
 
         return $rows;
@@ -171,7 +207,7 @@ final class CashFlow
                 // Not `=`: see PostedLines.
                 ->whereRaw('other.workspace_id is not distinct from transactions.workspace_id')
                 ->on('other.id', '<>', 'transactions.id'))
-            ->select(['transactions.type', 'transactions.direction', 'transactions.currency', 'transactions.occurred_on', 'transactions.amount', 'transactions.base_amount'])
+            ->select(['transactions.account_id', 'transactions.type', 'transactions.direction', 'transactions.currency', 'transactions.occurred_on', 'transactions.amount', 'transactions.base_amount'])
             ->selectRaw('case when transactions.occurred_on < ? then null else '.$interval->sql('transactions.occurred_on').' end as bucket', [$period->from])
             ->selectRaw(
                 "(transactions.currency <> ? and other.currency <> transactions.currency and (other.currency = ? or transactions.direction = 'in') and not {$isSeen}) is true as is_unpriced",
@@ -193,8 +229,47 @@ final class CashFlow
     }
 
     /**
+     * What balances come to on a day, with the rules AccountTotals has for `GET /accounts`, so that the two say the same
+     * today: assets and debts of a currency are converted apart, an empty account needs no rate, and all of a currency
+     * counts or nothing of it.
+     *
+     * @param  array<string, numeric-string>  $balances  by account
+     * @param  array<string, string>  $currencies  by account
+     * @param  RatesByDay  $rates
+     * @param  array<string, true>  $missing  gets the currencies that are left out
+     * @return numeric-string
+     */
+    private static function valued(array $balances, array $currencies, string $day, array $rates, array &$missing): string
+    {
+        $sums = [];
+        foreach ($balances as $id => $balance) {
+            if (($side = bccomp($balance, '0')) !== 0) {
+                $sums[$currencies[$id]][$side] = bcadd($sums[$currencies[$id]][$side] ?? '0', $balance, 0);
+            }
+        }
+        ksort($sums);
+
+        $totals = [1 => '0', -1 => '0'];
+        foreach ($sums as $currency => $sides) {
+            $with = $totals;
+            foreach ($sides as $side => $sum) {
+                $worth = self::worth($sum, $currency, $rates[$currency][$day] ?? null);
+                $with[$side] = bcadd($totals[$side], $worth ?? '0', 0);
+                if ($worth === null || ! AccountRules::fits($with[$side])) {
+                    $missing[$currency] = true;
+
+                    continue 2;
+                }
+            }
+            $totals = $with;
+        }
+
+        return Sums::add($totals);
+    }
+
+    /**
      * @param  numeric-string  $amount
-     * @return numeric-string|null in the base currency, null without a rate or when it is too large to convert
+     * @return numeric-string|null in the base currency, null without a rate or when it is too large
      */
     private static function worth(string $amount, string $currency, ?Rate $rate): ?string
     {
@@ -202,34 +277,28 @@ final class CashFlow
             return null;
         }
         try {
-            return (string) $rate->convert(Money::of((int) $amount, $currency))->amount;
+            $worth = (string) $rate->convert(Money::of((int) $amount, $currency))->amount;
         } catch (ApiException) {
             return null;
         }
-    }
 
-    /**
-     * @param  numeric-string  $balance
-     * @param  Flow  $flow
-     * @return numeric-string
-     */
-    private static function after(string $balance, array $flow): string
-    {
-        foreach (self::SIGNS as $kind => $sign) {
-            $balance = $sign > 0 ? bcadd($balance, $flow[$kind], 0) : bcsub($balance, $flow[$kind], 0);
-        }
-
-        return $balance;
+        return AccountRules::fits($worth) ? $worth : null;
     }
 
     /**
      * @param  numeric-string  $start
      * @param  Flow  $flow
+     * @param  numeric-string  $end
      * @return array<string, Money>
      */
-    private function answer(string $start, array $flow): array
+    private function answer(string $start, array $flow, string $end): array
     {
-        return array_map($this->sums->money(...), ['start_balance' => $start, ...$flow, 'end_balance' => self::after($start, $flow)]);
+        $counted = $start;
+        foreach (self::SIGNS as $kind => $sign) {
+            $counted = $sign > 0 ? bcadd($counted, $flow[$kind], 0) : bcsub($counted, $flow[$kind], 0);
+        }
+
+        return array_map($this->sums->money(...), ['start_balance' => $start, ...$flow, 'rate_difference' => bcsub($end, $counted, 0), 'end_balance' => $end]);
     }
 
     private function base(): string

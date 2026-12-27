@@ -38,18 +38,48 @@ final readonly class Period
         return self::day($from)->addYearsNoOverflow(self::MAX_YEARS)->subDay()->toDateString();
     }
 
-    /** The period right before: as many whole months when this one is made of whole months, else as many days. */
-    public function previous(): self
+    /** Whether this is a day as the constructor takes it. The 30th of February is none. */
+    public static function isDay(string $day): bool
+    {
+        try {
+            self::day($day);
+
+            return true;
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    public function dayBefore(): string
+    {
+        return self::day($this->from)->subDay()->toDateString();
+    }
+
+    /**
+     * What this period is compared with:
+     *
+     * - whole months that are over, or have not begun: as many whole months right before
+     * - from the 1st within one month, or not over yet: the same days, as many months earlier as it takes to be before it,
+     *   and only until today. A day that month does not have becomes its last one
+     * - all others: as many days right before
+     *
+     * @param  string  $today  in the timezone of the workspace
+     */
+    public function previous(string $today): self
     {
         [$from, $to] = [self::day($this->from), self::day($this->to)];
-        $before = $from->subDay()->toDateString();
-        if ($from->day === 1 && $to->isLastOfMonth()) {
-            $months = ($to->year - $from->year) * 12 + $to->month - $from->month + 1;
+        $isRunning = $this->from <= $today && $today < $this->to;
+        $months = ($to->year - $from->year) * 12 + $to->month - $from->month + ($to->day >= $from->day ? 1 : 0);
+        if ($from->day === 1 && $to->isLastOfMonth() && ! $isRunning) {
+            return new self($from->subMonthsNoOverflow($months)->toDateString(), $this->dayBefore());
+        }
+        if ($this->to > $today || ($from->day === 1 && $to->isSameMonth($from))) {
+            $until = $isRunning ? self::day($today) : $to;
 
-            return new self($from->subMonthsNoOverflow($months)->toDateString(), $before);
+            return new self($from->subMonthsNoOverflow($months)->toDateString(), $until->subMonthsNoOverflow($months)->toDateString());
         }
 
-        return new self($from->subDays((int) $from->diffInDays($to) + 1)->toDateString(), $before);
+        return new self($from->subDays((int) $from->diffInDays($to) + 1)->toDateString(), $this->dayBefore());
     }
 
     /** The same days one month earlier. A day that month does not have becomes its last one. */
