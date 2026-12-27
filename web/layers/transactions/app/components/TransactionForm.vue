@@ -212,7 +212,7 @@ const saveLabel = computed(() => {
   if (status.value === 'draft') return t('transactions.form.save_draft')
   return t(status.value === 'pending' ? (isAhead.value ? 'transactions.form.save_planned' : 'transactions.form.save_waiting') : 'common.save')
 })
-const statuses = computed(() => (['posted', 'pending', 'draft'] as const).map((value) => ({ value, label: t(`transactions.form.status.${value}`) })))
+const statuses = computed(() => (['posted', 'pending', 'draft'] as const).map((value) => ({ value, label: t(`transactions.form.status.${value}`), disabled: value === 'posted' && isAhead.value })))
 </script>
 
 <template>
@@ -258,7 +258,7 @@ const statuses = computed(() => (['posted', 'pending', 'draft'] as const).map((v
           <h2 class="text-body font-semibold text-ink">{{ t('transactions.form.files') }}</h2>
           <AttachmentPicker :uploads="uploads" />
         </div>
-        <UiSelect v-model="wanted as string" :label="t('transactions.form.status.label')" :options="statuses" :hint="t(`transactions.form.status.${wanted}_hint`)" name="status" :error="form.fieldError('status')" />
+        <UiSelect :model-value="status" :label="t('transactions.form.status.label')" :options="statuses" :hint="t(`transactions.form.status.${status}_hint`)" name="status" :error="form.fieldError('status')" @update:model-value="(value: string) => (wanted = value as typeof wanted)" />
       </template>
     </TransactionFields>
 

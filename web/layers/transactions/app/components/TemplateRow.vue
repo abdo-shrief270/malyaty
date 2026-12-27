@@ -149,7 +149,7 @@ async function remove(): Promise<void> {
         <UiMoney v-if="payload.amount" v-bind="payload.amount" class="wrap-anywhere" />
         <span v-else class="text-caption font-normal text-muted">{{ t('transactions.templates.no_amount') }}</span>
       </p>
-      <UiButton v-if="can('transactions.create')" size="sm" variant="soft" class="min-w-24" :icon="isDone ? 'check' : undefined" :loading="using.pending.value" :aria-disabled="isDone || undefined" :aria-label="t('transactions.templates.use_named', { name: template.name })" data-testid="template-use" @click="use">{{ t(isDone ? 'transactions.templates.used' : 'transactions.templates.use') }}</UiButton>
+      <UiButton v-if="can('transactions.create')" size="sm" variant="soft" class="min-w-24 max-sm:ms-15" :icon="isDone ? 'check' : undefined" :loading="using.pending.value" :aria-disabled="isDone || undefined" :aria-label="t('transactions.templates.use_named', { name: template.name })" data-testid="template-use" @click="use">{{ t(isDone ? 'transactions.templates.used' : 'transactions.templates.use') }}</UiButton>
     </div>
     <div v-if="template.can.update || template.can.delete || template.is_favorite" class="flex flex-wrap items-center gap-x-4 ps-15">
       <button

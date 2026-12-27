@@ -99,6 +99,9 @@ describe('recording', () => {
     await view.fill({ amount: '6500', occurred_on: '2027-01-01' })
     expect(view.text('ahead')).toContain('we keep it as planned')
     expect(view.text('transaction-save')).toBe('Keep it as planned')
+    // The choice further down says the same.
+    expect(view.field('status')).toBe('pending')
+    expect(view.wrapper.get('select[name="status"] option[value="posted"]').attributes('disabled')).toBeDefined()
     await save(view)
     expect(sent(api)).toMatchObject({ occurred_on: '2027-01-01', status: 'pending' })
     await arrive(path)

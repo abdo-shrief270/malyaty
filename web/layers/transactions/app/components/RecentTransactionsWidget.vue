@@ -13,7 +13,7 @@ const list = useTransactionList(() => ({}), { limit: 5 })
 <template>
   <UiCard :title="t('transactions.widget.title')" data-testid="recent-transactions">
     <template v-if="list.items.value.length" #action>
-      <NuxtLink :to="localePath('/app/transactions')" class="inline-flex min-h-11 items-center text-button text-primary hover:text-primary-strong" data-testid="see-all">{{ t('transactions.widget.all') }}</NuxtLink>
+      <NuxtLink :to="localePath('/app/transactions')" class="-my-2 inline-flex min-h-11 items-center text-button text-primary hover:text-primary-strong" data-testid="see-all">{{ t('transactions.widget.all') }}</NuxtLink>
     </template>
     <UiAsync :pending="list.pending.value" :error="list.error.value" :empty="!list.items.value.length" @retry="list.reload()">
       <template #empty>

@@ -116,6 +116,7 @@ describe('the list', () => {
     await pause()
     expect(view.asked()).toMatchObject({ 'filter[amount][currency]': 'USD', 'filter[amount][from]': '1500' })
     expect(view.rows()).toEqual([ids.hosting])
+    expect(view.get('add-transaction').attributes('href')).toBe(`${path}/new?account=${accountIds.dollars}`)
   })
 
   it('does not go through the year 2 while a day is typed', async () => {

@@ -98,7 +98,7 @@ onMounted(() => {
 
     <div v-if="showsContact || showsTags || $slots.more">
       <UiButton variant="link" :aria-expanded="isOpen" :aria-controls="`${id}-more`" data-testid="more-fields" @click="isOpen = !isOpen">
-        {{ t('transactions.form.more') }}
+        {{ t(template ? 'transactions.form.more_template' : 'transactions.form.more') }}
         <UiIcon name="chevron-down" :size="20" :class="{ 'rotate-180': isOpen }" />
       </UiButton>
       <div v-show="isOpen" :id="`${id}-more`" class="mt-3 flex flex-col gap-5" data-testid="more">

@@ -121,7 +121,8 @@ async function onUnsure(): Promise<void> {
   await giveFocusBack()
 }
 
-const addTo = computed(() => localePath({ path: '/app/transactions/new', query: filters.type.value ? { type: filters.type.value } : {} }))
+/** With what the list is about. */
+const addTo = computed(() => localePath({ path: '/app/transactions/new', query: { ...(filters.type.value ? { type: filters.type.value } : {}), ...(filters.filter.value.account_id ? { account: String(filters.filter.value.account_id) } : {}) } }))
 </script>
 
 <template>

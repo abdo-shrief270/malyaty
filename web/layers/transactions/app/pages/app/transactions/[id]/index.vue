@@ -181,7 +181,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
               <div v-for="way in (['from', 'to'] as const)" :key="way" :class="rowClasses" :data-testid="`side-${way}`">
                 <dt class="text-body text-muted">{{ t(`transactions.form.${way}`) }}</dt>
                 <dd class="flex flex-wrap items-baseline justify-end gap-x-3 text-body text-ink">
-                  <NuxtLink v-if="canOpen(sides[way].account)" :to="localePath(`/app/accounts/${sides[way].account!.id}`)" class="font-semibold text-primary hover:text-primary-strong"><bdi>{{ nameOf(sides[way].account) }}</bdi></NuxtLink>
+                  <NuxtLink v-if="canOpen(sides[way].account)" :to="localePath(`/app/accounts/${sides[way].account!.id}`)" class="inline-flex min-h-11 items-center font-semibold text-primary hover:text-primary-strong"><bdi>{{ nameOf(sides[way].account) }}</bdi></NuxtLink>
                   <bdi v-else>{{ nameOf(sides[way].account) }}</bdi>
                   <UiMoney v-if="cost && sides[way].amount" v-bind="sides[way].amount!" class="wrap-anywhere text-row" />
                 </dd>
@@ -194,7 +194,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
             <div v-else :class="rowClasses">
               <dt class="text-body text-muted">{{ t('transactions.form.account') }}</dt>
               <dd class="text-body text-ink">
-                <NuxtLink v-if="canOpen(shown.account)" :to="localePath(`/app/accounts/${shown.account.id}`)" class="font-semibold text-primary hover:text-primary-strong"><bdi>{{ shown.account.name }}</bdi></NuxtLink>
+                <NuxtLink v-if="canOpen(shown.account)" :to="localePath(`/app/accounts/${shown.account.id}`)" class="inline-flex min-h-11 items-center font-semibold text-primary hover:text-primary-strong"><bdi>{{ shown.account.name }}</bdi></NuxtLink>
                 <bdi v-else>{{ shown.account.name }}</bdi>
               </dd>
             </div>
@@ -210,7 +210,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
                   {{ shown.lines[0]!.category?.name ?? t('transactions.no_category') }}
                 </dd>
               </div>
-              <dd v-if="shown.lines[0]!.note" class="text-body wrap-anywhere text-ink" dir="auto">{{ shown.lines[0]!.note }}</dd>
+              <dd v-if="shown.lines[0]!.note" class="text-body wrap-anywhere text-ink"><bdi>{{ shown.lines[0]!.note }}</bdi></dd>
             </div>
             <div v-else-if="!sides" class="py-3" data-testid="parts">
               <dt class="text-body text-muted">{{ t('transactions.split.into', { count: shown.lines.length }) }}</dt>
@@ -220,7 +220,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
                     <CategoryIcon :icon="line.category?.icon" :color="line.category?.color" size="sm" />
                     <span class="min-w-0 flex-1 wrap-anywhere">
                       {{ line.category?.name ?? t('transactions.no_category') }}
-                      <span v-if="line.note" class="block text-caption text-muted" dir="auto">{{ line.note }}</span>
+                      <span v-if="line.note" class="block text-caption text-muted"><bdi>{{ line.note }}</bdi></span>
                     </span>
                     <UiMoney v-bind="line.amount" class="wrap-anywhere text-row" />
                   </li>
@@ -237,7 +237,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
             <div v-if="shown.contact" :class="rowClasses" data-testid="contact">
               <dt class="text-body text-muted">{{ t('transactions.form.contact') }}</dt>
               <dd class="text-body text-ink">
-                <NuxtLink v-if="can('contacts.view')" :to="localePath(`/app/contacts/${shown.contact.id}`)" class="font-semibold text-primary hover:text-primary-strong"><bdi>{{ shown.contact.name }}</bdi></NuxtLink>
+                <NuxtLink v-if="can('contacts.view')" :to="localePath(`/app/contacts/${shown.contact.id}`)" class="inline-flex min-h-11 items-center font-semibold text-primary hover:text-primary-strong"><bdi>{{ shown.contact.name }}</bdi></NuxtLink>
                 <bdi v-else>{{ shown.contact.name }}</bdi>
               </dd>
             </div>
