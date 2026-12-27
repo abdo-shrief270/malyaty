@@ -165,4 +165,5 @@ const Map<String, String> accountsEn = {
   'activity.action.account.archived': 'Archived an account',
   'activity.action.account.deleted': 'Deleted an account',
   'activity.action.account.visibility_changed': 'Changed who sees an account',
+  'activity.action.account.reconciled': 'Compared an account with its statement',
 };

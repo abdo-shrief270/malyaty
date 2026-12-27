@@ -557,7 +557,9 @@ components:
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
         user:
-          description: Who did it. Null for the system.
+          description: >-
+            Who did it. Null for the system, and for a member who paid an amount owed from a private account: the entry
+            (`due.*`) is there for everybody, and only the owner of the account is told who it was.
           oneOf:
             - type: "null"
             - type: object

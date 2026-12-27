@@ -352,6 +352,7 @@ void main() {
                 entry(1, 'member.invited', support: true),
                 entry(2, 'role.created', support: false),
                 entry(3, 'subscription.started', user: null),
+                entry(5, 'due.payment_added', user: null),
               ],
               'meta': {'next_cursor': 'next'},
             });
@@ -372,6 +373,8 @@ void main() {
       );
       await scrollTo(tester, find.byKey(const ValueKey('activity-a3')));
       expect(find.textContaining(t('activity.system')), findsOneWidget);
+      await scrollTo(tester, find.byKey(const ValueKey('activity-a5')));
+      expect(find.textContaining(t('activity.unnamed')), findsOneWidget);
 
       await tapVisible(tester, find.byKey(const Key('activity-more')));
       await scrollTo(tester, find.text('Down.'));

@@ -258,7 +258,9 @@
       "due": {
         "created": "Added an amount owed",
         "updated": "Changed an amount owed",
-        "deleted": "Deleted an amount owed"
+        "deleted": "Deleted an amount owed",
+        "payment_added": "Added a payment to an amount owed",
+        "payment_removed": "Took a payment off an amount owed"
       }
     }
   }

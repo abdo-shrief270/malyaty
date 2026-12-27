@@ -207,7 +207,8 @@
         "updated": "Changed an account",
         "archived": "Archived an account",
         "visibility_changed": "Changed who sees an account",
-        "deleted": "Deleted an account"
+        "deleted": "Deleted an account",
+        "reconciled": "Compared an account with its statement"
       }
     }
   }

@@ -76,6 +76,8 @@ export interface Due {
   amount: Money
   settled: Money
   remaining: Money
+  /** Of what remains, what is recorded and not posted yet. */
+  waiting: Money
   due_on: string | null
   status: DueStatus
   is_overdue: boolean
@@ -84,7 +86,7 @@ export interface Due {
   project_id: string | null
   notes: string | null
   attachments: Attachment[]
-  can: { update: boolean; cancel: boolean; delete: boolean }
+  can: { update: boolean; cancel: boolean; delete: boolean; settle: boolean }
   created_at: string
 }
 

@@ -9,8 +9,8 @@ export const ids = { cash: id(1), bank: id(2), savings: id(3), wallet: id(4), ca
 export const sara = '01jtest0000000000000000002'
 
 export const allKeys = ['accounts.view', 'accounts.create', 'accounts.update', 'accounts.delete', 'accounts.manage']
-export const everything = { update: true, delete: true, archive: true, change_visibility: true }
-export const nothing = { update: false, delete: false, archive: false, change_visibility: false }
+export const everything = { update: true, delete: true, archive: true, change_visibility: true, reconcile: true }
+export const nothing = { update: false, delete: false, archive: false, change_visibility: false, reconcile: false }
 
 export const account = (changes: Partial<Account> & { amount?: number } = {}): Account => {
   const { amount = 0, ...rest } = changes

@@ -199,4 +199,6 @@ const Map<String, String> contactsEn = {
   'activity.action.due.created': 'Added an amount owed',
   'activity.action.due.updated': 'Changed an amount owed',
   'activity.action.due.deleted': 'Deleted an amount owed',
+  'activity.action.due.payment_added': 'Added a payment to an amount owed',
+  'activity.action.due.payment_removed': 'Took a payment off an amount owed',
 };

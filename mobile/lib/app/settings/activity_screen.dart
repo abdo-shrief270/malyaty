@@ -48,7 +48,9 @@ class ActivityScreen extends ConsumerWidget {
   }
 
   Widget _row(BuildContext context, Activity entry) {
-    final who = entry.bySystem ? context.t('activity.system') : entry.userName ?? context.t('activity.someone');
+    // Nobody is named either when a member paid an amount owed from a private account.
+    final nobody = entry.action.startsWith('due.') ? 'activity.unnamed' : 'activity.system';
+    final who = entry.bySystem ? context.t(nobody) : entry.userName ?? context.t('activity.someone');
     return AppListRow(
       key: ValueKey('activity-${entry.id}'),
       title: activityName(context.strings, entry.action),

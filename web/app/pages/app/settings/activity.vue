@@ -22,6 +22,9 @@ const columns = computed(() => [
 ])
 // Timestamps are UTC; the log reads in the workspace's timezone, like its business dates.
 const when = (entry: Activity): string => formatDateTime(entry.created_at, locale.value, workspaces.current.value?.timezone)
+// Nobody is named either when a member paid an amount owed from a private account.
+const who = (entry: Activity): string =>
+  entry.user ? (entry.user.name ?? t('activity.someone')) : t(entry.action.startsWith('due.') ? 'activity.unnamed' : 'activity.system')
 </script>
 
 <template>
@@ -31,7 +34,7 @@ const when = (entry: Activity): string => formatDateTime(entry.created_at, local
       <UiTable :columns="columns" :rows="activity.items.value" :row-key="(entry) => entry.id" :caption="t('settings.sections.activity')" data-testid="activity">
         <template #cell-when="{ row }"><span class="tabular-nums text-muted">{{ when(row) }}</span></template>
         <template #cell-who="{ row }">
-          {{ row.user ? (row.user.name ?? t('activity.someone')) : t('activity.system') }}
+          {{ who(row) }}
           <span v-if="row.via_support" class="ms-1 inline-block rounded-full bg-primary-soft px-2 text-caption font-semibold text-primary-strong" data-testid="via-support">{{ t('activity.via_support') }}</span>
         </template>
         <template #cell-what="{ row }">{{ labels.activityName(row.action) }}</template>
