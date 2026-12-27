@@ -1,0 +1,419 @@
+# Reports (WP-107): where the money went, over time, and what the accounts had. Net worth, projects, cost centers,
+# departments, branches, the custom report and the export come with WP-304.
+#
+# What counts. Posted transactions that the caller may see, by their day (`occurred_on`), in the workspace's base currency
+# (`base_amount`, the worth of each on its own day). Private transactions of other members are in no number, no share and no
+# comparison, so two members can get different reports. Transfers between accounts are neither income nor expense; only the
+# cash flow shows them, and only when they leave the accounts it is about.
+#
+# Period. `from` and `to` are days, both included, and come together or not at all. Without them the period is the current
+# month, first to last day, in the workspace's timezone. At most five years.
+#
+# Intervals. `month` is a calendar month, `week` starts on a Saturday. The first and the last interval are cut where the
+# period starts and ends: `from` and `to` of each bucket are the days that are really in it, and `is_partial` is true when
+# that is less than the whole month or week. Every interval of the period has its bucket, in order, with zeros when nothing
+# happened in it.
+#
+# Filters. `account_id`, `contact_id`, `tag_id` and `category_id` narrow a report down, all given ones together. An id that
+# does not exist in the workspace, or that the caller cannot see, answers `422 validation_failed` on its field, the same for
+# both. Archived ones can be asked for.
+#
+# A share is a whole number of hundredths of a percent: 3425 is 34.25%. Each one is rounded by itself, so the shares of a
+# list can come to a little more or less than 10000.
+#
+# Every amount stops at 9007199254740991 minor units in either direction, the most a client can hold.
+#
+# All reports need `reports.view`, which every system role has.
+openapi: 3.1.0
+info:
+  title: Reports
+  version: 1.0.0
+paths:
+  /reports/by-category:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: reportByCategory
+      summary: Income or expenses by category
+      description: >-
+        Needs `reports.view`. Adds up the lines of transactions, so one that is split counts in each of its categories.
+        Every line is in exactly one entry: the entries come to `total`. Categories are listed under their parent, archived
+        ones too, and only those that something was recorded in.
+
+
+        `previous` is the period right before, with the same filters: as many whole months when the period is made of whole
+        months (February after January, whatever their lengths), else as many days.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ReportFrom" }
+        - { $ref: "#/components/parameters/ReportTo" }
+        - name: type
+          in: query
+          required: false
+          description: "`expense` when it is left out, or the kind of the category in `category_id`."
+          schema: { type: string, enum: [income, expense] }
+        - { $ref: "#/components/parameters/ReportAccount" }
+        - { $ref: "#/components/parameters/ReportContact" }
+        - { $ref: "#/components/parameters/ReportTag" }
+        - { $ref: "#/components/parameters/ReportCategory" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [period, type, total, previous, categories]
+                    additionalProperties: false
+                    properties:
+                      period: { $ref: "#/components/schemas/ReportPeriod" }
+                      type: { type: string, enum: [income, expense] }
+                      total: { $ref: "#/components/schemas/Money", description: Zero or above. }
+                      previous:
+                        type: object
+                        required: [from, to, total]
+                        additionalProperties: false
+                        properties:
+                          from: { type: string, format: date }
+                          to: { type: string, format: date }
+                          total: { $ref: "#/components/schemas/Money" }
+                      categories:
+                        type: array
+                        description: >-
+                          The biggest first. One entry can have no `category`: the lines without one. It stands where its
+                          amount puts it.
+                        items: { $ref: "#/components/schemas/ReportCategoryEntry" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /reports/trend:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: reportTrend
+      summary: Income, expenses and what is left, over time
+      description: >-
+        Needs `reports.view`. With a category only its lines count, not the whole transaction. A `type`, or a category of one
+        kind, leaves the other number at zero, and `net` follows from the two.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ReportFrom" }
+        - { $ref: "#/components/parameters/ReportTo" }
+        - { $ref: "#/components/parameters/ReportIntervalParameter" }
+        - name: type
+          in: query
+          required: false
+          description: Only this type. Both when it is left out.
+          schema: { type: string, enum: [income, expense] }
+        - { $ref: "#/components/parameters/ReportAccount" }
+        - { $ref: "#/components/parameters/ReportContact" }
+        - { $ref: "#/components/parameters/ReportTag" }
+        - { $ref: "#/components/parameters/ReportCategory" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [period, interval, totals, buckets]
+                    additionalProperties: false
+                    properties:
+                      period: { $ref: "#/components/schemas/ReportPeriod" }
+                      interval: { $ref: "#/components/schemas/ReportInterval" }
+                      totals: { $ref: "#/components/schemas/ReportIncomeAndExpense", description: Of the whole period. }
+                      buckets:
+                        type: array
+                        items:
+                          type: object
+                          required: [from, to, is_partial, income, expense, net]
+                          additionalProperties: false
+                          properties:
+                            from: { type: string, format: date }
+                            to: { type: string, format: date }
+                            is_partial: { $ref: "#/components/schemas/ReportIsPartial" }
+                            income: { $ref: "#/components/schemas/Money" }
+                            expense: { $ref: "#/components/schemas/Money", description: Zero or above. }
+                            net: { $ref: "#/components/schemas/Money", description: Income minus expense. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /reports/cash-flow:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: reportCashFlow
+      summary: What the accounts had, what came in and went out, and what they have
+      description: >-
+        Needs `reports.view`. About the accounts the caller may see, archived ones too, or about the one in `account_id`. No
+        other filter: a balance belongs to a whole account.
+
+
+        In each bucket and in `totals`: `start_balance` + `opening_balances` + `income` - `expense` + `moved_in` -
+        `moved_out` = `end_balance`, and each bucket starts with what the one before ended with. A transfer between two of
+        these accounts changes nothing and is not shown. One to or from any other account is in `moved_out` or `moved_in`:
+        with `account_id` any other account, and always a private account of another member.
+
+
+        Accounts in the base currency: when the period ends today, `end_balance` is exactly the sum of their balances in
+        `GET /accounts`. A day to come changes nothing, because nothing is posted for one.
+
+
+        Accounts in other currencies: what came in, went out or moved counts with what it was worth on its own day, and the
+        opening balance with the rate of the day the account was opened with it. `GET /accounts` has the balance of now at
+        the rate of today. The two differ by what the rates did in between; `is_converted` is true then: show the balances
+        as converted. When the other side of a transfer is a private account of another member, and only that side says
+        what it was worth, it counts at the exchange rate of its day instead.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ReportFrom" }
+        - { $ref: "#/components/parameters/ReportTo" }
+        - { $ref: "#/components/parameters/ReportIntervalParameter" }
+        - { $ref: "#/components/parameters/ReportAccount" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [period, interval, is_converted, missing_currencies, totals, buckets]
+                    additionalProperties: false
+                    properties:
+                      period: { $ref: "#/components/schemas/ReportPeriod" }
+                      interval: { $ref: "#/components/schemas/ReportInterval" }
+                      is_converted:
+                        type: boolean
+                        description: True when one of the accounts is in another currency than the base currency.
+                      missing_currencies:
+                        type: array
+                        description: >-
+                          Currencies of which something is NOT in the balances, because there is no exchange rate for its
+                          day (or the amount is too large to convert): an opening balance, or a transfer with a private
+                          account of another member. Income and expenses are always complete. Say so next to the balances
+                          when it is not empty.
+                        items: { type: string }
+                      totals: { $ref: "#/components/schemas/ReportCashFlow", description: Of the whole period. }
+                      buckets:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            - from
+                            - to
+                            - is_partial
+                            - start_balance
+                            - opening_balances
+                            - income
+                            - expense
+                            - moved_in
+                            - moved_out
+                            - end_balance
+                          additionalProperties: false
+                          properties:
+                            from: { type: string, format: date }
+                            to: { type: string, format: date }
+                            is_partial: { $ref: "#/components/schemas/ReportIsPartial" }
+                            start_balance: { $ref: "#/components/schemas/Money" }
+                            opening_balances: { $ref: "#/components/schemas/Money" }
+                            income: { $ref: "#/components/schemas/Money" }
+                            expense: { $ref: "#/components/schemas/Money" }
+                            moved_in: { $ref: "#/components/schemas/Money" }
+                            moved_out: { $ref: "#/components/schemas/Money" }
+                            end_balance: { $ref: "#/components/schemas/Money" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  parameters:
+    ReportFrom:
+      name: from
+      in: query
+      required: false
+      description: The first day, from 1900-01-01. With `to`.
+      schema: { type: string, format: date }
+    ReportTo:
+      name: to
+      in: query
+      required: false
+      description: The last day, not before `from`, up to five years from it and not after 2200-12-31. With `from`.
+      schema: { type: string, format: date }
+    ReportIntervalParameter:
+      name: interval
+      in: query
+      required: false
+      schema: { type: string, enum: [month, week], default: month }
+    ReportAccount:
+      name: account_id
+      in: query
+      required: false
+      schema: { $ref: "#/components/schemas/Ulid" }
+    ReportContact:
+      name: contact_id
+      in: query
+      required: false
+      schema: { $ref: "#/components/schemas/Ulid" }
+    ReportTag:
+      name: tag_id
+      in: query
+      required: false
+      description: Transactions with this tag, with all their lines.
+      schema: { $ref: "#/components/schemas/Ulid" }
+    ReportCategory:
+      name: category_id
+      in: query
+      required: false
+      description: >-
+        Lines in this category or in one of its children. A category of the other kind than `type` answers `422` on
+        `category_id`.
+      schema: { $ref: "#/components/schemas/Ulid" }
+
+  schemas:
+    ReportPeriod:
+      type: object
+      required: [from, to]
+      additionalProperties: false
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+    ReportInterval: { type: string, enum: [month, week] }
+    ReportIsPartial:
+      type: boolean
+      description: True when the period starts or ends inside this month or week, so not all of its days are counted.
+    ReportShare:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: "Hundredths of a percent of the total of the report: 3425 is 34.25%."
+    ReportCategory:
+      type: object
+      required: [id, name, icon, color, is_archived]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        icon: { type: [string, "null"] }
+        color: { type: [string, "null"] }
+        is_archived: { type: boolean }
+    ReportCategoryEntry:
+      type: object
+      required: [category, amount, share, own_amount, children]
+      additionalProperties: false
+      properties:
+        category:
+          description: Null for the lines without a category.
+          anyOf: [{ $ref: "#/components/schemas/ReportCategory" }, { type: "null" }]
+        amount: { $ref: "#/components/schemas/Money", description: "`own_amount` and the children together." }
+        share: { $ref: "#/components/schemas/ReportShare" }
+        own_amount: { $ref: "#/components/schemas/Money", description: What was recorded in the category itself. }
+        children:
+          type: array
+          description: The biggest first. Empty when nothing was recorded in one.
+          items:
+            type: object
+            required: [category, amount, share]
+            additionalProperties: false
+            properties:
+              category: { $ref: "#/components/schemas/ReportCategory" }
+              amount: { $ref: "#/components/schemas/Money" }
+              share: { $ref: "#/components/schemas/ReportShare", description: "Of the total of the report, not of the parent." }
+    ReportIncomeAndExpense:
+      type: object
+      required: [income, expense, net]
+      additionalProperties: false
+      properties:
+        income: { $ref: "#/components/schemas/Money" }
+        expense: { $ref: "#/components/schemas/Money", description: Zero or above. }
+        net: { $ref: "#/components/schemas/Money", description: Income minus expense. }
+    ReportCashFlow:
+      type: object
+      required: [start_balance, opening_balances, income, expense, moved_in, moved_out, end_balance]
+      additionalProperties: false
+      properties:
+        start_balance:
+          $ref: "#/components/schemas/Money"
+          description: What the accounts had before the first day. What is owed on a credit card is below zero.
+        opening_balances:
+          $ref: "#/components/schemas/Money"
+          description: >-
+            What accounts already had when they were added, for the ones whose opening balance is of a day in here. Zero most of
+            the time.
+        income: { $ref: "#/components/schemas/Money" }
+        expense: { $ref: "#/components/schemas/Money", description: Zero or above. }
+        moved_in: { $ref: "#/components/schemas/Money", description: Transfers from accounts that are not in this report. Zero or above. }
+        moved_out: { $ref: "#/components/schemas/Money", description: Transfers to accounts that are not in this report. Zero or above. }
+        end_balance: { $ref: "#/components/schemas/Money", description: What the accounts had after the last day. }
+
+    MonthSummaryWidget:
+      type: object
+      description: >-
+        The widget `month_summary` of `GET /dashboard`: this month until today, beside the month before until the same day (or its
+        last day when it is shorter). On the 31st of March that is 1 to 28 February.
+      required: [period, income, expense, net, previous]
+      additionalProperties: false
+      properties:
+        period: { $ref: "#/components/schemas/ReportPeriod" }
+        income: { $ref: "#/components/schemas/Money" }
+        expense: { $ref: "#/components/schemas/Money", description: Zero or above. }
+        net: { $ref: "#/components/schemas/Money", description: Income minus expense. }
+        previous:
+          type: object
+          required: [period, income, expense, net]
+          additionalProperties: false
+          properties:
+            period: { $ref: "#/components/schemas/ReportPeriod" }
+            income: { $ref: "#/components/schemas/Money" }
+            expense: { $ref: "#/components/schemas/Money" }
+            net: { $ref: "#/components/schemas/Money" }
+    TopCategoriesWidget:
+      type: object
+      description: >-
+        The widget `top_categories` of `GET /dashboard`: the expenses of this month until today, by the five biggest categories.
+        Children count with their parent, and the lines without a category are an entry like the others.
+      required: [period, total, categories, rest]
+      additionalProperties: false
+      properties:
+        period: { $ref: "#/components/schemas/ReportPeriod" }
+        total: { $ref: "#/components/schemas/Money", description: Zero or above. }
+        categories:
+          type: array
+          description: Five at most, the biggest first. Empty before the first expense of the month.
+          items:
+            type: object
+            required: [category, amount, share]
+            additionalProperties: false
+            properties:
+              category:
+                description: Null for the lines without a category.
+                anyOf: [{ $ref: "#/components/schemas/ReportCategory" }, { type: "null" }]
+              amount: { $ref: "#/components/schemas/Money" }
+              share: { $ref: "#/components/schemas/ReportShare" }
+        rest:
+          description: All the others together. Null when there are no more than five.
+          anyOf:
+            - type: object
+              required: [count, amount, share]
+              additionalProperties: false
+              properties:
+                count: { type: integer, minimum: 1, description: How many categories that is. }
+                amount: { $ref: "#/components/schemas/Money" }
+                share: { $ref: "#/components/schemas/ReportShare" }
+            - { type: "null" }
