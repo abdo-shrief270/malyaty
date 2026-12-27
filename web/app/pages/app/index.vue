@@ -2,11 +2,12 @@
 // Home: the dashboard. Its content is whatever `GET /me/capabilities` lists (CLAUDE.md rule 6): quick actions as
 // action tiles and widgets on a grid, each looked up by key in the registries feature layers add to. A key no
 // layer registered is ignored (docs/04, section 6). With no module providing anything yet, the page says so and
-// points at the features page.
+// points at the features page. Each member arranges the widgets for themself (<ArrangeHomeDialog>).
 const { t } = useI18n()
 const localePath = useLocalePath()
 const session = useSession()
-const { widgets, quickActions } = useDashboard()
+const { widgets, quickActions, allHidden } = useDashboard()
+const arranging = ref(false)
 
 useHead({ title: () => t('dashboard.title') })
 
@@ -25,7 +26,11 @@ const firstName = computed(() => session.user.value?.name.trim().split(/\s+/)[0]
 
 <template>
   <div>
-    <UiPageHeader :title="t('dashboard.title')" :caption="firstName ? t('dashboard.greeting', { name: firstName }) : undefined" />
+    <UiPageHeader :title="t('dashboard.title')" :caption="firstName ? t('dashboard.greeting', { name: firstName }) : undefined">
+      <template #actions>
+        <UiButton variant="secondary" icon="sliders" data-testid="arrange-home" @click="arranging = true">{{ t('dashboard.arrange.action') }}</UiButton>
+      </template>
+    </UiPageHeader>
 
     <section v-if="quickActions.length" class="mb-[22px] grid grid-cols-3 gap-3 sm:flex sm:flex-wrap" :aria-label="t('dashboard.quick_actions')" data-testid="quick-actions">
       <UiActionTile
@@ -54,6 +59,7 @@ const firstName = computed(() => session.user.value?.name.trim().split(/\s+/)[0]
       </div>
     </div>
 
+    <UiEmptyState v-else-if="allHidden" :message="t('dashboard.all_hidden')" :action-label="t('dashboard.arrange.action')" action-icon="sliders" data-testid="all-hidden" @action="arranging = true" />
     <UiEmptyState
       v-else-if="!quickActions.length"
       :message="t('dashboard.empty')"
@@ -61,5 +67,6 @@ const firstName = computed(() => session.user.value?.name.trim().split(/\s+/)[0]
       action-icon="toggle"
       :action-to="localePath('/app/settings/features')"
     />
+    <ArrangeHomeDialog v-model:open="arranging" />
   </div>
 </template>
