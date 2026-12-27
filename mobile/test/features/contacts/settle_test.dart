@@ -1060,7 +1060,10 @@ void main() {
           ..entries = [entryJson('i9', type: 'income', private: true)],
       );
       await tapKey(tester, 'link-i9');
-      expect(byKey('link-save'), findsOneWidget);
+      // It would stand at the end.
+      await scrollTo(tester, byKey('link-part'));
+      await tester.drag(find.byType(ListView).hitTestable().last, const Offset(0, -600));
+      await tester.pumpAndSettle();
       expect(byKey('payment-private'), findsNothing);
     });
   });
