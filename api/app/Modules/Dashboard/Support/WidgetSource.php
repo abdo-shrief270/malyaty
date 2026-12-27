@@ -7,7 +7,7 @@ namespace App\Modules\Dashboard\Support;
  * widget.
  *
  * It is asked only when the member has the widget: their role allows it and its module is on. It reads through
- * `visibleTo` like everything else, and it keeps nothing for the next member.
+ * `visibleTo` like everything else, and it keeps nothing for the next member. Whatever it writes is rolled back.
  */
 interface WidgetSource
 {

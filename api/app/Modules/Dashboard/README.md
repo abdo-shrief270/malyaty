@@ -45,11 +45,12 @@ No file of this module changes. In the module that owns the widget:
 - It contains no rules of its own: it calls what the endpoints of the module call, and answers in their shape.
 - It must be fast on 50,000 transactions, as all widgets of a member are made in one request.
 - It caches nothing that is not kept per member.
+- It only reads. Each source runs in a database transaction that is always rolled back, so that one that fails in the middle or
+  leaves a transaction open does no harm to the next.
 - It answers `data` even when there is nothing yet, such as an empty list. Null means that there is no data to be had.
 
 A widget without a source has `data: null`, and the client loads it itself. One whose source fails has it too: the failure
-goes to the log with the key of the widget, and the others are shown all the same. A failed database query is the
-exception to that inside an open transaction, where PostgreSQL refuses every query after it; this request opens none.
+goes to the log with the key of the widget, and the others are shown all the same.
 
 `account_balances` and `recent_transactions` are registered here, because Accounts and Transactions are below this module and
 cannot depend on it. They answer what `GET /accounts?filter[is_archived]=false` and `GET /transactions?limit=5` answer.

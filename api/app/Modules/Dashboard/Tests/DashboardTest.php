@@ -10,8 +10,11 @@ use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Modules\Manifest;
 use App\Modules\Kernel\Testing\RestrictedDatabaseRole;
 use App\Modules\Tenancy\Models\Role;
+use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 
 beforeEach(function () {
@@ -127,6 +130,43 @@ it('shows the others when one fails, and writes it down', function () {
     Features::disable($this->workspace, 'fx_later');
     expect(array_column(($this->widgets)(), 'key'))->not->toContain('fx_good');
 });
+
+it('goes on after a source that left the database in a mess', function (Closure $mess) {
+    Exceptions::fake();
+    ($this->module)(['fx_bad' => 'view', 'fx_next' => 'view']);
+    Features::enable($this->workspace, 'fx_later');
+    app(WidgetSources::class)->register('fx_bad', sourceOf($mess));
+    app(WidgetSources::class)->register('fx_next', sourceOf(fn () => DB::selectOne('select 1 as one')));
+    ($this->client)()->putJson('/api/v1/me/ui-prefs', ['dashboard_layout' => ['order' => ['fx_bad', 'fx_next'], 'hidden' => []]])->assertOk();
+
+    $level = DB::transactionLevel();
+    $widgets = ($this->widgets)();
+    $data = array_column($widgets, 'data', 'key');
+    expect(array_column($widgets, 'key'))->toHaveCount(6)->sequence('fx_bad', 'fx_next', fn () => null, fn () => null, fn () => null, fn () => null)
+        ->and($data['fx_next'])->toBe(['one' => 1])
+        ->and(array_filter($data, fn (mixed $one, string $key) => $one === null && $key !== 'fx_bad', ARRAY_FILTER_USE_BOTH))->toBe([])
+        ->and(DB::transactionLevel())->toBe($level)->and(Workspace::query()->whereKey($this->workspace->id)->value('name'))->toBe($this->workspace->name);
+})->with([
+    'a query that failed' => [fn () => DB::select('select * from nothing_of_that_name')],
+    'a query that failed, and nobody said so' => [function () {
+        try {
+            DB::select('select * from nothing_of_that_name');
+        } catch (QueryException) {
+            return ['fine'];
+        }
+    }],
+    'transactions it left open' => [function () {
+        DB::beginTransaction();
+        DB::beginTransaction();
+        DB::table('workspaces')->update(['name' => 'Changed']);
+
+        return ['fine'];
+    }],
+    'one it left open with a query that failed' => [function () {
+        DB::beginTransaction();
+        DB::select('select * from nothing_of_that_name');
+    }],
+]);
 
 it('has one source for a widget', function () {
     $sources = app(WidgetSources::class);
