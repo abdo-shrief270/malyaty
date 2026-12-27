@@ -1,4 +1,4 @@
-# Contacts and dues (WP-104).
+# Contacts and dues (WP-104), and paying the dues (WP-108).
 #
 # A contact is a client, a vendor, an employee, a person, or several of these at once. A due is money owed between the
 # workspace and one contact, in either direction. Both are shared by everybody in the workspace whose role holds
@@ -8,7 +8,16 @@
 # `delete` reach what the caller made; with `contacts.manage` and `dues.manage` they reach every one. Each contact and
 # due says in `can` what the caller may do with it.
 #
-# Paying a due is not here: `POST /dues/{id}/settle` comes with WP-108.
+# Paying a due. A payment ties a due to the transaction that pays it, or a part of it. `POST /dues/{id}/settle` records a
+# new transaction or takes one that is there. Only a posted transaction counts: `settled` follows its status by itself.
+# While it is a draft or pending the payment is waiting, and its amount is taken already: all payments together, waiting
+# ones too, never come to more than is owed. Voiding the transaction gives the amount back and leaves the payment in the
+# list, not counted; deleting a draft takes the payment along. While a payment stands its transaction keeps its amount,
+# account, type and contact (`409 transaction_in_use` in the transactions API); its other fields may change.
+#
+# A due is shared, so the amounts, days and statuses of its payments are too, also when one is paid from a private account.
+# Which account and which transaction that is, and who did it, only its owner is told: the others get `is_hidden: true`.
+# Say so in the form when somebody pays from a private account.
 openapi: 3.1.0
 info:
   title: Contacts
@@ -310,9 +319,9 @@ paths:
         from what is settled; the one thing a person sets is `is_cancelled`.
 
 
-        Once something is settled, the contact, the direction and the currency are fixed and the due cannot be
-        cancelled (`409 due_has_payments`), and the amount cannot go below what is settled
-        (`422 validation_failed` on `amount`). Lowering the amount to exactly that settles the due.
+        Once something is settled, or a payment is waiting, the contact, the direction and the currency are fixed and the
+        due cannot be cancelled (`409 due_has_payments`), and the amount cannot go below `settled` and `waiting` together
+        (`422 validation_failed` on `amount`). Lowering the amount to exactly what is settled settles the due.
 
 
         A due that a record of another module made (`origin` is not null) is changed where that record is
@@ -350,7 +359,8 @@ paths:
       summary: Delete a due
       description: >-
         Needs `dues.delete`, on a due the caller made, or `dues.manage`. For one that was noted by mistake; a debt that
-        was forgiven is cancelled instead. Not when something is settled, and not a due with an `origin`.
+        was forgiven is cancelled instead. Not when something is settled or a payment is waiting, and not a due with an
+        `origin`.
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Deleted. }
@@ -360,6 +370,94 @@ paths:
         "409":
           description: "`due_has_payments`, or `due_has_origin` (`details.origin_type`)."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /dues/{id}/settle:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: settleDue
+      summary: Pay a due, all of it or a part
+      description: >-
+        Needs `dues.update` on a due the caller made, or `dues.manage`, and `transactions.create`: see `can.settle`. Also for a
+        due with an `origin`: the module it belongs to is told.
+
+
+        Without `transaction_id` the payment is recorded now: a receivable as an income, a payable as an expense, in
+        `account_id` and with the contact of the due. A rule of the workspace can hold the transaction back; the payment is
+        waiting then. An archived contact takes nothing new (`409 contact_is_archived`): restore it first.
+
+
+        With `transaction_id` a transaction that is recorded already pays the due. The caller has to see it, it is not void
+        and no transfer, it goes the right way (an income for a receivable, an expense for a payable), and its contact is
+        that of the due or none. One without a contact gets that of the due when the caller may change the transaction and
+        nothing else stands against it; otherwise it stays without. No more than its own amount can be tied to dues; when it
+        is in another currency than the due it pays this due alone, with whatever `amount` that is worth.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - { $ref: "#/components/schemas/DuePaymentToRecord" }
+                - { $ref: "#/components/schemas/DuePaymentToLink" }
+      responses:
+        "201":
+          description: Tied to the due, which is as it is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { $ref: "#/components/schemas/DueWithPayments" }
+                  meta:
+                    type: object
+                    required: [payment_id]
+                    additionalProperties: false
+                    properties:
+                      payment_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Which one of `payments` is new. Look at its status." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `due_over_settled`: more than is left, waiting payments counted; `details.remaining` is what can still be paid,
+            zero when nothing is. `due_cancelled`. `due_changed`: somebody changed the due at this very moment, load it
+            again. `contact_is_archived`. `transaction_over_used`: more than what is left of the transaction,
+            `details.remaining` in the currency of the transaction. `transaction_already_linked`: it pays this due
+            already; take that payment off first. `idempotency_in_progress`: the first request with this key is still running.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`; `transaction_id` for a transaction that is not there for the caller or does not fit, `paid` when
+            the account is in another currency. `due_currency_mismatch` (`details.currency`): `amount` is not in the currency of the due.
+            `exchange_rate_missing` (`details.base`, `details.quote`, `details.on`): there is no rate for that day or before,
+            send `fx_typed`. `amount_out_of_range` and `balance_out_of_range` (`details.currency`). `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /dues/{id}/payments/{payment}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: payment, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    delete:
+      operationId: removeDuePayment
+      summary: Take a payment off a due
+      description: >-
+        Needs `dues.update` on a due the caller made, or `dues.manage`. For a payment that was tied to the wrong due. What it
+        had settled is owed again. The transaction stays as it is, in the balance too: void it if the money never moved.
+        Also possible for a payment whose transaction the caller does not see.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Taken off. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   schemas:
@@ -466,7 +564,7 @@ components:
       description: The day it should be paid, from 1900-01-01 to 2200-12-31. Null when nothing was agreed.
     Due:
       type: object
-      required: [id, contact, direction, kind, title, amount, settled, remaining, due_on, status, is_overdue, origin, project_id, notes, attachments, can, created_at]
+      required: [id, contact, direction, kind, title, amount, settled, waiting, remaining, due_on, status, is_overdue, origin, project_id, notes, attachments, can, created_at]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
@@ -481,7 +579,12 @@ components:
         kind: { $ref: "#/components/schemas/DueKind" }
         title: { type: string }
         amount: { $ref: "#/components/schemas/Money" }
-        settled: { $ref: "#/components/schemas/Money" }
+        settled: { allOf: [{ $ref: "#/components/schemas/Money" }], description: The posted payments. }
+        waiting:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: >-
+            The payments whose transactions are drafts or pending. Still in `remaining`, but taken: `remaining` minus `waiting`
+            is what can still be paid.
         remaining: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What is still owed: zero when settled or cancelled." }
         due_on: { type: [string, "null"], format: date }
         status: { $ref: "#/components/schemas/DueStatus" }
@@ -502,21 +605,102 @@ components:
           type: array
           description: Added with `POST /attachments` and the type `due`. Empty for a member without `attachments.view`.
           items: { $ref: "#/components/schemas/Attachment" }
+        payments:
+          type: array
+          description: What pays it, the first one first. Only in the answers with one due, not in the list.
+          items: { $ref: "#/components/schemas/DuePayment" }
         can:
           type: object
-          description: What the caller may do with it now. All false for a due with an `origin`.
-          required: [update, cancel, delete]
+          description: What the caller may do with it now. For a due with an `origin` all but `settle` are false.
+          required: [update, cancel, delete, settle]
           additionalProperties: false
           properties:
             update: { type: boolean }
-            cancel: { type: boolean, description: Whether PATCH `is_cancelled` would be accepted. False once something is settled. }
-            delete: { type: boolean, description: False once something is settled. }
+            cancel: { type: boolean, description: Whether PATCH `is_cancelled` would be accepted. False once something is settled or waiting. }
+            delete: { type: boolean, description: False once something is settled or waiting. }
+            settle: { type: boolean, description: "Whether POST /dues/{id}/settle is open to them, and something is left to pay." }
         created_at: { type: string, format: date-time }
     DueResponse:
       type: object
       required: [data]
       properties:
-        data: { $ref: "#/components/schemas/Due" }
+        data: { $ref: "#/components/schemas/DueWithPayments" }
+    DueWithPayments:
+      allOf:
+        - { $ref: "#/components/schemas/Due" }
+        - { type: object, required: [payments] }
+    DuePayment:
+      type: object
+      required: [id, amount, occurred_on, status, is_hidden, transaction_id, created_by, created_at, can]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What it pays, in the currency of the due as it was then." }
+        occurred_on: { type: string, format: date, description: The day of the transaction. }
+        status:
+          type: string
+          enum: [draft, pending, posted, void]
+          description: That of the transaction. Only `posted` counts; `draft` and `pending` are waiting; `void` is cancelled and stays for the history.
+        is_hidden:
+          type: boolean
+          description: >-
+            True when the caller does not see the transaction: it is in somebody's private account, or their role does not let them see
+            transactions. `transaction_id`, `created_by` and `created_at` are null then.
+        transaction_id: { type: [string, "null"] }
+        created_by:
+          description: Who tied it to the due. Null when it is hidden or the app no longer knows.
+          anyOf:
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+            - { type: "null" }
+        created_at: { type: [string, "null"], format: date-time }
+        can:
+          type: object
+          required: [remove]
+          additionalProperties: false
+          properties:
+            remove: { type: boolean, description: "Whether DELETE /dues/{id}/payments/{payment} is open to the caller." }
+    DuePaymentToRecord:
+      type: object
+      description: The payment is recorded now.
+      required: [account_id]
+      properties:
+        account_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: An account the caller sees that is not archived. }
+        amount: { allOf: [{ $ref: "#/components/schemas/DueAmount" }], description: "In the currency of the due. All that is left when it is left out: `remaining` minus `waiting`." }
+        paid:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: >-
+            What moved in the account, in its currency. Required when that is not the currency of the due; otherwise leave it out,
+            it could only be the same as `amount`.
+        occurred_on: { type: string, format: date, description: "Today when it is left out. Not after today for a posted one." }
+        category_id: { type: [string, "null"], description: "Of the kind `income` for a receivable, `expense` for a payable." }
+        description: { type: [string, "null"], maxLength: 500, description: The title of the due when it is left out. }
+        tag_ids: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Ulid" } }
+        fx_typed:
+          type: [object, "null"]
+          description: >-
+            A rate for the transaction, as in createTransaction. Only for an account in another currency than the base currency.
+          required: [rate, per]
+          additionalProperties: false
+          properties:
+            rate: { type: string, description: 'A decimal above zero with at most 8 decimals, such as "48.25".' }
+            per: { type: string, description: The currency one unit of which this is the price of. }
+        status:
+          type: string
+          enum: [draft, pending, posted]
+          default: posted
+          description: Of the transaction. A draft and a pending one may be on a day to come; the payment is waiting until it is posted.
+    DuePaymentToLink:
+      type: object
+      description: A transaction that is there pays it. Nothing but these two fields goes with it.
+      required: [transaction_id, amount]
+      properties:
+        transaction_id: { $ref: "#/components/schemas/Ulid" }
+        amount: { allOf: [{ $ref: "#/components/schemas/DueAmount" }], description: "What of the due it pays, in the currency of the due." }
     DueTotals:
       type: object
       description: >-
