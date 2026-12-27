@@ -13,7 +13,10 @@ import '../domain/account.dart';
 import 'account_extras.dart';
 import 'account_form_screen.dart';
 import 'accounts_providers.dart';
+import 'checks_section.dart';
 import 'parts.dart';
+import 'reconcile_providers.dart';
+import 'reconcile_screen.dart';
 
 /// One account: its balance, its details, and what the member may do with it (the account's `can`): change it, hide it
 /// from the others or share it, move it to the archive or bring it back, delete it. Each is explained before it happens.
@@ -153,6 +156,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       );
     }
 
+    // The page builds only what is near the screen: the checks that are loaded stay when they are scrolled away.
+    ref.listen(checksLoaderProvider(account.id), (_, _) {});
     final hidden = ref.watch(balanceHiddenProvider);
     final words = balanceWords(context.strings, account, hidden: hidden);
     return AppPage(
@@ -195,9 +200,21 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         AccountBalance(account, key: const Key('account-balance'), style: AppText.heroFigure),
         if (words != null) Text(words, style: AppText.body.copyWith(color: AppColors.muted)),
         if (account.isPrivate) const PrivateMark(),
+        if (account.canReconcile)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: AppSpacing.section),
+            child: AppButton(
+              key: const Key('account-check'),
+              label: context.t('accounts.check'),
+              icon: LucideIcons.scale,
+              kind: AppButtonKind.secondary,
+              onPressed: _busy != null ? null : () => checkBalance(context, account),
+            ),
+          ),
         for (final extra in ref.watch(accountExtrasProvider)) extra(context, account),
         const SectionGap(),
         _details(context, account),
+        ChecksSection(account),
         ..._actions(context, account),
       ],
     );

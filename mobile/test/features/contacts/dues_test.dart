@@ -254,7 +254,7 @@ void main() {
       expect(find.text(t('dues.origin_help')), findsOneWidget);
       expect(find.text(t('dues.you_get', params: {'name': 'منى السيد'})), findsOneWidget);
       await scrollTo(tester, find.text(t('dues.kind.invoice')));
-      expect(find.text(t('dues.settled_so_far')), findsOneWidget);
+      expect(find.text(t('dues.paid')), findsOneWidget);
       await scrollTo(tester, find.text('على دفعتين'));
       for (final key in ['due-edit', 'due-cancel', 'due-delete']) {
         expect(byKey(key), findsNothing);

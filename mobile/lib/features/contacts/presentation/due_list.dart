@@ -6,6 +6,7 @@ import '../domain/due.dart';
 import 'contacts_providers.dart';
 import 'due_screen.dart';
 import 'parts.dart';
+import 'settle_screen.dart';
 
 /// The dues a [query] asks for, a page at a time, for the screen of dues and the one of a contact.
 class DueList extends ConsumerWidget {
@@ -41,6 +42,7 @@ class DueList extends ConsumerWidget {
                     due: due,
                     withContact: query.contactId == null,
                     onTap: () => openDue(context, due.id),
+                    onSettle: due.canSettle ? () => settleDue(context, due) : null,
                   ),
               ],
             ),

@@ -10,12 +10,32 @@ import 'presentation/links.dart';
 import 'presentation/recent_transactions.dart';
 import 'presentation/transactions_screen.dart';
 
-export 'domain/transaction.dart' show Named, Transaction, TransactionQuery, TransactionStatus, TransactionType;
+export 'domain/transaction.dart'
+    show
+        Named,
+        Transaction,
+        TransactionQuery,
+        TransactionStatus,
+        TransactionType,
+        TypedRate,
+        firstEntryDay,
+        lastEntryDay,
+        maxDescription,
+        maxEntryAmount;
 export 'presentation/entry_form_screen.dart' show addTransaction;
-export 'presentation/parts.dart' show EntryRow;
+export 'presentation/parts.dart' show EntryRow, OwnerGuard, PickRow, UnsureNotice, dayName, mayBeRecorded, todayOnPhone;
+export 'presentation/rate_part.dart' show RatePart, UnitPrice;
 export 'presentation/transaction_screen.dart';
 export 'presentation/transactions_providers.dart'
-    show Feed, RecordChange, transactionChangesProvider, transactionFeedLoaderProvider, transactionFeedProvider;
+    show
+        Feed,
+        OnceKey,
+        RecordChange,
+        baseCurrencyProvider,
+        lastAccountProvider,
+        transactionChangesProvider,
+        transactionFeedLoaderProvider,
+        transactionFeedProvider;
 export 'presentation/transactions_screen.dart' show openTransactions;
 
 /// Transactions and templates (WP-106): the `transactions` entry of the navigation, three quick actions and the

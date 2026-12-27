@@ -7,6 +7,8 @@ import '../../../core/api/idempotency_key.dart';
 import '../../../core/api/json.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/storage/display_cache.dart';
+import '../../accounts/accounts_feature.dart' show accountsLoaderProvider;
+import '../../transactions/transactions_feature.dart' show transactionChangesProvider;
 import '../data/contacts_api.dart';
 import '../domain/contact.dart';
 import '../domain/due.dart';
@@ -76,6 +78,26 @@ class ContactsChanges extends Notifier<ContactsChange?> {
 
   Future<void> deleteDue(String id) => _delete(id, (api) => api.deleteDue(id));
 
+  /// Pays a due, all of it or a part, with a new transaction or one that is there.
+  Future<({Due due, DuePayment? payment})> settle(String dueId, Json body, {required IdempotencyKey once}) => _write(
+    (api) => api.settle(dueId, body, once: once),
+    (owner, answer) => ContactsChange(owner: owner, due: answer.due),
+    withTransactions: true,
+  );
+
+  /// Takes a payment off a due. The transaction stays, and is not fixed by the due any more.
+  Future<void> removePayment(String dueId, String paymentId) => _write(
+    (api) async {
+      try {
+        await api.removePayment(dueId, paymentId);
+      } on NotFoundFailure {
+        // Somebody else was faster, or the answer to the first try was lost. It is off, as wanted.
+      }
+    },
+    (owner, _) => ContactsChange(owner: owner),
+    withTransactions: true,
+  );
+
   /// Something else changed what is owed, such as a payment another feature recorded: everything is asked for again.
   void reload() => state = ContactsChange(owner: ref.read(contactsOwnerProvider));
 
@@ -92,19 +114,28 @@ class ContactsChanges extends Notifier<ContactsChange?> {
 
   Future<T> _write<T>(
     Future<T> Function(ContactsApi api) send,
-    ContactsChange Function(String owner, T answer) change,
-  ) async {
+    ContactsChange Function(String owner, T answer) change, {
+    bool withTransactions = false,
+  }) async {
     final owner = ref.read(contactsOwnerProvider);
+    // A payment is a transaction: what shows those, and the balances of the accounts, loads again too.
+    void tell(ContactsChange change) {
+      state = change;
+      if (!withTransactions) return;
+      ref.read(transactionChangesProvider.notifier).reload();
+      ref.read(accountsLoaderProvider.notifier).balancesChanged();
+    }
+
     try {
       final answer = await send(ref.read(contactsApiProvider));
-      if (ref.mounted) state = change(owner, answer);
+      if (ref.mounted) tell(change(owner, answer));
       return answer;
     } on ApiFailure catch (failure) {
       // Refused for what was typed: nothing is different. Otherwise what is on the screen is out of date, or it was done
       // and the answer was lost.
       final nothingNew =
           failure is ValidationFailure || failure is RateLimitedFailure || failure is UnauthenticatedFailure;
-      if (ref.mounted && !nothingNew) state = ContactsChange(owner: owner);
+      if (ref.mounted && !nothingNew) tell(ContactsChange(owner: owner));
       rethrow;
     }
   }
@@ -151,6 +182,9 @@ mixin _KeepsRefusal<T> on AsyncNotifier<Owned<T>> {
 
   /// What is on the screen. After a failure `state` still holds the answer from before it.
   Owned<T>? get _shown => _refused == null ? state.value : null;
+
+  /// Loads again after a write on transactions: one that pays a due may have been recorded, cancelled or approved.
+  void _followPayments() => ref.listen(transactionChangesProvider, (_, _) => ref.invalidateSelf());
 
   void _answered(int load) {
     if (load == _load) _refused = null;
@@ -213,6 +247,7 @@ abstract class FeedLoader<T> extends AsyncNotifier<Owned<Feed<T>>> with _KeepsRe
     final workspaceId = ref.watch(currentWorkspaceIdProvider);
     // Not `watch`: the list stays on the screen while it loads again.
     ref.listen(contactsChangesProvider, (_, change) => _follow(change));
+    _followPayments();
     final load = ++_load;
     if (userId.isEmpty || workspaceId == null) return (owner: owner, value: Feed<T>(items: const []));
     if (_shownFor != null && _shownFor != owner && isOfOneWorkspace) return _never();
@@ -431,6 +466,7 @@ abstract class RecordLoader<T> extends AsyncNotifier<Owned<Loaded<T>>> with _Kee
     final owner = ref.watch(contactsOwnerProvider);
     if (owner != (_owner ??= owner)) return _never();
     ref.listen(contactsChangesProvider, (_, change) => _follow(change));
+    _followPayments();
     final load = ++_load;
     try {
       final value = await fetch(ref.read(contactsApiProvider));

@@ -57,6 +57,7 @@ class Account {
     this.canDelete = false,
     this.canArchive = false,
     this.canChangeVisibility = false,
+    this.canReconcile = false,
   });
 
   factory Account.fromJson(Json json) {
@@ -79,6 +80,7 @@ class Account {
       canDelete: asBool(can['delete']),
       canArchive: asBool(can['archive']),
       canChangeVisibility: asBool(can['change_visibility']),
+      canReconcile: asBool(can['reconcile']),
     );
   }
 
@@ -111,6 +113,9 @@ class Account {
   final bool canDelete;
   final bool canArchive;
   final bool canChangeVisibility;
+
+  /// Whether its balance can be compared with the real one.
+  final bool canReconcile;
 
   String get currency => balance.currency;
 

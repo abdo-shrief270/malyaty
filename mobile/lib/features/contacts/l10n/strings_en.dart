@@ -114,6 +114,7 @@ const Map<String, String> contactsEn = {
   'dues.on_day': 'Due on {date}',
   'dues.no_day': 'No day set',
   'dues.partly': 'Partly paid',
+  'dues.payment_waiting': 'A payment waits',
   'dues.settled': 'Paid',
   'dues.cancelled': 'Cancelled',
 
@@ -123,9 +124,10 @@ const Map<String, String> contactsEn = {
   'dues.you_give': 'You owe {name}',
   'dues.you_got': '{name} owed you',
   'dues.you_gave': 'You owed {name}',
-  'dues.remaining': 'Still owed',
+  'dues.paid': 'Paid',
+  'dues.waiting': 'Waiting',
+  'dues.left': 'Left',
   'dues.amount': 'Whole amount',
-  'dues.settled_so_far': 'Paid so far',
   'dues.day': 'Due day',
   'dues.day_none': 'Not set',
   'dues.day_clear': 'Clear the day',
@@ -154,14 +156,53 @@ const Map<String, String> contactsEn = {
   'dues.for_what_hint': 'Example: a loan, a logo design',
   'dues.how_much': 'Amount',
   'dues.amount_positive': 'Enter an amount above zero.',
-  'dues.amount_below': 'It cannot be less than what is paid: {amount}.',
+  'dues.amount_below': 'It cannot be less than what is paid or waits: {amount}.',
   'dues.amount_change': 'Show it to change it',
-  'dues.fixed_help': 'Part of this amount is paid, so the contact, the currency and who owes stay as they are.',
+  'dues.fixed_help':
+      'Part of this amount is paid, or a payment waits. So the contact, the currency and who owes stay as they are.',
   'dues.shared_help': 'Everybody in this workspace who may see money owed will see it.',
   'dues.added': 'The amount was added.',
   'dues.added_no_files': 'The amount was added, but not its files, because you left. Open it to add them.',
   'dues.leave_saving_files':
       'The amount is still being saved. We will tell you how it went. The files you chose will not be added.',
+
+  // Paying a due
+  'dues.pay.receivable': 'They paid you',
+  'dues.pay.payable': 'You paid',
+  'dues.pay.how_much': 'How much?',
+  'dues.pay.stays': '{amount} is still owed after this.',
+  'dues.pay.all': 'This pays all that is left.',
+  'dues.pay.too_much': 'This is more than what is left: {amount}.',
+  'dues.pay.nothing_left': 'Nothing is left to pay. Payments that wait count too.',
+  'dues.pay.moved_in': 'How much came into the account?',
+  'dues.pay.moved_out': 'How much left the account?',
+  'dues.pay.private': 'This account is private. The others see the amount and the day of the payment, but not the account or who recorded it.',
+  'dues.pay.done_all': 'It is recorded, and nothing is left.',
+  'dues.pay.done_left': 'It is recorded. Left: {amount}.',
+
+  // Linking a transaction that is there
+  'dues.link': 'It is recorded already',
+  'dues.link.pick': 'Which transaction is it?',
+  'dues.link.pick_help': 'Here are the transactions with {name}, and those without a contact.',
+  'dues.link.empty': 'No recorded transaction fits. Go back and record the payment.',
+  'dues.link.all': 'As much as fits is taken from it.',
+  'dues.link.part': 'Take only a part of it',
+  'dues.link.all_again': 'Take as much as fits',
+  'dues.link.amount': 'How much of it?',
+  'dues.link.amount_other': 'How much of the amount owed does it pay?',
+  'dues.link.done': '{amount} was taken from it.',
+  'dues.link.done_waiting': '{amount} was taken from it. It counts once the transaction is recorded.',
+
+  // The payments of a due
+  'dues.payments': 'Payments',
+  'dues.payment.waiting': 'Waits',
+  'dues.payment.cancelled': 'Cancelled',
+  'dues.payment.hidden': 'Paid from a private account',
+  'dues.payment.remove': 'Take this payment off',
+  'dues.payment.remove_title': 'Take this payment off?',
+  'dues.payment.remove_help': 'The transaction stays as it is, and {amount} is owed again.',
+  'dues.payment.remove_help_uncounted': 'The transaction stays as it is, and it does not pay this amount any more.',
+  'dues.payment.removed': 'The payment was taken off.',
 
   // Cancelling, reopening and deleting
   'dues.cancel': 'No longer owed',
@@ -188,8 +229,20 @@ const Map<String, String> contactsEn = {
   'dues.error.maybe_added': 'No answer came, and the amount may have been added. Trying again without a change never adds it twice. If you want to change something, look in the list first.',
   'dues.error.maybe_added_look':
       'Something went wrong, and the amount may have been added. Look in the list before you add it again.',
+  'dues.error.maybe_paid':
+      'No answer came, and the payment may have been saved. Look at the payments before you record it again.',
+  'dues.error.busy': 'Somebody is paying this amount or adding a file to it right now. Try again in a moment.',
+  'dues.error.cancelled': 'This amount is cancelled, so nothing can be paid of it.',
+  'dues.error.changed': 'Somebody changed this amount at the same moment. Look at it, then save again.',
+  'dues.error.over_settled': 'This is more than what is left.',
+  'dues.error.currency': 'The currency of this amount has changed. Go back and open it again.',
+  'dues.error.contact_archived': 'This contact is archived. Restore it before you record a payment.',
+  'dues.error.over_used': 'This is more than what is left of the transaction. It may pay another amount already.',
+  'dues.error.over_used_left': 'Only {amount} is left of the transaction. The rest pays another amount.',
+  'dues.error.used_up': 'Nothing is left of this transaction. It pays another amount already.',
+  'dues.error.already_linked': 'This transaction pays this amount already.',
   'dues.error.in_progress': 'Your first request is still being saved. Wait a moment and try again.',
-  'dues.error.has_payments': 'Part of this amount is paid, so it cannot be cancelled or deleted, and the contact, the currency and who owes stay as they are.',
+  'dues.error.has_payments': 'Part of this amount is paid, or a payment waits. So it cannot be cancelled or deleted, and the contact, the currency and who owes stay as they are.',
   'dues.error.has_origin': 'This amount comes from another record. Change it there.',
 
   // What the activity log says was done
