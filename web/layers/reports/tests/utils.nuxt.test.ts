@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyArrangement, arrangedWidgets, movedWidget } from '../app/utils/home-arrangement'
 import { chartShape, chartTicks } from '../app/utils/columns'
-import { daysProblem, formatBucket, formatDays, isReportDay, lastReportDay, periodDays } from '../app/utils/report-periods'
+import { bucketTick, daysProblem, formatBucket, formatDays, isReportDay, lastReportDay, periodDays } from '../app/utils/report-periods'
 import { formatShare } from '../app/utils/shares'
 
 describe('periods', () => {
@@ -31,6 +31,8 @@ describe('periods', () => {
     const plain = (text: string) => text.replace(/[\s\u2009]+/g, ' ').replace(/ ?– ?/g, '-')
     expect(formatBucket({ from: '2026-12-01', to: '2026-12-31', is_partial: false }, 'month', 'en')).toBe('Dec 2026')
     expect(formatBucket({ from: '2026-12-01', to: '2026-12-31', is_partial: false }, 'month', 'ar')).toBe('ديسمبر 2026')
+    const week = { from: '2026-12-05', to: '2026-12-11' }
+    expect([bucketTick(week, 'week', 'en'), bucketTick(week, 'week', 'ar'), bucketTick(week, 'month', 'en')]).toEqual(['5 Dec', '5 ديسمبر', 'Dec 2026'])
     expect(plain(formatBucket({ from: '2026-12-10', to: '2026-12-31', is_partial: true }, 'month', 'en'))).toBe('10-31 Dec 2026')
     expect(plain(formatDays({ from: '2026-11-28', to: '2026-12-04' }, 'en'))).toBe('28 Nov-4 Dec 2026')
     expect(plain(formatDays({ from: '2026-12-04', to: '2026-12-04' }, 'en'))).toBe('4 Dec 2026')
@@ -65,8 +67,8 @@ describe('the chart', () => {
     }
   })
 
-  it('names the first, the last and two between', () => {
-    expect([1, 4, 5, 12, 60].map(chartTicks)).toEqual([[0], [0, 1, 2, 3], [0, 1, 3, 4], [0, 4, 7, 11], [0, 20, 39, 59]])
+  it('names the first, the last and one or two between', () => {
+    expect([1, 4, 5, 12, 60].map(chartTicks)).toEqual([[0], [0, 1, 2, 3], [0, 2, 4], [0, 4, 7, 11], [0, 20, 39, 59]])
   })
 })
 

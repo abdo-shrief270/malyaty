@@ -6,7 +6,8 @@ import type { ReportFilters } from './useReportFilters'
 export function useReportWords(of: Pick<ReportFilters, 'period' | 'today'>) {
   const { t, locale } = useI18n()
 
-  const money = ({ amount, currency }: Money): string => formatMoney(amount, currency, locale.value)
+  /** The currency stays on the line of its number. */
+  const money = ({ amount, currency }: Money): string => formatMoney(amount, currency, locale.value).replaceAll(' ', '\u00A0')
   const days = (period: Days): string => formatDays(period, locale.value)
   const day = (value: string): string => formatDate(value, locale.value)
 

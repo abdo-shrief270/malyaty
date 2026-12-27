@@ -58,6 +58,8 @@ describe('by category', () => {
     await view.click(button.element)
     expect(button.attributes('aria-expanded')).toBe('true')
     expect(view.textsOf(`${home} [data-entry]`)).toEqual(['Home, without what is inside it EGP 1,000', 'Rent EGP 6,000 48.3%'])
+    // Words of the app keep its direction, whatever name they begin with; a name has its own.
+    expect(view.wrapper.findAll(`${home} [data-entry]`).map((part) => part.find('bdi').exists())).toEqual([false, true])
     // Nothing was recorded in Food itself.
     await view.click(view.part(`[data-entry="${categoryIds.food}"] [data-testid="inside"]`).element)
     expect(view.textsOf(`[data-entry="${categoryIds.food}"] [data-entry]`)[0]).toContain('Groceries')
@@ -165,7 +167,7 @@ describe('month by month', () => {
     expect(rows).toHaveLength(12)
     expect(rows[0]).toMatch(/Dec 2026 So far.*\+18,450.*19,000.*-550/)
     expect(view.linkOf('tbody tr:nth-child(2) td:nth-child(2)').query).toEqual({ type: 'income', status: 'posted', from: '2026-11-01', to: '2026-11-30' })
-    expect(view.part('tbody tr:nth-child(2) a').attributes('aria-label')).toBe('In, Nov 2026: EGP 10,000')
+    expect(view.part('tbody tr:nth-child(2) a').attributes('aria-label')).toBe('In, Nov 2026: EGP\u00A010,000')
   })
 
   it.each([

@@ -104,7 +104,7 @@ const dayClasses = 'min-h-12 w-full rounded-button border bg-ground px-4 text-bo
       <div class="min-w-44 flex-1 sm:max-w-60">
         <UiSelect :model-value="period" :label="t('reports.period.label')" :options="periods" name="period" @update:model-value="(value: string) => of.setPeriod(value as ReportPeriodKey)" />
       </div>
-      <div v-if="view !== 'by-category'" class="min-w-44 flex-1 sm:max-w-60">
+      <div v-if="view !== 'by-category'" class="min-w-56 flex-1 sm:max-w-60">
         <UiSelect :model-value="interval" :label="t('reports.interval.label')" :options="intervals" name="interval" @update:model-value="(value: string) => (filters.interval = value)" />
       </div>
       <div v-if="view === 'by-category'" class="flex min-h-12 items-center gap-2" role="group" :aria-label="t('reports.type.label')">

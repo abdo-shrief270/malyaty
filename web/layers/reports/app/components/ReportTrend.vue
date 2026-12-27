@@ -67,7 +67,7 @@ const entries = (type: 'income' | 'expense', days: Days): string | undefined => 
           <UiTable :columns="listed" :rows="buckets.listed.value" :row-key="(bucket) => bucket.from" :caption="t(`reports.trend.list_${report.data.value.interval}`)">
             <template #cell-bucket="{ row }">
               <span class="font-semibold" :data-bucket="row.from">{{ buckets.nameOf(row) }}</span>
-              <UiStatus v-if="buckets.statusOf(row)" kind="attention" class="block" data-testid="partial">{{ buckets.statusOf(row) }}</UiStatus>
+              <UiStatus v-if="buckets.statusOf(row)" kind="attention" class="block max-md:text-end" data-testid="partial">{{ buckets.statusOf(row) }}</UiStatus>
             </template>
             <template v-for="side in sides" :key="side" #[`cell-${side}`]="{ row }">
               <ReportAmount :money="row[side]" :plus="side === 'income'" :to="entries(side, row)" :label="t('reports.trend.link', { name: t(`reports.trend.${wordOf[side]}`), bucket: buckets.nameOf(row), amount: words.money(row[side]) })" />

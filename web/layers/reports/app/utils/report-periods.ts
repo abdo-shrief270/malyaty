@@ -58,13 +58,13 @@ export function daysProblem(from: string, to: string): DaysProblem | null {
 }
 
 const formats = new Map<string, Intl.DateTimeFormat>()
-function format(locale: string, name: 'days' | 'month' | 'day'): Intl.DateTimeFormat {
+function format(locale: string, name: 'days' | 'month' | 'tick'): Intl.DateTimeFormat {
   const key = `${locale} ${name}`
   let found = formats.get(key)
   if (!found) {
     // The short Arabic form is digits only, as in formatDate().
     const month = locale.startsWith('ar') ? 'long' : 'short'
-    found = new Intl.DateTimeFormat(intlLocale(locale), { ...(name === 'month' ? {} : { day: 'numeric' }), month, year: 'numeric', numberingSystem: 'latn', calendar: 'gregory', timeZone: 'UTC' })
+    found = new Intl.DateTimeFormat(intlLocale(locale), { ...(name === 'month' ? {} : { day: 'numeric' }), month, ...(name === 'tick' ? {} : { year: 'numeric' }), numberingSystem: 'latn', calendar: 'gregory', timeZone: 'UTC' })
     formats.set(key, found)
   }
   return found
@@ -80,5 +80,5 @@ export const formatMonth = (day: string, locale: string): string => format(local
 export const formatBucket = (bucket: Days & { is_partial: boolean }, interval: ReportInterval, locale: string): string =>
   interval === 'month' && !bucket.is_partial ? formatMonth(bucket.from, locale) : formatDays(bucket, locale)
 
-/** The short name under a column of a chart. */
-export const bucketTick = (bucket: Days, interval: ReportInterval, locale: string): string => (interval === 'month' ? formatMonth(bucket.from, locale) : formatDate(bucket.from, locale))
+/** The short name under a column of a chart. A week goes without its year, which would not fit; the list has it. */
+export const bucketTick = (bucket: Days, interval: ReportInterval, locale: string): string => (interval === 'month' ? formatMonth(bucket.from, locale) : format(locale, 'tick').format(at(bucket.from)))

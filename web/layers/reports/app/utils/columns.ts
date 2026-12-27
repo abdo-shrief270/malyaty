@@ -45,8 +45,9 @@ export function chartShape(columns: ChartColumn[]): { line: number; bars: ChartB
   return { line, bars }
 }
 
-/** The columns that get their name under the chart: all of a few, else the first, the last and two between. */
+/** The columns that get their name under the chart: all of a few, else the first, the last and one or two between. */
 export function chartTicks(count: number): number[] {
   if (count <= 4) return Array.from({ length: count }, (_, index) => index)
-  return [0, 1, 2, 3].map((part) => Math.round((part * (count - 1)) / 3))
+  const parts = count < 10 ? 2 : 3
+  return Array.from({ length: parts + 1 }, (_, part) => Math.round((part * (count - 1)) / parts))
 }

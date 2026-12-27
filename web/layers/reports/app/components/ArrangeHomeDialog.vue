@@ -107,7 +107,8 @@ async function send(what: 'save' | 'standard'): Promise<void> {
       @click.self="isDirty && !saving && close()"
     >
       <UiNotice v-if="failure" :kind="failure.kind" data-testid="arrange-failure">{{ failure.text }}</UiNotice>
-      <UiAsync :pending="prefs.pending.value && !widgets.length" :error="prefs.error.value" :empty="!widgets.length" :empty-message="t('dashboard.arrange.empty')" @retry="load">
+      <!-- Not on the page while closed: its empty state would be a second one there. -->
+      <UiAsync v-if="open" :pending="prefs.pending.value && !widgets.length" :error="prefs.error.value" :empty="!widgets.length" :empty-message="t('dashboard.arrange.empty')" @retry="load">
         <ol ref="list" class="divide-y divide-line">
           <li v-for="(widget, index) in widgets" :key="widget.key" class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2" :data-arrange="widget.key">
             <p class="min-w-32 flex-1 break-words text-body font-semibold" :class="widget.hidden ? 'text-muted' : 'text-ink'">
