@@ -34,5 +34,5 @@ return [
     'transaction_of_other_contact' => 'This transaction is with another contact.',
     'transaction_already_linked' => 'This transaction pays this amount already. Take that payment off first if its amount is wrong.',
     'transaction_over_used' => 'This is more than what is left of the transaction. It may pay something else already.',
-    'transaction_pays_due' => 'This transaction pays an amount that was owed, so its amount, account, type and contact stay as they are. Void it, or take the payment off there first.',
+    'transaction_pays_due' => 'This transaction pays an amount that was owed, so its amount, account, type and contact stay as they are. Cancel it, or take the payment off there first.',
 ];
