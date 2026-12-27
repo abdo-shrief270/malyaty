@@ -21,9 +21,11 @@ export function useEntryDraft(draft: EntryDraft, options: { known?: () => Record
   const currencyOf = (id: string | null): string | null => (id ? (accounts.find(id)?.currency ?? options.known?.()[id] ?? null) : null)
   const account = computed(() => accounts.find(draft.account))
   const target = computed(() => (draft.type === 'transfer' ? accounts.find(draft.to) : null))
-  const currency = computed(() => currencyOf(draft.account) ?? base.value)
-  /** Of the account a transfer arrives in; null until it is chosen. */
-  const arrives = computed(() => (draft.type === 'transfer' ? currencyOf(draft.to) : null))
+  /** Of the account that was taken out. The amounts beside it are still in it. */
+  const last = ref<{ currency: string | null; arrives: string | null }>({ currency: null, arrives: null })
+  const currency = computed(() => currencyOf(draft.account) ?? last.value.currency ?? draft.currency ?? base.value)
+  /** Of the account a transfer arrives in; null until it is chosen, or a template says so. */
+  const arrives = computed(() => (draft.type === 'transfer' ? (currencyOf(draft.to) ?? draft.arrivesIn) : null))
   const asksReceived = computed(() => !!arrives.value && arrives.value !== currency.value)
   /** Its worth in the base currency takes a rate. Two amounts of which one is in the base currency are the rate. */
   const takesRate = computed(() => currency.value !== base.value && (draft.type !== 'transfer' || (!!arrives.value && arrives.value !== base.value)))
@@ -79,6 +81,40 @@ export function useEntryDraft(draft: EntryDraft, options: { known?: () => Record
     kind = now ?? kind
   }
 
+  // --- another account -----------------------------------------------------------------------------------------------
+  // A number means something only in its currency. The amount of a new entry is on screen beside the new currency, and
+  // stays. Others go: those of the parts and what arrives, which may be off the screen, and everything a template said.
+  const emptied = ref(false)
+  /** An amount was taken out because its currency changed, and is not there again. */
+  const asksAgain = computed(() => emptied.value && (draft.amount === null || (asksReceived.value && draft.received === null) || (isSplit.value && draft.lines.some((line) => line.amount === null))))
+
+  function setAccount(id: string | null): void {
+    const before = currency.value
+    draft.account = id
+    const now = currencyOf(id)
+    last.value.currency = now ?? before
+    if (!now || now === before) return
+    if (draft.currency) {
+      if (draft.amount !== null) emptied.value = true
+      // What is typed from here on is no longer the template's.
+      draft.amount = draft.currency = null
+    }
+    if (draft.lines.some((line) => line.amount !== null)) {
+      for (const line of draft.lines) line.amount = null
+      emptied.value = true
+    }
+  }
+
+  function setTo(id: string | null): void {
+    const before = currencyOf(draft.to) ?? last.value.arrives ?? draft.arrivesIn
+    draft.to = id
+    const now = currencyOf(id)
+    last.value.arrives = now ?? before
+    if (!now || now === before) return
+    if (draft.received !== null) emptied.value = true
+    draft.received = draft.arrivesIn = null
+  }
+
   const input = () => entryInput(draft, currency.value, arrives.value)
   const payload = () => templatePayload(draft, currency.value, arrives.value)
   /** Both amounts of a transfer between two currencies, once they are there. */
@@ -86,7 +122,7 @@ export function useEntryDraft(draft: EntryDraft, options: { known?: () => Record
     asksReceived.value && draft.amount && draft.received && arrives.value ? { out: { amount: draft.amount, currency: currency.value }, arrived: { amount: draft.received, currency: arrives.value } } : null,
   )
 
-  return { base, currency, arrives, asksReceived, takesRate, privacy, isSplit, left, problems, isReady, amounts, setType, input, payload }
+  return { base, currency, arrives, asksReceived, takesRate, privacy, isSplit, left, problems, isReady, amounts, asksAgain, setType, setAccount, setTo, input, payload }
 }
 
 export type EntryDraftForm = ReturnType<typeof useEntryDraft>

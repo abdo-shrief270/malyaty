@@ -67,16 +67,43 @@ watch([model, reading], ([amount, now], [before]) => {
   outOfOrder.value = now.problem !== null
 })
 
-function onFocus(): void {
-  focused.value = true
-  // Without the commas: taking a digit out of "1,250" would leave "1,20", which is another number.
-  if (reading.value.amount !== null) text.value = typing(reading.value.amount)
+/** Where a place in `before` is in `after`, which has the same digits without the commas. */
+function placeIn(after: string, before: string, at: number | null): number {
+  return at === null || at >= before.length ? after.length : Math.min(after.length, before.slice(0, at).replaceAll(',', '').length)
+}
+
+let pressed = false
+let waiting = false
+async function onFocus(event: FocusEvent): Promise<void> {
+  // Back from another window: the field is as it was left.
+  if (focused.value) return
+  focused.value = waiting = true
+  // Not within the event: select() on a field without the focus gives it the focus first and selects then, and loses
+  // the selection when the text changes in between. Programs that fill in forms do that. And a press puts the caret
+  // where the pointer is right after the event, in the digits as somebody saw them.
+  await (pressed ? new Promise((resolve) => setTimeout(resolve)) : nextTick())
+  pressed = false
+  takeCommasOut(event.target as HTMLInputElement)
+}
+// Taking a digit out of "1,250" would leave "1,20", which is another number. The selection is kept: the Tab key has
+// selected the whole amount, and a new text would drop that, so that 5000 typed over 4,950 became 49505000.
+function takeCommasOut(input: HTMLInputElement): void {
+  if (!waiting) return
+  waiting = false
+  if (reading.value.amount === null) return
+  const [before, after] = [input.value, typing(reading.value.amount)]
+  if (before === after) return
+  const [from, to] = [placeIn(after, before, input.selectionStart), placeIn(after, before, input.selectionEnd)]
+  input.value = text.value = after
+  input.setSelectionRange(from, to)
 }
 
 function onBlur(event: FocusEvent): void {
   // On the way to the button below the field: it stays, and so does what was typed.
   if (event.relatedTarget instanceof Node && field.value?.contains(event.relatedTarget)) return
-  focused.value = false
+  // To another window: the field has the focus again when somebody comes back, with what is selected in it.
+  if (event.target === document.activeElement) return
+  focused.value = waiting = false
   if (reading.value.amount !== null) text.value = atRest(reading.value.amount)
 }
 
@@ -129,7 +156,9 @@ const placeholder = computed(() => (exponent.value ? `0.${'0'.repeat(exponent.va
           :aria-invalid="invalid || undefined"
           class="w-full min-w-0 flex-1 bg-transparent px-3 text-body tabular-nums text-ink outline-none disabled:text-muted rtl:text-end"
           data-testid="money-input"
+          @mousedown="pressed = !focused"
           @focus="onFocus"
+          @keydown="takeCommasOut($event.target as HTMLInputElement)"
         >
       </div>
     </UiField>

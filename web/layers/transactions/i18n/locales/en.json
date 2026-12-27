@@ -21,11 +21,13 @@
     },
     "no_category": "No category",
     "hidden_account": "Another member's private account",
-    "only_you": "Only you see this",
+    "only_you": "Only you see it",
     "only_you_part": "Only you see the side of the private account",
     "row": {
-      "to": "to {name}",
-      "from": "from {name}"
+      "to": "Moved to {name}",
+      "from": "Moved from {name}",
+      "to_hidden": "Moved to another member's private account",
+      "from_hidden": "Moved from another member's private account"
     },
     "empty": "Nothing is recorded here yet. Start with the last thing you spent.",
     "empty_viewer": "Nothing is recorded here yet.",
@@ -35,8 +37,8 @@
     "stale": "This may not be up to date.",
     "totals": {
       "label": "In and out",
-      "income": "Received",
-      "expense": "Spent",
+      "income": "In",
+      "expense": "Out",
       "net": "Difference",
       "note": "Only what is recorded counts, without money you moved between accounts."
     },
@@ -72,7 +74,7 @@
       "received": "Arrives as",
       "same_account": "Choose two different accounts.",
       "category": "Category",
-      "day": "Day",
+      "day": "Date",
       "description": "What was it for?",
       "description_hint": "Such as: lunch with Omar, or the electricity bill.",
       "more": "More: contact, tags, files",
@@ -85,9 +87,9 @@
         "posted": "Record it now",
         "posted_hint": "It changes your balance.",
         "pending": "Keep it waiting",
-        "pending_hint": "It is in the list, but your balance stays until you record it.",
+        "pending_hint": "It is not in the balance yet.",
         "draft": "Save it as a draft",
-        "draft_hint": "For when something is still missing. Your balance stays."
+        "draft_hint": "For when something is still missing. It is not in the balance yet."
       },
       "save_draft": "Save the draft",
       "save_waiting": "Keep it waiting",
@@ -101,14 +103,16 @@
         "account": "Choose an account.",
         "from": "Choose the account it leaves.",
         "to": "Choose the account it goes to.",
-        "day": "Choose a day."
+        "day": "Choose a date."
       },
       "saved_with_files": "It is saved. Only its files are left.",
       "files_left": "The transaction is saved, but some of its files have not arrived yet.",
       "files_stay": "Stay here",
       "to_list": "Back to the transactions",
       "no_account": "First add an account: the cash you carry, a bank account or a card.",
-      "no_account_ask": "There is no account to record in. Ask somebody who manages the workspace to add one or to share one with you."
+      "no_account_ask": "There is no account to record in. Ask somebody who manages the workspace to add one or to share one with you.",
+      "no_name": "Cannot be shown",
+      "currency_changed": "The currency changed, so write the amount again."
     },
     "split": {
       "action": "Split",
@@ -148,9 +152,9 @@
     },
     "done": {
       "posted": "Recorded.",
-      "pending": "It waits. Your balance has not changed.",
+      "pending": "It is not in the balance yet.",
       "draft": "The draft is saved.",
-      "approval": "It waits for approval. Your balance changes once somebody approves it."
+      "approval": "It waits for approval before it counts."
     },
     "actions": {
       "post": "Record it now",
@@ -249,7 +253,8 @@
       "refused": "Nothing was changed. Some of the chosen do not allow it ({count}); the reason is next to each.",
       "leave_out": "Leave those out",
       "unsure": "No answer came back, so it may have been done. The list below is new: look at it before you try again.",
-      "forgotten": "The list changed, so nothing is chosen any more."
+      "forgotten": "The list changed, so nothing is chosen any more.",
+      "not_there": "No longer in the list below, and so no longer chosen: {count}."
     },
     "templates": {
       "title": "Templates",
@@ -269,7 +274,7 @@
       "who": "Who can use it?",
       "own": "Only for me",
       "shared": "For everyone here",
-      "shared_private": "It uses a private account that only you see. Choose another account, or keep it for yourself.",
+      "shared_private": "It uses a private account that only you see. Choose another account, or keep the template only for you.",
       "favourite": "Favourite",
       "favourite_named": "Favourite: {name}",
       "favourite_hint": "Favourites come first in the list.",
@@ -285,12 +290,15 @@
       "remove_title": "Delete \"{name}\"?",
       "remove_text": "What you recorded with it stays.",
       "unsure_new": "No answer came back, so the template may be saved. Look in the list before you save it again.",
-      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure."
+      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure.",
+      "favourite_hint_shared": "Favourites come first in the list. This template is for everyone here, so it becomes a favourite for all of them.",
+      "other_currency": "The amount of this template is in {currency}, and there is no account in that currency to choose. Choose another account and write the amount again."
     },
     "widget": {
-      "title": "Last transactions",
+      "title": "Latest transactions",
       "all": "See all"
-    }
+    },
+    "others_see": "The others see the other side, with what you write here."
   },
   "errors": {
     "codes": {

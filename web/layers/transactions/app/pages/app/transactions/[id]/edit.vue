@@ -18,7 +18,16 @@ const giveFocusBack = usePageFocus(root)
 
 const id = String(route.params.id)
 const canView = computed(() => can('transactions.view'))
-const record = useRecord<Transaction | null>(async () => (canView.value ? (await api.get<ApiData<Transaction>>(`/transactions/${encodeURIComponent(id)}`)).data : null))
+const load = async (one: string) => (await api.get<ApiData<Transaction>>(`/transactions/${encodeURIComponent(one)}`)).data
+const record = useRecord<Transaction | null>(async () => {
+  if (!canView.value) return null
+  const transaction = await load(id)
+  // The form is about what leaves the first account, and so is its rate. The side where the money arrives has another one.
+  const { direction, counterpart } = transaction
+  if (direction === 'out' || !counterpart?.transaction_id || counterpart.amount?.currency === transaction.amount.currency) return transaction
+  const { fx_rate, fx_typed } = await load(counterpart.transaction_id)
+  return { ...transaction, fx_rate, fx_typed }
+})
 const shown = computed(() => record.data.value)
 const back = computed(() => localePath(`/app/transactions/${id}`))
 

@@ -30,6 +30,9 @@ export interface EntryDraft {
   description: string
   contact: ContactSummary | null
   tags: TagSummary[]
+  /** Of a template: what its amounts are in, also when it names no account that says so. Null: what the accounts are in. */
+  currency: string | null
+  arrivesIn: string | null
 }
 
 let added = 0
@@ -47,6 +50,8 @@ export const emptyDraft = (type: TransactionType): EntryDraft => ({
   description: '',
   contact: null,
   tags: [],
+  currency: null,
+  arrivesIn: null,
 })
 
 export function draftOf(transaction: Transaction): EntryDraft {
@@ -79,6 +84,25 @@ export function draftOfTemplate(payload: TemplatePayload, contact: ContactSummar
     description: payload.description ?? '',
     contact,
     tags,
+    ...currenciesIn(payload),
+  }
+}
+
+/** What the amounts of a template are in. */
+const currenciesIn = (payload: TemplatePayload) => ({
+  currency: (payload.amount ?? payload.lines?.find((line) => line.amount)?.amount)?.currency ?? null,
+  arrivesIn: payload.received?.currency ?? null,
+})
+
+/** The template of what is recorded already: its amounts stay in their currencies, and its parts are new ones. */
+export function draftFrom(transaction: Transaction): EntryDraft {
+  const draft = draftOf(transaction)
+  const { from, to } = transferSides(transaction)
+  return {
+    ...draft,
+    lines: draft.lines.map(({ category, amount, note }) => newLine({ category, amount, note })),
+    currency: (transaction.type === 'transfer' ? from.amount : transaction.amount)?.currency ?? null,
+    arrivesIn: transaction.type === 'transfer' ? (to.amount?.currency ?? null) : null,
   }
 }
 
@@ -99,6 +123,19 @@ export function entryInput(draft: EntryDraft, currency: string, arrives: string 
     return { ...ofLine(line), ...(part ? { amount: part } : {}) }
   })
   return { type: draft.type, ...(draft.account ? { account_id: draft.account } : {}), ...common, lines }
+}
+
+/**
+ * What is sent to use a template: the contact and the tags only when they are others than its own. The template has them
+ * already, and who uses it need not be able to see or name them.
+ */
+export function withoutUntouched(input: EntryInput, payload: TemplatePayload): EntryInput {
+  const { contact_id: contact, tag_ids: tags, ...rest } = input
+  return {
+    ...rest,
+    ...((contact ?? null) === (payload.contact_id ?? null) ? {} : { contact_id: contact }),
+    ...(sameDraft(tags ?? [], payload.tag_ids ?? []) ? {} : { tag_ids: tags }),
+  }
 }
 
 /** The same without what is empty, which a template leaves open. */
@@ -137,8 +174,10 @@ export function entryChanges(now: EntryInput, saved: EntryInput): Partial<EntryI
 /** The currencies of the accounts a template names, as far as its amounts say. */
 export function currenciesOf(payload: TemplatePayload | undefined): Record<string, string> {
   const found: Record<string, string> = {}
-  const [from, to] = [payload?.account_id ?? payload?.from_account_id, payload?.to_account_id]
-  if (from && payload?.amount) found[from] = payload.amount.currency
-  if (to && payload?.amount) found[to] = (payload.received ?? payload.amount).currency
+  if (!payload) return found
+  const [from, to] = [payload.account_id ?? payload.from_account_id, payload.to_account_id]
+  const { currency, arrivesIn } = currenciesIn(payload)
+  if (from && currency) found[from] = currency
+  if (to && (arrivesIn || currency)) found[to] = (arrivesIn ?? currency)!
   return found
 }

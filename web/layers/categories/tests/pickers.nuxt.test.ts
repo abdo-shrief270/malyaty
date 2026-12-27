@@ -18,6 +18,7 @@ const category = ref<string | null>(null)
 const kind = ref<CategoryKind>('expense')
 const required = ref(false)
 const tags = ref<TagSummary[]>([])
+const stayOpen = ref(true)
 const sent = vi.fn()
 
 beforeEach(() => {
@@ -25,6 +26,7 @@ beforeEach(() => {
   kind.value = 'expense'
   required.value = false
   tags.value = []
+  stayOpen.value = true
   sent.mockReset()
 })
 afterEach(() => void vi.useRealTimers())
@@ -37,7 +39,7 @@ const Form = defineComponent({
   setup: () => () =>
     h('form', { onSubmit: (event: Event) => (event.preventDefault(), sent()) }, [
       h(CategoryPicker, { modelValue: category.value, 'onUpdate:modelValue': (id: string | null) => (category.value = id), kind: kind.value, required: required.value, label: 'Category' }),
-      h(TagPicker, { modelValue: tags.value, 'onUpdate:modelValue': (value: TagSummary[]) => (tags.value = value), label: 'Tags' }),
+      h(TagPicker, { modelValue: tags.value, 'onUpdate:modelValue': (value: TagSummary[]) => (tags.value = value), label: 'Tags', stayOpen: stayOpen.value }),
     ]),
 })
 
@@ -302,6 +304,18 @@ describe('TagPicker', () => {
     await chosen.trigger('click')
     expect(tags.value).toEqual([])
     expect(sent).not.toHaveBeenCalled()
+  })
+
+  it('closes the list after each choice where it would cover something, and opens it for the next', async () => {
+    stayOpen.value = false
+    const { tag: picker } = await openForm(new CategoriesApi())
+    await picker.click()
+    await picker.pick(ids.eid)
+    expect(picker.isOpen()).toBe(false)
+    await picker.click()
+    await picker.pick(ids.work)
+    expect(picker.isOpen()).toBe(false)
+    expect(tags.value.map((tag) => tag.id)).toEqual([ids.eid, ids.work])
   })
 
   it('takes off the last one with Backspace in the empty field only', async () => {

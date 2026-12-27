@@ -530,6 +530,19 @@ describe('the page of an account', () => {
     expect(held.get('account-balance').text()).toContain('With Sara Nabil')
   })
 
+  it.each([
+    { of: 'bank', rights: ['transactions.view', 'transactions.create'], ways: ['', '/new'] },
+    { of: 'bank', rights: ['transactions.view'], ways: ['', null] },
+    { of: 'bank', rights: ['transactions.create'], ways: [null, null] },
+    { of: 'bank', rights: [], ways: [null, null] },
+    // Nothing is recorded in the archive.
+    { of: 'oldBank', rights: ['transactions.view', 'transactions.create'], ways: ['', null] },
+  ] as const)('leads from $of to what is recorded in it, and to a new one, with the rights $rights', async ({ of, rights, ways }) => {
+    const view = await open(at(ids[of]), new AccountsApi([...data.allKeys, ...rights]))
+    const found = ['account-transactions', 'account-add-transaction'].map((way) => (view.find(way).exists() ? view.get(way).attributes('href') : null))
+    expect(found).toEqual(ways.map((way) => (way === null ? null : `/en/app/transactions${way}?account=${ids[of]}`)))
+  })
+
   it('goes from an account that is not there any more with the focus', async () => {
     const api = new AccountsApi()
     const view = await open(at(ids.bank), api)

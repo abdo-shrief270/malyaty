@@ -59,6 +59,8 @@ const selecting = ref(false)
 const chosenIds = shallowRef<ReadonlySet<string>>(new Set())
 const reasons = shallowRef<Record<string, string>>({})
 const isUnsure = ref(false)
+/** How many of the chosen ones a new list has no more. */
+const lostCount = ref(0)
 const chosen = computed(() => list.items.value.filter((transaction) => chosenIds.value.has(transaction.id)))
 const refusedCount = computed(() => chosen.value.filter((transaction) => reasons.value[transaction.id]).length)
 
@@ -97,8 +99,9 @@ async function onDone(action: BulkAction, ids: string[]): Promise<void> {
   reasons.value = {}
   isUnsure.value = false
   await list.reloadQuietly()
-  const waits = action === 'post' && list.items.value.some((transaction) => ids.includes(transaction.id) && transaction.status !== 'posted')
-  if (waits) toasts.push(t('transactions.bulk.done.approval'), 'attention')
+  // Each has to be seen as recorded to be called that: one that is not on the page can still wait for an approval.
+  const statuses = new Map(list.items.value.map((transaction) => [transaction.id, transaction.status]))
+  if (action === 'post' && ids.some((id) => statuses.get(id) !== 'posted')) toasts.push(t('transactions.bulk.done.approval'), 'attention')
   else toasts.success(t(`transactions.bulk.done.${action}`, { count: ids.length }))
   await giveFocusBack()
 }
@@ -117,12 +120,17 @@ function leaveOut(): void {
 async function onUnsure(): Promise<void> {
   reasons.value = {}
   isUnsure.value = true
+  const before = chosen.value.length
   await list.reloadQuietly()
+  if (!list.error.value) {
+    choose(chosen.value.map((transaction) => transaction.id))
+    lostCount.value = before - chosen.value.length
+  }
   await giveFocusBack()
 }
 
 /** With what the list is about. */
-const addTo = computed(() => localePath({ path: '/app/transactions/new', query: { ...(filters.type.value ? { type: filters.type.value } : {}), ...(filters.filter.value.account_id ? { account: String(filters.filter.value.account_id) } : {}) } }))
+const addTo = computed(() => localePath({ path: '/app/transactions/new', query: { ...(filters.type.value ? { type: filters.type.value } : {}), ...(filters.filter.value.account_id ? { account: String(filters.filter.value.account_id) } : {}), ...(filters.filter.value.contact_id ? { contact: String(filters.filter.value.contact_id) } : {}) } }))
 </script>
 
 <template>
@@ -149,8 +157,12 @@ const addTo = computed(() => localePath({ path: '/app/transactions/new', query: 
       <UiCard as="div">
         <TransactionFilterBar :of="filters" @clear="filters.clear()" />
 
-        <div class="mt-4">
-          <UiNotice v-if="isUnsure" kind="attention" class="mb-3 bg-ground" data-testid="bulk-unsure">{{ t('transactions.bulk.unsure') }}</UiNotice>
+        <!-- While rows are chosen the bar of <TransactionBulk> covers the bottom: the row with the focus stops above it. -->
+        <div class="mt-4" :class="{ '[&_:is(input,button)]:scroll-mb-40': selecting }">
+          <UiNotice v-if="isUnsure" kind="attention" class="mb-3 bg-ground" data-testid="bulk-unsure">
+            {{ t('transactions.bulk.unsure') }}
+            <template v-if="lostCount">{{ t('transactions.bulk.not_there', { count: lostCount }) }}</template>
+          </UiNotice>
           <UiNotice v-if="refusedCount" kind="danger" class="mb-3 bg-ground" data-testid="bulk-refused">
             {{ t('transactions.bulk.refused', { count: refusedCount }) }}
             <template #action><UiButton variant="secondary" size="sm" data-testid="leave-out" @click="leaveOut">{{ t('transactions.bulk.leave_out') }}</UiButton></template>

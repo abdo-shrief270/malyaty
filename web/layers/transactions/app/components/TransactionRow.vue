@@ -22,15 +22,21 @@ const about = computed(() => {
   if (isTransfer.value) return null
   return isSplit.value ? t('transactions.split.into', { count: props.transaction.lines.length }) : (category.value?.name ?? t('transactions.no_category'))
 })
-const title = computed(() => props.transaction.description || category.value?.name || t(`transactions.types.${props.transaction.type}`))
+/** Of a transfer: where the money went or came from. */
+const moved = computed(() => {
+  const { direction, counterpart } = props.transaction
+  if (!isTransfer.value) return null
+  const way = direction === 'out' ? 'to' : 'from'
+  return counterpart?.account ? t(`transactions.row.${way}`, { name: isolate(counterpart.account.name) }) : t(`transactions.row.${way}_hidden`)
+})
+const title = computed(() => props.transaction.description || category.value?.name || moved.value || t(`transactions.types.${props.transaction.type}`))
 const facts = computed(() => {
   const { transaction } = props
-  const { counterpart } = transaction
   return [
     ...(props.showDay ? [transaction.occurred_on === today.value ? t('transactions.today') : formatDate(transaction.occurred_on, locale.value)] : []),
     ...(about.value && about.value !== title.value ? [about.value] : []),
     isolate(transaction.account.name),
-    ...(isTransfer.value ? [t(transaction.direction === 'out' ? 'transactions.row.to' : 'transactions.row.from', { name: counterpart?.account ? isolate(counterpart.account.name) : t('transactions.hidden_account') })] : []),
+    ...(moved.value && moved.value !== title.value ? [moved.value] : []),
     ...(transaction.contact ? [isolate(transaction.contact.name)] : []),
   ]
 })
@@ -61,7 +67,7 @@ const isRecorded = computed(() => props.transaction.status === 'posted')
       <span v-if="problem" :id="`${id}-problem`" class="block font-semibold text-danger" data-testid="row-problem">{{ problem }}</span>
     </template>
     <template #end>
-      <UiMoney v-bind="transaction.amount" :plus="isRecorded && transaction.direction === 'in'" class="wrap-anywhere text-amount" :class="{ 'text-muted': !isRecorded, 'line-through': transaction.status === 'void' }" />
+      <UiMoney v-bind="transaction.amount" :plus="transaction.status !== 'void' && transaction.direction === 'in'" class="wrap-anywhere text-amount" :class="{ 'text-muted!': !isRecorded, 'line-through': transaction.status === 'void' }" />
     </template>
   </UiListRow>
 </template>

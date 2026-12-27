@@ -188,6 +188,10 @@
       "partly": "بدون {currencies}",
       "no_total": "لا يوجد مجموع لعدم وجود سعر صرف: {currencies}",
       "none": "لا توجد حسابات بعد"
+    },
+    "transactions": {
+      "see": "اعرض المعاملات",
+      "add": "أضف معاملة"
     }
   },
   "errors": {

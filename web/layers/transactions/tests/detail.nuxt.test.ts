@@ -34,6 +34,17 @@ describe('what it shows', () => {
     expect(view.has('source')).toBe(false)
   })
 
+  it('marks what comes in with a plus as long as it is not cancelled', async () => {
+    const salary = { ...find(ids.salary), status: 'pending' as const }
+    const view = await openPage(of(ids.salary), only(salary))
+    expect(view.text('amount')).toContain('+18,450.50')
+    expect(view.get('amount').get('[data-testid="money"]').classes()).toContain('text-muted!')
+    await view.press('do-void')
+    await view.dialog().get('textarea').setValue('Twice')
+    await view.inDialog('confirm')
+    expect(view.text('amount')).not.toContain('+')
+  })
+
   it('has the parts with their notes', async () => {
     const view = await openPage(of(ids.market), new TransactionsApi())
     expect(view.text('parts')).toMatch(/Split into 2.*Groceries.*600.*Home.*Two lamps.*200/)
@@ -44,7 +55,7 @@ describe('what it shows', () => {
     expect(view.text('side-from')).toBe('FromSalary')
     expect(view.text('side-to')).toBe('ToSavings')
     expect(view.get('side-to').get('a').attributes('href')).toBe(`/en/app/accounts/${accountIds.savings}`)
-    expect(view.text('only-you')).toBe('Only you see this')
+    expect(view.text('only-you')).toBe('Only you see it')
     expect(view.has('category')).toBe(false)
   })
 
@@ -122,7 +133,7 @@ describe('what can be done', () => {
     api.needsApproval = true
     const view = await openPage(of(ids.waiting), api)
     await view.press('do-post')
-    expect(view.toasts()).toContain('It waits for approval.')
+    expect(view.toasts()).toContain('It waits for approval before it counts.')
     expect(view.has('action-error')).toBe(false)
   })
 

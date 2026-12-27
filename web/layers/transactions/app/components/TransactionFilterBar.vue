@@ -16,7 +16,7 @@ const categories = useCategories()
 const names = useNamesOf()
 const id = useId()
 
-const { filters, search, type, status, uncategorised, moreCount, isFiltered, amountCurrency } = props.of
+const { filters, search, type, status, uncategorised, moreCount, isFiltered, amountCurrency, clearings } = props.of
 const seesCategories = computed(() => can('categories.view'))
 const isOpen = ref(moreCount.value > 0)
 onMounted(() => {
@@ -44,6 +44,11 @@ function typed<T>(key: TransactionFilter, read: (value: string) => T, write: (va
       value.value = read(now)
     },
   )
+  // Cleared before the pause was over: the address never had it, so it does not say that it is gone.
+  watch(clearings, () => {
+    window.clearTimeout(timer)
+    value.value = read('')
+  })
   return value
 }
 onBeforeUnmount(() => timers.forEach((timer) => window.clearTimeout(timer)))

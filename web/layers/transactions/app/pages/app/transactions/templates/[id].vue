@@ -28,9 +28,7 @@ const record = useRecord(async () => {
   await accounts.load()
   if (from) {
     const { data } = await api.get<ApiData<Transaction>>(`/transactions/${encodeURIComponent(from)}`)
-    // Its lines are of the transaction; those of the template are new.
-    const draft = draftOf(data)
-    return { template: null, name: data.description ?? '', draft: { ...draft, lines: draft.lines.map(({ category, amount, note }) => newLine({ category, amount, note })) } }
+    return { template: null, name: data.description ?? '', draft: draftFrom(data) }
   }
   if (isNew) return { template: null, name: '', draft: emptyDraft('expense') }
   const { data: template } = await api.get<ApiData<TransactionTemplate>>(`/templates/${encodeURIComponent(id)}`)

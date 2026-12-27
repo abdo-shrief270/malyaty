@@ -19,7 +19,7 @@ const props = withDefaults(defineProps<{ transaction?: Transaction | null; start
 })
 const emit = defineEmits<{ saved: [transaction: Transaction, asked: TransactionStatus]; cancel: [] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const api = useWorkspaceApi()
 const { today } = useExchangeRates()
 const accounts = useAccounts()
@@ -42,13 +42,14 @@ const known = computed(() => {
 })
 const entry = useEntryDraft(draft, { known: () => known.value })
 
-// The account somebody recorded in last, as soon as there is a list to choose from. Not over a choice made meanwhile.
+// The account somebody recorded in last, as soon as there is a list to choose from. Not over a choice made meanwhile. The
+// amount of a template says in which currency it has to be: without an account in that one the choice stays open.
+const isForeignTemplate = computed(() => !!draft.currency && !draft.account && accounts.list.value !== null && !accounts.active.value.some((account) => account.id !== draft.to && account.currency === draft.currency))
 watch(
   () => accounts.active.value.length > 0,
   (isThere) => {
     if (!isThere || props.transaction || draft.account) return
-    draft.account = filled.account = lastAccount.first()
-    if (draft.to === draft.account) draft.to = filled.to = null
+    draft.account = filled.account = lastAccount.first({ currency: draft.currency, except: draft.to })
   },
   { immediate: true },
 )
@@ -170,7 +171,7 @@ async function change(transaction: Transaction): Promise<Transaction> {
 async function create(): Promise<Transaction> {
   const { type, ...fields } = entry.input()
   const body = { ...fields, occurred_on: day.value, status: status.value, ...(typedRate.value ? { fx_typed: typedRate.value } : {}) }
-  if (props.template) return (await sender.post<ApiData<Transaction>>(`/templates/${props.template.id}/use`, body)).data
+  if (props.template) return (await sender.post<ApiData<Transaction>>(`/templates/${props.template.id}/use`, withoutUntouched(body, props.template.payload))).data
   return (await (type ? sender.post<ApiData<Transaction>>('/transactions', { type, ...body }) : sender.post<ApiData<Transaction>>('/transactions/transfer', body))).data
 }
 
@@ -185,7 +186,7 @@ async function save(): Promise<void> {
   const key = rateKey.value
   const { ok, value } = await form.run(() => (transaction ? change(transaction) : create()))
   // Also after a lost answer, and when somebody left meanwhile: the money may have moved.
-  if (ok || sender.unsure.value || isUnsaved.value) recorded.balancesChanged()
+  if (ok || sender.isLast.value || isUnsaved.value) recorded.balancesChanged()
   if (!stillHere()) return
   if (!ok) {
     if (form.errorCode.value === 'exchange_rate_missing') missingFor.value = key
@@ -216,9 +217,11 @@ const statuses = computed(() => (['posted', 'pending', 'draft'] as const).map((v
 </script>
 
 <template>
-  <form ref="element" class="flex max-w-xl flex-col gap-5" novalidate autocomplete="off" data-testid="transaction-form" @submit.prevent="save">
+  <!-- On a phone the bar with the buttons stays at the bottom: whatever gets the focus stops above it. -->
+  <form ref="element" class="flex max-w-xl flex-col gap-5 max-lg:[&_:is(input,select,textarea,button,a)]:scroll-mb-28" novalidate autocomplete="off" data-testid="transaction-form" @submit.prevent="save">
     <TransactionFields v-model:draft="draft" :entry="entry" :types="types" :problem-of="problemOf" :more-open="!!uploads?.drafts.value.length" :focus-amount="!transaction">
       <template #after-accounts>
+        <UiNotice v-if="isForeignTemplate" data-testid="other-currency">{{ t('transactions.templates.other_currency', { currency: currencyInText(draft.currency!, locale) }) }}</UiNotice>
         <TransactionRate
           v-if="entry.takesRate.value"
           :key="`${entry.currency.value} ${rateFields}`"
@@ -263,10 +266,10 @@ const statuses = computed(() => (['posted', 'pending', 'draft'] as const).map((v
     </TransactionFields>
 
     <TransactionUnsure v-if="sender.unsure.value" :unsure="sender.unsure.value" :pending="form.pending.value" @again="saveAsNew" />
-    <UiNotice v-else-if="isUnsaved" kind="attention" data-testid="unsaved-change">{{ t('transactions.unsure.change') }}</UiNotice>
-    <UiNotice v-else-if="otherError" kind="danger" data-testid="form-error">{{ otherError }}</UiNotice>
+    <UiNotice v-if="isUnsaved" kind="attention" data-testid="unsaved-change">{{ t('transactions.unsure.change') }}</UiNotice>
+    <UiNotice v-else-if="otherError && !sender.isLast.value" kind="danger" data-testid="form-error">{{ otherError }}</UiNotice>
 
-    <div class="sticky bottom-0 z-10 -mx-1 flex flex-wrap gap-3 bg-ground px-1 py-3 lg:static lg:mx-0 lg:p-0">
+    <div class="sticky bottom-0 z-10 -mx-1 flex flex-wrap gap-3 border-t border-line bg-ground px-1 py-3 lg:static lg:mx-0 lg:border-0 lg:p-0" data-testid="transaction-bar">
       <UiButton type="submit" class="flex-1 sm:flex-none" :loading="form.pending.value" data-testid="transaction-save">{{ saveLabel }}</UiButton>
       <UiButton variant="secondary" :disabled="form.pending.value" data-testid="transaction-cancel" @click="$emit('cancel')">{{ t('common.cancel') }}</UiButton>
     </div>

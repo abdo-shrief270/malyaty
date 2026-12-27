@@ -188,6 +188,10 @@
       "partly": "Without {currencies}",
       "no_total": "No total: no exchange rate for {currencies}",
       "none": "No accounts yet"
+    },
+    "transactions": {
+      "see": "See transactions",
+      "add": "Add a transaction"
     }
   },
   "errors": {

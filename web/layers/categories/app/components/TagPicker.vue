@@ -9,18 +9,21 @@ import type { Tag, TagSummary } from '../types/categories'
 //   <TagPicker v-model="tags" :label="t('transactions.tags')" :error="form.fieldError('tag_ids')" />
 //
 //   create     offers a name that is not there yet to who may add tags (default on); it is added at once
+//   stayOpen   the list stays open after a choice, for the next one (default on). Off where it covers buttons that come
+//              after it, as in a dialog; a click or typing opens it again
 //   label, hint, error, disabled, hideLabel   as on <UiInput>
 //
 // Typing searches the API. Enter or a click adds the marked tag or takes it off again; Backspace in the empty field
 // takes off the last one.
 const model = defineModel<TagSummary[]>({ default: () => [] })
 
-const props = withDefaults(defineProps<{ label: string; hint?: string; error?: string | null; disabled?: boolean; hideLabel?: boolean; create?: boolean }>(), {
+const props = withDefaults(defineProps<{ label: string; hint?: string; error?: string | null; disabled?: boolean; hideLabel?: boolean; create?: boolean; stayOpen?: boolean }>(), {
   hint: undefined,
   error: undefined,
   disabled: false,
   hideLabel: false,
   create: true,
+  stayOpen: true,
 })
 
 const { t } = useI18n()
@@ -99,6 +102,7 @@ const box = useCombobox(field, popup, {
         text.value = ''
       }
     } else if (isNew.value) void createTag()
+    if (!props.stayOpen) box.hide()
   },
   keepOpen: true,
 })
