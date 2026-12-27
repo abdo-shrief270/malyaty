@@ -19,12 +19,12 @@ final class Trend
      */
     public function of(Period $period, Interval $interval, ReportFilters $filters): array
     {
-        $rows = $this->lines->in($period, $filters)->toBase()
+        $rows = ManyRows::read(fn () => $this->lines->in($period, $filters)->toBase()
             ->selectRaw($interval->sql('transactions.occurred_on').' as bucket')
             ->selectRaw('sum(transaction_lines.base_amount) filter (where transactions.type = ?)::text as income', [Transaction::INCOME])
             ->selectRaw('sum(transaction_lines.base_amount) filter (where transactions.type = ?)::text as expense', [Transaction::EXPENSE])
             ->groupByRaw('1')
-            ->get()->keyBy('bucket');
+            ->get())->keyBy('bucket');
 
         $income = $expense = '0';
         $buckets = [];

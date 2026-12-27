@@ -10,7 +10,7 @@ require_once __DIR__.'/Helpers.php';
 
 /**
  * As the role the application has in production, so with the row-level security in every plan, and first right after an
- * import, when PostgreSQL knows nothing about the rows yet.
+ * import, when PostgreSQL still takes the tables for empty.
  */
 it('answers quickly over 50,000 transactions, also right after an import', function () {
     $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
@@ -20,7 +20,7 @@ it('answers quickly over 50,000 transactions, also right after an import', funct
     $category = categoryOf($workspace, 'Restaurants', parent: $food);
     [$tag, $contact] = [tagOf($workspace, 'trip'), contactOf($workspace)];
     // Ten a day for thirteen years: a third of them private, one in five a side of a transfer, one in ten in two lines.
-    Tenants::within($workspace, function () use ($workspace, $member, $accounts, $category, $tag, $contact) {
+    $import = fn () => Tenants::within($workspace, function () use ($workspace, $member, $accounts, $category, $tag, $contact) {
         DB::statement(<<<'SQL'
             insert into transactions (id, workspace_id, type, direction, status, account_id, amount, currency, fx_rate, base_amount, occurred_on, contact_id, transfer_group_id, visibility, owner_user_id, created_by, voided_at, void_reason, created_at, updated_at)
             select lower('01J' || lpad(n::text, 23, '0')), ?, case when n % 10 > 7 then 'transfer' when n % 10 = 0 then 'income' else 'expense' end, case when n % 10 in (0, 9) then 'in' else 'out' end, case n % 50 when 1 then 'draft' when 2 then 'pending' else 'posted' end,
@@ -39,6 +39,15 @@ it('answers quickly over 50,000 transactions, also right after an import', funct
             select t.id, t.workspace_id, ?, 'transaction', t.id, now() from transactions t where t.workspace_id = ? and right(t.id, 2) = '13'
             SQL, [$tag->id, $workspace->id]);
     });
+
+    // Counted while they have pages and no rows: the worst statistics there are, with which one report took ten minutes.
+    DB::beginTransaction();
+    $import();
+    DB::rollBack();
+    foreach (['transactions', 'transaction_lines', 'taggables'] as $table) {
+        DB::statement("analyze {$table}");
+    }
+    $import();
 
     // A rate for every day: thousands of the transfers are worth what the other side says, and the owner does not see it.
     app(WorkspaceContext::class)->withoutTenancy(fn () => DB::statement(<<<'SQL'

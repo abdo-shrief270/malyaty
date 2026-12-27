@@ -17,6 +17,7 @@ Income and expenses by category, their trend, and the cash flow of the accounts,
 | Class | What it does |
 |---|---|
 | `Support\PostedLines` | The base query: posted, visible, in a period, filtered, without transfers, joined to its lines. Group it by whatever the report is about |
+| `Support\ManyRows` | Runs such a query. Always use it: see Speed |
 | `Support\Period` | Days from and to; the period before, buckets, the limit of five years |
 | `Support\Interval` | Month or week, in PHP and in SQL. A week starts on Saturday, and only here |
 | `Support\ReportFilters`, `ResolveFilters` | The filters, and how ids of a client become them |
@@ -61,7 +62,7 @@ A balance, an opening balance or such a transfer without a rate for its day is l
 `Tests/ManyRowsTest.php` runs everything on 50,000 transactions, with and without fresh statistics. Two things keep it fast, and
 look odd:
 
-- Joins compare the workspace with `is not distinct from`. With `=`, PostgreSQL without statistics reads all lines of the
-  workspace for each transaction, which took half a minute.
+- Every query over transactions runs inside `ManyRows::read()`. It keeps PostgreSQL from reading one table again for each row
+  of the other, which it chose with old statistics (an import into a table that was empty) and which took over ten minutes.
 - `RatesOfDays` looks up the rates of many days in one query. It repeats the lookup of `ExchangeRates::find()`, and a test holds
   the two together. It belongs in Currency.

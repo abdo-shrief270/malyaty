@@ -130,7 +130,7 @@ final class CashFlow
      */
     private function flows(Period $period, Interval $interval, ?string $accountId): array
     {
-        $rows = $this->entries($period, $interval, $accountId)
+        $rows = ManyRows::read(fn () => $this->entries($period, $interval, $accountId)
             ->addSelect(['account_id', 'currency'])
             ->selectRaw("sum(base_amount) filter (where type = 'income')::text as income")
             ->selectRaw("sum(base_amount) filter (where type = 'expense')::text as expense")
@@ -138,7 +138,7 @@ final class CashFlow
             ->selectRaw("sum(base_amount) filter (where type = 'transfer' and is_outside and not is_unpriced and direction = 'out')::text as moved_out")
             ->selectRaw("sum(case direction when 'in' then amount else -amount end)::text as change")
             ->groupBy('bucket', 'account_id', 'currency')
-            ->get();
+            ->get());
 
         $flows = $changes = $currencies = [];
         foreach ($rows as $row) {
@@ -163,12 +163,12 @@ final class CashFlow
     private function movesWithoutWorth(Period $period, Interval $interval, ?string $accountId): array
     {
         /** @var list<Foreign> $rows */
-        $rows = $this->entries($period, $interval, $accountId)
+        $rows = ManyRows::read(fn () => $this->entries($period, $interval, $accountId)
             ->where('is_unpriced', true)->whereNotNull('bucket')
             ->selectRaw("case direction when 'in' then 'moved_in' else 'moved_out' end as kind")
             ->selectRaw('account_id, currency, occurred_on as on, sum(amount)::text as amount')
             ->groupBy('bucket', 'account_id', 'direction', 'currency', 'occurred_on')
-            ->get()->all();
+            ->get())->all();
 
         return $rows;
     }
@@ -204,8 +204,7 @@ final class CashFlow
             ->where('transactions.occurred_on', '<=', $period->to)
             ->when($accountId !== null, fn (Builder $query) => $query->where('transactions.account_id', $accountId))
             ->leftJoin('transactions as other', fn (JoinClause $join) => $join->on('other.transfer_group_id', '=', 'transactions.transfer_group_id')
-                // Not `=`: see PostedLines.
-                ->whereRaw('other.workspace_id is not distinct from transactions.workspace_id')
+                ->on('other.workspace_id', '=', 'transactions.workspace_id')
                 ->on('other.id', '<>', 'transactions.id'))
             ->select(['transactions.account_id', 'transactions.type', 'transactions.direction', 'transactions.currency', 'transactions.occurred_on', 'transactions.amount', 'transactions.base_amount'])
             ->selectRaw('case when transactions.occurred_on < ? then null else '.$interval->sql('transactions.occurred_on').' end as bucket', [$period->from])

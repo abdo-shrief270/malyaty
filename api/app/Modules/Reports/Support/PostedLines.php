@@ -12,14 +12,14 @@ use Illuminate\Database\Query\JoinClause;
  * What every report on income and expenses adds up: the lines of the posted transactions the acting member may see, in a
  * period, with these filters. Transfers are not in it.
  *
- *     $lines->in($period, $filters)->toBase()
+ *     ManyRows::read(fn () => $lines->in($period, $filters)->toBase()
  *         ->groupBy('transaction_lines.project_id')
  *         ->select('transaction_lines.project_id')
  *         ->selectRaw('sum(transaction_lines.base_amount)::text as amount')
- *         ->get();
+ *         ->get());
  *
  * The tables are called `transactions` and `transaction_lines`: name the columns with them. Add up `base_amount` of the
- * lines, in the database, and read the sum as text (Sums).
+ * lines, in the database, and read the sum as text (Sums). Always inside ManyRows::read(), or the wrong plan takes minutes.
  */
 final class PostedLines
 {
@@ -32,11 +32,9 @@ final class PostedLines
     {
         $transactions = Transaction::query()->visibleTo((string) $this->context->userId())->posted()
             ->whereBetween('transactions.occurred_on', [$period->from, $period->to])
-            // A line has no visibility of its own, so it is only ever read through its transaction. The workspace is compared in
-            // a way no index can answer: with `=`, PostgreSQL goes through all lines of the workspace for each transaction
-            // while its statistics are old, right after an import. That took 30 seconds for 50,000 transactions.
+            // A line has no visibility of its own, so it is only ever read through its transaction.
             ->join('transaction_lines', fn (JoinClause $join) => $join->on('transaction_lines.transaction_id', '=', 'transactions.id')
-                ->whereRaw('transaction_lines.workspace_id is not distinct from transactions.workspace_id'));
+                ->on('transaction_lines.workspace_id', '=', 'transactions.workspace_id'));
 
         $filters->type === null
             ? $transactions->where('transactions.type', '<>', Transaction::TRANSFER)

@@ -23,11 +23,11 @@ final class ByCategory
      */
     public function of(Period $period, ReportFilters $filters): array
     {
-        $rows = $this->lines->in($period, $filters)->toBase()
+        $rows = ManyRows::read(fn () => $this->lines->in($period, $filters)->toBase()
             ->groupBy('transaction_lines.category_id')
             ->select('transaction_lines.category_id')
             ->selectRaw('sum(transaction_lines.base_amount)::text as amount')
-            ->get();
+            ->get());
         // By the id of the category, '' for none. One row for each category at most, and a workspace has 500 of them.
         $own = [];
         foreach ($rows as $row) {
@@ -70,7 +70,7 @@ final class ByCategory
 
     public function total(Period $period, ReportFilters $filters): Money
     {
-        $row = $this->lines->in($period, $filters)->toBase()->selectRaw('sum(transaction_lines.base_amount)::text as amount')->first();
+        $row = ManyRows::read(fn () => $this->lines->in($period, $filters)->toBase()->selectRaw('sum(transaction_lines.base_amount)::text as amount')->first());
 
         return $this->sums->money(Sums::read($row?->amount));
     }
