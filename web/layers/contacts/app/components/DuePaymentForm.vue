@@ -254,12 +254,12 @@ function saveAsNew(): void {
       <p v-if="due.waiting.amount" class="text-body text-muted" data-testid="payment-waiting">{{ t('dues.pay.waiting_too', { amount: inWords(due.waiting) }) }}</p>
     </div>
 
-    <div v-if="can('transactions.view')" role="group" :aria-label="t('dues.pay.how')" class="grid grid-cols-2 gap-2" data-testid="payment-mode">
+    <div v-if="can('transactions.view')" role="group" :aria-label="t('dues.pay.how')" class="grid grid-cols-[auto_1fr] gap-2 sm:grid-cols-2" data-testid="payment-mode">
       <button
         v-for="way in (['now', 'recorded'] as const)"
         :key="way"
         type="button"
-        class="flex min-h-12 items-center justify-center gap-1.5 rounded-button border px-3 py-2 text-center text-button"
+        class="flex min-h-12 items-center justify-center gap-1.5 rounded-button border px-2.5 py-2 text-center text-button"
         :class="mode === way ? 'border-primary bg-primary-soft text-primary-strong' : 'border-muted/70 bg-ground text-ink hover:bg-surface'"
         :aria-pressed="mode === way"
         :disabled="form.pending.value"
@@ -348,7 +348,7 @@ function saveAsNew(): void {
       />
     </div>
 
-    <UiNotice v-if="isPrivate" data-testid="private-payment"><span class="flex gap-2"><UiIcon name="lock" :size="18" class="mt-1 shrink-0" />{{ t(`dues.pay.private.${due.direction}`) }}</span></UiNotice>
+    <UiNotice v-if="isPrivate" data-testid="private-payment">{{ t(`dues.pay.private.${due.direction}`) }}</UiNotice>
     <UiNotice v-if="refusal?.code === 'due_over_settled'" kind="attention" data-testid="left-changed">{{ t('dues.pay.left_changed', { left: inWords(refusal.left ?? left) }) }}</UiNotice>
 
     <TransactionUnsure v-if="sender.unsure.value" :unsure="sender.unsure.value" :pending="form.pending.value" :to="`/app/dues/${due.id}`" words="dues.pay.unsure" @again="saveAsNew" />
