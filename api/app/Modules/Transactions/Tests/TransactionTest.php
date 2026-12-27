@@ -4,7 +4,6 @@ use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Categories\Models\Category;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
-use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Support\Carbon;
 
