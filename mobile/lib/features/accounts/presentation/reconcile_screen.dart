@@ -47,8 +47,9 @@ class _CheckFormState extends ConsumerState<_CheckForm> {
   /// What there really is, never below zero. [_turned] and the type say which way it goes.
   Money? _real;
 
-  /// An account is below zero, or the bank owes something on a card.
-  late bool _turned = widget.account.balance.amount.sign == (_isCard ? 1 : -1);
+  /// An account is below zero: it starts the way the app has it. Or the bank owes something on a card: that is only said on
+  /// purpose, because the question of a card is what the person owes.
+  late bool _turned = !_isCard && widget.account.balance.amount < 0;
   final _note = TextEditingController();
 
   /// By the way the difference goes: each has its own kind of category.
@@ -258,7 +259,8 @@ class _CheckFormState extends ConsumerState<_CheckForm> {
       // It was approved or cancelled in the meantime: what the API says now counts.
       if (now is AsyncData && !now.isLoading && _waiting != null) setState(() => _waiting = null);
     });
-    final waiting = known.value?.waiting ?? _waiting;
+    final waits = known.value?.waiting;
+    final waiting = waits?.correction ?? _waiting;
     final compared = _comparedWith(known.value);
     final hidden = ref.watch(balanceHiddenProvider);
     final isOpen = waiting == null;
@@ -300,7 +302,7 @@ class _CheckFormState extends ConsumerState<_CheckForm> {
           Text(_account.name, style: AppText.heroLabel),
           const SizedBox(height: AppSpacing.md),
           if (waiting != null)
-            _WaitingNotice(waiting)
+            _WaitingNotice(waiting, known: waits)
           else ...[
             if (hidden) NoticeCard(icon: LucideIcons.eyeOff, message: context.t('accounts.check.hidden')),
             // In one piece, and kept while amounts are hidden: nothing typed is lost.
@@ -348,7 +350,11 @@ class _CheckFormState extends ConsumerState<_CheckForm> {
       ],
       AmountField(
         key: const Key('check-real'),
-        label: context.t(_isCard ? 'accounts.check.real_card' : 'accounts.check.real'),
+        label: context.t(switch ((_isCard, _turned)) {
+          (false, _) => 'accounts.check.real',
+          (true, false) => 'accounts.check.real_card',
+          (true, true) => 'accounts.check.real_ahead',
+        }),
         currency: _account.currency,
         autofocus: true,
         error: _messageAt('statement_balance'),
@@ -381,7 +387,7 @@ class _CheckFormState extends ConsumerState<_CheckForm> {
       ),
       const SectionGap(),
       if (compared != null)
-        _Comparison(account: _account, app: compared.app, difference: difference)
+        _Comparison(account: _account, app: compared.app, real: real)
       else if (known.hasError)
         AccountsLoadError(known.error!, onRetry: () => ref.invalidate(balanceOnDayProvider(_question)))
       else
@@ -449,16 +455,17 @@ class _CheckFormState extends ConsumerState<_CheckForm> {
 
 /// What the app has, and what that differs by from what was typed, in words.
 class _Comparison extends ConsumerWidget {
-  const _Comparison({required this.account, required this.app, required this.difference});
+  const _Comparison({required this.account, required this.app, required this.real});
 
   final Account account;
   final Money app;
 
   /// Null until something is typed.
-  final int? difference;
+  final Money? real;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final real = this.real;
     final words = switch (app.amount) {
       < 0 => account.isCard ? 'accounts.owed' : 'accounts.below_zero',
       0 => account.isCard ? 'accounts.owed_nothing' : null,
@@ -479,7 +486,7 @@ class _Comparison extends ConsumerWidget {
               ],
             ),
           ),
-          if (difference case final difference?) ...[
+          if (real != null) ...[
             const SizedBox(height: AppSpacing.md),
             Semantics(
               liveRegion: true,
@@ -488,14 +495,16 @@ class _Comparison extends ConsumerWidget {
                 key: const Key('check-difference'),
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (difference == 0) ...[
+                  if (real.amount == app.amount) ...[
                     StatusText(context.t('accounts.check.match'), color: AppColors.positive),
                     Text(context.t('accounts.check.match_help'), style: AppText.body),
                   ] else ...[
                     Text(context.t('accounts.check.difference'), style: AppText.caption),
                     Text(
-                      context.t('accounts.check.${differenceKey(account, difference)}', {
-                        'amount': ref.watch(moneyFormatterProvider).format(Money(difference.abs(), app.currency)),
+                      context.t('accounts.check.${differenceKey(account, real: real, app: app)}', {
+                        'amount': ref
+                            .watch(moneyFormatterProvider)
+                            .format(Money((real.amount - app.amount).abs(), app.currency)),
                       }),
                       style: AppText.body,
                     ),
@@ -510,15 +519,23 @@ class _Comparison extends ConsumerWidget {
   }
 }
 
-/// `more` or `less`, as it is said of [account]: on a card it is about what is owed, so it goes the other way.
-String differenceKey(Account account, int difference) =>
-    account.isCard ? (difference > 0 ? 'owed_less' : 'owed_more') : (difference > 0 ? 'more' : 'less');
+/// How [real] compares with [app], as it is said of [account]: more or less than the app has. On a card it is about what
+/// is owed, so it goes the other way, or about what the bank owes, when that is so by both.
+String differenceKey(Account account, {required Money real, required Money app}) {
+  final isMore = real.amount > app.amount;
+  if (!account.isCard) return isMore ? 'more' : 'less';
+  if (real.amount >= 0 && app.amount >= 0) return isMore ? 'ahead_more' : 'ahead_less';
+  return isMore ? 'owed_less' : 'owed_more';
+}
 
 /// The last correction is not in the balance yet. Its difference would be recorded a second time, so there is no form.
 class _WaitingNotice extends ConsumerWidget {
-  const _WaitingNotice(this.correction);
+  const _WaitingNotice(this.correction, {required this.known});
 
   final Correction correction;
+
+  /// Its day and its amount. Null while only a refusal has named it.
+  final WaitingCorrection? known;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -526,7 +543,15 @@ class _WaitingNotice extends ConsumerWidget {
     return NoticeCard(
       key: const Key('check-waiting'),
       icon: LucideIcons.clock,
-      message: context.t('accounts.check.waiting'),
+      message: switch (known) {
+        null => context.t('accounts.check.waiting'),
+        final known => context.t('accounts.check.waiting_of', {
+          'date': formatIsoDay(context.strings, known.day),
+          'amount': ref
+              .watch(moneyFormatterProvider)
+              .format(Money(known.difference.amount.abs(), known.difference.currency)),
+        }),
+      },
       actionLabel: sees ? context.t('accounts.check.waiting_open') : null,
       onAction: sees ? () => openCorrection(context, correction) : null,
     );

@@ -12,6 +12,18 @@ Correction? _correction(Object? value) {
       : (transactionId: asString(json['transaction_id']), status: TransactionStatus.parse(json['status']));
 }
 
+/// A correction that is not in the balance yet: the day that was compared, and what it will change the balance by.
+typedef WaitingCorrection = ({Correction correction, String day, Money difference});
+
+WaitingCorrection? _waitingCorrection(Object? value) => switch (_correction(value)) {
+  null => null,
+  final correction => (
+    correction: correction,
+    day: asString(asJson(value)['statement_on']),
+    difference: Money.fromJson(asJson(asJson(value)['difference'])),
+  ),
+};
+
 /// `GET /accounts/{id}/balance`: what the app has at the end of a day.
 class BalanceOnDay {
   const BalanceOnDay({required this.day, required this.balance, this.waiting});
@@ -19,7 +31,7 @@ class BalanceOnDay {
   factory BalanceOnDay.fromJson(Json json) => BalanceOnDay(
     day: asString(json['on']),
     balance: Money.fromJson(asJson(json['balance'])),
-    waiting: _correction(json['waiting_adjustment']),
+    waiting: _waitingCorrection(json['waiting_adjustment']),
   );
 
   /// `YYYY-MM-DD`
@@ -29,7 +41,7 @@ class BalanceOnDay {
   final Money balance;
 
   /// The correction of an earlier check that is not in the balance yet. Nothing can be compared while there is one.
-  final Correction? waiting;
+  final WaitingCorrection? waiting;
 }
 
 /// One comparison of an account's balance with the real one.
@@ -38,6 +50,7 @@ class Reconciliation {
     required this.id,
     required this.day,
     required this.real,
+    required this.app,
     required this.difference,
     this.note,
     this.correction,
@@ -47,6 +60,7 @@ class Reconciliation {
     id: asString(json['id']),
     day: asString(json['statement_on']),
     real: Money.fromJson(asJson(json['statement_balance'])),
+    app: Money.fromJson(asJson(json['app_balance'])),
     difference: Money.fromJson(asJson(json['difference'])),
     note: asStringOrNull(json['note']),
     correction: _correction(json['adjustment']),
@@ -59,6 +73,9 @@ class Reconciliation {
 
   /// What there really was, with the sign of the account's balance.
   final Money real;
+
+  /// What the app had for that day then, with the same sign.
+  final Money app;
 
   /// Above zero when there was more than the app knew of.
   final Money difference;

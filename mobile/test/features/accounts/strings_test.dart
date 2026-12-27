@@ -52,7 +52,10 @@ void main() {
         'accounts.$way',
         for (final part in ['title', 'help', 'done']) 'accounts.${way}_$part',
       ],
-      for (final way in ['more', 'less', 'owed_more', 'owed_less']) ...['accounts.check.$way', 'accounts.checks.$way'],
+      for (final way in ['more', 'less', 'owed_more', 'owed_less', 'ahead_more', 'ahead_less']) ...[
+        'accounts.check.$way',
+        'accounts.checks.$way',
+      ],
     };
     const permissions = {'accounts.create', 'accounts.update'};
     expect(used.difference(accountsAr.keys.toSet()).difference(permissions), isEmpty);
