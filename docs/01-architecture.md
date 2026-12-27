@@ -342,4 +342,4 @@ Event names: `transaction.posted`, `transaction.voided`,
 | Balance integrity check | Nightly |
 | Digests | Weekly, monthly |
 | Usage-based module suggestions | Daily |
-| Purge expired exports | Daily |
+| Purge expired exports, deleted accounts and closed workspaces | Nightly |

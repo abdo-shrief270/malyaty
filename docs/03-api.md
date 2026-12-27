@@ -41,11 +41,13 @@ POST /auth/token                      mobile: issue device token
 POST /auth/password/forgot | /auth/password/reset
 POST /auth/email/verify | /auth/email/resend
 POST /auth/2fa/enable | /auth/2fa/confirm | /auth/2fa/disable | /auth/2fa/challenge
-GET  /me        PATCH /me        DELETE /me
+GET  /me        PATCH /me        DELETE /me   (with the password)
+GET  /me/deletion                     what deleting the account would do
 GET  /me/devices        DELETE /me/devices/{id}
 GET  /me/workspaces
 GET  /me/consolidated                 totals across workspaces
-POST /me/data-export
+GET  /me/data-export | POST /me/data-export | POST /me/data-export/link
+GET  /data-exports/{id}/download      signed link, no session
 ```
 
 ### Workspace, members, entitlements

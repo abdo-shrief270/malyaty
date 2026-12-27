@@ -1,8 +1,18 @@
 # 00 — Scope
 
 What is being built, what was decided, and how deep each feature goes in v1.
-"v1" means the single public launch. There is no MVP and no public beta:
-nobody outside the builder sees the product before every row below is done.
+"v1" means everything below. It opens in two steps, decided on 2026-12-27:
+
+1. **The MVP, on the web.** What Waves 0 and 1 built: accounts, transactions,
+   categories, contacts and dues, the dashboard, reports, reconciliation,
+   private accounts and shared workspaces, with what a public launch needs
+   (WP-606, WP-608 and WP-701 to 705, each cut to that size). The phone apps
+   follow after a try on real phones.
+2. **The rest of v1**, added to a product that is in use. Wave 2 onward waits
+   until the MVP is open.
+
+This replaces "one launch with the full scope" wherever a document still says
+it.
 
 ## 1. Who it is for
 
@@ -26,7 +36,7 @@ nobody outside the builder sees the product before every row below is done.
 | Languages | Arabic (RTL) and English at launch |
 | Currency | Multi-currency from day one, base currency per workspace |
 | Pricing | Fully free at launch. Paid plans later, once real usage is visible. Plans, entitlements and quotas exist from day one with a single free plan |
-| Launch | One launch with the full scope |
+| Launch | First an MVP on the web with Waves 0 and 1, then the phone apps, then the rest of v1 |
 | SMS parsing | Deferred. The ingestion pipeline must accept it later as one more source type |
 | Adaptive UI | Onboarding decides enabled modules. Navigation, dashboard widgets, quick actions and form fields differ per workspace, role and user |
 | Build method | Claude Code subagents in git worktrees, one work package per worktree |
@@ -44,7 +54,7 @@ nobody outside the builder sees the product before every row below is done.
 
 ## 4. Features and v1 depth
 
-Every feature is in the launch. The "Deferred" column is what a feature does
+Every feature is in v1, not in the MVP. The "Deferred" column is what a feature does
 not do in v1, so agents do not over-build.
 
 ### Ledger

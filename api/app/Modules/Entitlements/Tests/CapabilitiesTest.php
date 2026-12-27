@@ -141,7 +141,7 @@ it('follows the type of workspace and the plan', function () {
     ])
         ->and(array_column($response->json('nav'), 'key'))->toBe(['home', 'ledger'])
         ->and($response->json('fields')['transaction.custody'])->toBeFalse()
-        ->and($response->json('limits'))->toBe(['ai_credits' => ['used' => 0, 'limit' => null, 'period' => now()->format('Y-m')]]);
+        ->and($response->json('limits'))->toBe(['ai_credits' => ['used' => 0, 'limit' => null, 'period' => now('Africa/Cairo')->format('Y-m')]]);
 });
 
 it('answers empty maps as objects', function () {

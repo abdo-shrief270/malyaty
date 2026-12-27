@@ -11,8 +11,9 @@ use App\Modules\Tenancy\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Opens a closed workspace again with everything it had. The Tenancy module has no action for this (its deletion
- * flow comes with WP-606), so the soft delete is lifted here and the workspace's activity log is written here too.
+ * Opens a closed workspace again with everything it had, also one its owner closed and that waits to be removed for
+ * good. The Tenancy module has no action for this, so the soft delete is lifted here and the workspace's activity log is
+ * written here too.
  */
 final class RestoreWorkspace
 {
@@ -29,6 +30,7 @@ final class RestoreWorkspace
         }
 
         $this->platform->within($workspace, $admin, fn () => DB::transaction(function () use ($admin, $workspace): void {
+            $workspace->forceFill(['purge_after' => null]);
             $workspace->restore();
             $this->activity->record('workspace.restored', $workspace);
             $this->audit->record($admin, 'workspace.restored', $workspace);

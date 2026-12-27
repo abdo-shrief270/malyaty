@@ -62,6 +62,7 @@ final class AdminWorkspaceResource extends JsonResource
                 : $this->overview['members']->filter(fn (WorkspaceMember $member) => $member->isActive())->count(),
             'closed' => $this->resource->trashed(),
             'closed_at' => $closedAt instanceof Carbon ? $closedAt->toIso8601ZuluString() : null,
+            'purge_after' => $this->purge_after?->toIso8601ZuluString(),
             'created_at' => $this->created_at->toIso8601ZuluString(),
         ];
 

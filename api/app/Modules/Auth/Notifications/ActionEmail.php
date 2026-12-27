@@ -19,7 +19,20 @@ abstract class ActionEmail extends Notification implements ShouldBeEncrypted, Sh
 {
     use Queueable;
 
+    /** A mail server that does not answer for a moment must not cost somebody the link they are waiting for. */
+    public int $tries = 5;
+
     public function __construct(public readonly string $url) {}
+
+    /**
+     * Seconds to wait before each next try: 14 minutes in all, well within the life of every link.
+     *
+     * @return list<int>
+     */
+    public function backoff(): array
+    {
+        return [10, 60, 180, 600];
+    }
 
     /** The translation group, e.g. `auth::mail.verify`. It has `subject`, `intro`, `action` and `outro`. */
     abstract protected function texts(): string;

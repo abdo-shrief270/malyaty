@@ -113,9 +113,10 @@ it('shows one workspace: owner, members and roles, plan, usage of every metric a
     $bookkeeper = Tenants::member($workspace, $role);
     $plan = Features::plan($workspace, ['fx_ledger', 'fx_projects'], ['ai_credits' => 100, 'members' => 5]);
     Features::enable($workspace, 'fx_ledger');
+    // A period is one of the workspace's own calendar, which is ahead of UTC in the evening.
     Tenants::within($workspace, function () {
-        UsageCounter::query()->create(['metric' => 'ai_credits', 'period' => now()->format('Y-m'), 'value' => 40]);
-        UsageCounter::query()->create(['metric' => 'api_requests', 'period' => now()->format('Y-m-d'), 'value' => 7]);
+        UsageCounter::query()->create(['metric' => 'ai_credits', 'period' => now('Africa/Cairo')->format('Y-m'), 'value' => 40]);
+        UsageCounter::query()->create(['metric' => 'api_requests', 'period' => now('Africa/Cairo')->format('Y-m-d'), 'value' => 7]);
     });
     $admin = asSuperAdmin();
 
@@ -137,10 +138,10 @@ it('shows one workspace: owner, members and roles, plan, usage of every metric a
 
     $usage = collect($response->json('data.usage'))->keyBy('metric');
     expect($usage->keys()->sort()->values()->all())->toBe(['ai_credits', 'api_requests', 'members', 'storage_bytes', 'webhook_events'])
-        ->and($usage['ai_credits'])->toMatchArray(['used' => 40, 'limit' => 100, 'period' => now()->format('Y-m')])
+        ->and($usage['ai_credits'])->toMatchArray(['used' => 40, 'limit' => 100, 'period' => now('Africa/Cairo')->format('Y-m')])
         ->and($usage['members'])->toMatchArray(['used' => 3, 'limit' => 5, 'period' => null, 'resets_on' => null])
         // Not in the plan: not limited, counted all the same.
-        ->and($usage['api_requests'])->toMatchArray(['used' => 7, 'limit' => null, 'period' => now()->format('Y-m-d')])
+        ->and($usage['api_requests'])->toMatchArray(['used' => 7, 'limit' => null, 'period' => now('Africa/Cairo')->format('Y-m-d')])
         ->and($usage['storage_bytes'])->toMatchArray(['used' => 0, 'limit' => null, 'period' => null, 'resets_on' => null])
         ->and($usage['webhook_events'])->toMatchArray(['used' => 0, 'limit' => null]);
 

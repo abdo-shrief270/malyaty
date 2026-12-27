@@ -22,4 +22,10 @@ return [
         'country' => env('DEFAULT_COUNTRY', 'EG'),
     ],
 
+    /*
+    | How many days a closed workspace and a deleted account can still be brought back. After that `account:purge` removes
+    | them for good. The privacy policy and the emails name the number.
+    */
+    'deletion_days' => 30,
+
 ];

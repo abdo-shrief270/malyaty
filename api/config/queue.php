@@ -73,6 +73,17 @@ return [
             'after_commit' => false,
         ],
 
+        // For jobs that take minutes (a copy of all of a user's data). On the connection above another worker would start
+        // them again after `retry_after` seconds. It has a worker of its own in config/horizon.php.
+        'redis_long' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'long',
+            'retry_after' => 900,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],

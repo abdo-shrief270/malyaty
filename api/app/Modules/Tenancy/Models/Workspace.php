@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string $locale
  * @property string $budget_mode
  * @property array<string, mixed> $settings
+ * @property Carbon|null $purge_after the owner closed it; from then on it is removed for good
  * @property Carbon $created_at
  */
 class Workspace extends Model implements WorkspaceContract
@@ -45,7 +46,7 @@ class Workspace extends Model implements WorkspaceContract
      */
     protected function casts(): array
     {
-        return ['settings' => 'array'];
+        return ['settings' => 'array', 'purge_after' => 'datetime'];
     }
 
     /**

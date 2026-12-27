@@ -105,7 +105,8 @@ paths:
       operationId: deleteWorkspace
       summary: Close the workspace
       description: >-
-        Needs `tenancy.delete`, which only the owner holds. A user with two-factor authentication must have confirmed
+        Nobody can open it from then on. After 30 days it is removed for good, with everything in it; until then support
+        can bring it back. Needs `tenancy.delete`, which only the owner holds. A user with two-factor authentication must have confirmed
         it in the last 15 minutes (`403 two_factor_required`, see POST /auth/2fa/challenge).
       security: [{ session: [] }, { token: [] }]
       responses:

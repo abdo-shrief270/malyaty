@@ -684,7 +684,7 @@ components:
     AdminUser:
       type: object
       description: A user as the panel sees them. Never a password, a token, a two-factor secret or a recovery code.
-      required: [id, name, email, phone, locale, display_currency, timezone, email_verified, email_verified_at, two_factor_enabled, super_admin, suspended, suspended_at, last_workspace_id, created_at, can]
+      required: [id, name, email, phone, locale, display_currency, timezone, email_verified, email_verified_at, two_factor_enabled, super_admin, suspended, suspended_at, purge_after, last_workspace_id, created_at, can]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
@@ -700,6 +700,12 @@ components:
         super_admin: { type: boolean }
         suspended: { type: boolean }
         suspended_at: { type: [string, "null"], format: date-time }
+        purge_after:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            Set when the user deleted their own account: from then on it is removed for good. Restoring the user takes it
+            back. Null for a user an admin suspended.
         last_workspace_id: { type: [string, "null"] }
         created_at: { type: string, format: date-time }
         can:
@@ -764,7 +770,7 @@ components:
 
     AdminWorkspace:
       type: object
-      required: [id, type, name, owner, base_currency, country, timezone, locale, budget_mode, plan, members_count, closed, closed_at, created_at]
+      required: [id, type, name, owner, base_currency, country, timezone, locale, budget_mode, plan, members_count, closed, closed_at, purge_after, created_at]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
@@ -780,6 +786,12 @@ components:
         members_count: { type: integer, description: Active members. }
         closed: { type: boolean }
         closed_at: { type: [string, "null"], format: date-time }
+        purge_after:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            Set when the owner closed the workspace or deleted their account: from then on it is removed for good.
+            Restoring it takes that back. Null for a workspace an admin closed.
         created_at: { type: string, format: date-time }
         members:
           type: array

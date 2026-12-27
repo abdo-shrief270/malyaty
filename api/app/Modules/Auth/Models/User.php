@@ -30,6 +30,10 @@ use Laravel\Sanctum\TransientToken;
  * @property Carbon|null $email_verified_at
  * @property string|null $last_workspace_id
  * @property string|null $referred_by_code
+ * @property string|null $terms_version the version of the terms they agreed to
+ * @property Carbon|null $terms_accepted_at
+ * @property Carbon|null $purge_after they deleted their account; from then on everything about them is removed
+ * @property Carbon|null $purged_at nobody any more: the row only stands for whoever recorded something
  * @property Carbon $created_at
  */
 class User extends Authenticatable implements HasLocalePreference
@@ -53,6 +57,9 @@ class User extends Authenticatable implements HasLocalePreference
     {
         return [
             'email_verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
+            'purge_after' => 'datetime',
+            'purged_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_secret' => 'encrypted',

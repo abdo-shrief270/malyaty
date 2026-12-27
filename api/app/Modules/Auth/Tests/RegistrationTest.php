@@ -59,6 +59,21 @@ it('registers from a mobile app with a device token', function () {
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.current', true);
 });
 
+it('keeps which terms the user agreed to, and when', function () {
+    Notification::fake();
+    $this->travelTo('2027-01-10 12:00:00');
+    $body = ['name' => 'Mona', 'password' => 'correct horse'];
+
+    fresh()->postJson('/api/v1/auth/register', [...$body, 'email' => 'mona@example.com', 'terms_version' => '2026-12-28'])->assertCreated()->assertContract();
+    // An app of before the terms, and one that says when they were accepted: that is ours to say.
+    fresh()->postJson('/api/v1/auth/register', [...$body, 'email' => 'omar@example.com', 'terms_accepted_at' => '2020-01-01'])->assertCreated();
+
+    $mona = User::query()->where('email', 'mona@example.com')->firstOrFail();
+    $omar = User::query()->where('email', 'omar@example.com')->firstOrFail();
+    expect($mona->terms_version)->toBe('2026-12-28')->and($mona->terms_accepted_at->toDateTimeString())->toBe('2027-01-10 12:00:00')
+        ->and($omar->terms_version)->toBeNull()->and($omar->terms_accepted_at)->toBeNull();
+});
+
 it('takes the language of the request when none is given', function () {
     Notification::fake();
 

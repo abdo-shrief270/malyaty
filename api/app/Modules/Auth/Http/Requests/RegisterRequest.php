@@ -29,6 +29,8 @@ final class RegisterRequest extends FormRequest
             'timezone' => ['sometimes', 'nullable', 'timezone:all'],
             'display_currency' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'referral_code' => ['sometimes', 'nullable', 'string', 'max:32'],
+            // Sent by a form that asked for consent: the version of the terms and the privacy policy it showed.
+            'terms_version' => ['sometimes', 'nullable', 'string', 'max:32'],
             // A mobile app registers and gets its device token in one call.
             'device_name' => ['required_with:platform', 'string', 'max:100'],
             'platform' => ['required_with:device_name', Rule::in(['android', 'ios'])],
