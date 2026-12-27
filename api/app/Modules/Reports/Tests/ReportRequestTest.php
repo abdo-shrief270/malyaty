@@ -31,6 +31,9 @@ it('refuses a period it cannot read', function (string $report, array $query, st
     'no end' => [['from' => '2026-03-02'], 'to'],
     'no start' => [['to' => '2026-03-02'], 'from'],
     'a day that is none' => [['from' => '2026-02-30', 'to' => '2026-03-01'], 'from'],
+    'a day that is none, long before the end' => [['from' => '2026-02-30', 'to' => '2026-06-30'], 'from'],
+    'an end that is none' => [['from' => '2026-02-01', 'to' => '2026-06-31'], 'to'],
+    'a day without its zeros' => [['from' => '2026-2-1', 'to' => '2026-06-30'], 'from'],
     'a time' => [['from' => '2026-03-01T00:00:00Z', 'to' => '2026-03-01'], 'from'],
     'a list' => [['from' => ['2026-03-01'], 'to' => '2026-03-01'], 'from'],
     'a day before all days' => [['from' => '0001-01-01', 'to' => '0001-01-02'], 'from'],
@@ -48,13 +51,22 @@ it('takes one day and five years', function (string $report) {
 it('refuses what it does not know', function (string $report, array $query, string $field) {
     ($this->get)($report, $query)->assertValidationFailed([$field])->assertContract();
 })->with([
-    ['by-category', ['type' => 'transfer'], 'type'], ['by-category', ['type' => ['income']], 'type'], ['trend', ['type' => 'x'], 'type'],
+    ['by-category', ['type' => 'transfer'], 'type'], ['by-category', ['type' => ['income']], 'type'], ['trend', ['filter' => ['type' => 'x']], 'filter.type'],
     ['trend', ['interval' => 'day'], 'interval'], ['cash-flow', ['interval' => ['week']], 'interval'],
-    ['trend', ['account_id' => 'x'], 'account_id'], ['by-category', ['tag_id' => ['x']], 'tag_id'], ['cash-flow', ['account_id' => '1 or 1=1'], 'account_id'],
+    ['trend', ['filter' => ['account_id' => 'x']], 'filter.account_id'], ['by-category', ['filter' => ['tag_id' => ['x']]], 'filter.tag_id'],
+    ['cash-flow', ['filter' => ['account_id' => '1 or 1=1']], 'filter.account_id'], ['cash-flow', ['filter' => 'x'], 'filter'],
     // It would show numbers nobody asked for.
-    ['cash-flow', ['tag_id' => '01jabcdefghjkmnpqrstvwxyz0'], 'tag_id'], ['cash-flow', ['category_id' => '01jabcdefghjkmnpqrstvwxyz0'], 'category_id'],
-    ['cash-flow', ['contact_id' => '01jabcdefghjkmnpqrstvwxyz0'], 'contact_id'], ['cash-flow', ['type' => 'income'], 'type'],
+    ['cash-flow', ['filter' => ['tag_id' => '01jabcdefghjkmnpqrstvwxyz0']], 'filter.tag_id'], ['cash-flow', ['filter' => ['category_id' => '01jabcdefghjkmnpqrstvwxyz0']], 'filter.category_id'],
+    ['cash-flow', ['filter' => ['contact_id' => '01jabcdefghjkmnpqrstvwxyz0']], 'filter.contact_id'], ['cash-flow', ['filter' => ['type' => 'income']], 'filter.type'],
+    ['by-category', ['filter' => ['type' => 'income']], 'filter.type'],
 ]);
+
+it('answers a filter nobody has as a list does', function (string $report) {
+    $query = ['filter' => ['colour' => 'red']];
+    Tenants::as($this, $this->workspace->owner, $this->workspace)->getJson('/api/v1/transactions?'.http_build_query($query))->assertOk();
+    expect(($this->get)($report, $query)->assertOk()->assertContract()->json())->toBe(($this->get)($report)->json());
+    ($this->get)($report, ['filter' => ['account_id' => '']])->assertOk();
+})->with(REPORTS);
 
 it('says the same of an id that is not there, of another workspace or of somebody else', function () {
     $other = Tenants::workspace();
@@ -66,19 +78,19 @@ it('says the same of an id that is not there, of another workspace or of somebod
     foreach ($ids as $field => $hidden) {
         $nobody = '01jabcdefghjkmnpqrstvwxyz0';
         foreach ($field === 'account_id' ? REPORTS : ['by-category', 'trend'] as $report) {
-            $answers = array_map(fn (string $id) => ($this->get)($report, [$field => $id])->assertValidationFailed([$field])->assertContract()->json(), [$nobody, ...$hidden]);
-            expect(array_unique($answers, SORT_REGULAR))->toHaveCount(1)->and($answers[0]['error']['details']['fields'])->toHaveKeys([$field])->toHaveCount(1);
+            $answers = array_map(fn (string $id) => ($this->get)($report, ['filter' => [$field => $id]])->assertValidationFailed(["filter.{$field}"])->assertContract()->json(), [$nobody, ...$hidden]);
+            expect(array_unique($answers, SORT_REGULAR))->toHaveCount(1)->and($answers[0]['error']['details']['fields'])->toHaveCount(1);
         }
     }
-    ($this->get)('cash-flow', ['account_id' => $ids['account_id'][1]], $member)->assertOk();
+    ($this->get)('cash-flow', ['filter' => ['account_id' => $ids['account_id'][1]]], $member)->assertOk();
 });
 
 it('takes ids in capitals, and things in the archive', function () {
     $account = Accounts::make($this->workspace);
     Transactions::expense($this->workspace, $account, 700);
     Tenants::as($this, $this->workspace->owner, $this->workspace)->postJson("/api/v1/accounts/{$account->id}/archive")->assertOk();
-    expect(($this->get)('trend', ['account_id' => strtoupper($account->id)])->assertOk()->json('data.totals.expense.amount'))->toBe(700)
-        ->and(($this->get)('cash-flow', ['account_id' => strtoupper($account->id)])->assertOk()->json('data.totals.end_balance.amount'))->toBe(-700);
+    expect(($this->get)('trend', ['filter' => ['account_id' => strtoupper($account->id)]])->assertOk()->json('data.totals.expense.amount'))->toBe(700)
+        ->and(($this->get)('cash-flow', ['filter' => ['account_id' => strtoupper($account->id)]])->assertOk()->json('data.totals.end_balance.amount'))->toBe(-700);
 });
 
 it('needs the permission, which every system role has', function (string $report) {

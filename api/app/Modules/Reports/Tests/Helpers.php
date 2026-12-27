@@ -7,6 +7,7 @@ use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionLine;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 require_once __DIR__.'/../../Transactions/Tests/Helpers.php';
@@ -134,16 +135,39 @@ final class Recount
         return [...$sums, 'net' => $sums['income'] - $sums['expense']];
     }
 
+    /** What the accounts have at the end of a day, at the rate of that day. */
+    private function balances(string $day, Closure $isIn): int
+    {
+        $worth = 0;
+        foreach ($this->accounts as $account) {
+            if (! $isIn($account->id)) {
+                continue;
+            }
+            $balance = $account->opening_on->toDateString() <= $day ? $account->opening_balance->amount : 0;
+            foreach ($this->transactions as $row) {
+                if ($row->account_id === $account->id && $row->status === 'posted' && $row->occurred_on <= $day) {
+                    $balance += $row->direction === 'in' ? $row->amount->amount : -$row->amount->amount;
+                }
+            }
+            $worth += ($this->rate)($account->currency, $day, $balance);
+        }
+
+        return $worth;
+    }
+
     /** @return array<string, int> */
     public function cashFlow(string $from, string $to, ?string $accountId): array
     {
         $isIn = fn (string $id): bool => ($accountId === null || $accountId === $id)
             && array_any($this->accounts, fn (Account $account) => $account->id === $id && $this->sees($account));
-        $flow = array_fill_keys(['start_balance', 'opening_balances', 'income', 'expense', 'moved_in', 'moved_out', 'end_balance'], 0);
+        $flow = array_fill_keys(['start_balance', 'opening_balances', 'income', 'expense', 'moved_in', 'moved_out', 'rate_difference', 'end_balance'], 0);
+        $flow['start_balance'] = $this->balances(Carbon::parse($from)->subDay()->toDateString(), $isIn);
+        $flow['end_balance'] = $this->balances($to, $isIn);
+        $flow['rate_difference'] = $flow['end_balance'] - $flow['start_balance'];
         $count = function (string $day, string $kind, int $amount, int $sign) use (&$flow, $from, $to): void {
-            if ($day <= $to) {
-                $flow['end_balance'] += $sign * $amount;
-                $flow[$day < $from ? 'start_balance' : $kind] += $day < $from ? $sign * $amount : $amount;
+            if ($from <= $day && $day <= $to) {
+                $flow[$kind] += $amount;
+                $flow['rate_difference'] -= $sign * $amount;
             }
         };
         foreach ($this->accounts as $account) {

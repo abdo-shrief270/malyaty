@@ -46,6 +46,6 @@ it('counts only the lines of a category, or one type', function () {
     Transactions::expense($this->workspace, $this->account, 1000, ['lines' => [['category_id' => $out->id, 'amount' => Money::of(300, 'EGP')], ['amount' => Money::of(700, 'EGP')]]]);
     Transactions::income($this->workspace, $this->account, 5000);
     $totals = fn (array $query) => array_values(amountsOf(($this->report)($query)['totals']));
-    expect($totals([]))->toBe([5000, 1000, 4000])->and($totals(['type' => 'expense']))->toBe([0, 1000, -1000])->and($totals(['type' => 'income']))->toBe([5000, 0, 5000])
-        ->and($totals(['category_id' => $food->id]))->toBe([0, 300, -300]);
+    expect($totals([]))->toBe([5000, 1000, 4000])->and($totals(['filter' => ['type' => 'expense']]))->toBe([0, 1000, -1000])->and($totals(['filter' => ['type' => 'income']]))->toBe([5000, 0, 5000])
+        ->and($totals(['filter' => ['category_id' => $food->id]]))->toBe([0, 300, -300]);
 });

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reports\Http\Controllers;
 
+use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Reports\Http\Requests\ByCategoryRequest;
 use App\Modules\Reports\Http\Requests\CashFlowRequest;
@@ -15,7 +16,7 @@ use Illuminate\Http\JsonResponse;
 
 final class ReportController
 {
-    public function __construct(private readonly WorkspaceContext $context, private readonly ResolveFilters $resolve) {}
+    public function __construct(private readonly WorkspaceContext $context, private readonly ExchangeRates $rates, private readonly ResolveFilters $resolve) {}
 
     public function byCategory(ByCategoryRequest $request, ByCategory $report): JsonResponse
     {
@@ -24,7 +25,7 @@ final class ReportController
         $filters = $this->resolve->handle($request->ids(), $request->type());
         $type = $filters->type ?? Transaction::EXPENSE;
         $filters = $filters->ofType($type);
-        $previous = $period->previous();
+        $previous = $period->previous($this->rates->today());
 
         return new JsonResponse(['data' => [
             'period' => $period->toArray(),

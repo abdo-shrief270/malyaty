@@ -9,21 +9,24 @@
 # Period. `from` and `to` are days, both included, and come together or not at all. Without them the period is the current
 # month, first to last day, in the workspace's timezone. At most five years.
 #
-# Intervals. `month` is a calendar month, `week` starts on a Saturday. The first and the last interval are cut where the
-# period starts and ends: `from` and `to` of each bucket are the days that are really in it, and `is_partial` is true when
-# that is less than the whole month or week. Every interval of the period has its bucket, in order, with zeros when nothing
-# happened in it.
+# Intervals. `month` is a calendar month. Weeks start on Saturday and end on Friday, in every workspace. The first and the
+# last interval are cut where the period starts and ends: `from` and `to` of each bucket are the days that are really in it,
+# and `is_partial` is true when that is less than the whole month or week. Every interval of the period has its bucket, in
+# order, with zeros when nothing happened in it.
 #
-# Filters. `account_id`, `contact_id`, `tag_id` and `category_id` narrow a report down, all given ones together. An id that
-# does not exist in the workspace, or that the caller cannot see, answers `422 validation_failed` on its field, the same for
-# both. Archived ones can be asked for.
+# Filters. `filter[account_id]`, `filter[contact_id]`, `filter[tag_id]` and `filter[category_id]`, named as in the list of
+# transactions, narrow a report down, all given ones together. An id that does not exist in the workspace, or that the caller
+# cannot see, answers `422 validation_failed` on its field (`filter.account_id`), the same for both. Archived ones can be
+# asked for. A filter that only another report has answers `422` too; one that no report has is ignored, as in every list.
 #
 # A share is a whole number of hundredths of a percent: 3425 is 34.25%. Each one is rounded by itself, so the shares of a
 # list can come to a little more or less than 10000.
 #
 # Every amount stops at 9007199254740991 minor units in either direction, the most a client can hold.
 #
-# All reports need `reports.view`, which every system role has.
+# All reports need `reports.view`, which every system role has. It is enough for all of them: with it alone, without
+# `accounts.view`, a role reads what the accounts had and have together, and each one by itself, in the cash flow. Keep that in
+# mind for a custom role.
 openapi: 3.1.0
 info:
   title: Reports
@@ -41,8 +44,12 @@ paths:
         ones too, and only those that something was recorded in.
 
 
-        `previous` is the period right before, with the same filters: as many whole months when the period is made of whole
-        months (February after January, whatever their lengths), else as many days.
+        `previous` is what to compare with, by the same filters, with the days it has. Whole months that are over are compared
+        with as many whole months right before, whatever their lengths. A period from the 1st that stays within one month, or
+        any that ends later than today, is compared with the same days of the months before (as many months earlier as it
+        takes to be before the period), and only until today: on the 10th of March the month of March is compared with 1 to 10
+        February. A day that month does not have becomes its last one. Every other period is compared with as many days right
+        before it.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/ReportFrom" }
@@ -50,7 +57,7 @@ paths:
         - name: type
           in: query
           required: false
-          description: "`expense` when it is left out, or the kind of the category in `category_id`."
+          description: "`expense` when it is left out, or the kind of the category in `filter[category_id]`."
           schema: { type: string, enum: [income, expense] }
         - { $ref: "#/components/parameters/ReportAccount" }
         - { $ref: "#/components/parameters/ReportContact" }
@@ -106,7 +113,7 @@ paths:
         - { $ref: "#/components/parameters/ReportFrom" }
         - { $ref: "#/components/parameters/ReportTo" }
         - { $ref: "#/components/parameters/ReportIntervalParameter" }
-        - name: type
+        - name: "filter[type]"
           in: query
           required: false
           description: Only this type. Both when it is left out.
@@ -157,25 +164,34 @@ paths:
       operationId: reportCashFlow
       summary: What the accounts had, what came in and went out, and what they have
       description: >-
-        Needs `reports.view`. About the accounts the caller may see, archived ones too, or about the one in `account_id`. The
-        other filters answer `422`: a balance belongs to a whole account.
+        Needs `reports.view`. About the accounts the caller may see, archived ones too, or about the one in
+        `filter[account_id]`. The other filters answer `422`: a balance belongs to a whole account.
 
 
         In each bucket and in `totals`: `start_balance` + `opening_balances` + `income` - `expense` + `moved_in` -
-        `moved_out` = `end_balance`, and each bucket starts with what the one before ended with. A transfer between two of
-        these accounts changes nothing and is not shown. One to or from any other account is in `moved_out` or `moved_in`:
-        with `account_id` any other account, and always a private account of another member.
+        `moved_out` + `rate_difference` = `end_balance`, and each bucket starts with what the one before ended with. A
+        transfer between two of these accounts is not shown. One to or from any other account is in `moved_out` or
+        `moved_in`: with `filter[account_id]` any other account, and always a private account of another member.
 
 
-        Accounts in the base currency: when the period ends today, `end_balance` is exactly the sum of their balances in
-        `GET /accounts`. A day to come changes nothing, because nothing is posted for one.
+        A balance is what the accounts had at the end of that day, each currency at the rate of that day: of the last day of
+        the bucket, and for a start of the day before it. For a day to come it is the rate of today, and nothing is posted
+        for one, so when the period ends today or later `end_balance` is the net worth in `meta.totals.net` of
+        `GET /accounts` without a filter, foreign and archived accounts included.
 
 
-        Accounts in other currencies: what came in, went out or moved counts with what it was worth on its own day, and the
-        opening balance with the rate of the day the account was opened with it. `GET /accounts` has the balance of now at
-        the rate of today. The two differ by what the rates did in between; `is_converted` is true then: show the balances
-        as converted. When the other side of a transfer is a private account of another member, and only that side says
-        what it was worth, it counts at the exchange rate of its day instead.
+        What came in, went out or moved counts with what it was worth on its own day, as in the other reports, and an opening
+        balance with the rate of its day. `rate_difference` is the rest: what the balances in other currencies gained or lost
+        in the base currency because the rates changed, or because an entry had a rate of its own, and roundings. It is zero
+        when all accounts are in the base currency (`is_converted` is false). When the other side of a transfer is a private
+        account of another member, and only that side says what it was worth, the transfer counts at the exchange rate of its
+        day instead.
+
+
+        Without an exchange rate for a day, the balance in that currency is left out of the balances of that day, and an
+        opening balance or such a transfer of that day out of its number. The currency is in `missing_currencies` then. The
+        sum still holds, because `rate_difference` takes up what is left out: income in such a currency is taken off
+        there again, and a balance that gets its first rate comes in there. Do not show it as the work of the rates then.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/ReportFrom" }
@@ -205,10 +221,10 @@ paths:
                       missing_currencies:
                         type: array
                         description: >-
-                          Currencies of which something is NOT in the balances, because there is no exchange rate for its
-                          day (or the amount is too large to convert): an opening balance, or a transfer with a private
-                          account of another member. Income and expenses are always complete. Say so next to the balances
-                          when it is not empty.
+                          Currencies of which something is NOT in the numbers, because there is no exchange rate for its
+                          day (or the amount is too large to convert): the balance at the start or the end of a bucket, an
+                          opening balance, or a transfer with a private account of another member. Income and expenses are
+                          always complete. Say so next to the balances when it is not empty.
                         items: { type: string }
                       totals: { $ref: "#/components/schemas/ReportCashFlow", description: Of the whole period. }
                       buckets:
@@ -225,6 +241,7 @@ paths:
                             - expense
                             - moved_in
                             - moved_out
+                            - rate_difference
                             - end_balance
                           additionalProperties: false
                           properties:
@@ -237,6 +254,7 @@ paths:
                             expense: { $ref: "#/components/schemas/Money" }
                             moved_in: { $ref: "#/components/schemas/Money" }
                             moved_out: { $ref: "#/components/schemas/Money" }
+                            rate_difference: { $ref: "#/components/schemas/Money" }
                             end_balance: { $ref: "#/components/schemas/Money" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -260,30 +278,31 @@ components:
       name: interval
       in: query
       required: false
+      description: Calendar months, or weeks from Saturday to Friday.
       schema: { type: string, enum: [month, week], default: month }
     ReportAccount:
-      name: account_id
+      name: "filter[account_id]"
       in: query
       required: false
       schema: { $ref: "#/components/schemas/Ulid" }
     ReportContact:
-      name: contact_id
+      name: "filter[contact_id]"
       in: query
       required: false
       schema: { $ref: "#/components/schemas/Ulid" }
     ReportTag:
-      name: tag_id
+      name: "filter[tag_id]"
       in: query
       required: false
       description: Transactions with this tag, with all their lines.
       schema: { $ref: "#/components/schemas/Ulid" }
     ReportCategory:
-      name: category_id
+      name: "filter[category_id]"
       in: query
       required: false
       description: >-
         Lines in this category or in one of its children. A category of the other kind than `type` answers `422` on
-        `category_id`.
+        `filter.category_id`.
       schema: { $ref: "#/components/schemas/Ulid" }
 
   schemas:
@@ -345,7 +364,7 @@ components:
         net: { $ref: "#/components/schemas/Money", description: Income minus expense. }
     ReportCashFlow:
       type: object
-      required: [start_balance, opening_balances, income, expense, moved_in, moved_out, end_balance]
+      required: [start_balance, opening_balances, income, expense, moved_in, moved_out, rate_difference, end_balance]
       additionalProperties: false
       properties:
         start_balance:
@@ -360,6 +379,10 @@ components:
         expense: { $ref: "#/components/schemas/Money", description: Zero or above. }
         moved_in: { $ref: "#/components/schemas/Money", description: Transfers from accounts that are not in this report. Zero or above. }
         moved_out: { $ref: "#/components/schemas/Money", description: Transfers to accounts that are not in this report. Zero or above. }
+        rate_difference:
+          $ref: "#/components/schemas/Money"
+          description: >-
+            What exchange rates did to the balances, above or below zero. With `missing_currencies`, also what is left out.
         end_balance: { $ref: "#/components/schemas/Money", description: What the accounts had after the last day. }
 
     MonthSummaryWidget:
