@@ -357,7 +357,7 @@ paths:
         Needs `can.post`. From now on it is in the balance. Its day must not be after today in the timezone of the
         workspace (`422` on `occurred_on`), and its account not archived (`422` on `account_id`). When a rule of the workspace
         wants an approval first the approval is asked for and the answer is 200 with the status `pending`, for a draft and
-        for one that is pending already; posting that one again changes nothing.
+        for one that is pending already; posting that one again changes nothing but the rate.
 
 
         A rate that nobody typed is looked up again for its day, so `base_amount` and `fx_rate` can be others than before.

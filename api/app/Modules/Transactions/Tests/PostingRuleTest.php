@@ -127,6 +127,9 @@ it('looks at what counts only', function () {
         ->and($asked(['occurred_on' => '2026-03-01']))->toBeTrue()
         ->and($asked(['contact_id' => contactOf($this->workspace)->id]))->toBeTrue()
         ->and($asked(['account_id' => Accounts::make($this->workspace)->id]))->toBeTrue();
+    // The same lines in another order.
+    $lines = ($this->patch)($id, ['lines' => [['amount' => money(300), 'category_id' => categoryOf($this->workspace, 'A')->id], ['amount' => money(500)]]])->assertOk()->json('data.lines');
+    expect($asked(['lines' => array_map(fn (array $line) => ['id' => $line['id']], array_reverse($lines))]))->toBeFalse();
     // A draft counts for nothing yet.
     $draft = ($this->record)(900, ['status' => 'draft'])->json('data.id');
     $this->rule->looked = [];

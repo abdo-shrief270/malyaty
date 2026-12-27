@@ -54,9 +54,20 @@ final readonly class Effect
         );
     }
 
-    /** Whether two of them count for the same. */
+    /** Whether two of them count for the same, in whatever order their lines are. */
     public static function same(?self $one, ?self $other): bool
     {
-        return serialize($one) === serialize($other);
+        return self::key($one) === self::key($other);
+    }
+
+    private static function key(?self $effect): string
+    {
+        if ($effect === null) {
+            return '';
+        }
+        $lines = array_map(serialize(...), $effect->lines);
+        sort($lines);
+
+        return serialize([$effect->accountId, $effect->type, $effect->change, $effect->baseAmount, $effect->occurredOn, $effect->contactId, $effect->branchId, $lines]);
     }
 }
