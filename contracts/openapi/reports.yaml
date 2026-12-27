@@ -157,8 +157,8 @@ paths:
       operationId: reportCashFlow
       summary: What the accounts had, what came in and went out, and what they have
       description: >-
-        Needs `reports.view`. About the accounts the caller may see, archived ones too, or about the one in `account_id`. No
-        other filter: a balance belongs to a whole account.
+        Needs `reports.view`. About the accounts the caller may see, archived ones too, or about the one in `account_id`. The
+        other filters answer `422`: a balance belongs to a whole account.
 
 
         In each bucket and in `totals`: `start_balance` + `opening_balances` + `income` - `expense` + `moved_in` -
