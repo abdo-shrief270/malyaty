@@ -24,7 +24,9 @@ final class DeleteTag
                 $this->context->authorize('categories.manage');
             }
 
-            $this->activity->record('tag.deleted', $tag, ['name' => $tag->name, 'links_removed' => $tag->links()->delete()]);
+            // Not how many links went: everybody reads this, and some may be on private rows.
+            $tag->links()->delete();
+            $this->activity->record('tag.deleted', $tag, ['name' => $tag->name]);
             $tag->delete();
         });
     }
