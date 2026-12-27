@@ -47,7 +47,7 @@ final class ChangeManyTransactions
     {
         $this->book->together(function () use ($ids, $action, $with): void {
             // All of them at once and in one order, so two requests with the same rows take turns.
-            $found = $this->book->lock($ids);
+            $found = $this->book->lock($ids, withTags: in_array($action, ['add_tags', 'remove_tags'], true));
             $this->ensureWithIsRight($with);
 
             $errors = $groups = [];
@@ -115,7 +115,7 @@ final class ChangeManyTransactions
      */
     private function tagsOf(Transaction $transaction, array $add = [], array $remove = []): array
     {
-        $tags = array_values(array_diff(array_unique([...$transaction->tags()->pluck('tags.id')->all(), ...$add]), $remove));
+        $tags = array_values(array_diff(array_unique([...$transaction->tags->modelKeys(), ...$add]), $remove));
 
         return count($tags) <= Transaction::MAX_TAGS ? $tags : throw Refused::field('tag_ids', 'too_many_tags', ['max' => Transaction::MAX_TAGS]);
     }

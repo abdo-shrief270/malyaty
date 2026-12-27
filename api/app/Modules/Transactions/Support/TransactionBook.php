@@ -16,8 +16,9 @@ use App\Modules\Transactions\Models\TransactionLine;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Throwable;
 
 /**
  * The one place where transactions are written. It takes the locks, stores the rows with their lines, moves the balances by
@@ -30,13 +31,26 @@ use Throwable;
  */
 final class TransactionBook
 {
+    /** How many together() are running, one inside the other. Everything below is empty again when the first one ends. */
     private int $depth = 0;
 
-    /** @var list<array{string, Money}> what the balances have to move by before the transaction ends */
-    private array $moves = [];
+    /**
+     * What the balances have to move by before the transaction ends, and what the other modules hear then. An entry goes
+     * when the savepoint it was made in is rolled back, whoever does that: see undoing().
+     *
+     * @var array<int, array{list<array{string, Money}>, TransactionEffectChanged}>
+     */
+    private array $noted = [];
 
-    /** @var list<TransactionEffectChanged> */
-    private array $changes = [];
+    private int $next = 0;
+
+    /**
+     * The rows this holds `for update`, by workspace and id, as they are in the database: nobody else can change them, and
+     * one that is changed here leaves the list. Only copies are given away.
+     *
+     * @var array<string, array<string, Transaction>>
+     */
+    private array $rows = [];
 
     public function __construct(
         private readonly WorkspaceContext $context,
@@ -67,7 +81,6 @@ final class TransactionBook
     public function together(Closure $work): mixed
     {
         return DB::transaction(function () use ($work) {
-            $before = [$this->moves, $this->changes];
             $this->depth++;
             try {
                 $result = $work();
@@ -76,13 +89,10 @@ final class TransactionBook
                 }
 
                 return $result;
-            } catch (Throwable $e) {
-                // Its savepoint takes back what it wrote, and somebody may go on after it.
-                [$this->moves, $this->changes] = $before;
-
-                throw $e;
             } finally {
-                $this->depth--;
+                if (--$this->depth === 0) {
+                    $this->noted = $this->rows = [];
+                }
             }
         });
     }
@@ -91,13 +101,66 @@ final class TransactionBook
      * Locks the transactions the acting member may see, with the other sides of transfers. What is not in the answer does
      * not exist for them.
      *
+     * Inside together() a row is read once, until it is changed.
+     *
      * @param  list<string>  $ids
+     * @param  bool  $withTags  also reads and holds the tags of all of them, for who is going to change them
      * @return array<string, Transaction> by id, with `legs` and `lines`
      */
-    public function lock(array $ids): array
+    public function lock(array $ids, bool $withTags = false): array
     {
-        return RowsMoved::retry(function () use ($ids): array {
-            $userId = (string) $this->context->userId();
+        $workspaceId = $this->context->requireId('Changing a transaction');
+        $userId = (string) $this->context->userId();
+        $rows = $this->rows[$workspaceId] ?? [];
+        $missing = array_values(array_filter($ids, fn (string $id) => ! isset($rows[$id])));
+        if ($missing !== []) {
+            $read = $this->read($missing, $userId, $withTags);
+            $rows = [...$rows, ...$read];
+            if ($this->depth > 0 && $read !== []) {
+                $this->rows[$workspaceId] = $rows;
+                // With its savepoint the locks go too.
+                $this->undoing(fn () => $this->forget(array_keys($read)));
+            }
+        }
+
+        $copies = [];
+        foreach ($ids as $id) {
+            $row = $rows[$id] ?? null;
+            if ($row === null || isset($copies[$id]) || ! $row->isVisibleTo($userId)) {
+                continue;
+            }
+            $sides = self::sidesOf($row)->map(function (Transaction $side): Transaction {
+                $copy = clone $side;
+
+                return $copy->setRelation('lines', $side->lines->map(fn (TransactionLine $line) => clone $line));
+            });
+            foreach ($sides as $side) {
+                $copies[$side->id] = $side->isTransfer() ? $side->setRelation('legs', $sides) : $side;
+            }
+        }
+
+        return array_filter($copies, fn (Transaction $copy, string $id) => in_array($id, $ids, true) && $copy->isVisibleTo($userId), ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * Forgets rows that something else than this class has changed or given back.
+     *
+     * @internal
+     *
+     * @param  list<string>|null  $ids  null for all
+     */
+    public function forget(?array $ids = null): void
+    {
+        $this->rows = $ids === null ? [] : array_map(fn (array $rows) => array_diff_key($rows, array_flip($ids)), $this->rows);
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, Transaction> locked, with both sides of transfers, whoever may see them
+     */
+    private function read(array $ids, string $userId, bool $withTags): array
+    {
+        return RowsMoved::retry(function () use ($ids, $userId, $withTags): array {
             $asked = Transaction::query()->visibleTo($userId)->whereKey($ids)->get(['id', 'account_id', 'transfer_group_id']);
             $groups = array_values(array_unique(array_filter($asked->pluck('transfer_group_id')->all())));
             // Whoever may see it: both sides change together, or neither does.
@@ -111,7 +174,8 @@ final class TransactionBook
             if (array_diff($rows->pluck('account_id')->all(), $accountIds) !== []) {
                 throw new RowsMoved;
             }
-            $rows->load('lines');
+            // A tag that is held stays: deleting it waits, and does not lock its links before it.
+            $rows->load(['lines', ...($withTags ? ['tags' => fn (Relation $tags) => $tags->getQuery()->lock('for key share of "tags"')] : [])]);
 
             foreach ($rows->whereNotNull('transfer_group_id')->groupBy('transfer_group_id') as $sides) {
                 foreach ($sides as $side) {
@@ -119,22 +183,21 @@ final class TransactionBook
                 }
             }
 
-            return $rows->filter(fn (Transaction $row) => in_array($row->id, $ids, true) && $row->isVisibleTo($userId))->keyBy('id')->all();
+            return $rows->keyBy('id')->all();
         });
     }
 
     /**
      * Changes a transaction, or both sides of a transfer.
      *
-     * @param  Closure(Transaction): mixed  $change  gets the locked one; sets attributes and `lines`, on both sides of a
-     *                                               transfer, and does not save
-     * @param  string  $action  for the activity log, `transaction.<action>`
+     * @param  Closure(Transaction): void  $change  gets the locked one; sets attributes and `lines`, on both sides of a
+     *                                              transfer, and does not save
      * @param  string|null  $what  a constant of TransactionHold, or null when it follows from what is different
      * @param  string|null  $by  the module that is doing this
      */
-    public function change(string $id, Closure $change, string $action = 'updated', ?string $what = null, ?string $by = null): Transaction
+    public function change(string $id, Closure $change, ?string $what = null, ?string $by = null): Transaction
     {
-        return $this->together(function () use ($id, $change, $action, $what, $by): Transaction {
+        return $this->together(function () use ($id, $change, $what, $by): Transaction {
             $transaction = $this->lock([$id])[$id] ?? throw self::notFound($id);
             if (! $transaction->isWhollyVisibleTo((string) $this->context->userId())) {
                 throw Refused::sideHidden();
@@ -144,16 +207,19 @@ final class TransactionBook
             }
 
             $sides = self::sidesOf($transaction);
-            $before = $sides->map(fn (Transaction $side) => [Effect::of($side), self::summary($side)])->all();
+            $before = $sides->map(fn (Transaction $side) => [Effect::of($side), self::summary($side), array_values($side->lines->modelKeys())])->all();
             $change($transaction);
 
             $isChanged = fn (Transaction $side, int $index): bool => $side->isDirty() || $before[$index][1] !== self::summary($side) || $side->lines->contains(fn (TransactionLine $line) => $line->isDirty());
-            if ($sides->contains($isChanged)) {
+            $changed = $sides->filter($isChanged);
+            if ($what !== null || $changed->isNotEmpty()) {
                 $this->holds->ensureAllowed($sides, $what ?? $this->kindOf($sides, $before), $by);
-                foreach ($sides as $index => $side) {
-                    if ($isChanged($side, $index)) {
-                        $this->store($side, $action, $before[$index][0], $before[$index][1]);
-                    }
+            }
+            if ($changed->isNotEmpty()) {
+                $this->forget(array_values($sides->modelKeys()));
+                $isHalfHidden = self::isHalfHidden($sides);
+                foreach ($changed as $index => $side) {
+                    $this->store($side, $before[$index], $isHalfHidden);
                 }
             }
 
@@ -170,7 +236,7 @@ final class TransactionBook
     {
         $this->together(function () use ($sides): void {
             foreach ($sides as $side) {
-                $this->store($side, 'created', null, []);
+                $this->store($side);
             }
             if (count($sides) > 1) {
                 foreach ($sides as $side) {
@@ -193,6 +259,7 @@ final class TransactionBook
             }
             $sides = self::sidesOf($transaction);
             $this->holds->ensureAllowed($sides, TransactionHold::DELETE, $by);
+            $this->forget(array_values($sides->modelKeys()));
             foreach ($sides as $side) {
                 $this->activity->record('transaction.deleted', $side, self::description($side));
                 $side->delete();
@@ -201,21 +268,30 @@ final class TransactionBook
     }
 
     /**
-     * Gives it exactly these tags, on both sides of a transfer.
+     * Gives it exactly these tags, on both sides of a transfer. For one that is being shared call it before the row is
+     * stored: which tags it had is written down for its owner then.
      *
-     * @param  Transaction  $transaction  from change() or add(), in the same transaction
+     * @param  Transaction  $transaction  from change(), also inside its closure, or add(), in the same transaction
      * @param  list<string>  $tagIds
      */
     public function tag(Transaction $transaction, array $tagIds, ?string $by = null): void
     {
-        $now = $transaction->tags()->pluck('tags.id')->all();
+        $now = $transaction->relationLoaded('tags') ? $transaction->tags->modelKeys() : $transaction->tags()->pluck('tags.id')->all();
         if (array_diff($now, $tagIds) === [] && array_diff($tagIds, $now) === []) {
             return;
         }
-        $this->holds->ensureAllowed(self::sidesOf($transaction), TransactionHold::DETAILS, $by);
-        foreach (self::sidesOf($transaction) as $side) {
-            $this->syncTags->handle($side, $tagIds);
+        $sides = self::sidesOf($transaction);
+        $this->holds->ensureAllowed($sides, TransactionHold::DETAILS, $by);
+        $this->forget(array_values($sides->modelKeys()));
+        foreach ($sides as $side) {
+            $side->setRelation('tags', $this->syncTags->handle(self::isBeingShared($side) ? self::asPrivate($side) : $side, $tagIds));
         }
+    }
+
+    /** Whether it is private in the database and shared as it is here, not stored yet. */
+    public static function isBeingShared(Transaction $transaction): bool
+    {
+        return $transaction->exists && $transaction->getRawOriginal('visibility') === Transaction::VISIBILITY_PRIVATE && ! $transaction->isPrivate();
     }
 
     /**
@@ -229,47 +305,52 @@ final class TransactionBook
     }
 
     /**
-     * @param  list<array<string, mixed>>  $linesBefore
+     * @param  array{Effect|null, list<array<string, mixed>>, list<string>}  $was  what it counted for, its lines as in
+     *                                                                             summary() and their ids
+     * @param  bool  $isHalfHidden  one side of a transfer whose other side somebody does not see
      */
-    private function store(Transaction $transaction, string $action, ?Effect $before, array $linesBefore): void
+    private function store(Transaction $transaction, array $was = [null, [], []], bool $isHalfHidden = false): void
     {
+        [$before, $linesBefore, $lineIds] = $was;
         $isNew = ! $transaction->exists;
-        $was = $isNew ? null : $transaction->getRawOriginal('status');
+        $status = $isNew ? null : $transaction->getRawOriginal('status');
         $lines = $transaction->lines;
         $transaction->search_key = SearchKey::of($transaction->description, array_values($lines->pluck('note')->all()));
         $transaction->fingerprint = Fingerprint::ofTransaction($transaction);
 
         if ($isNew) {
             $transaction->save();
-            $this->activity->record("transaction.{$action}", $transaction, self::description($transaction));
+            $this->activity->record('transaction.created', $transaction, self::description($transaction));
         } else {
             $summary = self::summary($transaction);
-            $this->record($transaction, "transaction.{$action}", $linesBefore === $summary ? [] : ['lines' => ['old' => $linesBefore, 'new' => $summary]]);
+            $action = $status === $transaction->status ? 'updated' : [Transaction::PENDING => 'submitted', Transaction::POSTED => 'posted', Transaction::VOID => 'voided'][$transaction->status];
+            $this->record($transaction, "transaction.{$action}", $linesBefore === $summary ? [] : ['lines' => ['old' => $linesBefore, 'new' => $summary]], $isHalfHidden);
             // Also when only a line is different.
             $transaction->setUpdatedAt($transaction->freshTimestamp())->save();
         }
-        $this->storeLines($transaction, $lines, $isNew);
+        $this->storeLines($transaction, $lines, $lineIds);
 
         $after = Effect::of($transaction);
         if (! Effect::same($before, $after)) {
             $this->count($transaction, $before, $after);
         }
-        if ($transaction->isPosted() && $was !== Transaction::POSTED) {
+        if ($transaction->isPosted() && $status !== Transaction::POSTED) {
             event(new TransactionPosted($transaction->workspace_id, $transaction->id));
         }
         if ($transaction->status === Transaction::VOID) {
-            event(new TransactionVoided($transaction->workspace_id, $transaction->id, wasPosted: $was === Transaction::POSTED));
+            event(new TransactionVoided($transaction->workspace_id, $transaction->id, wasPosted: $status === Transaction::POSTED));
         }
     }
 
     /**
      * @param  Collection<int, TransactionLine>  $lines
+     * @param  list<string>  $idsBefore
      */
-    private function storeLines(Transaction $transaction, Collection $lines, bool $isNew): void
+    private function storeLines(Transaction $transaction, Collection $lines, array $idsBefore): void
     {
-        if (! $isNew) {
-            // A new one has no id yet, and nothing is unequal to null.
-            TransactionLine::query()->where('transaction_id', $transaction->id)->whereKeyNot(array_values(array_filter($lines->modelKeys())))->delete();
+        $gone = array_values(array_diff($idsBefore, $lines->modelKeys()));
+        if ($gone !== []) {
+            TransactionLine::query()->where('transaction_id', $transaction->id)->whereKey($gone)->delete();
         }
         foreach ($lines as $line) {
             $line->transaction_id = $transaction->id;
@@ -280,25 +361,37 @@ final class TransactionBook
     private function count(Transaction $transaction, ?Effect $before, ?Effect $after): void
     {
         $isSame = $before !== null && $after !== null && $before->accountId === $after->accountId && $before->change->equals($after->change);
-        if (! $isSame) {
-            foreach (array_filter([$before === null ? null : [$before->accountId, $before->change->negated()], $after === null ? null : [$after->accountId, $after->change]]) as $move) {
-                $this->moves[] = $move;
-            }
-        }
-        $this->changes[] = new TransactionEffectChanged($transaction, $before, $after);
+        $moves = $isSame ? [] : array_values(array_filter([$before === null ? null : [$before->accountId, $before->change->negated()], $after === null ? null : [$after->accountId, $after->change]]));
+
+        $key = $this->next++;
+        $this->noted[$key] = [$moves, new TransactionEffectChanged($transaction, $before, $after)];
+        $this->undoing(function () use ($key): void {
+            unset($this->noted[$key]);
+        });
+    }
+
+    /**
+     * Runs this when what is written now is taken back: by a rollback of the savepoint that is open, or of one around it
+     * later on. Callers and listeners open savepoints of their own, catch what goes wrong in them and go on.
+     *
+     * @param  Closure(): mixed  $callback
+     */
+    private function undoing(Closure $callback): void
+    {
+        DB::afterRollBack($callback);
     }
 
     /** Moves the balances of everything that happened, and then tells the other modules about it. */
     private function settle(): void
     {
         // A listener that changes another transaction adds to both again.
-        while ($this->moves !== [] || $this->changes !== []) {
-            [$moves, $this->moves] = [$this->moves, []];
-            [$changes, $this->changes] = [$this->changes, []];
+        while ($this->noted !== []) {
+            [$noted, $this->noted] = [$this->noted, []];
+            $moves = array_merge(...array_column($noted, 0));
             if ($moves !== []) {
                 $this->balances->moveMany($moves);
             }
-            foreach ($changes as $change) {
+            foreach (array_column($noted, 1) as $change) {
                 event($change);
             }
         }
@@ -309,11 +402,13 @@ final class TransactionBook
      * so first, and what else changes is for its owner; one that is shared is written down as the private row it was, and
      * the others only read that it is there.
      *
+     * What a transfer is worth can be the amount on its other side, so it is left out where that one is not everybody's.
+     *
      * @param  array<string, mixed>  $more
      */
-    private function record(Transaction $transaction, string $action, array $more): void
+    private function record(Transaction $transaction, string $action, array $more, bool $isHalfHidden): void
     {
-        $changes = ActivityLogger::changes($transaction);
+        $changes = Arr::except(ActivityLogger::changes($transaction), $isHalfHidden ? ['base_amount', 'fx_rate'] : []);
         $visibility = $changes['visibility'] ?? null;
         unset($changes['visibility'], $changes['owner_user_id']);
         $changes += $more;
@@ -323,17 +418,34 @@ final class TransactionBook
             return;
         }
 
-        $asPrivate = (clone $transaction)->forceFill([
+        $this->activity->record($action, self::asPrivate($transaction), $changes);
+        $this->activity->record('transaction.visibility_changed', $transaction, ['visibility' => $visibility]);
+    }
+
+    /** A copy for the log, as the private row that it is still or already. */
+    private static function asPrivate(Transaction $transaction): Transaction
+    {
+        return (clone $transaction)->forceFill([
             'visibility' => Transaction::VISIBILITY_PRIVATE,
             'owner_user_id' => $transaction->owner_user_id ?? $transaction->getRawOriginal('owner_user_id'),
         ]);
-        $this->activity->record($action, $asPrivate, $changes);
-        $this->activity->record('transaction.visibility_changed', $transaction, ['visibility' => $visibility]);
+    }
+
+    /**
+     * Whether the two sides of a transfer are for different people, before this change or after it.
+     *
+     * @param  Collection<int, Transaction>  $sides
+     */
+    private static function isHalfHidden(Collection $sides): bool
+    {
+        $readers = fn (Closure $of): int => $sides->map(fn (Transaction $side) => [$of($side, 'visibility'), $of($side, 'owner_user_id')])->unique()->count();
+
+        return $readers(fn (Transaction $side, string $column) => $side->getRawOriginal($column)) > 1 || $readers(fn (Transaction $side, string $column) => $side->getAttribute($column)) > 1;
     }
 
     /**
      * @param  Collection<int, Transaction>  $sides
-     * @param  array<int, array{Effect|null, list<array<string, mixed>>}>  $before
+     * @param  array<int, array{Effect|null, list<array<string, mixed>>, list<string>}>  $before
      */
     private function kindOf(Collection $sides, array $before): string
     {

@@ -7,6 +7,7 @@ use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 require_once __DIR__.'/Helpers.php';
 
@@ -111,6 +112,32 @@ it('refuses a request that is wrong for all of them', function (array $body, str
     'no tags' => [['action' => 'remove_tags', 'tag_ids' => []], 'tag_ids'],
     'no reason' => [['action' => 'void'], 'reason'],
     'a reason for nothing' => [['action' => 'post', 'reason' => 'x'], 'reason'],
+]);
+
+it('asks the database little for each one', function (string $action, array $with, int $most, int $mostForTransfer) {
+    array_walk_recursive($with, function (mixed &$value): void {
+        $value = $value instanceof Closure ? $value->call($this) : $value;
+    });
+    $count = function (Closure $make, int $many) use ($action, $with): int {
+        $ids = array_map(fn () => $make()->id, range(1, $many));
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        ($this->bulk)($ids, $action, $with)->assertOk();
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+    $expense = fn () => Transactions::expense($this->workspace, $this->account, 10, ['status' => 'draft']);
+    $transfer = fn () => Transactions::transfer($this->workspace, $this->account, $this->bank, 10, ['status' => 'draft'])[0];
+
+    expect(($count($expense, 12) - $count($expense, 2)) / 10)->toBeLessThanOrEqual($most)
+        ->and(($count($transfer, 12) - $count($transfer, 2)) / 10)->toBeLessThanOrEqual($mostForTransfer);
+})->with([
+    // Among them for each row: the change, its entry in the log, and what the change names newly.
+    ['post', [], 3, 5],
+    ['submit', [], 2, 4],
+    ['set_contact', ['contact_id' => fn () => contactOf($this->workspace)->id], 3, 5],
+    ['add_tags', ['tag_ids' => [fn () => tagOf($this->workspace, 'x')->id]], 6, 12],
 ]);
 
 it('stops at the largest number of tags', function () {

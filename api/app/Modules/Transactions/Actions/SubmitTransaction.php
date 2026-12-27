@@ -24,6 +24,6 @@ final class SubmitTransaction
             foreach (TransactionBook::sidesOf($transaction) as $side) {
                 $side->status = Transaction::PENDING;
             }
-        }, 'submitted', TransactionHold::POST, $by);
+        }, TransactionHold::POST, $by);
     }
 }

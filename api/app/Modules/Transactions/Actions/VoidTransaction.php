@@ -30,6 +30,6 @@ final class VoidTransaction
                 $side->voided_at = now();
                 $side->void_reason = mb_substr($reason, 0, 500);
             }
-        }, 'voided', TransactionHold::VOID, $by);
+        }, TransactionHold::VOID, $by);
     }
 }

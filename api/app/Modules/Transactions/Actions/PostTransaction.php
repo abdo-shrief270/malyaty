@@ -57,7 +57,7 @@ final class PostTransaction
                         $side->approved_at = now();
                     }
                 }
-            }, 'posted', TransactionHold::POST, $by);
+            }, TransactionHold::POST, $by);
             foreach ($tell as $heldBack) {
                 $heldBack();
             }

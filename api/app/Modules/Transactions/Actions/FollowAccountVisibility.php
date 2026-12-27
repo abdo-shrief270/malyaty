@@ -6,6 +6,7 @@ use App\Modules\Accounts\Models\Account;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionTemplate;
+use App\Modules\Transactions\Support\TransactionBook;
 
 /**
  * An account was hidden or shared: all its transactions follow, those of other members too, and the shared templates that
@@ -17,13 +18,14 @@ use App\Modules\Transactions\Models\TransactionTemplate;
  */
 final class FollowAccountVisibility
 {
-    public function __construct(private readonly ActivityLogger $activity) {}
+    public function __construct(private readonly TransactionBook $book, private readonly ActivityLogger $activity) {}
 
     public function handle(Account $account): void
     {
         // Every row of the account, whoever recorded it, and deleted drafts too: no visibleTo().
         Transaction::query()->withTrashed()->where('account_id', $account->id)
             ->update(['visibility' => $account->visibility, 'owner_user_id' => $account->owner_user_id]);
+        $this->book->forget();
 
         if ($account->isPrivate()) {
             $this->forget($account->id);
