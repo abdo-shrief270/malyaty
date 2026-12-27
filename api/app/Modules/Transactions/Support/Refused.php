@@ -48,6 +48,7 @@ final class Refused
         );
     }
 
+    /** A change of what a posted one counts for, held back by a PostingRule. */
     public static function needsApproval(): ApiException
     {
         return ApiException::conflict('transaction_needs_approval', __('transactions::errors.transaction_needs_approval'));

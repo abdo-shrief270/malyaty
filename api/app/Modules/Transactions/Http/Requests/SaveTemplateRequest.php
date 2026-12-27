@@ -43,7 +43,7 @@ final class SaveTemplateRequest extends FormRequest
             $data['sort'] = $this->integer('sort');
         }
         if (isset($data['payload'])) {
-            $data['payload'] = EntryInput::templatePayload($data['payload']);
+            $data['payload'] = EntryInput::templatePayload($data['payload'], $this->input('payload'));
         }
 
         return $data;

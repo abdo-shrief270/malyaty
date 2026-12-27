@@ -99,6 +99,22 @@ final class EntryAssembler
         $this->details([$out, $in], $data);
     }
 
+    /**
+     * The rate of the day for one that is about to be posted, see BaseAmounts::refresh().
+     */
+    public function refreshRate(Transaction $transaction): void
+    {
+        $sides = TransactionBook::sidesOf($transaction);
+        if ($transaction->isTransfer()) {
+            $this->baseAmounts->refresh($sides->firstOrFail('direction', Transaction::OUT), $sides->firstOrFail('direction', Transaction::IN));
+        } else {
+            $this->baseAmounts->refresh($transaction);
+        }
+        foreach ($sides as $side) {
+            LineAssembler::shareAgain($side);
+        }
+    }
+
     /** A posted transaction has happened. One that is planned waits as a draft or pending. */
     public function ensureHasHappened(Transaction $transaction): void
     {
@@ -135,6 +151,10 @@ final class EntryAssembler
         }
         if (isset($data['branch_id']) && $data['branch_id'] !== $current->branch_id) {
             $this->dimensions->hold('branch_id', ['branch_id' => $data['branch_id']], $current->branch_id === null ? [] : [$current->branch_id]);
+        }
+        if (isset($data['description'])) {
+            // A client is told that it is too long. A job has nobody to tell.
+            $data['description'] = mb_substr($data['description'], 0, Transaction::MAX_DESCRIPTION);
         }
         foreach (['description', 'contact_id', 'branch_id'] as $column) {
             if (array_key_exists($column, $data)) {

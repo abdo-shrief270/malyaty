@@ -12,10 +12,11 @@ use App\Modules\Transactions\Support\TransactionHold;
 
 /**
  * Puts a draft or a pending transaction in the balance, both sides of a transfer. What was planned for a day that has not
- * come is not posted (change the day first), and an archived account takes nothing new. The rate it was saved with stays.
+ * come is not posted (change the day first), and an archived account takes nothing new. The rate is the one of its day as it
+ * is known now, unless somebody typed one.
  *
- * A rule (Support\PostingRules) can hold it back: a draft is pending then, and a pending one answers
- * `409 transaction_needs_approval`.
+ * A rule (Support\PostingRules) can hold it back: it is pending then, or stays that, and the rule has made its request. So
+ * look at the `status` of the answer. A TransactionHold that does not allow posting comes first, with its 409.
  */
 final class PostTransaction
 {
@@ -46,10 +47,10 @@ final class PostTransaction
                 $this->accounts->many($accountIds);
                 $this->assembler->ensureHasHappened($transaction);
 
+                $this->assembler->refreshRate($transaction);
+
+                // Of a pending one too, which may never have been asked about: it was recorded or submitted as pending.
                 $tell = $this->rules->holdingBack($sides, $by);
-                if ($tell !== [] && $transaction->status === Transaction::PENDING) {
-                    throw Refused::needsApproval();
-                }
                 foreach ($sides as $side) {
                     $side->status = $tell === [] ? Transaction::POSTED : Transaction::PENDING;
                     if ($approvedBy !== null) {

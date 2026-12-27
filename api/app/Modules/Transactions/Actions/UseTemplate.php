@@ -25,6 +25,10 @@ final class UseTemplate
         // Whoever names another type means something else than this template.
         Validator::make($overrides, ['type' => ['sometimes', Rule::in([$template->payload['type']])]])->validate();
         $input = [...$template->payload, ...$overrides];
+        if (isset($overrides['amount']) && ! array_key_exists('received', $overrides) && $overrides['amount'] != ($template->payload['amount'] ?? null)) {
+            // What arrives belongs to the amount of the template. Between two currencies it has to be said again.
+            unset($input['received']);
+        }
         $from = ['source' => Transaction::TEMPLATE, 'source_ref' => $template->id];
 
         return $input['type'] === Transaction::TRANSFER

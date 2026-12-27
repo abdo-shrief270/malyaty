@@ -13,12 +13,17 @@
 # total of theirs. When an account is hidden or shared, all its transactions follow.
 #
 # Base currency. `base_amount` is the amount in the base currency of the workspace at the time, with `fx_rate`. The rate
-# is the one of the day unless a person typed one (`fx_typed`), which is given back the way it was typed.
+# is the one of the day unless a person typed one (`fx_typed`), which is given back the way it was typed. For a draft and
+# a pending transaction it is looked up once more when they are posted, because their day may have been one to come.
 #
 # Who may do what: `transactions.view` reads. `transactions.create` records, in any account the caller sees.
 # `transactions.update` changes, submits and posts, `transactions.delete` voids and deletes, both for what the caller
 # recorded; with `transactions.manage` they reach every shared one. A private one is its owner's alone. Each transaction
 # says in `can` what the caller may do with it now.
+#
+# Approvals: a rule of the workspace can keep a transaction from being posted until somebody approves it. What would be
+# posted is `pending` then, with a normal answer: look at its `status`. A change of a posted one that the rule does not let
+# through answers `409 transaction_needs_approval`, and nothing changes.
 #
 # Balances: `422 balance_out_of_range` (`details.currency`) when an account would hold more than a client can.
 openapi: 3.1.0
@@ -203,7 +208,8 @@ paths:
         Does it to all of them or to none. Each one needs what the same change alone needs: `transactions.update` for
         `set_category`, `set_contact`, `add_tags`, `remove_tags`, `post` and `submit`, `transactions.delete` for `void`
         and `delete`. When one is refused nothing changes, and `422 bulk_refused` says why for each. Naming both sides of
-        a transfer is the same as naming one.
+        a transfer is the same as naming one. `post` leaves the ones that need an approval first `pending`, as
+        `POST /transactions/{id}/post` does; that is no refusal.
 
 
         `set_category` is for income and expenses with one line. `delete` is for drafts.
@@ -254,8 +260,8 @@ paths:
         "422":
           description: >-
             `validation_failed`; `bulk_refused` with `details.errors`: `{ <id>: { code, message } }`, where the code is one
-            that the same change alone would answer (`not_found`, `forbidden`, `transaction_is_void`, ...),
-            `transaction_is_split` or `transfer_has_no_category`; `balance_out_of_range`; or `idempotency_key_reused`.
+            that the same change alone would answer (`not_found`, `forbidden`, `transaction_is_void`,
+            `transaction_needs_approval`, ...), `transaction_is_split` or `transfer_has_no_category`; `balance_out_of_range`; or `idempotency_key_reused`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /transactions/{id}:
@@ -287,7 +293,14 @@ paths:
 
 
         The rate stays when only the amount changes. Another day or another currency looks the rate up again; a typed rate
-        is kept as long as its currencies are. `fx_typed: null` takes the typed rate off and looks up the one of the day.
+        is kept as long as its currencies are. `fx_typed: null` always looks up the rate of the day, instead of a typed one or
+        of the one that was looked up before. In a transfer between two foreign currencies both sides are worth what the
+        outgoing one is; when one of the accounts is in the base currency the two amounts are the rate, and `fx_typed: null`
+        changes nothing.
+
+
+        When one account of a transfer is private and the other one shared, before the change or after it, an account that
+        stays in the transfer stays on its side (422 on `from_account_id` or `to_account_id`): void it and record it again.
 
 
         Moving a shared transaction to a private account takes it away from everybody else, so only who recorded it may do
@@ -309,7 +322,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`transaction_is_void`, or `transaction_in_use` (`details.module`): another record needs it as it is, and the message says why."
+          description: >-
+            `transaction_is_void`; `transaction_in_use` (`details.module`): another record needs it as it is, and the message
+            says why; or `transaction_needs_approval`: it is posted, and a rule of the workspace does not let what it counts
+            for change (amount, account, day, contact, categories and so on) without an approval. Void it and record it again.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/TransactionRefused" }
     delete:
@@ -339,9 +355,13 @@ paths:
       summary: Post a draft or a pending transaction
       description: >-
         Needs `can.post`. From now on it is in the balance. Its day must not be after today in the timezone of the
-        workspace (`422` on `occurred_on`), and its account not archived (`422` on `account_id`). A draft becomes
-        `pending` instead when a rule of the workspace wants an approval first; a pending one that waits for one answers
-        `409 transaction_needs_approval`.
+        workspace (`422` on `occurred_on`), and its account not archived (`422` on `account_id`). When a rule of the workspace
+        wants an approval first the approval is asked for and the answer is 200 with the status `pending`, for a draft and
+        for one that is pending already; posting that one again changes nothing.
+
+
+        A rate that nobody typed is looked up again for its day, so `base_amount` and `fx_rate` can be others than before.
+        When there is none any more the saved one stays.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -536,7 +556,8 @@ paths:
       description: >-
         Needs `transactions.create`. Records an income, an expense or a transfer with today's date and `source: template`.
         Each field of the body replaces the one of the template, `lines` as a whole; the type is the template's, and another one is
-        refused. What the template names is checked again, because it may be gone, archived or hidden by now: a `422` then
+        refused. Between two currencies a new `amount` needs a new `received` too (`422` on `received`). What the template
+        names is checked again, because it may be gone, archived or hidden by now: a `422` then
         names the field, which the request can replace.
       security: [{ session: [] }, { token: [] }]
       parameters:
@@ -566,8 +587,8 @@ components:
     TransactionStatusConflict:
       description: >-
         `transaction_wrong_status` (`details.status`): it is not in a status this starts from. `transaction_is_void`.
-        `transaction_needs_approval`: somebody has to approve it first. `transaction_in_use` (`details.module`): another
-        record needs it as it is, and the message says why. `idempotency_in_progress`.
+        `transaction_in_use` (`details.module`): another record needs it as it is, and the message says why.
+        `idempotency_in_progress`.
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     TransactionRefused:
       description: >-
@@ -707,7 +728,9 @@ components:
             icon: { type: [string, "null"] }
             color: { type: [string, "null"] }
         amount: { $ref: "#/components/schemas/Money" }
-        base_amount: { $ref: "#/components/schemas/Money" }
+        base_amount:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: Null when that of the transaction is.
         project_id: { type: [string, "null"] }
         department_id: { type: [string, "null"] }
         cost_center_id: { type: [string, "null"] }
@@ -774,14 +797,17 @@ components:
         account: { $ref: "#/components/schemas/TransactionAccount" }
         amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Always above zero. }
         fx_rate:
-          type: string
+          type: [string, "null"]
           description: >-
             What one unit of the currency was in the base currency, at eight decimals: for showing. Do not calculate with
-            it, it is rounded.
+            it, it is rounded. Null when `base_amount` is.
         fx_typed: { $ref: "#/components/schemas/TypedRate" }
         base_amount:
-          allOf: [{ $ref: "#/components/schemas/Money" }]
-          description: The amount in the base currency. Both sides of a transfer have the same one.
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: >-
+            The amount in the base currency. Both sides of a transfer have the same one. Null on a side of a transfer whose
+            other side is hidden from the caller (`counterpart.is_hidden`), when it comes from that side: it would say what
+            the hidden amount is. Never null on an income or an expense.
         occurred_on: { type: string, format: date }
         description: { type: [string, "null"] }
         contact:
@@ -827,7 +853,7 @@ components:
           type: [object, "null"]
           description: >-
             Another module needs it as it is, so some or all changes are refused although the caller's role would allow
-            them. `can` says what is left; its description, contact, tags and categories may still be open to change. The
+            them. What holds a side of a transfer that the caller does not see is not said. `can` says what is left; its description, contact, tags and categories may still be open to change. The
             message is for people.
           required: [module, message]
           additionalProperties: false
@@ -872,7 +898,9 @@ components:
         What the template fills in: `type`, and any of the fields of createTransaction (`account_id`, `amount`,
         `description`, `contact_id`, `branch_id`, `lines`, `tag_ids`), or for a transfer those of createTransfer
         (`from_account_id`, `to_account_id`, `amount`, `received`, `description`, `contact_id`, `branch_id`, `tag_ids`). No
-        day, no rate and no status. The lines have to add up only when the template is used.
+        day, no rate and no status. The lines stay in their order and have to add up only when the template is used. Of
+        several lines each one says something: a line without a category and an amount answers `422` on
+        `payload.lines.<n>`. A single line has no amount of its own, and one that says nothing is left out.
       required: [type]
       properties:
         type: { $ref: "#/components/schemas/TransactionType" }

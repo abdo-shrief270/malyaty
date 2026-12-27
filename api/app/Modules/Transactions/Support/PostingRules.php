@@ -12,7 +12,8 @@ use Illuminate\Contracts\Container\Container;
  *     $this->app->make(PostingRules::class)->register('approvals', ApprovalRule::class);
  *
  * Whoever records or posts, over the API or from a job, passes here. The module itself posts what it has let through with
- * `PostTransaction::handle($transaction, by: 'approvals')`: its own rule is not asked then.
+ * `PostTransaction::handle($transaction, by: 'approvals')`, and changes a posted one with
+ * `UpdateTransaction::handle($transaction, $data, by: 'approvals')`: its own rule is not asked then.
  *
  * There is no rule in this package. A rule decides about `posted`; to keep others from changing or voiding a transaction
  * meanwhile, register a TransactionHold too.

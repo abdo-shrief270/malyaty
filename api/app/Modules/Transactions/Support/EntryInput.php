@@ -4,6 +4,7 @@ namespace App\Modules\Transactions\Support;
 
 use App\Modules\Currency\Rules\KnownCurrency;
 use App\Modules\Currency\Rules\TypedRate;
+use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Money\MoneyRule;
 use App\Modules\Transactions\Models\Transaction;
@@ -95,15 +96,33 @@ final class EntryInput
      * The payload as it is stored: only fields we know, each written in one way.
      *
      * @param  array<string, mixed>  $payload  what passed templateRules()
+     * @param  array<string, mixed>  $input  the payload as it was sent
      * @return array<string, mixed>
+     *
+     * @throws ApiException `422 validation_failed`
      */
-    public static function templatePayload(array $payload): array
+    public static function templatePayload(array $payload, array $input): array
     {
-        $payload = json_decode((string) json_encode(self::toData($payload)), true);
-        // These follow from the amount. Left in, they would be wrong as soon as somebody uses the template with another one.
-        if (count($payload['lines'] ?? []) === 1) {
-            unset($payload['lines'][0]['amount']);
+        $payload = json_decode((string) json_encode(self::toData(self::withAllLines($payload, $input))), true);
+        if (isset($payload['lines'])) {
+            // "No category" is what a line has that does not name one.
+            $lines = array_map(fn (array $line) => Arr::whereNotNull($line), $payload['lines']);
+            if (count($lines) === 1) {
+                // It follows from the amount. Left in, it would be wrong as soon as somebody uses the template with another one.
+                unset($lines[0]['amount']);
+            }
+            $empty = array_keys($lines, [], true);
+            if (count($lines) > 1 && $empty !== []) {
+                // A part of the amount, and nobody could say which.
+                throw Refused::fields(array_fill_keys(array_map(fn (int $index) => "payload.lines.{$index}", $empty), 'template_line_empty'));
+            }
+            $payload['lines'] = $lines;
+            if ($empty !== []) {
+                // One line that says nothing is what a transaction has without any.
+                unset($payload['lines']);
+            }
         }
+        // The same for what arrives.
         if (isset($payload['received'], $payload['amount']) && $payload['received'] === $payload['amount']) {
             unset($payload['received']);
         }
@@ -130,7 +149,7 @@ final class EntryInput
             'lines.*.category_id' => ['sometimes', 'nullable', 'bail', 'string', 'ulid'],
             'lines.*.amount' => ['filled', 'bail', new MoneyRule(allowZero: false)],
             'lines.*.amount.currency' => ['bail', 'string', new KnownCurrency],
-            'lines.*.note' => ['sometimes', 'nullable', 'bail', 'string', 'max:500', self::LINE],
+            'lines.*.note' => ['sometimes', 'nullable', 'bail', 'string', 'max:'.TransactionLine::MAX_NOTE, self::LINE],
             ...Arr::mapWithKeys(TransactionLine::DIMENSIONS, fn (string $column) => ["lines.*.{$column}" => ['sometimes', 'nullable', 'bail', 'string', 'ulid']]),
         ];
     }
@@ -189,8 +208,19 @@ final class EntryInput
      */
     private static function validate(array $input, array $rules): array
     {
-        $data = Validator::make($input, $rules)->validate();
-        // The validator leaves out a line that says nothing. It is a line all the same, and may be one too many.
+        return self::withAllLines(Validator::make($input, $rules)->validate(), $input);
+    }
+
+    /**
+     * The validator leaves out a line that says nothing, and puts the others in another order. A line is a line all the
+     * same, and may be one too many.
+     *
+     * @param  array<string, mixed>  $data  what the validator gave back
+     * @param  array<string, mixed>  $input  what it was given
+     * @return array<string, mixed>
+     */
+    private static function withAllLines(array $data, array $input): array
+    {
         if (is_array($input['lines'] ?? null) && $input['lines'] !== []) {
             $data['lines'] = array_map(fn (int $index) => $data['lines'][$index] ?? [], array_keys($input['lines']));
         }

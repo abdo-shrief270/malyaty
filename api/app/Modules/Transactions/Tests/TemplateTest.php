@@ -70,6 +70,45 @@ it('records transfers and splits', function () {
     ($this->use)($split, ['amount' => money(5000)])->assertValidationFailed(['lines'])->assertContract();
 });
 
+it('keeps its lines in their order', function () {
+    $lines = [['amount' => money(1000)], ['note' => 'tip', 'amount' => money(500)], ['category_id' => $this->food->id, 'amount' => money(3000)]];
+    $created = ($this->save)(['payload' => [...($this->coffee)(), 'lines' => $lines]])->assertCreated()->assertContract();
+    expect($created->json('data.payload.lines'))->toEqual($lines);
+    ($this->use)($created->json('data.id'))->assertCreated()->assertJsonPath('data.lines.*.amount.amount', [1000, 500, 3000])
+        ->assertJsonPath('data.lines.0.category', null)->assertJsonPath('data.lines.1.note', 'tip')->assertJsonPath('data.lines.2.category.id', $this->food->id);
+
+    // One line without anything is no line. Among others it is a part without an amount.
+    foreach ([[[]], [['category_id' => null]]] as $nothing) {
+        $id = ($this->save)(['payload' => [...($this->coffee)(), 'lines' => $nothing]])->assertCreated()->assertContract()->assertJsonMissingPath('data.payload.lines')->json('data.id');
+        ($this->use)($id)->assertCreated()->assertJsonCount(1, 'data.lines');
+    }
+    ($this->save)(['payload' => [...($this->coffee)(), 'lines' => [[], ['category_id' => $this->food->id]]]])->assertValidationFailed(['payload.lines.0'])->assertContract();
+    ($this->client)()->patchJson("/api/v1/templates/{$id}", ['payload' => [...($this->coffee)(), 'lines' => [['note' => 'x'], []]]])->assertValidationFailed(['payload.lines.1'])->assertContract();
+});
+
+it('asks what arrives when another amount is sent between two currencies', function () {
+    $dollars = Accounts::make($this->workspace, ['currency' => 'USD']);
+    $id = ($this->save)(['payload' => ['type' => 'transfer', 'from_account_id' => $this->account->id, 'to_account_id' => $dollars->id, 'amount' => money(5000), 'received' => money(100, 'USD')]])->assertCreated()->json('data.id');
+    ($this->use)($id)->assertCreated()->assertJsonPath('data.counterpart.amount', money(100, 'USD'));
+    ($this->use)($id, ['amount' => money(5000)])->assertCreated()->assertJsonPath('data.counterpart.amount', money(100, 'USD'));
+    ($this->use)($id, ['amount' => money(2500)])->assertValidationFailed(['received'])->assertContract();
+    ($this->use)($id, ['amount' => money(2500), 'received' => money(50, 'USD')])->assertCreated()->assertJsonPath('data.counterpart.amount', money(50, 'USD'));
+});
+
+it('is not there for another workspace', function () {
+    // The same person is the owner of both.
+    $other = Tenants::workspace($this->workspace->owner, ['base_currency' => 'EGP']);
+    $id = ($this->save)(['is_shared' => true])->assertCreated()->json('data.id');
+    $url = "/api/v1/templates/{$id}";
+    $client = fn () => Tenants::as($this, $this->workspace->owner, $other);
+    $client()->getJson($url)->assertApiError(404, 'not_found')->assertContract();
+    $client()->patchJson($url, ['name' => 'x'])->assertApiError(404, 'not_found')->assertContract();
+    $client()->postJson("{$url}/use")->assertApiError(404, 'not_found')->assertContract();
+    $client()->deleteJson($url)->assertApiError(404, 'not_found')->assertContract();
+    ($this->client)()->getJson($url)->assertOk()->assertJsonPath('data.name', 'Coffee');
+    expect(balanceOf($this->account))->toBe(10000);
+});
+
 it('once for one Idempotency-Key', function () {
     $id = ($this->save)()->json('data.id');
     $client = ($this->client)()->withHeader('Idempotency-Key', 'k');

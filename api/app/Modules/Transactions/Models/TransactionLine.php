@@ -35,6 +35,8 @@ class TransactionLine extends Model
     /** What the owning modules resolve (Support\Dimensions). */
     public const array DIMENSIONS = ['project_id', 'department_id', 'cost_center_id'];
 
+    public const int MAX_NOTE = 500;
+
     protected $fillable = ['transaction_id', 'position', 'category_id', 'amount', 'base_amount', 'project_id', 'department_id', 'cost_center_id', 'note'];
 
     /**

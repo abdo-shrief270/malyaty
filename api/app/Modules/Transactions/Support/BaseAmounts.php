@@ -28,8 +28,9 @@ final class BaseAmounts
      * Gives the transaction its amount, with what that is in the base currency. `amount` and `occurred_on` of the row
      * still are the old ones when this is called.
      *
-     * @param  array{rate: string, per: string}|null|false  $typed  a rate somebody typed; null takes a typed one off;
-     *                                                              false when the request says nothing about it
+     * @param  array{rate: string, per: string}|null|false  $typed  a rate somebody typed; null asks for the one of the day,
+     *                                                              also instead of a typed one; false when the request
+     *                                                              says nothing about it
      */
     public function give(Transaction $transaction, Money $amount, string $day, array|null|false $typed): void
     {
@@ -46,12 +47,9 @@ final class BaseAmounts
             return;
         }
 
-        $kept = $sameCurrency ? self::typedOf($transaction) : null;
-        if ($typed === false || ($typed === null && $kept === null)) {
-            $isAsked = false;
-            $typed = $kept;
-        } else {
-            $isAsked = true;
+        $isAsked = $typed !== false;
+        if ($typed === false) {
+            $typed = $sameCurrency ? self::typedOf($transaction) : null;
         }
 
         if ($typed !== null) {
@@ -78,15 +76,11 @@ final class BaseAmounts
     public function giveBoth(Transaction $out, Transaction $in, Money $sent, Money $received, string $day, array|null|false $typed): void
     {
         $base = $this->base();
-        if ($sent->currency === $received->currency) {
-            $this->give($out, $sent, $day, $typed);
-            $this->fill($in, $received, $out->inBase(), $out->fx_rate, self::typedOf($out));
-
-            return;
-        }
-        if ($sent->currency !== $base && $received->currency !== $base) {
-            $this->give($out, $sent, $day, $typed);
-            $this->fill($in, $received, $out->inBase(), $this->implied($received, $out->inBase()), null);
+        if ($sent->currency === $received->currency || ($sent->currency !== $base && $received->currency !== $base)) {
+            // The rate it has may be that of two amounts, one of which is not there any more. Then it says nothing now.
+            $wasImplied = $out->exists && $out->currency !== $in->currency && in_array($base, [$out->currency, $in->currency], true);
+            $this->give($out, $sent, $day, $typed === false && $wasImplied ? null : $typed);
+            $this->follow($out, $in, $received, $day);
 
             return;
         }
@@ -96,6 +90,29 @@ final class BaseAmounts
         $worth = $sent->currency === $base ? $sent : $received;
         foreach ([[$out, $sent], [$in, $received]] as [$side, $amount]) {
             $this->fill($side, $amount, $worth, $amount->currency === $base ? '1.00000000' : $this->implied($amount, $worth), null);
+        }
+    }
+
+    /**
+     * For a draft or a pending one that is about to count: looks the rate of its day up again, which may have been a day to
+     * come when it was saved. A typed rate stays, and so does one that is the proportion of two amounts. Without any rate
+     * the old one stays too.
+     *
+     * @param  Transaction|null  $in  the other side when `$out` is the outgoing one of a transfer
+     */
+    public function refresh(Transaction $out, ?Transaction $in = null): void
+    {
+        $base = $this->base();
+        if ($out->currency === $base || $in?->currency === $base || self::typedOf($out) !== null) {
+            return;
+        }
+        $rate = $this->rates->find($out->currency, $base, $out->occurred_on);
+        if ($rate === null) {
+            return;
+        }
+        $this->fill($out, $out->amount, $rate->convert($out->amount), $rate->rate, null);
+        if ($in !== null) {
+            $this->follow($out, $in, $in->amount, $out->occurred_on);
         }
     }
 
@@ -110,6 +127,21 @@ final class BaseAmounts
         $rate = $transaction->fx_typed;
 
         return ['rate' => str_contains($rate, '.') ? rtrim(rtrim($rate, '0'), '.') : $rate, 'per' => $transaction->fx_typed_per];
+    }
+
+    /** The incoming side is worth what the outgoing one is, which has its values already. */
+    private function follow(Transaction $out, Transaction $in, Money $received, string $day): void
+    {
+        $worth = $out->inBase();
+        if ($out->currency === $received->currency) {
+            $this->fill($in, $received, $worth, $out->fx_rate, self::typedOf($out));
+
+            return;
+        }
+        $isSame = $in->exists && $in->amount->equals($received) && $in->base_amount === $worth->amount && $in->occurred_on === $day;
+        // Less than the smallest unit of the base currency: no proportion comes from that, so the rate is the one of the day.
+        $ofTheDay = $isSame || ! $worth->isZero() ? null : $this->rates->find($received->currency, $worth->currency, $day);
+        $this->fill($in, $received, $worth, $isSame ? $in->fx_rate : ($ofTheDay->rate ?? $this->implied($received, $worth)), null);
     }
 
     /**

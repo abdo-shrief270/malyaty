@@ -49,6 +49,15 @@ final class LineAssembler
         $transaction->setRelation('lines', new Collection([$line]));
     }
 
+    /** After a new base amount: the lines add up to it again. */
+    public static function shareAgain(Transaction $transaction): void
+    {
+        $lines = array_values($transaction->lines->all());
+        if ($lines !== []) {
+            self::share($transaction, $lines);
+        }
+    }
+
     /**
      * Nothing was said about the lines: a single one has the whole amount, several have to fit it already.
      *
@@ -91,7 +100,7 @@ final class LineAssembler
             }
             foreach (['category_id', 'note', ...TransactionLine::DIMENSIONS] as $column) {
                 if (array_key_exists($column, $data)) {
-                    $line->setAttribute($column, $data[$column]);
+                    $line->setAttribute($column, $column === 'note' && $data[$column] !== null ? mb_substr($data[$column], 0, TransactionLine::MAX_NOTE) : $data[$column]);
                 }
             }
 

@@ -12,11 +12,16 @@ use App\Modules\Transactions\Models\Transaction;
 interface PostingRule
 {
     /**
-     * Asked when a transaction is about to be posted, new or not. It is not stored yet as it is here; its `lines` are
-     * loaded. Ask your own tables whether this one has what it needs by now.
+     * Asked when a transaction is about to be posted, new or not, and when a change makes a posted one count for something
+     * else (Effect: the amount, account, day, contact, categories and so on). It is not stored yet as it is here; its
+     * `lines` are loaded. Ask your own tables whether this one has what it needs by now. It writes nothing.
      */
     public function holdsBack(Transaction $transaction): bool;
 
-    /** The transaction this rule held back is stored now, as `pending`. Make the row that lets it through later. */
+    /**
+     * The transaction this rule held back is stored now, as `pending`. Make the row that lets it through later, if there is
+     * none: this is called again each time somebody tries to post it. Not called for a change of a posted one, which is
+     * refused with `409 transaction_needs_approval` and leaves everything as it was.
+     */
     public function heldBack(Transaction $transaction): void;
 }
