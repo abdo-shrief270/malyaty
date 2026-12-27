@@ -9,13 +9,15 @@ const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)(?![^>]*type="application\/json")[^
 
 export function contentSecurityPolicy(html: string, apiBase: string): string {
   const inline = [...html.matchAll(INLINE_SCRIPT)].map(([, code]) => `'sha256-${createHash('sha256').update(code!).digest('base64')}'`)
+  const api = apiBase ? ` ${new URL(apiBase).origin}` : ''
   return [
     "default-src 'self'",
     `script-src ${["'self'", ...new Set(inline)].join(' ')}`,
     // Vue writes style attributes.
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    `connect-src 'self'${apiBase ? ` ${new URL(apiBase).origin}` : ''}`,
+    // Receipts and other files are shown straight from the API.
+    `img-src 'self' data: blob:${api}`,
+    `connect-src 'self'${api}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

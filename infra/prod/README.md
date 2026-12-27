@@ -130,6 +130,8 @@ A migration that changed data needs a database snapshot taken before the release
 
 ## Notes
 
+- The logs leave out what people recorded: the app removes the values from database errors, and Postgres runs with
+  `log_error_verbosity=terse`.
 - Only Caddy publishes ports to the internet. Postgres listens on the server's loopback address only; Redis and the
   app are reachable only inside the Compose network.
 - Laravel trusts `X-Forwarded-For` from the Compose network only (`TRUSTED_PROXIES`), so rate limits see the client.

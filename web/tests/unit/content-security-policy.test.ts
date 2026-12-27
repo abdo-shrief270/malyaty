@@ -12,6 +12,7 @@ describe('the content security policy of a built page', () => {
     const [, policy] = /<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="([^"]+)"><script/.exec(withContentSecurityPolicy(page, 'https://api.example.com/'))!
     expect(policy).toContain(`script-src 'self' ${hash('{"imports":{}}')} ${hash('window.__NUXT__={}')};`)
     expect(policy).toContain("connect-src 'self' https://api.example.com;")
+    expect(policy).toContain("img-src 'self' data: blob: https://api.example.com;")
   })
 
   it('talks to its own address when the API has no other', () => {
