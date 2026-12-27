@@ -112,14 +112,14 @@
             "open": "As long as your account is open.",
             "closed": "When you delete your account or close a workspace, access ends at once. After 30 days the data is removed for good.",
             "backups": "Backups are deleted after 30 days, so the last copy is gone 60 days after you asked at the latest.",
-            "shared": "What you recorded in a workspace that belongs to somebody else stays there for its members, without your name on it. Your private accounts there are removed with your account."
+            "shared": "What you recorded in a workspace that belongs to somebody else stays there for its members, without your name on it. Your private accounts there are removed with your account. Where they paid part of something shared, the amount and the day stay, so that the others' numbers stay right."
           }
         },
         "rights": {
           "title": "What you can do",
           "items": {
             "see": "See and correct your data in the app.",
-            "take": "Take a copy of it: Settings, then “Your data”.",
+            "take": "Take a copy of it: Settings, then “Your data”. It holds everything in the workspaces you own, and what you recorded in the workspaces of others.",
             "delete": "Delete your account in the same place.",
             "withdraw": "Take back your consent at any time. Since the service cannot run without this data, that means deleting your account.",
             "complain": "Ask us about your data or object to how we use it, and complain to the data protection authority in your country. In Egypt that is the Personal Data Protection Center."
@@ -218,7 +218,7 @@
       "delete": {
         "title": "Delete your account and data",
         "text": "Sign in and open Settings, then “Your data”. Take a copy first if you want one, then choose “Delete my account”.",
-        "after": "You are signed out everywhere at once. After 30 days your account, your workspaces and their files are removed for good. Backups follow within another 30 days.",
+        "after": "You are signed out everywhere at once. After 30 days your account, your workspaces and their files are removed for good. Backups follow within another 30 days. If you change your mind in the first 30 days, write to us from the email address of the account.",
         "cannot": "If you cannot sign in, write to us from the email address of your account."
       }
     }

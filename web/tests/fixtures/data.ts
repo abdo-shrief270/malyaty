@@ -1,6 +1,8 @@
 import type {
+  AccountDeletion,
   Activity,
   Capabilities,
+  DataExport,
   Device,
   ImpersonationInfo,
   Invitation,
@@ -224,4 +226,19 @@ export const impersonation: ImpersonationInfo = {
   admin: { id: id(90), name: 'Nour Support' },
   started_at: '2026-12-22T10:00:00Z',
   expires_at: '2026-12-22T11:00:00Z',
+}
+
+export const accountDeletion: AccountDeletion = {
+  days: 30,
+  owned: [{ id: ids.personal, name: 'Home', other_members: 0 }],
+  joined: [{ id: ids.shop, name: 'Al Noor Shop' }],
+}
+
+export const dataExport: DataExport = {
+  id: '01jexport0000000000000000a',
+  status: 'ready',
+  size: 1_572_864,
+  requested_at: '2027-01-10T11:58:00Z',
+  ready_at: '2027-01-10T12:00:00Z',
+  expires_at: '2027-01-17T12:00:00Z',
 }

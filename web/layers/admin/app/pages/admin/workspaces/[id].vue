@@ -92,7 +92,7 @@ const memberKind = (member: AdminWorkspaceMember) => (member.status === 'active'
         <UiPageHeader :title="workspace.name" class="!mb-0" />
 
         <UiNotice v-if="workspace.closed" kind="attention" :title="t('admin.workspaces.closed_title')" data-testid="closed-notice">
-          {{ t('admin.workspaces.closed_text', { when: labels.when(workspace.closed_at) }) }}
+          {{ workspace.purge_after ? t('admin.workspaces.closed_by_owner_text', { when: labels.when(workspace.closed_at), until: labels.when(workspace.purge_after) }) : t('admin.workspaces.closed_text', { when: labels.when(workspace.closed_at) }) }}
           <template #action><UiButton variant="secondary" size="sm" data-testid="restore" @click="askRestore">{{ t('admin.workspaces.restore.action') }}</UiButton></template>
         </UiNotice>
 

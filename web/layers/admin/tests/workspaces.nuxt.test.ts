@@ -46,6 +46,14 @@ describe('workspaces', () => {
     expect(plain(view.wrapper.text())).toContain('On the plan Pro')
   })
 
+  it('says when the owner closed it, and until when it can come back', async () => {
+    const closed = { ...withModules, closed: true, closed_at: '2026-12-22T11:00:00Z', purge_after: '2027-01-21T11:00:00Z' }
+    const view = await open(path, start().read('/admin/workspaces/*', () => ok({ data: closed })))
+    const notice = plain(view.get('closed-notice').text())
+    expect(notice).toContain('Closed by its owner')
+    expect(notice).toContain('2027')
+  })
+
   it('closes with a reason and opens again', async () => {
     const api = start()
       .write('POST', '/admin/workspaces/*/close', () => ok({ data: { ...withModules, closed: true, closed_at: '2026-12-22T11:00:00Z' } }))

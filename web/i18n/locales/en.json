@@ -76,6 +76,7 @@
   "auth": {
     "sign_out": "Sign out",
     "session_ended": "You were signed out. Sign in again to continue.",
+    "account_deleted": "Your account is deleted. We sent you an email with the date it is removed for good.",
     "back_to_sign_in": "Back to sign in",
     "fields": {
       "name": "Your name",
@@ -255,6 +256,7 @@
       "profile": "Profile",
       "security": "Security",
       "devices": "Devices",
+      "data": "Your data",
       "workspace": "Workspace",
       "members": "Members",
       "roles": "Roles",
@@ -272,6 +274,33 @@
     "display_currency_hint": "Totals across your workspaces are shown in this currency.",
     "email_verified": "Confirmed.",
     "email_unverified": "Not confirmed yet."
+  },
+  "my_data": {
+    "copy": {
+      "title": "A copy of your data",
+      "text": "Your profile, everything in the workspaces you own, and what you recorded in the workspaces of others. Tables open in Excel or Google Sheets, and your files come with them.",
+      "prepare": "Prepare a copy",
+      "again": "Prepare a new one",
+      "download": "Download",
+      "preparing": "We are preparing it. It can take a few minutes. You can leave this page: we send you an email when it is ready.",
+      "ready": "Your copy is ready ({size}). You can download it until {until}.",
+      "failed": "We could not prepare your copy. Try again.",
+      "expired": "Your last copy is no longer there. Prepare a new one."
+    },
+    "delete": {
+      "title": "Delete your account",
+      "at_once": "You are signed out everywhere, at once.",
+      "closes": "These workspaces are closed: {names}.",
+      "leaves": "You leave {names}. What you recorded there stays, without your name.",
+      "for_good": "After {days} days everything is removed for good. Until then, write to us if you want the account back.",
+      "in_the_way_title": "Other people work in your workspaces",
+      "in_the_way": "In {names}, make another member the owner or close the workspace. After that you can delete your account.",
+      "action": "Delete my account",
+      "confirm_title": "Delete your account?",
+      "confirm_text": "Take a copy of your data first if you want to keep it. Enter your password to delete the account."
+    },
+    "code_title": "Confirm that it is you",
+    "code_confirm": "Continue"
   },
   "security": {
     "password": {
@@ -326,7 +355,7 @@
       "text": "Nobody will be able to open it any more, you included.",
       "action": "Close workspace",
       "confirm_title": "Close {name}?",
-      "confirm_text": "Every member loses access at once. This cannot be undone from the app.",
+      "confirm_text": "Every member loses access at once. After 30 days everything in it is removed for good. Until then, write to us if you want it back.",
       "type_name": "Type the workspace name to confirm",
       "needs_code": "Enter a code from your authenticator app to confirm.",
       "done": "The workspace is closed."

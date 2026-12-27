@@ -46,6 +46,24 @@ export interface Device {
   created_at: string
 }
 
+// --- account_data.yaml -----------------------------------------------------------------------------------------
+
+export interface AccountDeletion {
+  /** How long support can bring the account back. */
+  days: number
+  owned: { id: string; name: string; other_members: number }[]
+  joined: { id: string; name: string }[]
+}
+
+export interface DataExport {
+  id: string
+  status: 'queued' | 'ready' | 'failed' | 'expired'
+  size: number | null
+  requested_at: string
+  ready_at: string | null
+  expires_at: string | null
+}
+
 export interface AuthResult {
   two_factor_required: boolean
   challenge: string | null

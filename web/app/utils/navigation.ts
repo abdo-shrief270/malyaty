@@ -6,6 +6,14 @@ export function hardNavigate(path: string): void {
   window.location.assign(path)
 }
 
+/** A file the API sends as a download: the page that is open stays. */
+export function startDownload(url: string): void {
+  const link = document.createElement('a')
+  link.href = url
+  link.rel = 'noreferrer'
+  link.click()
+}
+
 /**
  * A form with unsaved text asks before its page is left (`beforeunload`). Not here: the session it was typed in is over,
  * so it cannot be saved any more, and "stay" would keep the previous identity's data on screen.

@@ -145,12 +145,12 @@ describe('workspaces', () => {
     expect(recordCalls(api)).toEqual([data.ids.personal])
   })
 
-  it.each(['/en/app/settings/profile', '/en/app/settings/security', '/en/app/settings/devices'])('opens %s for somebody without a workspace', async (path) => {
+  it.each(['/en/app/settings/profile', '/en/app/settings/security', '/en/app/settings/devices', '/en/app/settings/data'])('opens %s for somebody without a workspace', async (path) => {
     const api = new FakeApi()
     api.workspaces = []
     const view = await open(path, api)
     expect(view.path()).toBe(path)
-    expect(view.get('settings-nav').findAll('[data-settings-key]').map((item) => item.attributes('data-settings-key'))).toEqual(['profile', 'security', 'devices'])
+    expect(view.get('settings-nav').findAll('[data-settings-key]').map((item) => item.attributes('data-settings-key'))).toEqual(['profile', 'security', 'devices', 'data'])
     expect(view.find('sign-out').exists()).toBe(true)
     await useRouter().push('/en/app/settings/members')
     await settle()

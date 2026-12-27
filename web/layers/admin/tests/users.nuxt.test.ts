@@ -105,6 +105,14 @@ describe('one user', () => {
     expect(toasts(view)).toContain('Sara Nabil can sign in again.')
   })
 
+  it('says when somebody deleted their own account, and until when it can come back', async () => {
+    const deleted = { ...admin.karim, purge_after: '2027-01-19T12:00:00Z' }
+    const view = await open(`/en/admin/users/${deleted.id}`, new AdminApi().read('/admin/users/*', () => ok({ data: deleted })))
+    const notice = plain(view.get('suspended-notice').text())
+    expect(notice).toContain('This person deleted their account')
+    expect(notice).toContain('2027')
+  })
+
   it('explains a refusal in the dialog', async () => {
     const api = new AdminApi().write('POST', '/admin/users/*/suspend', fail(409, 'user_already_suspended'))
     const view = await open(saraPath, api)
