@@ -97,6 +97,8 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // The values of a query are what people recorded: a failed query is logged without them.
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         'sqlsrv' => [

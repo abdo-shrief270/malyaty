@@ -82,6 +82,8 @@ services:
     <<: *logging
     image: postgres:17-alpine
     restart: unless-stopped
+    # Without the details of an error: they quote the row, which is what people recorded.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?}

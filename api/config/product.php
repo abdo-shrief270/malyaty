@@ -28,4 +28,9 @@ return [
     */
     'deletion_days' => 30,
 
+    /*
+    | How many requests one user, or one address without a sign-in, may send in a minute. Opening a page sends about ten.
+    */
+    'requests_per_minute' => (int) env('API_REQUESTS_PER_MINUTE', 300),
+
 ];

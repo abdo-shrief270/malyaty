@@ -1,4 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
+import { withContentSecurityPolicy } from './scripts/content-security-policy'
 
 // One Nuxt app (CLAUDE.md): marketing pages at /, the product under /app, the super-admin panel under /admin.
 // `pnpm build` writes static files: the marketing pages are pre-rendered in both languages; everything that needs
@@ -42,6 +43,13 @@ export default defineNuxtConfig({
   routeRules: clientOnly,
   nitro: {
     prerender: { routes: ['/', '/en'], crawlLinks: true },
+    hooks: {
+      'prerender:generate'(route) {
+        if (route.contents && route.fileName?.endsWith('.html')) {
+          route.contents = withContentSecurityPolicy(route.contents, process.env.NUXT_PUBLIC_API_BASE || '')
+        }
+      },
+    },
   },
   i18n: {
     // Arabic is the default language and has no URL prefix; English lives under /en.
