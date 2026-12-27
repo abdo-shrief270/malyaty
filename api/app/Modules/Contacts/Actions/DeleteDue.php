@@ -16,6 +16,7 @@ final class DeleteDue
     {
         DueBook::ensureHasNoOrigin($due);
         DB::transaction(function () use ($due): void {
+            $this->dues->takeTurn();
             // A deleted due never comes back. First, because it takes the stronger lock on the due.
             $this->deleteAttachments->handle($due);
             $this->dues->remove($due->id);

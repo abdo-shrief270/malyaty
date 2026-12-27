@@ -32,9 +32,9 @@ it('creates, shows, changes and deletes a due', function () {
 
     expect($created->json('data'))->toBe([
         'id' => $id, 'contact' => ['id' => $this->contact->id, 'name' => 'Ahmed'], 'direction' => 'receivable', 'kind' => 'other', 'title' => 'Dinner',
-        'amount' => ['amount' => 50000, 'currency' => 'EGP'], 'settled' => ['amount' => 0, 'currency' => 'EGP'], 'remaining' => ['amount' => 50000, 'currency' => 'EGP'],
-        'due_on' => '2026-12-31', 'status' => 'open', 'is_overdue' => false, 'origin' => null, 'project_id' => null, 'notes' => 'Said by phone', 'attachments' => [],
-        'can' => ['update' => true, 'cancel' => true, 'delete' => true], 'created_at' => '2026-12-22T10:00:00Z',
+        'amount' => ['amount' => 50000, 'currency' => 'EGP'], 'settled' => ['amount' => 0, 'currency' => 'EGP'], 'waiting' => ['amount' => 0, 'currency' => 'EGP'], 'remaining' => ['amount' => 50000, 'currency' => 'EGP'],
+        'due_on' => '2026-12-31', 'status' => 'open', 'is_overdue' => false, 'origin' => null, 'project_id' => null, 'notes' => 'Said by phone', 'attachments' => [], 'payments' => [],
+        'can' => ['update' => true, 'cancel' => true, 'delete' => true, 'settle' => true], 'created_at' => '2026-12-22T10:00:00Z',
     ]);
     ($this->client)()->getJson("/api/v1/dues/{$id}")->assertOk()->assertContract()->assertJsonPath('data', $created->json('data'));
 
@@ -113,7 +113,7 @@ it('fixes who, which way and which currency once something is settled', function
     ($this->settle)($id, 20000);
     $patch = fn (array $data) => ($this->client)()->patchJson("/api/v1/dues/{$id}", $data)->assertContract();
 
-    $patch([])->assertOk()->assertJsonPath('data.status', 'partial')->assertJsonPath('data.remaining.amount', 30000)->assertJsonPath('data.can', ['update' => true, 'cancel' => false, 'delete' => false]);
+    $patch([])->assertOk()->assertJsonPath('data.status', 'partial')->assertJsonPath('data.remaining.amount', 30000)->assertJsonPath('data.can', ['update' => true, 'cancel' => false, 'delete' => false, 'settle' => true]);
     $patch(['contact_id' => $other->id])->assertApiError(409, 'due_has_payments');
     $patch(['direction' => 'payable'])->assertApiError(409, 'due_has_payments');
     $patch(['amount' => ['amount' => 50000, 'currency' => 'USD']])->assertApiError(409, 'due_has_payments');
@@ -177,7 +177,7 @@ it('lets a viewer read, a member change their own, and an admin change all', fun
     $shared = ($this->make)();
     $own = ($this->make)([], $member);
 
-    ($this->client)($viewer)->getJson("/api/v1/dues/{$shared}")->assertOk()->assertJsonPath('data.can', ['update' => false, 'cancel' => false, 'delete' => false]);
+    ($this->client)($viewer)->getJson("/api/v1/dues/{$shared}")->assertOk()->assertJsonPath('data.can', ['update' => false, 'cancel' => false, 'delete' => false, 'settle' => false]);
     ($this->client)($viewer)->postJson('/api/v1/dues', dueData($this->contact))->assertApiError(403, 'forbidden')->assertContract();
     ($this->client)($viewer)->patchJson("/api/v1/dues/{$shared}", ['title' => 'X'])->assertApiError(403, 'forbidden')->assertContract();
     ($this->client)($viewer)->deleteJson("/api/v1/dues/{$shared}")->assertApiError(403, 'forbidden')->assertContract();

@@ -16,4 +16,12 @@ return [
     'holder_of_custody_only' => 'Only a custody account has a holder.',
     'last_four_only' => 'Enter only the last four digits, never the whole number.',
     'institution_with_number' => 'Enter only the name here, without a card or account number.',
+
+    'day_has_not_come' => 'This day has not come yet. Choose today or an earlier day.',
+    'day_before_opening' => 'The opening balance is of :day. Choose that day or a later one.',
+    'balance_of_other_currency' => 'The balance must be in :currency, the currency of the account.',
+    'balance_changed' => 'The balance in the app has changed in the meantime. Look at the new one and compare again.',
+    'difference_too_large' => 'The difference is too large to record. Check the balance.',
+    'reconcile_archived' => 'This account is archived. Restore it before you compare its balance.',
+    'adjustment_stays' => 'This transaction corrects a balance, so its amount, account, type and day stay as they are. Void it if it is wrong, and compare the balance again.',
 ];
