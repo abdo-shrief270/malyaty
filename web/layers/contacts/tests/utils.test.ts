@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changedFields, emailHref, followRecord, isDueDay, phoneHref } from '../app/utils/contacts'
+import { changedFields, emailHref, followRecord, isDueDay, owedAfter, phoneHref } from '../app/utils/contacts'
 
 describe('phoneHref', () => {
   it.each([
@@ -21,6 +21,15 @@ it('emailHref lets nothing in the address add to the letter', () => {
 it('isDueDay knows the days the API takes', () => {
   expect(['2026-12-22', '1900-01-01', '2200-12-31'].every(isDueDay)).toBe(true)
   expect(['', '0002-12-22', '2201-01-01', '2026-12'].some(isDueDay)).toBe(false)
+})
+
+it('owedAfter counts from all that is owed, and only what counts', () => {
+  const egp = (amount: number) => ({ amount, currency: 'EGP' })
+  const due = { remaining: egp(45050), waiting: egp(10000) }
+  expect(owedAfter(due, 5000, true)).toEqual({ remaining: egp(40050), waiting: egp(10000) })
+  expect(owedAfter(due, 35050, true)).toEqual({ remaining: egp(10000), waiting: egp(10000) })
+  expect(owedAfter(due, 5000, false)).toEqual({ remaining: egp(45050), waiting: egp(15000) })
+  expect(owedAfter({ ...due, waiting: egp(0) }, 45050, true).remaining).toEqual(egp(0))
 })
 
 describe('a form over a record', () => {

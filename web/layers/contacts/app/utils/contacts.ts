@@ -45,6 +45,11 @@ export const isDueDay = (day: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(day
 
 /** What can still be paid of a due: what waits is taken already. */
 export const leftOf = ({ remaining, waiting }: Pick<Due, 'remaining' | 'waiting'>): Money => ({ ...remaining, amount: Math.max(0, remaining.amount - waiting.amount) })
+/** What is owed, and how much of that waits to be counted. */
+export type Owed = Pick<Due, 'remaining' | 'waiting'>
+/** The same once `amount` more is paid. A payment that does not count yet, as one of a day to come, only waits: all of it stays owed. */
+export const owedAfter = ({ remaining, waiting }: Owed, amount: number, counts: boolean): Owed =>
+  counts ? { remaining: { ...remaining, amount: remaining.amount - amount }, waiting } : { remaining, waiting: { ...waiting, amount: waiting.amount + amount } }
 /** What cannot be taken back by lowering the amount: paid, or waiting to be. */
 export const takenOf = ({ settled, waiting }: Pick<Due, 'settled' | 'waiting'>): Money => ({ ...settled, amount: settled.amount + waiting.amount })
 export const isWaiting = ({ status }: Pick<DuePayment, 'status'>): boolean => status === 'draft' || status === 'pending'
