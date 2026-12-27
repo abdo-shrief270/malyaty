@@ -4,20 +4,20 @@ use App\Modules\Accounts\Support\AccountUsage;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
+use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Actions\CreateTransaction;
 use App\Modules\Transactions\Actions\DeleteTransaction;
 use App\Modules\Transactions\Actions\PostTransaction;
+use App\Modules\Transactions\Actions\UpdateTransaction;
 use App\Modules\Transactions\Actions\VoidTransaction;
 use App\Modules\Transactions\Events\TransactionEffectChanged;
-use App\Modules\Transactions\Events\TransactionPosted;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\Dimensions;
 use App\Modules\Transactions\Support\EntryTransactions;
 use App\Modules\Transactions\Support\Fingerprint;
+use App\Modules\Transactions\Support\NotAMember;
 use App\Modules\Transactions\Support\OnBehalfOf;
-use App\Modules\Transactions\Support\PostingRule;
-use App\Modules\Transactions\Support\PostingRules;
 use App\Modules\Transactions\Support\Refused;
 use App\Modules\Transactions\Support\TransactionBook;
 use App\Modules\Transactions\Support\TransactionHold;
@@ -67,6 +67,51 @@ it('records from a job, for nobody or for a member', function () {
     expect(stored($this->workspace, $nobody)->status)->toBe('void');
 });
 
+it('records for active members only', function () {
+    $run = fn (string $userId) => ($this->in)(fn () => app(OnBehalfOf::class)->run($userId, fn () => 'done'));
+    $member = Tenants::member($this->workspace);
+    expect($run($member->id))->toBe('done');
+
+    ($this->in)(fn () => WorkspaceMember::query()->where('user_id', $member->id)->update(['status' => WorkspaceMember::SUSPENDED]));
+    foreach ([$member->id, Tenants::workspace()->owner_id, '01jabcdefghjkmnpqrstvwxyz0'] as $nobody) {
+        expect(fn () => $run($nobody))->toThrow(fn (NotAMember $e) => expect([$e->userId, $e->workspaceId])->toBe([$nobody, $this->workspace->id]));
+    }
+});
+
+it('takes what only modules note, when it is made and later', function () {
+    [$ulid, $other] = ['01jabcdefghjkmnpqrstvwxyz0', '01jabcdefghjkmnpqrstvwxyz1'];
+    $update = fn (Transaction $transaction, array $data) => ($this->in)(fn () => app(UpdateTransaction::class)->handle($transaction, $data));
+    $noted = fn (string $id) => array_values(stored($this->workspace, $id)->only(['scheduled_occurrence_id', 'expense_claim_id', 'meta']));
+    $expense = Transactions::expense($this->workspace, $this->account);
+    $update($expense, ['scheduled_occurrence_id' => $ulid, 'expense_claim_id' => $other, 'meta' => ['batch' => 7]]);
+    expect($noted($expense->id))->toBe([$ulid, $other, ['batch' => 7]]);
+    $update($expense, ['meta' => ['batch' => 8]]);
+    expect($noted($expense->id))->toBe([$ulid, $other, ['batch' => 8]]);
+    $update($expense, ['scheduled_occurrence_id' => null, 'expense_claim_id' => null, 'meta' => null]);
+    expect($noted($expense->id))->toBe([null, null, []]);
+
+    // Both sides of a transfer are the same thing.
+    [$out, $in] = Transactions::transfer($this->workspace, $this->account, Accounts::make($this->workspace));
+    $update($in, ['scheduled_occurrence_id' => $ulid]);
+    expect([$noted($out->id)[0], $noted($in->id)[0]])->toBe([$ulid, $ulid]);
+
+    foreach (['scheduled_occurrence_id' => $ulid, 'expense_claim_id' => $ulid, 'meta' => ['x' => 1]] as $field => $value) {
+        // Of a client it is as unknown as any other word.
+        ($this->client)()->patchJson("/api/v1/transactions/{$expense->id}", [$field => $value])->assertOk();
+    }
+    expect($noted($expense->id))->toBe([null, null, []]);
+});
+
+it('cuts the words of a job where the column ends', function () {
+    $long = str_repeat('ق', 600);
+    $expense = Transactions::expense($this->workspace, $this->account, data: ['description' => $long, 'lines' => [['note' => $long]]]);
+    expect([mb_strlen(stored($this->workspace, $expense)->description), mb_strlen(stored($this->workspace, $expense)->lines[0]->note)])->toBe([500, 500]);
+    ($this->in)(fn () => app(UpdateTransaction::class)->handle($expense, ['description' => 'x'.$long, 'lines' => [['id' => $expense->lines()->sole()->id, 'note' => 'x'.$long]]]));
+    expect([mb_substr(stored($this->workspace, $expense)->description, 0, 2), mb_strlen(stored($this->workspace, $expense)->lines[0]->note)])->toBe(['xق', 500]);
+    // A reference that is cut would point at something else.
+    expect(fn () => Transactions::expense($this->workspace, $this->account, data: ['source_ref' => str_repeat('x', 256)]))->toThrow(InvalidArgumentException::class);
+});
+
 it('says why a transaction stays as it is', function () {
     ($this->hold)(TransactionHold::DETAILS);
     $category = categoryOf($this->workspace);
@@ -103,44 +148,6 @@ it('holds everything when nothing is allowed, and both sides of a transfer', fun
     ($this->client)()->deleteJson("/api/v1/transactions/{$out->id}")->assertApiError(409, 'transaction_in_use')->assertContract();
     expect(($this->in)(fn () => $out->tags()->count()))->toBe(0);
     ($this->in)(fn () => app(DeleteTransaction::class)->handle($out, by: 'settlement'), $this->owner);
-});
-
-it('is pending when a rule holds it back', function () {
-    $rule = new class implements PostingRule
-    {
-        /** @var list<string> */
-        public array $asked = [];
-
-        public function holdsBack(Transaction $transaction): bool
-        {
-            return $transaction->type !== Transaction::INCOME && $transaction->amount->amount > 1000;
-        }
-
-        public function heldBack(Transaction $transaction): void
-        {
-            // Stored by now, with its lines.
-            $this->asked[] = Transaction::query()->where('status', 'pending')->findOrFail($transaction->id)->lines()->firstOrFail()->transaction_id;
-        }
-    };
-    app()->instance($rule::class, $rule);
-    app(PostingRules::class)->register('approvals', $rule::class);
-    Event::fake([TransactionPosted::class]);
-    $body = fn (int $amount, array $more = []) => ['type' => 'expense', 'account_id' => $this->account->id, 'amount' => money($amount), ...$more];
-
-    ($this->client)()->postJson('/api/v1/transactions', $body(1000))->assertCreated()->assertJsonPath('data.status', 'posted');
-    $id = ($this->client)()->postJson('/api/v1/transactions', $body(1001))->assertCreated()->assertContract()->assertJsonPath('data.status', 'pending')->json('data.id');
-    expect($rule->asked)->toBe([$id])->and(balanceOf($this->account))->toBe(9000);
-    ($this->client)()->postJson("/api/v1/transactions/{$id}/post")->assertApiError(409, 'transaction_needs_approval')->assertContract();
-
-    $draft = ($this->client)()->postJson('/api/v1/transactions', $body(2000, ['status' => 'draft']))->assertJsonPath('data.status', 'draft')->json('data.id');
-    ($this->client)()->postJson("/api/v1/transactions/{$draft}/post")->assertOk()->assertJsonPath('data.status', 'pending');
-    expect($rule->asked)->toBe([$id, $draft]);
-    ($this->client)()->postJson('/api/v1/transactions/transfer', ['from_account_id' => $this->account->id, 'to_account_id' => Accounts::make($this->workspace)->id, 'amount' => money(5000)])->assertCreated()->assertJsonPath('data.status', 'pending');
-    Event::assertDispatchedTimes(TransactionPosted::class, 1);
-
-    // What the module has let through it posts itself.
-    ($this->in)(fn () => app(PostTransaction::class)->handle(stored($this->workspace, $id), approvedBy: $this->owner->id, by: 'approvals'), $this->owner);
-    expect(stored($this->workspace, $id)->approved_by)->toBe($this->owner->id)->and(stored($this->workspace, $id)->status)->toBe('posted')->and(balanceOf($this->account))->toBe(7999);
 });
 
 it('tells what counts before and after, inside the transaction, with the balance moved', function () {

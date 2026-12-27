@@ -236,6 +236,39 @@ it('lets members change what they recorded, managers what is shared, and viewers
     ($this->client)($stranger)->getJson("/api/v1/transactions/{$id}")->assertApiError(403, 'forbidden');
 });
 
+it('gives a role what its permissions say and no more', function (string $permission, array $can, array $canOnTheirOwn) {
+    $theirs = Transactions::expense($this->workspace, $this->account, 1000)->id;
+    $user = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Narrow', ['accounts.view', 'transactions.view', $permission]));
+    // Recorded for them, so they need no right for it.
+    $own = fn (string $status) => Transactions::expense($this->workspace, $this->account, 1000, ['status' => $status], $user)->id;
+    $status = fn (string $method, string $path, array $data = []) => ($this->client)($user)->json($method, "/api/v1/transactions{$path}", $data)->assertContract()->status();
+
+    expect($status('POST', '', ['type' => 'expense', 'account_id' => $this->account->id, 'amount' => money(1)]))->toBe(in_array('create', $can, true) ? 201 : 403)
+        ->and($status('PATCH', "/{$theirs}", ['description' => 'x']))->toBe(in_array('update', $can, true) ? 200 : 403)
+        ->and($status('POST', "/{$theirs}/void", ['reason' => 'x']))->toBe(in_array('void', $can, true) ? 200 : 403)
+        ->and($status('PATCH', "/{$own('posted')}", ['description' => 'x']))->toBe(in_array('update', $canOnTheirOwn, true) ? 200 : 403)
+        ->and($status('POST', "/{$own('draft')}/post"))->toBe(in_array('update', $canOnTheirOwn, true) ? 200 : 403)
+        ->and($status('POST', "/{$own('posted')}/void", ['reason' => 'x']))->toBe(in_array('delete', $canOnTheirOwn, true) ? 200 : 403)
+        ->and($status('DELETE', "/{$own('draft')}"))->toBe(in_array('delete', $canOnTheirOwn, true) ? 204 : 403);
+    $shown = ($this->client)($user)->getJson("/api/v1/transactions/{$own('draft')}")->assertOk()->json('data.can');
+    expect([$shown['update'], $shown['delete']])->toBe([in_array('update', $canOnTheirOwn, true), in_array('delete', $canOnTheirOwn, true)]);
+})->with([
+    'create' => ['transactions.create', ['create'], []],
+    'update' => ['transactions.update', [], ['update']],
+    'delete' => ['transactions.delete', [], ['delete']],
+    'manage' => ['transactions.manage', [], []],
+]);
+
+it('keeps the Idempotency-Keys of two members apart', function () {
+    $member = Tenants::member($this->workspace);
+    $send = fn ($user) => ($this->client)($user)->withHeader('Idempotency-Key', 'same')->postJson('/api/v1/transactions', ['type' => 'expense', 'account_id' => $this->account->id, 'amount' => money(100)])->assertCreated();
+    $first = $send($this->owner)->json('data.id');
+    $second = $send($member)->assertHeaderMissing('Idempotency-Replayed')->json('data.id');
+    expect($second)->not->toBe($first)->and(balanceOf($this->account))->toBe(99800)
+        ->and($send($member)->assertHeader('Idempotency-Replayed', 'true')->json('data.id'))->toBe($second)
+        ->and($send($this->owner)->json('data.id'))->toBe($first)->and(balanceOf($this->account))->toBe(99800);
+});
+
 it('records once for one Idempotency-Key', function () {
     $body = ['type' => 'expense', 'account_id' => $this->account->id, 'amount' => money(4500)];
     $client = ($this->client)()->withHeader('Idempotency-Key', 'one');

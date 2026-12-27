@@ -217,14 +217,15 @@ class Transaction extends Model
     }
 
     /**
-     * Why it stays as it is, by the module that says so.
+     * Why it stays as it is, by the module that says so, as far as the acting member may know: what holds a side of a
+     * transfer that they do not see is not in it.
      *
      * @return array<string, TransactionHold>
      */
     public function holds(): array
     {
         if ($this->holds === null) {
-            app(TransactionHolds::class)->load([$this]);
+            app(TransactionHolds::class)->load([$this], (string) app(WorkspaceContext::class)->userId());
         }
 
         return $this->holds ?? [];
@@ -234,6 +235,20 @@ class Transaction extends Model
     public function inBase(): Money
     {
         return Money::of($this->base_amount, app(WorkspaceContext::class)->requireWorkspace()->baseCurrency());
+    }
+
+    /**
+     * `base_amount` for this user: null when it comes from the other side of a transfer and they do not see that side. It is
+     * the amount over there then, or as good as that. `fx_rate` and the lines go with it. Whatever shows a single transaction
+     * to somebody asks this.
+     */
+    public function worthFor(Authenticatable|string $user): ?Money
+    {
+        $worth = $this->inBase();
+        $other = $this->isTransfer() && $this->currency !== $worth->currency ? $this->legs->first(fn (self $leg) => $leg->id !== $this->id) : null;
+        $isFromThere = $other !== null && $other->currency !== $this->currency && ($other->currency === $worth->currency || $this->direction === self::IN);
+
+        return $isFromThere && ! $other->isVisibleTo($user) ? null : $worth;
     }
 
     /** What it does to the balance of its account while it is posted. */

@@ -77,6 +77,14 @@ final class EntryAssembler
 
         $fromCurrency = $from === null ? $out->currency : $from->currency;
         $toCurrency = $to === null ? $in->currency : $to->currency;
+        if ($out->exists && ($wanted['from_account_id'] === $in->account_id || $wanted['to_account_id'] === $out->account_id)) {
+            // Each side keeps its files and its history. Where they are not for the same people, an account that changes
+            // sides would show the others what belongs to the private one.
+            $after = [$from === null ? $out->visibility : $from->visibility, $to === null ? $in->visibility : $to->visibility];
+            if ($out->visibility !== $in->visibility || $after[0] !== $after[1]) {
+                throw Refused::field($wanted['from_account_id'] === $in->account_id ? 'from_account_id' : 'to_account_id', 'transfer_not_turned');
+            }
+        }
         $sent = self::amount($data['amount'] ?? ($out->exists ? $out->amount : null), $fromCurrency, 'amount');
         if ($fromCurrency === $toCurrency) {
             $received = $data['received'] ?? $sent;

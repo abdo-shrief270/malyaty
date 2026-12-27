@@ -21,7 +21,8 @@ use Illuminate\Support\Collection;
  * either the check sees it or your row waits for the change. What is held answers `409 transaction_in_use`; the message
  * reaches whoever may see the transaction, so it names nothing private.
  *
- * Both sides of a transfer are asked for, and one that is held holds both. Your own Actions pass `by: '<module>'` to the
+ * Both sides of a transfer are asked for, and one that is held holds both. Who does not see the held side reads nothing of
+ * it, and cannot change the other one anyway: they get the 403 for a side that is hidden. Your own Actions pass `by: '<module>'` to the
  * Actions here, and your hold does not stand in their way.
  */
 final class TransactionHolds
@@ -42,12 +43,13 @@ final class TransactionHolds
      * What holds each of these, for `can` and `in_use_by`. A list calls it once for its page.
      *
      * @param  iterable<Transaction>  $transactions  with their `legs`
+     * @param  string  $userId  who is going to read them
      */
-    public function load(iterable $transactions): void
+    public function load(iterable $transactions, string $userId): void
     {
         $sides = [];
         foreach ($transactions as $transaction) {
-            $sides[$transaction->id] = $this->sidesOf($transaction);
+            $sides[$transaction->id] = self::sidesFor($transaction, $userId);
         }
         $holds = $this->of(array_values(array_unique(array_merge(...array_values($sides)))), null);
 
@@ -93,8 +95,10 @@ final class TransactionHolds
     /**
      * @return list<string>
      */
-    private function sidesOf(Transaction $transaction): array
+    private static function sidesFor(Transaction $transaction, string $userId): array
     {
-        return $transaction->isTransfer() ? array_values($transaction->legs->pluck('id')->all()) : [$transaction->id];
+        $other = $transaction->counterpartFor($userId);
+
+        return $other === null ? [$transaction->id] : [$transaction->id, $other->id];
     }
 }

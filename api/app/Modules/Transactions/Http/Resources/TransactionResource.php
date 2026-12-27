@@ -34,7 +34,7 @@ final class TransactionResource extends JsonResource
     public static function load(Builder $transactions): Builder
     {
         return $transactions->with(['account', 'contact', 'creator', 'lines.category', 'tags', 'attachments', 'legs.account'])
-            ->afterQuery(fn (iterable $page) => app(TransactionHolds::class)->load($page));
+            ->afterQuery(fn (iterable $page) => app(TransactionHolds::class)->load($page, (string) app(WorkspaceContext::class)->userId()));
     }
 
     /**
@@ -43,6 +43,7 @@ final class TransactionResource extends JsonResource
     public function toArray(Request $request): array
     {
         $holds = $this->holds();
+        $worth = $this->worthFor((string) app(WorkspaceContext::class)->userId());
 
         return [
             'id' => $this->id,
@@ -51,14 +52,14 @@ final class TransactionResource extends JsonResource
             'status' => $this->status,
             'account' => self::account($this->account),
             'amount' => $this->amount,
-            'fx_rate' => $this->fx_rate,
+            'fx_rate' => $worth === null ? null : $this->fx_rate,
             'fx_typed' => BaseAmounts::typedOf($this->resource),
-            'base_amount' => $this->inBase(),
+            'base_amount' => $worth,
             'occurred_on' => $this->occurred_on,
             'description' => $this->description,
             'contact' => $this->contact === null ? null : ['id' => $this->contact->id, 'name' => $this->contact->name],
             'branch_id' => $this->branch_id,
-            'lines' => $this->lines->map($this->line(...))->values()->all(),
+            'lines' => $this->lines->map(fn (TransactionLine $line): array => $this->line($line, $worth?->currency))->values()->all(),
             'tags' => $this->tags->map(fn (Tag $tag): array => TagResource::summary($tag))->values()->all(),
             'attachments' => AttachmentResource::ofRecord($this->resource),
             'counterpart' => $this->counterpart(),
@@ -76,15 +77,16 @@ final class TransactionResource extends JsonResource
     }
 
     /**
+     * @param  string|null  $base  the base currency, or null when the caller is not told what it is worth
      * @return array<string, mixed>
      */
-    private function line(TransactionLine $line): array
+    private function line(TransactionLine $line, ?string $base): array
     {
         return [
             'id' => $line->id,
             'category' => $line->category?->only(['id', 'name', 'icon', 'color']),
             'amount' => Money::of($line->amount, $this->currency),
-            'base_amount' => Money::of($line->base_amount, $this->inBase()->currency),
+            'base_amount' => $base === null ? null : Money::of($line->base_amount, $base),
             'project_id' => $line->project_id,
             'department_id' => $line->department_id,
             'cost_center_id' => $line->cost_center_id,
