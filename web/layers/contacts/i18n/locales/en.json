@@ -250,7 +250,7 @@
     "parts": {
       "paid": "Paid",
       "waiting": "Waiting",
-      "left": "Left"
+      "left": "Left to pay"
     },
     "pay": {
       "title": {

@@ -142,6 +142,8 @@ describe('recording a payment', () => {
     await arrive(page(ids.dinner))
     expect(bare(view.toasts())).toMatch(/50 is recorded\. EGP.400\.50 is still owed, and EGP.100 of it is waiting to be counted\./)
     expect(onScreen(view, 'due-remaining')).toContain('400.50')
+    // What waits is owed, but cannot be paid again.
+    expect(onScreen(view, 'due-left')).toMatch(/^Left to pay.*300\.50/)
   })
 
   it('refuses more than is left before it is sent', async () => {
