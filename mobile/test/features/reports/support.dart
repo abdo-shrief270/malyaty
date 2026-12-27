@@ -144,11 +144,12 @@ Map<String, dynamic> cashFlowJson({
   Map<String, dynamic>? totals,
   List<Map<String, dynamic>>? buckets,
   List<String> missing = const [],
+  bool converted = false,
 }) => {
   'data': {
     'period': days(from, to),
     'interval': interval,
-    'is_converted': missing.isNotEmpty,
+    'is_converted': converted || missing.isNotEmpty,
     'missing_currencies': missing,
     'totals': totals ?? flow(),
     'buckets':

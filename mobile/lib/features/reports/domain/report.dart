@@ -188,6 +188,7 @@ class CashFlowReport extends Report {
   const CashFlowReport({
     required super.days,
     required this.interval,
+    required this.isConverted,
     required this.missingCurrencies,
     required this.totals,
     required this.buckets,
@@ -196,12 +197,16 @@ class CashFlowReport extends Report {
   factory CashFlowReport.fromJson(Json json) => CashFlowReport(
     days: _days(json['period']),
     interval: _interval(json['interval']),
+    isConverted: asBool(json['is_converted']),
     missingCurrencies: asStringList(json['missing_currencies']),
     totals: CashFlow.fromJson(asJson(json['totals'])),
     buckets: [for (final bucket in asJsonList(json['buckets'])) Bucket.fromJson(bucket, CashFlow.fromJson)],
   );
 
   final ReportInterval interval;
+
+  /// One of the accounts is in another currency than the workspace's.
+  final bool isConverted;
 
   /// Of these something is not in the numbers, for lack of an exchange rate.
   final List<String> missingCurrencies;

@@ -88,6 +88,8 @@ user picks another) and `LOCK_MAX_ATTEMPTS` (wrong PINs before the user is signe
 
 2. Add its import and one line, `accountsFeature,`, at the end of `lib/app/feature_registry.dart`.
 
+A home widget needs the string `home.widget.<key>` in both languages: its name on the page where the home is arranged.
+
 The shell shows a key only when `GET /me/capabilities` names it, and ignores keys nobody registered. `icons` adds an
 icon name the shell does not know. The first feature to register a key keeps it.
 

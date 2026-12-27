@@ -33,6 +33,7 @@ const Map<String, String> transactionsEn = {
   'transactions.total.in': 'In',
   'transactions.total.out': 'Out',
   'transactions.total.net': 'Difference',
+  'transactions.total.split': 'A split transaction counts here with its whole amount.',
   'transactions.total.help': 'Only what is recorded counts, not what you moved between accounts.',
 
   // Filters

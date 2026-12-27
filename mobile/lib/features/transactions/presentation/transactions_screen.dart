@@ -372,7 +372,10 @@ class _TransactionsState extends ConsumerState<_Transactions> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (feed.fromCache) OfflineNotice(onRetry: _retry),
-        if (feed.totals case final totals? when !totals.isEmpty) ...[_Totals(totals), const SectionGap()],
+        if (feed.totals case final totals? when !totals.isEmpty) ...[
+          _Totals(totals, ofCategory: _query.category != null || _query.withoutCategory),
+          const SectionGap(),
+        ],
         if (feed.items.isEmpty)
           EmptyState(
             message: context.t(
@@ -475,9 +478,12 @@ class MoreButton extends StatelessWidget {
 
 /// What came in, what went out and what is left of it, over all that matches. The API adds it up.
 class _Totals extends StatelessWidget {
-  const _Totals(this.totals);
+  const _Totals(this.totals, {required this.ofCategory});
 
   final EntryTotals totals;
+
+  /// The list is narrowed by category. The API adds up whole transactions then too, a split one with all its lines.
+  final bool ofCategory;
 
   @override
   Widget build(BuildContext context) {
@@ -520,6 +526,7 @@ class _Totals extends StatelessWidget {
                 ],
               const SizedBox(height: AppSpacing.xs),
               Text(context.t('transactions.total.help'), style: AppText.caption),
+              if (ofCategory) Text(context.t('transactions.total.split'), style: AppText.caption),
             ],
           ),
         );

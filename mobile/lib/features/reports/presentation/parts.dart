@@ -134,11 +134,13 @@ String? bucketNote(
   return days.to.compareTo(today) >= 0 ? strings.t('reports.bucket.running') : null;
 }
 
-/// Hundredths of a percent as a whole percent. What rounds to nothing is "less than 1%".
+/// Hundredths of a percent with one decimal, which is left out when it is zero: "64.4%", "50%". What rounds to nothing is
+/// "less than 0.1%".
 String shareText(AppStrings strings, int share, {required bool isZero}) {
-  final percent = (share + 50) ~/ 100;
-  if (percent == 0 && !isZero) return strings.t('reports.share.tiny');
-  return '\u2066$percent%\u2069';
+  final tenths = (share + 5) ~/ 10;
+  if (tenths == 0 && !isZero) return strings.t('reports.share.tiny');
+  final decimal = tenths % 10;
+  return '\u2066${tenths ~/ 10}${decimal == 0 ? '' : '.$decimal'}%\u2069';
 }
 
 /// An amount inside a sentence. The currency stays on the line of its number.

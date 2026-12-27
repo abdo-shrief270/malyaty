@@ -49,9 +49,20 @@ void main() {
       await h.openReports(tester);
       expect(sentence(tester), isNot(contains('12,430')));
       expect(byKey('report-more'), findsNothing);
+      // Nor which category is the bigger one, and by how much.
+      await tapKey(tester, 'report-open-food');
+      await scrollTo(tester, byKey('report-category-shop'));
+      expect(find.byType(ShareBar), findsNothing);
+      expect(find.textContaining('%'), findsNothing);
       await tapKey(tester, 'report-view-trend');
       expect(byKey('report-more'), findsNothing);
+      await scrollTo(tester, byKey('trend-totals'));
+      expect(find.byType(ColumnsPicture, skipOffstage: false), findsNothing);
+      expect(find.byType(ColourKey, skipOffstage: false), findsNothing);
       await tapKey(tester, 'report-view-cashFlow');
+      await scrollTo(tester, byKey('flow-totals'));
+      expect(find.byType(ColumnsPicture, skipOffstage: false), findsNothing);
+      expect(find.text(t('reports.picture.balance_title', language: 'en'), skipOffstage: false), findsNothing);
       expect(find.textContaining(RegExp('below zero'), findRichText: true), findsNothing);
       expect(find.textContaining(RegExp(r'\d,\d\d\d'), findRichText: true), findsNothing);
     });
@@ -60,7 +71,7 @@ void main() {
       final h = ReportsHarness(language: 'en');
       await h.openReports(tester);
       await scrollTo(tester, byKey('report-category-food'));
-      expect(inside('report-category-food', '64%'), findsOneWidget);
+      expect(inside('report-category-food', '64.4%'), findsOneWidget);
       expect(inside('report-category-food', '8,000'), findsOneWidget);
       expect(byKey('report-category-out'), findsNothing);
       await tapKey(tester, 'report-open-food');
@@ -69,7 +80,7 @@ void main() {
       await scrollTo(tester, byKey('report-own-food'));
       expect(inside('report-own-food', '1,000'), findsOneWidget);
       await scrollTo(tester, byKey('report-category-none'));
-      expect(inside('report-category-none', 'less than 1%'), findsOneWidget);
+      expect(inside('report-category-none', 'less than 0.1%'), findsOneWidget);
       expect(inside('report-category-none', '0.50'), findsOneWidget);
     });
 
@@ -90,6 +101,21 @@ void main() {
       await tapKey(tester, 'report-category-none');
       expect(behind(h), containsPair('filter[uncategorised]', 'true'));
       expect(behind(h), isNot(contains('filter[category_id]')));
+    });
+
+    testWidgets('with a filter on a category the row of its parent leads to that category', (tester) async {
+      final h = ReportsHarness();
+      await h.openReports(tester);
+      await tapKey(tester, 'report-filter');
+      await tapKey(tester, 'report-filter-category_expense');
+      await tapText(tester, 'البيت');
+      await tapKey(tester, 'report-filter-apply');
+      await tapKey(tester, 'report-category-food');
+      expect(behind(h), containsPair('filter[category_id]', 'home'));
+      await goBack(tester);
+      await tapKey(tester, 'report-open-food');
+      await tapKey(tester, 'report-category-out');
+      expect(behind(h), containsPair('filter[category_id]', 'out'));
     });
 
     testWidgets('what was received is another question, and a category does not come along', (tester) async {
@@ -296,6 +322,21 @@ void main() {
       await tapKey(tester, 'flow-expense');
       expect(behind(h), containsPair('filter[type]', 'expense'));
     });
+
+    for (final (language, words) in [
+      ('ar', 'العملات الأخرى محسوبة بعملة جنيه مصري، بسعر كل يوم.'),
+      ('en', 'Other currencies are counted in Egyptian Pound, at the rate of each day.'),
+    ]) {
+      testWidgets('it says when other currencies are converted ($language)', (tester) async {
+        final h = ReportsHarness(language: language);
+        await h.openReports(tester, view: 'cashFlow');
+        expect(byKey('flow-converted'), findsNothing);
+        h.api.json('GET /reports/cash-flow', cashFlowJson(converted: true));
+        await tapKey(tester, 'report-interval-week');
+        await scrollTo(tester, byKey('flow-converted'));
+        expect(find.text(words), findsOneWidget);
+      });
+    }
 
     testWidgets('a missing rate is said in words, and the difference is not called its work', (tester) async {
       final h = ReportsHarness(language: 'en');

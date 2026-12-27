@@ -84,12 +84,23 @@ void main() {
       final inside = query(ReportView.category)
           .entries(TransactionType.expense, days, inside: (id: 'out', name: 'Eating out'));
       expect(inside.category?.id, 'out');
+      // The row of the parent holds only what fits the filter.
+      final parent = query(ReportView.category).entries(TransactionType.expense, days, row: (id: 'day', name: 'Daily'));
+      expect(parent.category, category);
+      final unfiltered = ReportQuery(view: ReportView.category, period: ReportPeriod.of(PeriodChoice.thisMonth, today));
+      expect(unfiltered.entries(TransactionType.expense, days, row: category).category, category);
       final flow = query(ReportView.cashFlow).entries(TransactionType.income, days);
       expect((flow.account, flow.contact, flow.tag, flow.category), (account, null, null, null));
     });
   });
 
   group('days in words', () {
+    test('this year is the same word as on the web', () {
+      expect(_strings('ar').t('reports.period.thisYear'), 'هذا العام');
+      expect(_strings('ar').t('reports.period.thisYear_in'), 'هذا العام');
+      expect(_strings('ar').t('reports.bucket.running'), 'حتى الآن');
+    });
+
     test('a day, a month, days of one year and of two', () {
       final (ar, en) = (_strings('ar'), _strings('en'));
       expect(plain(daysInWords(en, (from: '2026-11-05', to: '2026-11-05'))), 'on Nov 5, 2026');
@@ -105,19 +116,20 @@ void main() {
       String? note(ReportInterval interval, Days days, {bool isPartial = false}) =>
           bucketNote(en, interval, days, isPartial: isPartial, today: '2026-12-22');
       expect(note(ReportInterval.month, (from: '2026-11-01', to: '2026-11-30')), isNull);
-      expect(
-        note(ReportInterval.month, (from: '2026-12-01', to: '2026-12-31')),
-        t('reports.bucket.running', language: 'en'),
-      );
+      expect(note(ReportInterval.month, (from: '2026-12-01', to: '2026-12-31')), 'So far');
       expect(note(ReportInterval.month, (from: '2026-11-10', to: '2026-11-30'), isPartial: true), contains('Nov 10'));
       expect(note(ReportInterval.week, (from: '2026-11-10', to: '2026-11-12'), isPartial: true), 'Not a whole week');
     });
 
     test('a share', () {
       final en = _strings('en');
-      expect(plain(shareText(en, 6436, isZero: false)), '64%');
+      expect(plain(shareText(en, 6436, isZero: false)), '64.4%');
+      expect(plain(shareText(en, 5000, isZero: false)), '50%');
+      expect(plain(shareText(en, 3425, isZero: false)), '34.3%');
+      expect(plain(shareText(en, 5, isZero: false)), '0.1%');
       expect(plain(shareText(en, 10000, isZero: false)), '100%');
-      expect(shareText(en, 20, isZero: false), 'less than 1%');
+      expect(shareText(en, 4, isZero: false), 'less than 0.1%');
+      expect(plain(shareText(_strings('ar'), 4, isZero: false)), 'أقل من 0.1%');
       expect(plain(shareText(en, 0, isZero: true)), '0%');
     });
   });
