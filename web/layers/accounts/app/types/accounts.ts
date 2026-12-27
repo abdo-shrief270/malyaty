@@ -27,7 +27,7 @@ export interface Account {
   include_in_safe_to_spend: boolean
   is_archived: boolean
   sort: number
-  can: { update: boolean; delete: boolean; archive: boolean; change_visibility: boolean }
+  can: { update: boolean; delete: boolean; archive: boolean; change_visibility: boolean; reconcile: boolean }
   created_at: string
 }
 

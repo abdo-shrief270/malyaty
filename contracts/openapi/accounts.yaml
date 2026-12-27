@@ -1,5 +1,5 @@
-# Accounts (WP-102): where money is. Reconciliation comes with WP-108, limits and statements of a card with WP-301,
-# issuing and settling a custody with WP-403.
+# Accounts (WP-102): where money is, and comparing a balance with the real one (WP-108). Limits and statements of a card
+# come with WP-301, issuing and settling a custody with WP-403.
 #
 # Types: `cash`, `bank`, `wallet`, `credit_card` and `custody` (company money in the hands of a member, `holder`; only in
 # a business workspace). The type and the holder are chosen once. A credit card's balance is what is owed on it: a
@@ -17,6 +17,10 @@
 # `accounts.delete` reach the accounts the caller created; with `accounts.manage` they reach every shared account too. So
 # with the system roles a viewer reads, a member also creates accounts and changes their own, and an admin changes every
 # shared account. Each account says in `can` what the caller may do with it.
+#
+# Reconciling. The form asks `GET /accounts/{id}/balance?on=` for the balance the app has on a day, the person enters the
+# real one, and `POST /accounts/{id}/reconcile` records the difference as a transaction, the adjustment. Every balance
+# in it has the sign of `current_balance`: 300 pounds owed on a credit card are -30000.
 openapi: 3.1.0
 info:
   title: Accounts
@@ -222,7 +226,7 @@ paths:
       summary: Delete an account nothing uses
       description: >-
         Needs `accounts.delete`, on an account the caller created, or `accounts.manage`. An account in use cannot be
-        deleted; archive it instead.
+        deleted; archive it instead. One whose balance was compared with the real one is in use too.
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Deleted. }
@@ -252,8 +256,227 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /accounts/{id}/balance:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showAccountBalance
+      summary: The balance of an account at the end of a day
+      description: >-
+        Needs `accounts.view`. The opening balance and every posted transaction up to and with that day; those of later
+        days are not in it. For today that is `current_balance`. Also for an archived account. `waiting_adjustment` says
+        beforehand that `POST /accounts/{id}/reconcile` would be refused.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: "on"
+          in: query
+          required: false
+          description: >-
+            From the day of the opening balance (`opening_on`) to today in the workspace's timezone. Today when it is left out.
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: "#/components/schemas/AccountBalanceOnDay" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: "`validation_failed`, or `balance_out_of_range`: the balance of that day is more than a client can hold (`details.currency`)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /accounts/{id}/reconcile:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: reconcileAccount
+      summary: Compare the balance with the real one and record the difference
+      description: >-
+        Needs `accounts.view` for the account and `transactions.create`; see `can.reconcile`. Not on an archived account.
+
+
+        When the real balance is higher than the app's, the difference is recorded as an income on that day, when it is
+        lower as an expense: the adjustment. When both are the same nothing is recorded but the comparison itself, and
+        `category_id` and `fx_typed` are not looked at. A rule of the workspace can hold the adjustment back; its status is
+        `pending` then, and the balance does not change until somebody approves it.
+
+
+        `app_balance` is what `GET /accounts/{id}/balance` answered for the same day, the number the person compared
+        with. When the app has another one by now, because somebody recorded something in between, the answer is
+        `409 balance_changed` with the new one, and nothing is recorded.
+
+
+        While an earlier adjustment of the account waits, its difference is not in the balance yet and would be recorded a
+        second time. So the answer is `409 adjustment_pending`, for every day and amount, until that one is approved or voided.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statement_balance, app_balance]
+              properties:
+                statement_balance:
+                  allOf: [{ $ref: "#/components/schemas/Money" }]
+                  description: >-
+                    The real balance at the end of the day, in the account's currency, with the sign of `current_balance`:
+                    below zero for an overdrawn account and for what is owed on a credit card. A bank that writes "you owe
+                    300.00" on the statement of a card means -30000 here.
+                app_balance:
+                  allOf: [{ $ref: "#/components/schemas/Money" }]
+                  description: The app's balance of that day as the person saw it, with the same sign.
+                statement_on:
+                  type: string
+                  format: date
+                  description: >-
+                    The day of the real balance, from the day of the opening balance to today in the workspace's timezone.
+                    Today when it is left out.
+                note: { type: [string, "null"], maxLength: 500, description: One line. }
+                category_id:
+                  type: [string, "null"]
+                  description: >-
+                    The category of the adjustment: of the kind `income` when the real balance is higher than the app's, of
+                    the kind `expense` when it is lower.
+                fx_typed:
+                  type: [object, "null"]
+                  description: >-
+                    A rate for the adjustment, as for a new transaction. Only for an account in another currency than the base
+                    currency, and only needed after `422 exchange_rate_missing`.
+                  required: [rate, per]
+                  additionalProperties: false
+                  properties:
+                    rate: { type: string, description: 'A decimal above zero with at most 8 decimals, such as "48.25".' }
+                    per: { type: string, description: The currency one unit of which this is the price of. }
+      responses:
+        "201":
+          description: Compared, and the difference recorded if there was one.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: "#/components/schemas/Reconciliation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `balance_changed` (`details.app_balance`): the app's balance of that day is another one now. `adjustment_pending`
+            (`details.transaction_id`): the last adjustment still waits. `account_is_archived`: restore the account first. `idempotency_in_progress`: the first request with this key is still running.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`. `exchange_rate_missing` (`details.base`, `details.quote`, `details.on`): there is no rate for
+            that day or before, send `fx_typed`. `amount_out_of_range` (`details.currency`): the adjustment in the base
+            currency is too large. `balance_out_of_range` (`details.currency`). `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /accounts/{id}/reconciliations:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: listReconciliations
+      summary: When the balance of an account was compared, and what came of it
+      description: >-
+        Needs `accounts.view`. Cursor-paginated, the last one recorded first. Whoever sees the account now sees all of it: the
+        history of a private account is its owner's alone, and when an account is shared its history is shared with it.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Reconciliation" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
 components:
   schemas:
+    AccountBalanceOnDay:
+      type: object
+      required: ["on", balance, waiting_adjustment]
+      additionalProperties: false
+      properties:
+        "on": { type: string, format: date, description: The day that was asked for. }
+        balance: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "At the end of that day, with the sign of `current_balance`." }
+        waiting_adjustment:
+          description: >-
+            The adjustment of an earlier comparison that is not in the balance yet, whatever day was asked for. Null when there
+            is none, which is what comparing again needs.
+          anyOf:
+            - type: object
+              required: [transaction_id, status, statement_on, difference]
+              additionalProperties: false
+              properties:
+                transaction_id: { $ref: "#/components/schemas/Ulid" }
+                status: { type: string, enum: [draft, pending] }
+                statement_on: { type: string, format: date, description: The day that was compared. }
+                difference: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What it will change the balance by, signed as `difference` of a reconciliation." }
+            - { type: "null" }
+    Reconciliation:
+      type: object
+      required: [id, statement_on, statement_balance, app_balance, difference, note, adjustment, created_by, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        statement_on: { type: string, format: date }
+        statement_balance: { allOf: [{ $ref: "#/components/schemas/Money" }], description: The real balance at the end of that day. }
+        app_balance: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What the app had for that day then. }
+        difference:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: "`statement_balance` minus `app_balance`: above zero when there was more than the app knew of."
+        note: { type: [string, "null"] }
+        adjustment:
+          description: >-
+            The transaction that records the difference. Null when there was no difference, or when the transaction is gone.
+          anyOf:
+            - type: object
+              required: [transaction_id, status]
+              additionalProperties: false
+              properties:
+                transaction_id: { $ref: "#/components/schemas/Ulid" }
+                status:
+                  type: string
+                  enum: [draft, pending, posted, void]
+                  description: "`pending`: it waits and is not in the balance yet. `void`: it was cancelled, so the difference is there again."
+            - { type: "null" }
+        created_by:
+          description: Who compared it. Null when the app no longer knows.
+          anyOf:
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+            - { type: "null" }
+        created_at: { type: string, format: date-time }
     AccountInstitution:
       type: [string, "null"]
       maxLength: 100
@@ -311,7 +534,7 @@ components:
         can:
           type: object
           description: What the caller may do with it.
-          required: [update, delete, archive, change_visibility]
+          required: [update, delete, archive, change_visibility, reconcile]
           additionalProperties: false
           properties:
             update: { type: boolean, description: Also decides about restoring it. }
@@ -320,6 +543,7 @@ components:
             change_visibility:
               type: boolean
               description: True for the creator of a shared account and for the owner of a private one. Always false on a custody.
+            reconcile: { type: boolean, description: "Whether POST /accounts/{id}/reconcile is open to them. False on an archived account." }
         created_at: { type: string, format: date-time }
     AccountResponse:
       type: object

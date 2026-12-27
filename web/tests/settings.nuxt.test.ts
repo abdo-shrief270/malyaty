@@ -308,6 +308,13 @@ describe('usage, activity and the workspace', () => {
     expect(labels.map((item) => item.text())).toEqual([label])
   })
 
+  it('does not call a member who paid from a private account the system', async () => {
+    const api = new FakeApi().on('GET', '/activity', ok({ data: [{ ...data.activity[1], action: 'due.payment_added', subject_type: 'due' }], meta: { next_cursor: null } }))
+    const text = (await open('/en/app/settings/activity', api)).get('activity').text()
+    expect(text).toContain('A member, not named')
+    expect(text).not.toContain('The system')
+  })
+
   it('saves the workspace and shows the new name in the switcher', async () => {
     const api = new FakeApi().on('PATCH', '/workspaces/*', ({ body }) => ok({ data: { ...data.personal, ...body } }))
     const view = await open('/en/app/settings/workspace', api)

@@ -3,10 +3,16 @@
 namespace App\Modules\Contacts;
 
 use App\Modules\Attachments\Support\AttachableTypes;
+use App\Modules\Contacts\Listeners\CountDuePayments;
+use App\Modules\Contacts\Listeners\KeepPayingTransaction;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Support\ContactUsage;
+use App\Modules\Transactions\Events\TransactionEffectChanged;
+use App\Modules\Transactions\Models\Transaction;
+use App\Modules\Transactions\Support\TransactionHolds;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 final class ContactsServiceProvider extends ServiceProvider
@@ -22,5 +28,11 @@ final class ContactsServiceProvider extends ServiceProvider
         // Both are also the `subject_type` in the activity log.
         Relation::morphMap(['contact' => Contact::class]);
         $this->app->make(AttachableTypes::class)->register('due', Due::class, 'contacts');
+
+        // The transactions that pay a due.
+        Event::listen(TransactionEffectChanged::class, CountDuePayments::class);
+        $this->app->make(TransactionHolds::class)->register('contacts', KeepPayingTransaction::holds(...));
+        Event::listen('eloquent.updating: '.Transaction::class, [KeepPayingTransaction::class, 'updating']);
+        Event::listen('eloquent.deleted: '.Transaction::class, [KeepPayingTransaction::class, 'deleted']);
     }
 }

@@ -181,6 +181,6 @@ export class ContactsApi extends FakeApi {
 export function viewer(): ContactsApi {
   const api = new ContactsApi(['contacts.view', 'dues.view', 'attachments.view'])
   api.contacts = data.contacts.map((item) => ({ ...item, can: { update: false, delete: false } }))
-  api.dues = data.dues.map((item) => ({ ...item, can: { update: false, cancel: false, delete: false } }))
+  api.dues = data.dues.map((item) => ({ ...item, can: { update: false, cancel: false, delete: false, settle: false } }))
   return api
 }

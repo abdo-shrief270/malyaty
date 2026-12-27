@@ -288,6 +288,7 @@ const Map<String, String> stringsAr = {
   'activity.empty': 'لم يُسجَّل شيء بعد.',
   'activity.intro': 'من غيّر ماذا في مساحة العمل هذه، الأحدث أولًا.',
   'activity.someone': 'عضو سابق',
+  'activity.unnamed': 'عضو، دون ذكر اسمه',
   'activity.system': 'النظام',
   'activity.title': 'السجل',
   'activity.via_support': 'عبر دعم {app}',

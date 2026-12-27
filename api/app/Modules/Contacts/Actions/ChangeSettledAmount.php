@@ -9,17 +9,13 @@ use App\Modules\Kernel\Money\Money;
 use InvalidArgumentException;
 
 /**
- * Adds a payment to what is settled of a due, or takes one back, for the module that writes `due_payments` (WP-108):
- *
- *     DB::transaction(function () use ($due, $transaction, $amount) {
- *         DuePayment::query()->create(['due_id' => $due->id, 'transaction_id' => $transaction->id, 'amount' => $amount]);
- *         $this->changeSettledAmount->handle($due, $amount);                 // or $amount->negated()
- *     });
+ * Adds to what is settled of a due, or takes something back. Called by Support\DuePayments, with the difference between the
+ * posted payments and what was settled before. To pay a due use RecordDuePayment or LinkDuePayment.
  *
  * Two payments at once take turns on the due's row, so together they never settle more than is owed. The status follows,
  * and DueSettled is raised when nothing is left. It checks no permission and works for every kind.
  *
- * Refused, with codes the calling endpoint declares in its contract: `409 due_over_settled` when more would be settled
+ * Refused, with codes the contract declares: `409 due_over_settled` when more would be settled
  * than is owed (`details.remaining`), `409 due_cancelled`, and `422 due_currency_mismatch` (`details.currency`).
  */
 final class ChangeSettledAmount
@@ -28,8 +24,9 @@ final class ChangeSettledAmount
 
     /**
      * @param  Money  $change  in the currency of the due: positive for a payment, negative for one that is taken back
+     * @param  bool  $withoutActor  the activity log does not say who did it, see DuePayments
      */
-    public function handle(Due $due, Money $change): Due
+    public function handle(Due $due, Money $change, bool $withoutActor = false): Due
     {
         if ($change->isZero()) {
             throw new InvalidArgumentException('A payment of nothing changes nothing.');
@@ -51,6 +48,6 @@ final class ChangeSettledAmount
             }
 
             $due->settled = $due->settled->plus($change);
-        });
+        }, $withoutActor);
     }
 }

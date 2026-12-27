@@ -103,10 +103,12 @@ void main() {
 
   test('the actions of the activity log are those of the API', () {
     final written = <String>{};
-    for (final name in ['ContactTest', 'DueTest']) {
+    for (final name in ['ContactTest', 'DueTest', 'SettleTest']) {
       final source = File('../api/app/Modules/Contacts/Tests/$name.php').readAsStringSync();
       written.addAll(
-        RegExp(r"'((?:contact|due)\.(?:created|updated|deleted))'").allMatches(source).map((m) => m.group(1)!),
+        RegExp(r"'((?:contact|due)\.(?:created|updated|deleted|payment_added|payment_removed))'")
+            .allMatches(source)
+            .map((m) => m.group(1)!),
       );
     }
     expect({

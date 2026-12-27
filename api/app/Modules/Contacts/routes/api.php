@@ -2,6 +2,7 @@
 
 use App\Modules\Contacts\Http\Controllers\ContactController;
 use App\Modules\Contacts\Http\Controllers\DueController;
+use App\Modules\Contacts\Http\Controllers\DuePaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('tenant')->group(function (): void {
@@ -17,4 +18,6 @@ Route::middleware('tenant')->group(function (): void {
     Route::get('dues/{id}', [DueController::class, 'show'])->whereUlid('id');
     Route::patch('dues/{id}', [DueController::class, 'update'])->whereUlid('id');
     Route::delete('dues/{id}', [DueController::class, 'destroy'])->whereUlid('id');
+    Route::post('dues/{id}/settle', [DuePaymentController::class, 'store'])->whereUlid('id')->middleware('idempotent');
+    Route::delete('dues/{id}/payments/{payment}', [DuePaymentController::class, 'destroy'])->whereUlid(['id', 'payment']);
 });

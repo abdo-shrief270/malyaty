@@ -70,6 +70,7 @@ export const due = (own: string, of: string, title: string, changes: Partial<Due
     amount,
     settled,
     remaining: { ...amount, amount: status === 'cancelled' ? 0 : amount.amount - settled.amount },
+    waiting: { ...amount, amount: 0 },
     due_on: null,
     status,
     is_overdue: false,
@@ -77,17 +78,17 @@ export const due = (own: string, of: string, title: string, changes: Partial<Due
     project_id: null,
     notes: null,
     attachments: [],
-    can: { update: true, cancel: settled.amount === 0, delete: settled.amount === 0 },
+    can: { update: true, cancel: settled.amount === 0, delete: settled.amount === 0, settle: status === 'open' || status === 'partial' },
     created_at: '2026-12-12T08:00:00Z',
     ...changes,
   }
 }
 
-const nothing = { update: false, cancel: false, delete: false }
+const nothing = { update: false, cancel: false, delete: false, settle: false }
 
 /** The oldest first. */
 export const dues: Due[] = [
-  due(ids.settled, ids.ahmed, 'Taxi', { amount: egp(9000), settled: egp(9000), status: 'settled', due_on: '2026-12-01', can: { update: true, cancel: false, delete: false } }),
+  due(ids.settled, ids.ahmed, 'Taxi', { amount: egp(9000), settled: egp(9000), status: 'settled', due_on: '2026-12-01', can: { update: true, cancel: false, delete: false, settle: false } }),
   due(ids.forgiven, ids.ahmed, 'Lost book', { amount: egp(12000), status: 'cancelled' }),
   due(ids.dinner, ids.ahmed, 'Dinner on Thursday', { amount: egp(45050), notes: 'He pays on Sunday.' }),
   due(ids.kitchen, ids.mona, 'باقي حساب المطبخ', { amount: egp(1000000), settled: egp(250000), status: 'partial', due_on: '2026-12-18', is_overdue: true }),

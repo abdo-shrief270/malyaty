@@ -293,6 +293,7 @@ const Map<String, String> stringsEn = {
   'activity.empty': 'Nothing has been recorded yet.',
   'activity.intro': 'Who changed what in this workspace, newest first.',
   'activity.someone': 'A former member',
+  'activity.unnamed': 'A member, not named',
   'activity.system': 'The system',
   'activity.title': 'Activity',
   'activity.via_support': 'Through {app} support',

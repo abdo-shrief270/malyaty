@@ -25,7 +25,7 @@ final class DueController
         $dues = $request->filter(Due::query(), $rates->today());
 
         return CursorPage::respond(
-            (clone $dues)->with(['contact', 'attachments'])->orderBy(...$request->order()),
+            (clone $dues)->withWaiting()->with(['contact', 'attachments'])->orderBy(...$request->order()),
             $request,
             DueResource::class,
             ['totals' => $totals->of($dues)],
@@ -37,14 +37,14 @@ final class DueController
         $due = Due::query()->findOrFail($id);
         Gate::authorize('view', $due);
 
-        return new DueResource($due);
+        return DueResource::one($due);
     }
 
     public function store(SaveDueRequest $request, CreateDue $create): JsonResponse
     {
         Gate::authorize('create', Due::class);
 
-        return (new DueResource($create->handle($request->newDue())))->response()->setStatusCode(201);
+        return DueResource::one($create->handle($request->newDue()))->response()->setStatusCode(201);
     }
 
     public function update(SaveDueRequest $request, string $id, UpdateDue $update): DueResource
@@ -52,7 +52,7 @@ final class DueController
         $due = Due::query()->findOrFail($id);
         Gate::authorize('update', $due);
 
-        return new DueResource($update->handle($due, $request->changes()));
+        return DueResource::one($update->handle($due, $request->changes()));
     }
 
     public function destroy(string $id, DeleteDue $delete): Response

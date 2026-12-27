@@ -124,9 +124,10 @@ accounts [Accounts] T SD
   created_by? fk users   -- only they may make it private
 
 reconciliations [Accounts] T
-  account_id fk | statement_on | statement_balance_amount
-  app_balance_amount | difference_amount
-  adjustment_transaction_id? | created_by fk users
+  account_id fk | statement_on | currency | statement_balance_amount
+  app_balance_amount | difference_amount | note?
+  adjustment_transaction_id? | created_by? fk users
+  -- never read without its account, whose visibility decides
 
 categories [Categories] T
   parent_id? fk self | kind enum(income,expense) | name | icon? | color?
@@ -198,7 +199,8 @@ dues [Contacts] T SD
   -- a vendor_bill and a loan may have no origin: the bill has no table of its own
 
 due_payments [Contacts] T
-  due_id fk | transaction_id fk | amount
+  due_id fk | transaction_id fk | amount | currency | created_by? fk users
+  -- dues.settled_amount is the sum of those whose transaction is posted
 ```
 
 ## E. Scheduled items

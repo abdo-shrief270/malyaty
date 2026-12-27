@@ -195,4 +195,6 @@ const Map<String, String> contactsAr = {
   'activity.action.due.created': 'أضاف مبلغًا مستحقًا',
   'activity.action.due.updated': 'عدّل مبلغًا مستحقًا',
   'activity.action.due.deleted': 'حذف مبلغًا مستحقًا',
+  'activity.action.due.payment_added': 'أضاف دفعة إلى مبلغ مستحق',
+  'activity.action.due.payment_removed': 'أزال دفعة من مبلغ مستحق',
 };

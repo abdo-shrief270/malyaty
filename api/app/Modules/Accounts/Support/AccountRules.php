@@ -49,9 +49,13 @@ final class AccountRules
         return min((int) $accounts->max('sort') + 1, Account::MAX_SORT);
     }
 
-    /** `422 validation_failed` on a field, with a message of this module. */
-    public static function invalid(string $field, string $message): ApiException
+    /**
+     * `422 validation_failed` on a field, with a message of this module.
+     *
+     * @param  array<string, int|string>  $replace
+     */
+    public static function invalid(string $field, string $message, array $replace = []): ApiException
     {
-        return ApiException::unprocessable('validation_failed', details: ['fields' => [$field => [__('accounts::errors.'.$message)]]]);
+        return ApiException::unprocessable('validation_failed', details: ['fields' => [$field => [__('accounts::errors.'.$message, $replace)]]]);
     }
 }

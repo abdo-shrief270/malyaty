@@ -3,12 +3,14 @@
 use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Kernel\Activity\ActivityLogger;
+use App\Modules\Kernel\Activity\ImpersonationContext;
 use App\Modules\Kernel\Tenancy\NoWorkspaceBound;
 use App\Modules\Kernel\Testing\TenantFixtureTable;
 use App\Modules\Kernel\Tests\Fixtures\Modules\Notes\Models\Note;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Support\Str;
 
 it('records who did what to which row, in the bound workspace', function () {
     $workspace = Tenants::workspace();
@@ -27,6 +29,25 @@ it('records who did what to which row, in the bound workspace', function () {
         ->and($log->subject_id)->toBe($workspace->id)
         ->and($log->changes)->toEqual(['name' => ['old' => 'Test workspace', 'new' => 'Renamed']])
         ->and($log->created_at)->not->toBeNull();
+});
+
+it('leaves out who did it when that is private, and keeps the marker of support', function () {
+    $workspace = Tenants::workspace();
+    [$admin, $support] = [Tenants::member($workspace, Role::ADMIN), User::factory()->create()];
+    $record = fn (bool $withoutActor, ?string $userId = null) => Tenants::within($workspace, fn () => app(ActivityLogger::class)
+        ->record('workspace.updated', $workspace, ['name' => 'x'], $userId, withoutActor: $withoutActor)->refresh(), as: $admin);
+    $actor = ['user_id', 'ip', 'user_agent', 'impersonated_by', 'impersonation_id'];
+
+    expect($record(false)->only(['user_id', 'ip']))->toBe(['user_id' => $admin->id, 'ip' => '127.0.0.1'])
+        ->and($record(true)->only($actor))->toBe(array_fill_keys($actor, null))
+        ->and($record(true, $admin->id)->user_id)->toBeNull();
+    $this->actingAs($workspace->owner);
+    app(ImpersonationContext::class)->begin($support->id, $id = strtolower((string) Str::ulid()));
+    expect($record(true)->only($actor))->toBe(['user_id' => null, 'ip' => null, 'user_agent' => null, 'impersonated_by' => $support->id, 'impersonation_id' => $id]);
+    app(ImpersonationContext::class)->forget();
+
+    $entries = Tenants::as($this, $workspace->owner, $workspace)->getJson('/api/v1/activity?filter[action]=workspace.updated')->assertOk()->assertContract()->json('data');
+    expect(array_map(fn (array $entry) => [$entry['user']['id'] ?? null, $entry['via_support']], $entries))->toBe([[null, true], [null, false], [null, false], [$admin->id, false]]);
 });
 
 it('never writes secrets or timestamps into the changes', function () {

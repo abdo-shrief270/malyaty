@@ -164,4 +164,5 @@ const Map<String, String> accountsAr = {
   'activity.action.account.archived': 'نقل حسابًا إلى الأرشيف',
   'activity.action.account.deleted': 'حذف حسابًا',
   'activity.action.account.visibility_changed': 'غيّر من يرى حسابًا',
+  'activity.action.account.reconciled': 'طابق حسابًا مع كشفه',
 };
