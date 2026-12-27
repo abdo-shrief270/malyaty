@@ -1,6 +1,6 @@
 import type { Money } from '~/types/api'
 import type { Attachment } from '#layers/attachments/app/types/attachments'
-import type { Contact, ContactOpenBalance, Due, DueDirection } from '#layers/contacts/app/types/contacts'
+import type { Contact, ContactOpenBalance, Due, DueDirection, DuePayment } from '#layers/contacts/app/types/contacts'
 import * as shell from '../../../../tests/fixtures/data'
 import { FakeApi, fail, noContent, ok, type FakeRequest } from '../../../../tests/support/fake-api'
 import { attachment } from '../../../attachments/tests/fixtures/attachments'
@@ -89,14 +89,14 @@ export class ContactsApi extends FakeApi {
         const own = counted.filter((item) => item.direction === direction)
         return { amount: this.inBase(own.map((item) => item.amount)), remaining: this.inBase(own.map((item) => item.remaining)) }
       }
-      return ok({ data: rows, meta: { next_cursor, totals: { receivable: total('receivable'), payable: total('payable'), ...this.conversion(counted.map((item) => item.amount)) } } })
+      return ok({ data: rows.map(({ payments: _payments, ...item }) => item), meta: { next_cursor, totals: { receivable: total('receivable'), payable: total('payable'), ...this.conversion(counted.map((item) => item.amount)) } } })
     })
     this.on('POST', '/dues', ({ body, headers }) => {
       const key = headers['idempotency-key'] ?? ''
       const before = this.kept.get(key)
       if (before) return before
       const { contact_id: contactId, ...fields } = body as unknown as { contact_id: string } & Partial<Due>
-      const created = { ...data.due(this.nextId(), data.ids.ahmed, String(fields.title), fields), contact: this.summary(contactId) }
+      const created = { ...data.due(this.nextId(), data.ids.ahmed, String(fields.title), fields), contact: this.summary(contactId), payments: [] }
       this.dues = [...this.dues, created]
       const answer = { status: 201, body: { data: created } }
       this.kept.set(key, answer)
@@ -104,7 +104,7 @@ export class ContactsApi extends FakeApi {
     })
     this.on('GET', '/dues/*', (_request, [id]) => {
       const found = this.dues.find((item) => item.id === id)
-      return found ? ok({ data: found }) : fail(404, 'not_found')
+      return found ? ok({ data: { ...found, payments: found.payments ?? [] } }) : fail(404, 'not_found')
     })
     this.on('PATCH', '/dues/*', ({ body }, [id]) => {
       const { contact_id: contactId, is_cancelled: isCancelled, ...fields } = (body ?? {}) as { contact_id?: string; is_cancelled?: boolean } & Partial<Due>
@@ -116,7 +116,13 @@ export class ContactsApi extends FakeApi {
         return { ...item, ...fields, ...(contactId ? { contact: this.summary(contactId) } : {}), settled, status, remaining: { ...amount, amount: status === 'cancelled' ? 0 : amount.amount - settled.amount } }
       })
       const found = this.dues.find((item) => item.id === id)
-      return found ? ok({ data: found }) : fail(404, 'not_found')
+      return found ? ok({ data: { ...found, payments: found.payments ?? [] } }) : fail(404, 'not_found')
+    })
+    this.on('DELETE', '/dues/*/payments/*', (_request, [id, payment]) => {
+      const found = this.dues.find((item) => item.id === id)
+      if (!found?.payments?.some((item) => item.id === payment)) return fail(404, 'not_found')
+      this.pay(found, found.payments.filter((item) => item.id !== payment))
+      return noContent()
     })
     this.on('DELETE', '/dues/*', (_request, [id]) => {
       this.dues = this.dues.filter((item) => item.id !== id)
@@ -128,6 +134,27 @@ export class ContactsApi extends FakeApi {
       this.dues = this.dues.map((item) => (item.id === added.attachable_id ? { ...item, attachments: [...item.attachments, added] } : item))
       return { status: 201, body: { data: added } }
     })
+  }
+
+  /** Gives a due these payments: what is settled, waiting and left follows from them. */
+  pay(due: Due, payments: DuePayment[]): Due {
+    const sum = (counts: (payment: DuePayment) => boolean): Money => ({ ...due.amount, amount: payments.filter(counts).reduce((total, { amount }) => total + amount.amount, 0) })
+    const settled = sum((payment) => payment.status === 'posted')
+    const waiting = sum((payment) => ['draft', 'pending'].includes(payment.status))
+    const remaining = { ...due.amount, amount: due.amount.amount - settled.amount }
+    const isFree = !settled.amount && !waiting.amount
+    const now: Due = {
+      ...due,
+      settled,
+      waiting,
+      remaining,
+      status: !remaining.amount ? 'settled' : settled.amount ? 'partial' : 'open',
+      is_overdue: due.is_overdue && !!remaining.amount,
+      payments,
+      can: due.origin ? { ...due.can, settle: remaining.amount > waiting.amount } : { update: true, cancel: isFree, delete: isFree, settle: remaining.amount > waiting.amount },
+    }
+    this.dues = this.dues.map((item) => (item.id === due.id ? now : item))
+    return now
   }
 
   /** The two entries as the API sends them to who holds the keys. */
@@ -181,6 +208,6 @@ export class ContactsApi extends FakeApi {
 export function viewer(): ContactsApi {
   const api = new ContactsApi(['contacts.view', 'dues.view', 'attachments.view'])
   api.contacts = data.contacts.map((item) => ({ ...item, can: { update: false, delete: false } }))
-  api.dues = data.dues.map((item) => ({ ...item, can: { update: false, cancel: false, delete: false, settle: false } }))
+  api.dues = data.dues.map((item) => ({ ...item, payments: item.payments?.map((payment) => ({ ...payment, ...data.hidden, can: { remove: false } })), can: { update: false, cancel: false, delete: false, settle: false } }))
   return api
 }

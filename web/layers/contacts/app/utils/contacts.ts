@@ -1,4 +1,5 @@
-import type { Contact, ContactInput, ContactRole, DueDirection, DueKind, DueStatus, ContactSummary } from '../types/contacts'
+import type { Money } from '~/types/api'
+import type { Contact, ContactInput, ContactRole, ContactSummary, Due, DueDirection, DueKind, DuePayment, DueStatus } from '../types/contacts'
 
 export const contactRoles = ['client', 'vendor', 'employee', 'person'] as const satisfies readonly ContactRole[]
 export const dueKinds = ['loan', 'shared_expense', 'milestone', 'invoice', 'vendor_bill', 'expense_claim', 'other'] as const satisfies readonly DueKind[]
@@ -41,6 +42,12 @@ export const emailHref = (email: string): string => `mailto:${email.split('@').m
 export const FIRST_DUE_DAY = '1900-01-01'
 export const LAST_DUE_DAY = '2200-12-31'
 export const isDueDay = (day: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= FIRST_DUE_DAY && day <= LAST_DUE_DAY
+
+/** What can still be paid of a due: what waits is taken already. */
+export const leftOf = ({ remaining, waiting }: Pick<Due, 'remaining' | 'waiting'>): Money => ({ ...remaining, amount: Math.max(0, remaining.amount - waiting.amount) })
+/** What cannot be taken back by lowering the amount: paid, or waiting to be. */
+export const takenOf = ({ settled, waiting }: Pick<Due, 'settled' | 'waiting'>): Money => ({ ...settled, amount: settled.amount + waiting.amount })
+export const isWaiting = ({ status }: Pick<DuePayment, 'status'>): boolean => status === 'draft' || status === 'pending'
 
 /** Whether what is on screen may be out of date after this failure: changed after all, or changed by somebody else. */
 export function isBehind(cause: unknown): boolean {

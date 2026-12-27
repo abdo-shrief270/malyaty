@@ -67,6 +67,24 @@ export type DueDirection = 'receivable' | 'payable'
 export type DueKind = 'loan' | 'shared_expense' | 'milestone' | 'invoice' | 'vendor_bill' | 'expense_claim' | 'other'
 export type DueStatus = 'open' | 'partial' | 'settled' | 'cancelled'
 
+export type DuePaymentStatus = 'draft' | 'pending' | 'posted' | 'void'
+
+/** A payment of a due: the transaction behind it, of which everybody who sees the due knows the amount and the day. */
+export interface DuePayment {
+  id: string
+  /** What it pays, in the currency of the due. */
+  amount: Money
+  occurred_on: string
+  /** Of the transaction. Only `posted` counts; `draft` and `pending` wait. */
+  status: DuePaymentStatus
+  /** The caller does not see the transaction: a private account of somebody else, or their role. */
+  is_hidden: boolean
+  transaction_id: string | null
+  created_by: { id: string; name: string } | null
+  created_at: string
+  can: { remove: boolean }
+}
+
 export interface Due {
   id: string
   contact: ContactSummary
@@ -86,6 +104,8 @@ export interface Due {
   project_id: string | null
   notes: string | null
   attachments: Attachment[]
+  /** Only in the answers with one due, the first one first. */
+  payments?: DuePayment[]
   can: { update: boolean; cancel: boolean; delete: boolean; settle: boolean }
   created_at: string
 }
@@ -98,6 +118,30 @@ export interface DueInput {
   amount: Money
   due_on: string | null
   notes: string | null
+}
+
+/** The body of POST /dues/{id}/settle: a payment that is recorded now. */
+export interface DuePaymentToRecord {
+  account_id: string
+  amount: Money
+  /** What moved in the account, when that is in another currency. */
+  paid?: Money
+  occurred_on: string
+  category_id?: string
+  description?: string
+  fx_typed?: { rate: string; per: string }
+  status: 'pending' | 'posted'
+}
+
+/** The same with a transaction that is recorded already. */
+export interface DuePaymentToLink {
+  transaction_id: string
+  amount?: Money
+}
+
+export interface DueSettled {
+  data: Due
+  meta: { payment_id: string }
 }
 
 export interface DueTotal {

@@ -1,5 +1,5 @@
 import type { Money } from '~/types/api'
-import type { Contact, ContactBalance, Due } from '#layers/contacts/app/types/contacts'
+import type { Contact, ContactBalance, Due, DuePayment } from '#layers/contacts/app/types/contacts'
 import * as shell from '../../../../tests/fixtures/data'
 
 // Sample answers of /contracts/openapi/contacts.yaml, checked against it by tests/contract.test.ts.
@@ -19,6 +19,10 @@ export const ids = {
   paper: id(24),
   settled: id(25),
   forgiven: id(26),
+  firstPart: id(40),
+  taxiPaid: id(41),
+  /** Of the transaction behind the first part. */
+  moved: id(60),
 }
 
 export const contactKeys = ['contacts.view', 'contacts.create', 'contacts.update', 'contacts.delete', 'contacts.manage']
@@ -84,14 +88,29 @@ export const due = (own: string, of: string, title: string, changes: Partial<Due
   }
 }
 
+export const payment = (own: string, amount: Money, changes: Partial<DuePayment> = {}): DuePayment => ({
+  id: own,
+  amount,
+  occurred_on: today,
+  status: 'posted',
+  is_hidden: false,
+  transaction_id: ids.moved,
+  created_by: { id: shell.ids.user, name: 'Omar Adel' },
+  created_at: '2026-12-22T08:00:00Z',
+  can: { remove: true },
+  ...changes,
+})
+/** What the others see of one from somebody's private account. */
+export const hidden = { is_hidden: true, transaction_id: null, created_by: null } satisfies Partial<DuePayment>
+
 const nothing = { update: false, cancel: false, delete: false, settle: false }
 
 /** The oldest first. */
 export const dues: Due[] = [
-  due(ids.settled, ids.ahmed, 'Taxi', { amount: egp(9000), settled: egp(9000), status: 'settled', due_on: '2026-12-01', can: { update: true, cancel: false, delete: false, settle: false } }),
+  due(ids.settled, ids.ahmed, 'Taxi', { amount: egp(9000), settled: egp(9000), status: 'settled', due_on: '2026-12-01', payments: [payment(ids.taxiPaid, egp(9000), { ...hidden, occurred_on: '2026-12-02' })], can: { update: true, cancel: false, delete: false, settle: false } }),
   due(ids.forgiven, ids.ahmed, 'Lost book', { amount: egp(12000), status: 'cancelled' }),
   due(ids.dinner, ids.ahmed, 'Dinner on Thursday', { amount: egp(45050), notes: 'He pays on Sunday.' }),
-  due(ids.kitchen, ids.mona, 'باقي حساب المطبخ', { amount: egp(1000000), settled: egp(250000), status: 'partial', due_on: '2026-12-18', is_overdue: true }),
+  due(ids.kitchen, ids.mona, 'باقي حساب المطبخ', { amount: egp(1000000), settled: egp(250000), status: 'partial', due_on: '2026-12-18', is_overdue: true, payments: [payment(ids.firstPart, egp(250000), { occurred_on: '2026-12-14' })] }),
   due(ids.website, ids.delta, 'Website, second half', { amount: usd(90000), due_on: '2027-01-12' }),
   due(ids.invoice, ids.delta, 'Invoice 014', { amount: egp(1850000), kind: 'invoice', due_on: '2026-12-28', origin: { type: 'invoice', id: id(90) }, can: nothing }),
   due(ids.paper, ids.delta, 'Paper and ink', { direction: 'payable', kind: 'vendor_bill', amount: egp(220000), due_on: '2026-12-20', is_overdue: true }),

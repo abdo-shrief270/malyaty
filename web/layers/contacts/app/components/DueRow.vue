@@ -17,7 +17,8 @@ const facts = computed(() => [
 
 <template>
   <!-- The title keeps some room beside a large amount, which goes under it when there is not enough. -->
-  <UiListRow class="relative [&>:first-child]:min-w-32" :data-due-id="due.id">
+  <!-- On a phone the button has a line with the amount, which stays at the end like that of the other rows. -->
+  <UiListRow class="relative [&>:first-child]:min-w-32" :class="{ 'max-sm:[&>:last-child]:basis-full max-sm:[&>:last-child]:flex-row-reverse max-sm:[&>:last-child]:justify-between': due.can.settle }" :data-due-id="due.id">
     <template #title>
       <!-- The whole row opens it. -->
       <NuxtLink :to="localePath(`/app/dues/${due.id}`)" class="after:absolute after:inset-0 after:rounded-nav focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"><bdi>{{ due.title }}</bdi></NuxtLink>
@@ -29,6 +30,8 @@ const facts = computed(() => [
     <template #end>
       <UiMoney v-if="isOwed" v-bind="due.remaining" :plus="due.direction === 'receivable'" class="wrap-anywhere text-amount" />
       <UiMoney v-else v-bind="due.amount" class="wrap-anywhere text-amount text-muted" />
+      <!-- Above the link of the row. -->
+      <UiButton v-if="due.can.settle" variant="secondary" size="sm" class="relative z-10" :to="localePath(`/app/dues/${due.id}/pay`)" :aria-label="t('dues.pay.of', { action: t(`dues.pay.title.${due.direction}`), title: isolate(due.title) })" data-testid="row-pay">{{ t(`dues.pay.title.${due.direction}`) }}</UiButton>
     </template>
   </UiListRow>
 </template>

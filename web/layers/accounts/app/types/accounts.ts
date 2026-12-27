@@ -1,3 +1,5 @@
+import type { TypedRate } from '#layers/transactions/app/types/transactions'
+
 // Shapes of /contracts/openapi/accounts.yaml. Keep them in step with the contract (tests/contract.test.ts).
 
 export type AccountType = 'cash' | 'bank' | 'wallet' | 'credit_card' | 'custody'
@@ -65,4 +67,44 @@ export interface AccountInput extends Partial<AccountChanges> {
   name: string
   currency: string
   holder_user_id?: string
+}
+
+/** The correction of an earlier comparison that is not in the balance yet. */
+export interface WaitingAdjustment {
+  transaction_id: string
+  status: 'draft' | 'pending'
+  statement_on: string
+  difference: AccountMoney
+}
+
+/** What the app has at the end of a day, signed as `current_balance`. */
+export interface AccountBalanceOnDay {
+  on: string
+  balance: AccountMoney
+  waiting_adjustment: WaitingAdjustment | null
+}
+
+/** One comparison of the app's balance with the real one. */
+export interface Reconciliation {
+  id: string
+  statement_on: string
+  statement_balance: AccountMoney
+  app_balance: AccountMoney
+  /** The real one minus the app's. */
+  difference: AccountMoney
+  note: string | null
+  /** The transaction that records the difference. Null when there was none, or when the transaction is gone. */
+  adjustment: { transaction_id: string; status: 'draft' | 'pending' | 'posted' | 'void' } | null
+  created_by: { id: string; name: string } | null
+  created_at: string
+}
+
+export interface ReconciliationInput {
+  statement_balance: AccountMoney
+  /** What the person compared with, so that nobody corrects an entry away that came in between. */
+  app_balance: AccountMoney
+  statement_on: string
+  note?: string | null
+  category_id?: string | null
+  fx_typed?: TypedRate
 }
