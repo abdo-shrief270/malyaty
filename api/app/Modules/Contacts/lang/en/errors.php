@@ -27,7 +27,7 @@ return [
 
     'amount_needed' => 'The transaction has another currency. Enter what it pays here, in :currency.',
     'transaction_unknown' => 'This transaction does not exist in this workspace.',
-    'transaction_is_void' => 'This transaction is void, so it pays nothing.',
+    'transaction_is_void' => 'This transaction is cancelled, so it pays nothing.',
     'transaction_is_transfer' => 'A transfer between accounts pays nobody. Choose an income or an expense.',
     'transaction_wrong_way_receivable' => 'This money is owed to you, so choose an income.',
     'transaction_wrong_way_payable' => 'You owe this money, so choose an expense.',
