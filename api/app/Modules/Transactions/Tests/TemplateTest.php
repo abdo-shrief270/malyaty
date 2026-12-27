@@ -48,6 +48,8 @@ it('records what it says today, or what the request says instead', function () {
     ($this->use)($id, ['amount' => money(5000), 'occurred_on' => '2026-03-01', 'description' => null, 'status' => 'draft'])->assertCreated()->assertContract()
         ->assertJsonPath('data.amount', money(5000))->assertJsonPath('data.lines.0.amount', money(5000))->assertJsonPath('data.occurred_on', '2026-03-01')->assertJsonPath('data.description', null)->assertJsonPath('data.status', 'draft');
     expect(balanceOf($this->account))->toBe(5500);
+    ($this->use)($id, ['type' => 'income'])->assertValidationFailed(['type'])->assertContract();
+    ($this->use)($id, ['type' => 'expense', 'status' => 'draft'])->assertCreated();
 
     // It may leave everything open but the type.
     $open = ($this->save)(['payload' => ['type' => 'expense']])->assertCreated()->assertContract()->json('data.id');

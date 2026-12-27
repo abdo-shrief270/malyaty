@@ -535,9 +535,9 @@ paths:
       summary: Record what a template says
       description: >-
         Needs `transactions.create`. Records an income, an expense or a transfer with today's date and `source: template`.
-        Each field of the body replaces the one of the template, `lines` as a whole; the type is the template's. What the
-        template names is checked again, because it may be gone, archived or hidden by now: a `422` then names the field,
-        which the request can replace.
+        Each field of the body replaces the one of the template, `lines` as a whole; the type is the template's, and another one is
+        refused. What the template names is checked again, because it may be gone, archived or hidden by now: a `422` then
+        names the field, which the request can replace.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }

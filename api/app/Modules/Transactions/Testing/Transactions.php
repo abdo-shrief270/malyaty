@@ -21,12 +21,15 @@ use PHPUnit\Framework\Assert;
  *     $draft = Transactions::expense($workspace, $account, 4500, ['status' => 'draft', 'lines' => [['category_id' => $id]]]);
  *     [$out, $in] = Transactions::transfer($workspace, $account, $other, 10000);
  *     Transactions::assertBalanced($workspace);                                                           // at the end
+ *
+ * @phpstan-type Details array{occurred_on?: string, description?: string|null, contact_id?: string|null, tag_ids?: list<string>, status?: string, source?: string, source_ref?: string|null, visibility?: string, fx_typed?: array{rate: string, per: string}|null}
+ * @phpstan-type Lines list<array{category_id?: string|null, amount?: Money, note?: string|null, project_id?: string|null, department_id?: string|null, cost_center_id?: string|null}>
  */
 final class Transactions
 {
     /**
      * @param  int  $amount  in minor units of the account's currency
-     * @param  array<string, mixed>  $data  more for CreateTransaction
+     * @param  Details&array{lines?: Lines}  $data  more for CreateTransaction
      */
     public static function expense(Workspace $workspace, Account $account, int $amount = 1000, array $data = [], ?User $as = null): Transaction
     {
@@ -35,7 +38,7 @@ final class Transactions
 
     /**
      * @param  int  $amount  in minor units of the account's currency
-     * @param  array<string, mixed>  $data  more for CreateTransaction
+     * @param  Details&array{lines?: Lines}  $data  more for CreateTransaction
      */
     public static function income(Workspace $workspace, Account $account, int $amount = 1000, array $data = [], ?User $as = null): Transaction
     {
@@ -44,7 +47,7 @@ final class Transactions
 
     /**
      * @param  int  $amount  in minor units of the currency of the first account
-     * @param  array<string, mixed>  $data  more for CreateTransfer; `received` when the currencies are different
+     * @param  Details&array{received?: Money}  $data  more for CreateTransfer; `received` when the currencies are different
      * @return array{Transaction, Transaction} the outgoing side and the other one
      */
     public static function transfer(Workspace $workspace, Account $from, Account $to, int $amount = 1000, array $data = [], ?User $as = null): array
@@ -77,7 +80,7 @@ final class Transactions
     }
 
     /**
-     * @param  array<string, mixed>  $data
+     * @param  Details&array{type: string, account_id: string, amount: Money, lines?: Lines}  $data
      */
     private static function create(Workspace $workspace, array $data, ?User $as): Transaction
     {

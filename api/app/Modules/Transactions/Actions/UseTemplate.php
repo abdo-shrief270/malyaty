@@ -5,6 +5,8 @@ namespace App\Modules\Transactions\Actions;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionTemplate;
 use App\Modules\Transactions\Support\EntryInput;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * Records what a template says, today unless the request says otherwise. Each field of the request takes the place of the
@@ -20,7 +22,9 @@ final class UseTemplate
      */
     public function handle(TransactionTemplate $template, array $overrides): Transaction
     {
-        $input = [...$template->payload, ...$overrides, 'type' => $template->payload['type']];
+        // Whoever names another type means something else than this template.
+        Validator::make($overrides, ['type' => ['sometimes', Rule::in([$template->payload['type']])]])->validate();
+        $input = [...$template->payload, ...$overrides];
         $from = ['source' => Transaction::TEMPLATE, 'source_ref' => $template->id];
 
         return $input['type'] === Transaction::TRANSFER
