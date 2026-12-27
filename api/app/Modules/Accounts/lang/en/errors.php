@@ -24,5 +24,5 @@ return [
     'difference_too_large' => 'The difference is too large to record. Check the balance.',
     'reconcile_archived' => 'This account is archived. Restore it before you compare its balance.',
     'adjustment_pending' => 'The last balance correction of this account is still waiting for approval. Compare the balance again once it is approved or voided.',
-    'adjustment_stays' => 'This transaction corrects a balance, so its amount, account, type and day stay as they are. Void it if it is wrong, and compare the balance again.',
+    'adjustment_stays' => 'This transaction corrects a balance, so its amount, account, type and day stay as they are. Cancel it if it is wrong, and compare the balance again.',
 ];

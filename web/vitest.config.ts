@@ -19,6 +19,8 @@ export default defineConfig({
         test: {
           name: 'nuxt',
           environment: 'nuxt',
+          // The first test of a file loads the whole app with all its layers: about three seconds, more on a busy machine.
+          testTimeout: 15_000,
           include: ['tests/**/*.nuxt.test.ts', 'layers/*/tests/**/*.nuxt.test.ts'],
         },
       }),

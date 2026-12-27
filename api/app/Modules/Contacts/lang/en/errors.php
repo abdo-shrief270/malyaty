@@ -27,12 +27,12 @@ return [
 
     'amount_needed' => 'The transaction has another currency. Enter what it pays here, in :currency.',
     'transaction_unknown' => 'This transaction does not exist in this workspace.',
-    'transaction_is_void' => 'This transaction is void, so it pays nothing.',
+    'transaction_is_void' => 'This transaction is cancelled, so it pays nothing.',
     'transaction_is_transfer' => 'A transfer between accounts pays nobody. Choose an income or an expense.',
     'transaction_wrong_way_receivable' => 'This money is owed to you, so choose an income.',
     'transaction_wrong_way_payable' => 'You owe this money, so choose an expense.',
     'transaction_of_other_contact' => 'This transaction is with another contact.',
     'transaction_already_linked' => 'This transaction pays this amount already. Take that payment off first if its amount is wrong.',
     'transaction_over_used' => 'This is more than what is left of the transaction. It may pay something else already.',
-    'transaction_pays_due' => 'This transaction pays an amount that was owed, so its amount, account, type and contact stay as they are. Void it, or take the payment off there first.',
+    'transaction_pays_due' => 'This transaction pays an amount that was owed, so its amount, account, type and contact stay as they are. Cancel it, or take the payment off there first.',
 ];

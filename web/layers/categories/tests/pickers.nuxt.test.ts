@@ -19,6 +19,7 @@ const kind = ref<CategoryKind>('expense')
 const required = ref(false)
 const tags = ref<TagSummary[]>([])
 const stayOpen = ref(true)
+const create = ref(true)
 const sent = vi.fn()
 
 beforeEach(() => {
@@ -26,7 +27,7 @@ beforeEach(() => {
   kind.value = 'expense'
   required.value = false
   tags.value = []
-  stayOpen.value = true
+  stayOpen.value = create.value = true
   sent.mockReset()
 })
 afterEach(() => void vi.useRealTimers())
@@ -39,7 +40,7 @@ const Form = defineComponent({
   setup: () => () =>
     h('form', { onSubmit: (event: Event) => (event.preventDefault(), sent()) }, [
       h(CategoryPicker, { modelValue: category.value, 'onUpdate:modelValue': (id: string | null) => (category.value = id), kind: kind.value, required: required.value, label: 'Category' }),
-      h(TagPicker, { modelValue: tags.value, 'onUpdate:modelValue': (value: TagSummary[]) => (tags.value = value), label: 'Tags', stayOpen: stayOpen.value }),
+      h(TagPicker, { modelValue: tags.value, 'onUpdate:modelValue': (value: TagSummary[]) => (tags.value = value), label: 'Tags', stayOpen: stayOpen.value, create: create.value }),
     ]),
 })
 
@@ -285,6 +286,16 @@ describe('TagPicker', () => {
     await vi.waitFor(() => expect(api.calls('GET', '/tags').at(-1)?.query.get('filter[name]')).toBe(name))
     await settle()
   }
+
+  it.each([
+    ['somebody who may add tags', () => new CategoriesApi(), true, 'Search or add'],
+    ['a viewer', viewer, true, 'Search tags'],
+    ['a filter', () => new CategoriesApi(), false, 'Search tags'],
+  ])('speaks of adding only where that can be done: %s', async (_who, api, mayCreate, words) => {
+    create.value = mayCreate
+    const { tag } = await openForm(api())
+    expect(tag.input().attributes('placeholder')).toBe(words)
+  })
 
   it('adds and takes off several tags from one open list', async () => {
     const { tag: picker, view } = await openForm(new CategoriesApi())

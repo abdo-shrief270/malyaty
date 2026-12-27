@@ -74,7 +74,8 @@ watch(query, () => {
 onBeforeUnmount(() => window.clearTimeout(timer))
 
 const searching = computed(() => answered.value !== query.value && !failure.value)
-const isNew = computed(() => props.create && can('categories.create') && !searching.value && answered.value !== null && nameKey(query.value) !== '' && !found.value.some((tag) => nameKey(tag.name) === nameKey(query.value)))
+const mayAdd = computed(() => props.create && can('categories.create'))
+const isNew = computed(() => mayAdd.value && !searching.value && answered.value !== null && nameKey(query.value) !== '' && !found.value.some((tag) => nameKey(tag.name) === nameKey(query.value)))
 const count = computed(() => (searching.value ? 0 : found.value.length + (isNew.value ? 1 : 0)))
 const has = (id: string): boolean => model.value.some((tag) => tag.id === id)
 
@@ -213,7 +214,7 @@ function onBlur(): void {
         :aria-describedby="describedBy"
         :aria-invalid="invalid || undefined"
         :disabled="disabled || !canView"
-        :placeholder="t('categories.tags.placeholder')"
+        :placeholder="t(mayAdd ? 'categories.tags.placeholder' : 'categories.tags.search')"
         class="min-h-12 w-full rounded-button border bg-ground ps-4 pe-12 text-start text-body text-ink disabled:bg-surface disabled:text-muted"
         :class="invalid ? 'border-danger' : 'border-muted/70'"
         data-testid="tag-picker"

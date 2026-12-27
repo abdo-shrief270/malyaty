@@ -6,14 +6,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
 import '../../../core/api/api_failure.dart';
+import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../attachments/attachments_feature.dart';
+import '../../transactions/transactions_feature.dart' show TransactionStatus;
 import '../domain/due.dart';
 import 'contact_screen.dart';
 import 'contacts_providers.dart';
 import 'due_form_screen.dart';
 import 'parts.dart';
+import 'payments_section.dart';
+import 'settle_screen.dart';
 
 /// Opens the screen of the due [id]. It needs `dues.view`.
 Future<void> openDue(BuildContext context, String id) =>
@@ -79,6 +83,25 @@ class _DuePageState extends ConsumerState<_DuePage> {
     await _run((changes) => changes.saveDue(due.id, {'is_cancelled': true}), context.t('dues.cancelled_done'));
   }
 
+  Future<void> _removePayment(Due due, DuePayment payment) async {
+    final confirmed = await showAppConfirm(
+      context,
+      title: context.t('dues.payment.remove_title'),
+      message: context.t(
+        switch (payment.status) {
+          TransactionStatus.recorded => 'dues.payment.remove_help',
+          TransactionStatus.cancelled => 'dues.payment.remove_help_cancelled',
+          _ => 'dues.payment.remove_help_waiting',
+        },
+        {'amount': ref.read(moneyFormatterProvider).format(payment.amount)},
+      ),
+      confirmLabel: context.t('dues.payment.remove'),
+      danger: true,
+    );
+    if (!confirmed || !mounted) return;
+    await _run((changes) => changes.removePayment(due.id, payment.id), context.t('dues.payment.removed'));
+  }
+
   Future<void> _reopen(Due due) =>
       _run((changes) => changes.saveDue(due.id, {'is_cancelled': false}), context.t('dues.reopened'));
 
@@ -138,12 +161,21 @@ class _DuePageState extends ConsumerState<_DuePage> {
       DueFigure(due, style: AppText.heroFigure),
       Text(due.title, style: AppText.rowTitle),
       ...dueStatus(context, due),
+      if (due.canSettle) ...[
+        const SectionGap(),
+        AppButton(
+          key: const Key('due-settle'),
+          label: context.t('dues.pay.${due.direction.name}'),
+          icon: due.direction == DueDirection.receivable ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight,
+          onPressed: _busy ? null : () => settleDue(context, due),
+        ),
+      ],
       const SectionGap(),
       AppListCard(
         children: [
-          // Under a paid or cancelled one the large figure is the whole amount already.
-          if (due.isOwed) money('dues.remaining', due.remaining),
-          money('dues.settled_so_far', due.settled),
+          if (due.settled.amount != 0) money('dues.paid', due.settled),
+          if (due.waiting case final waiting? when waiting.amount != 0) money('dues.waiting', waiting),
+          if (due.left.amount != 0) money('dues.left', due.left),
           money('dues.amount', due.amount),
           AppListRow(
             title: context.t('dues.day'),
@@ -164,6 +196,10 @@ class _DuePageState extends ConsumerState<_DuePage> {
           if (due.notes case final notes?) AppListRow(title: context.t('dues.notes'), caption: notes),
         ],
       ),
+      if (due.payments.isNotEmpty) ...[
+        const SectionGap(),
+        PaymentsSection(due: due, onRemove: _busy ? null : (payment) => _removePayment(due, payment)),
+      ],
       const SectionGap(),
       AttachmentsSection(
         recordType: 'due',

@@ -15,7 +15,8 @@ export 'presentation/parts.dart' show AccountBalance, AccountIcon, AccountRow, b
 /// Accounts and their balances (WP-102): the `accounts` entry of the navigation and the `account_balances` tile on the
 /// home screen. Other features import this file for [pickAccount] and the shared [accountsProvider]; after a write that
 /// moved balances they call `ref.read(accountsLoaderProvider.notifier).balancesChanged()`. What they add to the screen of an
-/// account goes into [accountExtrasProvider].
+/// account goes into [accountExtrasProvider]. Comparing a balance with the real one (WP-108) records a transaction, so this
+/// feature uses the form parts of the transactions.
 final accountsFeature = Feature(
   key: 'accounts',
   strings: const {'ar': accountsAr, 'en': accountsEn},

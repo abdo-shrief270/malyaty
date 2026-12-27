@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_failure.dart';
+import '../../../core/api/idempotency_key.dart';
 import '../../../core/api/json.dart';
 import '../../../core/session/session_providers.dart';
 import '../domain/account.dart';
+import '../domain/reconciliation.dart';
 
 /// The routes of contracts/openapi/accounts.yaml.
 class AccountsApi {
@@ -71,6 +73,30 @@ class AccountsApi {
   Future<Account> archive(String id) async => _account(await _api.post('/accounts/$id/archive'));
 
   Future<void> delete(String id) => _api.delete('/accounts/$id');
+
+  /// What the app has at the end of the day [on] (`YYYY-MM-DD`). Without one it is today of the workspace.
+  Future<BalanceOnDay> balanceOn(String id, String? on) async {
+    final data = asJson((await _api.get('/accounts/$id/balance', query: {'on': on}))['data']);
+    // Not the documented answer. It must not look like "nothing in it".
+    if (data['balance'] is! Json) throw const ServerFailure(code: 'unexpected_response');
+    return BalanceOnDay.fromJson(data);
+  }
+
+  Future<Reconciliation> reconcile(String id, Json body, {required IdempotencyKey once}) async {
+    final data = asJson((await _api.post('/accounts/$id/reconcile', body: body, idempotency: once))['data']);
+    if (asString(data['id']).isEmpty) throw const ServerFailure(code: 'unexpected_response');
+    return Reconciliation.fromJson(data);
+  }
+
+  /// One page, the last one recorded first.
+  Future<({List<Reconciliation> items, String? nextCursor})> reconciliations(String id, {String? cursor}) async {
+    final json = await _api.get('/accounts/$id/reconciliations', query: {'limit': '10', 'cursor': cursor});
+    if (json['data'] is! List) throw const ServerFailure(code: 'unexpected_response');
+    return (
+      items: asJsonList(json['data']).map(Reconciliation.fromJson).toList(),
+      nextCursor: asStringOrNull(asJson(json['meta'])['next_cursor']),
+    );
+  }
 
   /// What a write answers with. Without an id nobody knows what became of it: the same as no answer.
   static Account _account(Json json) {

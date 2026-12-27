@@ -192,12 +192,86 @@
     "transactions": {
       "see": "See transactions",
       "add": "Add a transaction"
+    },
+    "check": {
+      "action": "Check the balance",
+      "title": "Check the balance",
+      "day": "On which day?",
+      "day_hint": "The balance at the end of that day.",
+      "day_missing": "Choose a date.",
+      "day_ahead": "This day has not come yet. Choose today or an earlier day.",
+      "day_early": "The app knows this account since {date}. Choose that day or a later one.",
+      "app": "The app has",
+      "real": "What is really in it?",
+      "real_hint": "Put a minus sign if it is below zero.",
+      "real_owed": "How much do you owe?",
+      "real_ahead": "How much does the bank owe you?",
+      "bank_owes": "I paid more than I owed: the bank owes me",
+      "missing": "Write the amount, or 0.",
+      "too_far": "The difference is too large to record. Check the amount.",
+      "difference": "Difference",
+      "same": "It matches",
+      "same_text": "Nothing is corrected. We only keep the day you checked it.",
+      "more": "{amount} more than the app has.",
+      "less": "{amount} less than the app has.",
+      "owe_more": "You owe {amount} more than the app has.",
+      "owe_less": "You owe {amount} less than the app has.",
+      "ahead_more": "The bank owes you {amount} more than the app has.",
+      "ahead_less": "The bank owes you {amount} less than the app has.",
+      "goes_income": "It is recorded as received.",
+      "goes_expense": "It is recorded as spent.",
+      "changed": "The balance in the app changed meanwhile, so nothing was recorded. Look at the new difference and save again.",
+      "more_fields": "More: category and note",
+      "category": "Category of the correction",
+      "category_later": "You can choose a category once there is a difference.",
+      "note": "Note (optional)",
+      "no_change": "You may not check the balance of this account.",
+      "archived": "This account is archived. Restore it before you check its balance.",
+      "waiting": {
+        "title": "The last correction still waits",
+        "text": "You checked the balance of {date}, and the correction of {amount} is not in the balance yet. Check again once it is recorded or cancelled.",
+        "short": "It is not in the balance yet. Check again once it is recorded or cancelled.",
+        "see": "See the correction",
+        "again": "Look again"
+      },
+      "done": {
+        "same": "It matches. We kept the day.",
+        "posted": "The correction is recorded.",
+        "waiting": "The correction waits for approval before it counts."
+      },
+      "unsure": {
+        "lost": "No answer came back, so it may be recorded. Save again as it is: it is not recorded twice.",
+        "running": "The first attempt is still being saved. Wait a moment, then save again as it is: it is not recorded twice.",
+        "stuck": "Something went wrong on our side, and it may be recorded. Look at the earlier checks of the account first.",
+        "look": "Open the account in a new tab",
+        "again": "It is not there, record it"
+      },
+      "history": {
+        "title": "Earlier checks",
+        "empty": "The balance was not checked yet.",
+        "same": "It matched",
+        "more": "{amount} more than the app had",
+        "less": "{amount} less than the app had",
+        "owe_more": "You owed {amount} more than the app had",
+        "owe_less": "You owed {amount} less than the app had",
+        "ahead_more": "The bank owed you {amount} more than the app had",
+        "ahead_less": "The bank owed you {amount} less than the app had",
+        "by": "Checked by {name}",
+        "correction": "Correction",
+        "correction_of": "Correction of {date}",
+        "waiting": "Waiting, not in the balance yet",
+        "void": "Cancelled",
+        "gone": "The correction was deleted"
+      }
     }
   },
   "errors": {
     "codes": {
       "account_in_use": "Something is recorded in this account, so this cannot be done.",
-      "balance_out_of_range": "With this amount the balance of the account would be too large."
+      "balance_out_of_range": "With this amount the balance of the account would be too large.",
+      "balance_changed": "The balance in the app changed meanwhile. Look at the new difference and save again.",
+      "adjustment_pending": "The last correction of this account still waits. Check the balance again once it is recorded or cancelled.",
+      "account_is_archived": "This account is archived. Restore it first."
     }
   },
   "activity": {
@@ -210,6 +284,11 @@
         "deleted": "Deleted an account",
         "reconciled": "Compared an account with its statement"
       }
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "account_balances": "Account balances"
     }
   }
 }

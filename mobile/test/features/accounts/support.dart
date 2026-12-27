@@ -48,6 +48,7 @@ Map<String, dynamic> accountJson(
   bool archived = false,
   bool can = true,
   bool? canTurn,
+  bool check = false,
 }) => {
   'id': id,
   'type': type,
@@ -64,7 +65,13 @@ Map<String, dynamic> accountJson(
   'include_in_safe_to_spend': spend ?? !const ['credit_card', 'custody'].contains(type),
   'is_archived': archived,
   'sort': 0,
-  'can': {'update': can, 'delete': can, 'archive': can, 'change_visibility': canTurn ?? (can && type != 'custody')},
+  'can': {
+    'update': can,
+    'delete': can,
+    'archive': can,
+    'change_visibility': canTurn ?? (can && type != 'custody'),
+    'reconcile': check && !archived,
+  },
   'created_at': '2026-12-01T10:00:00Z',
 };
 
@@ -168,6 +175,12 @@ Harness accountsHarness({
           {'code': code, 'name': name, 'symbol': code, 'minor_unit': unit},
       ],
     });
+  for (final id in ['cash', 'salary', 'wallet', 'visa', 'dollars', 'old', 'mine']) {
+    h.api.json('GET /accounts/$id/reconciliations', {
+      'data': <Object>[],
+      'meta': {'next_cursor': null},
+    });
+  }
   serveAccounts(h.api, accounts ?? someAccounts(can: permissions.contains('accounts.manage')), totals: totals);
   return h;
 }

@@ -1,7 +1,9 @@
 import {
   Activity,
+  ArrowDown,
   ArrowDownLeft,
   ArrowLeftRight,
+  ArrowUp,
   ArrowUpRight,
   Banknote,
   BarChart3,
@@ -51,8 +53,10 @@ export default defineNuxtPlugin(() => {
   // API's module manifests use for `nav[].icon` ('home', 'credit-card'). A layer registers any icon missing here.
   registerIcons({
     activity: Activity,
+    'arrow-down': ArrowDown,
     'arrow-down-left': ArrowDownLeft,
     'arrow-left-right': ArrowLeftRight,
+    'arrow-up': ArrowUp,
     'arrow-up-right': ArrowUpRight,
     banknote: Banknote,
     'bar-chart': BarChart3,
@@ -94,6 +98,8 @@ export default defineNuxtPlugin(() => {
     wallet: Wallet,
     x: X,
   })
+
+  registerStateReset(releaseAll)
 
   // The pages the shell owns under /app/settings. `permission` is a key from capabilities, never a role name.
   registerSettingsSections([

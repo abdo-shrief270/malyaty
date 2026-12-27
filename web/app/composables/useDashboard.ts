@@ -18,7 +18,7 @@ export interface DashboardQuickAction {
  * The dashboard, built only from `GET /me/capabilities`: `widgets` (already in the member's order, without the
  * ones they hid) and `quick_actions`. Each key is looked up in the registry a feature layer added to
  * (utils/registries.ts); a key nobody registered is ignored, so the API can ship a widget before the web app
- * does (docs/04, section 6).
+ * does (docs/04, section 6). `allHidden`: there are widgets, and the member hid every one.
  */
 export function useDashboard() {
   const { capabilities } = useCapabilities()
@@ -48,5 +48,23 @@ export function useDashboard() {
     }),
   )
 
-  return { widgets, quickActions }
+  // Without a widget to show, the member may have hidden them all, which only their preferences say. Without an answer the
+  // page is as empty as it looks, and can still be arranged.
+  const arrangement = useHomeArrangement()
+  const hidden = ref(false)
+  let asked = 0
+  watch(
+    [() => widgets.value.length, capabilities],
+    async ([count]) => {
+      const call = ++asked
+      hidden.value = false
+      if (count || !capabilities.value) return
+      const prefs = await arrangement.read().catch(() => null)
+      if (call === asked) hidden.value = !!prefs && arrangement.widgetsOf(prefs).length > 0
+    },
+    { immediate: true },
+  )
+  const allHidden = computed(() => hidden.value && !widgets.value.length)
+
+  return { widgets, quickActions, allHidden }
 }

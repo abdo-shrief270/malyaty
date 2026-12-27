@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Account } from '../../../types/accounts'
+import type { Account } from '../../../../types/accounts'
 
 // One account: its balance, what is known about it, and what the member may do with it. It is read from the shared list,
 // so a change made here shows everywhere. Somebody else's private account does not exist for this page, as for the API.
@@ -166,15 +166,19 @@ async function onRemoved(): Promise<void> {
           <h2 class="text-section font-medium text-muted">{{ state === 'plain' ? t('accounts.details.balance') : t(`accounts.balance.${state}`) }}</h2>
           <AccountFigure :amount="shownBalance(account.type, account.current_balance.amount)" :currency="account.current_balance.currency" />
           <p v-if="account.holder" class="text-body text-muted">{{ t('accounts.balance.held_by', { name: account.holder.name }) }}</p>
-          <div v-if="transactionsOf" class="mt-2 flex flex-wrap gap-3">
+          <div v-if="transactionsOf || account.can.reconcile" class="mt-2 flex flex-wrap gap-3">
             <UiButton v-if="addTo" size="sm" icon="plus" :to="addTo" data-testid="account-add-transaction">{{ t('accounts.transactions.add') }}</UiButton>
-            <UiButton variant="secondary" size="sm" :to="transactionsOf" data-testid="account-transactions">{{ t('accounts.transactions.see') }}</UiButton>
+            <UiButton v-if="account.can.reconcile" variant="secondary" size="sm" :to="localePath(`/app/accounts/${account.id}/check`)" data-testid="account-check">{{ t('accounts.check.action') }}</UiButton>
+            <UiButton v-if="transactionsOf" variant="secondary" size="sm" :to="transactionsOf" data-testid="account-transactions">{{ t('accounts.transactions.see') }}</UiButton>
           </div>
         </section>
 
         <div class="grid items-start gap-[18px] lg:gap-[22px] xl:grid-cols-2">
           <AccountDetails :account="account" />
-          <AccountSharing v-if="account.can.change_visibility" :account="account" @ask="question" />
+          <div class="flex flex-col gap-[18px] lg:gap-[22px]">
+            <AccountChecks :key="account.id" :account="account" />
+            <AccountSharing v-if="account.can.change_visibility" :account="account" @ask="question" />
+          </div>
         </div>
         <AccountFormDialog v-model:open="formOpen" :account="account" />
         <UiConfirmDialog

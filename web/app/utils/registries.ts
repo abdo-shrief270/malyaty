@@ -83,13 +83,20 @@ export function navDefinition(key: string): NavDefinition | undefined {
   return nav.get(key)
 }
 
-/** Dashboard widgets by key. Each gets the props `widgetKey` and `size` and loads its own data. */
+/**
+ * Dashboard widgets by key. Each gets the props `widgetKey` and `size` and loads its own data. The layer also names it, in
+ * the message `dashboard.widgets.<key>`: where the home page is arranged, that is all there is of it.
+ */
 export function registerWidgets(entries: Record<string, Component>): void {
   addAll(widgets, entries)
 }
 
 export function widgetComponent(key: string): Component | undefined {
   return widgets.get(key)
+}
+
+export function listWidgets(): string[] {
+  return [...widgets.keys()]
 }
 
 /** Quick actions by key (`transaction.expense`). */

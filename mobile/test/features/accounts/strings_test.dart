@@ -2,10 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malyaty/app/app_strings.dart';
+import 'package:malyaty/app/feature.dart';
 import 'package:malyaty/app/feature_registry.dart';
+import 'package:malyaty/core/api/api_failure.dart';
 import 'package:malyaty/features/accounts/accounts_feature.dart';
 import 'package:malyaty/features/accounts/l10n/strings_ar.dart';
 import 'package:malyaty/features/accounts/l10n/strings_en.dart';
+import 'package:malyaty/features/accounts/presentation/reconcile_screen.dart';
+import 'package:material_ui/material_ui.dart' show Locale;
 
 import 'support.dart';
 
@@ -48,6 +52,10 @@ void main() {
         'accounts.$way',
         for (final part in ['title', 'help', 'done']) 'accounts.${way}_$part',
       ],
+      for (final way in ['more', 'less', 'owed_more', 'owed_less', 'ahead_more', 'ahead_less']) ...[
+        'accounts.check.$way',
+        'accounts.checks.$way',
+      ],
     };
     const permissions = {'accounts.create', 'accounts.update'};
     expect(used.difference(accountsAr.keys.toSet()).difference(permissions), isEmpty);
@@ -67,6 +75,35 @@ void main() {
         .map((m) => 'activity.action.${m.group(1)}');
     expect(recorded, isNotEmpty);
     expect(accountsAr.keys, containsAll(recorded));
+  });
+
+  test('every error code of a check has a sentence of its own in both languages', () {
+    final contract = File('../contracts/openapi/accounts.yaml').readAsStringSync();
+    final route = contract.substring(
+      contract.indexOf('  /accounts/{id}/reconcile:'),
+      contract.indexOf('  /accounts/{id}/reconciliations:'),
+    );
+    final codes = RegExp(r'`((?:account|adjustment|amount|balance|exchange)_[a-z]+(?:_[a-z]+)*)`')
+        .allMatches(route.substring(route.indexOf('        "409":')))
+        .map((m) => m.group(1)!)
+        .toSet();
+    expect(codes, {
+      'balance_changed',
+      'adjustment_pending',
+      'account_is_archived',
+      'exchange_rate_missing',
+      'amount_out_of_range',
+      'balance_out_of_range',
+    });
+    for (final language in ['ar', 'en']) {
+      final strings = AppStrings(Locale(language), FeatureIndex(featureRegistry).strings);
+      final said = {
+        for (final code in codes) checkFailureMessage(strings, ConflictFailure(code: code, message: 'From the API.')),
+      };
+      expect(said, hasLength(codes.length));
+      expect(said, isNot(contains(strings.t('error.generic'))));
+      expect(said, isNot(contains('From the API.')));
+    }
   });
 
   test('a search puts the exact name first, then names that start with it, and reads any digits', () {

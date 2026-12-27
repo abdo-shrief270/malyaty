@@ -4,6 +4,8 @@ import * as shell from '../../../../tests/fixtures/data'
 import { open, settle } from '../../../../tests/support/nuxt'
 import type { TransactionsApi } from './transactions-api'
 
+export { holdAnswers, loseAnswers } from '../../../../tests/support/answers'
+
 /** Tests play on the day of the fixtures. Timers stay real. */
 export const onFixtureDay = (): void => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T09:00:00Z') })
 
@@ -88,34 +90,4 @@ export async function pause(): Promise<void> {
 export async function toShop(): Promise<void> {
   await useWorkspaces().open(shell.ids.shop)
   await settle()
-}
-
-/** The API did it, and its answer never arrives. */
-export function loseAnswers(method: string, path: string): { stop: () => void } {
-  const answer = globalThis.fetch
-  vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
-    const response = await answer(...args)
-    if ((args[1]?.method ?? 'GET') === method && String(args[0]).split('?')[0] === `/api/v1${path}`) throw new TypeError('Failed to fetch')
-    return response
-  })
-  return { stop: () => vi.stubGlobal('fetch', answer) }
-}
-
-/** The API did it, and its answer arrives when the test says so. */
-export function holdAnswers(method: string, path: string): { release: () => Promise<void>; waiting: () => number; stop: () => void } {
-  const answer = globalThis.fetch
-  const held: (() => void)[] = []
-  vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
-    const response = await answer(...args)
-    if ((args[1]?.method ?? 'GET') === method && String(args[0]).split('?')[0] === `/api/v1${path}`) await new Promise<void>((resolve) => held.push(resolve))
-    return response
-  })
-  return {
-    release: async () => {
-      held.shift()?.()
-      await settle()
-    },
-    waiting: () => held.length,
-    stop: () => vi.stubGlobal('fetch', answer),
-  }
 }

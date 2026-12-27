@@ -1,6 +1,7 @@
 import '../../../core/api/json.dart';
 import '../../../core/money/money.dart';
 import '../../attachments/attachments_feature.dart' show Attachment;
+import '../../transactions/transactions_feature.dart' show TransactionStatus, TransactionType;
 import 'contact.dart';
 
 /// Who owes. Its [name] is the API's value.
@@ -9,7 +10,10 @@ enum DueDirection {
   receivable,
 
   /// The workspace owes the contact.
-  payable,
+  payable;
+
+  /// What a payment is recorded as: money that comes in, or that goes out.
+  TransactionType get paidAs => this == receivable ? TransactionType.income : TransactionType.expense;
 }
 
 /// What made the due. Its [api] is the API's value. A kind the app does not know yet is [other].
@@ -32,6 +36,45 @@ enum DueKind {
 /// Its [name] is the API's value.
 enum DueStatus { open, partial, settled, cancelled }
 
+/// A transaction that pays a due (`DuePayment` in contracts/openapi/contacts.yaml).
+class DuePayment {
+  const DuePayment({
+    required this.id,
+    required this.amount,
+    required this.day,
+    required this.status,
+    this.isHidden = false,
+    this.transactionId,
+    this.canRemove = false,
+  });
+
+  factory DuePayment.fromJson(Json json) => DuePayment(
+    id: asString(json['id']),
+    amount: Money.fromJson(asJson(json['amount'])),
+    day: asString(json['occurred_on']),
+    status: TransactionStatus.parse(json['status']),
+    isHidden: asBool(json['is_hidden']),
+    transactionId: asStringOrNull(json['transaction_id']),
+    canRemove: asBool(asJson(json['can'])['remove']),
+  );
+
+  final String id;
+
+  /// What it pays, in the currency of the due as it was then.
+  final Money amount;
+
+  /// `YYYY-MM-DD`, the day of the transaction.
+  final String day;
+
+  /// Of the transaction. Only a recorded one counts as paid.
+  final TransactionStatus status;
+
+  /// The transaction is in somebody's private account, or the role does not show it.
+  final bool isHidden;
+  final String? transactionId;
+  final bool canRemove;
+}
+
 /// Money owed between the workspace and one contact (`Due` in contracts/openapi/contacts.yaml).
 class Due {
   const Due({
@@ -42,6 +85,8 @@ class Due {
     required this.amount,
     required this.settled,
     required this.remaining,
+    this.waiting,
+    this.payments = const [],
     this.kind = DueKind.other,
     this.dueOn,
     this.status = DueStatus.open,
@@ -52,6 +97,7 @@ class Due {
     this.canUpdate = false,
     this.canCancel = false,
     this.canDelete = false,
+    this.canSettle = false,
   });
 
   factory Due.fromJson(Json json) {
@@ -65,6 +111,8 @@ class Due {
       amount: Money.fromJson(asJson(json['amount'])),
       settled: Money.fromJson(asJson(json['settled'])),
       remaining: Money.fromJson(asJson(json['remaining'])),
+      waiting: json['waiting'] is Json ? Money.fromJson(asJson(json['waiting'])) : null,
+      payments: asJsonList(json['payments']).map(DuePayment.fromJson).toList(),
       dueOn: asStringOrNull(json['due_on']),
       status: DueStatus.values.asNameMap()[json['status']] ?? DueStatus.open,
       isOverdue: asBool(json['is_overdue']),
@@ -75,6 +123,7 @@ class Due {
       canUpdate: asBool(can['update']),
       canCancel: asBool(can['cancel']),
       canDelete: asBool(can['delete']),
+      canSettle: asBool(can['settle']),
     );
   }
 
@@ -89,6 +138,7 @@ class Due {
       'title',
       'amount',
       'settled',
+      'waiting',
       'remaining',
       'due_on',
       'status',
@@ -110,6 +160,13 @@ class Due {
   /// What is still owed: zero when settled or cancelled.
   final Money remaining;
 
+  /// Payments that are not recorded yet. They are still owed, and cannot be paid a second time. Null from a phone that
+  /// kept the due before the API told it.
+  final Money? waiting;
+
+  /// The last ones first. Only the answer for one due has them.
+  final List<DuePayment> payments;
+
   /// `YYYY-MM-DD`, or null when no day was agreed.
   final String? dueOn;
   final DueStatus status;
@@ -125,12 +182,35 @@ class Due {
   final bool canCancel;
   final bool canDelete;
 
+  /// Whether a payment can be recorded or linked.
+  final bool canSettle;
+
   bool get hasOrigin => originType != null;
   bool get isOwed => status == DueStatus.open || status == DueStatus.partial;
   bool get isCancelled => status == DueStatus.cancelled;
 
-  /// Something is paid: the contact, the direction and the currency are fixed.
-  bool get hasPayments => settled.amount != 0;
+  /// What can still be paid: what is owed, without the payments that wait.
+  Money get left => Money(remaining.amount - (waiting?.amount ?? 0), remaining.currency);
+
+  /// What is paid and what waits: the whole amount cannot be less.
+  Money get taken => Money(settled.amount + (waiting?.amount ?? 0), settled.currency);
+
+  /// Something is paid or waits: the contact, the direction and the currency are fixed.
+  bool get hasPayments => taken.amount != 0;
+}
+
+/// What stays owed of a due, and how much of it waits to be counted.
+typedef StaysOwed = ({Money owed, Money waiting});
+
+/// What stays owed of [due], or what will once [adding] is paid of it. Money that [waits], for a day to come or for an
+/// approval, is owed until it is recorded.
+StaysOwed staysOwed(Due due, {Money? adding, bool waits = false}) {
+  final more = adding?.amount ?? 0;
+  final currency = due.remaining.currency;
+  return (
+    owed: Money(due.remaining.amount - (waits ? 0 : more), currency),
+    waiting: Money((due.waiting?.amount ?? 0) + (waits ? more : 0), currency),
+  );
 }
 
 /// What a list of dues adds up to in the base currency. The API adds, over every page.
