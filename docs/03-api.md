@@ -18,6 +18,7 @@ modules.
 | Lists | Cursor pagination: `?cursor=&limit=` (default 25, max 100). Response `{ data, meta: { next_cursor } }` |
 | Filters | `?filter[field]=value`, ranges as `filter[occurred_on][from]` and `[to]` |
 | Query text | UTF-8. Anything else is `422 validation_failed` on the parameter, on every route |
+| JSON body | An object or a list. Anything else that is sent as JSON is `422 validation_failed` on `body`, on every route |
 | Sorting | `?sort=-occurred_on` |
 | Includes | `?include=lines,contact` for allowed relations only |
 | Idempotency | `Idempotency-Key` header accepted on every POST that creates money movement |

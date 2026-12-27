@@ -20,6 +20,7 @@ What other modules use:
 | Projects, departments, cost centers, branches | `Support\Dimensions::register('project_id', ...)`. Until then a value for the field is refused. The columns are there and have no foreign key yet: your migration adds it, with an index |
 | To keep a sum of your own right | Listen to `Events\TransactionEffectChanged`, see below |
 | To react to a posted or voided one | `Events\TransactionPosted` and `TransactionVoided` (`transaction.posted`, `transaction.voided`): after the commit, with ids only. Listeners may be queued |
+| To record thousands at once | In batches, each a `together()` of its own, and `analyze` the tables `transactions`, `transaction_lines` and `taggables` after the last: until PostgreSQL has fresh statistics by itself, a list filtered by tag takes seconds |
 | To show what one is worth | `$transaction->worthFor($user)`, null when only somebody else may know. See "Visibility" |
 | To find a duplicate | `Support\Fingerprint::of($accountId, $day, $signedChange, $description)` against the `fingerprint` column, through `visibleTo` |
 | Tests | `Testing\Transactions::expense($workspace, $account, 4500, [...], as: $member)`, `income`, `transfer`, and `assertBalanced($workspace)` at the end |

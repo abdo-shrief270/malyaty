@@ -29,7 +29,9 @@ return new class extends Migration
             $table->timestampsTz();
             $table->foreign(['transaction_id', 'workspace_id'])->references(['id', 'workspace_id'])->on('transactions')->cascadeOnDelete();
             $table->index(['transaction_id', 'position']);
-            $table->index('category_id');
+            // Both columns, so that the filter by category is quick in every plan: right after a large import the statistics
+            // are old, and with the category alone each transaction would read all lines of the category.
+            $table->index(['category_id', 'transaction_id']);
         });
 
         DB::statement('alter table transaction_lines add constraint transaction_lines_amounts_check check (amount > 0 and base_amount >= 0)');

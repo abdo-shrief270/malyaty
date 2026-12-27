@@ -146,23 +146,31 @@ taggables [Categories] T
 transactions [Transactions] T SD
   type enum(income,expense,transfer)
   status enum(draft,pending,posted,void)
+  direction enum(in,out)   -- amounts are above zero; tells the two sides of a transfer apart
   account_id fk | amount | currency | fx_rate numeric(18,8) | base_amount
+  fx_typed numeric(18,8)? | fx_typed_per char(3)?
+                    -- the rate as a person typed it (one unit of `fx_typed_per`); null when it was looked up
   occurred_on | description? | contact_id? | branch_id?
   transfer_group_id? | scheduled_occurrence_id? | expense_claim_id?
   source enum(manual,template,scheduled,import,webhook,ai_receipt,ai_text,ai_voice,api)
   source_ref? | fingerprint? (indexed)
   visibility enum(workspace,private) | owner_user_id? fk users
-  created_by fk users | approved_by? | approved_at?
+                    -- always those of the account: private only in a private account
+  created_by? fk users | approved_by? | approved_at?   -- created_by is null when a job recorded it for nobody
   voided_at? | void_reason? | meta jsonb
-  index(workspace_id, occurred_on) | index(workspace_id, account_id, status)
+  search_key        -- description and line notes, folded for search
+  index(workspace_id, occurred_on, id) | index(account_id, occurred_on, id)
+  index(workspace_id, account_id, status)
+  -- only a draft can be deleted
 
 transaction_lines [Transactions] T
-  transaction_id fk | category_id? | amount | base_amount
+  transaction_id fk | position int | category_id? | amount | base_amount
   project_id? | department_id? | cost_center_id? | note?
   -- currency comes from the parent transaction
 
 transaction_templates [Transactions] T
   user_id? (null = shared) | name | payload jsonb | is_favorite bool | sort int
+  created_by? fk users
 
 attachments [Attachments] T
   attachable_type | attachable_id
