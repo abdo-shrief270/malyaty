@@ -12,6 +12,7 @@ const localePath = useLocalePath()
 const { can } = useCapabilities()
 const labels = useLabels()
 const currencies = useCurrencies()
+const accounts = useAccounts()
 const words = useReportWords(props.of)
 const links = useReportLinks()
 const report = useReport<CashFlowReport>('cash-flow', props.of)
@@ -26,7 +27,8 @@ const isMissing = computed(() => !!report.data.value?.missing_currencies.length)
 const missing = computed(() => labels.list((report.data.value?.missing_currencies ?? []).map((code) => isolate(currencies.nameOf(code)))))
 /** The period goes on until today or later: its end is what there is now. */
 const isNow = computed(() => !!report.data.value && report.data.value.period.to >= props.of.today.value)
-const isNothing = computed(() => !!report.data.value && !isMissing.value && !report.data.value.totals.start_balance.amount && !report.data.value.totals.end_balance.amount && isEmpty(report.data.value.totals))
+/** Accounts that come to zero together are something; <ReportBar> loads them for who may see them. */
+const isNothing = computed(() => accounts.list.value?.length === 0 && !!report.data.value && !report.data.value.totals.end_balance.amount && isEmpty(report.data.value.totals))
 
 const sentence = computed(() => {
   const now = report.data.value
@@ -62,6 +64,7 @@ const columns = computed(() => {
   const column = (key: string, tick: string, name: string, money: Money) => ({ key, tick, title: `${name}\n${words.money(money)}`, bars: [{ tone: 'balance' as const, value: money.amount }] })
   return [column('start', t('reports.cash_flow.tick_start'), t('reports.cash_flow.tick_start'), first.start_balance), ...buckets.shown.value.map((bucket) => column(bucket.from, buckets.tickOf(bucket), buckets.nameOf(bucket), bucket.end_balance))]
 })
+const hasColumns = computed(() => columns.value.some((column) => column.bars.some((bar) => bar.value)))
 const hasBelow = computed(() => columns.value.some((column) => column.bars.some((bar) => bar.value < 0)))
 </script>
 
@@ -76,7 +79,7 @@ const hasBelow = computed(() => columns.value.some((column) => column.bars.some(
         <template v-if="can('multi_currency.view')" #action><UiButton variant="secondary" size="sm" :to="localePath('/app/settings/exchange-rates')">{{ t('reports.cash_flow.rates') }}</UiButton></template>
       </UiNotice>
       <template v-if="!isNothing">
-        <UiCard as="div">
+        <UiCard v-if="hasColumns" as="div">
           <ColumnChart
             :columns="columns"
             :label="t('reports.cash_flow.chart', { days: words.days(report.data.value.period) })"

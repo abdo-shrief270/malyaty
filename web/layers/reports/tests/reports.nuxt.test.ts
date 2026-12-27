@@ -76,6 +76,17 @@ describe('by category', () => {
     expect(view.linkOf(`${home} [data-entry="${categoryIds.rent}"]`).query.category).toBe(categoryIds.rent)
   })
 
+  it('leads to no more than the category of the filter, also from the row around it', async () => {
+    const api = new ReportsApi()
+    // As the API answers: Rent alone, inside Home.
+    const entry = data.byCategory.categories[0]!
+    api.byCategory = () => ({ ...data.byCategory, total: egp(600_000), categories: [{ ...entry, amount: egp(600_000), share: 10_000, own_amount: egp(0) }] })
+    const view = await openPage(`${path}?category=${categoryIds.rent}`, api)
+    expect(view.linkOf(home).query.category).toBe(categoryIds.rent)
+    await view.click(view.part(`${home} [data-testid="inside"]`).element)
+    expect(view.linkOf(`${home} [data-entry="${categoryIds.rent}"]`).query.category).toBe(categoryIds.rent)
+  })
+
   it('says that nothing was spent', async () => {
     const api = new ReportsApi()
     api.byCategory = () => data.nothingSpent
@@ -116,6 +127,8 @@ describe('the period', () => {
 
   it('starts own days with the ones on screen, and waits until a day is typed', async () => {
     const api = new ReportsApi()
+    // The first days of a month are compared with the same days of the one before, not with the days right before them.
+    api.byCategory = () => ({ ...data.byCategory, previous: { ...data.byCategory.previous, from: '2026-10-01', to: '2026-10-09' } })
     const view = await openPage(`${path}?period=last-month`, api)
     await view.choose('period', 'days')
     expect(view.path()).toBe(`${path}?period=days&from=2026-11-01&to=2026-11-30`)
@@ -126,9 +139,19 @@ describe('the period', () => {
     await view.part('input[name="to"]').setValue('2026-11-09')
     await pause()
     expect(view.asked('by-category')).toEqual({ from: '2026-11-01', to: '2026-11-09' })
-    expect(view.text('report-sentence')).toBe('You spent EGP 12,430 from 1 Nov 2026 to 9 Nov 2026, EGP 800 less than in the days before.')
+    expect(view.text('report-sentence')).toBe('You spent EGP 12,430 from 1 Nov 2026 to 9 Nov 2026, EGP 800 less than from 1 Oct 2026 to 9 Oct 2026.')
     await view.choose('period', 'this-month')
     expect(view.path()).toBe(`${path}?period=this-month`)
+  })
+
+  it.each([
+    ['en', 'EGP 800 less than on 8 Nov 2026.'],
+    ['ar', 'أقل بـ 800 ج.م من يوم 8 نوفمبر 2026.'],
+  ])('names the one day that a day is compared with, in %s', async (locale, words) => {
+    const api = new ReportsApi()
+    api.byCategory = () => ({ ...data.byCategory, previous: { ...data.byCategory.previous, from: '2026-11-08', to: '2026-11-08' } })
+    const view = await openPage(`${locale === 'en' ? path : '/app/reports'}?period=days&from=2026-11-09&to=2026-11-09`, api)
+    expect(view.text('report-sentence')).toContain(words)
   })
 
   it.each([
@@ -157,7 +180,7 @@ describe('month by month', () => {
     api.trend = (period) => data.trend(period, 'month', (index) => (index === 11 ? [1_845_000, 1_900_000] : [1_000_000, 900_000]))
     const view = await openPage(trend, api)
     expect(view.asked('trend')).toEqual({ from: '2026-01-01', to: '2026-12-31', interval: 'month' })
-    expect(view.text('report-sentence')).toBe('EGP 128,450 came in and EGP 118,000 went out in the last 12 months, so EGP 10,450 is left.')
+    expect(view.text('report-sentence')).toBe('EGP 128,450 came in and EGP 118,000 went out in the last 12 months: EGP 10,450 more came in than went out.')
     expect(view.wrapper.findAll('rect[data-tone="in"]')).toHaveLength(12)
     expect(view.wrapper.findAll('rect[data-tone="out"]')).toHaveLength(12)
     expect(view.part('svg[role="img"]').attributes('aria-label')).toMatch(/each month.*2026\. The numbers are in the list below\./)
@@ -172,9 +195,9 @@ describe('month by month', () => {
 
   it.each([
     [[100_000, 150_000], 'EGP 1,000 came in and EGP 1,500 went out this month: EGP 500 more went out than came in.'],
-    [[100_000, 100_000], 'EGP 1,000 came in and as much went out this month, so nothing is left.'],
+    [[100_000, 100_000], 'EGP 1,000 came in and as much went out this month.'],
     [[0, 0], 'Nothing was recorded this month.'],
-  ] as const)('says what is left of %o', async ([income, expense], words) => {
+  ] as const)('says which of %o is more', async ([income, expense], words) => {
     const api = new ReportsApi()
     api.trend = (period) => data.trend(period, 'month', () => [income, expense])
     const view = await openPage(`${trend}&period=this-month`, api)
@@ -267,7 +290,7 @@ describe('money in and out', () => {
     expect(view.text('missing')).toMatch(/US Dollar and Kuwaiti Dinar/)
     expect(view.text('report-sentence')).toBe('You have EGP 1,000 now.')
     expect(view.wrapper.text()).not.toContain('Change in exchange rates')
-    expect(view.textOf('[data-step="rate_difference"]')).toContain('Exchange rates, and what has none')
+    expect(view.textOf('[data-step="rate_difference"]')).toContain('Difference because an exchange rate is missing')
   })
 
   it.each([
@@ -298,12 +321,23 @@ describe('money in and out', () => {
     expect(view.linkOf('[data-bucket="2026-11-01"] [data-step="income"]').query).toMatchObject({ type: 'income', from: '2026-11-01', to: '2026-11-30' })
   })
 
-  it('says that there is nothing', async () => {
+  it('says that somebody has nothing, with the statement, when the accounts come to zero', async () => {
     const api = new ReportsApi()
     api.cashFlow = (period) => data.cashFlow(period, 0, () => ({}))
     const view = await openPage(cash, api)
-    expect(view.text('report-sentence')).toBe('There is nothing in your accounts and nothing moved in these days.')
+    expect(view.text('report-sentence')).toBe('You have EGP 0 now, as much as at the start.')
+    expect(view.textsOf('[data-testid="steps"] > div')).toEqual(['You had EGP 0', 'In EGP 0', 'Out EGP 0', 'You have EGP 0'])
+    // There is nothing to draw.
     expect(view.has('chart')).toBe(false)
+  })
+
+  it('says that there are no accounts', async () => {
+    const api = new ReportsApi()
+    api.accounts = []
+    api.cashFlow = (period) => data.cashFlow(period, 0, () => ({}))
+    const view = await openPage(cash, api)
+    expect(view.text('report-sentence')).toBe('There are no accounts yet, so there is nothing to show here.')
+    expect(view.has('steps')).toBe(false)
   })
 
   it('leaves the filters it has not for the other views, and says so', async () => {

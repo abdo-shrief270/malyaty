@@ -16,7 +16,7 @@ const sentence = computed(() => {
   const during = words.during(now.period)
   if (!now.total.amount) return t('reports.sentence.alone', { sentence: t(`reports.sentence.no_${now.type}`, { during }) })
   const said = t(`reports.sentence.${now.type}`, { amount: words.money(now.total), during })
-  const comparison = words.compared(now.total, now.previous.total, words.before(now.period))
+  const comparison = words.compared(now.total, now.previous.total, words.before(now.period, now.previous))
   return comparison ? t('reports.sentence.with', { sentence: said, comparison }) : t('reports.sentence.alone', { sentence: said })
 })
 const previous = computed(() => {
@@ -34,6 +34,8 @@ function toggle(id: string): void {
   opened.value = next
 }
 
+/** The category of the filter. The report then holds only what is recorded there, also in the row of the one around it. */
+const narrowedTo = computed(() => props.of.narrowed.value.category)
 function entries(category: string | null): string | undefined {
   const now = report.data.value!
   const { category: _own, ...narrowed } = props.of.narrowed.value
@@ -54,7 +56,7 @@ function inside(entry: ReportCategoryEntry) {
       <UiCard v-if="report.data.value.categories.length" :title="t('reports.by_category.list')">
         <UiList>
           <li v-for="entry in report.data.value.categories" :key="entry.category?.id ?? 'none'" class="py-3" :data-entry="entry.category?.id ?? 'none'">
-            <CategoryShare :category="entry.category" :name="entry.category?.name ?? t('reports.by_category.none')" :amount="entry.amount" :share="entry.share" :to="entries(entry.category?.id ?? null)" />
+            <CategoryShare :category="entry.category" :name="entry.category?.name ?? t('reports.by_category.none')" :amount="entry.amount" :share="entry.share" :to="entries(entry.category && (narrowedTo ?? entry.category.id))" />
             <template v-if="entry.category && entry.children.length">
               <button
                 type="button"

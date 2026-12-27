@@ -2,7 +2,7 @@
 import type { Days, TrendReport } from '../types/reports'
 import type { ReportFilters } from '../composables/useReportFilters'
 
-// What came in and went out, month by month or week by week, and what was left. With a category there is only one of the
+// What came in and went out, month by month or week by week, and the difference. With a category there is only one of the
 // two, and no difference to speak of.
 const props = defineProps<{ of: ReportFilters }>()
 
@@ -27,7 +27,7 @@ const sentence = computed(() => {
     return t('reports.sentence.alone', { sentence: amount.amount ? t(`reports.sentence.${only}`, { amount: words.money(amount), during }) : t(`reports.sentence.no_${only}`, { during }) })
   }
   if (isNothing.value) return t('reports.trend.nothing', { during })
-  const said = net.amount > 0 ? 'left' : net.amount < 0 ? 'short' : 'even'
+  const said = net.amount > 0 ? 'more' : net.amount < 0 ? 'less' : 'even'
   return t(`reports.trend.${said}`, { income: words.money(income), expense: words.money(expense), net: words.money({ ...net, amount: Math.abs(net.amount) }), during })
 })
 

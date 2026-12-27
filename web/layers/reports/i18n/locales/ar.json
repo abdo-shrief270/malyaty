@@ -60,7 +60,8 @@
       "this-year_so_far": "العام الماضي حتى مثل هذا اليوم",
       "last-12-months": "الـ 12 شهرًا التي قبلها",
       "last-12-months_so_far": "الفترة نفسها قبل عام",
-      "days": "الأيام التي قبلها"
+      "days": "الفترة من {from} إلى {to}",
+      "day": "يوم {day}"
     },
     "compared": {
       "less": "أقل بـ {amount} من {when}",
@@ -93,9 +94,9 @@
       "empty_income": "لم تستلم شيئًا في هذه الأيام."
     },
     "trend": {
-      "left": "دخل {income} وخرج {expense} {during}، فبقي {net}.",
-      "short": "دخل {income} وخرج {expense} {during}، أي خرج أكثر مما دخل بـ {net}.",
-      "even": "دخل {income} وخرج مثله {during}، فلم يبقَ شيء.",
+      "more": "دخل {income} وخرج {expense} {during}: الداخل أكثر من الخارج بمقدار {net}.",
+      "less": "دخل {income} وخرج {expense} {during}: الخارج أكثر من الداخل بمقدار {net}.",
+      "even": "دخل {income} وخرج مثله {during}.",
       "nothing": "لم يُسجّل شيء {during}.",
       "in": "الداخل",
       "out": "الخارج",
@@ -133,7 +134,7 @@
       "moved_in": "محوّل من حسابات أخرى",
       "moved_out": "محوّل إلى حسابات أخرى",
       "rate_difference": "تغيّر أسعار الصرف",
-      "rate_difference_missing": "أسعار الصرف، وما ليس له سعر",
+      "rate_difference_missing": "فرق لأن سعر صرف غير موجود",
       "missing_title": "هذه الأرقام ينقصها شيء",
       "missing": "لا يوجد سعر صرف لبعض الأيام، لذلك لم يُحسب كل ما معك بهذه العملة: {currencies}. أما ما دخل وما خرج فمحسوب كله.",
       "rates": "أسعار الصرف",
@@ -146,7 +147,7 @@
       "list_month": "كل شهر",
       "list_week": "كل أسبوع",
       "at_end": "في النهاية",
-      "nothing": "لا يوجد شيء في حساباتك، ولم يتحرك شيء في هذه الأيام."
+      "nothing": "لا توجد حسابات بعد، فلا شيء يظهر هنا."
     },
     "widgets": {
       "month_summary": "هذا الشهر",

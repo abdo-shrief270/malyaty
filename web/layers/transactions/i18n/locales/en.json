@@ -40,7 +40,8 @@
       "income": "In",
       "expense": "Out",
       "net": "Difference",
-      "note": "Only what is recorded counts, without money you moved between accounts."
+      "note": "Only what is recorded counts, without money you moved between accounts.",
+      "split": "A split transaction counts here with its whole amount."
     },
     "filter": {
       "label": "Search and filters",
