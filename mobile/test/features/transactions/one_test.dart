@@ -190,6 +190,25 @@ void main() {
     expect(byKey('form-error'), findsNothing);
   });
 
+  testWidgets('after an error of the service it is asked anew: its status keeps it from being done twice', (
+    tester,
+  ) async {
+    for (final (status, keys) in [(500, 2), (503, 2), (502, 1), (504, 1)]) {
+      final h = await open(
+        tester,
+        'e3',
+        prepare: (h) => h.api.fails('POST /transactions/e3/post', status, 'server_error'),
+      );
+      await tapKey(tester, 'entry-post');
+      expect(byKey('form-error'), findsOneWidget);
+      h.knows('e3');
+      await tapKey(tester, 'entry-post');
+      expect(h.keysOf('POST /transactions/e3/post').toSet(), hasLength(keys), reason: '$status');
+      expect(byKey('entry-post'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('every refusal is said in both languages, and what is on the screen is asked for again', (tester) async {
     final h = await open(tester, 'e3');
     for (final (code, key) in [

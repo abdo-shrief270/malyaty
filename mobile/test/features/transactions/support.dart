@@ -526,6 +526,19 @@ Future<void> fill(WidgetTester tester, String key, String value) async {
   await tester.pumpAndSettle();
 }
 
+/// Types [text] on the keyboard, a key at a time, into the field that has the focus: over what is selected there, as a
+/// phone does.
+Future<void> typeKeys(WidgetTester tester, String text) async {
+  for (final key in text.split('')) {
+    final now = TextEditingValue.fromJSON(tester.testTextInput.editingState!);
+    tester.testTextInput.updateEditingValue(now.replaced(now.selection, key));
+    await tester.pump();
+  }
+}
+
+TextEditingValue fieldValue(WidgetTester tester, String key) =>
+    tester.widget<EditableText>(find.descendant(of: byKey(key), matching: find.byType(EditableText))).controller.value;
+
 /// Taps a row or a button by its words, in the sheet or the page in front.
 Future<void> tapText(WidgetTester tester, String words) => tapVisible(tester, find.text(words).last);
 

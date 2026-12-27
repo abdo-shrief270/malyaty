@@ -30,6 +30,18 @@ class Template {
     );
   }
 
+  /// The same with [fields] of a new transaction instead of its own, such as an amount that was asked for.
+  Template having(Json fields) => Template(
+    id: id,
+    name: name,
+    payload: {...payload, ...fields},
+    isShared: isShared,
+    isFavorite: isFavorite,
+    canUpdate: canUpdate,
+    canShare: canShare,
+    canDelete: canDelete,
+  );
+
   /// The part the list shows. Only this is kept on the phone.
   static Json forPhone(Json json) {
     final payload = asJson(json['payload']);

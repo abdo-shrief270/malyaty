@@ -15,6 +15,7 @@ import 'entry_form_screen.dart';
 import 'parts.dart';
 import 'rate_part.dart';
 import 'transactions_providers.dart';
+import 'transactions_screen.dart';
 
 /// Opens the templates. It needs `transactions.view`.
 Future<void> openTemplates(BuildContext context) =>
@@ -56,31 +57,47 @@ class _TemplatesState extends ConsumerState<_Templates> {
   /// The one whose button shows that something is on its way to the API. Not yet while its amount is asked for.
   String? _sendingId;
 
-  /// What went wrong, under the template it went wrong with.
-  ({String id, Object error, Tried tried})? _failed;
+  /// What went wrong, under the template it went wrong with. [used] is what the template was recorded with; null when it
+  /// was about something else.
+  ({String id, ApiFailure error, Json? used, bool isStuck})? _failed;
 
   /// One key for each template until it is recorded, so that "try again" after a lost answer never records it twice.
   final _once = <String, OnceKey>{};
 
   Future<void> _use(Template template) async {
     if (_busyId != null) return;
+    // What was typed for a try that failed is there again.
+    final typed = _failed?.id == template.id ? _failed!.used : null;
     setState(() {
       _busyId = template.id;
       _failed = null;
     });
-    final Json? body = await _ask(template);
+    final body = await _ask(template, typed ?? const {});
     if (!mounted) return;
     if (body == null) return setState(() => _busyId = null);
-    setState(() => _sendingId = template.id);
+    await _record(template, body);
+  }
 
+  /// Somebody looked, and it is not in the list.
+  Future<void> _useAgain(Template template, Json body) async {
+    if (_busyId != null) return;
+    _once[template.id]?.forget();
+    setState(() {
+      _busyId = template.id;
+      _failed = null;
+    });
+    await _record(template, body);
+  }
+
+  Future<void> _record(Template template, Json body) async {
+    setState(() => _sendingId = template.id);
     final messages = LateMessages(context);
     final container = ProviderScope.containerOf(context, listen: false);
     final owner = container.read(transactionsOwnerProvider);
     bool isHere() => container.read(transactionsOwnerProvider) == owner;
+    final once = _once.putIfAbsent(template.id, OnceKey.new);
     try {
-      final saved = await ref
-          .read(transactionChangesProvider.notifier)
-          .use(template, body, once: _once.putIfAbsent(template.id, OnceKey.new));
+      final saved = await ref.read(transactionChangesProvider.notifier).use(template, body, once: once);
       if (!isHere()) return;
       messages.say(
         messages.strings.t(
@@ -92,9 +109,10 @@ class _TemplatesState extends ConsumerState<_Templates> {
       if (mounted) closePage(context);
     } on ApiFailure catch (failure) {
       if (mounted && isPageOpen(context)) {
+        final isStuck = once.isStuck(failure, ref.read(clockProvider)());
         setState(() {
           _busyId = _sendingId = null;
-          _failed = (id: template.id, error: failure, tried: Tried.record);
+          _failed = (id: template.id, error: failure, used: body, isStuck: isStuck);
         });
       } else if (isHere() && failure is! UnauthenticatedFailure) {
         messages.say(leftFormMessage(messages.strings, failure, Tried.record));
@@ -102,9 +120,15 @@ class _TemplatesState extends ConsumerState<_Templates> {
     }
   }
 
+  /// Opens the form with what the template says. When it is recorded there, this screen is done too.
+  Future<void> _openInForm(Template template) async {
+    final saved = await addFromTemplate(context, template);
+    if (saved != null && mounted) closePage(context);
+  }
+
   /// What the template leaves open, or null when the user thought better of it. What a small question cannot settle is
   /// looked at in the form.
-  Future<Json?> _ask(Template template) async {
+  Future<Json?> _ask(Template template, Json typed) async {
     final accounts = ref.read(accountsProvider).value;
     final from = accounts?.find(template.accountId);
     final to = accounts?.find(template.toAccountId);
@@ -114,8 +138,7 @@ class _TemplatesState extends ConsumerState<_Templates> {
     final isComplete = template.amount != null && (!hasTwo || template.received != null);
     if (template.hasAccounts && isComplete) return const {};
     if (!isKnown || template.isSplit) {
-      final saved = await addFromTemplate(context, template);
-      if (saved != null && mounted) closePage(context);
+      await _openInForm(template);
       return null;
     }
     return showAppSheet<Json>(
@@ -123,7 +146,11 @@ class _TemplatesState extends ConsumerState<_Templates> {
       title: template.name,
       builder: (_) => OwnerGuard(
         isSheet: true,
-        child: _Amount(template: template, currency: from.currency, received: hasTwo ? to.currency : null),
+        child: _Amount(
+          template: template.having(typed),
+          currency: from.currency,
+          received: hasTwo ? to.currency : null,
+        ),
       ),
     );
   }
@@ -143,7 +170,7 @@ class _TemplatesState extends ConsumerState<_Templates> {
       if (!mounted) return;
       setState(() {
         _busyId = null;
-        _failed = (id: template.id, error: failure, tried: Tried.change);
+        _failed = (id: template.id, error: failure, used: null, isStuck: false);
       });
     }
   }
@@ -201,6 +228,43 @@ class _TemplatesState extends ConsumerState<_Templates> {
     );
   }
 
+  Widget _problem(BuildContext context, Template template) {
+    final (id: _, :error, :used, :isStuck) = _failed!;
+    if (used != null && mayBeRecorded(error)) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.md),
+        child: UnsureNotice(
+          error,
+          isStuck: isStuck,
+          onLook: () => openTransactions(context),
+          onAgain: _busyId == null ? () => _useAgain(template, used) : null,
+        ),
+      );
+    }
+    // Refused for what the template says, or for what became of it: that can be put right in the form.
+    final isRefused =
+        error is ValidationFailure ||
+        error is UnprocessableFailure ||
+        error is ConflictFailure ||
+        error is NotFoundFailure;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TransactionsError(error, tried: used == null ? Tried.change : Tried.record),
+        if (used != null && isRefused)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.md),
+            child: AppButton(
+              key: ValueKey('open-${template.id}'),
+              label: context.t('templates.in_form'),
+              kind: AppButtonKind.secondary,
+              onPressed: _busyId == null ? () => _openInForm(template.having(used)) : null,
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _card(BuildContext context, Template template, {required bool canUse}) {
     final failed = _failed;
     final isIdle = _busyId == null;
@@ -216,7 +280,7 @@ class _TemplatesState extends ConsumerState<_Templates> {
           if (failed != null && failed.id == template.id)
             Padding(
               padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding),
-              child: TransactionsError(failed.error, tried: failed.tried),
+              child: _problem(context, template),
             ),
           if (canUse || template.canUpdate || template.canDelete)
             Padding(

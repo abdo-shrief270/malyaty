@@ -140,12 +140,23 @@ class _TransactionsState extends ConsumerState<_Transactions> {
         'ids': [for (final entry in entries) entry.id],
         ...change,
       }, once: _once);
-      if (isHere()) messages.say(messages.strings.t('transactions.many.done', {'count': entries.length}));
-      if (!mounted) return;
-      _once = OnceKey();
-      setState(() => _busy = false);
-      _stopChoosing();
+      if (mounted) {
+        _once = OnceKey();
+        setState(() => _busy = false);
+        _stopChoosing();
+      }
+      // The API lets those that need an approval wait, and says so only in the rows.
+      final isAll =
+          change['action'] != 'post' || await _areRecorded(container, {for (final entry in entries) entry.id});
+      if (!isHere()) return;
+      messages.say(
+        isAll
+            ? messages.strings.t('transactions.many.done', {'count': entries.length})
+            : messages.strings.t('transactions.many.done_approval'),
+      );
     } on ApiFailure catch (failure) {
+      // None of it is done twice: a category is only given again, and what is recorded or cancelled stays so.
+      _once.forgetIfStuck(failure, container.read(clockProvider)());
       if (!mounted) {
         if (isHere()) messages.say(leftFormMessage(messages.strings, failure, Tried.change));
         return;
@@ -159,6 +170,25 @@ class _TransactionsState extends ConsumerState<_Transactions> {
             id: refusalMessage(context.strings, asString(asJson(value)['code'])) ?? asString(asJson(value)['message']),
         };
       });
+    }
+  }
+
+  /// Whether all of [ids] are recorded in the list that is loading again. False too when it does not show them all.
+  Future<bool> _areRecorded(ProviderContainer container, Set<String> ids) async {
+    final loader = transactionFeedLoaderProvider(_query);
+    // It has to stay when the list is left meanwhile.
+    final kept = container.listen(loader, (_, _) {});
+    try {
+      final (:owner, value: feed) = await container.read(loader.future).timeout(const Duration(seconds: 20));
+      final recorded = {
+        for (final entry in feed.items)
+          if (entry.status == TransactionStatus.recorded) entry.id,
+      };
+      return !feed.fromCache && owner == container.read(transactionsOwnerProvider) && recorded.containsAll(ids);
+    } on Exception {
+      return false;
+    } finally {
+      kept.close();
     }
   }
 

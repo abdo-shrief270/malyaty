@@ -82,6 +82,101 @@ void main() {
     expect(h.made, 1);
   });
 
+  testWidgets('one that is refused can be opened and changed, with what was typed for it', (tester) async {
+    final h = await open(tester, [
+      templateJson('rent', 'الإيجار', payload: {'type': 'expense', 'account_id': 'cash', 'description': 'إيجار الشقة'}),
+    ], prepare: (h) => h.api.fails(use, 409, 'balance_out_of_range'));
+    await tapKey(tester, 'use-rent');
+    await fill(tester, 'use-amount', '3000');
+    await tapKey(tester, 'use-confirm');
+    expect(find.text(t('transactions.error.balance')), findsOneWidget);
+    await tapKey(tester, 'open-rent');
+    await tapKey(tester, 'entry-account');
+    await tapText(tester, 'حساب الراتب');
+    await tapKey(tester, 'entry-save');
+    expect(h.api.lastBody('POST /transactions'), {
+      'type': 'expense',
+      'account_id': 'salary',
+      'amount': money(300000),
+      'description': 'إيجار الشقة',
+      'status': 'posted',
+    });
+    // Both screens are done.
+    expect(byKey('use-rent'), findsNothing);
+  });
+
+  testWidgets('after a lost answer or a pause it is not opened as another one', (tester) async {
+    for (final (status, code) in [(504, 'server_error'), (409, 'idempotency_in_progress'), (429, 'rate_limited')]) {
+      await open(tester, [templateJson('rent', 'الإيجار')], prepare: (h) => h.api.fails(use, status, code));
+      await tapKey(tester, 'use-rent');
+      expect(byKey('form-error'), findsOneWidget);
+      expect(byKey('open-rent'), findsNothing);
+      expect(byKey('unsure-again'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('after an error of the service it can be recorded as a new one, on purpose', (tester) async {
+    final h = await open(tester, [
+      templateJson('rent', 'الإيجار'),
+    ], prepare: (h) => h.api.fails(use, 500, 'server_error'));
+    await tapKey(tester, 'use-rent');
+    expect(find.text(t('transactions.error.maybe_added_new')), findsOneWidget);
+    expect(byKey('open-rent'), findsNothing);
+    h.knowsTemplate('rent');
+    await tapKey(tester, 'unsure-again');
+    expect(h.keysOf(use).toSet(), hasLength(2));
+    expect(h.made, 1);
+  });
+
+  group('an amount without an account keeps its currency', () {
+    final trip = templateJson('trip', 'اشتراك', payload: {'type': 'expense', 'amount': money(2000, 'USD')});
+
+    testWidgets('when the form it fills has an account in another one', (tester) async {
+      final h = EntriesHarness()..templates = [trip];
+      await h.start(tester, addTransaction);
+      expect(inside('entry-account', 'نقدية البيت'), findsOneWidget);
+      await tapKey(tester, 'entry-more');
+      await tapKey(tester, 'entry-template');
+      await tapKey(tester, 'pick-template-trip');
+      // The one account in dollars there is, not the last one that was used.
+      expect(inside('entry-account', 'توفير بالدولار'), findsOneWidget);
+      await tapKey(tester, 'entry-save');
+      expect(h.api.lastBody('POST /transactions'), containsPair('amount', money(2000, 'USD')));
+      expect(h.api.lastBody('POST /transactions'), containsPair('account_id', 'dollars'));
+    });
+
+    testWidgets('when no account has it: the account stays open, and says why', (tester) async {
+      final h = EntriesHarness()
+        ..places = [accountJson('cash', 'نقدية البيت', type: 'cash'), accountJson('salary', 'حساب الراتب')]
+        ..templates = [trip];
+      await h.start(tester, addTransaction);
+      await tapKey(tester, 'entry-more');
+      await tapKey(tester, 'entry-template');
+      await tapKey(tester, 'pick-template-trip');
+      expect(inside('entry-account', t('transactions.pick_account')), findsWidgets);
+      expect(find.textContaining(t('templates.other_currency').split('{').first), findsOneWidget);
+      // 20 dollars are not 20 pounds.
+      await tapKey(tester, 'entry-account');
+      await tapText(tester, 'حساب الراتب');
+      expect(fieldValue(tester, 'entry-amount').text, isEmpty);
+      await tapKey(tester, 'entry-save');
+      expect(h.api.sent('POST /transactions'), isEmpty);
+    });
+
+    testWidgets('when the template is changed', (tester) async {
+      final h = await open(tester, [trip]);
+      await tapKey(tester, 'more-trip');
+      await tapKey(tester, 'template-edit');
+      await fill(tester, 'entry-amount', '');
+      await fill(tester, 'entry-amount', '25');
+      await tapKey(tester, 'entry-save');
+      expect(h.api.lastBody('PATCH /templates/trip'), {
+        'payload': {'type': 'expense', 'amount': money(2500, 'USD')},
+      });
+    });
+  });
+
   testWidgets('one without an amount asks for it first', (tester) async {
     final h = await open(tester, [
       templateJson('rent', 'الإيجار', payload: {'type': 'expense', 'account_id': 'cash'}),

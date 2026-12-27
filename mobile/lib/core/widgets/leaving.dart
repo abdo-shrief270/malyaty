@@ -34,10 +34,7 @@ class LateMessages {
   void say(String message) => show(SnackBar(content: Text(message)));
 
   void show(SnackBar bar) {
-    if (!_messenger.mounted) return;
-    _messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(bar);
+    if (_messenger.mounted) showMessageBar(_messenger, bar);
   }
 }
 

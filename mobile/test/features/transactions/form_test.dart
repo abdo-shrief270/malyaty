@@ -93,6 +93,25 @@ void main() {
       expect(inside('entry-account', 'درج المحل'), findsOneWidget);
     });
 
+    testWidgets('the first account is one that counts in what can be spent', (tester) async {
+      await open(
+        tester,
+        prepare: (h) => h.places = [
+          accountJson('box', 'صندوق الطوارئ', type: 'cash', spend: false),
+          accountJson('salary', 'حساب الراتب'),
+        ],
+      );
+      expect(inside('entry-account', 'حساب الراتب'), findsOneWidget);
+    });
+
+    testWidgets('a day that was picked is sent, also when it is today on the phone', (tester) async {
+      final h = await open(tester);
+      await fill(tester, 'entry-amount', '5');
+      await pickDay(tester, 22);
+      await save(tester);
+      expect(h.api.lastBody(create), containsPair('occurred_on', today));
+    });
+
     testWidgets('sends everything that was chosen', (tester) async {
       final h = await open(tester);
       await fill(tester, 'entry-amount', '75');
@@ -267,6 +286,38 @@ void main() {
       });
     });
 
+    testWidgets('after another type it never goes to the account it comes from', (tester) async {
+      final h = await open(tester, type: TransactionType.transfer);
+      await pickAccount(tester, 'entry-to', 'حساب الراتب');
+      await fill(tester, 'entry-amount', '1000');
+      await tapKey(tester, 'type-expense');
+      await pickAccount(tester, 'entry-account', 'حساب الراتب');
+      await tapKey(tester, 'type-transfer');
+      expect(inside('entry-account', 'حساب الراتب'), findsOneWidget);
+      expect(inside('entry-to', t('transactions.pick_account')), findsOneWidget);
+      await save(tester);
+      expect(h.api.sent(move), isEmpty);
+    });
+
+    testWidgets('between a private and a shared account says that the others see one side', (tester) async {
+      await open(
+        tester,
+        type: TransactionType.transfer,
+        prepare: (h) => h.places = [
+          accountJson('cash', 'نقدية البيت', type: 'cash'),
+          accountJson('salary', 'حساب الراتب'),
+          accountJson('wallet', 'محفظة الهاتف', type: 'wallet', private: true),
+          accountJson('safe', 'خزنة', type: 'cash', private: true),
+        ],
+      );
+      await pickAccount(tester, 'entry-to', 'محفظة الهاتف');
+      expect(inside('entry-half-private', t('transactions.private_side')), findsOneWidget);
+      expect(find.text(t('accounts.private')), findsNothing);
+      await pickAccount(tester, 'entry-account', 'خزنة');
+      expect(byKey('entry-half-private'), findsNothing);
+      expect(find.text(t('accounts.private')), findsNWidgets(2));
+    });
+
     testWidgets('between two currencies asks for both amounts and says what one unit cost', (tester) async {
       final h = await open(tester, type: TransactionType.transfer);
       await pickAccount(tester, 'entry-to', 'توفير بالدولار');
@@ -295,6 +346,23 @@ void main() {
       await fill(tester, 'entry-rate', '55.10');
       await save(tester);
       expect(h.api.lastBody(create)['fx_typed'], {'rate': '55.1', 'per': 'USD'});
+    });
+
+    testWidgets('a rate nobody finished does not stand in the way after its field is gone', (tester) async {
+      final h = await open(tester);
+      await pickAccount(tester, 'entry-account', 'توفير بالدولار');
+      await fill(tester, 'entry-amount', '10');
+      await tapKey(tester, 'entry-rate-type');
+      // The field is still there: so is what is missing in it.
+      await tapKey(tester, 'type-income');
+      await save(tester);
+      expect(h.api.sent(create), isEmpty);
+      await tapKey(tester, 'type-transfer');
+      await tapKey(tester, 'type-expense');
+      expect(inside('entry-rate-now', '54.23'), findsOneWidget);
+      await save(tester);
+      expect(h.api.lastBody(create), isNot(contains('fx_typed')));
+      expect(h.made, 1);
     });
 
     testWidgets('a rate can be typed the other way round, or taken back', (tester) async {
@@ -350,7 +418,7 @@ void main() {
       final asked = h.api.sent('GET /transactions').length;
       await fill(tester, 'entry-amount', '20');
       await save(tester);
-      expect(find.text(t('transactions.error.maybe_added_look')), findsOneWidget);
+      expect(find.text(t('transactions.error.maybe_added_new')), findsOneWidget);
       // The balances and the lists are asked for again.
       expect(h.api.sent('GET /accounts').length, greaterThan(1));
       await goBack(tester);
@@ -358,11 +426,85 @@ void main() {
       expect(h.api.sent('GET /transactions').length, greaterThan(asked));
     });
 
+    testWidgets('after an error of the service it can be recorded as a new one, on purpose', (tester) async {
+      final h = await open(tester, prepare: (h) => h.api.fails(create, 500, 'server_error'));
+      await fill(tester, 'entry-amount', '20');
+      await save(tester);
+      // The API answers the same key with the same error.
+      await save(tester);
+      expect(h.keysOf(create).toSet(), hasLength(1));
+      await tapKey(tester, 'unsure-look');
+      expect(byKey('transactions-search'), findsOneWidget);
+      await goBack(tester);
+      h.takes();
+      await tapKey(tester, 'unsure-again');
+      expect(h.keysOf(create).toSet(), hasLength(2));
+      expect(h.api.lastBody(create), containsPair('amount', money(2000)));
+      expect(h.made, 1);
+      expect(byKey('entry-save'), findsNothing);
+    });
+
+    testWidgets('after 502 and 504 the first try may still be running: only the same again', (tester) async {
+      for (final status in [502, 504]) {
+        final h = await open(tester, prepare: (h) => h.api.fails(create, status, 'server_error'));
+        await fill(tester, 'entry-amount', '20');
+        await save(tester);
+        expect(find.text(t('transactions.error.maybe_added')), findsOneWidget);
+        expect(byKey('unsure-again'), findsNothing);
+        await save(tester);
+        expect(h.keysOf(create).toSet(), hasLength(1));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a first try that never ends can be let go after a while', (tester) async {
+      final h = await open(tester, prepare: (h) => h.api.fails(create, 409, 'idempotency_in_progress'));
+      await fill(tester, 'entry-amount', '20');
+      await save(tester);
+      expect(find.text(t('transactions.error.in_progress')), findsOneWidget);
+      expect(byKey('unsure-again'), findsNothing);
+      h.now = h.now.add(const Duration(minutes: 3));
+      await save(tester);
+      expect(byKey('unsure-again'), findsOneWidget);
+    });
+
+    testWidgets('a change, a refusal and a change back send the first request again', (tester) async {
+      final h = await open(tester);
+      h.api.on(create, (request) {
+        h.record(request);
+        throw http.ClientException('lost');
+      });
+      await fill(tester, 'entry-amount', '20');
+      await save(tester);
+      h.api.fails(
+        create,
+        422,
+        'validation_failed',
+        details: {
+          'fields': {
+            'amount': ['رسالة المبلغ'],
+          },
+        },
+      );
+      await fill(tester, 'entry-amount', '30');
+      await save(tester);
+      expect(find.text('رسالة المبلغ'), findsOneWidget);
+      // The first may still be there.
+      expect(find.text(t('transactions.error.maybe_added')), findsOneWidget);
+      h.takes();
+      await fill(tester, 'entry-amount', '20');
+      await save(tester);
+      final keys = h.keysOf(create);
+      expect(keys[1], isNot(keys[0]));
+      expect(keys[2], keys[0]);
+      expect(h.made, 1);
+    });
+
     testWidgets('an answer nobody can read is a lost one', (tester) async {
       await open(tester, prepare: (h) => h.api.json(create, {'data': <String, dynamic>{}}, status: 201));
       await fill(tester, 'entry-amount', '20');
       await save(tester);
-      expect(find.text(t('transactions.error.maybe_added_look')), findsOneWidget);
+      expect(find.text(t('transactions.error.maybe_added_new')), findsOneWidget);
     });
   });
 
@@ -420,6 +562,41 @@ void main() {
       expect(byKey('entry-save'), findsNothing);
     });
 
+    testWidgets('typing in an amount of a thousand or more changes what is on the screen', (tester) async {
+      final h = await openToChange(tester, 'e2');
+      expect(fieldValue(tester, 'entry-amount').text, '9,000');
+      // With the keyboard: everything is selected, and typing takes its place.
+      final field = tester.widget<EditableText>(
+        find.descendant(of: byKey('entry-amount'), matching: find.byType(EditableText)),
+      );
+      await scrollTo(tester, byKey('entry-amount'));
+      field.controller.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
+      field.focusNode.requestFocus();
+      await tester.pumpAndSettle();
+      final now = fieldValue(tester, 'entry-amount');
+      expect((now.text, now.selection.start, now.selection.end), ('9000', 0, 4));
+      expect(TextEditingValue.fromJSON(tester.testTextInput.editingState!).selection, now.selection);
+      await typeKeys(tester, '٥٠٠٠');
+      expect(fieldValue(tester, 'entry-amount').text, '5000');
+      field.focusNode.unfocus();
+      await tester.pumpAndSettle();
+
+      // With a finger: the caret stands where it was put, and nothing is selected out of sight.
+      expect(fieldValue(tester, 'entry-amount').text, '5,000');
+      final text = tester.getRect(find.descendant(of: byKey('entry-amount'), matching: find.byType(EditableText)));
+      await tester.tapAt(text.centerLeft + const Offset(1, 0));
+      await tester.pumpAndSettle();
+      final tapped = fieldValue(tester, 'entry-amount');
+      expect(tapped.text, '5000');
+      expect(tapped.selection.isCollapsed, isTrue);
+      final at = tapped.selection.start;
+      await typeKeys(tester, '1');
+      final typed = '5000'.replaceRange(at, at, '1');
+      expect(fieldValue(tester, 'entry-amount').text, typed);
+      await save(tester);
+      expect(h.api.lastBody('PATCH /transactions/e2'), {'amount': money(int.parse(typed) * 100)});
+    });
+
     testWidgets('hidden balances stay hidden until the person wants to change the amount', (tester) async {
       final h = await openToChange(tester, 'e1', prepare: (h) => h.hideBalances());
       expect(byKey('entry-amount'), findsNothing);
@@ -440,6 +617,19 @@ void main() {
       await save(tester);
       expect(find.text(t('transactions.error.needs_approval')), findsOneWidget);
     });
+  });
+
+  testWidgets('files are offered to who may change the transaction afterwards', (tester) async {
+    for (final (rights, count) in [
+      (allRights, findsOneWidget),
+      ([...allRights.where((right) => right != 'transactions.update')], findsNothing),
+    ]) {
+      final h = EntriesHarness(permissions: rights, source: FakeAttachmentSource());
+      await h.start(tester, addTransaction);
+      await tapKey(tester, 'entry-more');
+      expect(byKey('attachment-add'), count);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('files chosen on a new one are added after it is saved, and what failed is said', (tester) async {

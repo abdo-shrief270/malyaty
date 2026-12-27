@@ -26,6 +26,7 @@ import 'parts.dart';
 import 'rate_part.dart';
 import 'templates_screen.dart';
 import 'transactions_providers.dart';
+import 'transactions_screen.dart';
 
 /// Opens the form for something that was spent, received or moved, with what is known already. It needs
 /// `transactions.create`. Without an [accountId] it starts with the account that was used last on this phone. Returns
@@ -138,6 +139,13 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   bool _busy = false;
   Object? _error;
 
+  /// Why nobody knows whether it was recorded. It stands there until it is, also when something else is refused later:
+  /// what was sent then may still be there.
+  ({ApiFailure failure, bool isStuck})? _unsure;
+
+  /// The currency of an amount a template gave without an account.
+  String? _openCurrency;
+
   static const _fields = [
     'name', 'type', 'account_id', 'from_account_id', 'to_account_id', 'amount', 'received', 'occurred_on', //
     'description', 'contact_id', 'tag_ids', 'fx_typed',
@@ -203,10 +211,13 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _filled++;
     // What is folded away and holds something is shown.
     _more = draft.contact != null || draft.tags.isNotEmpty;
+    // Without an account the amount says which currency it is in. It is never read in another one.
+    _openCurrency = draft.account == null ? draft.amountCurrency : null;
+    if (draft.to?.id == draft.account?.id) draft.to = null;
     if (ref.read(accountsProvider).value case final accounts?) _settle(accounts);
-    // An amount without an account can be in a currency the account does not have.
+    // The template is older than the account it names.
     final currency = draft.account?.currency;
-    if (currency != null && draft.amount != null && draft.amount!.currency != currency) {
+    if (currency != null && (draft.amountCurrency ?? currency) != currency) {
       draft.amount = null;
       for (final part in draft.parts) {
         part.amount = null;
@@ -222,9 +233,11 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final untouched = _signature == _start;
     if (draft.account == null && !_accountPicked && _template == null) {
       final wanted = accounts.find((_purpose as _Record).accountId);
-      final account = wanted != null && !wanted.isArchived
-          ? wanted
-          : ref.read(lastAccountProvider).choose(accounts.inUse);
+      final fitting = [
+        for (final account in accounts.inUse)
+          if (_openCurrency == null || account.currency == _openCurrency) account,
+      ];
+      final account = fitting.contains(wanted) ? wanted : ref.read(lastAccountProvider).choose(fitting);
       if (account != null) draft.account = DraftAccount.of(account);
     }
     if (draft.isTransfer && draft.to == null && draft.account != null) {
@@ -304,11 +317,14 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         _more = true;
       }
     });
-    // The fields a message can stand at are above, and the button is always in reach.
+    // The fields a message can stand at are above, and the button is always in reach. What is wrong with the parts is
+    // said over the button.
+    if (error is ValidationFailure && error.fields.keys.any((key) => fieldOf(key) != 'lines')) _scrollUp();
+  }
+
+  void _scrollUp() {
     final scroll = PrimaryScrollController.maybeOf(context);
-    // What is wrong with the parts is said over the button.
-    final isAbove = error is ValidationFailure && error.fields.keys.any((key) => fieldOf(key) != 'lines');
-    if (isAbove && (scroll?.hasClients ?? false)) {
+    if (scroll?.hasClients ?? false) {
       scroll!.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
     }
   }
@@ -331,6 +347,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   DraftAccount? _known(String id) {
     final account = ref.read(accountsProvider).value?.find(id);
     return account == null ? null : DraftAccount.of(account);
+  }
+
+  /// Somebody looked, and it is not in the list: it is recorded as something new.
+  void _saveAsNew() {
+    _once.forget();
+    unawaited(_save());
   }
 
   Future<void> _save() async {
@@ -400,6 +422,11 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     } on ApiFailure catch (failure) {
       if (mounted && isPageOpen(context)) {
         setState(() => _busy = false);
+        if (purpose is _Record && mayBeRecorded(failure)) {
+          final isStuck = _once.isStuck(failure, ref.read(clockProvider)());
+          setState(() => _unsure = (failure: failure, isStuck: isStuck));
+          return _scrollUp();
+        }
         _show(failure);
       } else if (isHere() && failure is! UnauthenticatedFailure) {
         messages.say(leftFormMessage(messages.strings, failure, tried));
@@ -411,8 +438,24 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   void _setType(TransactionType type) => setState(() {
     _draft!.type = type;
+    _fit();
     if (ref.read(accountsProvider).value case final accounts?) _settle(accounts);
   });
+
+  /// Takes out what does not go with the type and the accounts any more, so that nothing is sent that is not on the
+  /// screen. A field that is there reads its digits again in the new currency.
+  void _fit() {
+    final draft = _draft!;
+    // Another account may have been chosen while there was only one to choose.
+    if (draft.to?.id == draft.account?.id) draft.to = null;
+    // The field of an unfinished rate is gone with the currency that needed one.
+    if (_rateProblem != null && draft.foreignTo(_base) == null) _setRate(null, null);
+    if (draft.amount?.currency != _currency) draft.amount = null;
+    for (final part in draft.parts) {
+      if (part.amount?.currency != _currency) part.amount = null;
+    }
+    if (draft.to != null && draft.received?.currency != draft.to!.currency) draft.received = null;
+  }
 
   Future<void> _pickAccount({required bool isTo}) async {
     final draft = _draft!;
@@ -432,6 +475,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (picked == null || !mounted) return;
     setState(() {
       final account = DraftAccount.of(picked);
+      if (!isTo && draft.account == null && _openCurrency != null && account.currency != _openCurrency) {
+        // The amount of the template is in another currency: it has to be typed for this one.
+        draft.amount = null;
+        for (final part in draft.parts) {
+          part.amount = null;
+          _partFilled[part] = (_partFilled[part] ?? 0) + 1;
+        }
+        _filled++;
+      }
       if (isTo) {
         if (draft.to?.currency != account.currency) _amountsShown = true;
         draft.to = account;
@@ -445,6 +497,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         draft.account = account;
         _accountPicked = true;
       }
+      _fit();
     });
   }
 
@@ -481,8 +534,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       last: lastEntryDay,
       today: today,
     );
-    // Today stays open for a new one: the API knows the day in the timezone of the workspace.
-    if (picked != null && mounted) setState(() => _draft!.day = _isNew && picked == today ? null : picked);
+    // Only a day nobody picked stays open: it can be another one already in the timezone of the workspace.
+    if (picked != null && mounted) setState(() => _draft!.day = picked);
   }
 
   Future<void> _pickContact() async {
@@ -516,9 +569,11 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       if (!mounted) return;
       setState(() {
         final now = _draft!;
+        final currency = filled.amountCurrency;
+        final fits = now.account?.id != filled.to?.id && (currency == null || currency == now.account?.currency);
         _begin(
           filled
-            ..account ??= now.account
+            ..account ??= fits ? now.account : null
             ..day = now.day
             ..status = now.status,
         );
@@ -551,7 +606,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _touched = true;
   });
 
-  String get _currency => _draft!.account?.currency ?? _draft!.amount?.currency ?? _base;
+  String get _currency => _draft!.account?.currency ?? _openCurrency ?? _base;
 
   // The form -----------------------------------------------------------------------------------------------------
 
@@ -611,6 +666,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         if (_purpose is! _Change || type != TransactionType.transfer) type,
     ];
     return [
+      if (_unsure case (:final failure, :final isStuck)) ...[
+        UnsureNotice(
+          failure,
+          isStuck: isStuck,
+          onLook: () => openTransactions(context),
+          onAgain: _busy ? null : _saveAsNew,
+        ),
+        const SectionGap(),
+      ],
       if (_isTemplate) ...[
         AppTextField(
           key: const Key('template-name'),
@@ -650,6 +714,14 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             ),
         ],
       ),
+      if (_isHalfPrivate(draft, accounts)) ...[
+        const SizedBox(height: AppSpacing.md),
+        NoticeCard(
+          key: const Key('entry-half-private'),
+          icon: LucideIcons.lock,
+          message: strings.t('transactions.private_side'),
+        ),
+      ],
       if (_isNew && _isAhead) ...[
         const SizedBox(height: AppSpacing.md),
         NoticeCard(
@@ -708,7 +780,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       if (_more) ..._folded(context, draft, canSplit: canSplit),
       if (_isTemplate) ..._templateChoices(context),
       // Folded away, but kept: a file is not taken off the form by folding.
-      if (_isNew)
+      if (_isNew && ref.watch(canProvider('transactions.update')))
         Offstage(
           offstage: !_more,
           child: Padding(
@@ -780,9 +852,21 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   // The rows ----------------------------------------------------------------------------------------------------
 
+  bool _isPrivate(DraftAccount? account, AccountList? accounts) =>
+      accounts?.find(account?.id)?.isPrivate ?? account?.isPrivate ?? false;
+
+  /// Of a transfer between a private and a shared account the others see one side, with everything written here.
+  bool _isHalfPrivate(EntryDraft draft, AccountList? accounts) =>
+      draft.isTransfer &&
+      draft.account != null &&
+      draft.to != null &&
+      _isPrivate(draft.account, accounts) != _isPrivate(draft.to, accounts);
+
   Widget _accountRow(BuildContext context, DraftAccount? account, AccountList? accounts, {required bool isTo}) {
     final draft = _draft!;
-    final isPrivate = accounts?.find(account?.id)?.isPrivate ?? account?.isPrivate ?? false;
+    final openCurrency = !isTo && !_isTemplate && account == null && draft.amountCurrency != null
+        ? _openCurrency
+        : null;
     return PickRow(
       key: Key(isTo ? 'entry-to' : 'entry-account'),
       leading: account == null ? null : AccountIcon(account.type),
@@ -797,7 +881,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       none: context.t(
         accounts != null && accounts.inUse.isEmpty ? 'transactions.first_account' : 'transactions.pick_account',
       ),
-      isPrivate: isPrivate,
+      isPrivate: _isPrivate(account, accounts) && !_isHalfPrivate(draft, accounts),
+      note: openCurrency == null
+          ? null
+          : context.t('templates.other_currency', {
+              'currency': ref.watch(moneyFormatterProvider).currencyLabel(openCurrency),
+            }),
       error: partError(_error, isTo ? 'to_account_id' : _accountField),
       onPick: () => _pickAccount(isTo: isTo),
     );

@@ -151,8 +151,6 @@ class EntryDraft {
   /// A transfer between two currencies: both amounts are asked for.
   bool get hasTwoAmounts => isTransfer && account != null && to != null && account!.currency != to!.currency;
 
-  bool get isPrivate => (account?.isPrivate ?? false) || (isTransfer && (to?.isPrivate ?? false));
-
   /// The currency that needs a rate to [base], or null when none does. Of a transfer only when neither account is in the
   /// base currency: otherwise the two amounts are the rate.
   String? foreignTo(String base) {
@@ -160,6 +158,9 @@ class EntryDraft {
     if (currency == null || currency == base || (isTransfer && (to == null || to!.currency == base))) return null;
     return currency;
   }
+
+  /// The currency of what the amounts say so far, also without an account.
+  String? get amountCurrency => amount?.currency ?? parts.map((part) => part.amount?.currency).nonNulls.firstOrNull;
 
   EntryCategory? categoryOf(DraftPart part) => part.categories[type.categoryKind];
 
