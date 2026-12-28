@@ -15,13 +15,15 @@ bucket's lifecycle rule does the last part, so it is not optional.
 
 ## Set up once
 
-1. **Tools**, as root: `apt install age rclone`.
+1. **Tools**, as root: `apt install rclone`, and `age` 1.3 or newer from
+   [its releases](https://github.com/FiloSottile/age/releases) into `/usr/local/bin`. Ubuntu 24.04 brings 1.1.1, which cannot
+   use the post-quantum keys that `age-keygen` makes by default since 1.4.
 2. **The key pair, on your own computer, not on the server:** `age-keygen -o malyaty-backup.key`. Keep the file in a
    password manager, in two places. Without it no backup can be opened, and nobody can make it again.
 3. **The public key** (`age-keygen -y malyaty-backup.key`) goes on the server into `/etc/malyaty/backup-recipients.txt`.
 4. **The bucket**, at another company than the server's (Backblaze B2 or Cloudflare R2, for example): private, with a
    lifecycle rule that deletes files after 30 days, and a key that may write to this bucket only. Then `rclone config` as
-   root, with the name `backup`.
+   root, with the name `backup`. For a key of one bucket at Cloudflare R2, add `no_check_bucket = true`.
 5. **`/etc/malyaty/ops.env`**, mode 600, owner root:
 
    ```bash
@@ -34,6 +36,7 @@ bucket's lifecycle rule does the last part, so it is not optional.
 6. **`/etc/cron.d/malyaty`** (UTC; 00:30 UTC is 02:30 or 03:30 in Cairo):
 
    ```bash
+   PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
    30 0 * * * root set -a; . /etc/malyaty/ops.env; /srv/malyaty/ops/backup.sh >> /var/log/malyaty-backup.log 2>&1
    */5 * * * * root set -a; . /etc/malyaty/ops.env; /srv/malyaty/ops/host-alert.sh > /dev/null
    ```

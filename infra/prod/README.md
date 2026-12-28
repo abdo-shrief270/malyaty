@@ -26,8 +26,10 @@ logs share the disk (logs: 100 MB for each container at most). `host-alert.sh` s
 
 As root on a fresh Ubuntu 24.04 server:
 
-1. **User and SSH:** create `deploy` and add the deploy public key to `/home/deploy/.ssh/authorized_keys`; in
-   `/etc/ssh/sshd_config` set `PasswordAuthentication no` and `PermitRootLogin no`; restart `ssh`.
+1. **User and SSH:** create `deploy` and add the deploy public key to `/home/deploy/.ssh/authorized_keys`. Put
+   `PasswordAuthentication no`, `KbdInteractiveAuthentication no` and `PermitRootLogin prohibit-password` into
+   `/etc/ssh/sshd_config.d/00-malyaty.conf` (the first value wins, and the host's image may bring a file of its own there);
+   restart `ssh`. Root keeps its key: `deploy` has no `sudo`, and the backups are set up as root.
 2. **Firewall:** `ufw allow 22,80,443/tcp && ufw allow 443/udp && ufw enable`.
    `apt install fail2ban unattended-upgrades`.
 3. **Docker:** install Docker Engine and the Compose plugin from Docker's apt repository; `usermod -aG docker deploy`.
@@ -40,9 +42,9 @@ As root on a fresh Ubuntu 24.04 server:
 6. **Registry access:** the images are private by default. Create a GitHub token with `read:packages` only, then as
    `deploy`: `docker login ghcr.io -u <github-user>`.
 7. **DNS:** `<domain>` is the address of the site: a domain, or a sub-domain of one you have (`money.example.com`). The API
-   is directly below it. A (and, if the server has IPv6, AAAA) records for `<domain>` and `api.<domain>` pointing at the
-   server. Caddy gets the certificates on first start. Other addresses that lead to the site, such as `www.<domain>`, are
-   optional: a record for each, and `REDIRECT_HOSTS` in `.env`.
+   is directly below it. A records for `<domain>` and `api.<domain>` pointing at the server. No AAAA records: the stack's
+   network has no IPv6, so every IPv6 visitor would show up as one address and share one rate limit. Caddy gets the
+   certificates on first start. Other addresses that lead to the site, such as `www.<domain>`, are optional: a record for each, and `REDIRECT_HOSTS` in `.env`.
    **At Cloudflare** set both records to *DNS only* (grey cloud). Its free certificate does not reach
    `api.money.example.com` ([only the first level below the domain](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations)),
    and the rate limits would see Cloudflare's addresses instead of the visitors'.
@@ -61,6 +63,9 @@ Until the variables and secrets exist, the deploy jobs say what is missing and s
 ## Email
 
 `app.env.example` is set for [Resend](https://resend.com). Any other provider with SMTP works with its own `MAIL_*` values.
+
+The port in the example is 2465, not 465: some hosts block 25 and 465 for new servers
+([Hetzner](https://docs.hetzner.com/cloud/servers/faq) does), and nothing would be sent.
 
 1. In Resend, add the site's `<domain>` (a sub-domain is fine) and the DNS records it shows: `MX` and `TXT` on
    `send.<domain>`, `TXT` on `resend._domainkey.<domain>`. Add a `TXT` on `_dmarc.<domain>` with `v=DMARC1; p=none;`, and change
