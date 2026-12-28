@@ -2,7 +2,7 @@
 #   .env      compose settings: REGISTRY, IMAGE_TAG, hosts, Postgres and Redis passwords (see env/compose.env.example)
 #   app.env   Laravel settings (env/app.env.example)
 # Both are mode 600, owned by `deploy`, and never in git. The deploy workflow copies this file and deploy.sh.
-# On a server shared with another app, COMPOSE_FILE=compose.yaml:compose.shared-host.yaml in .env (README).
+# On a server with other projects, COMPOSE_FILE in .env names two more files (README.md, "Shared server").
 name: malyaty
 
 # Without a limit Docker keeps every log line until the disk is full. Log lines may name people, so they also should not
@@ -52,7 +52,7 @@ services:
       API_HOST: ${API_HOST:?}
       SITE_HOST: ${SITE_HOST:?}
       ACME_EMAIL: ${ACME_EMAIL:?}
-      # Shared host (compose.shared-host.yaml): plain HTTP behind the host's own edge proxy.
+      # Shared server (compose.shared-host.yaml): plain HTTP behind the server's own proxy.
       CADDY_SITE_PREFIX: ${CADDY_SITE_PREFIX:-}
       REDIRECT_HOSTS: ${REDIRECT_HOSTS:-http://redirect.invalid}
       EDGE_TRUSTED_PROXIES: ${EDGE_TRUSTED_PROXIES:-127.0.0.1/32}

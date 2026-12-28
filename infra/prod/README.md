@@ -5,12 +5,14 @@ The same files run staging and production, each on its own server (or its own fo
 | File | Purpose |
 |---|---|
 | `compose.yaml` | the stack: `caddy` (edge, TLS), `app` (Laravel on FrankenPHP), `horizon`, `scheduler`, `postgres`, `redis` |
-| `compose.shared-host.yaml` | override for a server that already runs another app's edge proxy on port 443 |
+| `compose.shared-host.yaml` | for a server that runs other projects behind a proxy of its own: no public ports, memory caps |
+| `compose.edge-network.yaml`, `compose.edge-port.yaml` | with it, one of the two: that proxy is a container, or it runs on the server itself |
 | `Caddyfile` | the two hosts: the API and the site (marketing pages, `/app` and `/admin`); baked into the edge image |
 | `web.Dockerfile` | the edge image: Caddy + the web app's static build for one environment |
 | `postgres-init.sh` | first start: the non-superuser `malyaty` role and its database |
 | `deploy.sh` | runs on the server for each release: pull, migrate, start, wait for health |
 | `env/*.example` | the two settings files on the server |
+| `tests/shared-host.sh` | starts the edge image beside another site, in both ways |
 
 Images (GHCR, tagged with the commit SHA): `malyaty-api`, and `malyaty-web` per environment.
 `.github/workflows/images.yml` builds both on every change to their inputs; `deploy.yml` pushes them and deploys:
@@ -24,7 +26,8 @@ logs share the disk (logs: 100 MB for each container at most). `host-alert.sh` s
 
 ## One-time server setup
 
-As root on a fresh Ubuntu 24.04 server:
+As root on a fresh Ubuntu 24.04 server. **Does the server run other projects? Then follow "Shared server" below instead of
+steps 1 to 4**, which change settings of the whole server.
 
 1. **User and SSH:** create `deploy` and add the deploy public key to `/home/deploy/.ssh/authorized_keys`. Put
    `PasswordAuthentication no`, `KbdInteractiveAuthentication no` and `PermitRootLogin prohibit-password` into
@@ -44,7 +47,8 @@ As root on a fresh Ubuntu 24.04 server:
 7. **DNS:** `<domain>` is the address of the site: a domain, or a sub-domain of one you have (`money.example.com`). The API
    is directly below it. A records for `<domain>` and `api.<domain>` pointing at the server. No AAAA records: the stack's
    network has no IPv6, so every IPv6 visitor would show up as one address and share one rate limit. Caddy gets the
-   certificates on first start. Other addresses that lead to the site, such as `www.<domain>`, are optional: a record for each, and `REDIRECT_HOSTS` in `.env`.
+   certificates on first start. Other addresses that lead to the site, such as `www.<domain>`, are optional: a
+   record for each, and `REDIRECT_HOSTS` in `.env`.
    **At Cloudflare** set both records to *DNS only* (grey cloud). Its free certificate does not reach
    `api.money.example.com` ([only the first level below the domain](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations)),
    and the rate limits would see Cloudflare's addresses instead of the visitors'.
@@ -52,7 +56,8 @@ As root on a fresh Ubuntu 24.04 server:
    (`api.<domain>`), `SITE_HOST` (`<domain>`), `CONTACT_EMAIL` (where people write to) and `OPERATOR_NAME` (the person or
    company that runs the service, as the privacy policy and the terms name them); production does not deploy without the
    last two. Secrets `DEPLOY_HOST`, `DEPLOY_USER` (`deploy`), `DEPLOY_SSH_KEY`
-   (a key used only for deploys) and `DEPLOY_KNOWN_HOSTS` (from `ssh-keyscan <host>`). Give `production` required
+   (a key used only for deploys) and `DEPLOY_KNOWN_HOSTS` (from `ssh-keyscan <host>`). Where SSH is not on port 22, the
+   variable `DEPLOY_PORT`, and `ssh-keyscan -p <port> <host>`. Give `production` required
    reviewers and limit it to `v*` tags.
 9. **Email:** see below. Without it nobody can confirm an address, reset a password or accept an invitation.
 10. **First deploy:** set the repository variable `STAGING_DEPLOY` to `true` and re-run the latest **Deploy**
@@ -109,36 +114,54 @@ log.
 
 After a change to `app.env`: `docker compose up -d`.
 
-## Shared host (behind another app's edge proxy)
+## Shared server
 
-When the server already runs another app whose edge proxy owns port 443, Malyaty runs without public ports and that
-edge forwards the Malyaty hosts to it.
+For a server that already runs other projects behind its own proxy on ports 80 and 443. Malyaty then takes no public port,
+installs nothing for the whole server and changes no setting of it. Everything it has is called `malyaty`: the user, the
+folder `/srv/malyaty`, and the Compose project with its containers, volumes and network.
 
-1. **Edge network**, once, as root: `docker network create --subnet 172.31.241.0/24 malyaty-edge`
-2. **The other app's edge joins it and forwards the Malyaty hosts.** In that app's Compose file, add the external
-   network `malyaty-edge` to its edge service; in its Caddyfile, add:
+It needs an x86-64 server, Docker Compose 2.24 or newer, and about 2 GB of free memory (an estimate; `docker stats` shows the
+real use after the first days). The caps together are 4.4 GB:
+Postgres 1.5 GB, app and Horizon 768 MB each, Redis 512 MB, scheduler 384 MB, Caddy 256 MB.
+
+1. **A user of its own:** `adduser --disabled-password malyaty && usermod -aG docker malyaty`. In its `authorized_keys`, put
+   `restrict` before the deploy key, which leaves it commands and file copies only. **Whoever may use Docker can reach every
+   project on the server.** So the key belongs in the `production` environment only, which has a required reviewer.
+   `DEPLOY_USER` is `malyaty`.
+2. **Folders:** `mkdir -p /srv/malyaty/files && chown malyaty: /srv/malyaty && chown 33:33 /srv/malyaty/files`
+3. **Settings** as in step 5 above, owned by `malyaty`. In `.env`, `COMPOSE_FILE` has three files, the last one by how the
+   server's proxy runs:
+
+   | The proxy | Third file | It forwards to |
+   |---|---|---|
+   | is a container | `compose.edge-network.yaml` | `malyaty-edge:80`, over a Docker network that both join |
+   | runs on the server itself, or in a container with the host's network | `compose.edge-port.yaml` | `127.0.0.1:8480` (`EDGE_PORT`) |
+
+4. **The network, for a proxy in a container.** Does it have one that all projects join? Set `EDGE_NETWORK` to its name and
+   `EDGE_SUBNET` to its range (`docker network inspect <name>`). Otherwise create one with
+   `docker network create --subnet 172.31.241.0/24 malyaty-edge`, and add it to the proxy's own Compose file as an external
+   network. `EDGE_SUBNET` has to be right: with a wrong one, all visitors count as one for the rate limits.
+5. **Ranges.** Malyaty's network is `172.31.240.0/24`. If another network of the server overlaps it, set `NETWORK_SUBNET`.
+6. **The proxy's site.** In Caddy:
 
    ```caddyfile
-   api.example.com, example.com {
-   	request_body {
-   		max_size 30MB
-   	}
-   	reverse_proxy malyaty-edge:80
+   example.com, api.example.com {
+   	reverse_proxy 127.0.0.1:8480
    }
    ```
 
-3. **In `/srv/malyaty/.env`:** `COMPOSE_FILE=compose.yaml:compose.shared-host.yaml`. If the other app's networks
-   overlap `172.31.240.0/24` (Malyaty's network) or `172.31.241.0/24` (the edge network), set `NETWORK_SUBNET` /
-   `EDGE_SUBNET` to free ranges. Names in `REDIRECT_HOSTS` need `http://` in front here. If another Postgres already uses port 5432 on the host, set `POSTGRES_HOST_PORT`.
-
-The override also caps memory: Postgres 1.5 GB, app and Horizon 768 MB each, Redis 512 MB, scheduler 384 MB, Caddy
-256 MB.
+   or `reverse_proxy malyaty-edge:80`. Where a tool such as Ansible writes that file, the change belongs there, or the next
+   run removes it. Check with `caddy validate`, then `caddy reload`: a reload keeps the other sites up. Until the first
+   release, the two addresses answer 502. It has to be there before that release, because the deploy ends with a call to the
+   public address. Names in `REDIRECT_HOSTS` need `http://` in front, and a site in the proxy too.
+7. Go on with steps 6 to 10 above.
 
 ## What a deploy does
 
 `deploy.sh <environment> <sha> <web-tag>` sets the image tags in `.env`, pulls the images, starts Postgres and Redis,
 runs `php artisan migrate --force` in a one-off container, then `docker compose up -d --wait` (it waits for the API's
-health check) and checks `https://<api>/up` through Caddy.
+health check) and checks `https://<api>/up` through Caddy. Last, it removes the images of Malyaty's older releases, except the
+one before.
 
 Rollback: re-run the **Deploy** workflow for the previous tag, or on the server:
 
@@ -159,9 +182,10 @@ A migration that changed data needs a database snapshot taken before the release
 
 - The logs leave out what people recorded: the app removes the values from database errors, and Postgres runs with
   `log_error_verbosity=terse`.
-- Only Caddy publishes ports to the internet. Postgres listens on the server's loopback address only; Redis and the
+- Only Caddy publishes ports to the internet (on a shared server not even Caddy). Postgres listens on the server's loopback address only; Redis and the
   app are reachable only inside the Compose network.
-- Laravel trusts `X-Forwarded-For` from the Compose network only (`TRUSTED_PROXIES`), so rate limits see the client.
+- Laravel trusts `X-Forwarded-For` from the Compose network only (`TRUSTED_PROXIES`; on a shared server also from the network
+  it has with the proxy), so rate limits see the client.
 - The web app signs in with a session cookie for `<domain>` and what is below it (`SESSION_DOMAIN` in `compose.yaml`), so
   `API_HOST` must be below `SITE_HOST`. On a sub-domain the cookie stays away from the other sites of the same domain, which
   is why the API is not beside it (`money-api.example.com`).
