@@ -32,6 +32,8 @@ export interface AdminUser {
   super_admin: boolean
   suspended: boolean
   suspended_at: string | null
+  /** They deleted their own account: from then on it is removed for good. */
+  purge_after: string | null
   last_workspace_id: string | null
   created_at: string
   /** What this admin may do with this user now. */
@@ -82,6 +84,8 @@ export interface AdminWorkspace {
   members_count: number
   closed: boolean
   closed_at: string | null
+  /** The owner closed it: from then on it is removed for good. */
+  purge_after: string | null
   created_at: string
 }
 

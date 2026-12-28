@@ -62,6 +62,7 @@ final class AdminUserResource extends JsonResource
             'super_admin' => $superAdmin,
             'suspended' => $suspended,
             'suspended_at' => $suspendedAt instanceof Carbon ? $suspendedAt->toIso8601ZuluString() : null,
+            'purge_after' => $this->purge_after?->toIso8601ZuluString(),
             'last_workspace_id' => $this->last_workspace_id,
             'created_at' => $this->created_at->toIso8601ZuluString(),
             // The rules are the Actions'; this only saves the panel from offering what would be refused.

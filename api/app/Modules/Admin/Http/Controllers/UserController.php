@@ -63,10 +63,10 @@ final class UserController
         return response()->noContent();
     }
 
-    /** Suspended users are found too: the panel is where they are restored. */
+    /** Suspended users are found too: the panel is where they are restored. Not the row a deleted account leaves behind. */
     private function user(string $id): User
     {
-        return User::withTrashed()->findOrFail($id);
+        return User::withTrashed()->whereNull('purged_at')->findOrFail($id);
     }
 
     private function detail(User $user): AdminUserResource

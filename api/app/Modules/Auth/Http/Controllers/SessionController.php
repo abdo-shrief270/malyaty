@@ -20,7 +20,7 @@ final class SessionController
 {
     public function register(RegisterRequest $request, RegisterUser $register, CompleteSignIn $complete): JsonResponse
     {
-        /** @var array{name: string, email: string, password: string, locale?: string|null, timezone?: string|null, display_currency?: string|null, phone?: string|null, referral_code?: string|null} $data */
+        /** @var array{name: string, email: string, password: string, locale?: string|null, timezone?: string|null, display_currency?: string|null, phone?: string|null, referral_code?: string|null, terms_version?: string|null} $data */
         $data = $request->safe()->except(['device_name', 'platform', 'push_token']);
         $user = $register->handle($data);
 

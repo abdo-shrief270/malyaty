@@ -76,7 +76,7 @@ final class WorkspaceController
     public function destroy(Request $request, string $id, DeleteWorkspace $delete): Response
     {
         $this->context->authorize('tenancy.delete');
-        $delete->handle($this->member($request, $id)->workspace);
+        $delete->handle($this->member($request, $id)->workspace, now()->addDays((int) config('product.deletion_days')));
 
         return response()->noContent();
     }

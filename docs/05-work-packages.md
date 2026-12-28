@@ -52,6 +52,14 @@ Stop and review by hand at these points before launching anything further:
 | G1 | WP-106 | Transaction model and status workflow are frozen |
 | G2..G6 | Each later wave | Run the persona smoke test: one workspace per persona, core flows by hand |
 
+### The MVP comes before Wave 2
+
+Decided on 2026-12-27 (`docs/00-scope.md`): Waves 0 and 1 open first, on the web.
+That pulls WP-606 (api, web), WP-608 and WP-701 to 705 forward, cut to what
+exists. Each of them comes back at full size after the waves it was written for:
+a new module has to be added to the export and to the purge
+(`api/app/Modules/AccountData/README.md`), and to the security review.
+
 ## 2. Launch brief template
 
 Give this to the builder agent, filled in from the tables below:

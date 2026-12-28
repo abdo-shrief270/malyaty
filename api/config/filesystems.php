@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Files leave through the signed links of their module, never through a route of the framework.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

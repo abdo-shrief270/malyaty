@@ -4,10 +4,12 @@ namespace App\Modules\Attachments;
 
 use App\Modules\Attachments\Console\PruneFilesCommand;
 use App\Modules\Attachments\Console\RemindExpiringCommand;
+use App\Modules\Attachments\Events\AttachmentExpiring;
 use App\Modules\Attachments\Support\AttachableTypes;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -30,9 +32,12 @@ final class AttachmentsServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([RemindExpiringCommand::class, PruneFilesCommand::class]);
 
-            // Every hour, because the morning comes at another time in every timezone.
+            // Every hour, because the morning comes at another time in every timezone. Not before a module listens for the
+            // event and tells somebody: a reminder is raised once, and one that nobody hears would be used up.
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
-                $schedule->command('attachments:remind-expiring')->hourly()->withoutOverlapping();
+                if (Event::hasListeners(AttachmentExpiring::class)) {
+                    $schedule->command('attachments:remind-expiring')->hourly()->withoutOverlapping();
+                }
             });
         }
     }

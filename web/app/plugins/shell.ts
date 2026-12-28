@@ -106,6 +106,7 @@ export default defineNuxtPlugin(() => {
     { key: 'profile', group: 'account', label: 'settings.sections.profile', to: '/app/settings/profile', order: 10 },
     { key: 'security', group: 'account', label: 'settings.sections.security', to: '/app/settings/security', order: 20 },
     { key: 'devices', group: 'account', label: 'settings.sections.devices', to: '/app/settings/devices', order: 30 },
+    { key: 'data', group: 'account', label: 'settings.sections.data', to: '/app/settings/data', order: 40 },
     { key: 'workspace', group: 'workspace', label: 'settings.sections.workspace', to: '/app/settings/workspace', permission: 'tenancy.view', order: 10 },
     { key: 'members', group: 'workspace', label: 'settings.sections.members', to: '/app/settings/members', permission: 'tenancy.view', order: 20 },
     { key: 'roles', group: 'workspace', label: 'settings.sections.roles', to: '/app/settings/roles', permission: 'tenancy.view', order: 30 },

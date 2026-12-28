@@ -59,6 +59,7 @@ export const sara: AdminUserDetail = {
   super_admin: false,
   suspended: false,
   suspended_at: null,
+  purge_after: null,
   last_workspace_id: ids.shop,
   created_at: '2026-12-01T08:00:00Z',
   can: { suspend: true, restore: false, impersonate: true },
@@ -79,6 +80,7 @@ export const karim: AdminUserDetail = {
   email_verified_at: null,
   suspended: true,
   suspended_at: '2026-12-20T12:00:00Z',
+  purge_after: null,
   created_at: '2026-12-09T08:00:00Z',
   can: { suspend: false, restore: true, impersonate: false },
   workspaces: [],
@@ -170,6 +172,7 @@ export const shop: AdminWorkspaceDetail = {
   members_count: 2,
   closed: false,
   closed_at: null,
+  purge_after: null,
   created_at: '2026-12-01T08:10:00Z',
   members: [
     { id: id(40), user: ref(sara), invited_email: null, role: owner, status: 'active', joined_at: '2026-12-01T08:10:00Z' },
@@ -195,6 +198,7 @@ export const home: AdminWorkspaceDetail = {
   members_count: 1,
   closed: true,
   closed_at: '2026-12-15T10:00:00Z',
+  purge_after: null,
 }
 
 export const workspaces: AdminWorkspaceDetail[] = [shop, home]

@@ -25,7 +25,7 @@ modules.
 | Errors | `{ "error": { "code", "message", "details" } }`. Validation is `422` with `details.fields` |
 | Module off | Calling a route of a disabled module returns `403 module_disabled` |
 | Quota | `429 quota_exceeded` with `details.metric` and `details.resets_on` |
-| Rate limit | Per token and per IP, limits from the plan |
+| Rate limit | 300 requests a minute for each user, or for each address without a sign-in: `429 rate_limited` with `details.retry_after`. Sign-in, codes, emails, uploads and exports have tighter limits of their own. The public API (WP-507) takes its limits from the plan |
 
 Standard verbs per resource: `GET /x`, `POST /x`, `GET /x/{id}`,
 `PATCH /x/{id}`, `DELETE /x/{id}`. The map below lists only resources and
@@ -41,11 +41,13 @@ POST /auth/token                      mobile: issue device token
 POST /auth/password/forgot | /auth/password/reset
 POST /auth/email/verify | /auth/email/resend
 POST /auth/2fa/enable | /auth/2fa/confirm | /auth/2fa/disable | /auth/2fa/challenge
-GET  /me        PATCH /me        DELETE /me
+GET  /me        PATCH /me        DELETE /me   (with the password)
+GET  /me/deletion                     what deleting the account would do
 GET  /me/devices        DELETE /me/devices/{id}
 GET  /me/workspaces
 GET  /me/consolidated                 totals across workspaces
-POST /me/data-export
+GET  /me/data-export | POST /me/data-export | POST /me/data-export/link
+GET  /data-exports/{id}/download      signed link, no session
 ```
 
 ### Workspace, members, entitlements

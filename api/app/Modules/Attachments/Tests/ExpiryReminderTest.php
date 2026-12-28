@@ -137,5 +137,17 @@ it('queues each workspace in its own morning', function () {
     $this->artisan('attachments:remind-expiring')->assertSuccessful();
     Queue::assertPushed(fn (RemindOfExpiringAttachments $job) => $job->workspaceId === $newYork->id);
 
-    expect(collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'attachments:remind-expiring'))?->expression)->toBe('0 * * * *');
+});
+
+it('runs every hour once somebody listens, and not before', function () {
+    $scheduled = function (): ?string {
+        app()->forgetInstance(Schedule::class);
+
+        return collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'attachments:remind-expiring'))?->expression;
+    };
+
+    // It marks every file it raised, so running without a listener would lose the reminder for good.
+    expect($scheduled())->toBeNull();
+    Event::listen(AttachmentExpiring::class, fn () => null);
+    expect($scheduled())->toBe('0 * * * *');
 });

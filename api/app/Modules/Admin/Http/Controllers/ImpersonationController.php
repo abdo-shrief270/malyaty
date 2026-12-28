@@ -24,7 +24,7 @@ final class ImpersonationController
     {
         /** @var User $admin */
         $admin = $request->user();
-        $user = User::withTrashed()->findOrFail($request->string('user_id')->toString());
+        $user = User::withTrashed()->whereNull('purged_at')->findOrFail($request->string('user_id')->toString());
 
         $impersonation = $start->handle($request, $admin, $user, $request->string('reason')->toString());
 

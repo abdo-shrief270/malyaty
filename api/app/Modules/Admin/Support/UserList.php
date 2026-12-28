@@ -19,7 +19,7 @@ final class UserList
     public function query(array $filters): Builder
     {
         // Suspended users are in the list: the panel is where they are restored.
-        $query = User::withTrashed();
+        $query = User::withTrashed()->whereNull('purged_at');
 
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {

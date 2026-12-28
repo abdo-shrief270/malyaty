@@ -2,6 +2,7 @@
 
 namespace App\Modules\Auth\Http\Requests;
 
+use App\Modules\Auth\Rules\NotAGuessablePassword;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -22,7 +23,7 @@ final class ResetPasswordRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email', 'max:255'],
             'token' => ['required', 'string', 'max:255'],
-            'password' => ['required', 'string', Password::min(8), 'max:200'],
+            'password' => ['required', 'string', Password::min(8), 'max:200', new NotAGuessablePassword],
         ];
     }
 }

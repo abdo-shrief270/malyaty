@@ -7,8 +7,10 @@ import { addMessages, isolateTests, open, settle } from './support/nuxt'
 
 // The settings pages. Controls follow the permission keys of the capabilities, and refusals are explained.
 
-const { hardReload } = vi.hoisted(() => ({ hardReload: vi.fn() }))
+const { hardReload, hardNavigate, startDownload } = vi.hoisted(() => ({ hardReload: vi.fn(), hardNavigate: vi.fn(), startDownload: vi.fn() }))
 mockNuxtImport('hardReload', () => hardReload)
+mockNuxtImport('hardNavigate', () => hardNavigate)
+mockNuxtImport('startDownload', () => startDownload)
 
 isolateTests()
 
@@ -32,7 +34,7 @@ const sections = (view: View) => view.get('settings-nav').findAll('[data-setting
 
 describe('settings navigation', () => {
   it('shows the sections the permissions allow', async () => {
-    expect(sections(await open('/en/app/settings/profile', new FakeApi()))).toEqual(['profile', 'security', 'devices', 'workspace', 'members', 'roles', 'features', 'usage', 'activity'])
+    expect(sections(await open('/en/app/settings/profile', new FakeApi()))).toEqual(['profile', 'security', 'devices', 'data', 'workspace', 'members', 'roles', 'features', 'usage', 'activity'])
   })
 
   it('leaves the activity log out for a viewer, and explains it on a direct visit', async () => {
@@ -420,5 +422,99 @@ describe('the account', () => {
     await click(view, `revoke-${data.ids.phone}`)
     await confirmOpen(view)
     expect(api.calls('DELETE', `/me/devices/${data.ids.phone}`)).toHaveLength(1)
+  })
+})
+
+describe('your data', () => {
+  const path = '/en/app/settings/data'
+  const copy = (change: Partial<typeof data.dataExport> = {}) => ok({ data: { ...data.dataExport, ...change } })
+
+  it('prepares a copy, waits for it and downloads it', async () => {
+    const api = new FakeApi().on('POST', '/me/data-export', { status: 202, body: copy({ status: 'queued', size: null, ready_at: null, expires_at: null }).body })
+    api.on('POST', '/me/data-export/link', ok({ data: { url: 'https://api.test/data-exports/1/download?signature=x', expires_at: '2027-01-10T12:05:00Z' } }))
+    const view = await open(path, api)
+    expect(view.find('download-copy').exists()).toBe(false)
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await view.get('prepare-copy').trigger('click')
+    await vi.waitFor(() => expect(view.find('copy-preparing').exists()).toBe(true))
+    expect(view.find('prepare-copy').exists()).toBe(false)
+    // Still not ready, one lost answer, then there.
+    api.on('GET', '/me/data-export', copy({ status: 'queued' }))
+    await vi.advanceTimersByTimeAsync(5000)
+    api.on('GET', '/me/data-export', fail(503, 'service_unavailable'))
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(view.find('copy-preparing').exists()).toBe(true)
+    api.on('GET', '/me/data-export', copy())
+    await vi.advanceTimersByTimeAsync(5000)
+    vi.useRealTimers()
+    await settle()
+    expect(view.get('copy-ready').text()).toContain('1.5 MB')
+
+    await click(view, 'download-copy')
+    expect(startDownload).toHaveBeenCalledWith('https://api.test/data-exports/1/download?signature=x')
+  })
+
+  it('stops asking when the page is left', async () => {
+    const api = new FakeApi().on('POST', '/me/data-export', { status: 202, body: copy({ status: 'queued' }).body })
+    const view = await open(path, api)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await view.get('prepare-copy').trigger('click')
+    await vi.waitFor(() => expect(view.find('copy-preparing').exists()).toBe(true))
+    const before = api.calls('GET', '/me/data-export').length
+    view.wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(api.calls('GET', '/me/data-export')).toHaveLength(before)
+  })
+
+  it('says when a copy failed, and offers a new one', async () => {
+    const view = await open(path, new FakeApi().on('GET', '/me/data-export', copy({ status: 'failed' })))
+    expect(view.find('copy-failed').exists()).toBe(true)
+    expect(view.find('prepare-copy').exists()).toBe(true)
+  })
+
+  it('says when a copy is no longer there', async () => {
+    const later = await open(path, new FakeApi().on('GET', '/me/data-export', copy({ status: 'expired' })))
+    expect(later.find('copy-expired').exists()).toBe(true)
+    expect(later.find('download-copy').exists()).toBe(false)
+  })
+
+  it('asks for the second factor and goes on with what was asked', async () => {
+    const api = new FakeApi().on('POST', '/me/data-export', fail(403, 'two_factor_required')).on('POST', '/auth/2fa/challenge', noContent())
+    const view = await open(path, api)
+    await click(view, 'prepare-copy')
+    await view.wrapper.get('dialog[open] input[name="code"]').setValue('123456')
+    api.on('POST', '/me/data-export', { status: 202, body: copy({ status: 'queued' }).body })
+    await confirmOpen(view)
+    expect(api.calls('POST', '/auth/2fa/challenge')[0]?.body).toEqual({ code: '123456' })
+    expect(api.calls('POST', '/me/data-export')).toHaveLength(2)
+    expect(view.find('copy-preparing').exists()).toBe(true)
+  })
+
+  it('says what goes, and deletes the account with the password', async () => {
+    const api = new FakeApi().on('DELETE', '/me', fail(422, 'validation_failed', { fields: { password: ['Not right.'] } }))
+    const view = await open(path, api)
+    expect(view.get('closes').text()).toContain('Home')
+    expect(view.get('leaves').text()).toContain('Al Noor Shop')
+    expect(view.get('delete-card').text()).toContain('30 days')
+    await click(view, 'delete-account')
+    expect(view.wrapper.get('dialog[open] [data-testid="confirm"]').attributes('disabled')).toBeDefined()
+    await view.wrapper.get('dialog[open] input[name="password"]').setValue('wrong')
+    await confirmOpen(view)
+    expect(view.wrapper.get('dialog[open]').text()).toContain('Not right.')
+    expect(hardNavigate).not.toHaveBeenCalled()
+
+    api.on('DELETE', '/me', noContent())
+    await view.wrapper.get('dialog[open] input[name="password"]').setValue('right')
+    await confirmOpen(view)
+    expect(api.calls('DELETE', '/me').at(-1)?.body).toEqual({ password: 'right' })
+    expect(hardNavigate).toHaveBeenCalledWith('/en/auth/sign-in?session=deleted')
+  })
+
+  it('does not offer it while other people work in a workspace', async () => {
+    const deletion = { ...data.accountDeletion, owned: [{ id: data.ids.personal, name: 'Home', other_members: 2 }] }
+    const view = await open(path, new FakeApi().on('GET', '/me/deletion', ok({ data: deletion })))
+    expect(view.get('in-the-way').text()).toContain('Home')
+    expect(view.find('delete-account').exists()).toBe(false)
   })
 })

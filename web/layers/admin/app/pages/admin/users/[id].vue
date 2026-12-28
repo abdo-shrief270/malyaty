@@ -108,8 +108,8 @@ const workspaceColumns = computed(() => [
           </template>
         </UiPageHeader>
 
-        <UiNotice v-if="user.suspended" kind="attention" :title="t('admin.users.suspended_title')" data-testid="suspended-notice">
-          {{ t('admin.users.suspended_text', { when: labels.when(user.suspended_at) }) }}
+        <UiNotice v-if="user.suspended" kind="attention" :title="t(user.purge_after ? 'admin.users.deleted_title' : 'admin.users.suspended_title')" data-testid="suspended-notice">
+          {{ user.purge_after ? t('admin.users.deleted_text', { when: labels.when(user.suspended_at), until: labels.when(user.purge_after) }) : t('admin.users.suspended_text', { when: labels.when(user.suspended_at) }) }}
         </UiNotice>
 
         <div class="grid items-start gap-[22px] xl:grid-cols-[3fr_2fr]">

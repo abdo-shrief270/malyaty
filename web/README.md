@@ -35,6 +35,14 @@ The site is generated to static files. The marketing pages are pre-rendered for 
 Two settings are fixed at build time: `NUXT_PUBLIC_API_BASE` (the API's URL) and `NUXT_PUBLIC_SITE_URL` (this site's
 public URL, for canonical and alternate-language links).
 
+Every built page carries a content security policy (`scripts/content-security-policy.ts`): only its own scripts run, and it
+talks only to itself and the API. A new outside host, also for an image, has to be added there. `pnpm dev` does not have it,
+so try such a change with `pnpm build && pnpm preview`.
+
+The public pages (home, privacy, terms, support) are the layer `layers/site`. Who runs the service and where to write come
+from `NUXT_PUBLIC_OPERATOR_NAME` and `NUXT_PUBLIC_CONTACT_EMAIL`. After a change to the privacy policy or the terms, raise
+`LEGAL_VERSION` in `app/utils/legal.ts`: it is stored with every new sign-up.
+
 ## Add a feature layer
 
 ```

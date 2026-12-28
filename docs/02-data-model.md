@@ -27,6 +27,13 @@ users [Auth] SD
   two_factor_confirmed_at? | email_verified_at?
   last_workspace_id? | referred_by_code?
   super_admin_at? [Admin]   -- set only by `php artisan admin:grant`
+  terms_version? | terms_accepted_at?
+  purge_after?   -- the user deleted their account; a suspended user has none
+  purged_at?     -- emptied: the row stays for the records that point at it
+
+data_exports [AccountData]   -- one copy per user, over all their workspaces
+  user_id fk unique | status enum(queued,ready,failed) | disk? | path? | size?
+  ready_at? | expires_at?
 
 user_devices [Auth]
   user_id fk | platform enum(web,android,ios) | name | push_token?
@@ -37,6 +44,7 @@ workspaces [Tenancy] SD
   base_currency char(3) | country char(2) | timezone | locale
   budget_mode enum(none,category_limit,envelope,percentage)
   settings jsonb   -- invoice prefix/next number, card due basis, percentages...
+  purge_after?     -- the owner closed it; one that support closed has none
 
 workspace_members [Tenancy] T
   user_id? fk | role_id fk | status enum(invited,active,suspended)
@@ -463,7 +471,7 @@ personal_access_tokens [ApiTokens]   (Sanctum table, extended)
   + workspace_id | abilities jsonb | last_used_at | expires_at?
 
 exports [Reports] T
-  user_id fk | kind enum(report,data_export) | params jsonb
+  user_id fk | kind enum(report) | params jsonb
   status enum(queued,ready,failed) | attachment_id? | expires_at?
 ```
 

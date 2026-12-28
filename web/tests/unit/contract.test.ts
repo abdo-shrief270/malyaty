@@ -16,6 +16,8 @@ describe('fixtures follow the contract', () => {
     ['Invitation', [data.invitation]],
     ['Activity', data.activity],
     ['Device', data.devices],
+    ['AccountDeletion', [data.accountDeletion]],
+    ['DataExport', [data.dataExport]],
     ['Module', data.modules],
     ['UiPrefs', [data.uiPrefs]],
     ['Impersonation', [data.impersonation]],

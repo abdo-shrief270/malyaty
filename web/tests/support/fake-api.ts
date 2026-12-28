@@ -76,6 +76,8 @@ export class FakeApi {
     this.on('POST', '/auth/password/forgot', noContent)
     this.on('POST', '/auth/password/reset', noContent)
     this.on('GET', '/me/devices', auth(() => ok({ data: data.devices })))
+    this.on('GET', '/me/data-export', auth(() => ok({ data: null })))
+    this.on('GET', '/me/deletion', auth(() => ok({ data: data.accountDeletion })))
     this.on('GET', '/me/workspaces', auth(() => ok({ data: this.workspaces })))
     this.on('GET', '/me/capabilities', member(({ headers }) => ok(this.capabilities[headers['x-workspace-id'] ?? ''])))
     this.on('GET', '/me/ui-prefs', member(() => ok({ data: data.uiPrefs })))

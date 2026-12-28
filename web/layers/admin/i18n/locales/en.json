@@ -67,6 +67,8 @@
       "access": "Access",
       "verified_on": "Confirmed on {date}",
       "suspended_title": "This user is suspended",
+      "deleted_title": "This person deleted their account",
+      "deleted_text": "On {when}. After {until} it is removed for good. Restoring brings the account back. Its workspaces stay closed until you restore each one, and others have to invite them again.",
       "suspended_text": "Since {when}. They cannot sign in until you restore them.",
       "super_admin_note": "A super-admin cannot be suspended or signed in as. Take the super-admin away first, from the console.",
       "no_workspaces": "This user is in no workspace.",
@@ -142,6 +144,7 @@
       },
       "no_members": "Nobody is in this workspace.",
       "closed_title": "This workspace is closed",
+      "closed_by_owner_text": "Closed by its owner on {when}. After {until} it is removed for good with everything in it. Restoring stops that.",
       "closed_text": "Since {when}. Nobody can open it, and nothing in it was deleted.",
       "columns": {
         "name": "Workspace",

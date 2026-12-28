@@ -2,6 +2,7 @@
 
 namespace App\Modules\Auth\Http\Requests;
 
+use App\Modules\Auth\Rules\NotAGuessablePassword;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -19,7 +20,7 @@ final class UpdateProfileRequest extends FormRequest
             'locale' => ['sometimes', Rule::in(['ar', 'en'])],
             'display_currency' => ['sometimes', 'string', 'regex:/^[A-Z]{3}$/'],
             'timezone' => ['sometimes', 'timezone:all'],
-            'password' => ['sometimes', 'string', Password::min(8), 'max:200'],
+            'password' => ['sometimes', 'string', Password::min(8), 'max:200', new NotAGuessablePassword],
             'current_password' => ['required_with:password', 'string', 'current_password:sanctum'],
         ];
     }

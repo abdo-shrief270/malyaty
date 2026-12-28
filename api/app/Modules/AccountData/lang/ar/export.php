@@ -1,0 +1,22 @@
+<?php
+
+return [
+    'yes' => 'نعم',
+    'no' => 'لا',
+    'readme' => "هذه نسخة من بياناتك في :app بتاريخ :date.\n\nالملفات profile.csv وdevices.csv وworkspaces.csv تخصك أنت. ولكل مساحة عمل مجلد: مجلد المساحة التي تملكها فيه كل ما تراه فيها، ومجلد مساحة غيرك فيه ما سجلته أنت فقط.\n\nتُفتح الجداول في Excel أو Google Sheets أو Numbers. المعاملة المقسّمة على عدة تصنيفات لها صف لكل تصنيف بالمعرّف نفسه. والملفات التي أرفقتها في مجلد \"files\".\n",
+    'columns' => [
+        'account' => 'الحساب', 'amount' => 'المبلغ', 'app_balance' => 'الرصيد في التطبيق', 'archived' => 'مؤرشف', 'balance' => 'الرصيد الآن',
+        'base_amount' => 'المبلغ بالعملة الأساسية', 'base_currency' => 'العملة الأساسية', 'category' => 'التصنيف', 'client' => 'عميل',
+        'contact' => 'جهة الاتصال', 'currency' => 'العملة', 'date' => 'التاريخ', 'description' => 'الوصف', 'difference' => 'الفرق',
+        'direction' => 'الاتجاه', 'display_currency' => 'عملة العرض', 'due_id' => 'معرّف المبلغ المستحق', 'due_on' => 'تاريخ الاستحقاق', 'email' => 'البريد الإلكتروني',
+        'employee' => 'موظف', 'file' => 'الملف', 'folder' => 'المجلد', 'id' => 'المعرّف', 'institution' => 'البنك أو الشركة', 'joined_at' => 'تاريخ الانضمام',
+        'kind' => 'النوع', 'last_four' => 'آخر أربعة أرقام', 'last_seen_at' => 'آخر ظهور', 'locale' => 'اللغة', 'name' => 'الاسم', 'note' => 'ملاحظة',
+        'notes' => 'ملاحظات', 'opening_balance' => 'الرصيد الافتتاحي', 'opening_on' => 'تاريخ الافتتاح', 'owner' => 'ملكك', 'parent' => 'تحت',
+        'person' => 'شخص', 'phone' => 'الهاتف', 'platform' => 'المنصة', 'private' => 'خاص', 'record' => 'مرفق بـ', 'record_id' => 'معرّف السجل',
+        'recorded_at' => 'وقت التسجيل', 'recorded_by' => 'سجّلها', 'registered_at' => 'وقت إنشاء الحساب', 'role' => 'الدور', 'settled' => 'المسدد',
+        'signed_out_at' => 'وقت تسجيل الخروج', 'statement_balance' => 'الرصيد في الكشف', 'status' => 'الحالة', 'tags' => 'الوسوم',
+        'terms_accepted_at' => 'وقت الموافقة على الشروط', 'terms_version' => 'نسخة الشروط', 'timezone' => 'المنطقة الزمنية', 'title' => 'العنوان',
+        'transaction_id' => 'معرّف المعاملة', 'transfer_id' => 'معرّف التحويل', 'type' => 'النوع', 'uploaded_at' => 'وقت الرفع', 'vendor' => 'مورّد',
+        'void_reason' => 'سبب الإلغاء',
+    ],
+];

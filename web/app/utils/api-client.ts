@@ -38,7 +38,7 @@ export interface ApiClient {
   post<T = unknown>(path: string, body?: unknown, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T>
   put<T = unknown>(path: string, body?: unknown, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T>
   patch<T = unknown>(path: string, body?: unknown, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T>
-  delete<T = unknown>(path: string, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T>
+  delete<T = unknown>(path: string, options?: Omit<ApiRequestOptions, 'method'>): Promise<T>
 }
 
 export interface ApiClientEvents {

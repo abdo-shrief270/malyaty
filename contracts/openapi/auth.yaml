@@ -34,6 +34,10 @@ paths:
                 timezone: { type: [string, "null"], description: "IANA name. Defaults to Africa/Cairo." }
                 display_currency: { type: [string, "null"], description: "ISO 4217. Defaults to EGP." }
                 referral_code: { type: [string, "null"], maxLength: 32 }
+                terms_version:
+                  type: [string, "null"]
+                  maxLength: 32
+                  description: The version of the terms and the privacy policy the user agreed to in the form. Kept with the time.
                 device_name: { type: string, maxLength: 100, description: Mobile only. }
                 platform: { type: string, enum: [android, ios], description: Mobile only. }
                 push_token: { type: [string, "null"] }

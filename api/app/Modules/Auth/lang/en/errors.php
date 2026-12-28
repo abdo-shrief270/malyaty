@@ -9,5 +9,6 @@ return [
     'two_factor_already_enabled' => 'Two-factor authentication is already on.',
     'verification_link_invalid' => 'This link is not valid or has expired. Ask for a new one.',
     'reset_link_invalid' => 'This reset link is not valid or has expired. Ask for a new one.',
+    'password_guessable' => 'This password is easy to guess. Choose another one, a short sentence for example.',
     'device_revoked' => 'This device was signed out.',
 ];

@@ -21,8 +21,9 @@ const remember = ref(false)
 const challenge = ref<string | null>(null)
 const code = ref('')
 const useRecoveryCode = ref(false)
-// `session=ended` comes from useSession().expire(), which leaves the page that was open with a full page load.
-const notice = ref<string | null>(route.query.session === 'ended' ? t('auth.session_ended') : null)
+// `session=ended` comes from useSession().expire(), which leaves the page that was open with a full page load, and
+// `session=deleted` from the page where the account was deleted.
+const notice = ref<string | null>(route.query.session === 'ended' ? t('auth.session_ended') : route.query.session === 'deleted' ? t('auth.account_deleted') : null)
 const stepTwo = ref<HTMLElement | null>(null)
 
 // Keep the return path (and an invited address) when moving between sign in and register.

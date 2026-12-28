@@ -98,6 +98,7 @@ return [
 
     'waits' => [
         'redis:default' => 60,
+        'redis_long:long' => 1800,
     ],
 
     /*
@@ -210,6 +211,20 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+
+        // One at a time: the jobs here read and write a lot, and nobody waits at the screen for them.
+        'supervisor-long' => [
+            'connection' => 'redis_long',
+            'queue' => ['long'],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 840,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -219,6 +234,7 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            'supervisor-long' => [],
         ],
 
         // The staging server runs the production image with APP_ENV=staging (infra/prod/README.md).
@@ -226,12 +242,14 @@ return [
             'supervisor-1' => [
                 'maxProcesses' => 3,
             ],
+            'supervisor-long' => [],
         ],
 
         'local' => [
             'supervisor-1' => [
                 'maxProcesses' => 3,
             ],
+            'supervisor-long' => [],
         ],
     ],
 
