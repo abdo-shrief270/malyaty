@@ -3,7 +3,7 @@
   "google_play": {
     "package": "com.malyaty.app",
     "default_language": "ar",
-    "contact_website": "https://malyaty.com",
+    "contact_website": "https://malyaty.online",
     "images_ai_generated": false,
     "listings": {
       "ar": {
@@ -61,7 +61,7 @@
       "ar-SA": {
         "name": "ماليّاتي",
         "subtitle": "مصاريفك والتزاماتك بوضوح",
-        "privacy_policy_url": "https://malyaty.com/privacy",
+        "privacy_policy_url": "https://malyaty.online/privacy",
         "description_file": "google-play/ar/full-description.txt",
         "version_localization_file": "app-store/ar-SA.json",
         "screenshots": {
@@ -76,7 +76,7 @@
       "en-US": {
         "name": "Malyaty",
         "subtitle": "Cash flow and commitments",
-        "privacy_policy_url": "https://malyaty.com/en/privacy",
+        "privacy_policy_url": "https://malyaty.online/en/privacy",
         "description_file": "google-play/en-US/full-description.txt",
         "version_localization_file": "app-store/en-US.json",
         "screenshots": {
@@ -121,7 +121,7 @@
   },
   "notes": [
     "The texts are a first draft written from docs/00-scope.md, before product design and branding. Review them before the first store submission.",
-    "malyaty.com has to be registered and the privacy, support and marketing pages published before a submission: both stores open these URLs.",
+    "malyaty.online has to be registered and the privacy, support and marketing pages published before a submission: both stores open these URLs.",
     "No images yet: the icon, feature graphic and screenshots come with the branding and the finished screens. Until then the image groups are skipped with a warning.",
     "age_rating: the 2025 App Store questionnaire (AgeRatingDeclaration attributes); the app has none of the listed content. Review the answers before the first submission and change them here, not in App Store Connect."
   ]
