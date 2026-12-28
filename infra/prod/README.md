@@ -121,7 +121,7 @@ installs nothing for the whole server and changes no setting of it. Everything i
 folder `/srv/malyaty`, and the Compose project with its containers, volumes and network.
 
 It needs an x86-64 server, Docker Compose 2.24 or newer, and about 2 GB of free memory (an estimate; `docker stats` shows the
-real use after the first days). The caps together are 4.4 GB:
+real use after the first days). The caps together are 4.1 GB:
 Postgres 1.5 GB, app and Horizon 768 MB each, Redis 512 MB, scheduler 384 MB, Caddy 256 MB.
 
 1. **A user of its own:** `adduser --disabled-password malyaty && usermod -aG docker malyaty`. In its `authorized_keys`, put
