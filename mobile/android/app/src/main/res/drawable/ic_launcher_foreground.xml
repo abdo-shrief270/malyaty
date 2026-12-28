@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Malyaty mark (docs/design/logo/mark.svg), inside the adaptive icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M49.53,46.01a9.40,9.40 0 1,0 18.80,0a9.40,9.40 0 1,0 -18.80,0"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.58"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M58.94,55.41L39.67,55.41L39.67,71.39"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.58"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -1,0 +1,88 @@
+{
+  "currency": {
+    "section": "Exchange rates",
+    "text": "What other currencies cost in your main currency, day by day.",
+    "code_and_name": "{code} · {name}",
+    "empty": "There are no rates for this day or before it.",
+    "show_all": "Show {count} more currencies",
+    "provider": "The daily rates come from {provider}.",
+    "providers": {
+      "frankfurter": "Frankfurter"
+    },
+    "day": {
+      "label": "Date",
+      "today": "Today, {date}",
+      "on": "On {date}",
+      "back": "Back to today",
+      "out_of_range": "Choose a day from {first} to today."
+    },
+    "search": {
+      "label": "Find a currency",
+      "placeholder": "Code or name",
+      "none": "No currency matches \"{query}\"."
+    },
+    "source": {
+      "own": "Your rate, for this day only",
+      "feed": "Daily rate, {date}",
+      "older": "Older daily rate, {date}",
+      "none": "No rate for this day or before it"
+    },
+    "own": {
+      "set": "Set your rate",
+      "set_of": "Set your rate for {name}",
+      "change": "Change",
+      "change_of": "Change your rate for {name}",
+      "remove": "Remove",
+      "remove_of": "Remove your rate for {name}",
+      "remove_title": "Remove your rate for {name}?",
+      "remove_text": "On {date} the daily rate counts again. What is already recorded keeps its rate.",
+      "removed": "Your rate for {name} was removed.",
+      "saved": "Your rate for {name} counts on {date}."
+    },
+    "form": {
+      "title": "Your own rate",
+      "title_of": "Your rate for {name}",
+      "text": "It counts on {date} only, for everybody in the workspace. What is already recorded keeps its rate.",
+      "currency": "Currency",
+      "now": "Daily rate:",
+      "now_own": "Your rate now:",
+      "rate": "How much is 1 {unit} in {currency}?",
+      "turn": "Turn it round: 1 {unit} in {currency}",
+      "far": "This is far from the rate so far. Check the number and the direction.",
+      "problems": {
+        "currency": "Choose a currency.",
+        "empty": "Write the rate.",
+        "number": "Write a number, such as 54.23.",
+        "zero": "The rate has to be above zero.",
+        "decimals": "A rate has at most 8 decimals. For a tiny one, write it the other way round.",
+        "large": "The rate can be 100,000,000 at most."
+      }
+    },
+    "off": {
+      "text": "Using more than one currency is switched off in this workspace, so there are no rates to show.",
+      "action": "See features",
+      "ask": "Ask somebody who manages the workspace to turn it on."
+    },
+    "picker": {
+      "placeholder": "Choose a currency",
+      "clear": "Clear the currency"
+    },
+    "money": {
+      "reads_as": "This is",
+      "read_other": "I mean",
+      "number": "Write a number, such as 1250.50.",
+      "negative": "Write the amount without a minus sign.",
+      "decimals": "{currency} has at most {count} decimals.",
+      "no_decimals": "{currency} has no decimals. Write a whole number.",
+      "large": "This amount is too large."
+    }
+  },
+  "activity": {
+    "actions": {
+      "exchange_rate": {
+        "overridden": "Set an exchange rate",
+        "override_removed": "Removed an exchange rate"
+      }
+    }
+  }
+}

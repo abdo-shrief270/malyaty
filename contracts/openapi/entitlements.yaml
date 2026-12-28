@@ -1,0 +1,216 @@
+# Plans, quotas, modules and the capabilities the clients build their UI from (WP-004).
+# Every route works inside the workspace of the X-Workspace-Id header.
+openapi: 3.1.0
+info:
+  title: Entitlements
+  version: 1.0.0
+paths:
+  /me/capabilities:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showCapabilities
+      summary: What this member sees and may do in this workspace
+      description: >-
+        The only source web and mobile build navigation, dashboard, quick actions and optional form fields from.
+        Open to every active member. Fetch it again after switching workspace, after changing modules or UI
+        preferences, and when a call answers `403 module_disabled`. The answer is the object itself, without a
+        `data` envelope.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "../schemas/capabilities.schema.json" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /me/ui-prefs:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showUiPrefs
+      summary: How the member arranged the app in this workspace
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/UiPrefsResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      operationId: saveUiPrefs
+      summary: Replace the member's arrangement
+      description: >-
+        Cosmetic only: it changes nothing for other members and gives or takes no right. Whatever the request leaves
+        out goes back to the default. Only modules that can be switched off can be hidden.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UiPrefsInput" } } }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/UiPrefsResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /modules:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listModules
+      summary: The features page
+      description: Needs `entitlements.view`. Every feature module with its state for this member.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Module" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /modules/{key}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    patch:
+      operationId: switchModule
+      summary: Switch a module on or off for the workspace
+      description: >-
+        Needs `entitlements.manage`. Switching on also switches on everything the module requires. Switching off
+        is refused while a module that is on requires it. Switching off hides the module and blocks its routes
+        (`403 module_disabled`); it never deletes data.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: The whole list again, and the keys this call changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Module" } }
+                  meta:
+                    type: object
+                    required: [changed]
+                    properties:
+                      changed: { type: array, items: { type: string }, description: "Module keys switched by this call, requirements first." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`module_required`: modules that are on need this one. `details.dependants` lists them."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`, `module_is_core` (always on), or `module_unavailable` with `details.module` and
+            `details.reason` (`plan` or `workspace_type`).
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /usage:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listUsage
+      summary: Usage against the limits of the plan
+      description: Needs `entitlements.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [metric, used, limit, period, resets_on]
+                      additionalProperties: false
+                      properties:
+                        metric: { type: string, description: "`ai_credits`, `storage_bytes`, `webhook_events`, `api_requests` or `members`." }
+                        used: { type: integer }
+                        limit: { type: [integer, "null"], description: Null when the plan does not limit the metric. }
+                        period: { type: [string, "null"], description: "`YYYY-MM` or `YYYY-MM-DD`; null for a metric that does not reset." }
+                        resets_on: { type: [string, "null"], format: date, description: The day the usage starts again from zero. }
+                  meta:
+                    type: object
+                    required: [plan]
+                    properties:
+                      plan:
+                        type: object
+                        required: [key, name]
+                        properties:
+                          key: { type: string }
+                          name: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+components:
+  schemas:
+    Module:
+      type: object
+      required: [key, core, requires, required_by, workspace_types, state, reason, enabled, enabled_via, hidden]
+      additionalProperties: false
+      properties:
+        key: { type: string }
+        core: { type: boolean, description: "Always on; cannot be switched off or hidden." }
+        requires: { type: array, items: { type: string } }
+        required_by: { type: array, items: { type: string }, description: Modules that are on and need this one. }
+        workspace_types: { type: array, items: { type: string, enum: [personal, business] } }
+        state: { type: string, enum: [enabled, available, hidden, unavailable] }
+        reason: { type: [string, "null"], enum: [plan, workspace_type, role, null] }
+        enabled: { type: boolean, description: On for the workspace. }
+        enabled_via: { type: [string, "null"], enum: [onboarding, manual, auto, suggestion, null] }
+        hidden: { type: boolean, description: This member hid it for themself. }
+    UiPrefs:
+      type: object
+      required: [hidden_modules, dashboard_layout, nav_order, quick_actions]
+      additionalProperties: false
+      properties:
+        hidden_modules: { type: array, items: { type: string }, description: Module keys the member does not want to see. }
+        dashboard_layout:
+          type: object
+          required: [order, hidden]
+          additionalProperties: false
+          properties:
+            order: { type: array, items: { type: string }, description: Widget keys in the member's order. Widgets not named follow in the default order. }
+            hidden: { type: array, items: { type: string }, description: Widget keys the member took off the dashboard. }
+        nav_order: { type: array, items: { type: string }, description: Nav keys in the member's order. Entries not named follow in the default order. }
+        quick_actions: { type: array, items: { type: string }, description: "The member's own quick actions, in order. Empty means the default set." }
+    UiPrefsInput:
+      type: object
+      properties:
+        hidden_modules: { type: array, items: { type: string } }
+        dashboard_layout:
+          type: object
+          properties:
+            order: { type: array, items: { type: string } }
+            hidden: { type: array, items: { type: string } }
+        nav_order: { type: array, items: { type: string } }
+        quick_actions: { type: array, items: { type: string } }
+    UiPrefsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/UiPrefs" }

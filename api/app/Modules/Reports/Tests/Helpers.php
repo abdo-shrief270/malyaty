@@ -1,0 +1,198 @@
+<?php
+
+use App\Modules\Accounts\Models\Account;
+use App\Modules\Auth\Models\User;
+use App\Modules\Categories\Models\Category;
+use App\Modules\Tenancy\Models\Workspace;
+use App\Modules\Tenancy\Testing\Tenants;
+use App\Modules\Transactions\Models\Transaction;
+use App\Modules\Transactions\Models\TransactionLine;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+require_once __DIR__.'/../../Transactions/Tests/Helpers.php';
+
+/**
+ * What a report says to somebody.
+ *
+ * @return array<string, mixed>
+ */
+function reportFor(TestCase $test, Workspace $workspace, User $user, string $report, array $query = []): array
+{
+    return Tenants::as($test, $user, $workspace)->getJson("/api/v1/reports/{$report}?".http_build_query($query))->assertOk()->assertContract()->json('data');
+}
+
+/** @return array<string, mixed>|null */
+function widgetFor(TestCase $test, Workspace $workspace, User $user, string $key): ?array
+{
+    return Tenants::as($test, $user, $workspace)->getJson("/api/v1/dashboard?keys={$key}")->assertOk()->assertContract()->json('widgets.0.data');
+}
+
+/**
+ * The entries of a report by category as [name => [amount, share, own amount, [child => amount]]].
+ *
+ * @param  list<array<string, mixed>>  $entries
+ * @return array<string, array<int, mixed>>
+ */
+function namedEntries(array $entries): array
+{
+    $named = [];
+    foreach ($entries as $entry) {
+        $named[$entry['category']['name'] ?? '-'] = [
+            $entry['amount']['amount'], $entry['share'], $entry['own_amount']['amount'],
+            array_combine(array_map(fn (array $child) => $child['category']['name'], $entry['children']), array_map(fn (array $child) => $child['amount']['amount'], $entry['children'])),
+        ];
+    }
+
+    return $named;
+}
+
+/**
+ * The amounts of buckets without their currency.
+ *
+ * @param  array<string, mixed>  $numbers
+ * @return array<string, int>
+ */
+function amountsOf(array $numbers): array
+{
+    return array_map(fn (array $money): int => $money['amount'], array_filter($numbers, is_array(...)));
+}
+
+/**
+ * The reports counted again in PHP, from the rows as they are stored, one by one and without any code of the module. For the
+ * property test only.
+ */
+final class Recount
+{
+    /** @var list<Transaction> */
+    private array $transactions;
+
+    /** @var list<Account> */
+    private array $accounts;
+
+    /** @var array<string, Category> */
+    private array $categories;
+
+    /** @param  Closure(string $currency, string $day, int $amount): int  $rate  what an amount is in the base currency */
+    public function __construct(private readonly Workspace $workspace, private readonly User $user, private readonly Closure $rate)
+    {
+        Tenants::within($workspace, function (): void {
+            $this->transactions = Transaction::query()->with(['lines', 'legs', 'tags'])->get()->all();
+            $this->accounts = Account::query()->get()->all();
+            $this->categories = Category::query()->get()->keyBy('id')->all();
+        });
+    }
+
+    private function sees(Transaction|Account $row): bool
+    {
+        return $row->visibility === 'workspace' || $row->owner_user_id === $this->user->id;
+    }
+
+    /** @return iterable<array{Transaction, TransactionLine}> */
+    private function lines(string $from, string $to, array $filters): iterable
+    {
+        $of = fn (?string $id): array => $id === null ? [] : [$id, $this->categories[$id]->parent_id];
+        foreach ($this->transactions as $row) {
+            if ($row->status !== 'posted' || $row->type === 'transfer' || ! $this->sees($row) || $row->occurred_on < $from || $row->occurred_on > $to
+                || (isset($filters['type']) && $row->type !== $filters['type'])
+                || (isset($filters['account_id']) && $row->account_id !== $filters['account_id'])
+                || (isset($filters['contact_id']) && $row->contact_id !== $filters['contact_id'])
+                || (isset($filters['tag_id']) && ! $row->tags->contains('id', $filters['tag_id']))) {
+                continue;
+            }
+            foreach ($row->lines as $line) {
+                if (! isset($filters['category_id']) || in_array($filters['category_id'], $of($line->category_id), true)) {
+                    yield [$row, $line];
+                }
+            }
+        }
+    }
+
+    /** @return array{int, array<string, int>, array<string, int>} the total, by parent and by category, '' for none */
+    public function byCategory(string $from, string $to, array $filters): array
+    {
+        $total = 0;
+        $parents = $all = [];
+        foreach ($this->lines($from, $to, $filters) as [, $line]) {
+            $id = (string) $line->category_id;
+            $parent = $id === '' ? '' : ($this->categories[$id]->parent_id ?? $id);
+            $total += $line->base_amount;
+            $parents[$parent] = ($parents[$parent] ?? 0) + $line->base_amount;
+            $all[$id] = ($all[$id] ?? 0) + $line->base_amount;
+        }
+
+        return [$total, $parents, $all];
+    }
+
+    /** @return array{income: int, expense: int, net: int} */
+    public function trend(string $from, string $to, array $filters): array
+    {
+        $sums = ['income' => 0, 'expense' => 0];
+        foreach ($this->lines($from, $to, $filters) as [$row, $line]) {
+            $sums[$row->type] += $line->base_amount;
+        }
+
+        return [...$sums, 'net' => $sums['income'] - $sums['expense']];
+    }
+
+    /** What the accounts have at the end of a day, at the rate of that day. */
+    private function balances(string $day, Closure $isIn): int
+    {
+        $worth = 0;
+        foreach ($this->accounts as $account) {
+            if (! $isIn($account->id)) {
+                continue;
+            }
+            $balance = $account->opening_on->toDateString() <= $day ? $account->opening_balance->amount : 0;
+            foreach ($this->transactions as $row) {
+                if ($row->account_id === $account->id && $row->status === 'posted' && $row->occurred_on <= $day) {
+                    $balance += $row->direction === 'in' ? $row->amount->amount : -$row->amount->amount;
+                }
+            }
+            $worth += ($this->rate)($account->currency, $day, $balance);
+        }
+
+        return $worth;
+    }
+
+    /** @return array<string, int> */
+    public function cashFlow(string $from, string $to, ?string $accountId): array
+    {
+        $isIn = fn (string $id): bool => ($accountId === null || $accountId === $id)
+            && array_any($this->accounts, fn (Account $account) => $account->id === $id && $this->sees($account));
+        $flow = array_fill_keys(['start_balance', 'opening_balances', 'income', 'expense', 'moved_in', 'moved_out', 'rate_difference', 'end_balance'], 0);
+        $flow['start_balance'] = $this->balances(Carbon::parse($from)->subDay()->toDateString(), $isIn);
+        $flow['end_balance'] = $this->balances($to, $isIn);
+        $flow['rate_difference'] = $flow['end_balance'] - $flow['start_balance'];
+        $count = function (string $day, string $kind, int $amount, int $sign) use (&$flow, $from, $to): void {
+            if ($from <= $day && $day <= $to) {
+                $flow[$kind] += $amount;
+                $flow['rate_difference'] -= $sign * $amount;
+            }
+        };
+        foreach ($this->accounts as $account) {
+            if ($isIn($account->id)) {
+                $worth = ($this->rate)($account->currency, $account->opening_on->toDateString(), $account->opening_balance->amount);
+                $count($account->opening_on->toDateString(), 'opening_balances', $worth, 1);
+            }
+        }
+        foreach ($this->transactions as $row) {
+            if ($row->status !== 'posted' || ! $isIn($row->account_id)) {
+                continue;
+            }
+            if ($row->type !== 'transfer') {
+                $count($row->occurred_on, $row->type, $row->base_amount, $row->type === 'income' ? 1 : -1);
+
+                continue;
+            }
+            $other = $row->legs->firstWhere('id', '<>', $row->id);
+            if (! $isIn($other->account_id)) {
+                // The app's own rule for a single transaction, which has its own tests.
+                $worth = Tenants::within($this->workspace, fn () => $row->worthFor($this->user))?->amount ?? ($this->rate)($row->currency, $row->occurred_on, $row->amount->amount);
+                $count($row->occurred_on, $row->direction === 'in' ? 'moved_in' : 'moved_out', $worth, $row->direction === 'in' ? 1 : -1);
+            }
+        }
+
+        return $flow;
+    }
+}

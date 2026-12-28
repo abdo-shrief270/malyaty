@@ -1,0 +1,24 @@
+# With compose.shared-host.yaml, where the server's proxy is a container: both join one Docker network, and the proxy
+# forwards to `malyaty-edge:80`. The network exists already (EDGE_NETWORK), or is created once for this (README.md).
+# Only Malyaty's Caddy joins it, so the other projects reach neither the app nor its database.
+x-app: &app
+  environment:
+    # The proxy's address is part of X-Forwarded-For too. Without it here, every visitor would look like the proxy.
+    TRUSTED_PROXIES: ${NETWORK_SUBNET:-172.31.240.0/24},${EDGE_SUBNET:-172.31.241.0/24}
+
+services:
+  caddy:
+    environment:
+      EDGE_TRUSTED_PROXIES: ${EDGE_SUBNET:-172.31.241.0/24}
+    networks:
+      default: {}
+      edge:
+        aliases: [malyaty-edge]
+  app: *app
+  horizon: *app
+  scheduler: *app
+
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-malyaty-edge}

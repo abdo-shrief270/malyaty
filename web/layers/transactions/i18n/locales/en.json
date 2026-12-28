@@ -1,0 +1,344 @@
+{
+  "transactions": {
+    "title": "Transactions",
+    "add": "Add",
+    "types": {
+      "expense": "Spent",
+      "income": "Received",
+      "transfer": "Moved"
+    },
+    "statuses": {
+      "posted": "Recorded",
+      "pending": "Waiting",
+      "planned": "Planned",
+      "draft": "Draft",
+      "void": "Cancelled"
+    },
+    "today": "today",
+    "day": {
+      "today": "Today, {date}",
+      "yesterday": "Yesterday, {date}"
+    },
+    "no_category": "No category",
+    "hidden_account": "Another member's private account",
+    "only_you": "Only you see it",
+    "only_you_part": "Only you see the side of the private account",
+    "row": {
+      "to": "Moved to {name}",
+      "from": "Moved from {name}",
+      "to_hidden": "Moved to another member's private account",
+      "from_hidden": "Moved from another member's private account"
+    },
+    "empty": "Nothing is recorded here yet. Start with the last thing you spent.",
+    "empty_viewer": "Nothing is recorded here yet.",
+    "none_match": "Nothing matches these filters.",
+    "gone": "This transaction is not here. It may have been deleted, or it is not shared with you.",
+    "no_change": "You may not change this transaction.",
+    "stale": "This may not be up to date.",
+    "totals": {
+      "label": "In and out",
+      "income": "In",
+      "expense": "Out",
+      "net": "Difference",
+      "note": "Only what is recorded counts, without money you moved between accounts.",
+      "split": "A split transaction counts here with its whole amount."
+    },
+    "filter": {
+      "label": "Search and filters",
+      "search": "Search what it was for",
+      "status": "Status",
+      "any_status": "All but cancelled",
+      "more": "More filters",
+      "more_count": "More filters ({count})",
+      "clear": "Clear the filters",
+      "category_expense": "Category of what you spent",
+      "category_income": "Category of what you received",
+      "tag": "Tag",
+      "from": "From day",
+      "to": "Until day",
+      "ends_before": "This is before the first day.",
+      "currency": "Currency",
+      "any_currency": "Any currency",
+      "min": "Amount from",
+      "max": "Amount up to",
+      "less": "This is less than the first amount.",
+      "unknown": "Not found"
+    },
+    "form": {
+      "add_title": "New transaction",
+      "edit_title": "Change the transaction",
+      "type": "What happened?",
+      "amount": "Amount",
+      "account": "Account",
+      "from": "From",
+      "to": "To",
+      "received": "Arrives as",
+      "same_account": "Choose two different accounts.",
+      "category": "Category",
+      "day": "Date",
+      "description": "What was it for?",
+      "description_hint": "Such as: lunch with Omar, or the electricity bill.",
+      "more": "More: contact, tags, files",
+      "more_template": "More: contact and tags",
+      "contact": "Contact",
+      "tags": "Tags",
+      "files": "Files",
+      "status": {
+        "label": "What should we do with it?",
+        "posted": "Record it now",
+        "posted_hint": "It changes your balance.",
+        "pending": "Keep it waiting",
+        "pending_hint": "It is not in the balance yet.",
+        "draft": "Save it as a draft",
+        "draft_hint": "For when something is still missing. It is not in the balance yet."
+      },
+      "save_draft": "Save the draft",
+      "save_waiting": "Keep it waiting",
+      "save_planned": "Keep it as planned",
+      "ahead": "This day has not come yet, so we keep it as planned: your balance stays until you record it. If it happened already, choose today or an earlier day.",
+      "ahead_draft": "This day has not come yet. You can record it when it does.",
+      "ahead_recorded": "This is recorded already, so its day cannot be one that has not come yet.",
+      "missing": {
+        "amount": "Write the amount.",
+        "zero": "The amount has to be more than zero.",
+        "account": "Choose an account.",
+        "from": "Choose the account it leaves.",
+        "to": "Choose the account it goes to.",
+        "day": "Choose a date."
+      },
+      "saved_with_files": "It is saved. Only its files are left.",
+      "files_left": "The transaction is saved, but some of its files have not arrived yet.",
+      "files_stay": "Stay here",
+      "to_list": "Back to the transactions",
+      "no_account": "First add an account: the cash you carry, a bank account or a card.",
+      "no_account_ask": "There is no account to record in. Ask somebody who manages the workspace to add one or to share one with you.",
+      "no_name": "Cannot be shown",
+      "currency_changed": "The currency changed, so write the amount again."
+    },
+    "split": {
+      "action": "Split",
+      "title": "Split",
+      "part": "Part {number}",
+      "note": "Note (optional)",
+      "add": "Add a part",
+      "remove": "Remove",
+      "remove_part": "Remove part {number}",
+      "left": "Left to split",
+      "over": "Too much by",
+      "done": "All of it is split",
+      "no_total": "Write the whole amount first.",
+      "rest": "Put it in part {number}",
+      "into": "Split into {count}",
+      "not_zero": "The parts have to add up to the whole amount.",
+      "zero": "Each part has to be more than zero.",
+      "amount_missing": "Write the amount of each part.",
+      "says_nothing": "Give each part a category or an amount, or remove it."
+    },
+    "rate": {
+      "of_day": "Rate of the day:",
+      "saved": "Rate:",
+      "older": "The last one we know, of {date}.",
+      "later": "We use the exchange rate of the day.",
+      "type": "Type another rate",
+      "use_day": "Use the rate of the day",
+      "needed": "We have no exchange rate for this day. Type the one you got."
+    },
+    "unsure": {
+      "lost": "No answer came back, so it may be recorded. Try again as it is: it is not recorded twice. If you want to change something first, look in the list.",
+      "running": "The first attempt is still being saved. Wait a moment, then try again as it is: it is not recorded twice. If you want to change something first, look in the list.",
+      "stuck": "Something went wrong on our side, and it may be recorded. Look in the list first. If it is not there, record it as a new one.",
+      "change": "No answer came back, so your changes may not be saved. Save again to be sure.",
+      "look": "Open the list in a new tab",
+      "again": "It is not there, record it"
+    },
+    "done": {
+      "posted": "Recorded.",
+      "pending": "It is not in the balance yet.",
+      "draft": "The draft is saved.",
+      "approval": "It waits for approval before it counts."
+    },
+    "actions": {
+      "post": "Record it now",
+      "submit": "Keep it waiting",
+      "void": "Cancel this transaction",
+      "delete": "Delete the draft"
+    },
+    "void": {
+      "title": "Cancel this transaction?",
+      "text": "It leaves the balance and stays in the history as cancelled. This cannot be undone.",
+      "text_transfer": "It leaves the balance of both accounts and stays in the history as cancelled. This cannot be undone.",
+      "back": "Go back",
+      "reason": "Why it is cancelled",
+      "reason_hint": "It stays with the transaction, such as: recorded twice.",
+      "reason_missing": "Write why it is cancelled.",
+      "done": "The transaction is cancelled."
+    },
+    "remove": {
+      "title": "Delete this draft?",
+      "text": "It is gone for good, with its files. Your balance does not change.",
+      "done": "The draft was deleted."
+    },
+    "facts": {
+      "worth": "Worth",
+      "cost": "One unit cost",
+      "added": "Added",
+      "by": "{name}, {date}"
+    },
+    "sources": {
+      "template": "From a template",
+      "scheduled": "Came at its time",
+      "import": "From an imported file",
+      "webhook": "From another app",
+      "ai_receipt": "Read from a receipt",
+      "ai_text": "Read from what you wrote",
+      "ai_voice": "Read from what you said",
+      "api": "From another app"
+    },
+    "bulk": {
+      "start": "Choose several",
+      "label": "The chosen transactions",
+      "count": "Chosen: {count}",
+      "all": "Choose all shown",
+      "close": "Done",
+      "too_many": "Choose {max} at most at a time.",
+      "nothing": "You may not change the chosen ones.",
+      "actions": {
+        "category": "Category",
+        "contact": "Contact",
+        "tags": "Tags",
+        "post": "Record them now",
+        "void": "Cancel them",
+        "delete": "Delete the drafts"
+      },
+      "category": {
+        "title": "Category of the chosen ({count})",
+        "text": "All of them get this category.",
+        "empty": "Leave it empty to take the category off.",
+        "mixed": "You chose money you spent and money you received. Their categories are not the same: choose one kind at a time.",
+        "none": "Money you moved has no category."
+      },
+      "contact": {
+        "title": "Contact of the chosen ({count})",
+        "text": "All of them get this contact.",
+        "empty": "Leave it empty to take the contact off."
+      },
+      "tags": {
+        "title": "Tags of the chosen ({count})",
+        "text": "The other tags they have stay.",
+        "what": "Add or take off",
+        "add": "Add",
+        "remove": "Take off"
+      },
+      "tags_missing": "Choose at least one tag.",
+      "post": {
+        "title": "Record the chosen ({count}) now?",
+        "text": "They change the balance of their accounts."
+      },
+      "void": {
+        "title": "Cancel the chosen ({count})?"
+      },
+      "delete": {
+        "title": "Delete the chosen drafts ({count})?",
+        "text": "They are gone for good, with their files."
+      },
+      "done": {
+        "set_category": "The category is changed: {count}.",
+        "set_contact": "The contact is changed: {count}.",
+        "add_tags": "The tags are added: {count}.",
+        "remove_tags": "The tags are taken off: {count}.",
+        "post": "Recorded: {count}.",
+        "approval": "Done. What needs an approval first still waits for it.",
+        "void": "Cancelled: {count}.",
+        "delete": "Deleted: {count}."
+      },
+      "refused": "Nothing was changed. Some of the chosen do not allow it ({count}); the reason is next to each.",
+      "leave_out": "Leave those out",
+      "unsure": "No answer came back, so it may have been done. The list below is new: look at it before you try again.",
+      "forgotten": "The list changed, so nothing is chosen any more.",
+      "not_there": "No longer in the list below, and so no longer chosen: {count}."
+    },
+    "templates": {
+      "title": "Templates",
+      "add": "New template",
+      "add_title": "New template",
+      "edit_title": "Change the template",
+      "make": "Make a template",
+      "added": "The template is saved.",
+      "removed": "The template was deleted.",
+      "empty": "Save what you record often, such as rent or your morning coffee, and record it with one tap.",
+      "empty_viewer": "There are no templates here yet.",
+      "gone": "This template is not here. It may have been deleted, or it is not shared with you.",
+      "no_change": "You may not change this template.",
+      "name": "Name of the template",
+      "name_hint": "Such as: rent, or coffee.",
+      "name_missing": "Give it a name.",
+      "who": "Who can use it?",
+      "own": "Only for me",
+      "shared": "For everyone here",
+      "shared_private": "It uses a private account that only you see. Choose another account, or keep the template only for you.",
+      "favourite": "Favourite",
+      "favourite_named": "Favourite: {name}",
+      "favourite_hint": "Favourites come first in the list.",
+      "amount_hint": "Leave it empty to be asked each time.",
+      "no_amount": "Asks for the amount",
+      "ask_amount": "How much is it this time?",
+      "use": "Record",
+      "use_named": "Record {name}",
+      "used": "Recorded",
+      "in_form": "Open it and change what is needed",
+      "edit_named": "Edit {name}",
+      "remove_named": "Delete {name}",
+      "remove_title": "Delete \"{name}\"?",
+      "remove_text": "What you recorded with it stays.",
+      "unsure_new": "No answer came back, so the template may be saved. Look in the list before you save it again.",
+      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure.",
+      "favourite_hint_shared": "Favourites come first in the list. This template is for everyone here, so it becomes a favourite for all of them.",
+      "other_currency": "The amount of this template is in {currency}, and there is no account in that currency to choose. Choose another account and write the amount again."
+    },
+    "widget": {
+      "title": "Latest transactions",
+      "all": "See all"
+    },
+    "others_see": "The others see the other side, with what you write here."
+  },
+  "errors": {
+    "codes": {
+      "transaction_is_void": "This transaction is cancelled and cannot be changed any more.",
+      "transaction_not_a_draft": "Only a draft can be deleted. Cancel this transaction instead: it leaves the balance and stays in the history.",
+      "transaction_needs_approval": "This change needs an approval. Cancel the transaction and record it again the way it should be.",
+      "transaction_wrong_status": "Somebody changed this transaction meanwhile. Look at it again.",
+      "transaction_is_split": "This one is split over several categories. Change it by itself.",
+      "transfer_has_no_category": "Money you moved has no category.",
+      "visibility_follows_account": "Who sees a transaction depends on its account. Choose another account.",
+      "exchange_rate_missing": "We have no exchange rate for this day. Type the one you got.",
+      "amount_out_of_range": "Enter an amount above zero that is not too large.",
+      "bulk_refused": "Nothing was changed, because some of the chosen do not allow it."
+    }
+  },
+  "activity": {
+    "actions": {
+      "transaction": {
+        "created": "Added a transaction",
+        "updated": "Changed a transaction",
+        "posted": "Recorded a transaction",
+        "submitted": "Kept a transaction waiting",
+        "voided": "Cancelled a transaction",
+        "deleted": "Deleted a draft",
+        "tags_changed": "Changed the tags of a transaction",
+        "visibility_changed": "Changed who sees a transaction"
+      },
+      "transaction_template": {
+        "created": "Added a template",
+        "updated": "Changed a template",
+        "deleted": "Deleted a template",
+        "visibility_changed": "Changed who can use a template",
+        "account_removed": "Took a private account out of a template"
+      }
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "recent_transactions": "Latest transactions"
+    }
+  }
+}

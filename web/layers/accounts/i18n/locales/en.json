@@ -1,0 +1,294 @@
+{
+  "accounts": {
+    "title": "Accounts",
+    "add": "Add account",
+    "added": "{name} was added.",
+    "unsure": "No answer came back, so {name} may have been added. Check the list before you try again.",
+    "unsure_done": "No answer came back, so this may not have been done. Try again to be sure.",
+    "ends_in": "ends in {digits}",
+    "private": "Private",
+    "private_long": "Private: only you see it",
+    "archived": "Archived",
+    "all": "All accounts",
+    "empty": "You have no accounts here yet. Add the first one: the cash you carry, a bank account or a card.",
+    "empty_viewer": "There are no accounts here yet.",
+    "empty_active": "All accounts are archived.",
+    "groups": {
+      "money": "Cash and bank",
+      "wallets": "Mobile wallets",
+      "cards": "Credit cards",
+      "custody": "Custody"
+    },
+    "types": {
+      "cash": "Cash",
+      "bank": "Bank account",
+      "wallet": "Mobile wallet",
+      "credit_card": "Credit card",
+      "custody": "Custody"
+    },
+    "type_hints": {
+      "cash": "Money in your hand or at home",
+      "bank": "Current or savings",
+      "wallet": "Money on your phone",
+      "credit_card": "You spend now and pay later",
+      "custody": "Company money with a member"
+    },
+    "balance": {
+      "owed": "You owe",
+      "settled": "Nothing to pay",
+      "ahead": "Paid more than you owed",
+      "below": "Below zero",
+      "held_by": "With {name}"
+    },
+    "total": {
+      "have": "You have now",
+      "short": "You owe more than you have, by",
+      "of_all": "in all your accounts together",
+      "after_debts": "after taking off the {debts} you owe",
+      "short_text": "You have {assets} and you owe {debts}.",
+      "converted": "Other currencies are counted at the rates of {date}.",
+      "private": "Your private accounts are counted too. Nobody else sees them in their total.",
+      "none_title": "There is no total",
+      "none": "We could not convert {currencies} to {base}, so we cannot add up your accounts.",
+      "missing_title": "Not everything is counted",
+      "missing": "Not in this total: {currencies}. We could not convert them to {base}.",
+      "rates": "See exchange rates"
+    },
+    "archive_list": {
+      "show": "Archived ({count})",
+      "title": "Archived",
+      "text": "These accounts are not in the total and take nothing new. Open one to restore it."
+    },
+    "details": {
+      "balance": "Balance now",
+      "title": "Details",
+      "type": "Type",
+      "institution": "Bank or provider",
+      "last_four": "Last four digits",
+      "currency": "Currency",
+      "opening": "Balance at the start",
+      "opening_owed": "Owed at the start",
+      "opening_on": "on {date}",
+      "holder": "Held by",
+      "visibility": "Who sees it",
+      "visibility_workspace": "Everybody in this workspace who may see accounts",
+      "visibility_private": "Only you",
+      "spend": "Counted in what you can spend",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "missing": {
+      "title": "This account is not here",
+      "text": "It may have been deleted, or it is not shared with you."
+    },
+    "archive": {
+      "is": "Archived: not in the lists or the total, and takes nothing new.",
+      "action": "Archive",
+      "title": "Archive {name}?",
+      "text": "It leaves the lists and the total and takes nothing new. What is recorded in it stays, and you can restore it at any time.",
+      "done": "{name} was archived."
+    },
+    "restore": {
+      "action": "Restore",
+      "done": "{name} is back in the list."
+    },
+    "hide": {
+      "action": "Hide it from others",
+      "title": "Hide {name} from others?",
+      "text": "Only you will see this account and what is recorded in it. It also leaves the total of everybody else.",
+      "done": "Only you see {name} now."
+    },
+    "share": {
+      "action": "Share it",
+      "title": "Share {name} with the workspace?",
+      "text": "Everybody in this workspace who may see accounts will see this account, its balance and all its history.",
+      "done": "{name} is shared with the workspace now."
+    },
+    "remove": {
+      "title": "Delete {name}?",
+      "text": "It is gone for good. If something is recorded in it, it cannot be deleted, but it can be archived.",
+      "done": "{name} was deleted."
+    },
+    "in_use": {
+      "title": "{name} cannot be deleted",
+      "text": "Something is recorded in it. Archive it instead: it leaves the lists and the total, and what is recorded in it stays.",
+      "archived": "Something is recorded in it, so it stays in the archive.",
+      "ask_manager": "Something is recorded in it. Ask somebody who manages the workspace to archive it."
+    },
+    "modules": {
+      "title": "Something new is on",
+      "text": "The account you added needs it, so this is on for the workspace now: {modules}.",
+      "undo": "Turn it off again",
+      "undo_hint": "Your account stays either way."
+    },
+    "form": {
+      "add_title": "New account",
+      "add": "Add",
+      "edit_title": "Change {name}",
+      "type": "What kind of account is it?",
+      "type_hint": "The type cannot be changed later.",
+      "type_fixed": "The type cannot be changed.",
+      "type_holder_fixed": "The type and who holds it cannot be changed.",
+      "name": "Name",
+      "currency": "Currency",
+      "opening": {
+        "cash": "How much is there now?",
+        "bank": "How much is in it now?",
+        "wallet": "How much is in it now?",
+        "credit_card": "How much do you owe on it now?",
+        "custody": "How much do they hold now?"
+      },
+      "opening_hint": "Leave it empty if there is nothing.",
+      "opening_hint_card": "What you have not paid yet. Leave it empty if you owe nothing.",
+      "opening_hint_bank": "With a minus sign if it is below zero. Leave it empty if there is nothing.",
+      "opening_hint_edit": "The balance of today moves by the difference.",
+      "opening_on": "On which day was that?",
+      "institution_bank": "Bank",
+      "institution_wallet": "Company",
+      "institution_hint": "If you like. The name only, without an account number.",
+      "last_four": "Last four digits",
+      "last_four_hint": "If you like, to tell accounts apart. Never write the whole number.",
+      "holder": "Who holds the money?",
+      "holder_choose": "Choose a member",
+      "holder_hint": "This cannot be changed later. A custody is seen by everybody who may see accounts.",
+      "holder_self": "You cannot see the other members, so you can add a custody only for yourself. This cannot be changed later.",
+      "visibility": "Who sees it?",
+      "visibility_workspace": "Everybody in the workspace",
+      "visibility_private": "Only me",
+      "visibility_hint_workspace": "Everybody who may see accounts sees it and its balance.",
+      "visibility_hint_private": "Nobody else sees it, not even who manages the workspace.",
+      "spend": "Count it in what I can spend",
+      "spend_hint": "Leave it off for money you do not want to touch, such as savings.",
+      "spend_hint_card": "What you owe on it is then taken off what you can spend.",
+      "currency_in_use": "Something is recorded in this account, so its currency cannot change.",
+      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure.",
+      "problems": {
+        "type": "Choose what kind of account it is.",
+        "name": "Write a name.",
+        "currency": "Choose a currency.",
+        "amount": "Write the amount, or 0.",
+        "day": "Choose a day until today.",
+        "last_four": "Write only the last four digits, never the whole number.",
+        "institution": "Write only the name here, without a card or account number.",
+        "holder": "Choose who holds the money."
+      }
+    },
+    "picker": {
+      "placeholder": "Choose an account",
+      "clear": "Clear the account",
+      "unknown": "An account you cannot see",
+      "none": "There are no accounts to choose from.",
+      "no_match": "No account matches \"{query}\".",
+      "no_access": "Your role in this workspace does not include accounts."
+    },
+    "widget": {
+      "have": "Account balances",
+      "short": "You owe more than you have",
+      "about": "about",
+      "partly": "Without {currencies}",
+      "no_total": "No total: no exchange rate for {currencies}",
+      "none": "No accounts yet"
+    },
+    "transactions": {
+      "see": "See transactions",
+      "add": "Add a transaction"
+    },
+    "check": {
+      "action": "Check the balance",
+      "title": "Check the balance",
+      "day": "On which day?",
+      "day_hint": "The balance at the end of that day.",
+      "day_missing": "Choose a date.",
+      "day_ahead": "This day has not come yet. Choose today or an earlier day.",
+      "day_early": "The app knows this account since {date}. Choose that day or a later one.",
+      "app": "The app has",
+      "real": "What is really in it?",
+      "real_hint": "Put a minus sign if it is below zero.",
+      "real_owed": "How much do you owe?",
+      "real_ahead": "How much does the bank owe you?",
+      "bank_owes": "I paid more than I owed: the bank owes me",
+      "missing": "Write the amount, or 0.",
+      "too_far": "The difference is too large to record. Check the amount.",
+      "difference": "Difference",
+      "same": "It matches",
+      "same_text": "Nothing is corrected. We only keep the day you checked it.",
+      "more": "{amount} more than the app has.",
+      "less": "{amount} less than the app has.",
+      "owe_more": "You owe {amount} more than the app has.",
+      "owe_less": "You owe {amount} less than the app has.",
+      "ahead_more": "The bank owes you {amount} more than the app has.",
+      "ahead_less": "The bank owes you {amount} less than the app has.",
+      "goes_income": "It is recorded as received.",
+      "goes_expense": "It is recorded as spent.",
+      "changed": "The balance in the app changed meanwhile, so nothing was recorded. Look at the new difference and save again.",
+      "more_fields": "More: category and note",
+      "category": "Category of the correction",
+      "category_later": "You can choose a category once there is a difference.",
+      "note": "Note (optional)",
+      "no_change": "You may not check the balance of this account.",
+      "archived": "This account is archived. Restore it before you check its balance.",
+      "waiting": {
+        "title": "The last correction still waits",
+        "text": "You checked the balance of {date}, and the correction of {amount} is not in the balance yet. Check again once it is recorded or cancelled.",
+        "short": "It is not in the balance yet. Check again once it is recorded or cancelled.",
+        "see": "See the correction",
+        "again": "Look again"
+      },
+      "done": {
+        "same": "It matches. We kept the day.",
+        "posted": "The correction is recorded.",
+        "waiting": "The correction waits for approval before it counts."
+      },
+      "unsure": {
+        "lost": "No answer came back, so it may be recorded. Save again as it is: it is not recorded twice.",
+        "running": "The first attempt is still being saved. Wait a moment, then save again as it is: it is not recorded twice.",
+        "stuck": "Something went wrong on our side, and it may be recorded. Look at the earlier checks of the account first.",
+        "look": "Open the account in a new tab",
+        "again": "It is not there, record it"
+      },
+      "history": {
+        "title": "Earlier checks",
+        "empty": "The balance was not checked yet.",
+        "same": "It matched",
+        "more": "{amount} more than the app had",
+        "less": "{amount} less than the app had",
+        "owe_more": "You owed {amount} more than the app had",
+        "owe_less": "You owed {amount} less than the app had",
+        "ahead_more": "The bank owed you {amount} more than the app had",
+        "ahead_less": "The bank owed you {amount} less than the app had",
+        "by": "Checked by {name}",
+        "correction": "Correction",
+        "correction_of": "Correction of {date}",
+        "waiting": "Waiting, not in the balance yet",
+        "void": "Cancelled",
+        "gone": "The correction was deleted"
+      }
+    }
+  },
+  "errors": {
+    "codes": {
+      "account_in_use": "Something is recorded in this account, so this cannot be done.",
+      "balance_out_of_range": "With this amount the balance of the account would be too large.",
+      "balance_changed": "The balance in the app changed meanwhile. Look at the new difference and save again.",
+      "adjustment_pending": "The last correction of this account still waits. Check the balance again once it is recorded or cancelled.",
+      "account_is_archived": "This account is archived. Restore it first."
+    }
+  },
+  "activity": {
+    "actions": {
+      "account": {
+        "created": "Added an account",
+        "updated": "Changed an account",
+        "archived": "Archived an account",
+        "visibility_changed": "Changed who sees an account",
+        "deleted": "Deleted an account",
+        "reconciled": "Compared an account with its statement"
+      }
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "account_balances": "Account balances"
+    }
+  }
+}

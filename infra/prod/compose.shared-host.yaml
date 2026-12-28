@@ -1,0 +1,25 @@
+# Shared-host mode: Malyaty on a server that already runs other projects behind a proxy of its own (Caddy, for example)
+# on ports 80 and 443. In /srv/malyaty/.env, with the third file that fits the way the proxy runs:
+#   COMPOSE_FILE=compose.yaml:compose.shared-host.yaml:compose.edge-network.yaml   the proxy is a container
+#   COMPOSE_FILE=compose.yaml:compose.shared-host.yaml:compose.edge-port.yaml      the proxy runs on the server itself
+#
+# - The proxy does TLS for Malyaty's two addresses and forwards both to Malyaty's Caddy, which takes no public port.
+# - Postgres takes no port of the server either: another project may use it, and the backups do not need it.
+# - Memory caps, so that no project can starve the others.
+services:
+  caddy:
+    ports: !reset []
+    environment:
+      CADDY_SITE_PREFIX: "http://"
+    mem_limit: 256m
+  app:
+    mem_limit: 768m
+  horizon:
+    mem_limit: 768m
+  scheduler:
+    mem_limit: 384m
+  postgres:
+    ports: !reset []
+    mem_limit: 1536m
+  redis:
+    mem_limit: 512m

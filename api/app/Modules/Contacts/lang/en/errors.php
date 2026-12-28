@@ -1,0 +1,38 @@
+<?php
+
+return [
+    'name_not_visible' => 'The name needs at least one character that can be seen.',
+    'role_missing' => 'Choose at least one: client, vendor, employee or person.',
+    'phone_invalid' => 'Enter a phone number of 3 digits or more. It can have spaces and signs such as + and - in it.',
+    'linked_user_unknown' => 'This user is not an active member of this workspace.',
+    'linked_user_taken' => 'Another contact is linked to this member already.',
+    'contact_unknown' => 'This contact does not exist in this workspace.',
+    'contact_is_archived' => 'This contact is archived. Restore it first, or choose another one.',
+    'contact_in_use' => 'This contact has amounts owed or other records. Archive it instead: its records stay.',
+    'amount_out_of_range' => 'The amount must be more than zero, and it cannot be this large.',
+    'amount_below_settled' => 'The amount cannot be less than what has been paid of it. Payments that are waiting count too.',
+    'due_has_payments' => 'Something has been paid of this amount, or a payment is waiting. Its contact, direction and currency are fixed, and it cannot be cancelled or deleted.',
+    'due_busy' => 'Somebody is paying this amount or adding a file to it right now. Try again in a moment.',
+    'due_has_origin' => 'This amount comes from another record. Change it there.',
+    'due_cancelled' => 'This amount is cancelled, so nothing can be paid of it.',
+    'due_over_settled' => 'This is more than what is still owed.',
+    'due_currency_mismatch' => 'The payment must be in the currency of the amount owed (:currency).',
+    'due_nothing_left' => 'Nothing is left to pay here. Payments that are waiting count too.',
+    'due_changed' => 'Somebody changed this amount at the same moment. Load it again and repeat the payment.',
+    'due_of_archived_contact' => 'This contact is archived. Restore it before you record a payment.',
+
+    'paid_needed' => 'The account has another currency. Enter what moved in it, in :currency.',
+    'paid_of_other_currency' => 'Enter what moved in the account in its currency, :currency.',
+    'paid_is_amount' => 'The account has the same currency, so the same amount moves.',
+
+    'amount_needed' => 'The transaction has another currency. Enter what it pays here, in :currency.',
+    'transaction_unknown' => 'This transaction does not exist in this workspace.',
+    'transaction_is_void' => 'This transaction is cancelled, so it pays nothing.',
+    'transaction_is_transfer' => 'A transfer between accounts pays nobody. Choose an income or an expense.',
+    'transaction_wrong_way_receivable' => 'This money is owed to you, so choose an income.',
+    'transaction_wrong_way_payable' => 'You owe this money, so choose an expense.',
+    'transaction_of_other_contact' => 'This transaction is with another contact.',
+    'transaction_already_linked' => 'This transaction pays this amount already. Take that payment off first if its amount is wrong.',
+    'transaction_over_used' => 'This is more than what is left of the transaction. It may pay something else already.',
+    'transaction_pays_due' => 'This transaction pays an amount that was owed, so its amount, account, type and contact stay as they are. Cancel it, or take the payment off there first.',
+];

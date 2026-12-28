@@ -1,0 +1,54 @@
+# Store-listing tools (tools/store): lint, unit tests (no network) and a dry run of the listing, on every change to
+# the tools or to the store folder. Catches a text over its store limit or an image of the wrong size before the
+# "Store listing" workflow is run.
+name: Store tools
+
+on:
+  # main only receives commits that already passed on their branch.
+  push:
+    branches-ignore: [main, "dependabot/**"]
+    paths:
+      - "tools/store/**"
+      - "mobile/store/**"
+      - "mobile/pubspec.yaml"
+      - ".github/workflows/store-tools.yml"
+      - ".github/workflows/store-listing.yml"
+  pull_request:
+    paths:
+      - "tools/store/**"
+      - "mobile/store/**"
+      - "mobile/pubspec.yaml"
+      - ".github/workflows/store-tools.yml"
+      - ".github/workflows/store-listing.yml"
+
+concurrency:
+  group: store-tools-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/store
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/store/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check . && ruff format --check .
+      - name: Tests
+        run: pytest
+      - name: Dry run of the listing
+        run: |
+          python play_listing.py --dry-run
+          python asc_listing.py --dry-run --whats-new "ar-SA=إصلاحات" --whats-new "en-US=Fixes"
+          python asc_listing.py --print-localizations > /dev/null

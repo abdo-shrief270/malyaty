@@ -1,0 +1,172 @@
+# Currencies and exchange rates (WP-101), the module `multi_currency`.
+#
+# A rate is a decimal string with eight decimals, "one unit of `base` costs this much `quote`": base USD, quote EGP,
+# rate "54.23000000" means 1 USD = 54.23 EGP. Never read it into a float to calculate with it. It is rounded, so it is
+# for showing: a converted amount comes from the API, which calculates with all the digits (1 IRR is 1/1400000 USD, as a
+# rate 0.00000071, which is 0.6% off).
+#
+# Where a rate comes from, in this order:
+#   1. the workspace's own override for exactly that date (`source: override`);
+#   2. the daily feed for that date (`source: feed`);
+#   3. the most recent earlier day of the feed (`source: feed`, with `rate_on` before the date asked for).
+# An override counts for its own date and its own pair only, in both directions: one of USD to EGP also answers EGP to
+# USD, and it does not change EUR to EGP. The feed holds one base currency (USD); every other pair is derived from two
+# of its rows and dated by the older one. A currency to itself is 1.
+#
+# When there is no rate at all, nothing is ever converted at 1. An endpoint of another module that has to convert
+# (transactions, reports) then answers `422 exchange_rate_missing` with `details.base`, `details.quote` and `details.on`.
+openapi: 3.1.0
+info:
+  title: Currency
+  version: 1.0.0
+paths:
+  /currencies:
+    get:
+      operationId: listCurrencies
+      summary: Every currency an amount can be in
+      description: >-
+        The active ISO 4217 currencies in the order of their codes. A short list, so it is not paged. The same for
+        everybody and for signed-in users without a workspace too (the base currency is chosen before there is one):
+        no X-Workspace-Id and no permission is needed, and it works while the module `multi_currency` is off.
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Currency" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /exchange-rates:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listExchangeRates
+      summary: The rates of a day against the workspace's base currency
+      description: >-
+        Needs `multi_currency.view`. One row per foreign currency, in the order of the codes, each as "one unit of the
+        currency in the base currency" (`quote` is always the workspace's base currency), which is what a transaction
+        keeps as `fx_rate`. A currency nobody knows a rate for on that day or before is left out, so the list can be
+        empty. Not paged: there is at most one row per currency.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: "on"
+          in: query
+          required: false
+          description: >-
+            The day, from 2000-01-01 to today. Today, also when it is left out, is the date in the workspace's
+            timezone.
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/ExchangeRate" } }
+                  meta:
+                    type: object
+                    required: ["on", base_currency]
+                    additionalProperties: false
+                    properties:
+                      "on": { type: string, format: date, description: The day the rates are for. }
+                      base_currency: { type: string, description: The workspace's base currency. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /exchange-rates/override:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    put:
+      operationId: overrideExchangeRate
+      summary: Set the workspace's own rate for a pair on a day
+      description: >-
+        Needs `multi_currency.manage`. One of the two currencies has to be the workspace's base currency, in either
+        position; any other pair is a validation error on `quote`. A pair has one override per day whatever its
+        direction: setting EGP to USD replaces an override of USD to EGP. Sending the same again changes nothing. It counts for conversions made
+        from now on; transactions keep the rate they were saved with.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ExchangeRateOverrideInput" } } }
+      responses:
+        "200":
+          description: The rate that now counts for the pair on that day.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: "#/components/schemas/ExchangeRate" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: removeExchangeRateOverride
+      summary: Remove the workspace's own rate for a pair on a day
+      description: >-
+        Needs `multi_currency.manage`. The feed counts again for that day. The two currencies may be named in either
+        order; one of them has to be the workspace's base currency, otherwise it is a validation error on `quote`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { name: "on", in: query, required: true, schema: { type: string, format: date } }
+        - { name: base, in: query, required: true, description: ISO 4217 code., schema: { type: string } }
+        - { name: quote, in: query, required: true, description: ISO 4217 code., schema: { type: string } }
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: "`not_found`: the workspace has no override for this pair on this day."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  schemas:
+    Currency:
+      type: object
+      required: [code, name, symbol, minor_unit]
+      additionalProperties: false
+      properties:
+        code: { type: string, pattern: "^[A-Z]{3}$", description: ISO 4217 code. }
+        name: { type: string, description: In the language of the request. }
+        symbol: { type: string, description: "In the language of the request. The code where a currency has no symbol of its own that people would recognise." }
+        minor_unit: { type: integer, minimum: 0, maximum: 4, description: "Decimals of an amount in minor units, by ISO 4217: EGP 2, KWD 3, JPY 0." }
+    ExchangeRate:
+      type: object
+      required: [base, quote, rate, rate_on, source, provider, derived]
+      additionalProperties: false
+      properties:
+        base: { type: string, description: The currency one unit of which is priced. }
+        quote: { type: string, description: The currency the price is in. }
+        rate: { type: string, pattern: "^[0-9]{1,10}\\.[0-9]{8}$", description: "Decimal string: this much `quote` for one `base`." }
+        rate_on: { type: string, format: date, description: The day the rate is of. Before the day asked for when that day has none. }
+        source: { type: string, enum: [override, feed], description: The workspace's own rate or the daily feed. }
+        provider: { type: [string, "null"], description: "Who published a rate of the feed, such as `frankfurter`; null for an override." }
+        derived: { type: boolean, description: "True when it was calculated from the opposite direction or from two rows of the feed." }
+    ExchangeRateOverrideInput:
+      type: object
+      required: ["on", base, quote, rate]
+      properties:
+        "on": { type: string, format: date, description: "From 2000-01-01 to today in the workspace's timezone." }
+        base: { type: string, description: A code of `GET /currencies`. }
+        quote: { type: string, description: Another code of `GET /currencies`. This one or `base` is the workspace's base currency. }
+        rate:
+          type: string
+          pattern: "^[0-9]{1,9}(\\.[0-9]{1,8})?$"
+          description: >-
+            A decimal string, not a JSON number: this much `quote` for one `base`. From 0.00000001 to 100000000.

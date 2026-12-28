@@ -1,0 +1,68 @@
+# Store release of the mobile app from a v* tag (the same tag that deploys production, deploy.yml), or by hand.
+# Builds the app for production and sends it to testers:
+#   Android → the Google Play closed-testing track (status completed: the testers get it once Play has processed it)
+#   iOS     → TestFlight (internal testers get it once Apple has processed it, 10–30 min)
+# Going live (Play production, App Store review) stays a deliberate step: Play Console "Promote release", and
+# "Mobile iOS release" with submit = app_store_review.
+# Each job is the platform's own release workflow (mobile-release.yml, mobile-ios-release.yml), with the repository's
+# and the production environment's secrets; docs/store-release.md lists them and the one-time store setup. The
+# version name comes from mobile/pubspec.yaml; bump it there before tagging when the previous version is already live
+# (the App Store refuses new builds for a released version).
+#
+# A tag releases to the stores only while the repository variable STORE_RELEASE is "true": set it once the store
+# accounts and secrets exist, so tags made before that deploy the servers without a failed store run. A run started by
+# hand always goes ahead.
+name: Store release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Which platforms
+        type: choice
+        options: [both, android, ios]
+        default: both
+      play_track:
+        description: Google Play track
+        type: choice
+        options: [closed, internal]
+        default: closed
+      release_notes_ar:
+        description: What's new, in Arabic (shown to Play testers; optional)
+        type: string
+        default: ""
+      release_notes_en:
+        description: What's new, in English (optional)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-release
+  cancel-in-progress: false
+
+jobs:
+  android:
+    if: (github.event_name == 'workflow_dispatch' || vars.STORE_RELEASE == 'true') && (inputs.platforms || 'both') != 'ios'
+    uses: ./.github/workflows/mobile-release.yml
+    secrets: inherit
+    with:
+      environment: production
+      target: appbundle
+      play_track: ${{ inputs.play_track || 'closed' }}
+      play_status: completed
+      release_notes_ar: ${{ inputs.release_notes_ar || '' }}
+      release_notes_en: ${{ inputs.release_notes_en || '' }}
+
+  ios:
+    if: (github.event_name == 'workflow_dispatch' || vars.STORE_RELEASE == 'true') && (inputs.platforms || 'both') != 'android'
+    uses: ./.github/workflows/mobile-ios-release.yml
+    secrets: inherit
+    with:
+      environment: production
+      upload: true
+      submit: testflight

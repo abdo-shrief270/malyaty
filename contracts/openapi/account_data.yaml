@@ -1,0 +1,192 @@
+# A person's rights over their own data (WP-606): a copy of it, and deleting the account. No workspace header on these
+# routes. While a super-admin acts as the user, everything here that changes something is refused.
+openapi: 3.1.0
+info:
+  title: Account data
+  version: 1.0.0
+paths:
+  /me/deletion:
+    get:
+      operationId: showAccountDeletion
+      summary: What deleting the account would do
+      description: >-
+        A workspace in `owned` with `other_members` above zero has to be handed over (PATCH /members/{id}) or closed
+        (DELETE /workspaces/{id}) before DELETE /me works.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/AccountDeletion" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /me:
+    delete:
+      operationId: deleteMe
+      summary: Delete the account
+      description: >-
+        Every session and device is signed out at once, the workspaces the user owns are closed and they leave those of
+        others. After 30 days everything that is only theirs is removed for good; until then support can bring the
+        account back, and the email address stays taken. What they recorded in the workspaces of others stays there
+        without their name. A user with two-factor authentication must have confirmed it in the last 15 minutes
+        (`403 two_factor_required`, see POST /auth/2fa/challenge).
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, description: The user's own password. }
+      responses:
+        "204": { description: Deleted and signed out. An email says until when it can be taken back. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`workspaces_have_members`: other people work in a workspace of the user. `details.workspaces` holds the id and the name of each."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed` (the password is not right), or `super_admin_cannot_delete`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /me/data-export:
+    get:
+      operationId: showMyDataExport
+      summary: The last copy of the user's data
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    description: Null when there is none.
+                    oneOf: [{ $ref: "#/components/schemas/DataExport" }, { type: "null" }]
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    post:
+      operationId: requestMyDataExport
+      summary: Ask for a copy of all the user's data
+      description: >-
+        Prepared in the background; an email says when it is ready. A zip with a folder for each workspace, tables as CSV
+        and the attached files. Of a workspace the user owns it holds everything they may see, of one of somebody else what
+        they recorded themselves. It replaces the last copy. Three an hour. A user with two-factor authentication must have
+        confirmed it in the last 15 minutes.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "202":
+          description: Being prepared.
+          content: { application/json: { schema: { $ref: "#/components/schemas/DataExportResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`export_running`: one is being prepared."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /me/data-export/link:
+    post:
+      operationId: linkMyDataExport
+      summary: An address to download the copy from
+      description: >-
+        It works without a session or token, for 5 minutes. A user with two-factor authentication must have confirmed it in
+        the last 15 minutes.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [url, expires_at]
+                    additionalProperties: false
+                    properties:
+                      url: { type: string }
+                      expires_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`export_not_ready`: there is no copy to download."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /data-exports/{id}/download:
+    get:
+      operationId: downloadDataExport
+      summary: The zip file itself
+      description: Opened with the address from POST /me/data-export/link, never built by a client.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+        - { name: expires, in: query, required: true, schema: { type: integer } }
+        - { name: signature, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The file.
+          content: { application/zip: { schema: { type: string, format: binary } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    AccountDeletion:
+      type: object
+      required: [days, owned, joined]
+      additionalProperties: false
+      properties:
+        days: { type: integer, description: How long the account can be brought back. }
+        owned:
+          type: array
+          description: The open workspaces of the user. They are closed with the account.
+          items:
+            type: object
+            required: [id, name, other_members]
+            additionalProperties: false
+            properties:
+              id: { $ref: "#/components/schemas/Ulid" }
+              name: { type: string }
+              other_members: { type: integer, minimum: 0, description: How many other people can open it. }
+        joined:
+          type: array
+          description: The workspaces of others. The user leaves them.
+          items:
+            type: object
+            required: [id, name]
+            additionalProperties: false
+            properties:
+              id: { $ref: "#/components/schemas/Ulid" }
+              name: { type: string }
+    DataExport:
+      type: object
+      required: [id, status, size, requested_at, ready_at, expires_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        status:
+          type: string
+          enum: [queued, ready, failed, expired]
+          description: "`failed` and `expired`: ask for a new one."
+        size: { type: [integer, "null"], description: Bytes. }
+        requested_at: { type: string, format: date-time }
+        ready_at: { type: [string, "null"], format: date-time }
+        expires_at: { type: [string, "null"], format: date-time, description: Seven days after it was ready. }
+    DataExportResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/DataExport" }

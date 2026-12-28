@@ -1,0 +1,27 @@
+Malyaty puts your money in one place: your accounts, your spending, what you owe next, and what is safe to spend before your next income.
+
+For individuals and households
+• Cash, bank, wallet and credit card accounts, in more than one currency.
+• Quick entry for expenses, income and transfers, with categories, tags and attachments.
+• Installments, subscriptions, bills, loans and gam'eya in one schedule, with reminders before they are due.
+• Safe to spend: one number that tells you what you can spend after your upcoming commitments.
+• A forecast of your balance for the months ahead, and what-if scenarios before a purchase.
+• Budgets and savings goals, and your net worth across gold, certificates and property.
+• Share with your household, and keep private accounts that only you can see.
+
+For freelancers
+• Clients, projects and milestones, with receivables tracked for you.
+• Numbered invoices in Arabic or English, and time tracking.
+• Profitability per project and per client.
+
+For small companies
+• Branches and departments, vendors and payable bills.
+• Expense approvals, employee custody and expense claims.
+
+Easier entry
+• Snap a receipt, type or speak, and Malyaty drafts the transaction for you to review and confirm.
+• Import statements from CSV and XLSX files.
+
+Malyaty is not an accounting system: no double entry and no tax. It is for seeing your cash flow and commitments clearly.
+
+In Arabic and English. Free at launch.

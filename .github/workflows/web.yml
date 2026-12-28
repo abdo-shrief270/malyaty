@@ -1,0 +1,58 @@
+# Nuxt web app (marketing pages and the product under /app): lint, types, tests, a full static build and a browser
+# smoke test of that build, on every change under web/.
+name: Web
+
+on:
+  # main only ever receives commits that already passed here (develop is merged into it; Dependabot PRs are checked
+  # as pull requests), so a second run on main or on a Dependabot branch would repeat the same check.
+  push:
+    branches-ignore: [main, "dependabot/**"]
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      # Smoke test of the generated build, served the way production serves it (scripts/serve-static.mjs).
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-smoke-report
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7

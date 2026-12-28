@@ -1,0 +1,172 @@
+{
+  "reports": {
+    "title": "Reports",
+    "views": {
+      "label": "Reports",
+      "by-category": "By category",
+      "trend": "Month by month",
+      "trend_week": "Week by week",
+      "cash-flow": "Money in and out"
+    },
+    "period": {
+      "label": "Period",
+      "this-month": "This month",
+      "last-month": "Last month",
+      "this-year": "This year",
+      "last-12-months": "Last 12 months",
+      "days": "Choose the days",
+      "from": "First day",
+      "to": "Last day",
+      "missing": "Choose the first and the last day.",
+      "ends_before": "This day is before the first one.",
+      "too_long": "Choose {years} years or less."
+    },
+    "interval": {
+      "label": "Split into",
+      "month": "Months",
+      "week": "Weeks, from Saturday"
+    },
+    "type": {
+      "label": "What to show",
+      "expense": "Spent",
+      "income": "Received"
+    },
+    "filter": {
+      "label": "Period and filters",
+      "more": "Filters",
+      "more_count": "Filters ({count})",
+      "clear": "Clear the filters",
+      "account": "Account",
+      "contact": "Contact",
+      "tag": "Tag",
+      "category": "Category",
+      "applied": "Only what fits your filters is counted.",
+      "unused": "Only the account narrows this report. Not used here: {filters}.",
+      "gone": "One of the filters does not fit any more. It may have been removed, or it belongs to the other type."
+    },
+    "during": {
+      "this-month": "this month",
+      "last-month": "last month",
+      "this-year": "this year",
+      "last-12-months": "in the last 12 months",
+      "days": "from {from} to {to}",
+      "day": "on {day}"
+    },
+    "before": {
+      "this-month": "last month",
+      "this-month_so_far": "by this day last month",
+      "last-month": "the month before",
+      "this-year": "last year",
+      "this-year_so_far": "by this day last year",
+      "last-12-months": "the 12 months before",
+      "last-12-months_so_far": "by this day a year earlier",
+      "days": "from {from} to {to}",
+      "day": "on {day}"
+    },
+    "compared": {
+      "less": "{amount} less than {when}",
+      "more": "{amount} more than {when}",
+      "same": "exactly as much as {when}"
+    },
+    "sentence": {
+      "with": "{sentence}, {comparison}.",
+      "alone": "{sentence}.",
+      "expense": "You spent {amount} {during}",
+      "income": "You received {amount} {during}",
+      "no_expense": "You spent nothing {during}",
+      "no_income": "You received nothing {during}"
+    },
+    "previous": {
+      "expense": "Compared with {days}: {amount} spent.",
+      "income": "Compared with {days}: {amount} received.",
+      "no_expense": "Nothing was spent in the time to compare with: {days}.",
+      "no_income": "Nothing was received in the time to compare with: {days}."
+    },
+    "by_category": {
+      "list": "Each category and its share",
+      "none": "No category",
+      "itself": "{name}, without what is inside it",
+      "inside": "Inside ({count})",
+      "share": "{share} of the total",
+      "tiny": "Less than {share}",
+      "archived": "Archived",
+      "empty_expense": "Nothing was spent in these days.",
+      "empty_income": "Nothing was received in these days."
+    },
+    "trend": {
+      "more": "{income} came in and {expense} went out {during}: {net} more came in than went out.",
+      "less": "{income} came in and {expense} went out {during}: {net} more went out than came in.",
+      "even": "{income} came in and as much went out {during}.",
+      "nothing": "Nothing was recorded {during}.",
+      "in": "In",
+      "out": "Out",
+      "net": "Difference",
+      "above": "In, above the line",
+      "below": "Out, below the line",
+      "chart_month": "What came in and went out each month, {days}. The numbers are in the list below.",
+      "chart_week": "What came in and went out each week, {days}. The numbers are in the list below.",
+      "list_month": "Each month",
+      "list_week": "Each week",
+      "bucket": "Period",
+      "partial_month": "Part of the month",
+      "partial_week": "Part of the week",
+      "so_far": "So far",
+      "tallest": "The tallest column is {amount}.",
+      "all": "Show all {count}",
+      "fewer": "Show fewer",
+      "link": "{name}, {bucket}: {amount}"
+    },
+    "cash_flow": {
+      "now": "You have {amount} now",
+      "then": "You had {amount} on {day}",
+      "now_below": "You are {amount} below zero now",
+      "then_below": "You were {amount} below zero on {day}",
+      "more": "{amount} more than at the start",
+      "less": "{amount} less than at the start",
+      "same": "as much as at the start",
+      "steps": "From the start to the end",
+      "start": "You had",
+      "end_now": "You have",
+      "end_then": "You had at the end",
+      "opening_balances": "Already there when the account was added",
+      "income": "In",
+      "expense": "Out",
+      "moved_in": "Moved in from other accounts",
+      "moved_out": "Moved out to other accounts",
+      "rate_difference": "Change in exchange rates",
+      "rate_difference_missing": "Difference because an exchange rate is missing",
+      "missing_title": "Something is missing in these numbers",
+      "missing": "There is no exchange rate for some of the days, so what you have in this currency is not fully counted: {currencies}. What came in and went out is complete.",
+      "rates": "Exchange rates",
+      "converted": "Other currencies are counted in {currency}, at the rate of each day.",
+      "hidden": "Money that moved to or from an account you cannot see is listed on its own, because that account is not in what you have.",
+      "chart": "What you had at the end of each period, {days}. The numbers are in the list below.",
+      "balance": "What you had",
+      "below_zero": "Below the line is less than zero.",
+      "tick_start": "At the start",
+      "list_month": "Each month",
+      "list_week": "Each week",
+      "at_end": "At the end",
+      "nothing": "There are no accounts yet, so there is nothing to show here."
+    },
+    "widgets": {
+      "month_summary": "This month",
+      "top_categories": "Where it went",
+      "open": "Reports",
+      "all": "See all",
+      "empty": "Nothing recorded this month yet.",
+      "empty_expense": "Nothing spent this month yet.",
+      "first": "Add a transaction",
+      "spent": "You spent {comparison}.",
+      "spent_no_previous": "Nothing was spent by this day last month.",
+      "total": "{amount} spent so far",
+      "rest": "All others ({count})"
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "month_summary": "This month",
+      "top_categories": "Where it went"
+    }
+  }
+}
