@@ -39,21 +39,43 @@ As root on a fresh Ubuntu 24.04 server:
    `openssl rand -base64 32`. Keep a copy of every value in a password manager.
 6. **Registry access:** the images are private by default. Create a GitHub token with `read:packages` only, then as
    `deploy`: `docker login ghcr.io -u <github-user>`.
-7. **DNS:** A (and AAAA) records for `api.<domain>`, the bare domain and `www.<domain>` pointing at the server.
-   Caddy gets the certificates on first start.
+7. **DNS:** `<domain>` is the address of the site: a domain, or a sub-domain of one you have (`money.example.com`). The API
+   is directly below it. A (and, if the server has IPv6, AAAA) records for `<domain>` and `api.<domain>` pointing at the
+   server. Caddy gets the certificates on first start. Other addresses that lead to the site, such as `www.<domain>`, are
+   optional: a record for each, and `REDIRECT_HOSTS` in `.env`.
+   **At Cloudflare** set both records to *DNS only* (grey cloud). Its free certificate does not reach
+   `api.money.example.com` ([only the first level below the domain](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations)),
+   and the rate limits would see Cloudflare's addresses instead of the visitors'.
 8. **GitHub environment** (`staging`, `production`; Settings → Environments): variables `API_HOST`
    (`api.<domain>`), `SITE_HOST` (`<domain>`), `CONTACT_EMAIL` (where people write to) and `OPERATOR_NAME` (the person or
    company that runs the service, as the privacy policy and the terms name them); production does not deploy without the
    last two. Secrets `DEPLOY_HOST`, `DEPLOY_USER` (`deploy`), `DEPLOY_SSH_KEY`
    (a key used only for deploys) and `DEPLOY_KNOWN_HOSTS` (from `ssh-keyscan <host>`). Give `production` required
    reviewers and limit it to `v*` tags.
-9. **Email:** `log` in `app.env` sends nothing, and without email nobody can confirm an address, reset a password or
-   accept an invitation. Open an account with a provider, set `MAIL_MAILER=smtp` and the other `MAIL_*` values, and add
-   the SPF, DKIM and DMARC records it asks for to the domain. Try it with the first registration.
+9. **Email:** see below. Without it nobody can confirm an address, reset a password or accept an invitation.
 10. **First deploy:** set the repository variable `STAGING_DEPLOY` to `true` and re-run the latest **Deploy**
    workflow (staging), or push a `v*` tag (production).
 
 Until the variables and secrets exist, the deploy jobs say what is missing and stop without failing.
+
+## Email
+
+`app.env.example` is set for [Resend](https://resend.com). Any other provider with SMTP works with its own `MAIL_*` values.
+
+1. In Resend, add the site's `<domain>` (a sub-domain is fine) and the DNS records it shows: `MX` and `TXT` on
+   `send.<domain>`, `TXT` on `resend._domainkey.<domain>`. Add a `TXT` on `_dmarc.<domain>` with `v=DMARC1; p=none;`, and change
+   it to `p=quarantine` once mails arrive well.
+2. Leave open and click tracking off: click tracking sends every link through another address, and these links are as good as
+   a password.
+3. Create an API key with *Sending access* for this domain only and put it into `MAIL_PASSWORD`. `MAIL_FROM_ADDRESS` is on the
+   same domain.
+4. `docker compose up -d`, then register with an address of your own.
+
+**The free plan** sends [100 emails a day (UTC) and 3,000 a month](https://resend.com/pricing.md). Each sign-up, invitation,
+new password, finished copy of the data and deleted account is one email. When the day is used up, a waiting email is tried for 14
+minutes and then counts as failed, and the alarm says so. After midnight UTC, `docker compose exec app php artisan queue:retry
+all` sends what failed; a link for a new password (60 minutes) is too old by then. If this happens more than once, it is time
+for the paid plan.
 
 ## The first super-admin
 
@@ -92,7 +114,7 @@ edge forwards the Malyaty hosts to it.
    network `malyaty-edge` to its edge service; in its Caddyfile, add:
 
    ```caddyfile
-   api.example.com, example.com, www.example.com {
+   api.example.com, example.com {
    	request_body {
    		max_size 30MB
    	}
@@ -102,7 +124,7 @@ edge forwards the Malyaty hosts to it.
 
 3. **In `/srv/malyaty/.env`:** `COMPOSE_FILE=compose.yaml:compose.shared-host.yaml`. If the other app's networks
    overlap `172.31.240.0/24` (Malyaty's network) or `172.31.241.0/24` (the edge network), set `NETWORK_SUBNET` /
-   `EDGE_SUBNET` to free ranges. If another Postgres already uses port 5432 on the host, set `POSTGRES_HOST_PORT`.
+   `EDGE_SUBNET` to free ranges. Names in `REDIRECT_HOSTS` need `http://` in front here. If another Postgres already uses port 5432 on the host, set `POSTGRES_HOST_PORT`.
 
 The override also caps memory: Postgres 1.5 GB, app and Horizon 768 MB each, Redis 512 MB, scheduler 384 MB, Caddy
 256 MB.
@@ -135,6 +157,7 @@ A migration that changed data needs a database snapshot taken before the release
 - Only Caddy publishes ports to the internet. Postgres listens on the server's loopback address only; Redis and the
   app are reachable only inside the Compose network.
 - Laravel trusts `X-Forwarded-For` from the Compose network only (`TRUSTED_PROXIES`), so rate limits see the client.
-- The web app signs in with a session cookie shared between `api.<domain>` and `<domain>`: `SESSION_DOMAIN` in
-  `app.env` is `.<domain>`, and both hosts must be under the same domain.
+- The web app signs in with a session cookie for `<domain>` and what is below it (`SESSION_DOMAIN` in `compose.yaml`), so
+  `API_HOST` must be below `SITE_HOST`. On a sub-domain the cookie stays away from the other sites of the same domain, which
+  is why the API is not beside it (`money-api.example.com`).
 - Staging uses the production images with `APP_ENV=staging`. Never put real data on staging.

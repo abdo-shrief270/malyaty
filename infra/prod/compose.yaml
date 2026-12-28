@@ -30,6 +30,8 @@ x-app: &app
     # The web app's origin: CORS and the Sanctum cookie sign-in are allowed from it.
     WEB_URL: https://${SITE_HOST:?}
     SANCTUM_STATEFUL_DOMAINS: ${SITE_HOST:?}
+    # The sign-in cookie: for the site and the API below it, and for no other site of the same domain.
+    SESSION_DOMAIN: .${SITE_HOST:?}
     APP_RELEASE: ${IMAGE_TAG:?}
     # Only Caddy, on this network, may set X-Forwarded-For (rate limits see the real client).
     TRUSTED_PROXIES: ${NETWORK_SUBNET:-172.31.240.0/24}
@@ -52,6 +54,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?}
       # Shared host (compose.shared-host.yaml): plain HTTP behind the host's own edge proxy.
       CADDY_SITE_PREFIX: ${CADDY_SITE_PREFIX:-}
+      REDIRECT_HOSTS: ${REDIRECT_HOSTS:-http://redirect.invalid}
       EDGE_TRUSTED_PROXIES: ${EDGE_TRUSTED_PROXIES:-127.0.0.1/32}
     volumes:
       - caddy_data:/data

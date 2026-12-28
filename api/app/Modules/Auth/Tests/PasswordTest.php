@@ -105,10 +105,21 @@ it('never leaves the reset link readable in the queue', function () {
 it('limits each public route on its own', function () {
     Notification::fake();
     foreach (range(1, 10) as $attempt) {
-        fresh()->postJson('/api/v1/auth/password/forgot', ['email' => 'nobody@example.com'])->assertNoContent();
+        fresh()->postJson('/api/v1/auth/password/forgot', ['email' => "nobody{$attempt}@example.com"])->assertNoContent();
     }
 
     fresh()->postJson('/api/v1/auth/password/forgot', ['email' => 'nobody@example.com'])->assertApiError(429, 'rate_limited');
     // Asking for reset links does not lock the same address out of registering.
     fresh()->postJson('/api/v1/auth/register', [])->assertValidationFailed(['email']);
+});
+
+it('does not flood an inbox with reset links, from however many addresses they are asked for', function () {
+    Notification::fake();
+
+    foreach (range(1, 5) as $visitor) {
+        fresh()->withServerVariables(['REMOTE_ADDR' => "192.0.2.{$visitor}"])->postJson('/api/v1/auth/password/forgot', ['email' => 'mona@example.com'])->assertNoContent();
+    }
+
+    fresh()->withServerVariables(['REMOTE_ADDR' => '192.0.2.6'])->postJson('/api/v1/auth/password/forgot', ['email' => 'MONA@example.com'])->assertStatus(429)->assertContract();
+    fresh()->withServerVariables(['REMOTE_ADDR' => '192.0.2.6'])->postJson('/api/v1/auth/password/forgot', ['email' => 'omar@example.com'])->assertNoContent();
 });

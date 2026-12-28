@@ -24,7 +24,7 @@ Route::middleware('tenant')->group(function (): void {
     Route::delete('workspaces/{id}', [WorkspaceController::class, 'destroy'])->middleware('two-factor.recent');
 
     Route::get('members', [MemberController::class, 'index']);
-    Route::post('members/invite', [MemberController::class, 'invite']);
+    Route::post('members/invite', [MemberController::class, 'invite'])->middleware('throttle:member-invite');
     Route::get('members/{id}', [MemberController::class, 'show']);
     Route::patch('members/{id}', [MemberController::class, 'update']);
     Route::delete('members/{id}', [MemberController::class, 'destroy']);

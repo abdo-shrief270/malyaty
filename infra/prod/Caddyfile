@@ -1,6 +1,6 @@
 # Edge server: TLS for the two hosts, the static web app and the API.
 #   {$API_HOST}   -> Laravel (FrankenPHP in the `app` container): the API under /api
-#   {$SITE_HOST}  -> the Nuxt build: pre-rendered marketing pages, and the product under /app and the
+#   {$SITE_HOST}  -> (example.com, or a sub-domain such as money.example.com) the Nuxt build: pre-rendered marketing pages, and the product under /app and the
 #                    super-admin panel under /admin (both client-only)
 #
 # On a shared host (compose.shared-host.yaml) the host's edge proxy terminates TLS and forwards these hosts here:
@@ -57,6 +57,8 @@
 	file_server
 }
 
-{$CADDY_SITE_PREFIX}www.{$SITE_HOST} {
+# Other addresses that lead to the site, such as www.example.com. None unless REDIRECT_HOSTS names them (comma-separated);
+# the default is a name nobody can call, over plain HTTP so that no certificate is asked for.
+{$REDIRECT_HOSTS:http://redirect.invalid} {
 	redir https://{$SITE_HOST}{uri} 308
 }

@@ -35,6 +35,10 @@ jobs:
           if [ -z "$API_HOST" ] || [ -z "$SITE_HOST" ]; then
             echo "::notice::$ENVIRONMENT: API_HOST and SITE_HOST are not set yet; nothing to deploy."
             echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$API_HOST" != *."$SITE_HOST" ]]; then
+            # The sign-in cookie belongs to the site and what is below it (SESSION_DOMAIN in compose.yaml).
+            echo "::error::$ENVIRONMENT: API_HOST must be below SITE_HOST, such as api.$SITE_HOST."
+            exit 1
           elif [ "$ENVIRONMENT" = production ] && { [ -z "$CONTACT_EMAIL" ] || [ -z "$OPERATOR_NAME" ]; }; then
             # The privacy policy and the terms must say who runs the service and how to reach them.
             echo "::error::production: set the variables CONTACT_EMAIL and OPERATOR_NAME first."

@@ -9,10 +9,10 @@ use App\Modules\Auth\Http\Controllers\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 
 // Open to guests. Limited per address; sign-in also per account.
-Route::post('auth/register', [SessionController::class, 'register'])->middleware('throttle:auth');
+Route::post('auth/register', [SessionController::class, 'register'])->middleware('throttle:auth-register');
 Route::post('auth/login', [SessionController::class, 'login'])->middleware('throttle:auth-login');
 Route::post('auth/token', [SessionController::class, 'token'])->middleware('throttle:auth-login');
-Route::post('auth/password/forgot', [PasswordController::class, 'forgot'])->middleware('throttle:auth');
+Route::post('auth/password/forgot', [PasswordController::class, 'forgot'])->middleware('throttle:auth-forgot');
 Route::post('auth/password/reset', [PasswordController::class, 'reset'])->middleware('throttle:auth');
 Route::post('auth/email/verify', [EmailVerificationController::class, 'verify'])->middleware('throttle:auth');
 Route::post('auth/2fa/challenge', [TwoFactorController::class, 'challenge'])->middleware('throttle:auth');
