@@ -130,7 +130,7 @@ it('leaves nothing of a deleted account but the row its records point at', funct
 
     // The address is free again, and the row is nobody support could bring back.
     asSomebodyNew();
-    fresh()->postJson('/api/v1/auth/register', ['name' => 'New', 'email' => 'karim@example.test', 'password' => 'password-2'])->assertCreated();
+    fresh()->postJson('/api/v1/auth/register', ['name' => 'New', 'email' => 'karim@example.test', 'password' => 'blue chair 77'])->assertCreated();
     $this->travel(1)->days();
     $this->artisan('account:purge')->assertSuccessful();
     expect(User::withTrashed()->find($user->id)->purged_at->equalTo($row->purged_at))->toBeTrue();
