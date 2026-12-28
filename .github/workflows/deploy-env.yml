@@ -2,7 +2,7 @@
 # needs the environment's hosts at build time), then copy the Compose files to the server and run
 # infra/prod/deploy.sh there.
 # GitHub environment settings: variables API_HOST, SITE_HOST, CONTACT_EMAIL and OPERATOR_NAME; secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY,
-# DEPLOY_KNOWN_HOSTS; `production` also has required reviewers.
+# DEPLOY_KNOWN_HOSTS; optional variable DEPLOY_PORT (SSH, 22 without it); `production` also has required reviewers.
 name: Deploy environment
 
 on:
@@ -98,13 +98,15 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
           WEB_TAG: ${{ steps.name.outputs.web_tag }}
         run: |
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Port %s\n' "$DEPLOY_PORT" > ~/.ssh/config
           target="$DEPLOY_USER@$DEPLOY_HOST"
-          scp infra/prod/compose.yaml infra/prod/compose.shared-host.yaml infra/prod/deploy.sh infra/prod/postgres-init.sh "$target:/srv/malyaty/"
+          scp infra/prod/compose*.yaml infra/prod/deploy.sh infra/prod/postgres-init.sh "$target:/srv/malyaty/"
           # The backup and alarm scripts (infra/ops/README.md); cron runs them.
           ssh "$target" "mkdir -p /srv/malyaty/ops"
           scp infra/ops/*.sh "$target:/srv/malyaty/ops/"

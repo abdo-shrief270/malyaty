@@ -1,0 +1,8 @@
+# With compose.shared-host.yaml, where the server's proxy runs on the server itself, not in a container: it forwards to
+# 127.0.0.1:EDGE_PORT. The port is open on the server's loopback address only.
+services:
+  caddy:
+    ports: ["127.0.0.1:${EDGE_PORT:-8480}:80"]
+    environment:
+      # What comes through the published port has the address of this network's gateway.
+      EDGE_TRUSTED_PROXIES: ${NETWORK_SUBNET:-172.31.240.0/24}

@@ -17,13 +17,15 @@ bucket's lifecycle rule does the last part, so it is not optional.
 
 1. **Tools**, as root: `apt install rclone`, and `age` 1.3 or newer from
    [its releases](https://github.com/FiloSottile/age/releases) into `/usr/local/bin`. Ubuntu 24.04 brings 1.1.1, which cannot
-   use the post-quantum keys that `age-keygen` makes by default since 1.4.
+   use the post-quantum keys that `age-keygen` makes by default since 1.4. On a server with other projects, put `age` into
+   `/opt/malyaty/bin` instead, so that it replaces nothing.
 2. **The key pair, on your own computer, not on the server:** `age-keygen -o malyaty-backup.key`. Keep the file in a
    password manager, in two places. Without it no backup can be opened, and nobody can make it again.
 3. **The public key** (`age-keygen -y malyaty-backup.key`) goes on the server into `/etc/malyaty/backup-recipients.txt`.
 4. **The bucket**, at another company than the server's (Backblaze B2 or Cloudflare R2, for example): private, with a
    lifecycle rule that deletes files after 30 days, and a key that may write to this bucket only. Then `rclone config` as
    root, with the name `backup`. For a key of one bucket at Cloudflare R2, add `no_check_bucket = true`.
+   Beside other projects, keep it in a file of its own: `rclone --config /etc/malyaty/rclone.conf config`.
 5. **`/etc/malyaty/ops.env`**, mode 600, owner root:
 
    ```bash
@@ -32,6 +34,7 @@ bucket's lifecycle rule does the last part, so it is not optional.
    ALERT_WEBHOOK_URL=https://…
    ```
 
+   With the separate places above, two more lines: `PATH=/opt/malyaty/bin:$PATH` and `RCLONE_CONFIG=/etc/malyaty/rclone.conf`.
    `ALERT_WEBHOOK_URL` is an incoming webhook of a chat (Slack, Google Chat, Mattermost; Discord with `/slack` at the end).
 6. **`/etc/cron.d/malyaty`** (UTC; 00:30 UTC is 02:30 or 03:30 in Cairo):
 

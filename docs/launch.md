@@ -6,7 +6,8 @@ real phones. This is the list for the person who runs the service. Everything th
 ## Before the first deploy
 
 - [ ] **Domain.** Point `<domain>` and `api.<domain>` at the server. `<domain>` can be a sub-domain of one you have.
-- [ ] **Server.** Ubuntu 24.04, 2 CPUs, 4 GB of memory, 40 GB of disk. Set it up as in `infra/prod/README.md`. The country it
+- [ ] **Server.** Ubuntu 24.04, 2 CPUs, 4 GB of memory, 40 GB of disk, or one that already runs other
+      projects ("Shared server" there). Set it up as in `infra/prod/README.md`. The country it
       stands in matters for the permit below, so decide the two together.
 - [ ] **Email.** Without it nobody can confirm an address, reset a password or accept an invitation. The setup is made for
       Resend, whose free plan sends 100 emails a day (`infra/prod/README.md`, "Email").

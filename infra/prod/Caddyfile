@@ -3,7 +3,7 @@
 #   {$SITE_HOST}  -> (example.com, or a sub-domain such as money.example.com) the Nuxt build: pre-rendered marketing pages, and the product under /app and the
 #                    super-admin panel under /admin (both client-only)
 #
-# On a shared host (compose.shared-host.yaml) the host's edge proxy terminates TLS and forwards these hosts here:
+# On a shared server (compose.shared-host.yaml) the server's own proxy terminates TLS and forwards these hosts here:
 # CADDY_SITE_PREFIX=http:// serves them over plain HTTP inside Docker, and EDGE_TRUSTED_PROXIES lets the forwarded
 # client address and https scheme through (rate limits, secure cookies). Standalone, both stay at their defaults.
 {
