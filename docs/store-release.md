@@ -91,7 +91,7 @@ and the App Store profile from it; later runs reuse them.
 
 ## Before the first submission
 
-- Register `malyaty.com` and publish the privacy policy, support and marketing pages: both stores open the URLs in
+- Register `malyaty.online` and publish the privacy policy, support and marketing pages: both stores open the URLs in
   `mobile/store/listing.json` and the `app-store/*.json` files.
 - Review the listing texts: they are a first draft written from the scope, before product design and branding.
 - Add the screenshots to `mobile/store/` once the screens exist (the icon and the feature graphics are there), then
