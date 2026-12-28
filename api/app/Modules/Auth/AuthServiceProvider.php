@@ -78,6 +78,19 @@ final class AuthServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('product.requests_per_minute'))->by('api:'.($user instanceof User ? $user->id : $request->ip()));
         });
 
+        // These send an email to an address somebody typed. Nobody's inbox is flooded, and one visitor cannot use up what the
+        // email provider allows in a day. Many people can share one address.
+        RateLimiter::for('auth-register', fn (Request $request): array => [
+            Limit::perMinute(10)->by('auth-register:'.$request->ip()),
+            Limit::perHour(30)->by('auth-register-hour:'.$request->ip()),
+        ]);
+
+        RateLimiter::for('auth-forgot', fn (Request $request): array => [
+            Limit::perMinute(10)->by('auth-forgot:'.$request->ip()),
+            Limit::perHour(30)->by('auth-forgot-hour:'.$request->ip()),
+            Limit::perHour(5)->by('auth-forgot-email:'.hash('sha256', is_string($request->input('email')) ? mb_strtolower(trim($request->input('email'))) : '')),
+        ]);
+
         RateLimiter::for('auth-email', function (Request $request): Limit {
             $user = $request->user();
 

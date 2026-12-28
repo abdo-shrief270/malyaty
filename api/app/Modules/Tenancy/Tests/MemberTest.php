@@ -391,3 +391,16 @@ it('hands the workspace over to another member', function () {
     Tenants::as($this, $previous, $workspace)->deleteJson("/api/v1/workspaces/{$workspace->id}")->assertApiError(403, 'forbidden');
     Tenants::as($this, $next, $workspace)->deleteJson("/api/v1/workspaces/{$workspace->id}")->assertNoContent();
 });
+
+it('sends only so many invitations an hour', function () {
+    Notification::fake();
+    $workspace = Tenants::workspace();
+    $role = Tenants::within($workspace, fn () => Role::system(Role::MEMBER)->id);
+
+    foreach (range(1, 20) as $ignored) {
+        Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/members/invite', ['email' => 'omar@example.com', 'role_id' => $role])->assertCreated();
+    }
+
+    Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/members/invite', ['email' => 'omar@example.com', 'role_id' => $role])
+        ->assertStatus(429)->assertContract();
+});
