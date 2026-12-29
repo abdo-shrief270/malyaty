@@ -24,7 +24,7 @@ services:
   app:
     image: "$CADDY"
     depends_on: !reset []
-    healthcheck: { disable: true }
+    healthcheck: !override { test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/"], interval: 2s, retries: 20 }
     command: ["caddy", "respond", "--listen", ":8080", "--body", "client={http.request.header.X-Forwarded-For} scheme={http.request.header.X-Forwarded-Proto}"]
 YAML
 cat > "$WORK/front.Caddyfile" <<'CADDY'
