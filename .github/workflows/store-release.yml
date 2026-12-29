@@ -1,4 +1,4 @@
-# Store release of the mobile app from a v* tag (the same tag that deploys production, deploy.yml), or by hand.
+# Store release of the mobile app by hand, or from a v* tag that a person pushed (the tag that release.yml makes starts nothing).
 # Builds the app for production and sends it to testers:
 #   Android → the Google Play closed-testing track (status completed: the testers get it once Play has processed it)
 #   iOS     → TestFlight (internal testers get it once Apple has processed it, 10–30 min)

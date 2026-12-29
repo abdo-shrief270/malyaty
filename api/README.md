@@ -52,4 +52,4 @@ that worktree's `.env.testing` and create it once with `make test-db name=malyat
 ## Images
 
 `Dockerfile` has two targets: `dev` (the local stack, code mounted) and `prod` (FrankenPHP on port 8080, also used
-for Horizon and the scheduler). `infra/prod/README.md` describes the production stack.
+for Horizon and the scheduler). `infra/deploy/README.md` describes the production stack.

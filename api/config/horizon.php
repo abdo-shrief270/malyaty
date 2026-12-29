@@ -237,7 +237,7 @@ return [
             'supervisor-long' => [],
         ],
 
-        // The staging server runs the production image with APP_ENV=staging (infra/prod/README.md).
+        // The staging server runs the production image with APP_ENV=staging (infra/deploy/README.md).
         'staging' => [
             'supervisor-1' => [
                 'maxProcesses' => 3,

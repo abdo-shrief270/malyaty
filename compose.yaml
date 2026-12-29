@@ -1,8 +1,8 @@
 # Local development stack: `make up`, then the API on http://localhost:8000 and Mailpit on
 # http://localhost:8025. The web app runs beside it with `pnpm dev` in web/, the mobile app with `flutter run` in
-# mobile/. Production uses infra/prod, not this file.
+# mobile/. Production uses infra/deploy, not this file.
 #
-# The project has a name of its own, never `malyaty`: that one is production's (infra/prod/compose.yaml). With the same
+# The project has a name of its own, never `malyaty`: that one is production's (infra/deploy/compose.yaml). With the same
 # name, `make up` and `make reset` on a server that runs production would act on its containers and its database volume.
 name: malyaty-dev
 

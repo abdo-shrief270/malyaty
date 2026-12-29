@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Which release this is: the version, set by infra/deploy/compose.yaml. GET /ready names it.
+    'release' => env('APP_RELEASE', 'dev'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
