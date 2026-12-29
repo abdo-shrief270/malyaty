@@ -60,7 +60,7 @@ expect "the product is not for search engines" "noindex" "$(get "$SITE_HOST" /ap
 expect "the site cannot be framed" "DENY" "$(get "$SITE_HOST" / -o /dev/null -D -)"
 answer="$(get "$API_HOST" /api/v1/x -H 'X-Forwarded-For: 203.0.113.9')"
 expect "the API gets the scheme" "scheme=https" "$answer"
-client="$(docker network inspect "$EDGE_NETWORK" --format '{{(index .IPAM.Config 0).Gateway}}')"
+client="${EDGE_SUBNET%.0/24}.1" # this machine itself, as Docker's network shows it to the front door
 dc config --format json > "$WORK/config.json"
 # As Laravel reads it: from the right, the first address that is not one of the trusted proxies is the visitor.
 python3 -I - "$WORK/config.json" "$answer" "$client" <<'PY'
