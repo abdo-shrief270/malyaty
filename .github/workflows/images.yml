@@ -122,6 +122,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      # Production's Compose project is `malyaty`. With the same name here, `make up` and `make reset` on a server
+      # that runs production would act on its containers and its database volume.
+      - name: The development stack has a project name of its own
+        run: |
+          dev="$(sed -n 's/^name: *//p' compose.yaml)"
+          prod="$(sed -n 's/^name: *//p' infra/prod/compose.yaml)"
+          echo "development: $dev · production: $prod"
+          [ -n "$dev" ] && [ -n "$prod" ] && [ "$dev" != "$prod" ]
       - name: make up
         run: make up
       - name: Health
