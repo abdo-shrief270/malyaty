@@ -28,7 +28,8 @@ make up
 Builds and starts PostgreSQL 17, Redis, the Laravel API (http://localhost:8000, super-admin at `/admin`), Horizon, the
 scheduler and Mailpit (http://localhost:8025), then migrates. `make test` runs the API tests against the stack's test
 database, `make lint` the style and static analysis checks, `make down` stops the stack and `make reset` also drops
-the database. The web and mobile apps run beside it:
+the database. The stack is the Compose project `malyaty-dev`; production's is `malyaty`. Run it on your own machine,
+never on a server that runs production. The web and mobile apps run beside it:
 
 ```bash
 cd web && pnpm install && pnpm dev        # http://localhost:3000
