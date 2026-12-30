@@ -6,8 +6,9 @@
 #
 # The environment `production` needs (Settings > Environments):
 #   secret   PRODUCTION_RELEASE_KEY   the project's release key: it can start deploy, back and status, and nothing else
-#   variable PRODUCTION_HOST          the server's name
-#   variable PRODUCTION_KNOWN_HOSTS   the server's own public key, as one line of ssh-keyscan
+#   secret   PRODUCTION_HOST          the server's name or address
+#   secret   PRODUCTION_KNOWN_HOSTS   the server's own public key, as one line of ssh-keyscan
+#            (no keys, but GitHub prints variables in the logs, and the logs of a public repository are public)
 #   variables API_HOST, SITE_HOST, CONTACT_EMAIL, OPERATOR_NAME: public values that are written into the website
 # and `main` among the branches that may use it.
 name: Release
@@ -105,8 +106,8 @@ jobs:
         env:
           DO: ${{ needs.gate.outputs.what }}
           JOB_KEY: ${{ secrets.PRODUCTION_RELEASE_KEY }}
-          SERVER_HOST: ${{ vars.PRODUCTION_HOST }}
-          KNOWN_HOSTS: ${{ vars.PRODUCTION_KNOWN_HOSTS }}
+          SERVER_HOST: ${{ secrets.PRODUCTION_HOST }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_TOKEN: ${{ github.token }}
         run: |
