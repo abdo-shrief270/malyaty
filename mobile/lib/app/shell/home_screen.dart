@@ -103,7 +103,7 @@ class _HomeHeader extends ConsumerWidget {
                 hint: context.t('workspace.switch'),
                 child: InkWell(
                   key: const Key('workspace-switcher'),
-                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  borderRadius: BorderRadius.circular(AppRadius.field),
                   onTap: () => showWorkspaceSwitcher(context),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: AppSpacing.touch),
@@ -299,15 +299,15 @@ class _HomeSkeleton extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.card),
+                child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.tile),
               ),
               SizedBox(width: AppSpacing.md),
               Expanded(
-                child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.card),
+                child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.tile),
               ),
               SizedBox(width: AppSpacing.md),
               Expanded(
-                child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.card),
+                child: SkeletonBlock(height: AppSpacing.actionTileMinHeight, radius: AppRadius.tile),
               ),
             ],
           ),

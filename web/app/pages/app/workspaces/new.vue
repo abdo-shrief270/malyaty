@@ -57,7 +57,7 @@ async function create(): Promise<void> {
           <label
             v-for="option in ['personal', 'business'] as const"
             :key="option"
-            class="flex min-h-12 cursor-pointer items-start gap-3 rounded-button border p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
+            class="flex min-h-12 cursor-pointer items-start gap-3 rounded-field border p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
             :class="type === option ? 'border-primary bg-primary-soft' : 'border-line bg-ground'"
           >
             <input v-model="type" type="radio" name="type" :value="option" class="mt-1 size-5 accent-primary">

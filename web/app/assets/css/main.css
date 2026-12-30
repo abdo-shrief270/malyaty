@@ -3,7 +3,7 @@
  *   colours   bg-surface, text-muted, border-line, bg-primary-soft ...
  *   type      text-hero, text-page-title, text-section, text-stat, text-row, text-amount, text-body, text-button,
  *             text-caption, text-nav (each sets size, weight and line height)
- *   radii     rounded-card, rounded-tile, rounded-button, rounded-button-sm, rounded-nav (chips: rounded-full)
+ *   radii     rounded-card, rounded-tile, rounded-field, rounded-nav (buttons and chips: rounded-full)
  * Layout uses logical properties only (ms-, me-, ps-, pe-, start-, end-, text-start), so Arabic and English share
  * one implementation.
  */
@@ -62,8 +62,7 @@
 
   --radius-card: 22px;
   --radius-tile: 18px;
-  --radius-button: 16px;
-  --radius-button-sm: 14px;
+  --radius-field: 14px;
   --radius-nav: 12px;
 
   /* Type roles. Sizes are the design system's pixels in rem, so the browser's text size setting still works. */
@@ -99,9 +98,9 @@
   --text-body: 0.96875rem;
   --text-body--line-height: 1.5;
   --text-body--font-weight: 400;
-  --text-button: 1rem;
+  --text-button: 0.90625rem;
   --text-button--line-height: 1.5;
-  --text-button--font-weight: 700;
+  --text-button--font-weight: 600;
   --text-caption: 0.84375rem;
   --text-caption--line-height: 1.5;
   --text-caption--font-weight: 400;
@@ -111,6 +110,17 @@
 }
 
 @layer base {
+  /* What a quiet button (secondary, icon only) is filled with: the other one of the two grounds it can stand on, so
+     it shows on the page and on a card without an outline. The nearest of these around it decides. */
+  .bg-surface,
+  .bg-primary-soft {
+    --quiet-fill: var(--color-ground);
+  }
+
+  .bg-ground {
+    --quiet-fill: var(--color-surface);
+  }
+
   html {
     background-color: var(--color-ground);
     color: var(--color-ink);
@@ -165,5 +175,24 @@
   }
   50% {
     opacity: 0.55;
+  }
+}
+
+/* The fill of a quiet button, see --quiet-fill above. */
+@utility bg-quiet {
+  background-color: var(--quiet-fill, var(--color-surface));
+}
+
+/* A button that looks smaller than a finger needs: on a touch screen it still answers in a 44px high area. */
+@utility touch-area {
+  position: relative;
+
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      inset-block: min(0px, calc((100% - 44px) / 2));
+    }
   }
 }

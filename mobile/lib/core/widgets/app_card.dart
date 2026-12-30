@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+import 'app_button.dart';
 
 /// A card: a `surface` fill on the `ground`, radius 22, no border and no shadow (design system §4).
 class AppCard extends StatelessWidget {
@@ -20,7 +21,7 @@ class AppCard extends StatelessWidget {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.card)),
-      child: child,
+      child: OnSurface(child: child),
     );
   }
 }
@@ -37,18 +38,20 @@ class AppListCard extends StatelessWidget {
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppRadius.card),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              const Padding(
-                padding: EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding),
-                child: Divider(),
-              ),
-            children[i],
+      child: OnSurface(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                const Padding(
+                  padding: EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding),
+                  child: Divider(),
+                ),
+              children[i],
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

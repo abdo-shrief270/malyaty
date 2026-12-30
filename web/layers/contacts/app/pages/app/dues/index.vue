@@ -93,7 +93,7 @@ async function more(): Promise<void> {
 }
 
 const addTo = computed(() => localePath({ path: '/app/dues/new', query: { direction: filter.value.direction } }))
-const dayClasses = 'min-h-12 w-full rounded-button border border-muted/70 bg-ground px-4 text-body text-ink'
+const dayClasses = 'min-h-11 w-full rounded-field border border-muted/70 bg-ground px-4 text-body text-ink'
 </script>
 
 <template>

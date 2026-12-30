@@ -322,7 +322,7 @@ class Segments<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: AppColors.surface,
-    borderRadius: BorderRadius.circular(AppRadius.button),
+    borderRadius: BorderRadius.circular(AppRadius.field),
     child: Padding(
       padding: const EdgeInsetsDirectional.all(AppSpacing.xs),
       child: Row(
@@ -377,7 +377,7 @@ class FilterChips extends StatelessWidget {
     container: true,
     explicitChildNodes: true,
     label: label,
-    child: Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: children),
+    child: Wrap(spacing: AppSpacing.sm, children: children),
   );
 }
 
@@ -397,28 +397,32 @@ class FilterChoice extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? AppColors.primarySoft : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSpacing.touch),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                      child: Icon(icon, size: 18, color: color),
+      child: TouchArea(
+        onTap: onTap,
+        child: Material(
+          color: selected ? AppColors.primarySoft : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: AppSpacing.touch, minHeight: AppSpacing.chip),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+                        child: Icon(icon, size: 18, color: color),
+                      ),
+                    Flexible(
+                      child: Text(label, style: AppText.status.copyWith(color: color)),
                     ),
-                  Flexible(
-                    child: Text(label, style: AppText.status.copyWith(color: color)),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

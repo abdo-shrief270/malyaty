@@ -358,6 +358,11 @@ void main() {
       expect(byKey('contact-mona'), findsNothing);
       await tapVisible(tester, byKey('contacts-archive'));
       await tapVisible(tester, byKey('contact-mona'));
+      // The message about the archive is over the end of the page until it goes by itself.
+      expect(find.byType(SnackBar), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
       await tapVisible(tester, byKey('contact-restore'));
       expect(h.api.lastBody('PATCH /contacts/mona'), {'is_archived': false});
     });

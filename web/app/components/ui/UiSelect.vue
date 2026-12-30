@@ -32,7 +32,7 @@ withDefaults(
         :disabled="disabled"
         :aria-describedby="describedBy"
         :aria-invalid="invalid || undefined"
-        class="min-h-12 w-full appearance-none rounded-button border bg-ground ps-4 pe-11 text-body text-ink disabled:bg-surface disabled:text-muted"
+        class="min-h-11 w-full appearance-none rounded-field border bg-ground ps-4 pe-11 text-body text-ink disabled:bg-surface disabled:text-muted"
         :class="invalid ? 'border-danger' : 'border-muted/70'"
       >
         <option v-if="placeholder !== undefined" value="" :disabled="required">{{ placeholder }}</option>

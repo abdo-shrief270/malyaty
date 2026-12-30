@@ -17,7 +17,7 @@ watch(() => route.fullPath, () => (open.value = false))
 
 <template>
   <div class="min-h-dvh lg:flex">
-    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:rounded-button focus:bg-ground focus:px-4 focus:py-3 focus:text-button focus:text-primary">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-ground focus:px-4 focus:py-3 focus:text-button focus:text-primary">
       {{ t('shell.skip_to_content') }}
     </a>
     <aside class="bg-surface p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[240px] lg:shrink-0 lg:flex-col lg:overflow-y-auto">
@@ -25,7 +25,7 @@ watch(() => route.fullPath, () => (open.value = false))
         <slot name="brand" />
         <button
           type="button"
-          class="inline-flex min-h-11 items-center gap-2 rounded-button-sm border border-line bg-ground px-3 text-button text-ink lg:hidden"
+          class="touch-area inline-flex min-h-10 items-center gap-[7px] rounded-full border border-transparent bg-quiet px-3.5 text-button text-ink lg:hidden"
           :aria-expanded="open"
           :aria-controls="navId"
           data-testid="menu-button"

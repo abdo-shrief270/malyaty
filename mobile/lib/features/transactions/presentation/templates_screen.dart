@@ -273,44 +273,46 @@ class _TemplatesState extends ConsumerState<_Templates> {
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppRadius.card),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          RecordRow(title: template.name, lines: [_words(context, template)], amount: _figure(template)),
-          if (failed != null && failed.id == template.id)
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding),
-              child: _problem(context, template),
-            ),
-          if (canUse || template.canUpdate || template.canDelete)
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.cardPadding, 0, AppSpacing.sm, AppSpacing.md),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: canUse
-                        ? AppButton(
-                            key: ValueKey('use-${template.id}'),
-                            label: context.t('transactions.post'),
-                            kind: AppButtonKind.secondary,
-                            loading: _sendingId == template.id,
-                            onPressed: isIdle ? () => _use(template) : null,
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                  if (template.canUpdate || template.canDelete)
-                    PopupMenuButton<VoidCallback>(
-                      key: ValueKey('more-${template.id}'),
-                      tooltip: context.t('templates.actions', {'name': template.name}),
-                      icon: const Icon(LucideIcons.ellipsisVertical),
-                      enabled: isIdle,
-                      onSelected: (run) => run(),
-                      itemBuilder: (_) => _menu(context, template),
-                    ),
-                ],
+      child: OnSurface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            RecordRow(title: template.name, lines: [_words(context, template)], amount: _figure(template)),
+            if (failed != null && failed.id == template.id)
+              Padding(
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding),
+                child: _problem(context, template),
               ),
-            ),
-        ],
+            if (canUse || template.canUpdate || template.canDelete)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.cardPadding, 0, AppSpacing.sm, AppSpacing.md),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: canUse
+                          ? AppButton(
+                              key: ValueKey('use-${template.id}'),
+                              label: context.t('transactions.post'),
+                              kind: AppButtonKind.secondary,
+                              loading: _sendingId == template.id,
+                              onPressed: isIdle ? () => _use(template) : null,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    if (template.canUpdate || template.canDelete)
+                      PopupMenuButton<VoidCallback>(
+                        key: ValueKey('more-${template.id}'),
+                        tooltip: context.t('templates.actions', {'name': template.name}),
+                        icon: const Icon(LucideIcons.ellipsisVertical),
+                        enabled: isIdle,
+                        onSelected: (run) => run(),
+                        itemBuilder: (_) => _menu(context, template),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

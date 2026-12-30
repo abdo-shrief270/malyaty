@@ -191,7 +191,7 @@ const isAlone = computed(() => capabilities.value?.workspace.type === 'personal'
         <label
           v-for="way in (['receivable', 'payable'] as const)"
           :key="way"
-          class="flex min-h-12 items-start gap-3 rounded-button border px-4 py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
+          class="flex min-h-11 items-start gap-3 rounded-field border px-4 py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
           :class="[draft.direction === way ? 'border-primary bg-primary-soft' : 'border-muted/70 bg-ground', isFixed ? 'opacity-60' : 'cursor-pointer']"
         >
           <input v-model="draft.direction" type="radio" name="direction" :value="way" class="mt-0.5 size-5 shrink-0 accent-primary outline-none">
@@ -220,7 +220,7 @@ const isAlone = computed(() => capabilities.value?.workspace.type === 'personal'
         :max="LAST_DUE_DAY"
         :aria-describedby="describedBy"
         :aria-invalid="invalid || undefined"
-        class="min-h-12 w-full rounded-button border bg-ground px-4 text-body text-ink"
+        class="min-h-11 w-full rounded-field border bg-ground px-4 text-body text-ink"
         :class="invalid ? 'border-danger' : 'border-muted/70'"
       >
     </UiField>

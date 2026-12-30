@@ -7,6 +7,6 @@ defineProps<{ label: string; name: string; min?: string; max?: string }>()
 
 <template>
   <UiField v-slot="{ id, describedBy }" :label="label">
-    <input :id="id" v-model="model" type="date" :name="name" :min="min || undefined" :max="max || undefined" :aria-describedby="describedBy" class="min-h-12 w-full rounded-button border border-muted/70 bg-ground px-4 text-body text-ink">
+    <input :id="id" v-model="model" type="date" :name="name" :min="min || undefined" :max="max || undefined" :aria-describedby="describedBy" class="min-h-11 w-full rounded-field border border-muted/70 bg-ground px-4 text-body text-ink">
   </UiField>
 </template>
