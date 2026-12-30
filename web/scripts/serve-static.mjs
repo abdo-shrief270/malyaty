@@ -1,4 +1,4 @@
-// Serves the static build (.output/public) the way the production Caddy does (infra/prod/Caddyfile): the file,
+// Serves the static build (.output/public) the way the production Caddy does (infra/deploy/Caddyfile): the file,
 // else <path>/index.html, else 200.html, the client-only shell that /app routes start from.
 //   node scripts/serve-static.mjs [--port 3000]
 import { createReadStream, existsSync, statSync } from 'node:fs'

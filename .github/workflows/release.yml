@@ -1,0 +1,137 @@
+# The release button. Made from the template of the private repository `infrastructure`, together with tools/release/:
+# a change belongs there first. infra/deploy/README.md says what happens on the server.
+#
+# Two ways to release: the button "Run workflow" (it makes the version's tag itself, at the end), or publishing a
+# version on GitHub. Pressing is the approval: nobody is asked a second time (D-005, D-021).
+#
+# The environment `production` needs (Settings > Environments):
+#   secret   PRODUCTION_RELEASE_KEY   the project's release key: it can start deploy, back and status, and nothing else
+#   variable PRODUCTION_HOST          the server's name
+#   variable PRODUCTION_KNOWN_HOSTS   the server's own public key, as one line of ssh-keyscan
+#   variables API_HOST, SITE_HOST, CONTACT_EMAIL, OPERATOR_NAME: public values that are written into the website
+# and `main` among the branches that may use it.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to do
+        type: choice
+        options: [release a version, go back to the version before, show how things are]
+        default: release a version
+      version:
+        description: The new version, like v1.2.0 (only for a release)
+        type: string
+        required: false
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  PROJECT: malyaty
+  WHAT: ${{ github.event_name == 'release' && 'release a version' || inputs.what }}
+  VERSION: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.version }}
+
+jobs:
+  gate:
+    name: May this be done?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: read, actions: read }
+    outputs:
+      what: ${{ steps.what.outputs.what }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Who pressed, which commit, and is it green?
+        id: what
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          case "$WHAT" in
+            "release a version") python3 -I tools/release/gate.py release "$VERSION"; echo "what=release" >> "$GITHUB_OUTPUT" ;;
+            "go back to the version before") python3 -I tools/release/gate.py button; echo "what=back" >> "$GITHUB_OUTPUT" ;;
+            *) python3 -I tools/release/gate.py button; echo "what=status" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  build:
+    name: Build it once
+    needs: gate
+    if: needs.gate.outputs.what == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production # for its variables
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Images and release bundle
+        env:
+          TOKEN: ${{ github.token }}
+          API_HOST: ${{ vars.API_HOST }}
+          SITE_HOST: ${{ vars.SITE_HOST }}
+          NUXT_PUBLIC_API_BASE: https://${{ vars.API_HOST }}
+          NUXT_PUBLIC_SITE_URL: https://${{ vars.SITE_HOST }}
+          NUXT_PUBLIC_CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          NUXT_PUBLIC_OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
+        run: |
+          # The sign-in cookie belongs to the site and what is below it (SESSION_DOMAIN in infra/deploy/compose.yaml).
+          [ -n "$SITE_HOST" ] && [[ "$API_HOST" == *."$SITE_HOST" ]] || { echo "::error::API_HOST must be below SITE_HOST"; exit 1; }
+          printf '%s' "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin > /dev/null
+          bash tools/release/build-release.sh "$PROJECT" "$VERSION" "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" "$GITHUB_SHA"
+
+  production:
+    name: On the server
+    needs: [gate, build]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.gate.outputs.what != 'release')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    # This token goes to the server for the length of the job, to fetch the images. It can only read.
+    permissions: { contents: read, packages: read, actions: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # Asked again here: GitHub can run this job of an old run once more, without the gate in front of it.
+      - name: Is this still right?
+        env: { GH_TOKEN: "${{ github.token }}", DO: "${{ needs.gate.outputs.what }}" }
+        run: if [ "$DO" = release ]; then python3 -I tools/release/gate.py release "$VERSION"; else python3 -I tools/release/gate.py button; fi
+      - name: Start the job
+        env:
+          DO: ${{ needs.gate.outputs.what }}
+          JOB_KEY: ${{ secrets.PRODUCTION_RELEASE_KEY }}
+          SERVER_HOST: ${{ vars.PRODUCTION_HOST }}
+          KNOWN_HOSTS: ${{ vars.PRODUCTION_KNOWN_HOSTS }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$DO" = release ]; then DO="deploy $VERSION"; fi
+          bash tools/release/send-job.sh "$PROJECT" "$DO"
+      - name: Does the public address answer with it?
+        if: needs.gate.outputs.what == 'release'
+        env: { READY_URL: "https://${{ vars.API_HOST }}/ready" }
+        run: |
+          for _ in $(seq 1 20); do
+            if curl -fsS -m 10 "$READY_URL" | python3 -I -c 'import json, sys; sys.exit(json.load(sys.stdin).get("version") != sys.argv[1])' "$VERSION" 2> /dev/null; then
+              echo "$VERSION is live" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+            sleep 6
+          done
+          echo "::error::The server says it is live, but $READY_URL does not answer with $VERSION from outside."; exit 1
+
+  notes:
+    name: The version's tag and notes
+    needs: production
+    if: ${{ !cancelled() && needs.production.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.what == 'release a version' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - name: Publish the version that is live
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes

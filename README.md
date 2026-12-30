@@ -13,7 +13,7 @@ The specification is in [`docs/`](docs/00-scope.md); [`CLAUDE.md`](CLAUDE.md) ho
 | [`mobile/`](mobile/README.md) | Flutter app for Android and iOS, and its store listing in `mobile/store/` |
 | [`contracts/`](contracts/README.md) | OpenAPI file per module: the source of truth for web and mobile |
 | [`docs/`](docs/00-scope.md) | Scope, architecture, data model, API, modules, work packages, [store releases](docs/store-release.md) |
-| [`infra/`](infra/prod/README.md) | Production and staging stack (Docker Compose, Caddy), and the dev database setup |
+| [`infra/`](infra/deploy/README.md) | What a server needs for a release (Docker Compose, Caddy), and the dev database setup |
 | [`tools/store/`](tools/store/README.md) | Pushes the store listing to Google Play and App Store Connect |
 | `.claude/` | Subagent definitions for building the work packages in git worktrees |
 
@@ -41,10 +41,10 @@ Each part also runs without Docker; see its README.
 ## Branches and releases
 
 - Work happens on branches (`wp/<id>-<track>` for work packages) and reaches `develop` through pull requests.
-- `develop` is merged into `main`. A push to `main` deploys **staging** (once the repository variable
-  `STAGING_DEPLOY` is `true`).
-- A `v*` tag on `main` deploys **production** after approval, and sends the mobile app to Google Play closed testing
-  and TestFlight (once `STORE_RELEASE` is `true`).
+- `develop` is merged into `main`. The checks run there once more; nothing is deployed by that.
+- The **Release** button (Actions → Release → Run workflow, on `main`) builds a version, puts it on the server and makes its
+  tag. Publishing a version on GitHub does the same. Only the repository's owner can do it.
+- The mobile app goes to the stores with its own button, **Store release**.
 
 ## Workflows
 
@@ -54,10 +54,10 @@ Each part also runs without Docker; see its README.
 | `web.yml` | changes under `web/` | `pnpm audit`, ESLint, type check, Vitest, the static build, a Playwright smoke test of that build |
 | `mobile.yml` | changes under `mobile/` | format, `flutter analyze`, `flutter test` |
 | `mobile-build.yml` | pull requests that touch the native projects | compiles Android (both flavors) and iOS, unsigned |
-| `images.yml` | changes to Docker files or `infra/` | builds and smoke-runs the API and edge images, and runs `make up` |
+| `images.yml` | changes to Docker files or `infra/` | builds and smoke-runs the images of a release, and runs `make up` |
 | `store-tools.yml` | changes to `tools/store` or `mobile/store` | lint, tests and a dry run of the store listing |
-| `deploy.yml`, `deploy-env.yml` | push to `main`, `v*` tag | images to GHCR, then staging or production ([`infra/prod`](infra/prod/README.md)) |
-| `store-release.yml` | `v*` tag, or by hand | Android to Google Play, iOS to TestFlight ([guide](docs/store-release.md)) |
+| `release.yml` | the button, or a version published on GitHub | release a version, go back to the one before, show how things are ([`infra/deploy`](infra/deploy/README.md)) |
+| `store-release.yml` | by hand, or a `v*` tag that a person pushes | Android to Google Play, iOS to TestFlight ([guide](docs/store-release.md)) |
 | `mobile-release.yml`, `mobile-ios-release.yml` | by hand | one signed store build |
 | `store-listing.yml` | by hand | store texts, screenshots, category and age rating from `mobile/store/` |
 

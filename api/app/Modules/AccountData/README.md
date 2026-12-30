@@ -20,7 +20,7 @@ in `users` and keeps it, because the records in the workspaces of others point a
 keep their amount and day, so that nobody else's numbers change.
 
 After a restore from a backup, run `php artisan account:purge` before the app opens: the backup may still hold people who
-are gone (`infra/ops/README.md`).
+are gone (`infra/deploy/README.md`, "Backups").
 
 ## The copy
 
