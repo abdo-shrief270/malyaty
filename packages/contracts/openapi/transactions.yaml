@@ -889,7 +889,8 @@ components:
       description: >-
         What came in and went out, in the base currency from `base_amount`: the posted transactions that match the filters,
         on this page or not, that the caller may see. Transfers are not in it. A transaction that matches by one of its lines
-        counts with its whole amount.
+        counts with its whole amount. This is money that moved, so it includes what was lent or paid back and the others'
+        part of a split expense, which the reports of income and spending leave out.
       required: [income, expense, net]
       additionalProperties: false
       properties:
