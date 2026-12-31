@@ -272,3 +272,5 @@ Future<void> askAgain(WidgetTester tester, {int times = 1}) async {
 String boxText(WidgetTester tester) => tester.widget<TextField>(box).controller!.text;
 
 Finder key(String name) => find.byKey(Key(name));
+
+final pictureResponse = http.Response.bytes(onePixel, 200, headers: {'content-type': 'image/png'});

@@ -477,7 +477,9 @@ class _SentPhotoState extends State<_SentPhoto> {
       AsyncSnapshot(data: final bytes?) => PhotoView(bytes, size: widget.size),
       AsyncSnapshot(hasError: true) => TextButton.icon(
         key: const Key('photo-again'),
-        onPressed: () => setState(() => _bytes = widget.load()),
+        onPressed: () => setState(() {
+          _bytes = widget.load();
+        }),
         icon: const Icon(LucideIcons.refreshCw, size: 18),
         label: Text(context.t('assistant.photo.failed')),
       ),

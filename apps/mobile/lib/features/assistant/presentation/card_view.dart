@@ -196,14 +196,12 @@ class CardView extends ConsumerWidget {
                         onPressed: enabled ? onConfirm : null,
                       ),
               ),
-              Flexible(
-                child: AppButton(
-                  key: const Key('card-dismiss'),
-                  label: context.t(card.isDanger ? 'assistant.card.keep' : 'common.cancel'),
-                  kind: AppButtonKind.secondary,
-                  expand: false,
-                  onPressed: enabled && !busy ? onDismiss : null,
-                ),
+              AppButton(
+                key: const Key('card-dismiss'),
+                label: context.t(card.isDanger ? 'assistant.card.keep' : 'common.cancel'),
+                kind: AppButtonKind.secondary,
+                expand: false,
+                onPressed: enabled && !busy ? onDismiss : null,
               ),
             ],
           ),
@@ -251,10 +249,11 @@ class _Row extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsetsDirectional.symmetric(vertical: 6),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         spacing: AppSpacing.md,
         children: [
           Flexible(flex: 2, child: Text(row.label, style: AppText.caption)),
-          Expanded(
+          Flexible(
             flex: 3,
             child: Wrap(
               alignment: WrapAlignment.end,
@@ -346,9 +345,10 @@ class FigureView extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               spacing: AppSpacing.md,
               children: [
-                Expanded(
+                Flexible(
                   flex: 3,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

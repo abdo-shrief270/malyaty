@@ -123,6 +123,8 @@ Rules for a feature:
 - A refusal (`403`) is the last word until the API answers again. A loader that shows its last answer without a
   connection must not bring back what was refused after it, and deletes its copy on the phone.
 - Use `EdgeInsetsDirectional` and `start`/`end`, so Arabic works by itself.
+- A card of Claude can change any record. A feature that keeps answers in a provider adds a line to `recordsChangedProvider`
+  (`features/assistant`), so that they load again after one was approved.
 
 ## Money, uploads and downloads
 
