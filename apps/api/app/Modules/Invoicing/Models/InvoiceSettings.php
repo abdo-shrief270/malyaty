@@ -88,6 +88,18 @@ class InvoiceSettings extends Model
         return $this->prefix.str_pad((string) ($number ?? $this->next_number), $this->digits, '0', STR_PAD_LEFT);
     }
 
+    /**
+     * A draft gives up its typed number. When the counter went past it, it goes back to it, or no invoice would ever have that
+     * number. Call it on locked().
+     */
+    public function giveBack(?string $number): void
+    {
+        $counted = (int) Str::after((string) $number, $this->prefix);
+        if ($counted > 0 && $counted < $this->next_number && $this->numberText($counted) === $number) {
+            $this->update(['next_number' => $counted]);
+        }
+    }
+
     public static function workspace(): Workspace
     {
         $bound = app(WorkspaceContext::class)->requireWorkspace();

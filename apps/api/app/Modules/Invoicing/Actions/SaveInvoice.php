@@ -106,8 +106,11 @@ final class SaveInvoice
         $subtotal = $items === null ? $invoice->subtotal : ItemAssembler::sum($items, $invoice->currency);
         $discount = $data['discount'] ?? null;
         if (! array_key_exists('discount', $data) && $invoice->exists) {
-            // In the currency of now: another one came with other items.
             $discount = Money::of((int) $invoice->getRawOriginal('discount_amount'), $invoice->currency);
+            if ($discount->isPositive() && $invoice->isDirty('currency')) {
+                // A hundred pounds are not a hundred dollars.
+                throw Refused::field('discount', 'discount_needed');
+            }
         }
         $discount ??= Money::zero($invoice->currency);
         if ($discount->currency !== $invoice->currency) {
@@ -121,13 +124,15 @@ final class SaveInvoice
 
     private function setNumber(Invoice $invoice, ?string $number): void
     {
-        if ($number !== null && $number !== $invoice->number) {
-            // Whoever is taking a number now is waited for, and does not take this one after.
-            InvoiceSettings::locked();
-            if (Invoice::query()->where('number', $number)->exists()) {
-                throw Refused::field('number', 'number_taken');
-            }
+        if ($number === $invoice->number) {
+            return;
         }
+        // Whoever is taking a number now is waited for, and does not take this one after.
+        $settings = InvoiceSettings::locked();
+        if ($number !== null && Invoice::query()->where('number', $number)->exists()) {
+            throw Refused::field('number', 'number_taken');
+        }
+        $settings->giveBack($invoice->number);
         $invoice->number = $number;
     }
 

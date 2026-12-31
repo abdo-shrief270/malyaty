@@ -8,13 +8,14 @@ use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Projects\Models\Milestone;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Projects\Support\BillableWork;
 use App\Modules\Projects\Support\MilestoneBook;
 use App\Modules\Projects\Support\Refused;
 
 /** Plans a milestone or changes one. What the client owes for it by itself changes with it. */
 final class SaveMilestone
 {
-    public function __construct(private readonly MilestoneBook $milestones, private readonly ChangeModuleDue $change, private readonly ActivityLogger $activity) {}
+    public function __construct(private readonly MilestoneBook $milestones, private readonly ChangeModuleDue $change, private readonly BillableWork $work, private readonly ActivityLogger $activity) {}
 
     /**
      * @param  Milestone|null  $milestone  null for a new one, which needs `title` and `amount`
@@ -35,6 +36,10 @@ final class SaveMilestone
             }
             if (! in_array($milestone->status, [Milestone::PLANNED, Milestone::DUE], true)) {
                 throw Refused::conflict('milestone_is_fixed');
+            }
+            if ($milestone->isDirty('amount') && $this->work->invoicesOfMilestones([$milestone->id]) !== []) {
+                // The draft was written with the amount from before, and would be issued with it.
+                throw Refused::conflict('milestone_on_invoice');
             }
             if ($milestone->due !== null && $milestone->isDirty()) {
                 $due = $this->change->handle($milestone->due, $data);

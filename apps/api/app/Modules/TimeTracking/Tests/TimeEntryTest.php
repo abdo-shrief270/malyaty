@@ -166,3 +166,12 @@ it('asks for the rights, and reaches the own time without manage', function () {
     }
     expect(Tenants::within($this->workspace, fn () => TimeEntry::query()->count()))->toBe(1);
 });
+
+it('tells what time is worth only to who may see the project', function () {
+    $project = projectOf($this->workspace, data: ['hourly_rate' => Money::of(40000, 'EGP')]);
+    timeOf($this->workspace, $project, 60);
+    $reader = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Timekeeper', ['time_tracking.view']));
+    $totals = fn ($user) => Tenants::as($this, $user, $this->workspace)->getJson('/api/v1/time-entries')->assertOk()->assertContract()->json('meta.totals');
+    expect($totals($this->workspace->owner))->toMatchArray(['not_invoiced_minutes' => 60, 'not_invoiced_worth' => money(40000)])
+        ->and($totals($reader))->toBe(['minutes' => 60, 'billable_minutes' => 60, 'not_invoiced_minutes' => 60, 'not_invoiced_worth' => null, 'is_converted' => false, 'unconverted_currencies' => []]);
+});

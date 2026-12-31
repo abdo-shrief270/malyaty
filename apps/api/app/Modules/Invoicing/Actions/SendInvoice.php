@@ -13,6 +13,8 @@ use App\Modules\Kernel\Http\Errors\ApiException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use InvalidArgumentException;
+use Symfony\Component\Mime\Address;
 use Throwable;
 
 /** Emails an invoice, and issues it first if it is a draft. The mail goes out after the commit (SendInvoiceMail). */
@@ -33,7 +35,11 @@ final class SendInvoice
             throw ApiException::forbidden('email_not_verified', (string) __('invoicing::errors.email_not_verified'));
         }
         $this->refuseCancelled($invoice);
+        $isClients = $to === null;
         $to ??= Parties::client($invoice)['email'] ?? throw Refused::field('to', 'to_needed');
+        if (! self::isDeliverable($to)) {
+            throw Refused::field('to', $isClients ? 'client_address_invalid' : 'to_invalid');
+        }
         $giveBack = $this->countMail($invoice->workspace_id, $sender);
 
         try {
@@ -52,6 +58,20 @@ final class SendInvoice
             $giveBack();
             throw $e;
         }
+    }
+
+    /** Whether the mailer takes it. The rules for addresses allow more, and the job would only find out after the answer. */
+    private static function isDeliverable(string $address): bool
+    {
+        try {
+            // With the domain as it goes over the wire: مثال.مصر is a good one.
+            $address = (new Address($address))->getEncodedAddress();
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+
+        // Nothing but ASCII before the @, and a dot after it.
+        return filter_var($address, FILTER_VALIDATE_EMAIL) !== false;
     }
 
     private function refuseCancelled(Invoice $invoice): void

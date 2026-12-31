@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
 /** For writing a draft and for changing one. What its fields are together is decided by the Action. */
 final class SaveInvoiceRequest extends FormRequest
 {
-    /** At most this much time on one item. */
+    /** At most this much time on one invoice, on all its items together. */
     private const int MAX_TIME = 1000;
 
     /**
@@ -39,14 +39,14 @@ final class SaveInvoiceRequest extends FormRequest
             'notes' => ['sometimes', 'nullable', 'bail', 'string', 'max:1000', SaveContactRequest::TEXT],
             'discount' => ['sometimes', 'nullable', 'bail', new MoneyRule],
             'discount.amount' => ['integer', 'max:'.Due::MAX_AMOUNT],
-            'items' => [$this->isMethod('POST') ? 'required' : 'filled', 'bail', 'array', 'list', 'max:100'],
+            'items' => [$this->isMethod('POST') ? 'required' : 'filled', 'bail', 'array', 'list', 'max:100', self::time(...)],
             'items.*' => ['bail', 'array'],
             'items.*.description' => ['required', 'bail', 'string', 'max:500', SaveContactRequest::TEXT, self::twoLines(...)],
             'items.*.quantity' => ['sometimes', 'nullable', 'bail', 'string', self::quantity(...)],
             'items.*.unit_amount' => ['sometimes', 'nullable', 'bail', new MoneyRule],
             'items.*.unit_amount.amount' => ['integer', 'max:'.Due::MAX_AMOUNT],
             'items.*.milestone_id' => ['sometimes', 'nullable', ...$id],
-            'items.*.time_entry_ids' => ['sometimes', 'bail', 'array', 'list', 'max:'.self::MAX_TIME, self::ids(...)],
+            'items.*.time_entry_ids' => ['sometimes', 'bail', 'array', 'list', self::ids(...)],
         ];
     }
 
@@ -93,7 +93,15 @@ final class SaveInvoiceRequest extends FormRequest
         }
     }
 
-    /** In one go: a rule for each of a hundred thousand entries would take minutes. */
+    private static function time(string $attribute, mixed $value, Closure $fail): void
+    {
+        $lists = array_filter(array_column((array) $value, 'time_entry_ids'), is_array(...));
+        if (array_sum(array_map(count(...), $lists)) > self::MAX_TIME) {
+            $fail((string) __('invoicing::errors.too_much_time', ['most' => self::MAX_TIME]));
+        }
+    }
+
+    /** In one go: a rule for each of a thousand entries would take seconds. */
     private static function ids(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_array($value) || ! array_all($value, fn (mixed $id): bool => is_string($id) && Str::isUlid($id))) {

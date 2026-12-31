@@ -12,5 +12,6 @@ return [
     'milestone_not_planned' => 'The client owes this milestone already, or it is on an invoice.',
     'milestone_not_due' => 'The client does not owe this milestone by itself.',
     'milestone_is_fixed' => 'This milestone is billed or on an invoice, so it stays as it is.',
+    'milestone_on_invoice' => 'This milestone is on a draft invoice, so its amount stays. Take it off that invoice first.',
     'milestone_has_payments' => 'Something of this milestone is paid already, or a payment is waiting. It cannot go on an invoice.',
 ];

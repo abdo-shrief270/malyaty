@@ -10,7 +10,7 @@ workspace; can be switched off.
 | A `project_id` a client sent | `Support\EntryProjects::one($id)` or `many()`, inside the transaction that writes the row. It answers `422` for one that is not there, and holds the project against being deleted |
 | A project that is billed | `Support\MilestoneBilling::project($id)`: also keeps its client and currency until the transaction ends |
 | Say that you use a project | `Support\ProjectUsage::register('<module>', fn (string $id): bool => ...)`, with `isBilling: true` when your records are made of its client and currency. You must: a project is soft-deleted, so a foreign key stops nothing |
-| Milestones on an invoice | `Support\MilestoneBilling`: `hold()`, `invoice()`, `release()`, `settle()`. Only invoicing calls it |
+| Milestones on an invoice | `Support\MilestoneBilling`: `hold()`, `invoice()`, `release()`, `settle()`. Only invoicing calls it. `hold()` asks for `update` on the project: an invoice cancels what is owed for a milestone by itself |
 | Time and invoices together | `Support\BillableWork`. Time tracking gives it a `TimeSource`, invoicing an `InvoiceSource`, and neither knows the other |
 | What a quantity of work costs | `Support\WorkPrice`: minutes as hours, and quantity times price, without floats |
 
@@ -30,6 +30,7 @@ planned --due--> due --paid--> paid          its own due (kind `milestone`)
 - `due_id` stays while an invoice has the milestone, so that cancelling the invoice can reopen that due. `ownDue()` is the one
   that counts. Without a `due_id` it goes back to `planned`.
 - One with a payment, also a waiting one, goes on no invoice (`409 milestone_has_payments`).
+- On a draft invoice its amount stays (`409 milestone_on_invoice`): the draft was written with it.
 - The status is never set by a client. It follows `DueSettledAmountChanged`, wherever the payment was made.
 
 ## Numbers

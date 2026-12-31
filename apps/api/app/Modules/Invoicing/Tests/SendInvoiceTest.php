@@ -117,6 +117,23 @@ it('asks for a verified address and for somewhere to send it', function () {
     Mail::assertNothingOutgoing();
 });
 
+it('refuses an address that no mail can go to', function () {
+    $id = ($this->draft)();
+    foreach (['a(b)@x.example', 'a@localhost', '(c)a@x.example', 'a@x.example(c)', 'عمر@x.example', 'a..b@x.example', 'a@-x.example', 'a@x', 'Omar <a@x.example>', '"a b"@x.example'] as $address) {
+        ($this->send)($id, ['to' => $address])->assertValidationFailed(['to'])->assertContract()->assertJsonPath('error.details.fields.to.0', __('invoicing::errors.to_invalid'));
+        Tenants::within($this->workspace, fn () => $this->contact->update(['email' => $address]));
+        ($this->send)($id)->assertValidationFailed(['to'])->assertContract()->assertJsonPath('error.details.fields.to.0', __('invoicing::errors.client_address_invalid'));
+    }
+    ($this->client)()->getJson("/api/v1/invoices/{$id}")->assertJsonPath('data.status', 'draft');
+    expect(($this->sent)())->toBe([]);
+
+    // What passes goes through a mailer.
+    config(['mail.default' => 'log']);
+    foreach (['first.last+tag@pay.x.example', "o'neil_1@x-y.example", 'a@مثال.مصر'] as $address) {
+        ($this->send)($id, ['to' => $address])->assertOk()->assertJsonPath('data.last_sent_to', $address);
+    }
+});
+
 it('sends only so many', function () {
     Mail::fake();
     config(['invoicing.mails_per_hour' => 2, 'invoicing.mails_per_day' => 3]);

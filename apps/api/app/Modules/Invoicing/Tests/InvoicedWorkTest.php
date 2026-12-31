@@ -120,3 +120,57 @@ it('hides invoices in projects and time from who may not see them', function () 
     ($this->client)($reader)->getJson("/api/v1/projects/{$this->project->id}")->assertOk()->assertContract()->assertJsonPath('data.milestones.0.invoice', null);
     ($this->client)($reader)->getJson("/api/v1/time-entries/{$time->id}")->assertOk()->assertContract()->assertJsonPath('data.is_invoiced', true)->assertJsonPath('data.invoice', null);
 });
+
+it('puts a milestone on an invoice only for who may change its project', function (bool $isDue) {
+    $milestone = milestoneOf($this->workspace, $this->project, 500000, isDue: $isDue);
+    $member = Tenants::member($this->workspace);
+    $url = "/api/v1/projects/{$this->project->id}";
+    $item = ['description' => 'x', 'milestone_id' => $milestone->id, 'unit_amount' => money(1)];
+    ($this->client)($member)->postJson('/api/v1/invoices', ['project_id' => $this->project->id, 'items' => [$item]])->assertApiError(403, 'forbidden')->assertContract();
+    $own = ($this->client)($member)->postJson('/api/v1/invoices', ['project_id' => $this->project->id, 'items' => [['description' => 'x', 'unit_amount' => money(1)]]])->assertCreated()->json('data.id');
+    ($this->client)($member)->patchJson("/api/v1/invoices/{$own}", ['items' => [$item]])->assertApiError(403, 'forbidden')->assertContract();
+
+    // Also when somebody else put it there.
+    ($this->client)()->patchJson("/api/v1/invoices/{$own}", ['items' => [$item]])->assertOk()->assertJsonPath('data.can.issue', true);
+    $seen = ($this->client)($member)->getJson("/api/v1/invoices/{$own}")->assertContract()->json('data.can');
+    expect($seen)->toMatchArray(['update' => true, 'issue' => false, 'send' => false])->and(($this->client)($member)->getJson('/api/v1/invoices')->assertContract()->json('data.0.can'))->toBe($seen);
+    foreach (['issue', 'send'] as $action) {
+        ($this->client)($member)->postJson("/api/v1/invoices/{$own}/{$action}", $action === 'send' ? ['to' => 'a@b.example'] : [])->assertApiError(403, 'forbidden')->assertContract();
+    }
+    expect(milestoneState($this->workspace, $milestone))->toBe($isDue ? ['due', 'open'] : ['planned', null]);
+
+    // Their own project is theirs to bill.
+    $theirs = projectOf($this->workspace, $this->contact, ['name' => 'Theirs'], $member);
+    $id = ($this->client)($member)->postJson('/api/v1/invoices', ['project_id' => $theirs->id, 'items' => [['description' => 'x', 'milestone_id' => milestoneOf($this->workspace, $theirs)->id]]])->assertCreated()->assertJsonPath('data.can.issue', true)->json('data.id');
+    ($this->client)($member)->postJson("/api/v1/invoices/{$id}/issue")->assertOk();
+    ($this->client)()->getJson($url)->assertJsonPath('data.milestones.0.status', $isDue ? 'due' : 'planned');
+})->with(['planned' => false, 'owed by itself' => true]);
+
+it('keeps the amount of a milestone while a draft has it', function () {
+    $milestone = milestoneOf($this->workspace, $this->project, 10000, isDue: true);
+    $draft = ($this->write)(['milestone_id' => $milestone->id])->assertCreated()->json('data.id');
+    $change = fn (array $data) => ($this->client)()->patchJson("/api/v1/projects/{$this->project->id}/milestones/{$milestone->id}", $data);
+    $change(['amount' => money(9000), 'title' => 'X'])->assertApiError(409, 'milestone_on_invoice')->assertContract();
+    $change(['title' => 'New', 'due_on' => '2027-02-01', 'amount' => money(10000)])->assertOk()->assertContract()->assertJsonPath('data.title', 'New')->assertJsonPath('data.due_on', '2027-02-01');
+    ($this->client)()->deleteJson("/api/v1/invoices/{$draft}")->assertNoContent();
+    $change(['amount' => money(9000)])->assertOk()->assertJsonPath('data.amount', money(9000));
+});
+
+it('takes only so much time on one invoice', function () {
+    $ids = array_fill(0, 501, '01j00000000000000000000000');
+    $items = [['description' => 'a', 'time_entry_ids' => $ids], ['description' => 'b', 'time_entry_ids' => array_slice($ids, 0, 500)]];
+    foreach ([$items, [['description' => 'a', 'time_entry_ids' => [...$ids, ...$ids]]], array_fill(0, 100, ['description' => 'a', 'time_entry_ids' => [...$ids, ...$ids]])] as $many) {
+        ($this->client)()->postJson('/api/v1/invoices', ['project_id' => $this->project->id, 'items' => $many])->assertValidationFailed(['items'])->assertContract();
+    }
+    // One less is looked at.
+    array_pop($items[0]['time_entry_ids']);
+    ($this->client)()->postJson('/api/v1/invoices', ['project_id' => $this->project->id, 'items' => $items])->assertValidationFailed(['items.0.time_entry_ids']);
+});
+
+it('takes no work of another workspace', function () {
+    $other = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
+    Features::enable($other, 'projects', 'invoicing', 'time_tracking');
+    $theirs = projectOf($other);
+    ($this->write)(['milestone_id' => milestoneOf($other, $theirs)->id])->assertValidationFailed(['items.0.milestone_id'])->assertContract();
+    ($this->write)(['time_entry_ids' => [timeOf($this->workspace, $this->project)->id, timeOf($other, $theirs)->id]])->assertValidationFailed(['items.0.time_entry_ids'])->assertContract();
+});
