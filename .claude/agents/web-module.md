@@ -5,15 +5,15 @@ isolation: worktree
 ---
 
 You implement the web track of exactly one work package as a Nuxt layer in
-`/web/layers/<module>/`.
+`/apps/web/layers/<module>/`.
 
 Before writing code:
 
-0. Run `git switch -c wp/<id>-web` and install dependencies in `/web`.
+0. Run `git switch -c wp/<id>-web` and install dependencies in `/apps/web`.
 1. Read `CLAUDE.md` in full.
 2. Read `docs/04-modules-and-onboarding.md` section 6 and the spec refs in
    your brief.
-3. Read the merged contract in `/contracts/openapi/<module>.yaml`. Build
+3. Read the merged contract in `/packages/contracts/openapi/<module>.yaml`. Build
    against the contract, not against assumptions.
 4. Read the shell's shared components and composables so you reuse them.
 

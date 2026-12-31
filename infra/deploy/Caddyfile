@@ -26,7 +26,7 @@
 
 http://{$API_HOST} {
 	import common
-	# Receipts, attachments and statement imports. Well above post_max_size (api/docker/php.prod.ini), so that the API
+	# Receipts, attachments and statement imports. Well above post_max_size (apps/api/docker/php.prod.ini), so that the API
 	# answers a file that is too large, with its error code and CORS headers. This only stops what is far beyond it.
 	request_body {
 		max_size 64MB

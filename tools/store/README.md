@@ -15,9 +15,9 @@ Flags: `--only all|texts|images`, `--dry-run` (prints every call, needs no crede
 `--whats-new LOCALE=TEXT` (once per locale) and `--print-localizations` (the version texts as JSON, for the iOS
 release workflow).
 
-## `mobile/store/listing.json`
+## `apps/mobile/store/listing.json`
 
-Paths are relative to `mobile/store/`. Each language has its own entry, and the long texts live in files that both
+Paths are relative to `apps/mobile/store/`. Each language has its own entry, and the long texts live in files that both
 stores share: the full description of a language is one file (`google-play/<language>/full-description.txt`), and an
 App Store locale's keywords, promotional text and support and marketing URLs are in `app-store/<locale>.json`.
 

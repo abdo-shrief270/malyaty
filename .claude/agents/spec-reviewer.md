@@ -11,7 +11,7 @@ Check, in this order, and cite file and line for every finding:
 1. **Scope.** Everything in the v1 column of `docs/00-scope.md` for this
    feature is present. Nothing from the Deferred column was built.
 2. **Contract.** The implementation matches
-   `/contracts/openapi/<module>.yaml`: routes, fields, types, error codes.
+   `/packages/contracts/openapi/<module>.yaml`: routes, fields, types, error codes.
    Money is `{ amount, currency }` in minor units everywhere.
 3. **Data model.** Tables and columns match `docs/02-data-model.md`. Any
    difference is listed in the builder's report as a deviation.

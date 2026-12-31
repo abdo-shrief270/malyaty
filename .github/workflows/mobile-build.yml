@@ -1,4 +1,4 @@
-# Compiles the Android and iOS projects with the release script (mobile/tool/build_release.sh), unsigned, whenever a
+# Compiles the Android and iOS projects with the release script (apps/mobile/tool/build_release.sh), unsigned, whenever a
 # pull request touches the native projects, the dependencies or the script. mobile.yml runs the Dart checks on every
 # change; this catches a Gradle, CocoaPods or Xcode break before a store release does.
 name: Mobile build
@@ -6,11 +6,11 @@ name: Mobile build
 on:
   pull_request:
     paths:
-      - "mobile/android/**"
-      - "mobile/ios/**"
-      - "mobile/pubspec.yaml"
-      - "mobile/pubspec.lock"
-      - "mobile/tool/**"
+      - "apps/mobile/android/**"
+      - "apps/mobile/ios/**"
+      - "apps/mobile/pubspec.yaml"
+      - "apps/mobile/pubspec.lock"
+      - "apps/mobile/tool/**"
       - ".github/workflows/mobile-build.yml"
   workflow_dispatch:
 
@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: mobile
+        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v7
       # JDK 21 runs Gradle and Android Lint; the app still targets Java 17.
@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: mobile
+        working-directory: apps/mobile
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:

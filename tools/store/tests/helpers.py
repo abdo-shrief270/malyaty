@@ -56,7 +56,7 @@ def make_app(
 ) -> Path:
     """A synthetic `mobile/` app under root with pubspec, texts and a listing.json (overridable). Arabic only, unless
     `english` adds the second language to both stores."""
-    app = root / "mobile"
+    app = root / "apps" / "mobile"
     store = app / "store"
     (store / "google-play").mkdir(parents=True, exist_ok=True)
     (store / "app-store").mkdir(parents=True, exist_ok=True)
