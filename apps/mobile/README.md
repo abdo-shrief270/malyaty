@@ -83,6 +83,7 @@ user picks another) and `LOCK_MAX_ATTEMPTS` (wrong PINs before the user is signe
        ),
      ],
      firstStep: (_) => const FirstBalancesScreen(),                 // rarely: what a new workspace fills in first
+     welcome: (_) => const WelcomeScreen(),                         // rarely: the first page without a workspace
      onStart: (ref) => ref.read(oldReportsProvider),                // rarely: what an earlier run left on the phone
    );
    ```
@@ -96,6 +97,9 @@ icon name the shell does not know. The first feature to register a key keeps it.
 
 `firstStep` is the screen that opens over the home page of a workspace somebody just created (the first accounts). The
 first feature that has one wins. It has to close itself when there is nothing to do, and can always be left for later.
+
+`welcome` is the page of somebody who has no workspace yet (`onboarding`), instead of the shell's form for one. It makes the
+first workspace with its accounts, so no `firstStep` follows it. The form stays for every further workspace.
 
 `onStart` runs once, right after the app's first frame, also when nobody is signed in and before the capabilities are
 there. It is for cleaning up what an earlier run may have left on the phone, and for handing another feature what it shows on
