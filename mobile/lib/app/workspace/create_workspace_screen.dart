@@ -14,8 +14,8 @@ import 'choice_screen.dart';
 import 'persona.dart';
 
 /// Creates a workspace (`POST /workspaces`): who it is for, its name, main currency, country and timezone. The caller
-/// becomes the owner, the app switches to it and opens the first thing to fill in ([Feature.firstStep]). The last three start from where the phone is and are always shown: the main
-/// currency can never change afterwards.
+/// becomes the owner, the app switches to it and opens the first thing to fill in ([Feature.firstStep]). The last three
+/// start from where the phone is and are always shown: the main currency can never change afterwards.
 ///
 /// With [first] it is the screen a new user lands on, with no way back but signing out.
 class CreateWorkspaceScreen extends ConsumerStatefulWidget {
