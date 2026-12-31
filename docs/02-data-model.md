@@ -466,6 +466,10 @@ ai_jobs [Ai]   (workspace_id? null during onboarding, so not a tenant table)
   cost_micros bigint? | error?
   -- what it cost, never what was said
 
+ai_settings [Ai]   (one row for the platform, none until the first change)
+  is_enabled bool | monthly_limit_micros bigint? | updated_by fk users?
+  warned_for char(7)? | stopped_for char(7)? (month of the last email)
+
 ai_consents [Ai]
   user_id fk unique | version int | agreed_at
 

@@ -9,7 +9,13 @@ use Anthropic\Client;
 use Anthropic\Core\Exceptions\AnthropicException;
 use Anthropic\Core\Exceptions\APIStatusException;
 use App\Modules\Ai\Models\AiJob;
+use Closure;
+use GuzzleHttp\Exception\ConnectTimeoutException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
+use GuzzleHttp\Exception\ResponseTimeoutException;
 use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
 /**
@@ -19,7 +25,10 @@ use Throwable;
  */
 final class AiGateway
 {
-    public function __construct(private readonly ClientInterface $http) {}
+    /** `ai_jobs.error` when no answer came in time. Other failures are the HTTP status, the stop reason or the name of the error. */
+    public const string TIMEOUT = 'timeout';
+
+    public function __construct(private readonly ClientInterface $http, private readonly AiBudget $budget) {}
 
     /** Whether there is a key. Without one nothing that needs it is offered. */
     public static function isConfigured(): bool
@@ -33,13 +42,20 @@ final class AiGateway
         if (! self::isConfigured()) {
             throw new AiFailed(AiFailed::UNAVAILABLE, 'There is no key for the Claude API.');
         }
+        // Asked again here: it may have stopped since the user wrote.
+        $this->budget->ensureOpen();
 
         try {
             $message = $this->send($request);
-        } catch (AnthropicException $e) {
-            $this->note($request, null, $e instanceof APIStatusException ? (string) $e->status : class_basename($e));
+        } catch (AnthropicException|AiFailed $e) {
+            $error = match (true) {
+                $e instanceof APIStatusException => (string) $e->status,
+                $e instanceof AiFailed, $e->getPrevious() instanceof ConnectTimeoutException => self::TIMEOUT,
+                default => class_basename($e),
+            };
+            $this->note($request, null, $error);
             // Without the error itself, whose message can repeat what was sent.
-            report(new AiFailed(AiFailed::UNAVAILABLE, 'The Claude API answered: '.($e instanceof APIStatusException ? "{$e->status} ".$e->getType() : class_basename($e))));
+            report(new AiFailed(AiFailed::UNAVAILABLE, 'The Claude API answered: '.$error.($e instanceof APIStatusException ? ' '.$e->getType() : '')));
 
             throw new AiFailed($e instanceof APIStatusException && $e->status === 413 ? AiFailed::TOO_LONG : AiFailed::UNAVAILABLE);
         }
@@ -62,7 +78,11 @@ final class AiGateway
     {
         $client = new Client(
             apiKey: (string) config('services.anthropic.key'),
-            requestOptions: ['transporter' => $this->http, 'maxRetries' => (int) config('ai.retries')],
+            requestOptions: [
+                'transporter' => $this->http,
+                'maxRetries' => (int) config('ai.retries'),
+                'middleware' => [self::giveUpOnTimeout(...)],
+            ],
             openTelemetry: false,
         );
 
@@ -84,6 +104,19 @@ final class AiGateway
             tools: $request->tools === [] ? null : $request->tools,
             betas: ['server-side-fallback-2026-07-01'],
         );
+    }
+
+    /**
+     * The SDK would ask again after a timeout. Whoever waits has waited long enough, and a second one would outlast the job
+     * that asks, which then ends without a trace in `ai_jobs`. An exception that is not the HTTP client's ends it here.
+     */
+    private static function giveUpOnTimeout(RequestInterface $request, Closure $next): ResponseInterface
+    {
+        try {
+            return $next($request);
+        } catch (NetworkTimeoutException|ResponseTimeoutException) {
+            throw new AiFailed(AiFailed::UNAVAILABLE, self::TIMEOUT);
+        }
     }
 
     private static function reply(BetaMessage $message): AiReply
@@ -129,5 +162,6 @@ final class AiGateway
             // The answer is there and paid for.
             report($e);
         }
+        $this->budget->watch();
     }
 }

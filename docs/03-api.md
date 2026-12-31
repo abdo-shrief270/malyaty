@@ -222,6 +222,8 @@ GET  /admin/growth?days=7|30|90&account_type=all|personal|freelance
 GET  /admin/users/{id}/activity       GET /admin/workspaces/{id}/activity
 admin/feedback             GET, GET /admin/feedback/summary, GET, PATCH /admin/feedback/{id}
                            POST /admin/feedback/{id}/answer
+GET  /admin/ai             ?month=2026-12: cost and use of Claude (ai.yaml)
+                           PATCH /admin/ai/settings, GET /admin/users/{id}/ai
 POST /admin/impersonations            act as a user, for support
 GET  /impersonation        DELETE /impersonation    (the user's session, not the panel's)
 ```

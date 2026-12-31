@@ -6,6 +6,8 @@ use App\Modules\Ai\Support\AiGateway;
 use App\Modules\Ai\Support\AiRequest;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
+use GuzzleHttp\Exception\ConnectTimeoutException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
@@ -85,6 +87,21 @@ it('tries once more when the failure may pass', function () {
 
     expect(($this->ask)()->text)->toBe('Here I am')->and($claude->requests)->toHaveCount(2)->and(AiJob::query()->count())->toBe(1);
 });
+
+it('knows a timeout from other failures, and does not wait twice for one', function (string $how, int $times) {
+    $claude = FakeClaude::install();
+    foreach (range(1, $times) as $ignored) {
+        $claude->timesOut($how);
+    }
+
+    expect($this->ask)->toThrow(fn (AiFailed $e) => expect($e->reason)->toBe('unavailable')->and($e->getMessage())->not->toContain('Said by the test'))
+        ->and($claude->requests)->toHaveCount($times)
+        ->and(AiJob::query()->sole())->status->toBe('failed')->error->toBe('timeout');
+})->with([
+    'no answer' => [NetworkTimeoutException::class, 1],
+    // Found out in seconds, so it is tried again.
+    'no connection' => [ConnectTimeoutException::class, 2],
+]);
 
 it('asks nobody without a key', function () {
     config(['services.anthropic.key' => null]);
