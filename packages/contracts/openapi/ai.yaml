@@ -2,8 +2,14 @@
 #
 # What a user writes to Claude, and the data an answer needs, is sent to Anthropic. So each user agrees first, for
 # themselves and not for a workspace. Until then the endpoints that ask Claude answer `403 ai_consent_required`. They also
-# answer `503 ai_unavailable` when the server has no key or Claude does not answer, `422 ai_refused` or `422 ai_too_long`
-# when it cannot answer this. Nothing is ever saved by asking.
+# answer `503 ai_unavailable` when the server has no key or Claude does not answer, `503 ai_paused` while Claude is stopped
+# for everybody, `422 ai_refused` or `422 ai_too_long` when it cannot answer this. Nothing is ever saved by asking.
+#
+# A super-admin sees what Claude costs and can stop it (`/admin/*` here, with the rules in the head of admin.yaml). It stops
+# when it is switched off, or when the calls of the running month cost what the limit says. Calls on their way finish, so a
+# month can end a little above the limit. At 80% and at the limit each super-admin gets one email. Amounts are millionths of
+# a US dollar and an estimate: the bill is in the Claude Console. Months and days are those of the platform's timezone
+# (`product.defaults.timezone`, Africa/Cairo), not UTC. Nothing here says what anybody asked or was answered.
 openapi: 3.1.0
 info:
   title: AI
@@ -47,10 +53,82 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/AiConsent" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
+  /admin/ai:
+    get:
+      operationId: adminShowAi
+      summary: What Claude cost in a month, and whether it answers now
+      security: [{ session: [] }]
+      parameters:
+        - { name: month, in: query, required: false, description: "`YYYY-MM`, from 2026-01 to the running month, which is the default.", schema: { type: string, pattern: "^\\d{4}-\\d{2}$" } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/AdminAi" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /admin/ai/settings:
+    patch:
+      operationId: adminChangeAiSettings
+      summary: Switch Claude off or on for everybody, or change its limit
+      description: >-
+        Counts at once. Only what is sent changes. After the limit is raised, the emails about it can come again in the same month. In the audit
+        log as `ai.settings_changed`.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                is_enabled: { type: boolean }
+                monthly_limit_micros: { type: [integer, "null"], minimum: 1000000, maximum: 10000000000, description: "Millionths of a US dollar, 1 to 10,000 dollars. Null is no limit." }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/AdminAiSettings" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /admin/users/{id}/ai:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: adminShowUserAi
+      summary: How much one user used Claude in the running month
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/AdminUserAi" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   responses:
     AiUnavailable:
-      description: "`ai_unavailable`: there is no key, or Claude does not answer. Nothing happened and nothing was counted."
+      description: >-
+        `ai_unavailable`: there is no key, or Claude does not answer. `ai_paused`: Claude is stopped for everybody for now; show
+        `message`, and do not offer to try again. Nothing happened and nothing was counted.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -66,10 +144,107 @@ components:
   schemas:
     AiConsent:
       type: object
-      required: [is_available, has_agreed, agreed_at, version]
+      required: [is_available, is_paused, has_agreed, agreed_at, version]
       additionalProperties: false
       properties:
         is_available: { type: boolean, description: "False when the server has no key for Claude. Offer nothing that needs it then." }
+        is_paused: { type: boolean, description: "Claude is stopped for everybody for now: every question answers `503 ai_paused`. Say so where Claude would be; what it said before can still be read." }
         has_agreed: { type: boolean, description: "To the current text." }
         agreed_at: { type: [string, "null"], format: date-time }
         version: { type: integer, description: "Of the current text. Send it back when the user agrees." }
+    AdminAiSettings:
+      type: object
+      required: [is_enabled, monthly_limit_micros, is_paused, paused_because]
+      additionalProperties: false
+      properties:
+        is_enabled: { type: boolean, description: "False: a super-admin switched Claude off." }
+        monthly_limit_micros: { type: [integer, "null"], description: "What it may cost in a month, in millionths of a US dollar. Null is no limit." }
+        is_paused: { type: boolean, description: "Claude answers nobody now." }
+        paused_because: { type: [string, "null"], enum: ["off", limit, null] }
+    AdminAi:
+      type: object
+      required: [settings, is_configured, month, total, days, kinds, failures, workspaces]
+      additionalProperties: false
+      properties:
+        settings: { $ref: "#/components/schemas/AdminAiSettings", description: "As they are now, whichever month is shown." }
+        is_configured: { type: boolean, description: "The server has a key for Claude." }
+        month: { type: string, description: "`YYYY-MM`" }
+        total:
+          type: object
+          required: [cost_micros, calls, messages, people, failed, unpriced_calls]
+          additionalProperties: false
+          properties:
+            cost_micros: { type: integer }
+            calls: { type: integer, description: "Requests to Claude. A message in the chat takes one or more." }
+            messages:
+              type: integer
+              description: >-
+                What people wrote to Claude: messages in the chat, and answers typed while signing up. Counted from the credits
+                they took and the calls that failed, not from the texts, so that a deleted chat still counts. Close to exact:
+                credits follow the month in the timezone of each workspace.
+            people: { type: integer }
+            failed: { type: integer, description: "Calls that brought no answer. Each of them is one message without an answer." }
+            unpriced_calls: { type: integer, description: "Calls to a model whose price the server does not know. They are missing in every cost here." }
+        days:
+          type: array
+          description: "Every day of the month up to today, also those without a call."
+          items:
+            type: object
+            required: [date, cost_micros, calls]
+            additionalProperties: false
+            properties:
+              date: { type: string, format: date }
+              cost_micros: { type: integer }
+              calls: { type: integer }
+        kinds:
+          type: array
+          description: "What it was used for, the dearest first. Only what was used."
+          items:
+            type: object
+            required: [kind, cost_micros, calls]
+            additionalProperties: false
+            properties:
+              kind: { type: string, enum: [receipt, text, voice, assistant, onboarding] }
+              cost_micros: { type: integer }
+              calls: { type: integer }
+        failures:
+          type: array
+          description: "Why there was no answer, the most frequent first. Together they are `total.failed`."
+          items:
+            type: object
+            required: [reason, count]
+            additionalProperties: false
+            properties:
+              reason: { type: string, enum: [timeout, declined, too_long, busy, other] }
+              count: { type: integer }
+        workspaces:
+          type: array
+          description: "The ten dearest, closed ones too."
+          maxItems: 10
+          items:
+            type: object
+            required: [workspace, owner, plan, calls, cost_micros, used, limit]
+            additionalProperties: false
+            properties:
+              workspace:
+                type: object
+                required: [id, name]
+                additionalProperties: false
+                properties:
+                  id: { $ref: "#/components/schemas/Ulid" }
+                  name: { type: string }
+              owner: { $ref: "#/components/schemas/AdminUserRef" }
+              plan: { oneOf: [{ $ref: "#/components/schemas/AdminPlanRef" }, { type: "null" }], description: "The one it is on today." }
+              calls: { type: integer }
+              cost_micros: { type: integer }
+              used: { type: integer, description: "`ai_credits` of that month: the messages of its members that Claude answered." }
+              limit: { type: [integer, "null"], description: "`ai_credits` of a month in the plan. Null is no limit." }
+    AdminUserAi:
+      type: object
+      required: [month, calls, cost_micros, has_agreed]
+      additionalProperties: false
+      properties:
+        month: { type: string, description: "`YYYY-MM`, the running one." }
+        calls: { type: integer, description: "Requests to Claude, not messages: credits are counted for a workspace and not for a person, so the messages of one person are not known without their chats. A message takes one or more." }
+        cost_micros: { type: integer }
+        has_agreed: { type: boolean, description: "To the current text of what Claude reads." }

@@ -8,7 +8,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * One call to the model: what it was for and what it used, never what was said. For the bill, not for the members of a
- * workspace: no endpoint shows it.
+ * workspace: only the super-admin panel shows sums of it.
  *
  * @property string $id
  * @property string $user_id

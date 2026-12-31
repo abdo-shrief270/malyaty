@@ -284,6 +284,8 @@ it('has decided for every table what happens to a person in it', function () {
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
         // The chats of a person hang on `ai_consents`, not on `users`.
         'ai_consents.user_id', 'ai_jobs.user_id',
+        // Who last changed the limits of Claude. It stays, by "Deleted account".
+        'ai_settings.updated_by',
         'attachments.uploaded_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
         'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by',
         'reconciliations.created_by', 'scheduled_items.created_by',

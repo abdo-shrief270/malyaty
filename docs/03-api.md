@@ -216,6 +216,8 @@ admin/workspaces           GET, GET /admin/workspaces/{id}
                            POST /admin/workspaces/{id}/close | /restore
 admin/plans                CRUD + GET /admin/plan-options
 GET  /admin/modules        GET /admin/audit-log
+GET  /admin/ai             ?month=2026-12: cost and use of Claude (ai.yaml)
+                           PATCH /admin/ai/settings, GET /admin/users/{id}/ai
 POST /admin/impersonations            act as a user, for support
 GET  /impersonation        DELETE /impersonation    (the user's session, not the panel's)
 ```

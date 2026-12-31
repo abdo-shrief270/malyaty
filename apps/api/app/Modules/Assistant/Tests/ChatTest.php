@@ -3,6 +3,7 @@
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Ai\Models\AiConsent;
 use App\Modules\Ai\Models\AiJob;
+use App\Modules\Ai\Models\AiSettings;
 use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Assistant\Jobs\AnswerMessageJob;
 use App\Modules\Assistant\Models\Conversation;
@@ -254,6 +255,22 @@ it('says when there is no Claude', function () {
 
     api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->assertApiError(503, 'ai_unavailable')->assertContract();
     expect(creditsUsed($this))->toBe(0);
+});
+
+it('takes no message and no credit while Claude is stopped', function () {
+    AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);
+
+    api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->assertApiError(503, 'ai_paused')->assertContract();
+    expect(creditsUsed($this))->toBe(0)->and(Tenants::within($this->workspace, fn () => Message::query()->count()))->toBe(0);
+});
+
+it('gives the credit back when Claude is stopped on the way', function () {
+    $this->claude->calls('list_features');
+    $this->claude->meanwhile = fn () => AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);
+
+    expect(say($this))->toMatchArray(['status' => 'failed', 'error' => 'paused', 'content' => ''])
+        ->and($this->claude->requests)->toHaveCount(1)
+        ->and(creditsUsed($this))->toBe(0);
 });
 
 it('checks the text', function () {

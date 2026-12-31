@@ -3,15 +3,18 @@
 namespace App\Modules\Ai\Testing;
 
 use App\Modules\Ai\Models\AiConsent;
+use App\Modules\Ai\Support\AiBudget;
 use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Ai\Support\AiGateway;
 use App\Modules\Auth\Models\User;
 use Closure;
+use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Assert;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Throwable;
 
 /**
  * The Claude API for tests: it stands where the network is, so what the SDK really sends is checked.
@@ -28,7 +31,7 @@ final class FakeClaude implements ClientInterface
     /** @var list<array<string, string>> */
     public array $headers = [];
 
-    /** @var list<array{int, array<string, mixed>}> */
+    /** @var list<array{int, array<string, mixed>}|class-string<Throwable>> */
     private array $answers = [];
 
     private int $ids = 0;
@@ -40,7 +43,7 @@ final class FakeClaude implements ClientInterface
     {
         config(['services.anthropic.key' => 'test-key']);
         $fake = new self;
-        app()->bind(AiGateway::class, fn (): AiGateway => new AiGateway($fake));
+        app()->bind(AiGateway::class, fn (): AiGateway => new AiGateway($fake, app(AiBudget::class)));
         foreach ($agreed as $user) {
             AiConsent::query()->create(['user_id' => $user->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
         }
@@ -95,6 +98,14 @@ final class FakeClaude implements ClientInterface
         return $this;
     }
 
+    /** @param  class-string<Throwable>  $how  what the HTTP client throws */
+    public function timesOut(string $how = NetworkTimeoutException::class): self
+    {
+        $this->answers[] = $how;
+
+        return $this;
+    }
+
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
         /** @var array<string, mixed> $body */
@@ -105,6 +116,10 @@ final class FakeClaude implements ClientInterface
         Assert::assertNotNull($answer, 'The Claude API was asked once more than the test has answers for.');
         if ($this->meanwhile !== null) {
             ($this->meanwhile)();
+        }
+
+        if (is_string($answer)) {
+            throw new $answer('Said by the test.', $request);
         }
 
         return new Response($answer[0], ['Content-Type' => 'application/json'], (string) json_encode($answer[1]));
