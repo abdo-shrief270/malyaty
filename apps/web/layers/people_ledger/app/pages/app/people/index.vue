@@ -58,7 +58,7 @@ async function more(): Promise<void> {
       <UiSkeleton v-if="list.pending.value" shape="tiles" class="mb-[18px]" />
       <template v-else-if="totals && !list.error.value">
         <div class="mb-[18px] grid grid-cols-2 gap-[14px]" data-testid="people-totals">
-          <UiStatTile v-for="direction in (['receivable', 'payable'] as const)" :key="direction" :label="t(`dues.directions.${direction}.of_all`)"><UiMoney v-bind="totals[direction].remaining" class="wrap-anywhere" /></UiStatTile>
+          <UiStatTile v-for="direction in (['receivable', 'payable'] as const)" :key="direction" :label="t(`people.sides.${direction}`)"><UiMoney v-bind="totals[direction].remaining" class="wrap-anywhere" /></UiStatTile>
         </div>
         <DueConversionNote :conversion="totals" class="mb-[18px]" />
       </template>
@@ -69,7 +69,7 @@ async function more(): Promise<void> {
         </template>
         <div class="grid items-start gap-[18px] lg:grid-cols-2 lg:gap-[22px]">
           <div v-for="{ direction, rows } in cards" :key="direction" class="flex min-w-0 flex-col gap-[18px]">
-            <UiCard :title="t(`dues.directions.${direction}.of_all`)" :data-testid="`people-${direction}`">
+            <UiCard :title="t(`people.sides.${direction}`)" :data-testid="`people-${direction}`">
               <UiList v-if="rows.length"><PersonRow v-for="row in rows" :key="row.person.id" :row="row" /></UiList>
               <p v-else class="text-body text-muted">{{ t(list.hasMore.value ? 'people.empty.further' : `dues.empty.${direction}`) }}</p>
             </UiCard>

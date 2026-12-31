@@ -6,6 +6,10 @@
     "was_by": "late since {date}",
     "not_counted": "Lent and borrowed money does not count as spending or income in your reports.",
     "others_see": "Your account stays private. The others in this workspace see who owes what, how much and what for, but not the account.",
+    "sides": {
+      "receivable": "They owe you",
+      "payable": "You owe"
+    },
     "story": {
       "lent": "You lent {amount}",
       "lent_part": "You lent {amount}, paid back {paid}",

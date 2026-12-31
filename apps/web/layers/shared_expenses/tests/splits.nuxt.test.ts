@@ -212,6 +212,7 @@ describe('one that is split', () => {
     expect([view.figure('paid'), view.figure('own'), view.figure('back'), view.figure('open')]).toEqual(['EGP 1,350', 'EGP 450', 'EGP 900', 'EGP 800'])
     const sara = view.wrapper.get(`[data-share="${ids.sara}"]`)
     expect(wordsOf(sara.element)).toContain('EGP 350 left of EGP 450')
+    expect(wordsOf(view.wrapper.get(`[data-share="${ids.youssef}"]`).element)).toContain('owes you')
     expect(sara.get('[data-testid="share-pay"]').attributes('href')).toBe(`/en/app/dues/${ids.saraPart}/pay`)
     expect(view.get('split-transaction').attributes('href')).toBe(`/en/app/transactions/${ids.dinnerMoney}`)
     // Something is paid: it says why it stays.

@@ -113,7 +113,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
                 <UiStatus v-else-if="share.due.status === 'settled'" kind="positive">{{ t('splits.settled') }}</UiStatus>
                 <span v-else class="flex flex-wrap gap-x-3">
                   <UiStatus v-if="share.due.is_overdue" kind="attention">{{ t('dues.late') }}</UiStatus>
-                  <span>{{ share.due.settled.amount ? t('splits.left', { left: money(share.due.remaining), amount: money(share.amount) }) : t('splits.will_owe') }}</span>
+                  <span>{{ share.due.settled.amount ? t('splits.left', { left: money(share.due.remaining), amount: money(share.amount) }) : t('splits.owes') }}</span>
                   <UiStatus v-if="share.due.waiting.amount" kind="attention">{{ t('dues.waiting_of', { amount: money(share.due.waiting) }) }}</UiStatus>
                 </span>
               </template>
@@ -142,7 +142,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
               <dt class="text-muted">{{ t('people.lend.day') }}</dt>
               <dd>{{ formatDate(shown.transaction.occurred_on, locale) }}</dd>
             </div>
-            <div v-if="shown.category" :class="rowClasses">
+            <div v-if="shown.category" :class="rowClasses" class="items-center!">
               <dt class="text-muted">{{ t('splits.form.category') }}</dt>
               <dd class="flex items-center gap-2"><CategoryIcon :icon="shown.category.icon" :color="shown.category.color" size="sm" />{{ shown.category.name }}</dd>
             </div>

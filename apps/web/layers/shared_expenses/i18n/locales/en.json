@@ -1,12 +1,14 @@
 {
   "splits": {
     "title": "Shared costs",
+    "nav": "Shared costs",
     "add": "Split a cost",
     "gone": "This split is not here any more, or you may not see it.",
     "no_change": "You may not change this split.",
     "you": "You",
     "own_part": "your own part",
     "will_owe": "will owe you",
+    "owes": "owes you",
     "with": "with {names}",
     "still_of": "still owed of {amount}",
     "left": "{left} left of {amount}",
