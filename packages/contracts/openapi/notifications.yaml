@@ -26,7 +26,7 @@ paths:
         - { $ref: "#/components/parameters/AcceptLanguage" }
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
-        - { name: "filter[unread]", in: query, required: false, description: Only the ones not read yet., schema: { type: string, enum: ["true", "false"] } }
+        - { name: "filter[unread]", in: query, required: false, description: "Only the ones not read yet.", schema: { type: string, enum: ["true", "false"] } }
       responses:
         "200":
           description: ok
@@ -44,7 +44,7 @@ paths:
                     additionalProperties: false
                     properties:
                       next_cursor: { type: [string, "null"] }
-                      unread: { type: integer, minimum: 0, description: All that are not read, not only those of this page. }
+                      unread: { type: integer, minimum: 0, description: "All that are not read, not only those of this page." }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
@@ -118,7 +118,7 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                up_to: { type: string, description: The id of the first one in the list. }
+                up_to: { type: string, description: "The id of the first one in the list." }
       responses:
         "200":
           description: ok
@@ -134,7 +134,7 @@ paths:
                     required: [unread]
                     additionalProperties: false
                     properties:
-                      unread: { type: integer, minimum: 0, description: What is left. }
+                      unread: { type: integer, minimum: 0, description: "What is left." }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
@@ -311,7 +311,7 @@ paths:
       summary: No push on this device any more
       security: [{ session: [] }, { token: [] }]
       responses:
-        "204": { description: Removed. }
+        "204": { description: "Removed." }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -324,7 +324,7 @@ paths:
       description: At once, whatever the time. At most 5 an hour. `202` says that it is on its way, not that it arrived.
       security: [{ session: [] }, { token: [] }]
       responses:
-        "202": { description: On its way. }
+        "202": { description: "On its way." }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -342,7 +342,7 @@ components:
         icon: { type: string, description: "A name of the outline icon set, as in the navigation: `calendar-clock`, `hand-coins`, `file-text`, `paperclip`. A client without it shows `bell`." }
         tone: { type: string, enum: [neutral, positive, attention], description: "`attention`: something is late or could not be recorded. `positive`: money came." }
         title: { type: string, description: "In the language of the request, without an amount: \"Rent is due today\"." }
-        body: { type: [string, "null"], description: A second line. No amount either. }
+        body: { type: [string, "null"], description: "A second line. No amount either." }
         amount:
           description: Shown beside the title, and hidden with all other amounts. Null when there is none.
           oneOf:
@@ -378,11 +378,11 @@ components:
                 additionalProperties: false
                 properties:
                   key: { type: string, description: "`scheduled_soon`, `scheduled_due`, `scheduled_posted`, `dues`, `invoices`, `attachments`; more will come." }
-                  name: { type: string, description: In the language of the request. }
+                  name: { type: string, description: "In the language of the request." }
                   description: { type: string }
                   push: { type: boolean }
                   email: { type: boolean }
-            days_before: { type: integer, enum: [1, 2, 3, 7], description: How long before a day a reminder comes. }
+            days_before: { type: integer, enum: [1, 2, 3, 7], description: "How long before a day a reminder comes." }
             hours:
               type: object
               description: Push and email go out between these hours of the workspace.
@@ -413,9 +413,9 @@ components:
         id: { $ref: "#/components/schemas/Ulid" }
         kind: { type: string, enum: [web, fcm] }
         name: { type: string, description: "As in the list of devices: \"Chrome, Android\"." }
-        is_current: { type: boolean, description: This session or token registered it. }
+        is_current: { type: boolean, description: "This session or token registered it." }
         created_at: { type: string, format: date-time }
-        last_used_at: { type: [string, "null"], format: date-time, description: When something was last sent to it. }
+        last_used_at: { type: [string, "null"], format: date-time, description: "When something was last sent to it." }
     PushDeviceResponse:
       type: object
       required: [data]
