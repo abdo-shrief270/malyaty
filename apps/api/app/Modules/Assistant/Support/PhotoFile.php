@@ -3,7 +3,11 @@
 namespace App\Modules\Assistant\Support;
 
 use App\Modules\Kernel\Http\Errors\ApiException;
+use Closure;
 use GdImage;
+use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A photo from a member, drawn anew: only what can be seen on it is left. Where and with what it was taken, which a phone
@@ -16,15 +20,27 @@ final class PhotoFile
     /** The longer side. Claude reads no more than this. */
     private const int MAX_SIDE = 2000;
 
-    /** Unpacked, a pixel takes four bytes of memory, however small the file is. */
-    private const int MAX_PIXELS = 25_000_000;
+    /**
+     * Unpacked, a pixel takes up to twelve bytes of memory, however small the file is. The clients make a photo much smaller
+     * than this before they send it.
+     */
+    private const int MAX_PIXELS = 8_000_000;
+
+    /** A JPEG may be drawn in several rounds, ten or so. One made of thousands takes half a minute. */
+    private const int MAX_ROUNDS = 100;
+
+    /** How long to wait while others are drawn. One takes about half a second. */
+    private const string WAIT = '4s';
+
+    /** Of PostgreSQL, when the wait is over. */
+    private const string LOCK_NOT_AVAILABLE = '55P03';
 
     private const int QUALITY = 85;
 
     /**
      * @return string the bytes of a JPEG
      *
-     * @throws ApiException `422 validation_failed` on `photo`
+     * @throws ApiException `422 validation_failed` on `photo`, or `503 service_unavailable` when too many come at once
      */
     public static function clean(string $path): string
     {
@@ -36,7 +52,41 @@ final class PhotoFile
         if ($width * $height > self::MAX_PIXELS) {
             throw self::refused('photo_pixels');
         }
-        $source = @imagecreatefromstring((string) file_get_contents($path));
+
+        return self::inTurn(fn (): string => self::draw($path, $width, $height, self::orientation((string) ($segments['APP1'] ?? ''))));
+    }
+
+    /**
+     * One at a time on the whole server, which is one process with memory for only a few. The turn ends with the transaction,
+     * also when the process does.
+     *
+     * @param  Closure(): string  $draw
+     */
+    private static function inTurn(Closure $draw): string
+    {
+        return DB::transaction(function (Connection $db) use ($draw): string {
+            try {
+                self::takeTurn($db);
+            } catch (QueryException $e) {
+                throw $e->getCode() === self::LOCK_NOT_AVAILABLE ? ApiException::make(503, 'service_unavailable') : $e;
+            }
+
+            return $draw();
+        });
+    }
+
+    /** Until the end of the transaction. */
+    public static function takeTurn(Connection $db): void
+    {
+        $db->statement("set local lock_timeout = '".self::WAIT."'");
+        $db->select("select pg_advisory_xact_lock(hashtextextended('assistant-photo', 0))");
+    }
+
+    private static function draw(string $path, int $width, int $height, int $orientation): string
+    {
+        $bytes = (string) file_get_contents($path);
+        $source = substr_count($bytes, "\xFF\xDA") > self::MAX_ROUNDS ? false : @imagecreatefromstring($bytes);
+        unset($bytes);
         if ($source === false) {
             throw self::refused('photo_unreadable');
         }
@@ -48,7 +98,7 @@ final class PhotoFile
         imagecopyresampled($image, $source, 0, 0, 0, 0, imagesx($image), imagesy($image), $width, $height);
         unset($source);
 
-        $image = self::upright($image, self::orientation((string) ($segments['APP1'] ?? '')));
+        $image = self::upright($image, $orientation);
         ob_start();
         imagejpeg($image, null, self::QUALITY);
 

@@ -108,7 +108,8 @@ paths:
         Needs `assistant.view`. Answers with the chat: the text, and the message of Claude that is being written. Refused with
         `403 ai_consent_required` before the member agreed, `409 assistant_busy` while an answer is on its way,
         `409 conversation_full` after 60 messages (start a new chat), `429 quota_exceeded` when the plan has none left this
-        month (`details.resets_on`), and `503 ai_unavailable` without a key. At most 20 a minute.
+        month (`details.resets_on`), and `503 ai_unavailable` without a key. `503 service_unavailable` when too many photos came
+        at once: nothing was sent, try again. At most 20 a minute.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -259,7 +260,7 @@ components:
             required: [photo]
             properties:
               text: { type: string, maxLength: 2000 }
-              photo: { type: string, format: binary, description: "JPEG, PNG or WebP, up to 5 MB. The type is read from the content." }
+              photo: { type: string, format: binary, description: "JPEG, PNG or WebP, up to 5 MB and 8 million pixels. The type is read from the content." }
   responses:
     AssistantConversation:
       description: ok

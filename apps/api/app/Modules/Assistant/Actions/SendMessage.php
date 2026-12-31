@@ -29,16 +29,21 @@ final class SendMessage
     {
         $this->consents->ensure($userId);
         $key = $key === null ? null : hash('sha256', implode('|', [$userId, $conversation->id ?? 'new', $key]));
-        // Before the transaction: it takes a moment.
-        $photo = $photo === null ? null : [
-            'mime' => PhotoFile::MIME, 'bytes' => PhotoFile::clean($photo->getPathname()), 'source_hash' => (string) hash_file('sha256', $photo->getPathname()),
-        ];
+        $hash = $photo === null ? null : (string) hash_file('sha256', $photo->getPathname());
+        if ($photo !== null) {
+            // Drawing it takes a moment and much memory, so not for a message that is refused. And before the transaction.
+            $before = $this->tryToAdmit($userId, $conversation, $text, $key, $hash);
+            if ($before !== null) {
+                return $before;
+            }
+            $photo = ['mime' => PhotoFile::MIME, 'bytes' => PhotoFile::clean($photo->getPathname()), 'source_hash' => $hash];
+        }
 
         try {
             [$conversation, $answer] = $this->save($userId, $conversation, $text, $key, $photo);
         } catch (UniqueConstraintViolationException $e) {
             // The same request came twice at once, and the other one was first.
-            return $this->sentBefore($key, $text, $photo) ?? throw $e;
+            return $this->sentBefore($key, $text, $hash) ?? throw $e;
         }
         if ($answer !== null) {
             AnswerMessageJob::dispatch($answer->id, $userId, app()->getLocale())->afterCommit();
@@ -54,11 +59,7 @@ final class SendMessage
     private function save(string $userId, ?Conversation $conversation, string $text, ?string $key, ?array $photo): array
     {
         return DB::transaction(function () use ($userId, $conversation, $text, $key, $photo): array {
-            if ($conversation !== null) {
-                // Two messages at once take turns.
-                $conversation = Conversation::query()->of($userId)->lockForUpdate()->findOrFail($conversation->id);
-            }
-            $before = $this->sentBefore($key, $text, $photo);
+            $before = $this->admit($userId, $conversation, $text, $key, $photo['source_hash'] ?? null);
             if ($before !== null) {
                 return [$before, null];
             }
@@ -66,10 +67,8 @@ final class SendMessage
             if ($conversation === null) {
                 $conversation = Conversation::query()->create(['user_id' => $userId, 'title' => self::title($text), 'last_message_at' => now()]);
             } else {
-                $this->checkOpen($conversation);
                 $conversation->update(['last_message_at' => now()]);
             }
-            $this->quota->consume('ai_credits');
 
             $message = $conversation->messages()->create(['role' => Message::USER, 'content' => $text, 'status' => Message::DONE, 'idempotency_key' => $key]);
             if ($photo !== null) {
@@ -80,11 +79,43 @@ final class SendMessage
         });
     }
 
-    /** @param  array{mime: string, bytes: string, source_hash: string}|null  $photo */
-    private function sentBefore(?string $key, string $text, ?array $photo): ?Conversation
+    /**
+     * Whether the message can be sent, and its credit.
+     *
+     * @return Conversation|null the chat when it was sent before
+     */
+    private function admit(string $userId, ?Conversation $conversation, string $text, ?string $key, ?string $photoHash): ?Conversation
+    {
+        if ($conversation !== null) {
+            // Two messages at once take turns.
+            Conversation::query()->of($userId)->lockForUpdate()->findOrFail($conversation->id);
+        }
+        $before = $this->sentBefore($key, $text, $photoHash);
+        if ($before === null) {
+            if ($conversation !== null) {
+                $this->checkOpen($conversation);
+            }
+            $this->quota->consume('ai_credits');
+        }
+
+        return $before;
+    }
+
+    /** The same, with the credit given back. What decides is the one in save(). */
+    private function tryToAdmit(string $userId, ?Conversation $conversation, string $text, ?string $key, ?string $photoHash): ?Conversation
+    {
+        DB::beginTransaction();
+        try {
+            return $this->admit($userId, $conversation, $text, $key, $photoHash);
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    private function sentBefore(?string $key, string $text, ?string $photoHash): ?Conversation
     {
         $message = $key === null ? null : Message::query()->with('conversation')->where('idempotency_key', $key)->first();
-        if ($message !== null && ($message->content !== $text || $message->photo()->value('source_hash') !== ($photo['source_hash'] ?? null))) {
+        if ($message !== null && ($message->content !== $text || $message->photo()->value('source_hash') !== $photoHash)) {
             throw ApiException::unprocessable('idempotency_key_reused');
         }
 

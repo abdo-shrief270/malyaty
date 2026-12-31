@@ -6,6 +6,7 @@ use App\Modules\Attachments\Console\PruneFilesCommand;
 use App\Modules\Attachments\Console\RemindExpiringCommand;
 use App\Modules\Attachments\Events\AttachmentExpiring;
 use App\Modules\Attachments\Support\AttachableTypes;
+use App\Modules\Attachments\Support\FileStore;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -21,6 +22,8 @@ final class AttachmentsServiceProvider extends ServiceProvider
 
         // Filled by the other modules' providers when they boot.
         $this->app->singleton(AttachableTypes::class);
+        // One for everybody, so that withoutWriting() holds for whoever stores a file within it.
+        $this->app->singleton(FileStore::class);
     }
 
     public function boot(): void
