@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malyaty/features/invoicing/invoicing_feature.dart';
 
-import '../../support/harness.dart' show foreground;
 import 'support.dart';
 
 void main() {

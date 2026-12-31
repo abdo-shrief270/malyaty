@@ -315,7 +315,7 @@ class InvoicesHarness extends EntriesHarness {
     settings = settingsJson(can: permissions.contains('invoicing.manage'));
     api
       ..on('GET /invoices', (r) => FakeApi.jsonResponse(_isHome(r) ? _page(r) : _pageOf(const [])))
-      ..on('POST /invoices', _create)
+      ..on('POST /invoices', make)
       ..on(
         'GET /invoice-settings',
         (r) => FakeApi.jsonResponse({'data': _isHome(r) ? settings : settingsJson(name: null)}),
@@ -367,6 +367,18 @@ class InvoicesHarness extends EntriesHarness {
         }),
       );
     for (final project in projects) {
+      api.json('GET /projects/${project['id']}/profitability', {
+        'data': {
+          'income': money(0),
+          'expenses': money(0),
+          'profit': money(0),
+          'minutes': null,
+          'effective_hourly_rate': null,
+          'open': money(0),
+          'is_converted': false,
+          'unconverted_currencies': <Object>[],
+        },
+      });
       api.on(
         'GET /projects/${project['id']}',
         (_) => FakeApi.jsonResponse({'data': projects.firstWhere((one) => one['id'] == project['id'])}),
@@ -544,7 +556,7 @@ class InvoicesHarness extends EntriesHarness {
   int get madeInvoices => _created.length;
 
   /// Like the real API it answers the same key with the same invoice.
-  http.Response _create(http.Request request) {
+  http.Response make(http.Request request) {
     final id = _created.putIfAbsent(request.headers['Idempotency-Key']!, () {
       final id = 'new${_created.length + 1}';
       invoices = [_made(id, jsonDecode(request.body) as Map<String, dynamic>, null), ...invoices];
@@ -552,6 +564,12 @@ class InvoicesHarness extends EntriesHarness {
       return id;
     });
     return answer(id, null, 201);
+  }
+
+  /// Changes the draft [id] as a request asks.
+  http.Response save(String id, http.Request request) {
+    put(_made(id, jsonDecode(request.body) as Map<String, dynamic>, invoiceOf(id)));
+    return answer(id);
   }
 
   Map<String, dynamic> _again(
@@ -648,10 +666,7 @@ class InvoicesHarness extends EntriesHarness {
   /// Lets the API answer for the invoice [id].
   void knowsInvoice(String id) => api
     ..on('GET /invoices/$id', (_) => answer(id))
-    ..on('PATCH /invoices/$id', (request) {
-      put(_made(id, jsonDecode(request.body) as Map<String, dynamic>, invoiceOf(id)));
-      return answer(id);
-    })
+    ..on('PATCH /invoices/$id', (request) => save(id, request))
     ..on('DELETE /invoices/$id', (_) {
       invoices = [...invoices.where((one) => one['id'] != id)];
       return http.Response('', 204);
