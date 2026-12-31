@@ -1,0 +1,116 @@
+# The first minute (docs/04-modules-and-onboarding.md §4): a few questions become a workspace with its accounts.
+#
+# The client asks one question at a time and holds the answers; nothing is stored until the user approves all of them at
+# the end with `POST /onboarding/complete`. A tap needs no request. Somebody who types instead agrees first that Claude
+# reads it (ai.yaml), then `POST /onboarding/interpret` gives the answers back with what the text says filled in. These are
+# requests of a user: no workspace header.
+openapi: 3.1.0
+info:
+  title: Onboarding
+  version: 1.0.0
+paths:
+  /onboarding/interpret:
+    post:
+      operationId: interpretOnboardingAnswer
+      summary: Read what the user typed into the answers
+      description: >-
+        Stores nothing. `answers` are the ones so far; the response holds them all, with what the text adds or changes. What
+        it does not say stays null, and the client asks for it. A user can ask 10 times a minute and 40 times a day. Besides
+        `validation_failed` it can answer `422 ai_refused` or `ai_too_long`. Failures never stop anybody: the buttons work without this.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question, text]
+              properties:
+                question: { type: string, enum: [purpose, name, accounts, currency, balances, review], description: The one on the screen. }
+                text: { type: string, maxLength: 1000 }
+                answers: { $ref: "#/components/schemas/OnboardingAnswers" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - { $ref: "#/components/schemas/OnboardingAnswers" }
+                      - { type: object, required: [purpose, name, currency, accounts] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden", description: "`ai_consent_required`: the user has not agreed that Claude reads it." }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/AiUnavailable" }
+  /onboarding/complete:
+    post:
+      operationId: completeOnboarding
+      summary: Make the workspace and its accounts from the answers
+      description: >-
+        Everything or nothing. The user becomes the owner. Send an `Idempotency-Key`: a second request with it answers with
+        the same workspace. `purpose` decides the type and the persona: `personal` is a personal workspace for `essentials`,
+        `freelance` one for a `freelancer`, `business` is a business workspace. Switches on the modules that the persona and
+        the accounts call for.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, currency, accounts]
+              properties:
+                purpose: { type: string, enum: [personal, freelance, business] }
+                name: { type: [string, "null"], maxLength: 100, description: "Needed for `business`. Without one the others are called \"My money\" and \"My freelance work\", in the user's language." }
+                currency: { type: string, description: The base currency. It cannot be changed later. }
+                accounts: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/OnboardingAccount" }, description: "May be empty. An account without a `balance` starts at zero." }
+                was_typed: { type: boolean, description: "Whether Claude read any of it. Only for our own numbers." }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: "#/components/schemas/Workspace" }
+                  meta:
+                    type: object
+                    required: [modules_enabled]
+                    properties:
+                      modules_enabled: { type: array, items: { type: string }, description: Switched on because of the accounts. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+components:
+  schemas:
+    OnboardingAnswers:
+      type: object
+      description: The answers so far. Null is not answered yet.
+      properties:
+        purpose: { type: [string, "null"], enum: [personal, freelance, business, null] }
+        name: { type: [string, "null"], maxLength: 100, description: Of the company. }
+        currency: { type: [string, "null"], description: The main currency. }
+        accounts: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/OnboardingAccount" } }
+    OnboardingAccount:
+      type: object
+      required: [type, name, currency]
+      properties:
+        type: { type: string, enum: [cash, bank, wallet, credit_card] }
+        name: { type: string, maxLength: 100 }
+        currency: { type: string }
+        balance:
+          description: "What is in it now, in its own currency. On a credit card it is what is owed, zero or negative. Null when it was not said: leave it out of `complete`."
+          oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]

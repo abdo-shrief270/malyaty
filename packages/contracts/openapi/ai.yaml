@@ -1,0 +1,75 @@
+# Claude, for everything built on it (docs/01-architecture.md §15).
+#
+# What a user writes to Claude, and the data an answer needs, is sent to Anthropic. So each user agrees first, for
+# themselves and not for a workspace. Until then the endpoints that ask Claude answer `403 ai_consent_required`. They also
+# answer `503 ai_unavailable` when the server has no key or Claude does not answer, `422 ai_refused` or `422 ai_too_long`
+# when it cannot answer this. Nothing is ever saved by asking.
+openapi: 3.1.0
+info:
+  title: AI
+  version: 1.0.0
+paths:
+  /me/ai:
+    get:
+      operationId: getAiConsent
+      summary: Whether Claude can be used, and whether the user agreed
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/AiConsent" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /me/ai/consent:
+    put:
+      operationId: giveAiConsent
+      summary: Agree that Claude reads what the user writes
+      description: >-
+        `version` is the `version` of `GET /me/ai`, for the text the user saw. Another one answers
+        `409 ai_consent_outdated` with the current one in `details.version`. Agreeing twice changes nothing.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/AiConsent" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: withdrawAiConsent
+      summary: Take the agreement back
+      description: Also deletes every conversation the user had with Claude, in all their workspaces. What was saved from them stays.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/AiConsent" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+components:
+  responses:
+    AiUnavailable:
+      description: "`ai_unavailable`: there is no key, or Claude does not answer. Nothing happened and nothing was counted."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    AiConsent:
+      description: ok
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: "#/components/schemas/AiConsent" }
+  schemas:
+    AiConsent:
+      type: object
+      required: [is_available, has_agreed, agreed_at, version]
+      additionalProperties: false
+      properties:
+        is_available: { type: boolean, description: "False when the server has no key for Claude. Offer nothing that needs it then." }
+        has_agreed: { type: boolean, description: To the current text. }
+        agreed_at: { type: [string, "null"], format: date-time }
+        version: { type: integer, description: Of the current text. Send it back when the user agrees. }
