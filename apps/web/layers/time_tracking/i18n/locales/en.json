@@ -1,0 +1,77 @@
+{
+  "time": {
+    "title": "Time",
+    "title_of": "Time on {project}",
+    "quick": "Add time",
+    "added": "The time was added.",
+    "removed": "The time was deleted.",
+    "unsure": {
+      "new": "We could not tell whether the time was saved. Look at the list below before you add it again."
+    },
+    "form": {
+      "title": "Add time you worked",
+      "edit_title": "Change the time",
+      "project": "Project",
+      "day": "Day",
+      "hours": "Hours",
+      "minutes": "Minutes",
+      "note": "What did you do?",
+      "billable": "The client pays for it",
+      "add": "Add time",
+      "missing": {
+        "project": "Choose the project.",
+        "ahead": "Choose today or a day before.",
+        "missing": "How long did you work?",
+        "hours": "Write whole hours, like 3.",
+        "minutes": "Write minutes from 0 to 59.",
+        "long": "One day has 24 hours."
+      }
+    },
+    "this_week": "This week",
+    "this_month": "This month",
+    "not_invoiced": "Not invoiced yet",
+    "worth": "worth {amount}",
+    "all": "All the time",
+    "all_projects": "Time on all projects",
+    "week_of": "{from} to {to}",
+    "week_before": "The week before",
+    "week_after": "The week after",
+    "day": "{weekday}, {date}",
+    "invoiced": "Invoiced",
+    "empty_week": "No time in this week yet.",
+    "empty_project": "No time on this project yet.",
+    "invoice": "Invoice {time}",
+    "which": {
+      "title": "Which project is the invoice for?",
+      "text": "An invoice is for the work of one project.",
+      "none": "There is no time left to invoice."
+    },
+    "remove": {
+      "title": "Delete this time?",
+      "text": "{time} on {project} will be gone for good."
+    },
+    "widget": {
+      "title": "Hours this week",
+      "not_invoiced": "{time} not invoiced yet"
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "time_week": "Hours this week"
+    }
+  },
+  "errors": {
+    "codes": {
+      "time_entry_invoiced": "This time is on an invoice. Take it off the draft or cancel the invoice first."
+    }
+  },
+  "activity": {
+    "actions": {
+      "time_entry": {
+        "created": "Added time",
+        "updated": "Changed time",
+        "deleted": "Deleted time"
+      }
+    }
+  }
+}
