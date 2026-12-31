@@ -160,7 +160,13 @@
       "draft": "The draft is saved.",
       "approval": "It waits for approval before it counts."
     },
+    "holder": {
+      "loan": "Open the loan",
+      "split": "Open the split",
+      "missing": "It was not found. Somebody may have changed it: load the page again."
+    },
     "actions": {
+      "split": "Split this",
       "post": "Record it now",
       "submit": "Keep it waiting",
       "void": "Cancel this transaction",
