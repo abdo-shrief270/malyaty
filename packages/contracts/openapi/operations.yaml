@@ -1,0 +1,227 @@
+# The system page of the super-admin panel: how the platform itself is doing, and the background tasks that failed.
+#
+# Who may use `/admin/*`: the head of admin.yaml. No answer here holds a setting, a version, a host name, an address or what
+# somebody wrote. Why something is broken is in the log of the server.
+openapi: 3.1.0
+info:
+  title: Operations
+  version: 1.0.0
+paths:
+  /admin/system:
+    get:
+      operationId: adminShowSystem
+      summary: What waits, what failed, whether each service works, and when the timed work last ran
+      description: >-
+        Looked up anew each time. Each part is asked for by itself and given two seconds: what does not answer is null, or a
+        service that is `down`, and the rest is still there. For the number of failed tasks alone, `meta.total` of GET
+        /admin/system/failed-tasks is quicker.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/SystemReport" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+
+  /admin/system/failed-tasks:
+    get:
+      operationId: adminListFailedTasks
+      summary: The background tasks that failed for good, the newest first
+      description: They are kept for 30 days.
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/FailedTask" } }
+                  meta:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [total]
+                        properties:
+                          total: { type: integer, description: All of them. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/system/failed-tasks/retry:
+    post:
+      operationId: adminRetryFailedTasks
+      summary: Try all of them again
+      description: >-
+        The newest 200 at most. They leave the list and go into the queue; one that fails again comes back. One line in the audit
+        log, `system.task_retried` with the count.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [retried, left]
+                    additionalProperties: false
+                    properties:
+                      retried: { type: integer, description: How many were put into the queue. }
+                      left: { type: integer, description: "How many are still in the list: more than 200, or the queue did not take them." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+
+  /admin/system/failed-tasks/{id}/retry:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: adminRetryFailedTask
+      summary: Try one again
+      description: >-
+        It leaves the list and goes into the queue. Of two requests at once the second gets the 404. In the audit log as
+        `system.task_retried`.
+      security: [{ session: [] }]
+      responses:
+        "204": { description: In the queue. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/system/failed-tasks/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: adminRemoveFailedTask
+      summary: Remove one without trying it again
+      description: In the audit log as `system.task_removed`.
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Gone. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    SystemReport:
+      type: object
+      required: [checked_at, queue, failed, emails, files, services, timed]
+      additionalProperties: false
+      properties:
+        checked_at: { type: string, format: date-time }
+        queue:
+          type: object
+          required: [waiting, oldest_seconds, workers]
+          additionalProperties: false
+          properties:
+            waiting: { type: [integer, "null"], description: "Background tasks that could run now, over all queues. Null: the queue does not answer." }
+            oldest_seconds: { type: [integer, "null"], description: How long the first of them waits. Null when none does. }
+            workers: { type: integer, description: "Processes that work on them. 0 when none runs or all are paused." }
+        failed:
+          type: object
+          required: [count, oldest_at]
+          additionalProperties: false
+          properties:
+            count: { type: [integer, "null"] }
+            oldest_at: { type: [string, "null"], format: date-time, description: "\"Since\" when there are any." }
+        emails:
+          type: object
+          required: [today, limit]
+          additionalProperties: false
+          properties:
+            today:
+              type: [integer, "null"]
+              description: >-
+                What the mail service took since midnight in UTC, because the service counts its day so: not the day of the rest of
+                the panel. An email to two addresses is two.
+            limit: { type: [integer, "null"], description: "What the service takes in a day. Null: no limit." }
+        files:
+          type: object
+          required: [bytes, count]
+          additionalProperties: false
+          description: The attachments of all workspaces, as the database knows them.
+          properties:
+            bytes: { type: [integer, "null"] }
+            count: { type: [integer, "null"] }
+        services:
+          type: array
+          description: Always these six, in this order.
+          items: { $ref: "#/components/schemas/SystemService" }
+        timed:
+          type: array
+          description: >-
+            Everything the product does by the clock, by key. Empty until the scheduler has run for the first time, at most five
+            minutes after a release.
+          items: { $ref: "#/components/schemas/TimedTask" }
+
+    SystemService:
+      type: object
+      required: [key, state, last_at]
+      additionalProperties: false
+      properties:
+        key: { type: string, enum: [database, queue, mail, exchange_rates, claude, pdf] }
+        state:
+          type: string
+          enum: [working, warning, down, off]
+          description: >-
+            `down`: it does not answer; for `queue` no worker runs. `warning`: for `queue` a queue without a worker, for `mail` the limit
+            of the day is reached or the last email could not be sent, for `exchange_rates` they are older than two days, for `claude`
+            three calls or more without an answer since the last one that had one. `off`: no email leaves this installation, or Claude
+            has no key or is stopped in the panel.
+        last_at:
+          type: [string, "null"]
+          format: date-time
+          description: "`mail`: the last one sent. `exchange_rates`: when the newest were fetched. `claude`: the last answer. Null for the others, and when there was none."
+
+    TimedTask:
+      type: object
+      required: [key, every, last_run_at, last_result, next_run_at]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          description: >-
+            The name of the command or the job, such as `scheduled:process`, `account:purge`, `fetch_exchange_rates`,
+            `transactions:check-balances`, `analytics:prune`, `admin:close-expired-impersonations`, `auth:clear-resets`, `queue:prune-failed`
+            and `model:prune`. A later module can bring another: show its key when there is no text for it.
+        every:
+          type: string
+          description: "`five_minutes`, `hour` or `day`, or a cron expression for anything else. The time of the day is that of `next_run_at`."
+        last_run_at: { type: [string, "null"], format: date-time, description: "When it was last done. Null: not since this is recorded." }
+        last_result:
+          type: [string, "null"]
+          enum: [ok, failed, null]
+          description: "For a job (`fetch_exchange_rates`) `ok` says that it went into the queue; if it fails there it is among the failed tasks."
+        next_run_at: { type: string, format: date-time }
+
+    FailedTask:
+      type: object
+      required: [id, key, failed_at, attempts, reason, exception]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        key:
+          type: string
+          description: >-
+            Which kind of task, from the name of its class: `send_invoice_mail`, `build_data_export_job`, `fetch_exchange_rates`,
+            `answer_message_job`, and for emails `send_queued_notifications:` with the email, such as `VerifyEmailNotification`,
+            `ResetPasswordNotification`, `WorkspaceInvitation`, `DataExportReady`, `AccountDeleted`, `FeedbackAnswered` or `AiLimitEmail`.
+        failed_at: { type: string, format: date-time }
+        attempts: { type: [integer, "null"], description: How often it was tried. Null when the queue did not say. }
+        reason: { type: string, enum: [timeout, mail, network, too_many_attempts, other] }
+        exception: { type: [string, "null"], description: "The name of the class that was thrown, without its message." }

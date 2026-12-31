@@ -533,6 +533,15 @@ product_events [Analytics]   (global, append-only, no updated_at)
   -- app.used and module.used { module }: once a day, for 400 days. occurred_at is
   -- the start of that day in the default timezone, never the moment
 
+announcements [Announcements]   (global)
+  text_ar? | text_en? (both once it is published) | audience enum(all,personal,freelance,company)
+  opens? (a page of the app) | starts_at? | ends_at? | published_at? (null: a draft)
+  created_by? fk users | updated_by? fk users
+  -- draft, planned, showing or ended is worked out, never stored
+
+announcement_people [Announcements]   (global, no timestamps)
+  announcement_id fk | user_id fk | seen_at | closed_at? | unique(announcement_id, user_id)
+
 feedback_items [Feedback]   (global)
   user_id? (null: the person is gone, their public idea stayed)
   workspace_id? fk (null on delete; where they were when they wrote)
@@ -543,6 +552,13 @@ feedback_items [Feedback]   (global)
 
 feedback_votes [Feedback]   (global, no updated_at)
   item_id fk | user_id fk | unique(item_id, user_id)
+
+mail_days [Operations]   (global, no id or timestamps)
+  day date pk (UTC) | sent int (one for each address) | last_at
+
+timed_tasks [Operations]   (global, no id or timestamps; the schedule, as the console last saw it)
+  key pk (the command or the job) | expression | timezone
+  last_run_at? | last_result? enum(ok,failed)
 
 referral_codes [Feedback]
   user_id fk unique | code unique

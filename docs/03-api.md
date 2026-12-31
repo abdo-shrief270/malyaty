@@ -199,6 +199,8 @@ POST /events               which screens were opened (batched, no workspace head
 feedback                   GET ?scope=mine|ideas, POST, DELETE /feedback/{id}
                            POST, DELETE /feedback/{id}/vote
                            (no workspace header)
+GET  /announcements/current            the line at the top of the app, or null
+                           POST /announcements/{id}/seen | /close   (no workspace header)
 GET  /referral
 ```
 
@@ -229,6 +231,10 @@ admin/feedback             GET, GET /admin/feedback/summary, GET, PATCH /admin/f
                            POST /admin/feedback/{id}/answer
 GET  /admin/ai             ?month=2026-12: cost and use of Claude (ai.yaml)
                            PATCH /admin/ai/settings, GET /admin/users/{id}/ai
+admin/announcements        CRUD
+GET  /admin/system         queue, emails, files, services and timed work
+                           GET /admin/system/failed-tasks, DELETE /admin/system/failed-tasks/{id}
+                           POST /admin/system/failed-tasks/{id}/retry | /admin/system/failed-tasks/retry (all)
 POST /admin/impersonations            act as a user, for support
 GET  /impersonation        DELETE /impersonation    (the user's session, not the panel's)
 ```

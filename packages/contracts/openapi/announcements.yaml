@@ -1,0 +1,210 @@
+# Announcements: a line at the top of the app, for news or planned work, and the part of the super-admin panel where it is
+# written.
+#
+# It is for a person and not for a workspace: no X-Workspace-Id. Who may use `/admin/*`, and the answers of a session that acts
+# as a user: the head of admin.yaml. Such a session sees the announcement of the user; `seen` and `close` are refused to it with
+# `403 impersonation_forbidden`, so the support counts as nobody.
+openapi: 3.1.0
+info:
+  title: Announcements
+  version: 1.0.0
+paths:
+  /announcements/current:
+    get:
+      operationId: currentAnnouncement
+      summary: The announcement to show at the top of the app now
+      description: >-
+        The one that began to show last, of those that are for the user and that they have not closed. Null when there is none.
+        After it is closed the next one may be there.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { oneOf: [{ $ref: "#/components/schemas/Announcement" }, { type: "null" }] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /announcements/{id}/seen:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: seeAnnouncement
+      summary: Say that the user was shown it
+      description: Counts once for each person, however often it is sent.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Counted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/ImpersonationForbidden" }
+        "404": { $ref: "#/components/responses/AnnouncementNotShown" }
+
+  /announcements/{id}/close:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: closeAnnouncement
+      summary: Close it for good, on every device
+      description: It counts as seen too. Closing it again changes nothing.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Closed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/ImpersonationForbidden" }
+        "404": { $ref: "#/components/responses/AnnouncementNotShown" }
+
+  /admin/announcements:
+    get:
+      operationId: adminListAnnouncements
+      summary: Every announcement, the newest first
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AdminAnnouncement" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: adminCreateAnnouncement
+      summary: Write an announcement
+      description: A draft unless `is_published` is true. In the audit log as `announcement.created`.
+      security: [{ session: [] }]
+      requestBody: { $ref: "#/components/requestBodies/SaveAnnouncement" }
+      responses:
+        "201": { $ref: "#/components/responses/AdminAnnouncement" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/announcements/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: adminShowAnnouncement
+      summary: One announcement
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/AdminAnnouncement" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: adminUpdateAnnouncement
+      summary: Change, publish, take back or end an announcement
+      description: >-
+        Only what is sent changes. One that is published changes for everybody who has not closed it; who closed it does not see it
+        again. To end one early, send the present moment as `ends_at`. `is_published: false` makes it a draft again. In the audit
+        log as `announcement.updated`, unless nothing changed.
+      security: [{ session: [] }]
+      requestBody: { $ref: "#/components/requestBodies/SaveAnnouncement" }
+      responses:
+        "200": { $ref: "#/components/responses/AdminAnnouncement" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: adminDeleteAnnouncement
+      summary: Delete an announcement
+      description: For good, with how many saw it. In the audit log as `announcement.deleted`.
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Gone. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  requestBodies:
+    SaveAnnouncement:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              text_ar: { type: [string, "null"], maxLength: 200, description: "One line of plain text. Needed to publish, as `text_en` is." }
+              text_en: { type: [string, "null"], maxLength: 200 }
+              audience: { $ref: "#/components/schemas/AnnouncementAudience" }
+              opens:
+                type: [string, "null"]
+                maxLength: 100
+                pattern: "^/app(/[A-Za-z0-9-]+)+$"
+                description: "The page of the app that it opens, such as `/app/invoices`, without a language or a query. Null: it opens nothing."
+              starts_at: { type: [string, "null"], format: date-time, description: "With a timezone. Null: from the moment it is published." }
+              ends_at: { type: [string, "null"], format: date-time, description: "With a timezone, after `starts_at`. Null: until it is ended." }
+              is_published: { type: boolean }
+
+  responses:
+    ImpersonationForbidden:
+      description: "`403 impersonation_forbidden`: a super-admin acts as the user."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    AnnouncementNotShown:
+      description: "`404 not_found`: it does not show, not any more, or it is not for this user."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    AdminAnnouncement:
+      description: The announcement.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: "#/components/schemas/AdminAnnouncement" }
+
+  schemas:
+    AnnouncementAudience:
+      type: string
+      enum: [all, personal, freelance, company]
+      description: "Everybody, or whoever is a member of an open workspace of this kind (its persona: `essentials`, `freelancer` or `business`)."
+    Announcement:
+      type: object
+      required: [id, text, opens]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        text:
+          type: object
+          required: [ar, en]
+          additionalProperties: false
+          description: Plain text. Show the one in the language of the app.
+          properties:
+            ar: { type: string }
+            en: { type: string }
+        opens: { type: [string, "null"], description: "A page of the app, such as `/app/invoices`." }
+    AdminAnnouncement:
+      type: object
+      required: [id, text_ar, text_en, audience, opens, starts_at, ends_at, is_published, published_at, state, seen, closed, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        text_ar: { type: [string, "null"] }
+        text_en: { type: [string, "null"] }
+        audience: { $ref: "#/components/schemas/AnnouncementAudience" }
+        opens: { type: [string, "null"] }
+        starts_at: { type: [string, "null"], format: date-time }
+        ends_at: { type: [string, "null"], format: date-time }
+        is_published: { type: boolean }
+        published_at: { type: [string, "null"], format: date-time }
+        state:
+          type: string
+          enum: [draft, planned, showing, ended]
+          description: "At the time of the answer. Two can be `showing` at once: a person sees the one that began last."
+        seen: { type: integer, description: "People who were shown it. Those who closed it are among them, those who deleted their account are not." }
+        closed: { type: integer }
+        created_at: { type: string, format: date-time }

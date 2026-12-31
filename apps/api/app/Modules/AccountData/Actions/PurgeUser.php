@@ -33,7 +33,7 @@ final class PurgeUser
             $this->erasePrivateAccounts->handle($userId);
 
             // Their chats with Claude go with the consent.
-            foreach (['ai_consents', 'ai_jobs', 'onboarding_responses', 'data_exports', 'user_devices', 'user_ui_prefs', 'transaction_templates', 'workspace_members', 'product_events', 'admin_user_notes', 'sessions'] as $table) {
+            foreach (['ai_consents', 'ai_jobs', 'onboarding_responses', 'data_exports', 'user_devices', 'user_ui_prefs', 'transaction_templates', 'workspace_members', 'product_events', 'admin_user_notes', 'announcement_people', 'sessions'] as $table) {
                 DB::table($table)->where('user_id', $userId)->delete();
             }
             $user->tokens()->delete();
