@@ -18,6 +18,7 @@
 #   upcoming              UpcomingWidget                (scheduled.yaml)
 #   budgets               BudgetsWidget                 (budgets.yaml)
 #   goals                 GoalsWidget                   (goals.yaml)
+#   asset_reminders       AssetRemindersWidget          (cost_centers.yaml)
 #
 # Ignore a key you do not know: the API can have a widget before a client does.
 openapi: 3.1.0
