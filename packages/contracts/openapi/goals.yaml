@@ -269,7 +269,7 @@ components:
         amount: { $ref: "#/components/schemas/Money" }
         contributed_on: { type: string, format: date }
         note: { type: [string, "null"] }
-        transaction_id: { type: [string, "null"], description: Null when it names none, and when that is hidden from the caller. }
+        transaction_id: { type: [string, "null"], description: 'Null when it names none, and when that is hidden from the caller.' }
         counts: { type: boolean, description: False when the transaction it names was cancelled. }
         created_by:
           description: Who put it in. Null when that is not known any more.

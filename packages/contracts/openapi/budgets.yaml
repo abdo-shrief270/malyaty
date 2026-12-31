@@ -392,7 +392,7 @@ components:
           description: Null for a project or a cost center. Their names come from their own endpoints, such as `GET /projects`.
         period: { type: string, enum: [monthly, total] }
         amount: { $ref: "#/components/schemas/Money", description: "What holds in the current month, or in the first one of a budget that is still to come." }
-        rollover: { type: boolean, description: What is left moves on into the next month, and what was spent too much is taken off it. }
+        rollover: { type: boolean, description: 'What is left moves on into the next month, and what was spent too much is taken off it.' }
         alert_thresholds: { type: array, items: { type: integer } }
         starts_on: { type: string, format: date, description: The first of a month for a monthly one. }
         ends_on: { type: [string, "null"], format: date }
