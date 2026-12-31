@@ -17,6 +17,7 @@ export 'presentation/contacts_providers.dart' show ContactsChange, contactsChang
 export 'presentation/due_form_screen.dart' show addDue;
 export 'presentation/due_origins.dart' show DueOrigin, dueOriginsProvider;
 export 'presentation/due_screen.dart' show openDue;
+export 'presentation/settle_screen.dart' show PrivatePaymentNotice;
 
 /// Contacts and dues (WP-104): two entries of the navigation, each with its own permission, and on the home page what is
 /// owed each way and the quick action for a new amount. Other features import this
