@@ -153,7 +153,7 @@ Auto-imported in the app and in every layer. The app itself uses nothing of a la
 | An error as a sentence | `useApiErrorMessage()(error)`; add a code's text as `errors.codes.<code>` |
 | Short confirmations | `useToasts().success() / .error()` |
 | Who is signed in | `useSession()`: `user`, `status`, `load()`, `login()`, `logout()` |
-| The workspace | `useWorkspaces()`: `current`, `list`, `open(id)` (switch and go Home), `create()` |
+| The workspace | `useWorkspaces()`: `current`, `list`, `open(id)` (switch and go Home; `open(id, path)` goes to a page of it), `create()` |
 | A two-factor code | `<UiCodeInput :recovery>` with `twoFactorAnswer(code, recovery)` as the body: takes "123 456" and Arabic digits |
 | Currencies, countries, timezones | `currencyChoices()`, `countryChoices()`, `timezoneChoices()`: only codes the API accepts |
 | What to show | `useCapabilities()`: `can()`, `field()`, `refresh({ fresh: true })` after changing modules or preferences |
