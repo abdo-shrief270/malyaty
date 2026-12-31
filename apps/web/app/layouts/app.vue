@@ -10,11 +10,13 @@ const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const session = useSession()
 const workspaces = useWorkspaces()
+const impersonation = useImpersonation()
 const route = useRoute()
 const { status, error, refresh } = useCapabilities()
 const nav = useAppNav()
 const toasts = useToasts()
 const describe = useApiErrorMessage()
+const installer = useInstall()
 
 const moreOpen = ref(false)
 const moreId = useId()
@@ -45,7 +47,11 @@ watch(homeless, (value) => {
   if (value) void navigateTo(localePath('/app/workspaces/new'))
 })
 
-useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
+// One reminder at a time: a new account confirms its address first.
+const mayInstall = computed(() => barePath(route.path) === '/app' && !!session.user.value?.email_verified && !impersonation.state.value.active)
+
+// `surface`, the colour at the top of this frame on a phone, for the bar with the clock above it.
+useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }, { name: 'theme-color', content: '#f2f5fa' }] })
 
 async function signOut(): Promise<void> {
   signingOut.value = true
@@ -108,6 +114,16 @@ async function signOut(): Promise<void> {
         <div class="flex flex-col gap-1 border-t border-line pt-3 lg:mt-auto">
           <ShellNavItem :to="localePath('/app/settings')" icon-name="settings" :label="t('shell.settings')" data-nav-key="settings" />
           <ShellLocaleSwitcher />
+          <button
+            v-if="installer.available.value"
+            type="button"
+            class="flex min-h-11 items-center gap-3 rounded-nav px-3 text-body font-medium text-ink hover:bg-line"
+            data-testid="install-app"
+            @click="installer.install"
+          >
+            <UiIcon name="download" :size="22" class="text-muted" />
+            {{ t('install.action') }}
+          </button>
           <div class="flex items-center gap-3 px-3 py-2">
             <UiAvatar :name="session.user.value?.name" size="sm" />
             <div class="min-w-0 flex-1">
@@ -133,6 +149,7 @@ async function signOut(): Promise<void> {
       </template>
 
       <ShellEmailNotice />
+      <ShellInstallNotice v-if="mayInstall" />
       <UiNotice v-if="failure && !blocked && !waiting" kind="attention" :title="nothingLoaded ? undefined : t('shell.refresh_failed')" class="mb-[22px]" data-testid="refresh-notice">
         {{ describe(failure) }}
         <template #action>
@@ -143,6 +160,7 @@ async function signOut(): Promise<void> {
       <UiErrorState v-else-if="blocked" :error="failure" @retry="retry" />
       <slot v-else />
     </ShellFrame>
+    <ShellInstallDialog />
     <UiToasts />
   </div>
 </template>

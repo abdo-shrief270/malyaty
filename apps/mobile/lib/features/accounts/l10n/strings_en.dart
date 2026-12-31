@@ -61,6 +61,26 @@ const Map<String, String> accountsEn = {
   'accounts.gone': 'This account is not here any more. It was deleted, or its owner hid it.',
   'accounts.archived_notice': 'This account is archived. It is not in the total and not offered for anything new.',
 
+  // The first ones of a new workspace
+  'accounts.start.title': 'What do you have now?',
+  'accounts.start.text':
+      'Tick what you use and write what is in it today. You can add more accounts, and change these, at any time.',
+  'accounts.start.row.cash': 'Cash',
+  'accounts.start.row.cash_help': 'In your hand or at home',
+  'accounts.start.row.bank': 'Bank account',
+  'accounts.start.row.bank_help': 'Current or savings',
+  'accounts.start.row.wallet': 'Mobile wallet',
+  'accounts.start.row.wallet_help': 'Such as Vodafone Cash',
+  'accounts.start.row.foreign': 'Account in another currency',
+  'accounts.start.row.foreign_help': 'For clients who pay you from abroad',
+  'accounts.start.name.cash': 'Cash',
+  'accounts.start.name.bank': 'Bank',
+  'accounts.start.name.wallet': 'Mobile wallet',
+  'accounts.start.name.foreign': 'Foreign currency',
+  'accounts.start.submit': 'Add and start',
+  'accounts.start.later': 'Later',
+  'accounts.start.done': 'Your accounts are ready.',
+
   // Adding and changing
   'accounts.add': 'Add an account',
   'accounts.edit': 'Edit the account',

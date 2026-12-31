@@ -17,7 +17,8 @@ typedef ContactPick = ({ContactSummary? contact});
 /// Picks one contact in a sheet: the API searches names, phone numbers and email addresses, and whoever may add contacts
 /// makes a new one from what was typed. [current] is the one the record has already: it stands first and is marked, also
 /// when it is in the archive; other archived ones are not offered. [role] keeps only clients, vendors... and is what a
-/// new one becomes. Returns null when the sheet was closed without a choice, and when the workspace changed.
+/// new one becomes; without it [moneyIn] says that the contact pays the user, which makes a client likely ([usualRole]).
+/// Returns null when the sheet was closed without a choice, and when the workspace changed.
 ///
 /// It needs `contacts.view`: ask `canProvider` before offering it.
 Future<ContactPick?> pickContact(
@@ -25,22 +26,24 @@ Future<ContactPick?> pickContact(
   ContactSummary? current,
   ContactRole? role,
   bool allowNone = false,
+  bool moneyIn = false,
 }) => showModalBottomSheet<ContactPick>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
   builder: (_) => OwnerGuard(
     isSheet: true,
-    child: _ContactPicker(current: current, role: role, allowNone: allowNone),
+    child: _ContactPicker(current: current, role: role, allowNone: allowNone, moneyIn: moneyIn),
   ),
 );
 
 class _ContactPicker extends ConsumerStatefulWidget {
-  const _ContactPicker({required this.current, required this.role, required this.allowNone});
+  const _ContactPicker({required this.current, required this.role, required this.allowNone, required this.moneyIn});
 
   final ContactSummary? current;
   final ContactRole? role;
   final bool allowNone;
+  final bool moneyIn;
 
   @override
   ConsumerState<_ContactPicker> createState() => _ContactPickerState();
@@ -73,7 +76,7 @@ class _ContactPickerState extends ConsumerState<_ContactPicker> {
   void _pick(ContactSummary? contact) => Navigator.of(context).pop((contact: contact));
 
   Future<void> _add() async {
-    final added = await addContact(context, role: widget.role, name: _search.text.trim());
+    final added = await addContact(context, role: widget.role, moneyIn: widget.moneyIn, name: _search.text.trim());
     if (added != null && mounted) _pick(added);
   }
 

@@ -159,6 +159,7 @@ class WorkspacesController extends AsyncNotifier<Owned<List<Workspace>>> {
   /// and not from the user: when the API does not know it, the workspace is created without it.
   Future<Workspace> create({
     required String type,
+    required String persona,
     required String name,
     String? baseCurrency,
     String? country,
@@ -167,24 +168,33 @@ class WorkspacesController extends AsyncNotifier<Owned<List<Workspace>>> {
   }) async {
     Future<Workspace> send(String? timezone) => ref
         .read(workspaceApiProvider)
-        .create(type: type, name: name, baseCurrency: baseCurrency, country: country, timezone: timezone);
+        .create(
+          type: type,
+          persona: persona,
+          name: name,
+          baseCurrency: baseCurrency,
+          country: country,
+          timezone: timezone,
+        );
     final workspace = timezoneIsGuess ? await withGuessedTimezone(timezone, send) : await send(timezone);
     add(workspace);
     return workspace;
   }
 
   /// `PATCH /workspaces/{id}`. The id comes from the caller: this controller cannot read the current workspace,
-  /// which is worked out from its own list.
+  /// which is worked out from its own list. After another [persona] the caller loads the capabilities again: what the
+  /// home page puts first follows it.
   Future<Workspace> save(
     String id, {
     required String name,
     required String country,
     required String timezone,
     required String locale,
+    String? persona,
   }) async {
     final workspace = await ref
         .read(workspaceApiProvider)
-        .update(id, name: name, country: country, timezone: timezone, locale: locale);
+        .update(id, name: name, country: country, timezone: timezone, locale: locale, persona: persona);
     if (ref.mounted) _show([for (final w in _shown) w.id == id ? workspace : w]);
     return workspace;
   }

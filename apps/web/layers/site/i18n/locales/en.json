@@ -213,7 +213,7 @@
         "device": { "title": "I lost the phone with my sign-in codes", "text": "Use one of the recovery codes you saved. Each works once. Without them, write to us from the email address of your account." },
         "balance": { "title": "The balance is not what my bank shows", "text": "Open the account and choose “Check the balance”. Type the real balance and the app records the difference." },
         "bank": { "title": "Is it connected to my bank?", "text": "No. You record what you spend and receive yourself." },
-        "phone": { "title": "Is there a phone app?", "text": "Not yet. The site works in the browser of your phone." }
+        "phone": { "title": "Is there a phone app?", "text": "Not in the app stores yet. You can put the site on your phone like an app: sign in, open the menu and choose “Install the app”." }
       },
       "delete": {
         "title": "Delete your account and data",

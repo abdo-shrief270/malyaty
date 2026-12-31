@@ -14,35 +14,40 @@ import 'contacts_providers.dart';
 import 'parts.dart';
 
 /// Opens the form for a new contact and returns it once it is saved, or null.
-Future<Contact?> addContact(BuildContext context, {ContactRole? role, String name = ''}) => Navigator.of(context).push(
-  MaterialPageRoute<Contact>(
-    builder: (_) => ContactFormScreen(role: role, name: name),
-  ),
-);
+Future<Contact?> addContact(BuildContext context, {ContactRole? role, bool moneyIn = false, String name = ''}) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<Contact>(
+        builder: (_) => ContactFormScreen(role: role, moneyIn: moneyIn, name: name),
+      ),
+    );
 
 /// A new contact, or changing [contact]: the name, what they are to the workspace, how to reach them, notes, and the
 /// member they are.
 class ContactFormScreen extends StatelessWidget {
-  const ContactFormScreen({super.key, this.contact, this.role, this.name = ''});
+  const ContactFormScreen({super.key, this.contact, this.role, this.moneyIn = false, this.name = ''});
 
   /// Null for a new one.
   final Contact? contact;
 
-  /// What a new one is until the person says otherwise.
+  /// What a new one is until the person says otherwise. Null for what is most likely ([usualRole]).
   final ContactRole? role;
+
+  /// It is somebody who pays the user.
+  final bool moneyIn;
   final String name;
 
   @override
   Widget build(BuildContext context) => OwnerGuard(
-    child: _Form(contact: contact, role: role, name: name),
+    child: _Form(contact: contact, role: role, moneyIn: moneyIn, name: name),
   );
 }
 
 class _Form extends ConsumerStatefulWidget {
-  const _Form({required this.contact, required this.role, required this.name});
+  const _Form({required this.contact, required this.role, required this.moneyIn, required this.name});
 
   final Contact? contact;
   final ContactRole? role;
+  final bool moneyIn;
   final String name;
 
   @override
@@ -65,9 +70,10 @@ class _FormState extends ConsumerState<_Form> {
   @override
   void initState() {
     super.initState();
-    // At home most contacts are people. In a company nobody is guessed.
-    final type = ref.read(capabilitiesProvider).value?.workspaceType;
-    if (widget.contact == null && _roles.isEmpty && type == 'personal') _roles.add(ContactRole.person);
+    if (widget.contact == null && _roles.isEmpty) {
+      final likely = usualRole(ref.read(currentWorkspaceProvider)?.persona, moneyIn: widget.moneyIn);
+      if (likely != null) _roles.add(likely);
+    }
     _before;
   }
 

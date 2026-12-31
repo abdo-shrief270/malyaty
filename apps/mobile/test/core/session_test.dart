@@ -293,9 +293,18 @@ void main() {
     test('creating one switches to it', () async {
       final h = await started();
       h.api.json('POST /workspaces', {'data': workspaceJson(id: '01NEW', name: 'Trip')}, status: 201);
-      await h.container.read(workspacesLoaderProvider.notifier).create(type: 'personal', name: 'Trip');
+      await h.container
+          .read(workspacesLoaderProvider.notifier)
+          .create(type: 'personal', persona: 'essentials', name: 'Trip');
       expect(h.api.sent('POST /workspaces').single.headers, isNot(contains('X-Workspace-Id')));
       expect(h.container.read(currentWorkspaceProvider)!.name, 'Trip');
+    });
+
+    test('a workspace kept on the phone by an earlier version is for what its type says', () {
+      Workspace old(String type) => Workspace.fromJson({...workspaceJson(type: type)}..remove('persona'));
+      expect(old('personal').persona, 'essentials');
+      expect(old('business').persona, 'business');
+      expect(Workspace.fromJson(old('business').toJson()).persona, 'business');
     });
 
     test('403 module_disabled fetches the capabilities again', () async {
@@ -311,7 +320,9 @@ void main() {
       final h = await started();
       h.api.offline = true;
       await expectLater(
-        h.container.read(workspacesLoaderProvider.notifier).create(type: 'personal', name: 'Trip'),
+        h.container
+            .read(workspacesLoaderProvider.notifier)
+            .create(type: 'personal', persona: 'essentials', name: 'Trip'),
         throwsA(isA<NetworkFailure>()),
       );
       h.api.offline = false;

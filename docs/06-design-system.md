@@ -233,7 +233,7 @@ Exports already in place, all made from those files:
 
 | Where | Files |
 |---|---|
-| Web | `apps/web/public/favicon.ico` (16, 32, 48), `favicon.svg`, `apple-touch-icon.png` |
+| Web | `apps/web/public/favicon.ico` (16, 32, 48), `favicon.svg`, `apple-touch-icon.png`; for the installed web app `apps/web/public/icons/icon-192.png`, `icon-512.png` (from `favicon.svg`) and `maskable-512.png` (from `app-icon.svg`) |
 | Android | Adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml`: `primary` background, the mark as a vector foreground and as the themed icon) and the `mipmap-*/ic_launcher.png` fallbacks |
 | iOS | `apps/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
 | Google Play | `apps/mobile/store/google-play/icon-512.png` and `<ar|en-US>/feature-graphic-1024x500.png` |

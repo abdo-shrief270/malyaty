@@ -157,13 +157,17 @@ void main() {
         ..json('GET /me/workspaces', {'data': <Object>[]})
         ..json('POST /workspaces', {'data': workspaceJson(name: 'Trip')}, status: 201);
       await h.pump(tester, small: true);
+      // A company has a name of its own: none is filled in.
+      await tapVisible(tester, find.byKey(const ValueKey('workspace-persona-business')));
       await tapVisible(tester, find.byKey(const Key('workspace-create')));
       expect(h.api.sent('POST /workspaces'), isEmpty);
+      await tapVisible(tester, find.byKey(const ValueKey('workspace-persona-essentials')));
       await scrollTo(tester, find.byKey(const Key('workspace-name')));
       await type(tester, 'workspace-name', 'Trip');
       await tapVisible(tester, find.byKey(const Key('workspace-create')));
       expect(h.api.lastBody('POST /workspaces'), {
         'type': 'personal',
+        'persona': 'essentials',
         'name': 'Trip',
         'base_currency': 'EGP',
         'country': 'EG',
@@ -216,6 +220,7 @@ void main() {
       await tapVisible(tester, find.byKey(const Key('workspace-create')));
       expect(h.api.lastBody('POST /workspaces'), {
         'type': 'personal',
+        'persona': 'essentials',
         'name': 'Trip',
         'base_currency': 'USD',
         'country': 'SA',
@@ -223,6 +228,55 @@ void main() {
       });
     });
   }
+
+  testWidgets('who it is for decides the type and the name, until somebody types one', (tester) async {
+    final h = Harness();
+    h.api
+      ..json('GET /me/workspaces', {'data': <Object>[]})
+      ..json('POST /workspaces', {'data': workspaceJson(persona: 'freelancer')}, status: 201);
+    await h.pump(tester);
+    String name() => tester
+        .widget<TextField>(
+          find.descendant(of: find.byKey(const Key('workspace-name')), matching: find.byType(TextField)),
+        )
+        .controller!
+        .text;
+    Future<void> choose(String persona) => tapVisible(tester, find.byKey(ValueKey('workspace-persona-$persona')));
+    expect(name(), text('workspace.name_default.essentials'));
+    await choose('freelancer');
+    expect(name(), text('workspace.name_default.freelancer'));
+    await choose('business');
+    expect(name(), isEmpty);
+    await type(tester, 'workspace-name', 'Studio');
+    await choose('freelancer');
+    expect(name(), 'Studio');
+    await tapVisible(tester, find.byKey(const Key('workspace-create')));
+    expect(
+      h.api.lastBody('POST /workspaces'),
+      allOf(containsPair('type', 'personal'), containsPair('persona', 'freelancer'), containsPair('name', 'Studio')),
+    );
+  });
+
+  testWidgets('a new workspace opens the first step of a feature, over the home page', (tester) async {
+    final h = Harness(
+      features: [
+        Feature(
+          key: 'a',
+          firstStep: (_) => Scaffold(appBar: AppBar(), body: const Text('first step')),
+        ),
+        Feature(key: 'b', firstStep: (_) => const Text('never this one')),
+      ],
+    );
+    h.api
+      ..json('GET /me/workspaces', {'data': <Object>[]})
+      ..json('POST /workspaces', {'data': workspaceJson(name: 'Trip')}, status: 201);
+    await h.pump(tester);
+    expect(find.text('first step'), findsNothing);
+    await tapVisible(tester, find.byKey(const Key('workspace-create')));
+    expect(find.text('first step'), findsOneWidget);
+    await goBack(tester);
+    expect(find.text('Trip'), findsOneWidget);
+  });
 
   testWidgets('runs what a feature does at the start once, also when nobody is signed in', (tester) async {
     final started = <String>[];

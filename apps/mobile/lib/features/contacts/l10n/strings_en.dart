@@ -3,6 +3,8 @@ const Map<String, String> contactsEn = {
   // The entries of the navigation, and the second module name the roles are written with
   'nav.contacts': 'Contacts',
   'nav.dues': 'Money owed',
+  'home.widget.dues_receivable': 'They owe you',
+  'home.widget.dues_payable': 'You owe',
   'modules.dues.name': 'Money owed',
 
   // The list of contacts
@@ -91,6 +93,12 @@ const Map<String, String> contactsEn = {
   'dues.state.settled': 'Paid',
   'dues.state.cancelled': 'Cancelled',
   'dues.state.all': 'All',
+  'dues.quick_receivable': 'Owed to you',
+  'dues.tile.late': '{amount} late',
+  'dues.tile.late_count': 'Late: {count}',
+  'dues.tile.missing': 'Without {currencies}: no exchange rate',
+  'dues.tile.no_total': 'No total: no exchange rate for {currencies}',
+  'dues.tile.failed': 'Could not load. Tap to try again.',
   'dues.filter': 'Kind and day',
   'dues.filter_apply': 'Show',
   'dues.filter_clear': 'Clear kind and day',

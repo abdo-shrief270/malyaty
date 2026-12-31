@@ -54,6 +54,7 @@ void main() {
     final made = [
       'nav.contacts',
       'nav.dues',
+      for (final direction in DueDirection.values) 'home.widget.dues_${direction.name}',
       'modules.dues.name',
       for (final role in ContactRole.values) ...['contacts.role.${role.name}', 'contacts.only.${role.name}'],
       for (final direction in DueDirection.values)

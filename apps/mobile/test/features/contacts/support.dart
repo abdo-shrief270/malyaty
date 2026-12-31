@@ -209,11 +209,20 @@ PhoneFile phoneFile(String name) => PhoneFile(
 
 /// The shell's harness with this feature and the two it uses, and an API that remembers contacts and dues.
 class ContactsHarness extends Harness {
-  ContactsHarness({super.language, this.permissions = allRights, this.type = 'personal', this.members = 2, this.source})
-    : super(features: [currencyFeature, attachmentsFeature, contactsFeature]) {
+  ContactsHarness({
+    super.language,
+    this.permissions = allRights,
+    this.type = 'personal',
+    this.persona,
+    this.members = 2,
+    this.source,
+  }) : super(features: [currencyFeature, attachmentsFeature, contactsFeature]) {
     api
       ..json('GET /me/workspaces', {
-        'data': [workspaceJson(type: type), workspaceJson(id: '01WSSHOP', type: 'business', name: 'The shop')],
+        'data': [
+          workspaceJson(type: type, persona: persona),
+          workspaceJson(id: '01WSSHOP', type: 'business', name: 'The shop'),
+        ],
       })
       ..on(
         'GET /me/capabilities',
@@ -277,6 +286,11 @@ class ContactsHarness extends Harness {
 
   final List<String> permissions;
   final String type;
+  final String? persona;
+
+  /// The keys of the home page, in the current workspace.
+  List<String> widgets = const [];
+  List<String> quickActions = const [];
 
   /// Members and open invitations, as the limits count them.
   final int members;
@@ -293,6 +307,10 @@ class ContactsHarness extends Harness {
         if (_can('contacts.view')) {'key': 'contacts', 'route': '/app/contacts', 'icon': 'users'},
         if (_can('dues.view')) {'key': 'dues', 'route': '/app/dues', 'icon': 'hand-coins'},
       ],
+      widgets: [
+        for (final key in widgets) {'key': key, 'size': 'sm'},
+      ],
+      quickActions: quickActions,
     ),
     'workspace': {
       'id': workspace,

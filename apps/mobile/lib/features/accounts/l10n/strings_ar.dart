@@ -59,6 +59,25 @@ const Map<String, String> accountsAr = {
   'accounts.gone': 'لم يعد هذا الحساب هنا. ربما حُذف، أو أخفاه صاحبه.',
   'accounts.archived_notice': 'هذا الحساب في الأرشيف. لا يدخل في المجموع، ولا يظهر عند تسجيل شيء جديد.',
 
+  // The first ones of a new workspace
+  'accounts.start.title': 'ماذا معك الآن؟',
+  'accounts.start.text': 'اختر ما تستخدمه واكتب ما فيه اليوم. تستطيع إضافة حسابات أخرى وتعديل هذه في أي وقت.',
+  'accounts.start.row.cash': 'نقد',
+  'accounts.start.row.cash_help': 'في يدك أو في البيت',
+  'accounts.start.row.bank': 'حساب بنكي',
+  'accounts.start.row.bank_help': 'جارٍ أو توفير',
+  'accounts.start.row.wallet': 'محفظة موبايل',
+  'accounts.start.row.wallet_help': 'مثل فودافون كاش',
+  'accounts.start.row.foreign': 'حساب بعملة أخرى',
+  'accounts.start.row.foreign_help': 'لعملاء يدفعون لك من الخارج',
+  'accounts.start.name.cash': 'نقد',
+  'accounts.start.name.bank': 'البنك',
+  'accounts.start.name.wallet': 'محفظة الموبايل',
+  'accounts.start.name.foreign': 'عملة أجنبية',
+  'accounts.start.submit': 'أضفها وابدأ',
+  'accounts.start.later': 'لاحقًا',
+  'accounts.start.done': 'حساباتك جاهزة.',
+
   // Adding and changing
   'accounts.add': 'أضف حسابًا',
   'accounts.edit': 'تعديل الحساب',
