@@ -205,15 +205,27 @@ paths:
         the card says something else now. Nothing happened; load the chat, show the new card, and let them decide again.
         `409 assistant_action_failed`: the change is refused, `message` says why, and the card is closed.
         `409 assistant_action_closed`: it was dismissed or refused before. `503 service_unavailable`: nothing happened, try again.
+        `revision` is that of the card on the screen, so that nobody approves one they have not seen: with another one the answer
+        is `409 assistant_action_changed` too.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: integer, minimum: 1 }
       responses:
         "200": { $ref: "#/components/responses/AssistantAction" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
         "503": { $ref: "#/components/responses/AiUnavailable" }
   /assistant/actions/{id}/dismiss:
     parameters:
@@ -347,15 +359,16 @@ components:
         created_at: { type: string, format: date-time }
     AssistantAction:
       type: object
-      required: [id, status, error, card]
+      required: [id, status, revision, error, card]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
         status: { type: string, enum: [proposed, done, dismissed, failed] }
+        revision: { type: integer, description: "Goes up when the card says something else. Send it back with the approval." }
         error: { type: [string, "null"], description: "Why it could not be done, to show." }
         card:
           type: object
-          required: [title, icon, summary, amount, sign, is_danger, note, rows, link]
+          required: [title, icon, summary, amount, sign, is_danger, button, done, note, rows, link]
           additionalProperties: false
           properties:
             title: { type: string }
@@ -364,6 +377,8 @@ components:
             amount: { oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
             sign: { type: integer, enum: [0, 1], description: "1 for money that comes in." }
             is_danger: { type: boolean, description: "It takes something away." }
+            button: { type: string, description: "On the button that approves it, such as `Save`, `Delete` or `Send`." }
+            done: { type: string, description: "Of the one line that stays, such as `Saved`, `Deleted` or `Sent`." }
             note: { type: [string, "null"] }
             rows:
               type: array
