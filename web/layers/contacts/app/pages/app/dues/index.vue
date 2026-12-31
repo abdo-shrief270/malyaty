@@ -19,6 +19,11 @@ const giveFocusBack = usePageFocus(root)
 
 const filter = useDueFilter()
 useKeptFilter(() => (filter.value = noDueFilter()))
+// A link can say which way. Taken out of the address, so that coming back here shows what was chosen since.
+const route = useRoute()
+const wanted = (['receivable', 'payable'] as const).find((direction) => direction === route.query.direction)
+if (wanted) filter.value = { ...noDueFilter(), direction: wanted }
+onMounted(() => wanted && void navigateTo({ path: route.path, query: {} }, { replace: true }))
 
 // A day is typed a digit at a time, and passes through the year 0002.
 const days = ref({ from: filter.value.from, to: filter.value.to })
