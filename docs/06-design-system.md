@@ -247,4 +247,5 @@ finished app, as `apps/mobile/store/google-play/README.md` describes.
 |---|---|
 | Dark theme | Not designed. Launch is light only unless the owner asks for it |
 | Digits and wording | Western digits and the simple wording above are the designer's defaults, shown in the approved screens. The owner has not ruled on them separately |
-| Other key screens | Add transaction, onboarding, transaction list, reports and invoices are not drawn yet. Each work package designs its screens from this file; ask before inventing a new pattern |
+| Other key screens | Add transaction, transaction list, reports and invoices are not drawn yet. Each work package designs its screens from this file; ask before inventing a new pattern |
+| Onboarding and Claude | Drawn and approved by the owner on 2026-12-31: one question to a page, the chat with its cards, and the box "Tell Claude what you spent" on the home page |

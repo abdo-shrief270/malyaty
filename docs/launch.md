@@ -36,8 +36,15 @@ real phones. This is the list for the person who runs the service. Everything th
 
 Merge `develop` into `main`, wait for its checks, then press **Release** (Actions → Release → Run workflow).
 
+## Claude in the app
+
+The chat and the typed answers of the first questions appear only when the server has `ANTHROPIC_API_KEY`
+(`infra/deploy/README.md`, "Claude"). Without it the first questions work with taps, and nothing else changes. Before the key is
+set in production: a spend limit in the Claude Console, and a reading of the new lines about Anthropic in the privacy policy by
+whoever answers for it.
+
 ## Not in this release
 
-Loans, gam'eya and reminders, budgets, invoicing, credit cards, notifications, onboarding, imports, AI, the public API and the phone apps.
+Loans, gam'eya and reminders, budgets, invoicing, credit cards, notifications, imports, the public API and the phone apps.
 The public pages say so. Before the apps go to the stores, `apps/mobile/store` and the listing texts need another look: they
 describe the full product (`docs/store-release.md`).

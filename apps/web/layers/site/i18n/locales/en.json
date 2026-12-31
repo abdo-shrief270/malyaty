@@ -30,18 +30,45 @@
       },
       "features_title": "What you can do today",
       "features": {
-        "accounts": { "title": "All your accounts together", "text": "Cash, bank, mobile wallet and card, in more than one currency. Total balance in yours." },
-        "entry": { "title": "Spent, received, moved", "text": "An amount, an account, and you are done. Save what repeats and record it with one tap, and keep the receipt with it." },
-        "dues": { "title": "Money owed, both ways", "text": "Who owes you and whom you owe, with due dates and payments in parts." },
-        "reports": { "title": "Where the money went", "text": "By category, month by month, and how your balance changed. Every number leads to what is behind it." },
-        "together": { "title": "Together, with privacy", "text": "Invite your family or your team, choose what each may do, and keep an account of your own that nobody else sees." },
-        "check": { "title": "Numbers you can trust", "text": "Type what is really in the account. The app shows the difference and records the correction." }
+        "accounts": {
+          "title": "All your accounts together",
+          "text": "Cash, bank, mobile wallet and card, in more than one currency. Total balance in yours."
+        },
+        "entry": {
+          "title": "Spent, received, moved",
+          "text": "An amount, an account, and you are done. Save what repeats and record it with one tap, and keep the receipt with it."
+        },
+        "dues": {
+          "title": "Money owed, both ways",
+          "text": "Who owes you and whom you owe, with due dates and payments in parts."
+        },
+        "reports": {
+          "title": "Where the money went",
+          "text": "By category, month by month, and how your balance changed. Every number leads to what is behind it."
+        },
+        "together": {
+          "title": "Together, with privacy",
+          "text": "Invite your family or your team, choose what each may do, and keep an account of your own that nobody else sees."
+        },
+        "check": {
+          "title": "Numbers you can trust",
+          "text": "Type what is really in the account. The app shows the difference and records the correction."
+        }
       },
       "for_title": "Who it is for",
       "for": {
-        "person": { "title": "You and your home", "text": "Your salary, your spending and what you put aside, alone or with the family." },
-        "freelancer": { "title": "Freelancers", "text": "Income in more than one currency, and which client has not paid yet." },
-        "company": { "title": "Small companies", "text": "Cash, bank and custody in one place, with a role for each member." }
+        "person": {
+          "title": "You and your home",
+          "text": "Your salary, your spending and what you put aside, alone or with the family."
+        },
+        "freelancer": {
+          "title": "Freelancers",
+          "text": "Income in more than one currency, and which client has not paid yet."
+        },
+        "company": {
+          "title": "Small companies",
+          "text": "Cash, bank and custody in one place, with a role for each member."
+        }
       },
       "honest_title": "Good to know",
       "honest": {
@@ -73,6 +100,7 @@
             "money": "What you record: accounts and balances, transactions, categories, notes, and money owed.",
             "people": "People you add as contacts: a name, and a phone number, email address or notes if you write them. Add only what you need, and only what you may share.",
             "files": "Files you attach, such as receipts. A photo can hold the place where it was taken. Remove that first if you do not want us to keep it.",
+            "chats": "Your chats with Claude, if you use it, and what it prepared for you in them. Only you can read them.",
             "technical": "Sign-ins and changes: the kind of device or browser, the IP address, the time, and what was changed. This protects your account and shows the members of a workspace who did what."
           },
           "after": "We never ask for a full card number or for the password of your bank. Please do not write them in notes either."
@@ -92,6 +120,7 @@
             "members": "The members of your workspace, according to their role. Nobody else in the workspace sees a private account or what is recorded in it. If you pay a shared amount from a private account, the others see the amount and the day.",
             "support": "Our support team, only when it is needed to help you or to protect the service. Opening your account needs a written reason, lasts a limited time and is recorded.",
             "providers": "The companies that host our servers, keep our backups and deliver our emails. They work for us and may not use the data for themselves. Some of them may be outside your country.",
+            "claude": "Anthropic, the company that makes Claude, only if you agree to it in the app. What you write to Claude goes there, with the money data needed to answer: accounts, amounts, categories, and the names of contacts. Anthropic is outside your country. It deletes this within 30 days, and keeps it longer only where the law or its rules against misuse need it.",
             "authorities": "Authorities, only where the law obliges us."
           },
           "after": "Daily exchange rates come from a public source. We send it nothing about you."
@@ -110,6 +139,7 @@
           "title": "How long we keep it",
           "items": {
             "open": "As long as your account is open.",
+            "chats": "Your chats with Claude until you delete them, or stop using Claude in Settings.",
             "closed": "When you delete your account or close a workspace, access ends at once. After 30 days the data is removed for good.",
             "backups": "Backups are deleted after 30 days, so the last copy is gone 60 days after you asked at the latest.",
             "shared": "What you recorded in a workspace that belongs to somebody else stays there for its members, without your name on it. Your private accounts there are removed with your account. Where they paid part of something shared, the amount and the day stay, so that the others' numbers stay right."
@@ -121,6 +151,7 @@
             "see": "See and correct your data in the app.",
             "take": "Take a copy of it: Settings, then “Your data”. It holds everything in the workspaces you own, and what you recorded in the workspaces of others.",
             "delete": "Delete your account in the same place.",
+            "claude": "Stop using Claude in Settings. That deletes your chats, and everything else goes on working.",
             "withdraw": "Take back your consent at any time. Since the service cannot run without this data, that means deleting your account.",
             "complain": "Ask us about your data or object to how we use it, and complain to the data protection authority in your country. In Egypt that is the Personal Data Protection Center."
           }
@@ -182,7 +213,7 @@
         },
         "limits": {
           "title": "What we cannot promise",
-          "text": "This is an early version. We work to keep it right and running, but it can stop or contain a mistake, and exchange rates are approximate. Check important numbers against your bank before you decide on them. As far as the law allows, we are not liable for losses from relying on the service alone. Nothing here takes away a right the law gives you."
+          "text": "This is an early version. We work to keep it right and running, but it can stop or contain a mistake, and exchange rates are approximate. Claude can misunderstand you: look at each card before you approve it. Check important numbers against your bank before you decide on them. As far as the law allows, we are not liable for losses from relying on the service alone. Nothing here takes away a right the law gives you."
         },
         "end": {
           "title": "Ending",
@@ -208,12 +239,30 @@
       "contact_text": "Tell us what you did and what you saw. Do not send passwords, codes or card numbers. We will never ask for them.",
       "questions_title": "Common questions",
       "questions": {
-        "email": { "title": "The confirmation email did not arrive", "text": "Look in the spam folder first. Then sign in and choose “Send the link again” at the top of the page." },
-        "password": { "title": "I forgot my password", "text": "Choose “Forgot your password?” on the sign-in page. The link we send works for 60 minutes." },
-        "device": { "title": "I lost the phone with my sign-in codes", "text": "Use one of the recovery codes you saved. Each works once. Without them, write to us from the email address of your account." },
-        "balance": { "title": "The balance is not what my bank shows", "text": "Open the account and choose “Check the balance”. Type the real balance and the app records the difference." },
-        "bank": { "title": "Is it connected to my bank?", "text": "No. You record what you spend and receive yourself." },
-        "phone": { "title": "Is there a phone app?", "text": "Not in the app stores yet. You can put the site on your phone like an app: sign in, open the menu and choose “Install the app”." }
+        "email": {
+          "title": "The confirmation email did not arrive",
+          "text": "Look in the spam folder first. Then sign in and choose “Send the link again” at the top of the page."
+        },
+        "password": {
+          "title": "I forgot my password",
+          "text": "Choose “Forgot your password?” on the sign-in page. The link we send works for 60 minutes."
+        },
+        "device": {
+          "title": "I lost the phone with my sign-in codes",
+          "text": "Use one of the recovery codes you saved. Each works once. Without them, write to us from the email address of your account."
+        },
+        "balance": {
+          "title": "The balance is not what my bank shows",
+          "text": "Open the account and choose “Check the balance”. Type the real balance and the app records the difference."
+        },
+        "bank": {
+          "title": "Is it connected to my bank?",
+          "text": "No. You record what you spend and receive yourself."
+        },
+        "phone": {
+          "title": "Is there a phone app?",
+          "text": "Not in the app stores yet. You can put the site on your phone like an app: sign in, open the menu and choose “Install the app”."
+        }
       },
       "delete": {
         "title": "Delete your account and data",

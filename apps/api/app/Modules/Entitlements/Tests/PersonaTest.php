@@ -19,9 +19,9 @@ it('starts a freelancer with projects, invoices and more than one currency', fun
         ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 6))->toBe(['dashboard', 'transactions', 'invoices', 'projects', 'accounts', 'dues'])
         ->and(array_slice(array_column($answer->json('widgets'), 'key'), 0, 3))->toBe(['account_balances', 'dues_receivable', 'dues_payable'])
         ->and(array_column($answer->json('widgets'), 'key'))->toContain('invoices_unpaid')
-        ->and(array_unique(array_map(fn (string $module) => $answer->json("modules.{$module}.state"), ['multi_currency', 'projects', 'invoicing', 'scheduled', 'people_ledger'])))->toBe(['enabled'])
+        ->and(array_unique(array_map(fn (string $module) => $answer->json("modules.{$module}.state"), ['assistant', 'multi_currency', 'projects', 'invoicing', 'scheduled', 'people_ledger'])))->toBe(['enabled'])
         ->and($answer->json('modules.time_tracking.state'))->toBe('available')->and($answer->json('modules.shared_expenses.state'))->toBe('available');
-    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->pluck('enabled_via')->all())->toBe(array_fill(0, 5, 'onboarding')));
+    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->pluck('enabled_via')->all())->toBe(array_fill(0, 6, 'onboarding')));
 });
 
 it('starts everybody else with the three things that move money', function (string $type, string $fifth, array $states) {

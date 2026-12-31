@@ -88,7 +88,7 @@ export function useWorkspaces() {
     moving.value = true
     try {
       await action()
-      const home = nuxtApp.$localePath(currentId.value ? '/app' : '/app/workspaces/new')
+      const home = nuxtApp.$localePath(currentId.value ? '/app' : welcomePath())
       await nuxtApp.runWithContext(() => navigateTo(home))
     } finally {
       moving.value = false

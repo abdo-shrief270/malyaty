@@ -16,7 +16,7 @@ export function useSettingsNav() {
   const group = (name: 'account' | 'workspace') =>
     computed<SettingsNavItem[]>(() =>
       listSettingsSections()
-        .filter((section) => section.group === name && (!section.permission || can(section.permission)))
+        .filter((section) => section.group === name && (!section.permission || can(section.permission)) && (!section.when || section.when()))
         .map((section) => ({ key: section.key, label: t(section.label), to: localePath(section.to) })),
     )
 

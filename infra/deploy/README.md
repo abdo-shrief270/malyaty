@@ -60,6 +60,17 @@ new password, finished copy of the data and deleted account is one email. When t
 minutes and then counts as failed. Nothing tells you that yet: look at Horizon. After midnight UTC, `php artisan queue:retry all` in the `app` container sends what failed; a link for a new password (60 minutes) is too old by then. If this happens more than once, it is time
 for the paid plan.
 
+## Claude
+
+The chat and the typed answers of the onboarding use the Claude API. Without a key both are hidden.
+
+1. In the [Claude Console](https://platform.claude.com), make a workspace for this app with a monthly spend limit, and an API key in it.
+2. Put the key into `ANTHROPIC_API_KEY` and apply the settings (above). Until then its value is `null`.
+3. Open the app, agree, and write "I paid 50 for coffee". A card appears after some seconds.
+
+The model set in the app needs an organization with 30 days of data retention at Anthropic. Costs and the other settings:
+`apps/api/app/Modules/Ai/README.md`.
+
 ## The first super-admin
 
 The super-admin panel is at `https://<domain>/admin`. Nobody has it by default and no page or endpoint gives it: it is
