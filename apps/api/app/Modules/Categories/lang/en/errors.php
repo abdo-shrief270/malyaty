@@ -11,6 +11,7 @@ return [
     'parent_is_child' => 'Categories have two levels. Choose a category that is not inside another one.',
     'parent_is_self' => 'A category cannot be inside itself.',
     'parent_is_archived' => 'This category is archived.',
+    'parent_is_not_counted' => 'What is recorded in this category does not count as income or spending, so nothing can go inside it.',
     'parent_of_children' => 'This category has categories inside it, so it cannot go inside another one.',
     'parent_of_other_kind' => 'An income category cannot go inside an expense category, nor the other way around.',
     'kind_of_parent' => 'A category has the same type as the one it is inside.',

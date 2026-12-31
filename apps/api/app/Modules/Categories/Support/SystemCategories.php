@@ -61,11 +61,27 @@ final class SystemCategories
             throw new InvalidArgumentException("The system category [{$category->key}] is defined already.");
         }
         $parent = $category->parent === null ? null : $this->get($category->parent);
-        if ($parent !== null && ($parent->parent !== null || $parent->kind !== $category->kind)) {
-            throw new InvalidArgumentException("The system category [{$category->key}] needs a parent of its kind that has no parent itself.");
+        if ($parent !== null && ($parent->parent !== null || $parent->kind !== $category->kind || $parent->isCounted !== $category->isCounted)) {
+            throw new InvalidArgumentException("The system category [{$category->key}] needs a parent of its kind that has no parent itself and counts as it does.");
         }
 
         $this->definitions[$category->key] = $category;
+    }
+
+    /**
+     * The keys of the categories whose lines are neither income nor spending: money lent, borrowed and paid back.
+     *
+     * @return list<string>
+     */
+    public function notCounted(): array
+    {
+        return array_values(array_keys(array_filter($this->definitions, fn (SystemCategory $category) => ! $category->isCounted)));
+    }
+
+    /** Whether what is recorded in the category is income or spending. */
+    public function counts(Category $category): bool
+    {
+        return $category->system_key === null || ($this->find($category->system_key)->isCounted ?? true);
     }
 
     public function find(string $key): ?SystemCategory

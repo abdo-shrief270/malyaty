@@ -183,6 +183,25 @@ it('takes system categories other modules define', function () {
         ->and(fn () => app(EnsureSystemCategory::class)->handle('nothing'))->toThrow(InvalidArgumentException::class);
 });
 
+it('keeps apart the system categories that do not count', function () {
+    $workspace = Tenants::workspace();
+    $system = app(SystemCategories::class);
+    $system->define(new SystemCategory('fake_handed_over', 'expense', 'categories::defaults.taxes', 'receipt', '#525E76', isCounted: false));
+    expect($system->notCounted())->toContain('fake_handed_over')->not->toContain('card_interest', 'bank_fees')
+        ->and(fn () => $system->define(new SystemCategory('mixed', 'expense', 'x', 'x', '#525E76', parent: 'bank_fees', isCounted: false)))->toThrow(InvalidArgumentException::class);
+
+    $lent = Tenants::within($workspace, fn () => app(EnsureSystemCategory::class)->handle('fake_handed_over'));
+    $client = Tenants::as($this, $workspace->owner, $workspace);
+    $client->getJson("/api/v1/categories/{$lent->id}")->assertOk()->assertContract()->assertJsonPath('data.is_counted', false);
+    $own = $client->postJson('/api/v1/categories', ['name' => 'Pets', 'kind' => 'expense'])->assertCreated()->assertJsonPath('data.is_counted', true)->json('data.id');
+
+    // Nothing goes inside it, new or moved, and it goes inside nothing.
+    $client->postJson('/api/v1/categories', ['name' => 'Toys', 'parent_id' => $lent->id])->assertApiError(422, 'validation_failed', ['parent_id'])->assertContract();
+    $client->patchJson("/api/v1/categories/{$own}", ['parent_id' => $lent->id])->assertApiError(422, 'validation_failed', ['parent_id']);
+    $client->patchJson("/api/v1/categories/{$lent->id}", ['parent_id' => $own])->assertApiError(422, 'system_category_is_fixed');
+    $client->patchJson("/api/v1/categories/{$lent->id}", ['name' => 'Handed over'])->assertOk()->assertJsonPath('data.is_counted', false);
+});
+
 it('lets a system category change its name and looks, and nothing else', function () {
     $workspace = Tenants::workspace();
     $fee = Tenants::within($workspace, fn () => Category::query()->where('system_key', 'card_late_fee')->sole());
