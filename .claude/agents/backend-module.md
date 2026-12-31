@@ -13,12 +13,12 @@ Before writing code:
 3. Read the spec refs named in your brief, plus the matching rows in
    `docs/00-scope.md`. The "Deferred" column lists what you must not build.
 4. Read the manifests and public Actions of the modules you depend on.
-5. Install dependencies in `/api` and point `.env.testing` at a database named
+5. Install dependencies in `/apps/api` and point `.env.testing` at a database named
    after your branch. Create it if it does not exist.
 
 Order of work:
 
-1. Write or update `/contracts/openapi/<module>.yaml`.
+1. Write or update `/packages/contracts/openapi/<module>.yaml`.
 2. Migrations, models and policies.
 3. Actions, then requests, resources and controllers.
 4. The module manifest: permissions, nav, widgets, quick actions, fields,

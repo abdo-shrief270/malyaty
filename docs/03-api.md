@@ -1,7 +1,7 @@
 # 03 — API
 
 REST over JSON, versioned under `/api/v1`. The per-module OpenAPI files in
-`/contracts/openapi/` are the binding contract. This file fixes the
+`/packages/contracts/openapi/` are the binding contract. This file fixes the
 conventions and lists the endpoint map so contracts stay consistent across
 modules.
 
@@ -197,7 +197,7 @@ GET  /referral
 
 A browser session of a super-admin only, never a token. Every change needs a
 recent second factor. The rules are in the head of
-`/contracts/openapi/admin.yaml`.
+`/packages/contracts/openapi/admin.yaml`.
 
 ```
 GET  /admin/session                   may this session use the panel

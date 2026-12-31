@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Push the app's Google Play store listing from the repo (``mobile/store/listing.json``) through the Google Play
+"""Push the app's Google Play store listing from the repo (``apps/mobile/store/listing.json``) through the Google Play
 Developer API (androidpublisher v3, edits).
 
 One edit per run, for every listing language (the default language first): edits.insert → per language

@@ -233,13 +233,13 @@ Exports already in place, all made from those files:
 
 | Where | Files |
 |---|---|
-| Web | `web/public/favicon.ico` (16, 32, 48), `favicon.svg`, `apple-touch-icon.png` |
+| Web | `apps/web/public/favicon.ico` (16, 32, 48), `favicon.svg`, `apple-touch-icon.png` |
 | Android | Adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml`: `primary` background, the mark as a vector foreground and as the themed icon) and the `mipmap-*/ic_launcher.png` fallbacks |
-| iOS | `mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
-| Google Play | `mobile/store/google-play/icon-512.png` and `<ar|en-US>/feature-graphic-1024x500.png` |
+| iOS | `apps/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
+| Google Play | `apps/mobile/store/google-play/icon-512.png` and `<ar|en-US>/feature-graphic-1024x500.png` |
 
 Store screenshots are not made from mockups. They are taken from the
-finished app, as `mobile/store/google-play/README.md` describes.
+finished app, as `apps/mobile/store/google-play/README.md` describes.
 
 ## 10. Open points
 

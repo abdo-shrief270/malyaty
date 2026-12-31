@@ -1,4 +1,4 @@
-# Laravel API: style, static analysis and tests against PostgreSQL and Redis, on every change under api/.
+# Laravel API: style, static analysis and tests against PostgreSQL and Redis, on every change under apps/api/.
 name: API
 
 on:
@@ -7,11 +7,11 @@ on:
   push:
     branches-ignore: ["dependabot/**"]
     paths:
-      - "api/**"
+      - "apps/api/**"
       - ".github/workflows/api.yml"
   pull_request:
     paths:
-      - "api/**"
+      - "apps/api/**"
       - ".github/workflows/api.yml"
 
 concurrency:
@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 25
     defaults:
       run:
-        working-directory: api
+        working-directory: apps/api
     services:
       postgres:
         image: postgres:17-alpine
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.cache/composer/files
-          key: composer-${{ hashFiles('api/composer.lock') }}
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
       - run: composer install --no-interaction --no-progress --prefer-dist
       # .env.testing names the test database; the tests refuse to run on any database without "test" in its name.
       - run: cp .env.example .env && cp .env.testing.example .env.testing && php artisan key:generate
