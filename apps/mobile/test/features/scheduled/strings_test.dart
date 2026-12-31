@@ -58,6 +58,7 @@ void main() {
 
     // Put together at run time, or read by the shell.
     final made = [
+      for (final widget in scheduledFeature.homeWidgets.keys) 'home.widget.$widget',
       'nav.scheduled',
       for (final direction in FlowDirection.values)
         for (final key in [

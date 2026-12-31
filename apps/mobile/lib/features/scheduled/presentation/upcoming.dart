@@ -12,6 +12,9 @@ import 'scheduled_form_screen.dart';
 import 'scheduled_providers.dart';
 import 'scheduled_screen.dart';
 
+/// The key of the widget on the home page. Its name is the string `home.widget.<key>`.
+const upcomingKey = 'upcoming';
+
 /// The home widget `upcoming`: what is late, due today and coming within a month. What waits is answered right there.
 class UpcomingDays extends ConsumerWidget {
   const UpcomingDays({super.key});
@@ -27,7 +30,7 @@ class UpcomingDays extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
-          title: context.t('home.widget.upcoming'),
+          title: context.t('home.widget.$upcomingKey'),
           actionLabel: hasDays && ref.watch(canProvider('scheduled.view')) ? context.t('scheduled.widget.all') : null,
           onAction: () => openScheduled(context),
         ),

@@ -14,6 +14,6 @@ export 'presentation/scheduled_screen.dart' show openScheduled;
 final scheduledFeature = Feature(
   key: 'scheduled',
   screens: {'scheduled': (_) => const ScheduledScreen()},
-  homeWidgets: {'upcoming': (_, _) => const UpcomingDays()},
+  homeWidgets: {upcomingKey: (_, _) => const UpcomingDays()},
   strings: const {'ar': scheduledAr, 'en': scheduledEn},
 );
