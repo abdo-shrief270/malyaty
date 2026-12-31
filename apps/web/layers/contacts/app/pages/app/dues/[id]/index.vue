@@ -118,6 +118,9 @@ async function reopen(): Promise<void> {
       <UiNotice v-if="shown.origin" data-testid="due-origin">
         {{ shown.kind === 'other' ? t('dues.origin.other') : t('dues.origin.of_kind', { kind: t(`dues.kinds.${shown.kind}`) }) }}
         {{ t('dues.origin.changed_there') }}
+        <template v-if="shown.origin.type === 'invoice' && can('invoicing.view')" #action>
+          <UiButton :to="localePath(`/app/invoices/${shown.origin.id}`)" variant="secondary" size="sm" data-testid="due-invoice">{{ t('dues.origin.open_invoice') }}</UiButton>
+        </template>
       </UiNotice>
 
       <div class="grid items-start gap-[22px] lg:grid-cols-2">
