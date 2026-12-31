@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Push the app's App Store listing from the repo (``mobile/store/listing.json``) through the App Store Connect API.
+"""Push the app's App Store listing from the repo (``apps/mobile/store/listing.json``) through the App Store Connect API.
 
 What it sets, in order: the content-rights declaration; the app info being prepared (primary category; each
 locale's name, subtitle and privacy policy URL; the age-rating declaration); the editable App Store version (created

@@ -37,7 +37,7 @@ Every night: the database and the uploaded files, locked on the server before th
 gone after **30 days**; the bucket's own rule does that. A restore test runs every month by itself, and its failure rings.
 
 After a restore, run `php artisan account:purge` in the `app` container before people come back: the backup may still hold people who
-are gone (`api/app/Modules/AccountData/README.md`).
+are gone (`apps/api/app/Modules/AccountData/README.md`).
 
 ## Email
 

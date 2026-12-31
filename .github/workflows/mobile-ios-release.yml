@@ -69,7 +69,7 @@ jobs:
     environment: ${{ inputs.environment }}
     defaults:
       run:
-        working-directory: mobile
+        working-directory: apps/mobile
     env:
       BUNDLE_ID: com.malyaty.app
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
@@ -167,7 +167,7 @@ jobs:
         run: app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -1)"
 
       # Uploads, waits for Apple's processing, creates (or reuses) the App Store version with the listing text of every
-      # locale from mobile/store/ (descriptions shared with Google Play, keywords and URLs in store/app-store/<locale>.json),
+      # locale from apps/mobile/store/ (descriptions shared with Google Play, keywords and URLs in store/app-store/<locale>.json),
       # attaches the build and submits it for review. Category, age rating, name/subtitle, screenshots and App Review
       # information were synced by the step above; App Privacy is set once in App Store Connect.
       - name: Upload and submit for App Store review

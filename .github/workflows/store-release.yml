@@ -6,7 +6,7 @@
 # "Mobile iOS release" with submit = app_store_review.
 # Each job is the platform's own release workflow (mobile-release.yml, mobile-ios-release.yml), with the repository's
 # and the production environment's secrets; docs/store-release.md lists them and the one-time store setup. The
-# version name comes from mobile/pubspec.yaml; bump it there before tagging when the previous version is already live
+# version name comes from apps/mobile/pubspec.yaml; bump it there before tagging when the previous version is already live
 # (the App Store refuses new builds for a released version).
 #
 # A tag releases to the stores only while the repository variable STORE_RELEASE is "true": set it once the store

@@ -9,14 +9,14 @@ no workflow for a tag that a workflow made.
 | `store-release.yml` (**Store release**) | `v*` tag, or by hand (choose platforms and track) | Calls the two release workflows below: Android → Google Play closed testing (`alpha`), iOS → TestFlight |
 | `mobile-release.yml` (**Mobile release**) | by hand, or from Store release | Signed App Bundle or APK; optional upload to a Play track |
 | `mobile-ios-release.yml` (**Mobile iOS release**) | by hand, or from Store release | Signed IPA; TestFlight, or `submit: app_store_review` to send a version to App Review |
-| `store-listing.yml` (**Store listing**) | by hand | Texts, category, age rating, review information and screenshots, in Arabic and English, from `mobile/store/listing.json` |
-| `store-tools.yml` (**Store tools**) | on changes to `tools/store` or `mobile/store` | Tests and a dry run of the listing |
+| `store-listing.yml` (**Store listing**) | by hand | Texts, category, age rating, review information and screenshots, in Arabic and English, from `apps/mobile/store/listing.json` |
+| `store-tools.yml` (**Store tools**) | on changes to `tools/store` or `apps/mobile/store` | Tests and a dry run of the listing |
 | `mobile-build.yml` (**Mobile build**) | pull requests that touch the native projects | Compiles Android and iOS unsigned, so a broken build shows before a release |
 
 Going live stays a deliberate step: Play Console → the closed release → **Promote release** → Production, and the iOS
 release workflow with `submit: app_store_review`.
 
-**Versions.** The version name comes from `mobile/pubspec.yaml` (`version: 1.2.0+…`); bump it before tagging once the
+**Versions.** The version name comes from `apps/mobile/pubspec.yaml` (`version: 1.2.0+…`); bump it before tagging once the
 previous version is live (the App Store refuses new builds for a released version). The build number is the minutes
 since 2026-01-01 UTC, so it grows across all the workflows above.
 
@@ -64,7 +64,7 @@ and the App Store profile from it; later runs reuse them.
    Production access can be requested, so start this early.
 4. **App content**: privacy policy, app access (a synthetic test account), ads (none), content rating, target
    audience, financial features declaration, data safety, government app (no); and the category (Finance) under Store
-   settings. `mobile/store/google-play/README.md` keeps the answers, also what the photos and files people attach mean
+   settings. `apps/mobile/store/google-play/README.md` keeps the answers, also what the photos and files people attach mean
    for data safety.
 5. **First upload**: until the app has a published release, Play accepts only `draft` releases from the API. The
    release workflow handles this: when Play refuses a `completed` release it uploads the same bundle again as a
@@ -86,14 +86,14 @@ and the App Store profile from it; later runs reuse them.
 5. **Store listing** (store `app_store`) sets the category, age rating, texts, copyright, review information and
    screenshots. An iOS release with `submit: app_store_review` does all of it itself before the build and stops at
    once when a `STORE_REVIEW_*` value or a screenshot is missing.
-6. **Not in Apple's API, so by hand once**: App Privacy (Publish; answers in `mobile/store/app-store/README.md`),
+6. **Not in Apple's API, so by hand once**: App Privacy (Publish; answers in `apps/mobile/store/app-store/README.md`),
    Pricing and Availability, and the Digital Services Act trader status (App Information; needed when the app is
    offered in an EU country). A submission blocked with "unfulfilled compliance requirement" points at one of these.
 
 ## Before the first submission
 
 - Register `malyaty.online` and publish the privacy policy, support and marketing pages: both stores open the URLs in
-  `mobile/store/listing.json` and the `app-store/*.json` files.
+  `apps/mobile/store/listing.json` and the `app-store/*.json` files.
 - Review the listing texts: they are a first draft written from the scope, before product design and branding.
-- Add the screenshots to `mobile/store/` once the screens exist (the icon and the feature graphics are there), then
+- Add the screenshots to `apps/mobile/store/` once the screens exist (the icon and the feature graphics are there), then
   run **Store listing** with `dry_run` on to check sizes and limits, and again with it off.

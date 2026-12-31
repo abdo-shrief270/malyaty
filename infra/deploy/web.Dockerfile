@@ -3,7 +3,7 @@ FROM node:22-bookworm-slim AS build
 RUN corepack enable
 WORKDIR /src
 # Some of the web app's tests and scripts read beside it; the build itself needs only this folder.
-COPY web/ ./
+COPY apps/web/ ./
 RUN pnpm install --frozen-lockfile
 # The addresses and names are written into the pages, so they are needed here. The privacy policy and the terms must say
 # who runs the service and how to reach them: an empty value stops the build.
