@@ -35,6 +35,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
   /// Somebody pressed "next": what is missing says so.
   bool _checked = false;
+
+  /// A failure, or [TooSoonToChange].
   Object? _error;
 
   final _words = TextEditingController();
@@ -146,7 +148,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     });
     try {
       await ref.read(onboardingProvider.notifier).complete(context.strings);
-    } on ApiFailure catch (failure) {
+    } on Exception catch (failure) {
       if (mounted) setState(() => _error = failure);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -226,8 +228,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       OnboardingStep.review => (
         Review(onChange: _busy ? null : _show),
         [
-          FormError(_error),
-          if (_error != null && answers.isUnsure)
+          if (_error is TooSoonToChange)
+            Semantics(liveRegion: true, child: StatusText(context.t('onboarding.review.wait')))
+          else
+            FormError(_error),
+          if (_error is ApiFailure && answers.isUnsure)
             Text(context.t('onboarding.review.uncertain'), style: AppText.caption),
           if (_error != null) const SizedBox(height: AppSpacing.md),
           AppButton(
@@ -346,13 +351,18 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       Text(context.t('onboarding.or'), style: AppText.caption),
       const SizedBox(height: AppSpacing.sm),
     ],
-    ClaudeBox(
+    KeyedSubtree(
       key: _boxKey,
-      controller: _words,
-      placeholder: context.t('onboarding.${step.name}.placeholder'),
-      label: context.t('onboarding.or'),
-      maxLength: 1000,
-      onSend: _send,
+      child: ClaudeBox(
+        // One for each question: another question closes the microphone. The words stay.
+        key: ValueKey(step),
+        controller: _words,
+        placeholder: context.t('onboarding.${step.name}.placeholder'),
+        label: context.t('onboarding.or'),
+        maxLength: 1000,
+        withVoice: true,
+        onSend: _send,
+      ),
     ),
     if (_wordsError case final String said)
       Padding(

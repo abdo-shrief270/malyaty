@@ -34,7 +34,6 @@ const Map<String, String> aiAr = {
   'claude.settings.unavailable': 'لا يمكن استخدام Claude هنا بعد.',
   'claude.settings.stop': 'إيقافه وحذف محادثاتي',
   'claude.settings.stop_title': 'هل توقف استخدام Claude؟',
-  'claude.settings.stop_text':
-      'تُحذف كل محادثاتك نهائيًا، في كل مساحات العمل. ما حفظته منها يبقى. ويمكنك البدء من جديد في أي وقت.',
+  'claude.settings.stop_text': 'تُحذف كل محادثاتك وما كتبه Claude عن شهورك نهائيًا، في كل مساحات العمل. ما حفظته منها يبقى. ويمكنك البدء من جديد في أي وقت.',
   'claude.settings.stopped': 'حُذفت محادثاتك. لن يُرسل شيء إلى Claude بعد الآن.',
 };

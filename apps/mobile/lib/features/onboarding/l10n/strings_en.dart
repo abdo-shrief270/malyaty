@@ -59,4 +59,5 @@ const onboardingEn = <String, String>{
   'onboarding.review.note': 'Nothing is saved until you press start.',
   'onboarding.review.uncertain':
       'We could not find out whether it arrived. Press start again: you will not get it twice.',
+  'onboarding.review.wait': 'Your first answers may still be on their way. Wait two minutes before you send changed ones, so that you do not get it twice.',
 };

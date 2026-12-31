@@ -53,13 +53,14 @@ class AssistantApi {
   Future<Uint8List> photo(String messageId) async =>
       (await _api.download('/assistant/messages/$messageId/photo')).bytes;
 
-  /// Does what the card says. Only for a tap of the member on the card they see.
-  Future<AssistantAction> confirm(String id) => _decide(id, 'confirm');
+  /// Does what the card says. Only for a tap of the member on the card they see, which [revision] names.
+  Future<AssistantAction> confirm(String id, {required int revision}) =>
+      _decide(id, 'confirm', body: {'revision': revision});
 
   Future<AssistantAction> dismiss(String id) => _decide(id, 'dismiss');
 
-  Future<AssistantAction> _decide(String id, String answer) async =>
-      AssistantAction.fromJson(_data(await _api.post('/assistant/actions/$id/$answer')));
+  Future<AssistantAction> _decide(String id, String answer, {Json? body}) async =>
+      AssistantAction.fromJson(_data(await _api.post('/assistant/actions/$id/$answer', body: body)));
 
   /// What is written about a month. Without [month] it is the one worth looking at today. Asks Claude nothing.
   Future<Insight> insight([String? month]) async =>

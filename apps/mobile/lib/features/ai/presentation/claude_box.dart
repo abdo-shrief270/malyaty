@@ -11,6 +11,7 @@ import '../../../core/widgets/widgets.dart';
 import '../domain/speech.dart';
 import 'claude_parts.dart';
 import 'claude_providers.dart';
+import 'in_front.dart';
 
 /// The round box to write to Claude in, with its send button. It grows with the text. While [pending] the text can be
 /// written but not sent. The parent empties the [controller] once the text is on its way.
@@ -54,7 +55,7 @@ class ClaudeBox extends ConsumerStatefulWidget {
   ConsumerState<ClaudeBox> createState() => _ClaudeBoxState();
 }
 
-class _ClaudeBoxState extends ConsumerState<ClaudeBox> {
+class _ClaudeBoxState extends ConsumerState<ClaudeBox> with InFront {
   static const double _radius = 26;
 
   /// In the plain storage of this phone, once its user has read who may process the sound.
@@ -70,14 +71,17 @@ class _ClaudeBoxState extends ConsumerState<ClaudeBox> {
 
   /// A key of the strings: why there are no words.
   String? _voiceProblem;
-  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    // The microphone is never open behind another app. The phone's question for the permission does not hide this one.
-    _lifecycle = AppLifecycleListener(onHide: _drop);
     widget.controller.addListener(_onTyped);
+  }
+
+  /// The microphone is never open behind another app, page or tab. The phone's question for the permission hides nothing.
+  @override
+  void onInFront(bool isInFront) {
+    if (!isInFront) _drop();
   }
 
   @override
@@ -95,7 +99,6 @@ class _ClaudeBoxState extends ConsumerState<ClaudeBox> {
     unawaited(_hearing?.cancel());
     _hearing = null;
     widget.controller.removeListener(_onTyped);
-    _lifecycle.dispose();
     super.dispose();
   }
 
@@ -111,7 +114,7 @@ class _ClaudeBoxState extends ConsumerState<ClaudeBox> {
     if (hearing == null) return;
     _hearing = null;
     unawaited(hearing.cancel());
-    // Also from `didUpdateWidget`, where the box is about to be built.
+    // Also from `didUpdateWidget` and `onInFront`, where the box is about to be built.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) => mounted ? setState(() {}) : null)
       ..ensureVisualUpdate();

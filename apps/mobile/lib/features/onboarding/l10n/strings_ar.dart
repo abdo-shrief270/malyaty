@@ -58,4 +58,6 @@ const onboardingAr = <String, String>{
   'onboarding.review.other_accounts': 'إضافة حسابات أو إزالتها',
   'onboarding.review.note': 'لا يُحفظ شيء قبل أن تضغط ابدأ.',
   'onboarding.review.uncertain': 'لم نعرف هل وصل طلبك. اضغط ابدأ مرة أخرى: لن يتكرر شيء.',
+  'onboarding.review.wait':
+      'ربما ما زالت إجاباتك الأولى في الطريق. انتظر دقيقتين قبل إرسال إجابات معدّلة، حتى لا يتكرر شيء.',
 };
