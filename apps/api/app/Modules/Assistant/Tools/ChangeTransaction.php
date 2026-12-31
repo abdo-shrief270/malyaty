@@ -69,6 +69,8 @@ final class ChangeTransaction extends WriteTool
             ->change('category', TransactionCards::categories($before), TransactionCards::categories($after))
             ->change('contact', $before['contact']['name'] ?? null, $after['contact']['name'] ?? null)
             ->change('date', $before['occurred_on'], $after['occurred_on'], 'date')
+            // It follows the account, so another account can show it to everybody.
+            ->change('visibility', $before['visibility'], $after['visibility'], 'choice')
             ->links('transaction', $after['id']);
 
         return $card->hasRows() ? $card : throw Refusal::input('Nothing would change: it is like that already.');

@@ -289,6 +289,25 @@ it('leaves a private transaction private', function () {
     api($this, $member)->getJson('/api/v1/transactions')->assertJsonPath('data', []);
 });
 
+it('says so when others would see what was private, or not see what they saw', function () {
+    $everyone = 'Everyone who may see accounts here';
+    $box = Accounts::make($this->workspace, ['name' => 'Box', 'visibility' => 'private'], 5000, as: $this->owner);
+
+    $gift = Transactions::expense($this->workspace, $box, 500, ['description' => 'Gift'], as: $this->owner);
+    $share = proposed($this, 'change_transaction', ['transaction_id' => $gift->id, 'account_id' => $this->cash->id]);
+    expect(rows($share['card']))->toBe(['Account' => ['Box', 'Cash'], 'Who sees it' => ['Only you', $everyone]]);
+    confirm($this, $share['id'])->assertOk();
+    $hide = proposed($this, 'change_transaction', ['transaction_id' => $gift->id, 'account_id' => $box->id]);
+    expect(rows($hide['card']))->toMatchArray(['Who sees it' => [$everyone, 'Only you']]);
+
+    $category = ($this->category)();
+    $club = proposed($this, 'save_scheduled', ['kind' => 'subscription', 'title' => 'Club', 'amount' => '10', 'account_id' => $box->id, 'category_id' => $category->id, 'frequency' => 'monthly', 'starts_on' => '2027-01-01']);
+    expect(rows($club['card']))->toMatchArray(['Who sees it' => 'Only you']);
+    $id = confirm($this, $club['id'])->assertOk()->json('data.card.link.id');
+    $share = proposed($this, 'save_scheduled', ['scheduled_id' => $id, 'account_id' => $this->cash->id]);
+    expect(rows($share['card']))->toBe(['From' => ['Box', 'Cash'], 'Who sees it' => ['Only you', $everyone]]);
+});
+
 it('keeps what repeats: adds it, records a day, pauses and stops it', function () {
     $category = ($this->category)();
     $rent = proposed($this, 'save_scheduled', ['kind' => 'recurring_expense', 'title' => 'Rent', 'amount' => '300', 'account_id' => $this->cash->id, 'category_id' => $category->id, 'frequency' => 'monthly', 'starts_on' => '2027-01-01']);

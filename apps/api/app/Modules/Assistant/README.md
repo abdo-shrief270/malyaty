@@ -9,6 +9,10 @@ switch it off. Contract: `/packages/contracts/openapi/assistant.yaml`. It needs 
 tools the member may use and runs what it calls, a few rounds at most, then saves the answer. Clients poll. When no answer
 comes, `GiveUpMessage` marks it failed and gives the credit back.
 
+A chat belongs to its member alone. Support that acts as a user is refused every route here (`config/admin.php`). A chat that
+is deleted, or whose member takes the agreement back, is gone at once: an answer on its way stops before the next request to
+Claude, and no copy of a response is kept, which is why these routes do without the `idempotent` middleware.
+
 ## Tools
 
 A tool (`Tools/`) never touches a model or an Action of another module. It calls the routes of our own API through

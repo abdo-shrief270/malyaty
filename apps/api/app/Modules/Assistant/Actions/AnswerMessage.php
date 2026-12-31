@@ -87,6 +87,9 @@ final class AnswerMessage
         $definitions = $this->tools->definitions();
 
         for ($call = 0; $call < self::MAX_CALLS && microtime(true) - $started < self::LAST_CALL_AFTER; $call++) {
+            if (! $this->isAwaited($message)) {
+                return;
+            }
             $reply = $this->claude->ask(new AiRequest('assistant', $userId, $workspace->id, Instructions::SYSTEM, $messages, $definitions));
             if ($reply->toolCalls === []) {
                 $this->finish($message, ['content' => $reply->text]);
@@ -108,6 +111,12 @@ final class AnswerMessage
             throw new AiFailed(AiFailed::TOO_LONG);
         }
         $this->finish($message, []);
+    }
+
+    /** Deleted, also by taking the agreement back, or given up on. Nothing more goes to Claude then. */
+    private function isAwaited(Message $message): bool
+    {
+        return Message::query()->whereKey($message->id)->where('status', Message::THINKING)->exists();
     }
 
     /**

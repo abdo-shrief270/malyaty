@@ -459,6 +459,7 @@ assistant_conversations [Assistant] T
 assistant_messages [Assistant] T
   conversation_id fk | role enum(user,assistant) | content text
   figure jsonb? | suggestions jsonb? | status enum(thinking,done,failed) | error?
+  idempotency_key? (hashed, unique per workspace)
 
 assistant_actions [Assistant] T
   message_id fk | tool | input jsonb | card jsonb

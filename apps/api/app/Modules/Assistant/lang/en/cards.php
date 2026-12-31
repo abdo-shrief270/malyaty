@@ -43,7 +43,7 @@ return [
         'archived' => ['yes' => 'Yes', 'no' => 'No'],
         'cancelled' => ['yes' => 'Yes', 'no' => 'No'],
         'include_in_safe_to_spend' => ['yes' => 'Yes', 'no' => 'No'],
-        'visibility' => ['private' => 'Only you'],
+        'visibility' => ['private' => 'Only you', 'workspace' => 'Everyone who may see accounts here'],
         'status' => ['draft' => 'Draft', 'pending' => 'Waits for approval'],
         'mode' => ['auto' => 'Recorded by itself', 'confirm' => 'Asks you first'],
         'state' => ['active' => 'Active', 'paused' => 'Paused', 'completed' => 'Ended'],

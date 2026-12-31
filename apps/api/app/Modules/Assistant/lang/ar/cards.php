@@ -46,7 +46,7 @@ return [
         'archived' => ['yes' => 'نعم', 'no' => 'لا'],
         'cancelled' => ['yes' => 'نعم', 'no' => 'لا'],
         'include_in_safe_to_spend' => ['yes' => 'نعم', 'no' => 'لا'],
-        'visibility' => ['private' => 'أنت فقط'],
+        'visibility' => ['private' => 'أنت فقط', 'workspace' => 'كل من يُسمح له برؤية الحسابات هنا'],
         'status' => ['draft' => 'مسودة', 'pending' => 'في انتظار الموافقة'],
         'mode' => ['auto' => 'يُسجّل وحده', 'confirm' => 'يسألك أولًا'],
         'state' => ['active' => 'نشط', 'paused' => 'متوقف مؤقتًا', 'completed' => 'انتهى'],

@@ -8,7 +8,8 @@ Route::middleware('tenant')->group(function (): void {
     Route::get('assistant/conversations', [ConversationController::class, 'index']);
     Route::get('assistant/conversations/{id}', [ConversationController::class, 'show'])->whereUlid('id');
     Route::delete('assistant/conversations/{id}', [ConversationController::class, 'destroy'])->whereUlid('id');
-    Route::middleware(['throttle:assistant', 'idempotent'])->group(function (): void {
+    // `SendMessage` takes the Idempotency-Key itself.
+    Route::middleware('throttle:assistant')->group(function (): void {
         Route::post('assistant/conversations', [ConversationController::class, 'store']);
         Route::post('assistant/conversations/{id}/messages', [ConversationController::class, 'send'])->whereUlid('id');
     });

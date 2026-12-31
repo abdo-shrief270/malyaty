@@ -12,6 +12,11 @@
 # with their own permissions, through the API of the module it belongs to. A card shows what our API answered when the
 # change was tried, not what Claude says about it.
 #
+# Send an `Idempotency-Key` with a text. The same key again writes nothing and answers with the chat as it is now, for as long
+# as the chat is there: no copy of a response is kept.
+#
+# While a super-admin acts as the user, every route here answers `403 impersonation_forbidden`.
+#
 # One message is one `ai_credits` of the workspace's plan (`limits` in the capabilities), given back when no answer comes.
 openapi: 3.1.0
 info:

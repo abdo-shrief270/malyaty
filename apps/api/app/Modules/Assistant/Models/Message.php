@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property list<string>|null $suggestions
  * @property string $status
  * @property string|null $error
+ * @property string|null $idempotency_key
  * @property Carbon $created_at
  * @property-read Conversation $conversation
  * @property-read Collection<int, ProposedAction> $actions

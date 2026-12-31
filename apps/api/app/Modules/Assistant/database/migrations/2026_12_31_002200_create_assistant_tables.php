@@ -34,9 +34,12 @@ return new class extends Migration
             $table->jsonb('suggestions')->nullable();
             $table->string('status', 10);
             $table->string('error', 40)->nullable();
+            // Hashed with the member and the chat.
+            $table->char('idempotency_key', 64)->nullable();
             $table->timestampsTz();
             $table->unique(['id', 'workspace_id']);
             $table->index(['conversation_id', 'id']);
+            $table->unique(['workspace_id', 'idempotency_key']);
             $table->foreign(['conversation_id', 'workspace_id'])->references(['id', 'workspace_id'])->on('assistant_conversations')->cascadeOnDelete();
         });
         TenantTable::enum('assistant_messages', 'role', ['user', 'assistant']);

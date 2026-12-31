@@ -6,6 +6,7 @@ use App\Modules\Ai\Models\AiConsent;
 use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Ai\Support\AiGateway;
 use App\Modules\Auth\Models\User;
+use Closure;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Assert;
 use Psr\Http\Client\ClientInterface;
@@ -31,6 +32,9 @@ final class FakeClaude implements ClientInterface
     private array $answers = [];
 
     private int $ids = 0;
+
+    /** What happens elsewhere while Claude is busy with a request. */
+    public ?Closure $meanwhile = null;
 
     public static function install(User ...$agreed): self
     {
@@ -99,6 +103,9 @@ final class FakeClaude implements ClientInterface
         $this->headers[] = array_change_key_case(array_map(fn (array $values) => implode(', ', $values), $request->getHeaders()));
         $answer = array_shift($this->answers);
         Assert::assertNotNull($answer, 'The Claude API was asked once more than the test has answers for.');
+        if ($this->meanwhile !== null) {
+            ($this->meanwhile)();
+        }
 
         return new Response($answer[0], ['Content-Type' => 'application/json'], (string) json_encode($answer[1]));
     }

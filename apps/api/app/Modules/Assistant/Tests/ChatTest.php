@@ -128,6 +128,33 @@ it('sends nothing before the member agreed, and forgets everything when they tak
     expect($this->claude->requests)->toHaveCount(2);
 });
 
+it('asks Claude nothing more once the chat is gone', function (string $table) {
+    $this->claude->calls('list_accounts');
+    $this->claude->meanwhile = fn () => Tenants::within($this->workspace, fn () => DB::table($table)->delete());
+
+    api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi']);
+
+    expect($this->claude->requests)->toHaveCount(1)
+        ->and(Tenants::within($this->workspace, fn () => Message::query()->count()))->toBe(0);
+})->with(['the chat' => 'assistant_conversations', 'the agreement' => 'ai_consents']);
+
+it('writes once for the same key, and keeps nothing of a chat that is deleted', function () {
+    $this->claude->says('Hello')->says('Fine');
+    $send = fn (string $path, string $text, string $key = 'one') => api($this)->withHeader('Idempotency-Key', $key)->postJson("/api/v1/assistant/conversations{$path}", ['text' => $text]);
+
+    $id = $send('', 'Unmistakable')->assertCreated()->json('data.id');
+    expect($send('', 'Unmistakable')->assertSuccessful()->assertContract()->json('data.id'))->toBe($id);
+    $send('', 'Something else')->assertApiError(422, 'idempotency_key_reused');
+    $send('', 'Hi', '')->assertApiError(422, 'validation_failed');
+    // The same key in another place is another one.
+    $send("/{$id}/messages", 'Unmistakable')->assertOk();
+    $send("/{$id}/messages", 'Unmistakable')->assertOk()->assertJsonCount(4, 'data.messages');
+    expect($this->claude->requests)->toHaveCount(2)->and(creditsUsed($this))->toBe(2);
+
+    api($this)->deleteJson("/api/v1/assistant/conversations/{$id}")->assertNoContent();
+    expect(DB::table('idempotency_keys')->count())->toBe(0);
+});
+
 it('gives the credit back when no answer comes', function () {
     $this->claude->fails(401, 'authentication_error');
     expect(say($this))->toMatchArray(['status' => 'failed', 'error' => 'unavailable', 'content' => '']);

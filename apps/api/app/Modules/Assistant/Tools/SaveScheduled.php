@@ -89,7 +89,9 @@ final class SaveScheduled extends WriteTool
             ->change($isIn ? 'into' : 'from', $before['account']['name'] ?? null, $after['account']['name'])
             ->change('category', $before['category']['name'] ?? null, $after['category']['name'] ?? null)
             ->change('contact', $before['contact']['name'] ?? null, $after['contact']['name'] ?? null)
-            ->change('mode', $before['posting_mode'] ?? null, $after['posting_mode'], 'choice');
+            ->change('mode', $before['posting_mode'] ?? null, $after['posting_mode'], 'choice')
+            // It follows the account. Of a new one only what is not the usual.
+            ->change('visibility', $before['visibility'] ?? null, $before === null && $after['visibility'] !== 'private' ? null : $after['visibility'], 'choice');
 
         return $card->hasRows() ? $card : throw Refusal::input('Nothing would change: it is like that already.');
     }

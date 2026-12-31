@@ -37,14 +37,14 @@ final class ConversationController
     {
         $this->context->authorize('assistant.view');
 
-        return ConversationResource::whole($send->handle($this->userId(), null, $request->string('text')->toString()))->response()->setStatusCode(201);
+        return ConversationResource::whole($send->handle($this->userId(), null, $request->string('text')->toString(), $request->key()))->response()->setStatusCode(201);
     }
 
     public function send(SendMessageRequest $request, string $id, SendMessage $send): ConversationResource
     {
         $this->context->authorize('assistant.view');
 
-        return ConversationResource::whole($send->handle($this->userId(), $this->conversation($id), $request->string('text')->toString()));
+        return ConversationResource::whole($send->handle($this->userId(), $this->conversation($id), $request->string('text')->toString(), $request->key()));
     }
 
     public function destroy(string $id, DeleteConversation $delete): Response
