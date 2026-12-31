@@ -413,7 +413,7 @@ components:
     InvoiceNotIssuable:
       description: >-
         `invoice_not_draft`: it is issued or cancelled already. `milestone_has_payments`: a part of a milestone on it was paid meanwhile, or a
-        payment is waiting. `contact_is_archived`: restore the client first. `idempotency_in_progress`.
+        payment is waiting. `idempotency_in_progress`.
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     InvoiceUnready:
       description: >-
