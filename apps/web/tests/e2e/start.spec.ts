@@ -4,7 +4,8 @@ import * as accounts from '../../layers/accounts/tests/fixtures/accounts'
 import * as data from '../fixtures/data'
 import { stubApi } from './support'
 
-// From "who is it for" to a home page with accounts, on a phone and in both languages.
+// The form for a workspace: from "who is it for" to a home page with accounts, on a phone and in both languages. The first
+// questions of a newcomer are in welcome.spec.ts.
 for (const { name, prefix, dir, own } of [
   { name: 'Arabic', prefix: '', dir: 'rtl', own: 'عملي الحر' },
   { name: 'English', prefix: '/en', dir: 'ltr', own: 'My freelance work' },
@@ -20,8 +21,7 @@ for (const { name, prefix, dir, own } of [
     })
     await stubApi(page, api)
 
-    await page.goto(`${prefix}/app`)
-    await expect(page).toHaveURL(new RegExp(`${prefix}/app/workspaces/new$`))
+    await page.goto(`${prefix}/app/workspaces/new`)
     await expect(page.locator('html')).toHaveAttribute('dir', dir)
     // The arrow keys move between the choices.
     await page.getByTestId('persona-essentials').focus()

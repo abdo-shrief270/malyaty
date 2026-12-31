@@ -1,0 +1,25 @@
+{
+  "claude": {
+    "send": "Send",
+    "consent": {
+      "title": "Claude reads what you type",
+      "sent": "Your messages, and the money data needed to answer, go to Anthropic, the company that makes Claude.",
+      "asks": "Claude cannot save, change or delete anything without you. You approve each step.",
+      "undo": "You can stop this and delete your chats in Settings.",
+      "more": "More in the privacy policy"
+    },
+    "settings": {
+      "title": "Claude",
+      "text": "Claude reads what you type, answers questions about your money and prepares entries for you to approve.",
+      "agreed": "You agreed on {date} that your messages, and the money data needed to answer, go to Anthropic.",
+      "not_agreed": "You have not agreed, so nothing is sent to Claude.",
+      "agree": "Agree",
+      "back": "Not now",
+      "unavailable": "Claude cannot be used here yet.",
+      "stop": "Stop and delete my chats",
+      "stop_title": "Stop using Claude?",
+      "stop_text": "All your chats are deleted for good, in every workspace. What you saved from them stays. You can start again any time.",
+      "stopped": "Your chats are deleted. Nothing is sent to Claude any more."
+    }
+  }
+}

@@ -1,0 +1,73 @@
+import type { ApiData } from '~/types/api'
+import type { AiConsent } from '../types/ai'
+
+let loading: Promise<void> | null = null
+// Counts the changes of user: an answer for the user before is not kept.
+let users = 0
+
+const useClaudeState = () => useState<AiConsent | null>('claude:consent', () => null)
+
+/** What empties the state, for registerStateReset() in the layer's plugin. */
+export function useClaudeReset(): (change: 'user' | 'workspace') => void {
+  const consent = useClaudeState()
+  return (change) => {
+    if (change !== 'user') return
+    users += 1
+    loading = null
+    consent.value = null
+  }
+}
+
+/**
+ * Whether Claude can be used here, and whether this user agreed that it reads what they write (GET /me/ai). It belongs to
+ * the user, not to a workspace. Nothing that needs Claude is shown before `isAvailable`, and nothing is sent to it before
+ * `hasAgreed`; the API holds to both by itself.
+ *
+ *   const claude = useClaude()
+ *   onMounted(claude.load)
+ */
+export function useClaude() {
+  const nuxtApp = useNuxtApp()
+  // At the time of the call: the layer's plugin asks for this composable before the API client is there.
+  const api = () => nuxtApp.runWithContext(() => useApi())
+  const consent = useClaudeState()
+
+  const isLoaded = computed(() => consent.value !== null)
+  const isAvailable = computed(() => consent.value?.is_available === true)
+  const hasAgreed = computed(() => consent.value?.has_agreed === true)
+
+  /** Does not throw. Without an answer Claude counts as not available: everything has another way. */
+  function load(force = false): Promise<void> {
+    if (consent.value && !force) return Promise.resolve()
+    const asOf = users
+    loading ??= api()
+      .get<ApiData<AiConsent>>('/me/ai')
+      .then(({ data }) => {
+        if (asOf === users) consent.value = data
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (asOf === users) loading = null
+      })
+    return loading
+  }
+
+  async function agree(): Promise<void> {
+    if (!consent.value) await load()
+    const { data } = await api().put<ApiData<AiConsent>>('/me/ai/consent', { version: consent.value?.version })
+    consent.value = data
+  }
+
+  /** Takes it back, which deletes every chat of the user. */
+  async function withdraw(): Promise<void> {
+    const { data } = await api().delete<ApiData<AiConsent>>('/me/ai/consent')
+    consent.value = data
+  }
+
+  /** The API says that the user has not agreed (any more, or not to the current text). */
+  function forget(): void {
+    if (consent.value) consent.value = { ...consent.value, has_agreed: false }
+  }
+
+  return { consent, isLoaded, isAvailable, hasAgreed, load, agree, withdraw, forget }
+}

@@ -13,8 +13,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!workspaces.loaded.value) return
 
   if (!workspaces.current.value) {
-    const create = localePath('/app/workspaces/new')
-    return to.path === create || isAccountPath(to.path) ? undefined : navigateTo(create)
+    const isOpen = [welcomePath(), NEW_WORKSPACE_PATH].some((path) => to.path === localePath(path)) || isAccountPath(to.path)
+    return isOpen ? undefined : navigateTo(localePath(welcomePath()))
   }
   if (capabilities.value?.workspace.id !== workspaces.current.value.id) await refresh()
 })
