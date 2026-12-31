@@ -1,0 +1,232 @@
+{
+  "work": {
+    "today": "today",
+    "yesterday": "yesterday",
+    "see_all": "See all",
+    "hours": "{count} h",
+    "minutes": "{count} min",
+    "due_on": "due {date}",
+    "was_due_on": "was due {date}",
+    "draft_invoice": "Draft invoice",
+    "not_paid_for": "Not paid for",
+    "action_of": "{action}: {name}"
+  },
+  "projects": {
+    "title": "Projects",
+    "add": "New project",
+    "empty": "No project is under way. Add the work you do for a client, and see what it brought in and what it cost you.",
+    "empty_viewer": "No project is under way.",
+    "none_here": "There is no project here.",
+    "added": "The project was added.",
+    "gone": "This project is not here any more. It may have been deleted.",
+    "no_change": "You may not change this project.",
+    "chips": {
+      "label": "Which projects",
+      "active": "Active",
+      "lead": "Not started",
+      "done": "Done",
+      "all": "All"
+    },
+    "statuses": {
+      "lead": "Not started",
+      "active": "Active",
+      "paused": "Paused",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "billing": {
+      "fixed": "fixed price",
+      "hourly": "by the hour"
+    },
+    "received": "Received",
+    "of": "of {amount}",
+    "received_hourly": "Paid by the hour, {amount}",
+    "waiting": "Waiting to be paid",
+    "to_come": "Still to come",
+    "waiting_of": "{amount} waiting",
+    "late_of": "{amount} late",
+    "nothing_waiting": "Nothing waiting",
+    "worked": "{time} worked",
+    "actions": {
+      "invoice": "Invoice",
+      "add_time": "Add time"
+    },
+    "earned": {
+      "title": "You have earned",
+      "lost": "It cost you more than it brought in",
+      "nothing": "Nothing has come in or gone out yet.",
+      "each_hour_after": {
+        "one": "about {amount} for each of {count} hour, after what you spent",
+        "two": "about {amount} for each of {count} hours, after what you spent",
+        "few": "about {amount} for each of {count} hours, after what you spent",
+        "many": "about {amount} for each of {count} hours, after what you spent",
+        "other": "about {amount} for each of {count} hours, after what you spent"
+      },
+      "each_hour": {
+        "one": "about {amount} for each of {count} hour",
+        "two": "about {amount} for each of {count} hours",
+        "few": "about {amount} for each of {count} hours",
+        "many": "about {amount} for each of {count} hours",
+        "other": "about {amount} for each of {count} hours"
+      },
+      "after": "after what you spent"
+    },
+    "time": {
+      "title": "Time",
+      "empty": "No time on it yet. Add the hours you work.",
+      "empty_viewer": "No time on it yet.",
+      "no_note": "Work"
+    },
+    "spent": {
+      "title": "Spent on it",
+      "add": "Add",
+      "empty": "Nothing was spent on it yet.",
+      "no_name": "An expense",
+      "budget": "of {amount} you planned"
+    },
+    "stage": {
+      "list": "Stages",
+      "add_title": "Add a stage",
+      "edit_title": "Change the stage",
+      "add": "Add",
+      "text": "A part of the work with its own price. When it is done, ask for its money.",
+      "title": "What is it?",
+      "title_hint": "Such as: the design is agreed",
+      "amount": "Amount",
+      "day": "Planned for (optional)",
+      "day_due": "To be paid by (optional)",
+      "missing": {
+        "title": "Write what the stage is."
+      },
+      "empty": "No stages yet. Split the price into parts, and ask for each one when it is done.",
+      "empty_viewer": "No stages yet.",
+      "added": "The stage was added.",
+      "removed": "The stage was deleted.",
+      "planned_for": "planned for {date}",
+      "statuses": {
+        "paid": "Paid",
+        "invoiced": "Invoiced",
+        "due": "Waiting to be paid",
+        "late": "Late",
+        "draft": "On a draft"
+      },
+      "part_paid": "{amount} paid",
+      "it_is_done": "It is done",
+      "undo": "Take back",
+      "payments": "Payments",
+      "done": "{name} owes you {amount} for it now.",
+      "undone": "The stage is planned again. Nothing is owed for it.",
+      "remove_title": "Delete the stage \"{title}\"?",
+      "remove_text": "It leaves the project. The rest stays as it is.",
+      "unsure_new": "No answer came back, so the stage may have been added. Look at the stages behind this before you try again.",
+      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure."
+    },
+    "form": {
+      "add_title": "New project",
+      "edit_title": "Change the project",
+      "add": "Add the project",
+      "billed": "Its client was asked for money already, so the client and the currency stay as they are.",
+      "name": "Name of the project",
+      "name_hint": "Such as: website redesign",
+      "contact": "Client",
+      "billing": "How are you paid for it?",
+      "billings": {
+        "fixed": {
+          "title": "A fixed price",
+          "hint": "One price for all of it, in stages if you like."
+        },
+        "hourly": {
+          "title": "By the hour",
+          "hint": "You note your hours, and invoice them."
+        }
+      },
+      "price": "Agreed price",
+      "price_hint": "Leave it empty if nothing is agreed yet.",
+      "rate": "Price of an hour",
+      "currency": "Currency",
+      "more": "More: status, dates, notes",
+      "status": "Status",
+      "starts_on": "Starts on",
+      "ends_on": "Ends on",
+      "extra_rate": "Price of an extra hour",
+      "extra_rate_hint": "For work outside the agreed price.",
+      "budget": "What you plan to spend on it",
+      "budget_hint": "Only for you to compare. Nothing stops at it.",
+      "notes": "Notes",
+      "notes_hint": "Your client does not see them.",
+      "missing": {
+        "name": "Write the name of the project.",
+        "contact": "Choose the client.",
+        "currency": "Choose a currency.",
+        "rate": "Write the price of an hour.",
+        "ends_before": "This is before the first day."
+      }
+    },
+    "unsure": {
+      "new": "No answer came back, so the project may have been added. Look in the list before you try again.",
+      "change": "No answer came back, so your changes may not be saved. Save again to be sure.",
+      "look": "Open the list in a new tab"
+    },
+    "remove": {
+      "action": "Delete the project",
+      "title": "Delete \"{title}\"?",
+      "text": "It is gone for good, with its stages. This works only while there is no money and no time on it.",
+      "done": "The project was deleted."
+    },
+    "modules": {
+      "title": "Something new is on",
+      "text": "This project is paid by the hour, so this is on for the workspace now: {modules}.",
+      "undo": "Turn it off again"
+    },
+    "picker": {
+      "placeholder": "Choose a project",
+      "clear": "Clear the choice",
+      "none_match": "No project matches \"{query}\".",
+      "empty": "There is no project to choose yet.",
+      "more": "There are more. Type more of the name to find the one you want."
+    },
+    "widget": {
+      "title": "Working on",
+      "empty": "No project is under way.",
+      "stages": {
+        "zero": "0 of {total} stages paid",
+        "one": "1 of {total} stages paid",
+        "two": "{count} of {total} stages paid",
+        "few": "{count} of {total} stages paid",
+        "many": "{count} of {total} stages paid",
+        "other": "{count} of {total} stages paid"
+      },
+      "hourly": "{amount} an hour",
+      "paid_of": "{paid} of {amount} paid",
+      "no_price": "No price agreed yet"
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "projects_active": "Projects under way"
+    }
+  },
+  "errors": {
+    "codes": {
+      "project_in_use": "There are transactions, amounts owed, invoices or time on this project, so it cannot be deleted. Mark it as done or cancelled instead: its records stay.",
+      "project_is_billed": "The client was asked for money of this project already, so its client and currency stay as they are.",
+      "milestone_is_fixed": "The client was asked for this stage already, or it is on an invoice, so it stays as it is.",
+      "milestone_not_planned": "The client owes this stage already, or it is on an invoice.",
+      "milestone_not_due": "The client does not owe this stage by itself."
+    }
+  },
+  "activity": {
+    "actions": {
+      "project": {
+        "created": "Added a project",
+        "updated": "Changed a project",
+        "deleted": "Deleted a project"
+      },
+      "milestone": {
+        "created": "Added a stage to a project",
+        "updated": "Changed a stage of a project",
+        "deleted": "Deleted a stage of a project"
+      }
+    }
+  }
+}
