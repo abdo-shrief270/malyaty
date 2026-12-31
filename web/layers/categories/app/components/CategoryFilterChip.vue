@@ -6,11 +6,11 @@ defineProps<{ label: string; pressed: boolean }>()
 <template>
   <button
     type="button"
-    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-body transition-colors"
-    :class="pressed ? 'bg-primary-soft font-bold text-primary-strong' : 'bg-ground font-medium text-ink hover:bg-line'"
+    class="touch-area inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-[13px] text-button transition-colors"
+    :class="pressed ? 'bg-primary-soft text-primary-strong' : 'bg-quiet font-medium text-ink hover:bg-line'"
     :aria-pressed="pressed"
   >
-    <UiIcon v-if="pressed" name="check" :size="18" />
+    <UiIcon v-if="pressed" name="check" :size="17" />
     {{ label }}
   </button>
 </template>

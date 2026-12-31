@@ -100,6 +100,7 @@ export default defineNuxtPlugin(() => {
 - A widget gets the props `widgetKey` and `size` (`sm`, `md`, `lg` or `full` on the grid) and loads its own data. Name it
   with the message `dashboard.widgets.<key>` in both languages: that is what the member sees when they arrange the home page.
 - A quick action has `to`, or `run()` to open something. The first one is the primary tile.
+- `registerFirstStep('/app/accounts/start')` says where a new workspace opens. One layer has it: Accounts.
 - Name the module with the messages `modules.<key>.name` and `.description` (features page, permissions).
 - Paths in a registration have no language prefix. In templates use `localePath('/app/...')`.
 - Optional form fields: `useCapabilities().field('transaction.project')`. When it is false, still show the value

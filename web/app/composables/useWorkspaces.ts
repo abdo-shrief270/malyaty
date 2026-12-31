@@ -1,7 +1,8 @@
-import type { ApiData, User, Workspace, WorkspaceType } from '~/types/api'
+import type { ApiData, Persona, User, Workspace, WorkspaceType } from '~/types/api'
 
 export interface CreateWorkspaceInput {
   type: WorkspaceType
+  persona?: Persona
   name: string
   base_currency?: string | null
   country?: string | null

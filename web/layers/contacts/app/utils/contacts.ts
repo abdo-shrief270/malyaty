@@ -1,4 +1,4 @@
-import type { Money } from '~/types/api'
+import type { Money, Persona } from '~/types/api'
 import type { Contact, ContactInput, ContactRole, ContactSummary, Due, DueDirection, DueKind, DuePayment, DueStatus } from '../types/contacts'
 
 export const contactRoles = ['client', 'vendor', 'employee', 'person'] as const satisfies readonly ContactRole[]
@@ -91,4 +91,13 @@ export function contactFields(contact: Contact | null) {
     is_person: contact?.is_person ?? false,
     linked_user_id: contact?.linked_user_id ?? '',
   }
+}
+
+/**
+ * What a new contact most likely is, ticked for them in its form: somebody they know in a personal workspace, a client
+ * when money comes in for a freelancer. Nothing where it could be either.
+ */
+export function usualRole(persona: Persona | undefined, flow?: 'in' | 'out'): ContactRole | undefined {
+  if (persona === 'essentials') return 'person'
+  return persona === 'freelancer' && flow === 'in' ? 'client' : undefined
 }

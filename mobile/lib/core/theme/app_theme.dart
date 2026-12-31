@@ -25,8 +25,9 @@ abstract final class AppColors {
 abstract final class AppRadius {
   static const double card = 22;
   static const double tile = 18;
-  static const double button = 16;
-  static const double buttonSm = 14;
+
+  /// Fields, segments and other choices that hold text. Buttons are [pill].
+  static const double field = 14;
   static const double nav = 12;
   static const double pill = 999;
 }
@@ -48,9 +49,17 @@ abstract final class AppSpacing {
   static const double cardPadding = 20;
   static const double touch = 44;
   static const double touchPrimary = 48;
-  static const double iconButton = 48;
+
+  /// How high a chip looks; it answers in [touch] (`TouchArea`).
+  static const double chip = 34;
+
+  /// How large a round icon button looks; Material gives it 48 to the touch.
+  static const double iconButton = 40;
   static const double rowMinHeight = 68;
-  static const double actionTileMinHeight = 100;
+
+  /// The circle of a home action, and the whole of it with the word.
+  static const double actionCircle = 48;
+  static const double actionTileMinHeight = 76;
   static const double icon = 24;
 }
 
@@ -126,7 +135,7 @@ abstract final class AppText {
     height: 1.5,
     color: AppColors.ink,
   );
-  static const button = TextStyle(fontFamily: fontFamily, fontSize: 16, fontWeight: FontWeight.w700, height: 1.5);
+  static const button = TextStyle(fontFamily: fontFamily, fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.5);
   static const caption = TextStyle(
     fontFamily: fontFamily,
     fontSize: 13.5,
@@ -174,9 +183,9 @@ ThemeData buildAppTheme() {
     outline: AppColors.line,
     outlineVariant: AppColors.line,
   );
-  final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button));
+  const buttonPadding = EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8);
   OutlineInputBorder fieldBorder(Color color, [double width = 1]) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppRadius.button),
+    borderRadius: BorderRadius.circular(AppRadius.field),
     borderSide: BorderSide(color: color, width: width),
   );
 
@@ -230,22 +239,24 @@ ThemeData buildAppTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.onPrimary,
-        minimumSize: const Size(64, AppSpacing.touchPrimary),
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 10),
+        minimumSize: const Size(64, AppSpacing.touch),
+        padding: buttonPadding,
         textStyle: AppText.button,
-        shape: buttonShape,
+        shape: const StadiumBorder(),
         elevation: 0,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: AppColors.ground,
+        // Without an outline: `surface` on the page, and `ground` on a card (`OnSurface`).
+        backgroundColor: AppColors.surface,
+        disabledBackgroundColor: AppColors.surface,
         foregroundColor: AppColors.ink,
-        minimumSize: const Size(64, AppSpacing.touchPrimary),
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 10),
+        minimumSize: const Size(64, AppSpacing.touch),
+        padding: buttonPadding,
         textStyle: AppText.button,
-        side: const BorderSide(color: AppColors.line),
-        shape: buttonShape,
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -253,7 +264,7 @@ ThemeData buildAppTheme() {
         foregroundColor: AppColors.primary,
         minimumSize: const Size(AppSpacing.touch, AppSpacing.touch),
         textStyle: AppText.button,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.buttonSm)),
+        shape: const StadiumBorder(),
       ),
     ),
     switchTheme: SwitchThemeData(
@@ -289,7 +300,7 @@ ThemeData buildAppTheme() {
       contentTextStyle: AppText.body.copyWith(color: AppColors.onPrimary),
       behavior: SnackBarBehavior.floating,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.buttonSm)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.field)),
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.primary,

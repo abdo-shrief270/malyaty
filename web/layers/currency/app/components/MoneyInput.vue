@@ -136,7 +136,7 @@ const placeholder = computed(() => (exponent.value ? `0.${'0'.repeat(exponent.va
     <UiField v-slot="{ id, describedBy, invalid }" :label="label" :hint="hint" :error="problem ?? error" :required="required" :hide-label="hideLabel">
       <!-- The currency is a second label, so it is read out with the name of the field. -->
       <div
-        class="flex min-h-12 items-stretch overflow-hidden rounded-button border has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary"
+        class="flex min-h-11 items-stretch overflow-hidden rounded-field border has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary"
         :class="[invalid ? 'border-danger' : 'border-muted/70', disabled ? 'bg-surface' : 'bg-ground', currencyFirst ? '' : 'flex-row-reverse']"
       >
         <label :for="id" class="flex shrink-0 items-center text-caption text-muted" :class="currencyFirst ? 'ps-4' : 'pe-4'" data-testid="money-currency"><bdi>{{ currencyLabel(currency, locale) }}</bdi></label>

@@ -9,6 +9,7 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const api = useWorkspaceApi()
 const { can } = useCapabilities()
+const { current: workspace } = useWorkspaces()
 const labels = useLabels()
 
 useHead({ title: () => t('contacts.title') })
@@ -117,6 +118,6 @@ const openContact = (contact: Contact) => navigateTo(localePath(`/app/contacts/$
       </UiAsync>
     </UiCard>
 
-    <ContactFormDialog v-model:open="formOpen" @saved="openContact" @unsure="showAll" />
+    <ContactFormDialog v-model:open="formOpen" :role="usualRole(workspace?.persona)" @saved="openContact" @unsure="showAll" />
   </div>
 </template>

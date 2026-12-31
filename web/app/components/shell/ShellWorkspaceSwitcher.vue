@@ -35,7 +35,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       type="button"
       data-switcher-button
       data-testid="workspace-switcher"
-      class="flex min-h-[60px] w-full items-center gap-3 rounded-button border border-line bg-ground px-3 py-2 text-start"
+      class="flex min-h-[60px] w-full items-center gap-3 rounded-field border border-line bg-ground px-3 py-2 text-start"
       :aria-expanded="open"
       :aria-controls="menuId"
       :aria-label="t('workspaces.switcher_label', { name: workspaces.current.value?.name ?? t('workspaces.none') })"
@@ -49,7 +49,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       <UiIcon name="chevron-down" :size="20" class="text-muted transition-transform motion-reduce:transition-none" :class="{ 'rotate-180': open }" />
     </button>
 
-    <div v-show="open" :id="menuId" class="absolute inset-x-0 top-full z-30 mt-2 rounded-button border border-line bg-ground p-2" data-testid="workspace-menu">
+    <div v-show="open" :id="menuId" class="absolute inset-x-0 top-full z-30 mt-2 rounded-field border border-line bg-ground p-2" data-testid="workspace-menu">
       <p class="px-2 py-1 text-caption text-muted">{{ t('workspaces.yours') }}</p>
       <ul>
         <li v-for="workspace in workspaces.list.value" :key="workspace.id">

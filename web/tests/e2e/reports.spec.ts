@@ -88,13 +88,26 @@ test('the home page is arranged with the keyboard alone, and stays that way', as
   await expect(page.locator('[data-widget]')).toHaveCount(3)
 })
 
-test('what is pressed is large enough for a finger', async ({ page }) => {
-  await stubApi(page, new ReportsApi())
-  await page.setViewportSize({ width: 390, height: 844 })
-  for (const view of ['by-category', 'trend', 'cash-flow']) {
-    await page.goto(`/en/app/reports?view=${view}`)
-    await expect(page.getByTestId('report-sentence')).toBeVisible()
-    const small = await page.locator('main :is(button, select, a:not([data-testid="entries-link"]))').evaluateAll((all) => all.filter((item) => item.getBoundingClientRect().height && item.getBoundingClientRect().height < 44).map((item) => item.outerHTML.slice(0, 120)))
-    expect(small).toEqual([])
-  }
+test.describe('on a touch screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('what is pressed is large enough for a finger', async ({ page }) => {
+    await stubApi(page, new ReportsApi())
+    for (const view of ['by-category', 'trend', 'cash-flow']) {
+      await page.goto(`/en/app/reports?view=${view}`)
+      await expect(page.getByTestId('report-sentence')).toBeVisible()
+      // A button may look smaller: what counts is that a finger 21px above or below its middle still presses it.
+      const small = await page.locator('main :is(button, select, a:not([data-testid="entries-link"]))').evaluateAll((all) =>
+        all
+          .filter((item) => {
+            item.scrollIntoView({ block: 'center' })
+            const { left, top, width, height } = item.getBoundingClientRect()
+            const answers = (offset: number) => item.contains(document.elementFromPoint(left + width / 2, top + height / 2 + offset))
+            return height && height < 44 && !(answers(-21) && answers(21))
+          })
+          .map((item) => item.outerHTML.slice(0, 120)),
+      )
+      expect(small).toEqual([])
+    }
+  })
 })

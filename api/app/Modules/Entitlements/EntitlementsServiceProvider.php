@@ -3,6 +3,7 @@
 namespace App\Modules\Entitlements;
 
 use App\Modules\Entitlements\Listeners\StartDefaultPlan;
+use App\Modules\Entitlements\Listeners\SwitchOnPersonaModules;
 use App\Modules\Entitlements\Support\Metrics;
 use App\Modules\Entitlements\Support\PlanQuota;
 use App\Modules\Entitlements\Support\WorkspaceEntitlements;
@@ -35,5 +36,6 @@ final class EntitlementsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(WorkspaceCreated::class, StartDefaultPlan::class);
+        Event::listen(WorkspaceCreated::class, SwitchOnPersonaModules::class);
     }
 }

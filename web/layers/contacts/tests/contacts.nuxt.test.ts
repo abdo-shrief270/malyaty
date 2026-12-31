@@ -172,7 +172,8 @@ describe('adding a contact', () => {
       is_client: true,
       is_vendor: false,
       is_employee: false,
-      is_person: false,
+      // Ticked from the start in a personal workspace.
+      is_person: true,
       linked_user_id: null,
     })
     expect(view.toasts()).toContain('was added.')
@@ -183,6 +184,7 @@ describe('adding a contact', () => {
     const api = new ContactsApi()
     const view = await openPage(path, api)
     await view.press('add-contact')
+    await view.dialog().get('[name="is_person"]').setValue(false)
     await view.submit('contact-form')
     expect(view.text('contact-form')).toContain('Write the name.')
     expect(view.text('contact-form')).toContain('Choose at least one.')

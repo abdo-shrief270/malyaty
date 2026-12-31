@@ -46,7 +46,7 @@ final class WorkspaceController
     {
         /** @var User $user */
         $user = $request->user();
-        /** @var array{type: string, name: string, base_currency?: string|null, country?: string|null, timezone?: string|null, locale?: string|null} $data */
+        /** @var array{type: string, persona?: string|null, name: string, base_currency?: string|null, country?: string|null, timezone?: string|null, locale?: string|null} $data */
         $data = $request->validated();
         $workspace = $create->handle($user, $data);
 
@@ -66,7 +66,7 @@ final class WorkspaceController
     {
         $this->context->authorize('tenancy.manage');
         $member = $this->member($request, $id);
-        /** @var array{name?: string, country?: string, timezone?: string, locale?: string, budget_mode?: string} $data */
+        /** @var array{persona?: string, name?: string, country?: string, timezone?: string, locale?: string, budget_mode?: string} $data */
         $data = $request->validated();
         $update->handle($member->workspace, $data);
 

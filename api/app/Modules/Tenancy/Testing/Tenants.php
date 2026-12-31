@@ -30,7 +30,7 @@ final class Tenants
      * A workspace made the way the product makes one, so it has its owner as a member and everything listeners
      * add to a new workspace.
      *
-     * @param  array{type?: string, name?: string, base_currency?: string, country?: string, timezone?: string, locale?: string}  $attributes
+     * @param  array{type?: string, persona?: string, name?: string, base_currency?: string, country?: string, timezone?: string, locale?: string}  $attributes
      */
     public static function workspace(?User $owner = null, array $attributes = []): Workspace
     {

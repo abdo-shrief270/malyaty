@@ -115,7 +115,7 @@ function clear(): void {
         :disabled="disabled"
         :placeholder="t('currency.picker.placeholder')"
         :value="text"
-        class="min-h-12 w-full rounded-button border bg-ground ps-4 pe-12 text-start text-body text-ellipsis text-ink disabled:bg-surface disabled:text-muted"
+        class="min-h-11 w-full rounded-field border bg-ground ps-4 pe-12 text-start text-body text-ellipsis text-ink disabled:bg-surface disabled:text-muted"
         :class="invalid ? 'border-danger' : 'border-muted/70'"
         data-testid="currency-picker"
         @click="onClick"
@@ -140,7 +140,7 @@ function clear(): void {
         v-if="box.open.value"
         ref="popup"
         popover="manual"
-        class="fixed inset-auto z-50 m-0 overflow-y-auto rounded-button border border-line bg-ground p-1.5 text-ink"
+        class="fixed inset-auto z-50 m-0 overflow-y-auto rounded-field border border-line bg-ground p-1.5 text-ink"
         data-testid="currency-options"
         @mousedown.prevent
       >

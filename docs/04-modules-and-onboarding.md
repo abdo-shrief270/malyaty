@@ -152,6 +152,24 @@ All paths converge on the review screen.
 | household | personal | scheduled, forecast, calendar, budgets, goals, people_ledger | envelope | safe-to-spend, budgets, upcoming |
 | business | business | scheduled, forecast, calendar, vendors, approvals, departments, projects, invoicing | none | cash position, payables and receivables, approvals inbox |
 
+**What works today** (before WP-601): `essentials`, `freelancer` and `business`,
+kept in `workspaces.persona`. The type cannot change; a personal workspace can
+switch between `essentials` and `freelancer` in its settings.
+
+| | essentials | freelancer | business |
+|---|---|---|---|
+| Module switched on at the start | none | multi_currency | none |
+| Starting categories | personal set | freelance set: work first, then their own spending | business set |
+| Navigation starts with | the order of the manifests | transactions, dues, accounts, contacts | the order of the manifests |
+| Home actions | Spent, Received, Moved | Spent, Received, Owed to you | Spent, Received, Moved |
+
+The defaults are in `Entitlements\Support\PersonaDefaults` and
+`Categories\Support\DefaultCategories`. What a member arranged for themselves
+wins over them. A switch changes navigation and home actions; it leaves modules
+and categories as they are. On web, sign-up is two pages: who it is for
+(`/app/workspaces/new`), then the first accounts and balances
+(`/app/accounts/start`, which a layer names with `registerFirstStep`).
+
 ### Situation questions
 
 Each answer adds modules on top of the persona.

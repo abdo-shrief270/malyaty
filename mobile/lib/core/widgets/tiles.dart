@@ -36,8 +36,9 @@ class StatTile extends StatelessWidget {
   }
 }
 
-/// An action tile (design system §6): an icon over a word. The first of a row is [primary] (`primary` fill, white
-/// text); the others are `primary-soft` with `primary-strong` text. Never an icon alone.
+/// A home action (design system §6): an icon in a circle with its word under it. The circle of the first of a row is
+/// [primary] (`primary` fill, white icon); the others are `primary-soft` with a `primary-strong` icon. Never an icon
+/// alone.
 class ActionTile extends StatelessWidget {
   const ActionTile({super.key, required this.icon, required this.label, required this.onPressed, this.primary = false});
 
@@ -48,30 +49,32 @@ class ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = primary ? AppColors.onPrimary : AppColors.primaryStrong;
     return Material(
-      color: primary ? AppColors.primary : AppColors.primarySoft,
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: InkWell(
         onTap: onPressed,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.actionTileMinHeight),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.lg),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, color: foreground),
-                const SizedBox(height: AppSpacing.sm),
-                // One line: enlarged text shrinks to fit rather than breaking a word in two.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label, style: AppText.button.copyWith(color: foreground), maxLines: 1),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Ink(
+                width: AppSpacing.actionCircle,
+                height: AppSpacing.actionCircle,
+                decoration: ShapeDecoration(
+                  color: primary ? AppColors.primary : AppColors.primarySoft,
+                  shape: const CircleBorder(),
                 ),
-              ],
-            ),
+                child: Icon(icon, size: 22, color: primary ? AppColors.onPrimary : AppColors.primaryStrong),
+              ),
+              const SizedBox(height: 6),
+              // One line: enlarged text shrinks to fit rather than breaking a word in two.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, style: AppText.button.copyWith(color: AppColors.ink), maxLines: 1),
+              ),
+            ],
           ),
         ),
       ),

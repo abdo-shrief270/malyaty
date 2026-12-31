@@ -70,6 +70,7 @@ export const accountant = summary(ids.roleAccountant, 'accountant', 'Accountant'
 export const personal: Workspace = {
   id: ids.personal,
   type: 'personal',
+  persona: 'essentials',
   name: 'Home',
   owner_id: ids.user,
   base_currency: 'EGP',
@@ -82,7 +83,7 @@ export const personal: Workspace = {
   created_at: '2026-12-01T08:00:00Z',
 }
 
-export const shop: Workspace = { ...personal, id: ids.shop, type: 'business', name: 'Al Noor Shop', role: admin }
+export const shop: Workspace = { ...personal, id: ids.shop, type: 'business', persona: 'business', name: 'Al Noor Shop', role: admin }
 
 export const permissions: Permission[] = [
   { key: 'tenancy.view', module: 'tenancy', action: 'view', owner_only: false },

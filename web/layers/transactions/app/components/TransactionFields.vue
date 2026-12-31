@@ -52,7 +52,7 @@ onMounted(() => {
         <label
           v-for="type in types"
           :key="type"
-          class="flex min-h-12 cursor-pointer flex-wrap items-center justify-center gap-x-2 rounded-button border px-2 py-2 text-center text-button has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
+          class="flex min-h-11 cursor-pointer flex-wrap items-center justify-center gap-x-2 rounded-field border px-2 py-2 text-center text-button has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
           :class="draft.type === type ? 'border-primary bg-primary-soft text-primary-strong' : 'border-muted/70 bg-ground text-ink hover:bg-surface'"
         >
           <input type="radio" :name="`${id}-type`" :value="type" :checked="draft.type === type" class="sr-only" :data-type="type" @change="entry.setType(type)">
@@ -110,7 +110,7 @@ onMounted(() => {
         <UiIcon name="chevron-down" :size="20" :class="{ 'rotate-180': isOpen }" />
       </UiButton>
       <div v-show="isOpen" :id="`${id}-more`" class="mt-3 flex flex-col gap-5" data-testid="more">
-        <ContactPicker v-if="showsContact" v-model="draft.contact" :label="t('transactions.form.contact')" :error="problemOf('contact_id')" />
+        <ContactPicker v-if="showsContact" v-model="draft.contact" :label="t('transactions.form.contact')" :flow="kind === 'income' ? 'in' : 'out'" :error="problemOf('contact_id')" />
         <TagPicker v-if="showsTags" v-model="draft.tags" :label="t('transactions.form.tags')" :error="problemOf('tag_ids')" />
         <slot name="more" />
       </div>

@@ -22,7 +22,7 @@ const { t } = useI18n()
         :maxlength="500"
         :aria-describedby="describedBy"
         :aria-invalid="invalid || undefined"
-        class="w-full rounded-button border bg-ground px-4 py-3 text-body text-ink"
+        class="w-full rounded-field border bg-ground px-4 py-3 text-body text-ink"
         :class="invalid ? 'border-danger' : 'border-muted/70'"
       />
     </UiField>

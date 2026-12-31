@@ -9,6 +9,7 @@ import type { Contact, ContactRole, ContactSummary } from '../types/contacts'
 //   <ContactPicker v-model="contact" :label="t('dues.form.contact')" required :error="form.fieldError('contact_id')" />
 //
 //   role       offers only contacts with this role (`vendor` on a vendor's bill); a new one starts with it
+//   flow       whether money comes in from them or goes out to them, for what a new one most likely is
 //   required   no way to leave it empty; without it the field has a clear button
 //   create     offers "Add a contact" to who may add one (default on). It opens the form of a new contact and chooses
 //              what was saved
@@ -22,6 +23,7 @@ const props = withDefaults(
   defineProps<{
     label: string
     role?: ContactRole
+    flow?: 'in' | 'out'
     hint?: string
     error?: string | null
     required?: boolean
@@ -29,12 +31,13 @@ const props = withDefaults(
     hideLabel?: boolean
     create?: boolean
   }>(),
-  { role: undefined, hint: undefined, error: undefined, required: false, disabled: false, hideLabel: false, create: true },
+  { role: undefined, flow: undefined, hint: undefined, error: undefined, required: false, disabled: false, hideLabel: false, create: true },
 )
 
 const { t } = useI18n()
 const api = useWorkspaceApi()
 const { can } = useCapabilities()
+const { current: workspace } = useWorkspaces()
 const describe = useApiErrorMessage()
 const canView = computed(() => can('contacts.view'))
 const canCreate = computed(() => props.create && can('contacts.create'))
@@ -223,7 +226,7 @@ function openForm(): void {
           :disabled="disabled || !canView"
           :placeholder="t('contacts.picker.placeholder')"
           :value="text"
-          class="min-h-12 w-full rounded-button border bg-ground ps-4 pe-12 text-start text-body text-ellipsis text-ink disabled:bg-surface disabled:text-muted"
+          class="min-h-11 w-full rounded-field border bg-ground ps-4 pe-12 text-start text-body text-ellipsis text-ink disabled:bg-surface disabled:text-muted"
           :class="invalid ? 'border-danger' : 'border-muted/70'"
           data-testid="contact-picker"
           @click="onClick"
@@ -248,7 +251,7 @@ function openForm(): void {
           v-if="box.open.value"
           ref="popup"
           popover="manual"
-          class="fixed inset-auto z-50 m-0 overflow-y-auto rounded-button border border-line bg-ground p-1.5 text-ink"
+          class="fixed inset-auto z-50 m-0 overflow-y-auto rounded-field border border-line bg-ground p-1.5 text-ink"
           data-testid="contact-options"
           @mousedown.prevent
         >
@@ -287,7 +290,7 @@ function openForm(): void {
     </UiField>
     <!-- Outside the form this field is in: what is typed there is not part of it. -->
     <Teleport v-if="formNeeded" to="body">
-      <ContactFormDialog v-model:open="formOpen" :name="newName" :role="role" @saved="set" />
+      <ContactFormDialog v-model:open="formOpen" :name="newName" :role="role ?? usualRole(workspace?.persona, flow)" @saved="set" />
     </Teleport>
   </div>
 </template>

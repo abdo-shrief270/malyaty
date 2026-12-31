@@ -154,6 +154,13 @@ export interface DueTotals extends Conversion {
   payable: DueTotal
 }
 
+/** The data of the dashboard widgets `dues_receivable` and `dues_payable` (contracts/openapi/dashboard.yaml). */
+export interface OpenDues extends Conversion {
+  remaining: Money
+  late: Money
+  late_count: number
+}
+
 export interface DuePage {
   data: Due[]
   meta: { next_cursor: string | null; totals: DueTotals }

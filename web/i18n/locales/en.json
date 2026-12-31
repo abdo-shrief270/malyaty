@@ -234,6 +234,20 @@
     }
   },
   "workspaces": {
+    "personas": {
+      "essentials": "Personal",
+      "freelancer": "Freelance",
+      "business": "Company"
+    },
+    "persona_hints": {
+      "essentials": "Your salary, your spending and your home.",
+      "freelancer": "Your clients, what they owe you, and your own spending with it.",
+      "business": "A small company and the people who work in it."
+    },
+    "names": {
+      "essentials": "My money",
+      "freelancer": "My freelance work"
+    },
     "switcher_label": "Workspace: {name}. Switch workspace",
     "none": "No workspace",
     "yours": "Your workspaces",
@@ -249,10 +263,16 @@
     "create": {
       "title": "New workspace",
       "text": "A workspace keeps one set of accounts and the people who share them.",
-      "first_text": "Start with a workspace: it keeps your accounts, and later the people you share them with.",
+      "first_title": "What will you use it for?",
+      "first_submit": "Continue",
+      "more": "Country, timezone and language",
+      "first_text": "This decides what you start with. You can always add another one, to keep something apart.",
       "submit": "Create workspace"
     },
     "fields": {
+      "persona": "Who is it for?",
+      "persona_of": "What it is for",
+      "persona_hint": "Your home page follows it. Your categories, features and records stay as they are.",
       "type": "Type",
       "name": "Name",
       "base_currency": "Main currency",

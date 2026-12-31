@@ -49,6 +49,29 @@ it('takes the settings the request gives', function () {
         ->assertJsonPath('data.timezone', 'Asia/Riyadh')->assertJsonPath('data.locale', 'ar');
 });
 
+it('knows who the workspace is for', function (array $body, string $persona) {
+    $this->actingAs(User::factory()->create(), 'sanctum')->postJson('/api/v1/workspaces', ['name' => 'Mine', ...$body])
+        ->assertCreated()->assertContract()->assertJsonPath('data.persona', $persona);
+})->with([
+    'a freelancer' => [['type' => 'personal', 'persona' => 'freelancer'], 'freelancer'],
+    'nobody said, personal' => [['type' => 'personal'], 'essentials'],
+    'nobody said, business' => [['type' => 'business', 'persona' => null], 'business'],
+]);
+
+it('changes who the workspace is for within its type', function () {
+    $workspace = Tenants::workspace();
+    $company = Tenants::workspace(null, ['type' => 'business']);
+    $patch = fn (Workspace $of, string $persona, ?User $user = null) => Tenants::as($this, $user ?? $of->owner, $of)->patchJson("/api/v1/workspaces/{$of->id}", ['persona' => $persona]);
+
+    $patch($workspace, 'freelancer')->assertOk()->assertContract()->assertJsonPath('data.persona', 'freelancer')->assertJsonPath('data.type', 'personal');
+    Tenants::within($workspace, fn () => expect(ActivityLog::query()->where('action', 'workspace.updated')->count())->toBe(1));
+
+    $patch($workspace, 'business')->assertValidationFailed(['persona'])->assertContract();
+    $patch($company, 'freelancer')->assertValidationFailed(['persona'])->assertContract();
+    $patch($workspace, 'essentials', Tenants::member($workspace, Role::VIEWER))->assertApiError(403, 'forbidden');
+    expect($workspace->refresh()->persona)->toBe('freelancer')->and($company->refresh()->persona)->toBe('business');
+});
+
 it('undoes the workspace when setting it up fails', function () {
     Event::listen(WorkspaceCreated::class, fn () => throw new RuntimeException('no plan'));
     $user = User::factory()->create();
@@ -64,6 +87,9 @@ it('refuses a bad workspace', function (array $change, string $field) {
         ->assertValidationFailed([$field])->assertContract();
 })->with([
     'unknown type' => [['type' => 'family'], 'type'],
+    'a persona of the other type' => [['persona' => 'business'], 'persona'],
+    'a type that is a list' => [['type' => ['personal'], 'persona' => 'freelancer'], 'type'],
+    'a persona without a known type' => [['type' => 'family', 'persona' => 'freelancer'], 'persona'],
     'no name' => [['name' => ''], 'name'],
     'bad currency' => [['base_currency' => 'egp'], 'base_currency'],
     'bad country' => [['country' => 'Egypt'], 'country'],

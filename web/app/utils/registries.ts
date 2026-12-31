@@ -59,6 +59,7 @@ const nav = shallowReactive(new Map<string, NavDefinition>())
 const widgets = shallowReactive(new Map<string, Component>())
 const quickActions = shallowReactive(new Map<string, QuickActionDefinition>())
 const settingsSections = shallowReactive(new Map<string, SettingsSection>())
+let firstStep: string | null = null
 
 function addAll<T>(registry: Map<string, T>, entries: Record<string, T>): void {
   for (const [key, value] of Object.entries(entries)) registry.set(key, value)
@@ -108,6 +109,13 @@ export function quickActionDefinition(key: string): QuickActionDefinition | unde
   return quickActions.get(key)
 }
 
+/** Where somebody goes who has just made a workspace, as a path without the language prefix; Home when no layer has one. */
+export function registerFirstStep(path: string): void {
+  firstStep = path
+}
+
+export const firstStepPath = (): string => firstStep ?? '/app'
+
 /** Pages a layer adds under /app/settings (notification preferences, API tokens...). */
 export function registerSettingsSections(sections: SettingsSection[]): void {
   for (const section of sections) settingsSections.set(section.key, section)
@@ -150,5 +158,6 @@ export function resetLayerState(change: StateChange): void {
 /** For tests: forget everything that was registered. */
 export function clearRegistries(): void {
   for (const registry of [icons, nav, widgets, quickActions, settingsSections]) registry.clear()
+  firstStep = null
   stateResets.clear()
 }
