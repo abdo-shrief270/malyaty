@@ -7,6 +7,12 @@ use App\Modules\Assistant\Support\ToolInput;
 
 final class ListInvoices extends ReadTool
 {
+    /** What Claude gets of one invoice. Not who it is from and to, with their address, bank and email: no answer needs that. */
+    private const array SHOWN = [
+        'id', 'number', 'status', 'is_overdue', 'contact', 'project', 'currency', 'subtotal', 'discount', 'total', 'paid', 'waiting', 'remaining',
+        'issued_on', 'due_on', 'language', 'last_sent_at', 'notes', 'items', 'payments',
+    ];
+
     public function name(): string
     {
         return 'list_invoices';
@@ -51,7 +57,7 @@ final class ListInvoices extends ReadTool
             ]]);
         }
 
-        $invoice = $api->get("invoices/{$id}")['data'];
+        $invoice = array_intersect_key($api->get("invoices/{$id}")['data'], array_flip(self::SHOWN));
         foreach ($invoice['items'] as $index => $line) {
             // There can be a thousand of them, and `save_invoice` asks for none.
             $invoice['items'][$index] = ['line' => $index + 1, ...array_diff_key($line, ['time_entry_ids' => true]), 'time_entries' => count($line['time_entry_ids']) ?: null];

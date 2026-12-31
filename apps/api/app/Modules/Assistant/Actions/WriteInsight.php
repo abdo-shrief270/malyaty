@@ -7,6 +7,7 @@ use App\Modules\Ai\Support\AiGateway;
 use App\Modules\Ai\Support\AiRequest;
 use App\Modules\Ai\Support\SpokenMoney;
 use App\Modules\Assistant\Models\Insight;
+use App\Modules\Assistant\Support\CurrencyWords;
 use App\Modules\Assistant\Support\Figures;
 use App\Modules\Assistant\Support\InnerApi;
 use App\Modules\Assistant\Support\InsightInstructions;
@@ -32,6 +33,7 @@ final class WriteInsight
         private readonly MonthFacts $facts,
         private readonly ModelView $view,
         private readonly SpokenMoney $money,
+        private readonly CurrencyWords $currencies,
         private readonly Members $members,
         private readonly GiveUpInsight $giveUp,
     ) {}
@@ -71,7 +73,7 @@ final class WriteInsight
             [['role' => 'user', 'content' => InsightInstructions::question($this->view->of($facts))]],
             schema: InsightInstructions::SCHEMA,
         ));
-        $written = $this->checked($reply->json() ?? [], new Figures($facts, $this->money));
+        $written = $this->checked($reply->json() ?? [], new Figures($facts, $this->money, $this->currencies));
 
         // One statement, so that nothing is saved for an ask that ended meanwhile.
         $this->awaited($askId, $user->id)?->newQuery()->awaited($askId)

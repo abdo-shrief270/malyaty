@@ -118,6 +118,23 @@ it('makes an invoice of time that is on none', function () {
         ->and(toldClaude($this, 'list_invoices', ['invoice_id' => $id])['data']['items'][0])->toMatchArray(['line' => 1, 'time_entries' => 1])->not->toHaveKey('time_entry_ids');
 });
 
+it('gives Claude of an invoice what an answer needs, and nobody\'s address or bank', function () {
+    mailbox($this);
+    api($this)->patchJson('/api/v1/invoice-settings', ['address' => '5 Nile Street', 'payment_details' => 'IBAN EG380019000500000000263180002'])->assertOk();
+    api($this)->patchJson("/api/v1/contacts/{$this->client['id']}", ['phone' => '01001234567'])->assertOk();
+    $id = made($this, 'invoices', ['contact_id' => $this->client['id'], 'notes' => 'Thank you', 'items' => [['description' => 'Logo', 'unit_amount' => egp(5000)]]])['id'];
+    made($this, "invoices/{$id}/send", ['to' => 'boss@delta.example']);
+    made($this, "invoices/{$id}/pay", ['account_id' => $this->cash->id, 'amount' => egp(2000)]);
+    expect(json_encode(read($this, "invoices/{$id}")))->toContain('EG380019')->toContain('5 Nile Street')->toContain('01001234567')->toContain('pay@delta.example')->toContain('boss@delta.example');
+
+    $told = toldClaude($this, 'list_invoices', ['invoice_id' => $id])['data'];
+
+    expect($told)->toMatchArray(['number' => 'INV-0001', 'contact' => ['id' => $this->client['id'], 'name' => 'Delta'], 'total' => '50.00 EGP', 'remaining' => '30.00 EGP', 'notes' => 'Thank you'])
+        ->and($told['items'][0])->toMatchArray(['description' => 'Logo', 'amount' => '50.00 EGP'])->and($told['payments'][0])->toMatchArray(['amount' => '20.00 EGP'])
+        ->and($told)->toHaveKey('last_sent_at')->not->toHaveKeys(['from', 'to', 'last_sent_to'])
+        ->and(json_encode($this->claude->requests))->not->toContain('EG380019')->not->toContain('Nile Street')->not->toContain('0100123')->not->toContain('delta.example');
+});
+
 it('takes more time than one page holds', function () {
     $project = projectFor($this, ['billing_type' => 'hourly', 'hourly_rate' => egp(6000)]);
     $first = made($this, 'time-entries', ['project_id' => $project['id'], 'minutes' => 1]);

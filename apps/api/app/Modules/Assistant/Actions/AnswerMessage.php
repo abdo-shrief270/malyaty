@@ -97,7 +97,7 @@ final class AnswerMessage
         $definitions = $this->tools->definitions();
 
         for ($call = 0; $call < self::MAX_CALLS && microtime(true) - $started < self::LAST_CALL_AFTER; $call++) {
-            if (! $this->isAwaited($message)) {
+            if (! $this->isAwaited($message, $userId)) {
                 return;
             }
             $reply = $this->claude->ask(new AiRequest('assistant', $userId, $workspace->id, Instructions::SYSTEM, $messages, $definitions));
@@ -123,9 +123,17 @@ final class AnswerMessage
         $this->finish($message, []);
     }
 
-    /** Deleted, also by taking the agreement back, or given up on. Nothing more goes to Claude then. */
-    private function isAwaited(Message $message): bool
+    /**
+     * False when it was deleted, also by taking the agreement back, or given up on. Nothing more goes to Claude then.
+     *
+     * @throws AiFailed for somebody who is no member any more
+     */
+    private function isAwaited(Message $message, string $userId): bool
     {
+        if (! $this->members->isActive($userId)) {
+            throw new AiFailed(AiFailed::UNAVAILABLE);
+        }
+
         return Message::query()->whereKey($message->id)->where('status', Message::THINKING)->exists();
     }
 
@@ -232,9 +240,9 @@ final class AnswerMessage
     private function finish(Message $message, array $answer): void
     {
         DB::transaction(function () use ($message, $answer): void {
-            // Gone, or given up on, while Claude was busy.
-            $isWaiting = Message::query()->whereKey($message->id)->where('status', Message::THINKING)->lockForUpdate()->exists();
-            if (! $isWaiting) {
+            // Both can have changed while Claude was busy.
+            Message::query()->whereKey($message->id)->lockForUpdate()->first(['id']);
+            if (! $this->isAwaited($message, $message->conversation->user_id)) {
                 return;
             }
             $content = trim((string) ($answer['content'] ?? ''));

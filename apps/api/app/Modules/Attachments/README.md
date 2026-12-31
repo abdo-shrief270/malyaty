@@ -26,6 +26,7 @@ Files on the records of other modules (WP-105): receipts, contracts, warranties.
 | Need | Use |
 |---|---|
 | Attach a file from code (a PDF you made, an AI receipt) | `Actions\AddAttachment::handle($record, $file, $name, $kind, $userId, $expiresOn)`. Checks type and size, not rights |
+| Try a change with a file in it, and roll it back | `Support\FileStore::withoutWriting($callback)`: everything is checked and counted, and the disk is left alone |
 | Delete one file | `Actions\DeleteAttachment` |
 | Delete all files of a record | `Actions\DeleteRecordAttachments` |
 | The record behind an alias, if the user may see it | `Support\AttachableTypes::visible($alias, $id, $user)` |

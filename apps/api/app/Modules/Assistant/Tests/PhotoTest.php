@@ -64,6 +64,22 @@ function photo(?string $content = null, string $name = 'IMG_1.jpg'): UploadedFil
     return UploadedFile::fake()->createWithContent($name, $content ?? image());
 }
 
+/** A JPEG whose last round of drawing comes this many times more. */
+function rounds(int $more): string
+{
+    $jpeg = substr(image(draw: fn (GdImage $image) => imageinterlace($image, true)), 0, -2);
+
+    return $jpeg.str_repeat(substr($jpeg, (int) strrpos($jpeg, "\xFF\xC4")), $more)."\xFF\xD9";
+}
+
+/** Only the header of a PNG. The size stands there, so the pixels are never unpacked. */
+function png(int $width, int $height): string
+{
+    $header = 'IHDR'.pack('NN', $width, $height)."\x08\x02\x00\x00\x00";
+
+    return "\x89PNG\r\n\x1a\n".pack('N', 13).$header.pack('N', crc32($header));
+}
+
 /** @return TestResponse<Response> */
 function send(object $test, array $fields, ?string $chat = null, array $headers = []): TestResponse
 {
@@ -105,6 +121,21 @@ it('shows Claude a photo and attaches it to what is saved from it', function () 
     expect($saved[1])->toMatchArray(['attachable_type' => 'transaction', 'attachable_id' => $saved[0]->id, 'kind' => 'receipt', 'mime' => 'image/jpeg', 'uploaded_by' => $this->owner->id])
         ->and(Storage::disk('local')->allFiles())->toBe([$saved[1]->path])
         ->and(Storage::disk('local')->get($saved[1]->path))->toBe($kept->bytes);
+});
+
+it('puts no file on the disk before the tap', function () {
+    $this->claude->calls('record_transaction', ($this->expense)());
+    // Whoever asks for this one gets an error.
+    config(['attachments.disk' => 'nowhere']);
+    $action = send($this, ['photo' => photo()])->assertCreated()->json('data.messages.1.actions.0');
+    expect(rows($action['card'])['Photo'])->toBe('Attached');
+
+    confirm($this, $action['id'])->assertApiError(503, 'service_unavailable');
+    expect(actionStatus($this, $action['id']))->toBe('proposed')->and(transactionsOf($this))->toBe(0);
+
+    config(['attachments.disk' => 'local']);
+    confirm($this, $action['id'])->assertOk();
+    expect(Storage::disk('local')->allFiles())->toHaveCount(1);
 });
 
 it('leaves no file of a card that is dismissed', function () {
@@ -152,8 +183,8 @@ it('takes only a photo, by what it is and not by what it is called', function (C
     'too big' => [fn () => photo(image().str_repeat('x', 5 * 1024 * 1024)), 'is 5 MB'],
     'nothing' => [fn () => photo('')],
     'words' => [fn () => 'photo', 'file'],
-    // The size stands in the header, so the pixels are never unpacked.
-    'too many pixels' => [fn () => photo("\x89PNG\r\n\x1a\n".pack('N', 13).($header = 'IHDR'.pack('NN', 60000, 60000)."\x08\x02\x00\x00\x00").pack('N', crc32($header))), 'too many pixels'],
+    'too many pixels' => [fn () => photo(png(2829, 2829)), 'too many pixels'],
+    'a JPEG that is drawn over and over' => [fn () => photo(rounds(101))],
 ]);
 
 it('needs words or a photo', function () {
@@ -213,6 +244,11 @@ it('reads PNG and WebP, puts white behind them, and survives EXIF that lies', fu
         expect(getimagesizefromstring($clean("\xFF\xD8\xFF\xE1".pack('n', strlen($exif) + 2).$exif.substr(image(), 2))))->toMatchArray([0 => 40, 1 => 20]);
     }
     expect(fn () => $clean(substr(image(), 0, 4)))->toThrow(ApiException::class);
+});
+
+it('reads a JPEG that is drawn in rounds, as the web does it', function () {
+    $this->claude->says('Nice');
+    send($this, ['photo' => photo(rounds(20))])->assertCreated();
 });
 
 it('sends only the newest photo again', function () {
@@ -319,6 +355,43 @@ it('counts the photo in what the same key means', function () {
     $again(['text' => 'Lunch'])->assertApiError(422, 'idempotency_key_reused');
 
     expect(photosOf($this))->toBe(1)->and($this->claude->requests)->toHaveCount(1);
+});
+
+it('draws no photo of a message that is refused or was sent before', function () {
+    // This one would be refused if somebody looked at it.
+    $photo = fn () => photo(png(9000, 9000));
+    $this->claude->says('Nice');
+    $chat = send($this, ['text' => 'Hi', 'photo' => photo()], headers: ['Idempotency-Key' => 'one'])->assertCreated()->json('data');
+    send($this, ['text' => 'Hi', 'photo' => $photo()], headers: ['Idempotency-Key' => 'one'])->assertApiError(422, 'idempotency_key_reused');
+
+    $answer = fn (string $status) => Tenants::within($this->workspace, fn () => Message::query()->whereKey($chat['messages'][1]['id'])->update(['status' => $status]));
+    $answer('thinking');
+    send($this, ['photo' => $photo()], $chat['id'])->assertApiError(409, 'assistant_busy');
+    $answer('done');
+    send($this, ['photo' => $photo()], $chat['id'])->assertValidationFailed(['photo']);
+
+    $credits = fn () => Tenants::within($this->workspace, fn () => DB::table('usage_counters')->where('metric', 'ai_credits'));
+    expect($credits()->value('value'))->toBe(1);
+    $credits()->update(['value' => 100]);
+    send($this, ['photo' => $photo()])->assertApiError(429, 'quota_exceeded');
+    AiConsent::query()->delete();
+    send($this, ['photo' => $photo()])->assertApiError(403, 'ai_consent_required');
+});
+
+it('draws one photo at a time', function () {
+    $this->claude->says('Nice');
+    config(['database.connections.second' => config('database.connections.pgsql')]);
+    DB::connection('second')->beginTransaction();
+    PhotoFile::takeTurn(DB::connection('second'));
+    try {
+        send($this, ['photo' => photo()])->assertApiError(503, 'service_unavailable')->assertContract();
+    } finally {
+        DB::purge('second');
+    }
+    expect(photosOf($this))->toBe(0)->and($this->claude->requests)->toBe([]);
+
+    send($this, ['photo' => photo()])->assertCreated();
+    expect(photosOf($this))->toBe(1);
 });
 
 it('forgets the photo with the chat and with the agreement', function (Closure $forget) {

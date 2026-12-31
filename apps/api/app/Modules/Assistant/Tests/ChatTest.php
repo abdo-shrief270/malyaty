@@ -237,6 +237,31 @@ it('answers nobody who left the workspace meanwhile', function () {
         ->and(Tenants::within($this->workspace, fn () => Message::query()->findOrFail($message['id'])->status))->toBe('failed');
 });
 
+it('sends and saves nothing more for a member who leaves while Claude answers', function (bool $isLast) {
+    $member = Tenants::member($this->workspace);
+    AiConsent::query()->create(['user_id' => $member->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
+    $isLast ? $this->claude->says('Unmistakable') : $this->claude->calls('find_transactions');
+    $this->claude->meanwhile = fn () => DB::table('workspace_members')->where('user_id', $member->id)->update(['status' => 'suspended']);
+
+    Queue::fake();
+    $message = say($this, 'Hi', $member);
+    Tenants::within($this->workspace, fn () => app()->call([Queue::pushed(AnswerMessageJob::class)->sole(), 'handle']));
+
+    expect($this->claude->requests)->toHaveCount(1)
+        ->and(Tenants::within($this->workspace, fn () => Message::query()->findOrFail($message['id'])->only(['status', 'content', 'error'])))->toBe(['status' => 'failed', 'content' => '', 'error' => 'unavailable'])
+        ->and(creditsUsed($this))->toBe(0);
+})->with(['before the next question' => false, 'before it is saved' => true]);
+
+it('gives Claude the phone and the email of a contact only when it asks for that one', function () {
+    $contact = api($this)->postJson('/api/v1/contacts', ['name' => 'Delta', 'is_client' => true, 'phone' => '01001234567', 'email' => 'pay@delta.example', 'notes' => 'Behind the station'])->assertCreated()->json('data');
+    $this->claude->calls('list_contacts', ['search' => '0100123'])->calls('list_contacts', ['contact_id' => $contact['id']])->says('Here.');
+    say($this, 'How do I reach Delta?');
+
+    $listed = $this->claude->toolResult(1);
+    expect($listed['data'][0])->toMatchArray(['id' => $contact['id'], 'name' => 'Delta', 'is_client' => true])->not->toHaveKeys(['phone', 'email', 'notes'])
+        ->and($this->claude->toolResult(2)['data'])->toMatchArray(['phone' => '01001234567', 'email' => 'pay@delta.example', 'notes' => 'Behind the station']);
+});
+
 it('is full after sixty messages', function () {
     $this->claude->says('Hi');
     $id = api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->json('data.id');
