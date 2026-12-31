@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRouter } from '#imports'
 import { fail, ok } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
+import { noActivity } from '../../analytics/tests/fixtures/analytics'
 import * as admin from './fixtures/admin'
 import { AdminApi, RIGHT_CODE } from './support/admin-api'
 import { click, confirm, dialog, plain, type View } from './support/view'
@@ -69,6 +70,48 @@ describe('the list of users', () => {
     await view.get('error-state').get('button').trigger('click')
     await settle()
     expect(view.get('users').text()).toContain('sara@example.com')
+  })
+})
+
+describe('what a user does', () => {
+  it('says when they were here, how far they got and how much they asked Claude', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T18:00:00Z'), toFake: ['Date'] })
+    const view = await open(saraPath, new AdminApi())
+    const figures = plain(view.get('figures').text())
+    expect(figures).toMatch(/^Last heretoday, /)
+    expect(figures).toContain('Claude this month212 requests')
+    expect(figures).toContain('$3.10')
+    expect(view.get('days-used').text()).toContain('Here on 23 of the last 30 days')
+    expect(view.get('days-used').findAll('[data-used="true"]')).toHaveLength(23)
+    expect(view.get('days-used').get('[role="img"]').attributes('aria-label')).toMatch(/^Used the app on: 2 Dec, 3 Dec, 5 Dec,.* and 31 Dec$/)
+    expect(view.get('first-steps').get('[data-step="signed_up"]').text()).toMatch(/^Signed up22 Nov, /)
+    expect(view.get('first-steps').get('[data-step="first_transaction"]').text()).toBe('First transactionNot yet')
+    expect(view.get('write').attributes('href')).toBe('mailto:sara@example.com')
+    expect(plain(view.get('write').text())).toBe('Write to Sara')
+  })
+
+  it('has words for somebody who was never here', async () => {
+    const view = await open(saraPath, new AdminApi().read('/admin/users/*/activity', () => ok({ data: noActivity })))
+    expect(view.get('figures').text()).toContain('Last hereNot yet')
+    expect(view.get('days-used').get('[role="img"]').attributes('aria-label')).toBe('Did not use the app on any of these days')
+  })
+
+  it('stays whole when one of these cannot be asked, and asks again', async () => {
+    const api = new AdminApi().read('/admin/users/*/activity', () => fail(500, 'server_error'))
+    const view = await open(saraPath, api)
+    expect(view.get('facts').text()).toContain('sara@example.com')
+    expect(view.find('days-used').exists()).toBe(false)
+    api.read('/admin/users/*/activity', () => ok({ data: noActivity }))
+    await view.get('tile-error').get('button').trigger('click')
+    await settle()
+    expect(view.find('days-used').exists()).toBe(true)
+  })
+
+  it('asks only for the sections the panel has', async () => {
+    const api = new AdminApi().on('GET', '/admin/session', ok({ data: { ...admin.session, sections: ['users'] } }))
+    const view = await open(saraPath, api)
+    expect(plain(view.get('figures').text())).toBe('Joined1 Dec 2026')
+    expect(api.requests.map((request) => request.path).filter((path) => /activity|\/ai|feedback/.test(path))).toEqual([])
   })
 })
 

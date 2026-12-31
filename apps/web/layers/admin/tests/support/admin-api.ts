@@ -1,6 +1,7 @@
 import type { AdminUserDetail, AdminWorkspaceDetail } from '#layers/admin/app/types/admin'
 import { emptyCapabilities, user as me } from '../../../../tests/fixtures/data'
 import { FakeApi, fail, noContent, ok, signedIn, type FakeHandler, type FakeResponse } from '../../../../tests/support/fake-api'
+import * as analytics from '../../../analytics/tests/fixtures/analytics'
 import * as admin from '../fixtures/admin'
 
 export const RIGHT_CODE = '123456'
@@ -22,6 +23,12 @@ export class AdminApi extends FakeApi {
     const bare = <T extends object>(row: T, ...keys: string[]) => Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)))
 
     this.read('/admin/session', () => ok({ data: admin.session }))
+    this.read('/admin/growth', ({ query }) => ok({ data: analytics.growth(Number(query.get('days') ?? 30)) }))
+    this.read('/admin/users/*/activity', () => ok({ data: analytics.userActivity }))
+    this.read('/admin/workspaces/*/activity', () => ok({ data: analytics.workspaceActivity }))
+    this.read('/admin/feedback/summary', () => ok({ data: admin.feedbackSummary }))
+    this.read('/admin/ai', () => ok({ data: admin.claude }))
+    this.read('/admin/users/*/ai', () => ok({ data: admin.userClaude }))
     this.read('/admin/users', ({ query }) => {
       const search = (query.get('search') ?? '').toLowerCase()
       const flag = (name: string, value: boolean) => !query.has(`filter[${name}]`) || query.get(`filter[${name}]`) === String(value)

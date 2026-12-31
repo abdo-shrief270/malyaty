@@ -2,7 +2,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRouter } from '#imports'
 import { FakeApi, fail, ok } from '../../../tests/support/fake-api'
-import { isolateTests, open, settle } from '../../../tests/support/nuxt'
+import { addPage, isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as admin from './fixtures/admin'
 import { AdminApi, notAdmin } from './support/admin-api'
 import { click } from './support/view'
@@ -73,8 +73,8 @@ describe('inside the panel', () => {
     const view = await open('/admin', api)
     expect(view.get('admin-nav').findAll('a').map((link) => [link.text(), link.attributes('href')])).toEqual([
       ['نظرة عامة', '/admin'],
-      ['الباقات', '/admin/plans'],
       ['المستخدمون', '/admin/users'],
+      ['الباقات', '/admin/plans'],
     ])
     // The overview asks only for what may be seen.
     expect(adminCalls(api)).not.toContain('/admin/audit-log')
@@ -93,14 +93,38 @@ describe('inside the panel', () => {
     expect(view.find('admin-nav').exists()).toBe(false)
   })
 
-  it('makes the overview from the endpoints, and shows the empty modules page of today', async () => {
-    const view = await open('/en/admin', new AdminApi())
-    expect(view.get('figures').text()).toBe('Open workspaces1,240Feature modules0')
-    expect(view.get('newest-users').text()).toContain('sara@example.com')
-    expect(view.get('workspaces-per-plan').text()).toContain('Workspaces: 1,240')
-    await useRouter().push('/en/admin/modules')
-    await settle()
-    expect(view.get('empty-state').text()).toContain('There are no feature modules yet.')
+  const sections = ['growth', 'feedback', 'users', 'workspaces', 'plans', 'modules', 'ai', 'announcements', 'system', 'audit_log'] as const
+  const everything = () => new AdminApi().on('GET', '/admin/session', ok({ data: { ...admin.session, sections } }))
+  const groupsOf = (view: Awaited<ReturnType<typeof open>>) => [...view.get('admin-nav').element.children].map((group) => [...group.querySelectorAll('a')].map((link) => link.dataset.navKey))
+
+  it('leaves out a section whose page is not in this build', async () => {
+    const built = sections.filter((key) => useRouter().resolve(`/admin/${key.replace('_', '-')}`).matched.length > 0)
+    expect(built).toEqual(expect.arrayContaining(['growth', 'users', 'workspaces', 'plans', 'modules', 'audit_log']))
+    expect(groupsOf(await open('/en/admin', everything())).flat()).toEqual(['overview', ...built])
+  })
+
+  it('groups the sections', async () => {
+    for (const path of ['feedback', 'ai', 'announcements', 'system']) addPage(`/admin/${path}`)
+    expect(groupsOf(await open('/en/admin', everything()))).toEqual([['overview', 'growth', 'feedback'], ['users', 'workspaces', 'plans', 'modules'], ['ai', 'announcements', 'system', 'audit_log']])
+  })
+
+  it('counts the new messages beside their entry, and again after leaving their pages', async () => {
+    addPage('/admin/feedback')
+    const api = new AdminApi()
+    const view = await open('/en/admin/plans', api)
+    const entry = () => view.get('admin-nav').get('[data-nav-key="feedback"]').text()
+    expect(entry()).toBe('Messages3')
+    api.read('/admin/feedback/summary', () => ok({ data: { ...admin.feedbackSummary, counts: { ...admin.feedbackSummary.counts, new: 0 } } }))
+    for (const path of ['/en/admin/feedback', '/en/admin/plans']) {
+      await useRouter().push(path)
+      await settle()
+    }
+    expect(entry()).toBe('Messages')
+  })
+
+  it('shows the empty features page', async () => {
+    const view = await open('/en/admin/modules', new AdminApi())
+    expect(view.get('empty-state').text()).toContain('There are no features yet.')
   })
 
   it('is nowhere in the app itself', async () => {

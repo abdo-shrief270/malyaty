@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fail, ok } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as admin from './fixtures/admin'
@@ -70,6 +70,28 @@ describe('workspaces', () => {
   })
 })
 
+describe('when a workspace was used', () => {
+  it('says it for the workspace and for each feature', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T10:00:00Z'), toFake: ['Date'] })
+    const api = new AdminApi()
+    api.adminWorkspaces = [{ ...admin.shop, modules: admin.workspaceModules }]
+    const view = await open(path, api)
+    expect(view.get('last-used-on').text()).toBe('today')
+    const used = (key: string) => view.get('modules').get(`[data-module="${key}"] [data-testid="last-used"]`).text()
+    expect(used('transactions')).toBe('Last used: today')
+    expect(used('budgets')).toBe('Last used: 4 Dec')
+    expect(used('goals')).toBe('Never used')
+  })
+
+  it('does not call a feature unused when it could not be asked', async () => {
+    const api = new AdminApi().read('/admin/workspaces/*/activity', () => fail(500, 'server_error'))
+    api.adminWorkspaces = [{ ...admin.shop, modules: admin.workspaceModules }]
+    const view = await open(path, api)
+    expect(view.find('last-used').exists()).toBe(false)
+    expect(view.get('activity-error').text()).toContain('Try again')
+  })
+})
+
 describe('the module switches', () => {
   it('cannot switch a core module, nor one that is ruled out', async () => {
     const view = await open(path, start())
@@ -98,7 +120,7 @@ describe('the module switches', () => {
   })
 
   it.each([
-    ['plan', "The workspace's plan does not include this module"],
+    ['plan', "The workspace's plan does not include this feature"],
     ['workspace_type', 'is not made for this type of workspace'],
   ])('explains module_unavailable: %s', async (reason, text) => {
     const api = start().write('PATCH', '/admin/workspaces/*/modules/*', fail(422, 'module_unavailable', { module: 'planning', reason }))

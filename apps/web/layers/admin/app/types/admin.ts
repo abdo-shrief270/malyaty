@@ -2,7 +2,7 @@ import type { Locale, MemberStatus, RoleSummary, Workspace, WorkspaceType } from
 
 // Shapes of the super-admin endpoints, written from /packages/contracts/openapi/admin.yaml. Keep them in step with it.
 
-export type AdminSection = 'users' | 'workspaces' | 'plans' | 'modules' | 'audit_log'
+export type AdminSection = 'growth' | 'feedback' | 'users' | 'workspaces' | 'plans' | 'modules' | 'ai' | 'announcements' | 'system' | 'audit_log'
 
 export interface AdminUserRef {
   id: string
@@ -179,7 +179,7 @@ export interface AdminModulesResult {
   meta: { workspaces: number }
 }
 
-export type AuditSubjectType = 'user' | 'workspace' | 'plan'
+export type AuditSubjectType = 'user' | 'workspace' | 'plan' | 'module' | 'feedback' | 'announcement'
 
 export interface AdminAuditEntry {
   id: string

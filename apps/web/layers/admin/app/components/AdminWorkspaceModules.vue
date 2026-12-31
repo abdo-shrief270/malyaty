@@ -5,7 +5,7 @@ import type { ApiData } from '~/types/api'
 // The feature modules of one workspace with their switch (PATCH /admin/workspaces/{id}/modules/{key}). The API has
 // the rules: what a module requires comes on with it, one that others need cannot go off, and the plan and the type
 // of workspace decide what is possible. A switch moves only when the API agreed.
-const props = defineProps<{ workspace: AdminWorkspaceDetail }>()
+const props = defineProps<{ workspace: AdminWorkspaceDetail; /** The last day of each module in this workspace; one that is not in it was never used. Null when that is not known. */ lastUsed?: Record<string, string> | null }>()
 const emit = defineEmits<{ changed: [workspace: AdminWorkspaceDetail] }>()
 
 const { t } = useI18n()
@@ -68,6 +68,11 @@ async function confirmOff(): Promise<void> {
   toasts.success(t('features.switched_off', { name: labels.moduleName(module.key) }))
 }
 
+function used(key: string): string {
+  const day = props.lastUsed?.[key]
+  return day ? t('admin.workspaces.modules.last_used', { day: labels.recentDay(day) }) : t('admin.workspaces.modules.never_used')
+}
+
 function state(module: AdminWorkspaceModule): string {
   if (module.core) return t('features.state.core')
   if (module.state === 'unavailable') return t(`admin.workspaces.modules.unavailable_${module.reason ?? 'other'}`)
@@ -84,6 +89,7 @@ function state(module: AdminWorkspaceModule): string {
         <div class="min-w-0 flex-1 basis-60">
           <p class="text-row text-ink">{{ labels.moduleName(module.key) }}</p>
           <p><UiStatus :kind="module.state === 'enabled' ? 'positive' : module.state === 'unavailable' ? 'attention' : 'neutral'">{{ state(module) }}</UiStatus></p>
+          <p v-if="lastUsed" class="text-caption text-muted" data-testid="last-used">{{ used(module.key) }}</p>
           <p v-if="module.state === 'unavailable' && module.switched_on" class="text-caption text-muted">{{ t('admin.workspaces.modules.comes_back') }}</p>
           <p v-if="module.requires.length" class="text-caption text-muted">{{ t('features.requires', { modules: labels.moduleNames(module.requires) }) }}</p>
           <p v-if="!module.switched_on && module.state === 'available' && missing(module).length" class="text-caption text-muted">{{ t('admin.workspaces.modules.also_on', { modules: labels.moduleNames(missing(module)) }) }}</p>
