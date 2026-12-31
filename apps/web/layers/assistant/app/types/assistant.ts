@@ -11,7 +11,7 @@ export interface CardRow {
   was: string | Money | null
 }
 
-export type LinkType = 'transaction' | 'account' | 'category' | 'contact' | 'due' | 'scheduled'
+export type LinkType = 'transaction' | 'account' | 'category' | 'contact' | 'due' | 'scheduled' | 'project' | 'invoice' | 'time_entry'
 
 export interface ActionCard {
   title: string
@@ -41,7 +41,10 @@ export interface AssistantFigure {
 export interface AssistantMessage {
   id: string
   role: 'user' | 'assistant'
+  /** Empty for a photo without words. */
   content: string
+  /** Not any more when the photo is gone. */
+  has_photo: boolean
   figure: AssistantFigure | null
   suggestions: string[]
   status: 'thinking' | 'done' | 'failed'
@@ -58,4 +61,28 @@ export interface AssistantChat {
 }
 export interface AssistantConversation extends AssistantChat {
   messages: AssistantMessage[]
+}
+
+/** What the member sends: words, a photo, or both. */
+export interface AssistantWords {
+  text: string
+  photo: File | null
+}
+
+export interface InsightPoint {
+  /** `watch` is something to keep an eye on. */
+  tone: 'good' | 'watch' | 'plain'
+  title: string
+  text: string
+  amount: Money | null
+}
+
+/** What Claude wrote about a month (`Y-m`). */
+export interface AssistantInsight {
+  month: string
+  status: 'none' | 'thinking' | 'done' | 'failed'
+  error: 'unavailable' | 'refused' | 'too_long' | null
+  headline: string | null
+  points: InsightPoint[]
+  written_at: string | null
 }

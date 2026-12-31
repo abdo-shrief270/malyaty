@@ -1,4 +1,4 @@
-import type { ActionCard, AssistantAction, AssistantConversation } from '#layers/assistant/app/types/assistant'
+import type { ActionCard, AssistantAction, AssistantConversation, AssistantInsight } from '#layers/assistant/app/types/assistant'
 import type { AiConsent } from '#layers/ai/app/types/ai'
 import * as shell from '../../../../tests/fixtures/data'
 import { fail, noContent, ok } from '../../../../tests/support/fake-api'
@@ -9,6 +9,7 @@ import * as data from '../fixtures/assistant'
 /** The routes of /packages/contracts/openapi/assistant.yaml. An answer is there the second time somebody asks for it. */
 export class AssistantApi extends TransactionsApi {
   chats: AssistantConversation[] = [data.older]
+  insight: AssistantInsight = data.noInsight
   private made = 10
 
   constructor(consent: Partial<AiConsent> = { has_agreed: true, agreed_at: '2026-12-31T12:00:00Z' }) {
@@ -16,20 +17,20 @@ export class AssistantApi extends TransactionsApi {
     withClaude(this, consent)
     for (const workspace of [shell.ids.personal, shell.ids.shop]) {
       const before = this.capabilities[workspace]!
-      this.capabilities[workspace] = { ...before, nav: [{ key: 'assistant', route: '/app/assistant', icon: 'message-circle' }, ...before.nav], widgets: [{ key: 'ask_assistant', size: 'full' }, ...before.widgets] }
+      this.capabilities[workspace] = { ...before, nav: [{ key: 'assistant', route: '/app/assistant', icon: 'message-circle' }, ...before.nav], widgets: [{ key: 'ask_assistant', size: 'full' }, { key: 'month_insight', size: 'full' }, ...before.widgets] }
     }
 
     const find = (id?: string) => this.chats.find((chat) => chat.id === id)
-    const write = (chat: AssistantConversation, text: string) => {
-      const next = { ...chat, messages: [...chat.messages, data.said(text), data.message({ status: 'thinking' })] }
+    const write = (chat: AssistantConversation, body: Record<string, unknown> | null) => {
+      const next = { ...chat, messages: [...chat.messages, data.said(String(body?.text ?? ''), !!body?.photo), data.message({ status: 'thinking' })] }
       this.chats = [next, ...this.chats.filter((other) => other.id !== chat.id)]
       return next
     }
     this.on('GET', '/assistant/conversations', () => ok({ data: this.chats.map(({ messages: _messages, ...chat }) => chat), meta: { next_cursor: null } }))
-    this.on('POST', '/assistant/conversations', ({ body }) => ({ status: 201, body: { data: write({ id: data.id(++this.made), title: String(body?.text), last_message_at: '2026-12-31T12:00:00Z', messages: [] }, String(body?.text)) } }))
+    this.on('POST', '/assistant/conversations', ({ body }) => ({ status: 201, body: { data: write({ id: data.id(++this.made), title: String(body?.text ?? 'Photo'), last_message_at: '2026-12-31T12:00:00Z', messages: [] }, body) } }))
     this.on('POST', '/assistant/conversations/*/messages', ({ body }, [id]) => {
       const chat = find(id)
-      return chat ? ok({ data: write(chat, String(body?.text)) }) : fail(404, 'not_found')
+      return chat ? ok({ data: write(chat, body) }) : fail(404, 'not_found')
     })
     this.on('GET', '/assistant/conversations/*', (_request, [id]) => {
       const chat = find(id)
@@ -48,8 +49,27 @@ export class AssistantApi extends TransactionsApi {
       this.chats = this.chats.filter((chat) => chat.id !== id)
       return noContent()
     })
+    // A browser test puts a real picture in front of this one.
+    this.on('GET', '/assistant/messages/*/photo', () => ok('a picture'))
+    this.on('GET', '/assistant/insights', () => {
+      const now = this.insight
+      if (now.status === 'thinking') this.insight = data.insight
+      return ok({ data: now })
+    })
+    this.on('POST', '/assistant/insights', ({ body }) => ok({ data: (this.insight = { ...data.noInsight, month: String(body?.month), status: 'thinking' }) }))
     this.on('POST', '/assistant/actions/*/confirm', (_request, [id]) => ok({ data: this.decide(id!, 'done', { link: { type: 'transaction', id: data.ids.transaction } }) }))
     this.on('POST', '/assistant/actions/*/dismiss', (_request, [id]) => ok({ data: this.decide(id!, 'dismissed') }))
+  }
+
+  /** A form is noted as what its fields hold; of the photo, that there is one. */
+  override handle(method: string, url: string, headers: Record<string, string>, rawBody: string | FormData | null) {
+    let body = rawBody
+    if (body instanceof FormData) body = JSON.stringify(Object.fromEntries([...body].map(([name, value]) => [name, typeof value === 'string' ? value : { type: value.type, size: value.size }])))
+    else if (body?.startsWith('--')) {
+      const text = /name="text"\r\n\r\n([\s\S]*?)\r\n--/.exec(body)?.[1]
+      body = JSON.stringify({ ...(text && { text }), photo: /name="photo"; filename=/.test(body) })
+    }
+    return super.handle(method, url, headers, body)
   }
 
   /** Changes a card in whatever chat it is. */

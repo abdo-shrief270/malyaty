@@ -56,11 +56,31 @@
       "delete_named": "حذف المحادثة: {title}",
       "delete_text": "هل تحذف هذه المحادثة نهائيًا؟ ما حفظته منها يبقى.",
       "keep": "إبقاء"
+    },
+    "photo": {
+      "sent": "صورة أرسلتها",
+      "gone": "لم نعد نحتفظ بهذه الصورة.",
+      "failed": "لم تُحمَّل الصورة."
+    },
+    "insight": {
+      "title": "{month} كما يراه Claude",
+      "text": "ينظر Claude إلى ما دخل وما خرج، ويخبرك بأبرز ما فيه. يُحسب ذلك رسالة واحدة.",
+      "ask_now": "اسأل Claude كيف يسير {month}",
+      "ask_past": "اسأل Claude كيف كان {month}",
+      "thinking": "ينظر Claude إلى {month}…",
+      "again": "اكتبه من جديد",
+      "written": "كُتب في {date}. قد يخطئ Claude.",
+      "good": "جيد:",
+      "watch": "انتبه إلى:",
+      "failed": "لم يتمكن Claude من كتابته هذه المرة. لم تُحسب رسالة.",
+      "refused": "لا يستطيع Claude الكتابة عن هذا الشهر.",
+      "lost": "لم نتمكن من معرفة هل كُتب. تحقق من اتصالك."
     }
   },
   "dashboard": {
     "widgets": {
-      "ask_assistant": "اكتب إلى Claude"
+      "ask_assistant": "اكتب إلى Claude",
+      "month_insight": "كيف يسير الشهر، من Claude"
     }
   }
 }
