@@ -217,26 +217,22 @@ due_payments [Contacts] T
 ```
 scheduled_items [Scheduled] T SD
   direction enum(inflow,outflow)
-  kind enum(installment,subscription,variable_bill,loan,gameya,
-            card_installment,salary,recurring_income,recurring_expense)
-  title | amount | currency | amount_is_estimate bool
+  kind enum(subscription,variable_bill,salary,recurring_income,recurring_expense)
+    -- later: loan, gameya, card_installment
+  title | amount | currency (that of the account)
   account_id fk | category_id? | contact_id?
-  project_id? | department_id? | cost_center_id?
+  visibility | owner_user_id?   -- those of the account
   frequency enum(weekly,monthly,quarterly,yearly,custom) | interval int
-  day_of_month? | starts_on | ends_on? | total_occurrences?
-  posting_mode enum(auto,confirm) | reminder_days_before int
-  status enum(active,paused,completed,cancelled)
-  meta jsonb
-    -- loan: principal_amount, rate, method(flat|reducing)
-    -- gameya: members, turn, turns_total
-    -- subscription: provider, plan
+    -- custom counts days; the day of the month is that of starts_on
+  starts_on | ends_on? | total_occurrences? | generated_until | next_on?
+  posting_mode enum(auto,confirm) | paused_on?
+  status enum(active,paused,completed) | created_by? fk users
 
 scheduled_occurrences [Scheduled] T
-  scheduled_item_id fk | sequence_no | direction enum(inflow,outflow)
-  due_on | amount | principal_amount? | interest_amount?
-  status enum(upcoming,due,posted,skipped,overdue)
-  transaction_id?
-  index(workspace_id, due_on, status)
+  scheduled_item_id fk | due_on | amount | currency
+  status enum(open,posted,skipped)
+    -- upcoming, due and overdue follow from due_on and today; they are not stored
+  transaction_id? unique | needs_person bool | problem? | tried_on? | announced_at?
 ```
 
 ## F. Credit cards
