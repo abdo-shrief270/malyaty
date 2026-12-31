@@ -51,7 +51,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
       </div>
       <button
         type="button"
-        class="inline-flex min-h-11 items-center rounded-button-sm bg-white px-4 text-button text-attention focus-visible:outline-white disabled:opacity-60"
+        class="touch-area inline-flex min-h-[34px] items-center rounded-full bg-white px-3.5 text-button text-attention focus-visible:outline-white disabled:opacity-60"
         :disabled="ending"
         :aria-busy="ending || undefined"
         data-testid="impersonation-leave"
@@ -77,7 +77,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
       </div>
       <button
         type="button"
-        class="inline-flex min-h-11 items-center rounded-button-sm bg-white px-4 text-button text-attention focus-visible:outline-white disabled:opacity-60"
+        class="touch-area inline-flex min-h-[34px] items-center rounded-full bg-white px-3.5 text-button text-attention focus-visible:outline-white disabled:opacity-60"
         :disabled="ending"
         :aria-busy="ending || undefined"
         data-testid="impersonation-end"

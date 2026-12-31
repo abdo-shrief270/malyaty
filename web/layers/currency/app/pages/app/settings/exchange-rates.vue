@@ -141,7 +141,7 @@ async function remove(): Promise<void> {
           :max="rates.today.value"
           :aria-describedby="describedBy"
           :aria-invalid="invalid || undefined"
-          class="min-h-12 w-full rounded-button border bg-ground px-4 text-body text-ink"
+          class="min-h-11 w-full rounded-field border bg-ground px-4 text-body text-ink"
           :class="invalid ? 'border-danger' : 'border-muted/70'"
           data-testid="day"
           @input="pickDay"

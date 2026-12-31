@@ -6,10 +6,9 @@ import '../../app/app_strings.dart';
 import '../theme/app_theme.dart';
 import 'app_button.dart';
 import 'failure_message.dart';
-import 'tiles.dart';
 
 /// The empty state of a screen or a section (design system §6): one sentence and, when there is something to do,
-/// one action tile.
+/// one button.
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.message, this.actionLabel, this.actionIcon, this.onAction});
 
@@ -29,15 +28,7 @@ class EmptyState extends StatelessWidget {
           Text(message, style: AppText.body.copyWith(color: AppColors.muted)),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              width: 160,
-              child: ActionTile(
-                icon: actionIcon ?? LucideIcons.plus,
-                label: actionLabel!,
-                primary: true,
-                onPressed: onAction!,
-              ),
-            ),
+            AppButton(icon: actionIcon ?? LucideIcons.plus, label: actionLabel!, expand: false, onPressed: onAction),
           ],
         ],
       ),

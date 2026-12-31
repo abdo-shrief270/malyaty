@@ -121,7 +121,7 @@ watch(
         <div v-if="draft.status === 'ready' || draft.status === 'failed'" class="grid gap-3 sm:grid-cols-2">
           <UiSelect v-model="draft.kind" :label="t('attachments.kind')" :options="kinds" name="kind" />
           <UiField v-if="canExpire(draft.kind)" v-slot="{ id: field, describedBy }" :label="t('attachments.expires_on')" :hint="t('attachments.expires_hint')">
-            <input :id="field" v-model="draft.expiresOn" type="date" name="expires_on" min="1900-01-01" max="2200-12-31" :aria-describedby="describedBy" class="min-h-12 w-full rounded-button border border-muted/70 bg-ground px-4 text-body text-ink">
+            <input :id="field" v-model="draft.expiresOn" type="date" name="expires_on" min="1900-01-01" max="2200-12-31" :aria-describedby="describedBy" class="min-h-11 w-full rounded-field border border-muted/70 bg-ground px-4 text-body text-ink">
           </UiField>
         </div>
 

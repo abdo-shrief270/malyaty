@@ -55,7 +55,7 @@ withDefaults(
       :dir="dir"
       :aria-describedby="describedBy"
       :aria-invalid="invalid || undefined"
-      class="min-h-12 w-full rounded-button border bg-ground px-4 text-body text-ink disabled:bg-surface disabled:text-muted read-only:bg-surface"
+      class="min-h-11 w-full rounded-field border bg-ground px-4 text-body text-ink disabled:bg-surface disabled:text-muted read-only:bg-surface"
       :class="[invalid ? 'border-danger' : 'border-muted/70', dir === 'ltr' ? 'text-start' : '']"
     >
   </UiField>

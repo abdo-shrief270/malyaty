@@ -119,7 +119,7 @@ const currencies = computed(() => {
   return [...codes].map((value) => ({ value, label: value }))
 })
 
-const dayClasses = 'min-h-12 w-full rounded-button border bg-ground px-4 text-body text-ink'
+const dayClasses = 'min-h-11 w-full rounded-field border bg-ground px-4 text-body text-ink'
 </script>
 
 <template>

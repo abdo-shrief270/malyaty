@@ -264,7 +264,7 @@ function saveAsNew(): void {
         v-for="way in (['now', 'recorded'] as const)"
         :key="way"
         type="button"
-        class="flex min-h-12 items-center justify-center gap-1.5 rounded-button border px-2.5 py-2 text-center text-button"
+        class="flex min-h-11 items-center justify-center gap-1.5 rounded-field border px-2.5 py-2 text-center text-button"
         :class="mode === way ? 'border-primary bg-primary-soft text-primary-strong' : 'border-muted/70 bg-ground text-ink hover:bg-surface'"
         :aria-pressed="mode === way"
         :disabled="form.pending.value"
@@ -329,7 +329,7 @@ function saveAsNew(): void {
             required
             :aria-describedby="describedBy"
             :aria-invalid="isWrong || undefined"
-            class="min-h-12 w-full rounded-button border bg-ground px-4 text-body text-ink"
+            class="min-h-11 w-full rounded-field border bg-ground px-4 text-body text-ink"
             :class="isWrong ? 'border-danger' : 'border-muted/70'"
           >
         </UiField>

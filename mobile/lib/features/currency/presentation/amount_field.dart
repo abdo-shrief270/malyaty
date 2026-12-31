@@ -269,7 +269,7 @@ class _Unit extends StatelessWidget {
       message: context.t('amount.change_currency'),
       child: InkWell(
         key: const Key('amount-currency'),
-        borderRadius: BorderRadius.circular(AppRadius.button),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         onTap: onTap,
         child: Center(widthFactor: 1, child: content),
       ),

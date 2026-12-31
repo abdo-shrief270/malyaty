@@ -175,7 +175,7 @@ it('lets two entries on one account finish while somebody waits to archive it', 
 });
 
 it('keeps the holder of a new custody a member until it is stored', function () {
-    DB::table('workspaces')->where('id', $this->workspace->id)->update(['type' => 'business']);
+    DB::table('workspaces')->where('id', $this->workspace->id)->update(['type' => 'business', 'persona' => 'business']);
     $this->workspace->refresh();
     $make = fn () => ($this->in)(fn () => app(CreateAccount::class)->handle(['type' => 'custody', 'name' => 'Site', 'currency' => 'EGP', 'holder_user_id' => $this->workspace->owner_id]));
     $other = ($this->meanwhile)([["update workspace_members set status = 'suspended' where user_id = ?", [$this->workspace->owner_id]]]);

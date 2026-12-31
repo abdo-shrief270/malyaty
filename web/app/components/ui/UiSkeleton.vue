@@ -19,7 +19,7 @@ const { t } = useI18n()
     <div v-else-if="shape === 'form'" aria-hidden="true" class="flex max-w-xl flex-col gap-5">
       <div v-for="n in count" :key="n" class="flex flex-col gap-2">
         <div class="skeleton h-4 w-32 rounded-full" />
-        <div class="skeleton h-12 rounded-button" />
+        <div class="skeleton h-11 rounded-field" />
       </div>
     </div>
     <div v-else aria-hidden="true" class="flex flex-col gap-2">

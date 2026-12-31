@@ -77,7 +77,7 @@ async function retry(): Promise<void> {
   <div ref="root" role="group" :aria-labelledby="`${id}-label`" data-testid="transaction-choice">
     <p :id="`${id}-label`" class="mb-1.5 text-body font-semibold text-ink">{{ t(`dues.link.which.${due.direction}`) }} <span aria-hidden="true" class="text-danger">*</span></p>
 
-    <div v-if="model" class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-button border bg-ground px-4 py-3" :class="error ? 'border-danger' : 'border-primary'" data-testid="chosen">
+    <div v-if="model" class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-field border bg-ground px-4 py-3" :class="error ? 'border-danger' : 'border-primary'" data-testid="chosen">
       <div class="min-w-32 flex-1">
         <p class="text-row wrap-anywhere text-ink"><bdi>{{ titleOf(model) }}</bdi></p>
         <p class="text-caption text-muted">{{ factsOf(model) }}</p>
