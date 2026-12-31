@@ -16,6 +16,7 @@
 #   people_balances       PeopleBalancesWidget          (people_ledger.yaml)
 #   time_week             TimeWeekWidget                (time_tracking.yaml)
 #   upcoming              UpcomingWidget                (scheduled.yaml)
+#   card_due              CardDueWidget                 (credit_cards.yaml)
 #   budgets               BudgetsWidget                 (budgets.yaml)
 #   goals                 GoalsWidget                   (goals.yaml)
 #
