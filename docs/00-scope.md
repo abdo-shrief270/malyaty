@@ -129,13 +129,13 @@ not do in v1, so agents do not over-build.
 | Inbound webhooks | Sources with URL and secret, signature check, mapping UI, source templates, replay, auto-post or review per source | SMS source |
 | Outbound webhooks | Signed events, retries with backoff, delivery log | — |
 | Public API | Same REST API with workspace-bound tokens and abilities, docs rendered from OpenAPI | OAuth apps, no-code connectors |
-| AI assistant | Read-only questions over the user's own data, permission-aware, plus a monthly insight summary | Creating or editing data by chat |
+| AI assistant | A chat that answers from the user's own data and prepares changes (transactions, accounts, dues, contacts, categories, features, settings). Permission-aware. Nothing is saved, changed or removed until the user approves it. Plus a monthly insight summary | Doing anything without that approval |
 
 ### Experience and platform
 
 | Feature | v1 includes | Deferred |
 |---|---|---|
-| Onboarding | Personas, situation questions, AI free-text path, review screen, first-run account setup | — |
+| Onboarding | One question at a time, with buttons or own text: what it is for, where the money is, the main currency, the amounts, one approval. Under a minute. Later: situation questions that switch on more modules | — |
 | Adaptive UI | Capability-driven navigation, widgets, quick actions and form fields. Features page, usage-based suggestions, auto-enable, faded "More" section, per-user hide | — |
 | Sharing | Members, invites, four system roles, custom roles, private accounts and transactions, activity log | Field-level permissions |
 | Notifications | In-app, push, email, weekly or monthly digest, per-event preferences | WhatsApp, SMS |

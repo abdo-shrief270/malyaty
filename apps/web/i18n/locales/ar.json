@@ -527,7 +527,7 @@
     "reached": "وصلت إلى الحد",
     "resets_on": "يبدأ من جديد يوم {date}",
     "metrics": {
-      "ai_credits": "رصيد الذكاء الاصطناعي",
+      "ai_credits": "الرسائل إلى Claude",
       "storage_bytes": "مساحة التخزين",
       "webhook_events": "أحداث مستقبَلة من أنظمة أخرى",
       "api_requests": "طلبات الربط (API)",
@@ -605,7 +605,7 @@
     "calendar": { "name": "التقويم", "description": "ما تدفعه وما تستلمه في تقويم واحد." },
     "zakat": { "name": "الزكاة", "description": "احسب زكاة مدخراتك وذهبك." },
     "ai_entry": { "name": "الإدخال الذكي", "description": "أضف معاملة من صورة إيصال أو جملة أو بصوتك." },
-    "assistant": { "name": "المساعد", "description": "اسأل عن أموالك واحصل على إجابة." },
+    "assistant": { "name": "Claude", "description": "اكتب ما حدث أو اسأل عن أموالك. Claude يجهّز، وأنت توافق." },
     "imports": { "name": "استيراد كشف الحساب", "description": "ارفع كشف حساب البنك وأضف معاملاته دفعة واحدة." },
     "rules": { "name": "القواعد", "description": "صنّف المعاملات تلقائيًا." },
     "webhooks_in": { "name": "الاستقبال من أنظمة أخرى", "description": "اسمح لأنظمة أخرى بإرسال المعاملات." },

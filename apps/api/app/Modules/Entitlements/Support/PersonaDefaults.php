@@ -13,9 +13,9 @@ final class PersonaDefaults
 {
     /** Modules that are switched on when the workspace is made. */
     private const array MODULES = [
-        'essentials' => ['scheduled'],
-        'freelancer' => ['scheduled', 'multi_currency', 'projects', 'invoicing'],
-        'business' => ['scheduled'],
+        'essentials' => ['assistant', 'scheduled'],
+        'freelancer' => ['assistant', 'scheduled', 'multi_currency', 'projects', 'invoicing'],
+        'business' => ['assistant', 'scheduled'],
     ];
 
     /** Navigation entries that come first. The phone app shows four of them. */

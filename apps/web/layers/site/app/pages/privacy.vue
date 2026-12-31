@@ -4,12 +4,12 @@
 definePageMeta({ layout: 'site' })
 
 const sections = [
-  { key: 'collect', items: ['account', 'money', 'people', 'files', 'technical'], after: true },
+  { key: 'collect', items: ['account', 'money', 'people', 'files', 'chats', 'technical'], after: true },
   { key: 'why', items: ['service', 'security', 'email'], after: true },
-  { key: 'see', items: ['members', 'support', 'providers', 'authorities'], after: true },
+  { key: 'see', items: ['members', 'support', 'providers', 'claude', 'authorities'], after: true },
   { key: 'protect', items: ['transport', 'separate', 'backups', 'two_step'], after: true },
-  { key: 'keep', items: ['open', 'closed', 'backups', 'shared'] },
-  { key: 'rights', items: ['see', 'take', 'delete', 'withdraw', 'complain'] },
+  { key: 'keep', items: ['open', 'chats', 'closed', 'backups', 'shared'] },
+  { key: 'rights', items: ['see', 'take', 'delete', 'claude', 'withdraw', 'complain'] },
   { key: 'cookies', text: true },
   { key: 'age', text: true },
   { key: 'changes', text: true },

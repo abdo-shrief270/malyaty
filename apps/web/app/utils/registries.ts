@@ -50,6 +50,8 @@ export interface SettingsSection {
   to: string
   /** Shown only to members who hold this permission key in capabilities. */
   permission?: string
+  /** Or only while this says so. Read reactively. */
+  when?: () => boolean
   /** Position inside the group; the shell's own sections use 10, 20, 30... */
   order?: number
 }
@@ -60,6 +62,7 @@ const widgets = shallowReactive(new Map<string, Component>())
 const quickActions = shallowReactive(new Map<string, QuickActionDefinition>())
 const settingsSections = shallowReactive(new Map<string, SettingsSection>())
 let firstStep: string | null = null
+let welcome: string | null = null
 
 function addAll<T>(registry: Map<string, T>, entries: Record<string, T>): void {
   for (const [key, value] of Object.entries(entries)) registry.set(key, value)
@@ -116,6 +119,14 @@ export function registerFirstStep(path: string): void {
 
 export const firstStepPath = (): string => firstStep ?? '/app'
 
+/** Where somebody without any workspace is led, as a path without the language prefix; the page that makes one when no layer has another. */
+export function registerWelcome(path: string): void {
+  welcome = path
+}
+
+export const NEW_WORKSPACE_PATH = '/app/workspaces/new'
+export const welcomePath = (): string => welcome ?? NEW_WORKSPACE_PATH
+
 /** Pages a layer adds under /app/settings (notification preferences, API tokens...). */
 export function registerSettingsSections(sections: SettingsSection[]): void {
   for (const section of sections) settingsSections.set(section.key, section)
@@ -159,5 +170,6 @@ export function resetLayerState(change: StateChange): void {
 export function clearRegistries(): void {
   for (const registry of [icons, nav, widgets, quickActions, settingsSections]) registry.clear()
   firstStep = null
+  welcome = null
   stateResets.clear()
 }

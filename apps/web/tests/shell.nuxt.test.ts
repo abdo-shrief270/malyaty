@@ -154,19 +154,17 @@ describe('workspaces', () => {
     expect(view.find('sign-out').exists()).toBe(true)
     await useRouter().push('/en/app/settings/members')
     await settle()
-    expect(view.path()).toBe('/en/app/workspaces/new')
+    expect(view.path()).toBe('/en/app/welcome')
   })
 
-  it('leads a user without a workspace to create one, and opens it', async () => {
+  it('lets a user without a workspace create one with a form, and opens it', async () => {
     const api = new FakeApi()
     api.workspaces = []
     api.on('POST', '/workspaces', () => {
       api.workspaces = [data.personal]
       return { status: 201, body: { data: data.personal } }
     })
-    const view = await open('/en/app', api)
-    await vi.waitFor(() => expect(view.path()).toBe('/en/app/workspaces/new'))
-    await settle()
+    const view = await open('/en/app/workspaces/new', api)
     await view.get('workspace-form').get('input[name="name"]').setValue('Home')
     await view.get('workspace-form').trigger('submit')
     await vi.waitFor(() => expect(view.path()).toBe('/en/app'))

@@ -40,6 +40,7 @@ return [
             ['write', 'invites*'],
             ['write', 'roles*'],
             ['write', 'api-tokens*'],
+            ['*', 'assistant/*'],            // reads too: a chat is between the user and Claude
         ],
     ],
 ];
