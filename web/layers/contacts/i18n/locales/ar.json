@@ -347,6 +347,15 @@
         "text_void": "معاملة {amount} ملغاة ولا تُحسب. تبقى في السجل.",
         "done": "أُزيلت الدفعة. بقيت المعاملة كما هي."
       }
+    },
+    "widget": {
+      "receivable": "لك عند الناس",
+      "payable": "عليك للناس",
+      "late": "متأخر: {amount}",
+      "late_count": "متأخر: {count}"
+    },
+    "quick": {
+      "receivable": "لك مبلغ"
     }
   },
   "errors": {
@@ -386,6 +395,12 @@
         "payment_added": "أضاف دفعة إلى مبلغ مستحق",
         "payment_removed": "أزال دفعة من مبلغ مستحق"
       }
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "dues_receivable": "ما لك عند الناس",
+      "dues_payable": "ما عليك للناس"
     }
   }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Contacts\Actions\SaveContact;
 use App\Modules\Dashboard\Support\WidgetSource;
 use App\Modules\Dashboard\Support\WidgetSources;
 use App\Modules\Entitlements\Testing\Features;
@@ -14,6 +15,7 @@ use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 
@@ -48,10 +50,10 @@ function sourceOf(Closure $data): string
 
 it('has the widgets of the capabilities, in the order of the member', function () {
     $keys = fn ($user = null) => array_column(($this->client)($user)->getJson('/api/v1/me/capabilities')->assertOk()->json('widgets'), 'key');
-    expect(array_column(($this->widgets)(), 'key'))->toBe($keys())->toEqualCanonicalizing(['account_balances', 'recent_transactions', 'month_summary', 'top_categories']);
+    expect(array_column(($this->widgets)(), 'key'))->toBe($keys())->toEqualCanonicalizing(['account_balances', 'dues_receivable', 'dues_payable', 'recent_transactions', 'month_summary', 'top_categories']);
 
     ($this->client)()->putJson('/api/v1/me/ui-prefs', ['dashboard_layout' => ['order' => ['top_categories', 'gone', 'recent_transactions'], 'hidden' => ['month_summary']]])->assertOk();
-    expect(array_column(($this->widgets)(), 'key'))->toBe($keys())->toBe(['top_categories', 'recent_transactions', 'account_balances']);
+    expect(array_column(($this->widgets)(), 'key'))->toBe($keys())->toBe(['top_categories', 'recent_transactions', 'account_balances', 'dues_receivable', 'dues_payable']);
 
     // Everybody has their own order, and only what their role allows.
     expect(array_column(($this->widgets)('', Tenants::member($this->workspace, Role::VIEWER)), 'key'))->toContain('month_summary');
@@ -64,7 +66,7 @@ it('has the widgets of the capabilities, in the order of the member', function (
 it('answers only the widgets that are asked for', function () {
     ($this->client)()->putJson('/api/v1/me/ui-prefs', ['dashboard_layout' => ['order' => ['top_categories'], 'hidden' => ['month_summary']]])->assertOk();
     expect(array_column(($this->widgets)('?keys=recent_transactions,top_categories,month_summary,unknown,top_categories'), 'key'))->toBe(['top_categories', 'recent_transactions'])
-        ->and(($this->widgets)('?keys=unknown'))->toBe([])->and(($this->widgets)('?keys='))->toHaveCount(3);
+        ->and(($this->widgets)('?keys=unknown'))->toBe([])->and(($this->widgets)('?keys='))->toHaveCount(5);
     foreach (['keys[]=top_categories', 'keys=a,,b', 'keys=a%20b', 'keys='.str_repeat('a', 2001)] as $query) {
         ($this->client)()->getJson('/api/v1/dashboard?'.$query)->assertValidationFailed(['keys'])->assertContract();
     }
@@ -96,6 +98,35 @@ it('gives the two widgets of the ledger what their lists answer', function () {
             expect($validator->validate(json_decode(json_encode($data)), ['$ref' => "#/components/schemas/{$schema}"]))->toBe([]);
         }
     }
+});
+
+it('says what is owed each way and what of it is late', function () {
+    Carbon::setTestNow('2027-01-15 10:00:00');
+    $client = Tenants::within($this->workspace, fn () => app(SaveContact::class)->handle(null, ['name' => 'Studio', 'is_client' => true]), as: $this->workspace->owner);
+    $owes = fn (string $direction, int $amount, ?string $day, string $currency = 'EGP') => ($this->client)()->postJson('/api/v1/dues', [
+        'contact_id' => $client->id, 'direction' => $direction, 'title' => 'Work', 'amount' => ['amount' => $amount, 'currency' => $currency], 'due_on' => $day,
+    ])->assertCreated()->json('data.id');
+    $owes('receivable', 50000, '2027-01-14');
+    $owes('receivable', 30000, '2027-01-15');
+    $owes('receivable', 700, null);
+    // Without a rate it is in no amount, and named.
+    $owes('receivable', 9900, '2027-01-01', 'JPY');
+    $owes('payable', 1200, null);
+    ($this->client)()->patchJson('/api/v1/dues/'.$owes('payable', 4000, '2027-01-01'), ['is_cancelled' => true])->assertOk();
+
+    $data = array_column(($this->widgets)('?keys=dues_receivable,dues_payable', Tenants::member($this->workspace, Role::VIEWER)), 'data', 'key');
+    $egp = fn (int $amount) => ['amount' => $amount, 'currency' => 'EGP'];
+    expect($data)->toBe([
+        'dues_receivable' => ['remaining' => $egp(80700), 'late' => $egp(50000), 'late_count' => 2, 'is_converted' => false, 'unconverted_currencies' => ['JPY']],
+        'dues_payable' => ['remaining' => $egp(1200), 'late' => $egp(0), 'late_count' => 0, 'is_converted' => false, 'unconverted_currencies' => []],
+    ]);
+    foreach ($data as $widget) {
+        expect((new SchemaValidator(app(ContractRepository::class)))->validate(json_decode(json_encode($widget)), ['$ref' => '#/components/schemas/DashboardOpenDues']))->toBe([]);
+    }
+
+    // Another workspace has its own.
+    $other = Tenants::workspace();
+    expect(Tenants::as($this, $other->owner, $other)->getJson('/api/v1/dashboard?keys=dues_receivable')->assertOk()->json('widgets.0.data.late_count'))->toBe(0);
 });
 
 it('shows the others when one fails, and writes it down', function () {
@@ -142,7 +173,7 @@ it('goes on after a source that left the database in a mess', function (Closure 
     $level = DB::transactionLevel();
     $widgets = ($this->widgets)();
     $data = array_column($widgets, 'data', 'key');
-    expect(array_column($widgets, 'key'))->toHaveCount(6)->sequence('fx_bad', 'fx_next', fn () => null, fn () => null, fn () => null, fn () => null)
+    expect(array_column($widgets, 'key'))->toHaveCount(8)->and(array_slice(array_column($widgets, 'key'), 0, 2))->toBe(['fx_bad', 'fx_next'])
         ->and($data['fx_next'])->toBe(['one' => 1])
         ->and(array_filter($data, fn (mixed $one, string $key) => $one === null && $key !== 'fx_bad', ARRAY_FILTER_USE_BOTH))->toBe([])
         ->and(DB::transactionLevel())->toBe($level)->and(Workspace::query()->whereKey($this->workspace->id)->value('name'))->toBe($this->workspace->name);

@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id
  * @property string $type
+ * @property string $persona one of PERSONAS of its type
  * @property string $name
  * @property string $owner_id
  * @property string $base_currency
@@ -35,9 +36,12 @@ class Workspace extends Model implements WorkspaceContract
 
     public const array TYPES = ['personal', 'business'];
 
+    /** Who it is for, by type; the first is what a workspace gets when nobody says. */
+    public const array PERSONAS = ['personal' => ['essentials', 'freelancer'], 'business' => ['business']];
+
     public const array BUDGET_MODES = ['none', 'category_limit', 'envelope', 'percentage'];
 
-    protected $fillable = ['type', 'name', 'owner_id', 'base_currency', 'country', 'timezone', 'locale', 'budget_mode', 'settings'];
+    protected $fillable = ['type', 'persona', 'name', 'owner_id', 'base_currency', 'country', 'timezone', 'locale', 'budget_mode', 'settings'];
 
     protected $attributes = ['budget_mode' => 'none', 'settings' => '{}'];
 

@@ -95,9 +95,13 @@ export interface Role extends RoleSummary {
   permissions: string[]
 }
 
+/** Who a workspace is for: the first two are `personal`, the last is `business`. It decides what it starts with. */
+export type Persona = 'essentials' | 'freelancer' | 'business'
+
 export interface Workspace {
   id: string
   type: WorkspaceType
+  persona: Persona
   name: string
   owner_id: string
   base_currency: string

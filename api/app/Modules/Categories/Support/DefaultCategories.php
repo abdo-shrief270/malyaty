@@ -5,8 +5,8 @@ namespace App\Modules\Categories\Support;
 use App\Modules\Categories\Models\Category;
 
 /**
- * The categories a new workspace starts with. One set for a person or a household, a freelancer included, and one for
- * a small company. Names are in lang/<locale>/defaults.php under the same keys, written for each language on its own.
+ * The categories a new workspace starts with. One set for a person or a household, the same with work first for a
+ * freelancer, and one for a small company. Names are in lang/<locale>/defaults.php under the same keys, written for each language on its own.
  *
  * The keys end up in `categories.default_key` and other modules may look for them: keep a key when its name changes.
  * A key of Support\SystemCategories stands for that system category, which brings its own looks. Icons are Lucide
@@ -43,11 +43,36 @@ final class DefaultCategories
      * it names its own.
      *
      * @param  string  $workspaceType  `personal` or `business`
+     * @param  string|null  $persona  a freelancer sees the categories of work first, with more of them
      * @return array<string, array<string, array{icon?: string, color: string, group?: string, children?: array<string, array{icon?: string, color?: string, group?: string}>}>>
      */
-    public static function for(string $workspaceType): array
+    public static function for(string $workspaceType, ?string $persona = null): array
     {
-        return $workspaceType === 'business' ? self::business() : self::personal();
+        return match (true) {
+            $workspaceType === 'business' => self::business(),
+            $persona === 'freelancer' => self::freelancer(),
+            default => self::personal(),
+        };
+    }
+
+    /**
+     * @return array<string, array<string, array{icon?: string, color: string, group?: string, children?: array<string, array{icon?: string, color?: string, group?: string}>}>>
+     */
+    private static function freelancer(): array
+    {
+        $all = self::personal();
+        $costs = $all[Category::EXPENSE]['freelance_costs'];
+        $costs['children'] = [
+            ...($costs['children'] ?? []),
+            'subcontractors' => ['icon' => 'user-plus'],
+            'work_space' => ['icon' => 'building'],
+            'ads' => ['icon' => 'megaphone'],
+        ];
+
+        return [
+            Category::EXPENSE => ['freelance_costs' => $costs] + $all[Category::EXPENSE],
+            Category::INCOME => ['freelance_income' => $all[Category::INCOME]['freelance_income']] + $all[Category::INCOME],
+        ];
     }
 
     /**

@@ -22,13 +22,14 @@ final class CreateWorkspace
     ) {}
 
     /**
-     * @param  array{type: string, name: string, base_currency?: string|null, country?: string|null, timezone?: string|null, locale?: string|null}  $data
+     * @param  array{type: string, persona?: string|null, name: string, base_currency?: string|null, country?: string|null, timezone?: string|null, locale?: string|null}  $data
      */
     public function handle(User $owner, array $data): Workspace
     {
         return DB::transaction(function () use ($owner, $data): Workspace {
             $workspace = Workspace::query()->create([
                 'type' => $data['type'],
+                'persona' => $data['persona'] ?? Workspace::PERSONAS[$data['type']][0],
                 'name' => $data['name'],
                 'owner_id' => $owner->id,
                 'base_currency' => $data['base_currency'] ?? $owner->display_currency,

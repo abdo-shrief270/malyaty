@@ -30,5 +30,12 @@ return [
         // A role may have the dues without the contacts.
         ['key' => 'dues', 'route' => '/app/dues', 'icon' => 'hand-coins', 'order' => 75, 'permission' => 'dues.view'],
     ],
+    'widgets' => [
+        // The totals of GET /dues, one tile for each direction.
+        ['key' => 'dues_receivable', 'size' => 'sm', 'permission' => 'dues.view'],
+        ['key' => 'dues_payable', 'size' => 'sm', 'permission' => 'dues.view'],
+    ],
+    // An amount somebody owes the workspace. Who may not add dues does not get it.
+    'quick_actions' => ['dues.receivable'],
     'providers' => [ContactsServiceProvider::class],
 ];

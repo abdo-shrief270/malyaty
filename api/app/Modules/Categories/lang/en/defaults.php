@@ -64,6 +64,7 @@ return [
     'freelance_costs' => 'Freelance work costs',
     'work_tools' => 'Tools and software',
     'platform_fees' => 'Platform commissions',
+    'work_space' => 'Office and internet',
     'official' => 'Taxes and official papers',
     'other_expense' => 'Other expenses',
 

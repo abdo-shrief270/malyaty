@@ -263,6 +263,31 @@
         "void": "Cancelled",
         "gone": "The correction was deleted"
       }
+    },
+    "start": {
+      "title": "What do you have now?",
+      "text": "Tick what you use and write what is in it today. You can add more accounts, and change these, at any time.",
+      "rows": {
+        "cash": "Cash",
+        "bank": "Bank account",
+        "wallet": "Mobile wallet",
+        "foreign": "Account in another currency"
+      },
+      "hints": {
+        "cash": "In your hand or at home",
+        "bank": "Current or savings",
+        "wallet": "Such as Vodafone Cash",
+        "foreign": "For clients who pay you from abroad"
+      },
+      "names": {
+        "cash": "Cash",
+        "bank": "Bank",
+        "wallet": "Mobile wallet",
+        "foreign": "Foreign currency"
+      },
+      "submit": "Add and start",
+      "later": "Later",
+      "done": "Your accounts are ready."
     }
   },
   "errors": {

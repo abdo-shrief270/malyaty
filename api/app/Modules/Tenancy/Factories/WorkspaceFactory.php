@@ -22,6 +22,7 @@ final class WorkspaceFactory extends Factory
     {
         return [
             'type' => 'personal',
+            'persona' => 'essentials',
             'name' => fake()->company(),
             'owner_id' => User::factory(),
             'base_currency' => 'EGP',
@@ -33,6 +34,6 @@ final class WorkspaceFactory extends Factory
 
     public function business(): static
     {
-        return $this->state(fn () => ['type' => 'business']);
+        return $this->state(fn () => ['type' => 'business', 'persona' => 'business']);
     }
 }

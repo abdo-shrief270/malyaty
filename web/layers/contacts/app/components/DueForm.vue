@@ -204,7 +204,7 @@ const isAlone = computed(() => capabilities.value?.workspace.type === 'personal'
       <p v-if="problem('direction', 'direction')" :id="`${id}-direction`" role="alert" class="mt-1.5 text-caption font-semibold text-danger">{{ problem('direction', 'direction') }}</p>
     </fieldset>
 
-    <ContactPicker v-model="draft.contact" :label="t('dues.form.contact')" required :disabled="isFixed" :error="problem('contact', 'contact_id')" />
+    <ContactPicker v-model="draft.contact" :label="t('dues.form.contact')" :flow="draft.direction === 'payable' ? 'out' : 'in'" required :disabled="isFixed" :error="problem('contact', 'contact_id')" />
     <UiInput v-model="draft.title" :label="t('dues.form.title')" :hint="t('dues.form.title_hint')" name="title" required autocomplete="off" :maxlength="150" :error="problem('title', 'title')" />
     <div class="grid items-start gap-5 sm:grid-cols-2">
       <MoneyInput v-model="draft.amount" v-model:invalid="amountInvalid" :currency="draft.currency ?? base" :label="t('dues.form.amount')" name="amount" required :error="problem('amount', 'amount', 'amount.amount')" />

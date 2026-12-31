@@ -41,6 +41,7 @@ user_devices [Auth]
 
 workspaces [Tenancy] SD
   type enum(personal,business) | name | owner_id fk users
+  persona enum(essentials,freelancer,business)   -- who it is for; `business` exactly when the type is (check). More with WP-601
   base_currency char(3) | country char(2) | timezone | locale
   budget_mode enum(none,category_limit,envelope,percentage)
   settings jsonb   -- invoice prefix/next number, card due basis, percentages...

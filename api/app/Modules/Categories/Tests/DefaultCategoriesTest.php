@@ -47,8 +47,8 @@ it('gives a new workspace its categories in its language, each complete', functi
 
 it('uses a name for every key and a key for every name', function () {
     $keys = [];
-    foreach (['personal', 'business'] as $type) {
-        foreach (DefaultCategories::for($type) as $parents) {
+    foreach ([DefaultCategories::for('personal'), DefaultCategories::for('personal', 'freelancer'), DefaultCategories::for('business')] as $set) {
+        foreach ($set as $parents) {
             foreach ($parents as $key => $parent) {
                 array_push($keys, $key, ...array_keys($parent['children'] ?? []));
             }
@@ -200,4 +200,20 @@ it('lets a system category change its name and looks, and nothing else', functio
     // What a client says about the key is not heard.
     $client->patchJson($url, ['system_key' => null])->assertOk()->assertJsonPath('data.system_key', 'card_late_fee');
     $client->postJson('/api/v1/categories', ['name' => 'X', 'kind' => 'expense', 'system_key' => 'mine', 'default_key' => 'food'])->assertCreated()->assertJsonPath('data.system_key', null);
+});
+
+it('puts work first for a freelancer and takes nothing away', function () {
+    [$personal, $freelancer] = [DefaultCategories::for('personal'), DefaultCategories::for('personal', 'freelancer')];
+    foreach (['expense' => 'freelance_costs', 'income' => 'freelance_income'] as $kind => $first) {
+        expect(array_key_first($freelancer[$kind]))->toBe($first)
+            ->and(array_keys($freelancer[$kind]))->toEqualCanonicalizing(array_keys($personal[$kind]));
+    }
+
+    $workspace = Tenants::workspace(attributes: ['persona' => 'freelancer', 'locale' => 'en']);
+    Tenants::within($workspace, function () {
+        $costs = Category::query()->orderBy('sort')->where('kind', 'expense')->whereNull('parent_id')->first();
+        expect($costs->default_key)->toBe('freelance_costs')
+            ->and(Category::query()->where('parent_id', $costs->id)->orderBy('sort')->pluck('name')->all())
+            ->toBe(['Tools and software', 'Platform commissions', 'Freelancers and subcontractors', 'Office and internet', 'Ads']);
+    });
 });

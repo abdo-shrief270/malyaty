@@ -52,5 +52,6 @@ No file of this module changes. In the module that owns the widget:
 A widget without a source has `data: null`, and the client loads it itself. One whose source fails has it too: the failure
 goes to the log with the key of the widget, and the others are shown all the same.
 
-`account_balances` and `recent_transactions` are registered here, because Accounts and Transactions are below this module and
-cannot depend on it. They answer what `GET /accounts?filter[is_archived]=false` and `GET /transactions?limit=5` answer.
+`account_balances`, `dues_receivable`, `dues_payable` and `recent_transactions` are registered here, because Accounts, Contacts
+and Transactions are below this module and cannot depend on it. The first and the last answer what
+`GET /accounts?filter[is_archived]=false` and `GET /transactions?limit=5` answer, the other two have the totals of `GET /dues`.

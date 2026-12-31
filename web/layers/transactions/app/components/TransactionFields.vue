@@ -110,7 +110,7 @@ onMounted(() => {
         <UiIcon name="chevron-down" :size="20" :class="{ 'rotate-180': isOpen }" />
       </UiButton>
       <div v-show="isOpen" :id="`${id}-more`" class="mt-3 flex flex-col gap-5" data-testid="more">
-        <ContactPicker v-if="showsContact" v-model="draft.contact" :label="t('transactions.form.contact')" :error="problemOf('contact_id')" />
+        <ContactPicker v-if="showsContact" v-model="draft.contact" :label="t('transactions.form.contact')" :flow="kind === 'income' ? 'in' : 'out'" :error="problemOf('contact_id')" />
         <TagPicker v-if="showsTags" v-model="draft.tags" :label="t('transactions.form.tags')" :error="problemOf('tag_ids')" />
         <slot name="more" />
       </div>
