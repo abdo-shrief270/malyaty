@@ -8,6 +8,8 @@ use App\Modules\Contacts\Actions\SaveContact;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Entitlements\Actions\SwitchModule;
+use App\Modules\Entitlements\Models\ModulePause;
+use App\Modules\Entitlements\Support\WorkspaceEntitlements;
 use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -351,4 +353,36 @@ it('does not know what repeats when that is switched off', function () {
     say($this, 'My rent is 300 every month');
 
     expect(array_column($this->claude->requests[0]['tools'], 'name'))->not->toContain('save_scheduled', 'settle_scheduled', 'list_scheduled')->toContain('switch_feature');
+});
+
+it('neither offers nor uses a feature that is paused for everybody', function () {
+    Tenants::within($this->workspace, fn () => app(SwitchModule::class)->enable('scheduled'), $this->owner);
+    $rent = ['kind' => 'recurring_expense', 'title' => 'Rent', 'amount' => '300', 'account_id' => $this->cash->id, 'frequency' => 'monthly', 'starts_on' => '2027-01-01'];
+    $open = proposed($this, 'save_scheduled', $rent);
+    ModulePause::query()->create(['module_key' => 'scheduled', 'message_en' => 'Back at noon', 'message_ar' => 'Back at noon', 'paused_at' => now()]);
+    app(WorkspaceEntitlements::class)->forget();
+
+    // It asks for the tool all the same, and for one that belongs to no feature.
+    $asked = count($this->claude->requests);
+    $this->claude->calls('list_scheduled')->calls('save_scheduled', $rent)->calls('delete_record', ['type' => 'scheduled', 'id' => $open['id']])->calls('list_features')->says('That is resting for now.');
+    $message = say($this, 'My rent is 300 every month');
+    expect($message['actions'])->toBe([])
+        ->and(array_column($this->claude->requests[$asked]['tools'], 'name'))->not->toContain('save_scheduled', 'settle_scheduled', 'list_scheduled');
+    foreach ([1, 2, 3] as $call) {
+        expect($this->claude->toolResult($asked + $call))->toMatchArray(['code' => 'module_paused', 'message' => 'Back at noon']);
+    }
+    expect(collect($this->claude->toolResult($asked + 4))->firstWhere('key', 'scheduled'))->toMatchArray(['state' => 'unavailable', 'reason' => 'paused', 'message' => 'Back at noon']);
+
+    // A card from before waits until it is back.
+    confirm($this, $open['id'])->assertApiError(503, 'service_unavailable')->assertContract()->assertJsonPath('error.message', 'Back at noon');
+    ModulePause::query()->delete();
+    app(WorkspaceEntitlements::class)->forget();
+    confirm($this, $open['id'])->assertOk();
+});
+
+it('can be paused itself', function () {
+    ModulePause::query()->create(['module_key' => 'assistant', 'paused_at' => now()]);
+    api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->assertApiError(503, 'module_paused')->assertContract();
+    api($this)->getJson('/api/v1/assistant/conversations')->assertApiError(503, 'module_paused')->assertContract();
+    expect($this->claude->requests)->toBe([]);
 });

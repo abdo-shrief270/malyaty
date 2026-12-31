@@ -63,7 +63,9 @@ final class WorkspaceList
             $query->whereIn('workspaces.id', WorkspaceMember::query()->select('workspace_id')->where('user_id', $filters['member_id']));
         }
         if (($filters['near_limit'] ?? null) !== null) {
-            $query->whereIn('workspaces.id', $this->nearLimit->query()->select('workspace_id'), not: ! $filters['near_limit']);
+            // Found first, in a query of its own: inside this one PostgreSQL may look for them again for every workspace.
+            $near = '{'.$this->nearLimit->query()->distinct()->pluck('workspace_id')->implode(',').'}';
+            $query->whereRaw($filters['near_limit'] ? 'workspaces.id = any(?)' : 'workspaces.id <> all(?)', [$near]);
         }
 
         [$column, $direction] = $filters['sort'] ?? ['created_at', 'desc'];

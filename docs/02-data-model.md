@@ -67,7 +67,7 @@ activity_log [Tenancy] T   (no updated_at)
 
 admin_audit_log [Admin]   (global, no updated_at)
   admin_id? fk users (null = console) | action
-  subject_type? (user, workspace, plan) | subject_id? | subject_label?
+  subject_type? (user, workspace, plan, module, feedback, announcement) | subject_id? | subject_label?
   changes jsonb | ip? | user_agent?
 
 admin_impersonations [Admin]   (global, no created_at or updated_at)
@@ -76,6 +76,10 @@ admin_impersonations [Admin]   (global, no created_at or updated_at)
   admin_device_id? fk user_devices   -- and among the admin's, before it
   started_at | expires_at | ended_at?
   ended_reason? enum(stopped,expired,session_ended)
+
+admin_user_notes [Admin]   (global, no created_at)
+  user_id unique fk users | note text | updated_by? fk users
+                    -- for support only: in no answer a user can get
 ```
 
 ## B. Entitlements and adaptive UI
@@ -90,6 +94,17 @@ workspace_subscriptions [Entitlements] T
 usage_counters [Entitlements] T
   metric string | period char(7) 'YYYY-MM' | value bigint
   unique(workspace_id, metric, period)
+
+workspace_allowances [Entitlements] T
+  metric | amount bigint > 0 | until? date | reason | given_by? fk users
+  unique(workspace_id, metric)
+                    -- on top of the plan's limit; until is the last day, in
+                    -- the workspace's timezone. Only the panel shows it
+
+module_pauses [Entitlements]   (global, no created_at or updated_at)
+  module_key unique | message_ar? | message_en? (null = standard sentence)
+  paused_by? fk users | paused_at
+                    -- a row is a module stopped for everybody
 
 workspace_modules [Entitlements] T
   module_key | enabled bool

@@ -6,6 +6,8 @@ use App\Modules\AccountData\Notifications\DataExportReady;
 use App\Modules\AccountData\Support\Csv;
 use App\Modules\AccountData\Support\WorkspaceExport;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Admin\Actions\ChangeUserNote;
+use App\Modules\Admin\Actions\GiveAllowance;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Testing\Features;
@@ -114,6 +116,14 @@ it('gives the owner everything they see in their workspace, and nobody\'s privat
 
     Notification::assertSentTo($user, DataExportReady::class, fn (DataExportReady $mail): bool => str_ends_with($mail->url, '/en/app/settings/data') && $mail->toMail($user)->subject !== '');
     expect(glob(sys_get_temp_dir().'/export-*'))->toBe([]);
+});
+
+it('says nothing of what support noted or gave', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']));
+    $admin = User::factory()->create(['name' => 'Unseen admin']);
+    app(GiveAllowance::class)->handle($admin, $workspace, 'ai_credits', 5, null, 'Unseen reason');
+    app(ChangeUserNote::class)->handle($admin, $workspace->owner, 'Unseen note');
+    expect(implode('', copyOf($workspace->owner)))->not->toContain('Unseen');
 });
 
 it('has what repeats, without what others keep private', function () {

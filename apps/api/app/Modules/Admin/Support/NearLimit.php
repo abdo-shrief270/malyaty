@@ -58,7 +58,7 @@ final class NearLimit
             'workspaces' => (int) $counts->pull(''),
             'metrics' => array_map(
                 fn (string $metric): array => ['metric' => $metric, 'workspaces' => (int) $counts[$metric]],
-                $this->metrics->sorted(array_map(strval(...), $counts->keys()->values()->all())),
+                $this->metrics->sorted(array_map(strval(...), array_keys($counts->all()))),
             ),
         ];
     }

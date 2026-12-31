@@ -2,6 +2,7 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Admin\Actions\ChangeUserNote;
 use App\Modules\Admin\Actions\CloseWorkspace;
 use App\Modules\Admin\Actions\SuspendUser;
 use App\Modules\Ai\Testing\FakeClaude;
@@ -118,6 +119,7 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     $claude->says('Karim Unmistakable, you spent 45.');
     Tenants::as($this, $user, $joined)->postJson('/api/v1/assistant/conversations', ['text' => 'I am Karim Unmistakable'])->assertCreated();
     expect(mentions('Karim Unmistakable'))->toHaveKeys(['assistant_conversations', 'assistant_messages']);
+    app(ChangeUserNote::class)->handle($joined->owner, $user, 'Karim Unmistakable likes blue');
     asSomebodyNew();
     signedInBrowser($user);
     fresh()->postJson('/api/v1/me/data-export')->assertStatus(202);

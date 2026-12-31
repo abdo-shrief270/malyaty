@@ -24,6 +24,7 @@ modules.
 | Idempotency | `Idempotency-Key` header accepted on every POST that creates money movement |
 | Errors | `{ "error": { "code", "message", "details" } }`. Validation is `422` with `details.fields` |
 | Module off | Calling a route of a disabled module returns `403 module_disabled` |
+| Module paused | A super-admin stopped it for everybody for now: `503 module_paused` with `details.module` and `details.message` for people |
 | Quota | `429 quota_exceeded` with `details.metric` and `details.resets_on` |
 | Rate limit | 300 requests a minute for each user, or for each address without a sign-in: `429 rate_limited` with `details.retry_after`. Sign-in, codes, emails, uploads and exports have tighter limits of their own. The public API (WP-507) takes its limits from the plan |
 
@@ -210,14 +211,18 @@ recent second factor. The rules are in the head of
 ```
 GET  /admin/session                   may this session use the panel
 admin/users                GET, GET /admin/users/{id}
+                           PUT /admin/users/{id}/note                  { note }
                            POST /admin/users/{id}/suspend | /restore | /sign-out
                            DELETE /admin/users/{id}/devices/{device}
 admin/workspaces           GET, GET /admin/workspaces/{id}
+                           GET /admin/workspaces/near-limit            how many are close to a limit
+                           PUT, DELETE /admin/workspaces/{id}/allowances/{metric}  more than the plan
                            PUT /admin/workspaces/{id}/plan
                            PATCH /admin/workspaces/{id}/modules/{key}  { enabled }
                            POST /admin/workspaces/{id}/close | /restore
 admin/plans                CRUD + GET /admin/plan-options
 GET  /admin/modules        GET /admin/audit-log
+                           POST, DELETE /admin/modules/{key}/pause     stop a feature for everybody
 GET  /admin/growth?days=7|30|90&account_type=all|personal|freelance
 GET  /admin/users/{id}/activity       GET /admin/workspaces/{id}/activity
 admin/feedback             GET, GET /admin/feedback/summary, GET, PATCH /admin/feedback/{id}
