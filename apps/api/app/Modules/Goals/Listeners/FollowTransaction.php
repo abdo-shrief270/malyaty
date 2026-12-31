@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Modules\Goals\Listeners;
+
+use App\Modules\Goals\Models\Goal;
+use App\Modules\Goals\Models\GoalContribution;
+use App\Modules\Goals\Support\GoalBook;
+use App\Modules\Kernel\Activity\ActivityLogger;
+use App\Modules\Transactions\Events\TransactionEffectChanged;
+use App\Modules\Transactions\Support\Refused;
+
+/**
+ * A transaction that contributions name was changed or cancelled. Cancelled they stop counting; changed it still has to be enough for
+ * them. Also with the module switched off, or they would no longer agree. Not queued: all of it changes together.
+ */
+final class FollowTransaction
+{
+    public function __construct(private readonly GoalBook $book, private readonly ActivityLogger $activity) {}
+
+    public function handle(TransactionEffectChanged $event): void
+    {
+        $transaction = $event->transaction;
+        $goalIds = GoalContribution::query()->where('transaction_id', $transaction->id)->select('goal_id');
+        $goals = Goal::query()->whereIn('id', $goalIds)->orderBy('id')->lock('for no key update')->get();
+        if ($goals->isEmpty()) {
+            return;
+        }
+        if ($event->after !== null && ($event->after->change->currency !== $goals[0]->currency || $transaction->amount->amount < $this->book->asideFrom($transaction))) {
+            throw Refused::inUse('goals', (string) __('goals::errors.transaction_in_use'));
+        }
+        foreach ($goals as $goal) {
+            $changes = $this->book->settle($goal);
+            if ($changes !== []) {
+                // Who did it would give away whose transaction it is, when it was hidden meanwhile.
+                $this->activity->record('goal.updated', $goal, $changes, withoutActor: $transaction->isPrivate());
+            }
+        }
+    }
+}

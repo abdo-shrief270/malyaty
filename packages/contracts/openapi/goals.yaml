@@ -7,7 +7,7 @@
 # transaction of a contribution have to be shared ones when they are chosen. When the account is hidden later, the others get null for both and nothing more.
 #
 # Rights: `goals.view` reads. `goals.create` makes goals, and puts money aside for every goal: a household saves together. `goals.update` and `goals.delete` reach the
-# goals the caller made, with `goals.manage` every one. A contribution can be taken out by who made it, or with `goals.manage`.
+# goals the caller made, with `goals.manage` every one. A contribution can be taken out by who put it in (with `goals.create`), or with `goals.manage`.
 #
 # Status: `reached` when what counts is the target or more, and `active` again when it is less, or the target is raised. Event `goal.reached`, once each time it
 # gets there. `archived` is set and undone by a person (`is_archived`).
@@ -209,7 +209,7 @@ paths:
     delete:
       operationId: deleteGoalContribution
       summary: Take a contribution out again
-      description: "See its `can.delete`: the caller made it, or holds `goals.manage`. The transaction it names stays as it is."
+      description: "See its `can.delete`: the caller put it in and holds `goals.create`, or holds `goals.manage`. The transaction it names stays as it is."
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Deleted. The goal can be `active` again. }
