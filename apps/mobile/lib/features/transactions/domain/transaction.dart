@@ -75,19 +75,23 @@ class EntryCategory {
 
 /// A part of the amount with its category. An undivided transaction has one.
 class EntryLine {
-  const EntryLine({required this.id, required this.amount, this.category, this.note});
+  const EntryLine({required this.id, required this.amount, this.category, this.note, this.projectId});
 
   factory EntryLine.fromJson(Json json) => EntryLine(
     id: asString(json['id']),
     amount: Money.fromJson(asJson(json['amount'])),
     category: EntryCategory.fromJson(json['category']),
     note: asStringOrNull(json['note']),
+    projectId: asStringOrNull(json['project_id']),
   );
 
   final String id;
   final Money amount;
   final EntryCategory? category;
   final String? note;
+
+  /// The project it is for. The answer has no name for it.
+  final String? projectId;
 }
 
 /// The other side of a transfer. [account] and the rest are null when it is private to somebody else.
@@ -264,6 +268,9 @@ class Transaction {
     ];
   }
 
+  /// The projects its parts are for, each once.
+  Set<String> get projectIds => {for (final line in lines) ?line.projectId};
+
   /// Of a transfer, whichever side this is.
   EntryAccount? get from => isIncoming ? otherSide?.account : account;
   EntryAccount? get to => isIncoming ? account : otherSide?.account;
@@ -302,6 +309,7 @@ class TransactionQuery {
     this.withoutCategory = false,
     this.tag,
     this.contact,
+    this.project,
     this.from,
     this.to,
     this.amount,
@@ -316,12 +324,16 @@ class TransactionQuery {
   final Named? tag;
   final Named? contact;
 
+  /// Transactions with a part for it.
+  final Named? project;
+
   /// The first and the last day, `YYYY-MM-DD`.
   final String? from;
   final String? to;
   final AmountRange? amount;
 
-  Object get _key => (search, account, type, status, category, withoutCategory, tag, contact, from, to, amount);
+  Object get _key =>
+      (search, account, type, status, category, withoutCategory, tag, contact, project, from, to, amount);
 
   @override
   bool operator ==(Object other) => other is TransactionQuery && other._key == _key;
@@ -337,7 +349,7 @@ class TransactionQuery {
 
   /// Whether it names something of one workspace, or holds what was typed there.
   bool get isOfOneWorkspace =>
-      search.isNotEmpty || account != null || category != null || tag != null || contact != null;
+      search.isNotEmpty || account != null || category != null || tag != null || contact != null || project != null;
 
   TransactionQuery searching(String text) => TransactionQuery(
     search: text,
@@ -348,6 +360,7 @@ class TransactionQuery {
     withoutCategory: withoutCategory,
     tag: tag,
     contact: contact,
+    project: project,
     from: from,
     to: to,
     amount: amount,
@@ -363,6 +376,7 @@ class TransactionQuery {
     'filter[uncategorised]': withoutCategory ? 'true' : null,
     'filter[tag_id]': tag?.id,
     'filter[contact_id]': contact?.id,
+    'filter[project_id]': project?.id,
     'filter[occurred_on][from]': from,
     'filter[occurred_on][to]': to,
     'filter[amount][currency]': amount?.currency,
@@ -377,6 +391,7 @@ class TransactionQuery {
       (type == null || entry.type == type) &&
       (account == null || entry.account.id == account!.id) &&
       (contact == null || entry.contact?.id == contact!.id) &&
+      (project == null || entry.projectIds.contains(project!.id)) &&
       (tag == null || entry.tags.any((other) => other.id == tag!.id)) &&
       (category == null || entry.lines.any((line) => line.category?.id == category!.id)) &&
       (!withoutCategory || (!entry.isTransfer && entry.lines.any((line) => line.category == null))) &&

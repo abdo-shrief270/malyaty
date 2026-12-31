@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show BuildContext, Widget;
+import 'package:material_ui/material_ui.dart' show BuildContext, IconData, Key, Widget;
 
 import '../../../core/session/session_providers.dart';
 import '../domain/project.dart';
@@ -60,3 +60,24 @@ final openInvoiceProvider = NotifierProvider<HandedIn<OpenInvoice>, OpenInvoice?
 final maySeeInvoiceProvider = Provider<OpenInvoice?>(
   (ref) => ref.watch(canProvider('invoicing.view')) ? ref.watch(openInvoiceProvider) : null,
 );
+
+/// A button at the bottom of the screen of a project, in reach of the thumb.
+typedef ProjectAction = ({
+  Key key,
+  IconData icon,
+  String label,
+  void Function(BuildContext context, Project project) onPressed,
+});
+
+/// Says which button a feature adds for a project, in words of [context]. Null when there is none for this member.
+typedef ProjectActionOf = ProjectAction? Function(BuildContext context, WidgetRef ref, Project project);
+
+/// The buttons other features add at the bottom of the screen of one project, handed in as [ProjectExtras] are.
+class ProjectActions extends Notifier<List<ProjectActionOf>> {
+  @override
+  List<ProjectActionOf> build() => const [];
+
+  void add(ProjectActionOf action) => state = [...state, action];
+}
+
+final projectActionsProvider = NotifierProvider<ProjectActions, List<ProjectActionOf>>(ProjectActions.new);
