@@ -43,6 +43,22 @@ class TimeEntry {
     );
   }
 
+  /// The part of the API's answer that may be kept on the phone. What may be done with it only the API says.
+  static Json forPhone(Json json) => {
+    for (final key in const [
+      'id',
+      'project',
+      'user',
+      'worked_on',
+      'minutes',
+      'note',
+      'billable',
+      'is_invoiced',
+      'invoice',
+    ])
+      key: json[key],
+  };
+
   final String id;
   final NamedOne project;
 
@@ -71,6 +87,7 @@ class TimeTotals {
     required this.billable,
     required this.notInvoiced,
     this.worth,
+    this.isConverted = false,
     this.unconverted = const [],
   });
 
@@ -79,6 +96,7 @@ class TimeTotals {
     billable: asInt(json['billable_minutes']),
     notInvoiced: asInt(json['not_invoiced_minutes']),
     worth: moneyOrNull(json['not_invoiced_worth']),
+    isConverted: asBool(json['is_converted']),
     unconverted: asStringList(json['unconverted_currencies']),
   );
 
@@ -90,6 +108,9 @@ class TimeTotals {
 
   /// What [notInvoiced] comes to in the base currency. Null for whoever may not see the prices of projects.
   final Money? worth;
+
+  /// Other currencies are in [worth], at today's rates.
+  final bool isConverted;
 
   /// Currencies without a rate: their hours are not in [worth].
   final List<String> unconverted;
