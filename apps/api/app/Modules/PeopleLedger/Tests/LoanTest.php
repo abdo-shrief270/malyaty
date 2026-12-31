@@ -283,6 +283,8 @@ it('is no loan when the due is another one', function () {
 
 it('keeps what is recorded while the module is off', function () {
     $id = ($this->lend)()->json('data.id');
+    // It needs the ledger, and is on from the start too.
+    Features::disable($this->workspace, 'shared_expenses');
     Features::disable($this->workspace, 'people_ledger');
     ($this->client)()->getJson('/api/v1/loans')->assertApiError(403, 'module_disabled')->assertContract();
     ($this->client)()->getJson('/api/v1/people-balances')->assertApiError(403, 'module_disabled');
