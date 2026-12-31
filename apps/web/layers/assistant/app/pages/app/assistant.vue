@@ -24,7 +24,9 @@ const starters = ['spent', 'food', 'owed', 'account'] as const
 const messages = computed(() => chat.value?.messages ?? [])
 const isEmpty = computed(() => !messages.value.length && sending.value === null)
 // Agreed before, and taken back in another tab: the chats are gone then as well.
-const asksFirst = computed(() => claude.isAvailable.value && !claude.hasAgreed.value)
+const asksFirst = computed(() => claude.isAvailable.value && !claude.hasAgreed.value && !claude.isPaused.value)
+/** Stopped for everybody: earlier chats can be read, and their cards still work. */
+const isPaused = claude.isPaused
 
 // --- which chat: `?chat=` ---------------------------------------------------------------------------------------------
 const wanted = computed(() => (typeof route.query.chat === 'string' ? route.query.chat : null))
@@ -52,6 +54,10 @@ onMounted(async () => {
 
 // --- writing ------------------------------------------------------------------------------------------------------------
 async function send(words: string): Promise<void> {
+  if (isPaused.value) {
+    text.value = words
+    return
+  }
   if (!claude.hasAgreed.value) {
     held.value = words
     return
@@ -99,7 +105,7 @@ function onDeleted(id: string): void {
     <UiPageHeader :title="t('assistant.title')" class="!mb-3 flex-nowrap">
       <template v-if="claude.hasAgreed.value" #actions>
         <UiButton variant="secondary" icon="list" data-testid="earlier-chats" @click="chatsOpen = true"><span class="max-sm:sr-only">{{ t('assistant.chats.title') }}</span></UiButton>
-        <UiButton variant="soft" icon="plus" data-testid="new-chat" @click="startNew"><span class="max-sm:sr-only">{{ t('assistant.new') }}</span></UiButton>
+        <UiButton v-if="!isPaused" variant="soft" icon="plus" data-testid="new-chat" @click="startNew"><span class="max-sm:sr-only">{{ t('assistant.new') }}</span></UiButton>
       </template>
     </UiPageHeader>
 
@@ -113,7 +119,7 @@ function onDeleted(id: string): void {
     <UiErrorState v-else-if="talk.loadError.value" :error="talk.loadError.value" class="mx-auto w-full max-w-[640px]" @retry="wanted && talk.open(wanted)" />
 
     <div v-else class="mx-auto flex w-full max-w-[640px] flex-1 flex-col">
-      <div v-if="isEmpty && usedUpUntil === null" class="flex flex-col gap-4 pt-2" data-testid="assistant-empty">
+      <div v-if="isEmpty && usedUpUntil === null && !isPaused" class="flex flex-col gap-4 pt-2" data-testid="assistant-empty">
         <div class="flex flex-col gap-1">
           <p class="text-section">{{ t('assistant.empty.title') }}</p>
           <p class="text-body text-muted">{{ t('assistant.empty.text') }}</p>
@@ -141,9 +147,9 @@ function onDeleted(id: string): void {
             />
             <div v-if="message.status === 'failed'" class="flex flex-col items-start gap-2" data-testid="answer-failed">
               <UiNotice kind="attention">{{ t(`assistant.failed.${message.error ?? 'unavailable'}`) }}</UiNotice>
-              <UiButton v-if="message === last && message.error !== 'refused'" variant="secondary" size="sm" @click="message.error === 'too_long' ? startNew() : askAgain()">{{ t(message.error === 'too_long' ? 'assistant.new' : 'states.retry') }}</UiButton>
+              <UiButton v-if="message === last && !isPaused && message.error !== 'refused' && message.error !== 'paused'" variant="secondary" size="sm" @click="message.error === 'too_long' ? startNew() : askAgain()">{{ t(message.error === 'too_long' ? 'assistant.new' : 'states.retry') }}</UiButton>
             </div>
-            <div v-if="message === last && message.suggestions.length && sending === null" class="flex flex-wrap gap-2" data-testid="suggestions">
+            <div v-if="message === last && message.suggestions.length && sending === null && !isPaused" class="flex flex-wrap gap-2" data-testid="suggestions">
               <UiButton v-for="suggestion in message.suggestions" :key="suggestion" variant="soft" class="text-start" @click="send(suggestion)"><bdi>{{ suggestion }}</bdi></UiButton>
             </div>
           </template>
@@ -155,14 +161,17 @@ function onDeleted(id: string): void {
         </div>
         <ClaudeThinking v-else-if="isThinking" :text="t('assistant.thinking')" />
 
-        <section v-if="usedUpUntil !== null" class="flex flex-col gap-3 rounded-card bg-surface p-5" data-testid="limit">
+        <ClaudePaused v-if="isPaused" :unsent="text.trim() || undefined">
+          <template v-if="can('transactions.create')" #action><UiButton variant="secondary" size="sm" :to="localePath('/app/transactions/new')">{{ t('assistant.limit.by_hand') }}</UiButton></template>
+        </ClaudePaused>
+        <section v-else-if="usedUpUntil !== null" class="flex flex-col gap-3 rounded-card bg-surface p-5" data-testid="limit">
           <h2 class="text-section">{{ t('assistant.limit.title') }}</h2>
           <p class="text-body text-muted">{{ limitText }}</p>
           <UiButton v-if="can('transactions.create')" class="self-start max-sm:w-full" :to="localePath('/app/transactions/new')">{{ t('assistant.limit.by_hand') }}</UiButton>
         </section>
       </div>
 
-      <div v-if="usedUpUntil === null" class="sticky bottom-0 -mx-1 flex flex-col gap-2 bg-ground px-1 pt-2 pb-3">
+      <div v-if="usedUpUntil === null && !isPaused" class="sticky bottom-0 -mx-1 flex flex-col gap-2 bg-ground px-1 pt-2 pb-3">
         <UiNotice v-if="talk.failure.value" kind="danger" data-testid="send-error">
           {{ talk.failure.value }}
           <template v-if="talk.isFull.value" #action><UiButton variant="secondary" size="sm" @click="startNew">{{ t('assistant.new') }}</UiButton></template>

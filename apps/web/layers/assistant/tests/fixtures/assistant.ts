@@ -43,6 +43,7 @@ export const answers: [RegExp, () => AssistantMessage][] = [
   [/remove/i, () => message({ content: 'I found one. Removing it puts the money back in Cash.', actions: [removal] })],
   [/600/, () => message({ content: '600 then.', actions: [change] })],
   [/fail/, () => message({ status: 'failed', error: 'unavailable' })],
+  [/pause/, () => message({ status: 'failed', error: 'paused' })],
   [/./, () => message({ content: 'Here it is. Shall I save it?', actions: [expense] })],
 ]
 

@@ -5,6 +5,8 @@ defineProps<{ widgetKey?: string; size?: string }>()
 const { t } = useI18n()
 const localePath = useLocalePath()
 const draft = useAssistantDraft()
+const claude = useClaude()
+onMounted(() => claude.load())
 
 async function send(text: string): Promise<void> {
   draft.value = text
@@ -13,5 +15,6 @@ async function send(text: string): Promise<void> {
 </script>
 
 <template>
-  <ClaudeBox :placeholder="t('assistant.home_placeholder')" @send="send" />
+  <ClaudePaused v-if="claude.isPaused.value" />
+  <ClaudeBox v-else :placeholder="t('assistant.home_placeholder')" @send="send" />
 </template>
