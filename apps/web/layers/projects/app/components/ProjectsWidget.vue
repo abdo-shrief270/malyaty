@@ -38,13 +38,15 @@ const hasBar = ({ milestone_counts: stages, contract_amount: price }: Project): 
         <UiEmptyState :message="t('projects.widget.empty')" :action-label="can('projects.create') ? t('projects.add') : undefined" :action-to="can('projects.create') ? localePath('/app/projects/new') : undefined" />
       </template>
       <UiList>
-        <li v-for="project in shown" :key="project.id" class="flex min-h-[68px] flex-col justify-center py-3" :data-project-id="project.id">
-          <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-            <NuxtLink :to="localePath(`/app/projects/${project.id}`)" class="-my-2 inline-flex min-h-11 min-w-0 items-center text-row break-words text-ink hover:text-primary"><bdi>{{ project.name }}</bdi></NuxtLink>
-            <span class="text-caption break-words text-muted"><bdi>{{ project.contact.name }}</bdi></span>
+        <li v-for="project in shown" :key="project.id" class="flex min-h-[68px] items-center justify-between gap-4 py-3" :data-project-id="project.id">
+          <div class="min-w-0">
+            <NuxtLink :to="localePath(`/app/projects/${project.id}`)" class="-my-2 inline-flex min-h-11 max-w-full items-center text-row text-ink hover:text-primary"><bdi class="min-w-0 break-words">{{ project.name }}</bdi></NuxtLink>
+            <p class="text-caption break-words text-muted"><bdi>{{ project.contact.name }}</bdi></p>
           </div>
-          <WorkProgress v-if="hasBar(project)" :percent="progressOf(project)" class="my-1" />
-          <p class="text-caption text-muted">{{ aboutOf(project) }}</p>
+          <div class="max-w-1/2 text-end">
+            <p class="text-button text-ink">{{ aboutOf(project) }}</p>
+            <WorkProgress v-if="hasBar(project)" plain :percent="progressOf(project)" class="mt-1.5" />
+          </div>
         </li>
       </UiList>
     </UiAsync>
