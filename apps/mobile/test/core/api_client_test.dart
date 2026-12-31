@@ -283,6 +283,13 @@ void main() {
       expect(utf8.decode(api.requests[1].bodyBytes), contains('PICTURE'));
     });
 
+    test('can take the place of a file that is there', () async {
+      api.json('PUT /invoice-settings/logo', {'data': <String, dynamic>{}});
+      await client().upload('/invoice-settings/logo', files: [picture], method: 'PUT');
+      expect(api.requests.single.method, 'PUT');
+      expect(utf8.decode(api.requests.single.bodyBytes), contains('PICTURE'));
+    });
+
     test('a file that is gone is said so, before anything is sent', () async {
       const gone = UploadFile.path('/no/such/file.jpg', name: 'file.jpg');
       await expectLater(client().upload('/attachments', files: [gone]), throwsA(isA<FileFailure>()));
