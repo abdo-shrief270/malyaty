@@ -21,7 +21,7 @@
     },
     "consent": {
       "title": "Claude reads what you send",
-      "sent": "Your messages and photos, and the money data needed to answer, go to Anthropic, the company that makes Claude.",
+      "sent": "Your messages and photos go to Anthropic, the company that makes Claude, with the data needed to answer: accounts, amounts, what is owed and what repeats, descriptions, notes, contacts, projects, time and invoices.",
       "asks": "Claude cannot save, change or delete anything without you. You approve each step.",
       "undo": "You can stop this and delete your chats in Settings.",
       "more": "More in the privacy policy"
@@ -29,7 +29,7 @@
     "settings": {
       "title": "Claude",
       "text": "Claude reads what you send, answers questions about your money and prepares entries for you to approve.",
-      "agreed": "You agreed on {date} that your messages and photos, and the money data needed to answer, go to Anthropic.",
+      "agreed": "You agreed on {date} that your messages and photos, and the data needed to answer, go to Anthropic.",
       "not_agreed": "You have not agreed, so nothing is sent to Claude.",
       "agree": "Agree",
       "back": "Not now",

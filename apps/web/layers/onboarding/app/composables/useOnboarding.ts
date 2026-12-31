@@ -32,8 +32,8 @@ export function useOnboarding() {
 
   function currencyOf(account: DraftAccount): string {
     if (!account.isForeign) return main.value
-    if (account.currency && account.currency !== main.value) return account.currency
-    return main.value === 'USD' ? 'EUR' : 'USD'
+    // One that was given stays, also when it becomes the main one.
+    return account.currency ?? (main.value === 'USD' ? 'EUR' : 'USD')
   }
   const defaultName = (account: DraftAccount): string =>
     account.isForeign ? t('onboarding.accounts.foreign_name', { currency: currencies.nameOf(currencyOf(account)) }) : t(`onboarding.accounts.${account.type}`)
@@ -59,9 +59,11 @@ export function useOnboarding() {
   function chooseCurrency(code: string): void {
     const before = draft.value.accounts.map((account) => ({ account, exponent: currencies.exponentOf(currencyOf(account)) }))
     draft.value.currency = code
-    // "1,500" stays 1,500 in dinars, which have three decimals.
+    // "1,500" stays 1,500 in dinars, which have three decimals. What does not fit is asked again.
     for (const { account, exponent } of before) {
-      if (account.amount !== null) account.amount = sameNumber(account.amount, exponent, currencies.exponentOf(currencyOf(account)))
+      if (account.amount === null) continue
+      account.amount = sameNumber(account.amount, exponent, currencies.exponentOf(currencyOf(account)))
+      if (account.amount === null) account.isAsked = false
     }
   }
 
