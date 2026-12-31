@@ -132,10 +132,10 @@ time-entries               CRUD
 cost-centers               CRUD + GET /cost-centers/{id}/summary
 asset-logs                 CRUD under /cost-centers/{id}/logs
 asset-reminders            CRUD under /cost-centers/{id}/reminders + POST .../{id}/done
-budgets                    CRUD + GET /budgets/status?month=
+budgets                    CRUD + GET /budgets/status?month=   PUT /budgets/category-limits
 envelopes                  GET/PUT /envelopes?month=
 PUT  /workspace/budget-mode
-goals                      CRUD + POST /goals/{id}/contributions
+goals                      CRUD + GET POST /goals/{id}/contributions   DELETE /goals/{id}/contributions/{contribution}
 GET  /dashboard            widget data for the caller's layout
 GET  /forecast?months=     GET /safe-to-spend
 scenarios                  CRUD + GET /scenarios/{id}/forecast

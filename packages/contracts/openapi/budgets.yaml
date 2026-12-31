@@ -1,0 +1,561 @@
+# Budgets (WP-206). The module `budgets`: on in a new essentials and freelancer workspace.
+#
+# A workspace plans its spending in one way at a time, its budget mode (`workspace.budget_mode` in the capabilities):
+#
+#   none             nothing by category
+#   category_limit   the most to spend in a month, for each category: `/budgets` with the scope `category`
+#   envelope         the income of a month is shared out over categories: `/envelopes`
+#   percentage       needs, wants and savings each get a part of the income: `targets` of `PUT /workspace/budget-mode`
+#
+# Budgets for a project or a cost center work beside each of them.
+#
+# What counts, everywhere here: posted lines of transactions THE CALLER MAY SEE, on their `occurred_on`, in calendar months, with their
+# worth in the base currency, without transfers. As in the reports. So TWO MEMBERS CAN GET DIFFERENT NUMBERS for one budget: each
+# sees what is shared and what is in their own private accounts, and neither is told that the other's numbers are different. The
+# limits, envelopes and targets are the same for all. A split transaction counts line by line. Every amount is in the base currency; one in another currency is
+# `422 validation_failed`.
+#
+# A category stands for its sub-categories too. Both can have a budget, and then each counts what is under it. No total adds the two up.
+#
+# Rights: `budgets.view` reads, `budgets.create` adds, `budgets.update` and `budgets.delete` reach the budgets the caller made, with
+# `budgets.manage` every one. Filling envelopes takes `budgets.update`: they belong to everybody. The mode and saving all limits at once take `budgets.manage`.
+#
+# Event `budget.threshold`: once for each budget, month and threshold, some seconds after the spending that passed it was recorded.
+openapi: 3.1.0
+info:
+  title: Budgets
+  version: 1.0.0
+paths:
+  /workspace/budget-mode:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    put:
+      operationId: setBudgetMode
+      summary: Choose how the workspace plans its spending
+      description: >-
+        Needs `budgets.manage`. The mode holds from the current month on: the months before show what held then, and nothing that was
+        planned is deleted. What is left over does not come along from an earlier time in the same mode. Going back to the mode before within the same month
+        leaves everything as it was. Sending the same again changes nothing. Load the capabilities again afterwards.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { $ref: "#/components/schemas/BudgetModeKey" }
+                targets:
+                  allOf: [{ $ref: "#/components/schemas/BudgetTargets" }]
+                  description: Needed for `percentage`, and refused for the others. Other targets count from the current month on; earlier months keep theirs.
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [mode, since, targets]
+                    additionalProperties: false
+                    properties:
+                      mode: { $ref: "#/components/schemas/BudgetModeKey" }
+                      since: { type: [string, "null"], pattern: "^\\d{4}-\\d{2}$", description: The first month of the present mode. Null when there never was another than `none`. }
+                      targets: { anyOf: [{ $ref: "#/components/schemas/BudgetTargets" }, { type: "null" }], description: Null unless the mode is `percentage`. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /budgets:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listBudgets
+      summary: The budgets that are running or still to come
+      description: >-
+        Needs `budgets.view`. Cursor-paginated, newest first. Those of categories are in it only while the mode is `category_limit`. For a
+        screen with what is spent use `GET /budgets/status`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Budget" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createBudget
+      summary: Set a budget
+      description: >-
+        Needs `budgets.create`. A `monthly` one begins with the current month and goes on. A `total` one is a single amount for all days
+        from `starts_on` to `ends_on`, for a project or a cost center only.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope_type, scope_id, amount]
+              properties:
+                scope_type: { $ref: "#/components/schemas/BudgetScopeType" }
+                scope_id:
+                  allOf: [{ $ref: "#/components/schemas/Ulid" }]
+                  description: >-
+                    A category of the kind `expense` that is not archived, a project, or a cost center. `422` for one that does not exist, and
+                    for a project or cost center while its module is switched off.
+                period: { type: string, enum: [monthly, total], description: "`monthly` when it is left out." }
+                amount: { $ref: "#/components/schemas/Money", description: Above zero. }
+                rollover: { type: boolean, description: "`false` when it is left out. Only for a monthly one." }
+                alert_thresholds: { $ref: "#/components/schemas/BudgetThresholds" }
+                starts_on: { type: string, format: date, description: "Needed for `total`, refused for `monthly`." }
+                ends_on: { type: string, format: date, description: "Needed for `total`, refused for `monthly`." }
+      responses:
+        "201":
+          description: Set.
+          content: { application/json: { schema: { $ref: "#/components/schemas/BudgetResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: >-
+            `budget_exists`: there is a budget for this in a part of that time. `budget_mode`: a category gets a limit only while the mode is
+            `category_limit`; `details.mode` is the present one. `budget_limit_reached`: 500 budgets for projects and cost centers are running.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /budgets/category-limits:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    put:
+      operationId: saveCategoryLimits
+      summary: Save the limits of all categories at once
+      description: >-
+        Needs `budgets.manage`, and the mode `category_limit`. The list is all of them: a category that has no limit yet gets one from the current month on, one that
+        is there with another amount gets that from the current month on, and the limit of a category that is not in the list ends as with `DELETE /budgets/{id}`. All of it or
+        nothing. Sending the same again changes nothing.
+
+
+        What each category cost last month, to show beside the fields: `GET /reports/by-category?from=&to=` with the first and last
+        day of that month. `amount` there counts the sub-categories, as a limit does.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [limits]
+              properties:
+                limits:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [category_id, amount]
+                    properties:
+                      category_id: { $ref: "#/components/schemas/Ulid" }
+                      amount: { $ref: "#/components/schemas/Money", description: Above zero. }
+                      rollover: { type: boolean, description: "What the limit has already when it is left out, `false` for a new one." }
+                      alert_thresholds: { $ref: "#/components/schemas/BudgetThresholds", description: "What the limit has already when it is left out, `[80, 100]` for a new one." }
+      responses:
+        "200":
+          description: What `GET /budgets/status` says of the current month now.
+          content: { application/json: { schema: { $ref: "#/components/schemas/BudgetStatusResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`budget_mode`: the mode is not `category_limit`; `details.mode` is the present one."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /budgets/status:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showBudgetStatus
+      summary: The plan of a month and what is spent of it
+      description: >-
+        Needs `budgets.view`. Everything the budgets screen shows in the modes `category_limit` and `percentage`. In the mode
+        `envelope` the envelopes themselves are at `GET /envelopes`. An earlier month shows the mode, the amounts and the targets that held then.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/BudgetMonth" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/BudgetStatusResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /budgets/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showBudget
+      summary: One budget
+      description: Needs `budgets.view`. One that ended before the current month is `404`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/BudgetResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/OtherBudgetMode" }
+    patch:
+      operationId: updateBudget
+      summary: Change a budget
+      description: >-
+        See `can.update`. Send only what changes. Another amount counts from the current month on, and earlier months keep theirs. `rollover`
+        counts from the first month of the budget on. What the budget is for and its period stay: set another one instead.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { $ref: "#/components/schemas/Money", description: Above zero. }
+                rollover: { type: boolean }
+                alert_thresholds: { $ref: "#/components/schemas/BudgetThresholds" }
+                starts_on: { type: string, format: date, description: Only of a `total` one. }
+                ends_on: { type: string, format: date, description: Only of a `total` one. }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/BudgetResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`budget_exists`: with these days it meets another budget for the same. `budget_mode`: the limit of a category while the mode is another."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteBudget
+      summary: Take a budget away
+      description: >-
+        See `can.delete`. One that began in an earlier month ends with the last day of last month, and the months before still show it. One
+        that began in the current month, or later, is gone.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Ended or deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/OtherBudgetMode" }
+
+  /envelopes:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showEnvelopes
+      summary: The envelopes of a month
+      description: >-
+        Needs `budgets.view`. Any month in which the mode is or was `envelope`, up to 12 ahead of the current one: what is left over now
+        moves on into those as if nothing more were spent.
+
+
+        A category has an envelope from the first month on in which it was given one. A month in which nobody says anything about it puts
+        nothing in, and keeps the last `rollover`. A sub-category without an envelope of its own spends from that of its parent.
+
+
+        At the end of every month, over all months since the mode began: the `left` of all envelopes, plus `without_envelope.left`, plus `to_allot`, is what was received minus
+        what was spent.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/BudgetMonth" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/EnvelopesResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`budget_mode`: the mode of that month is another; `details.mode` says which."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    put:
+      operationId: saveEnvelopes
+      summary: Put money in envelopes
+      description: >-
+        Needs `budgets.update`. For the current month, up to 12 months ahead, and back to the first month of the present time in this mode. Only
+        the categories that are sent change, all of them or none. More than there is to allot is not refused: `to_allot` is below zero then.
+        Sending the same again changes nothing.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/BudgetMonth" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [envelopes]
+              properties:
+                envelopes:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [category_id, amount]
+                    properties:
+                      category_id: { $ref: "#/components/schemas/Ulid", description: A category of the kind `expense`. }
+                      amount:
+                        anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+                        description: >-
+                          What goes in this month, zero or more. Null takes back what was said for this month; an envelope that was made in
+                          this month is gone then.
+                      rollover: { type: boolean, description: "Whether what is left at the end of the month stays in it. As before when it is left out, `false` for a new envelope." }
+      responses:
+        "200":
+          description: The month as it is now.
+          content: { application/json: { schema: { $ref: "#/components/schemas/EnvelopesResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/OtherBudgetMode" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  parameters:
+    BudgetMonth:
+      name: month
+      in: query
+      required: false
+      description: "`2027-01`. The current month of the workspace when it is left out, and 12 months ahead of that at most."
+      schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }
+
+  responses:
+    OtherBudgetMode:
+      description: "`budget_mode`: this belongs to another budget mode than the present one, which is `details.mode`."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  schemas:
+    BudgetModeKey: { type: string, enum: [none, category_limit, envelope, percentage] }
+    BudgetScopeType: { type: string, enum: [category, project, cost_center] }
+    BudgetGroupKey: { type: string, enum: [needs, wants, savings] }
+    BudgetTargets:
+      type: object
+      description: Whole percents of the income that add up to 100.
+      required: [needs, wants, savings]
+      additionalProperties: false
+      properties:
+        needs: { type: integer, minimum: 0, maximum: 100 }
+        wants: { type: integer, minimum: 0, maximum: 100 }
+        savings: { type: integer, minimum: 0, maximum: 100 }
+    BudgetThresholds:
+      type: array
+      description: >-
+        At how much of it an alert is given: at most 5 different whole percents from 1 to 200, in any order; they come back in order. `[80, 100]` when nobody says. An empty list
+        gives none.
+      items: { type: integer, minimum: 1, maximum: 200 }
+    BudgetCategory:
+      type: object
+      required: [id, name, icon, color, is_archived, parent_id]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        icon: { type: [string, "null"] }
+        color: { type: [string, "null"] }
+        is_archived: { type: boolean }
+        parent_id: { type: [string, "null"] }
+    Budget:
+      type: object
+      required: [id, scope_type, scope_id, category, period, amount, rollover, alert_thresholds, starts_on, ends_on, can]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        scope_type: { $ref: "#/components/schemas/BudgetScopeType" }
+        scope_id: { $ref: "#/components/schemas/Ulid" }
+        category:
+          anyOf: [{ $ref: "#/components/schemas/BudgetCategory" }, { type: "null" }]
+          description: Null for a project or a cost center. Their names come from their own endpoints, such as `GET /projects`.
+        period: { type: string, enum: [monthly, total] }
+        amount: { $ref: "#/components/schemas/Money", description: "What holds in the current month, or in the first one of a budget that is still to come." }
+        rollover: { type: boolean, description: What is left moves on into the next month, and what was spent too much is taken off it. }
+        alert_thresholds: { type: array, items: { type: integer } }
+        starts_on: { type: string, format: date, description: The first of a month for a monthly one. }
+        ends_on: { type: [string, "null"], format: date }
+        can:
+          type: object
+          required: [update, delete]
+          additionalProperties: false
+          properties: { update: { type: boolean }, delete: { type: boolean } }
+    BudgetResponse:
+      type: object
+      required: [data]
+      properties: { data: { $ref: "#/components/schemas/Budget" } }
+    BudgetUsage:
+      type: object
+      description: What there is to spend and what is spent of it.
+      required: [amount, carried_over, spent, left, percent]
+      properties:
+        amount: { $ref: "#/components/schemas/Money", description: What was planned. }
+        carried_over: { $ref: "#/components/schemas/Money", description: What came from the month before. Below zero when too much was spent then. }
+        spent: { $ref: "#/components/schemas/Money" }
+        left: { $ref: "#/components/schemas/Money", description: "`amount` + `carried_over` - `spent`. Below zero when more was spent." }
+        percent: { type: [integer, "null"], description: "How much of `amount` + `carried_over` is spent, in whole percents, rounded down. Null when those two are nothing or less." }
+    BudgetPassed:
+      type: array
+      description: The thresholds that are reached, the lowest first.
+      items: { type: integer }
+    BudgetMonthOf:
+      allOf:
+        - $ref: "#/components/schemas/BudgetUsage"
+        - type: object
+          required: [budget, thresholds_passed]
+          properties:
+            budget: { $ref: "#/components/schemas/Budget", description: "Its own `amount` is the present one. The one of this month is beside it." }
+            thresholds_passed: { $ref: "#/components/schemas/BudgetPassed" }
+    BudgetSpentCategory:
+      type: object
+      required: [category, spent]
+      additionalProperties: false
+      properties:
+        category: { anyOf: [{ $ref: "#/components/schemas/BudgetCategory" }, { type: "null" }], description: Null for lines without a category. }
+        spent: { $ref: "#/components/schemas/Money" }
+    BudgetGroupMonth:
+      allOf:
+        - $ref: "#/components/schemas/BudgetUsage"
+        - type: object
+          required: [group, target_percent, spending, set_aside, thresholds_passed, categories]
+          properties:
+            group: { $ref: "#/components/schemas/BudgetGroupKey" }
+            target_percent: { type: integer, description: "The part of the income that `amount` is. The three amounts add up to the income exactly." }
+            spending: { $ref: "#/components/schemas/Money", description: What was spent in its categories. A sub-category without a group of its own has that of its parent. }
+            set_aside:
+              $ref: "#/components/schemas/Money"
+              description: >-
+                What was put aside for goals in this month, at the rate of its day. Only `savings` has it, the others have zero, and so has everything while `goals` is switched
+                off. A contribution that names an expense is not in it, because that expense counts in the group of its category. `spent` is
+                `spending` and `set_aside` together.
+            thresholds_passed: { $ref: "#/components/schemas/BudgetPassed" }
+            categories: { type: array, items: { $ref: "#/components/schemas/BudgetSpentCategory" }, description: "Where `spending` went, the most first." }
+    BudgetStatus:
+      type: object
+      required: [month, mode, income, expense, days_left, total, per_day, budgets, percentage]
+      additionalProperties: false
+      properties:
+        month: { type: string, pattern: "^\\d{4}-\\d{2}$" }
+        mode: { $ref: "#/components/schemas/BudgetModeKey", description: The mode of that month. }
+        income: { $ref: "#/components/schemas/Money", description: What was received in the month. }
+        expense: { $ref: "#/components/schemas/Money", description: "Everything that was spent in the month, planned or not." }
+        days_left: { type: [integer, "null"], description: "From today to the end of the month, today with them. Null for a month that is not the current one." }
+        total:
+          anyOf: [{ $ref: "#/components/schemas/BudgetUsage" }, { type: "null" }]
+          description: >-
+            `category_limit`: all limits together. That of a sub-category whose parent has one is not added, because it is inside it.
+            `envelope`: all envelopes together. `percentage`: `amount` is the income, `spent` is everything that was spent or put aside,
+            and `left` is what is left of the income. `none`: null.
+        per_day:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: "What may still be spent on each of the days that are left: `total.left` over `days_left`, rounded down, and never below zero. Null without either."
+        budgets:
+          type: array
+          description: Every budget of that month. The categories first, in their order, and only in the mode `category_limit`.
+          items: { $ref: "#/components/schemas/BudgetMonthOf" }
+        percentage:
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [has_income, groups, without_group, unconverted_currencies]
+              additionalProperties: false
+              properties:
+                has_income: { type: boolean, description: False when nothing was received in the month yet. Every target is zero then. }
+                groups: { type: array, items: { $ref: "#/components/schemas/BudgetGroupMonth" }, description: "`needs`, `wants` and `savings`." }
+                without_group:
+                  type: object
+                  description: What was spent in categories that have no group, or without a category. Set `budget_group` with `PATCH /categories/{id}`.
+                  required: [spent, categories]
+                  additionalProperties: false
+                  properties:
+                    spent: { $ref: "#/components/schemas/Money" }
+                    categories: { type: array, items: { $ref: "#/components/schemas/BudgetSpentCategory" } }
+                unconverted_currencies: { type: array, items: { type: string }, description: Currencies in which something was put aside that has no rate for its day. It is not counted. }
+          description: Only in the mode `percentage`.
+    BudgetStatusResponse:
+      type: object
+      required: [data]
+      properties: { data: { $ref: "#/components/schemas/BudgetStatus" } }
+    Envelope:
+      allOf:
+        - $ref: "#/components/schemas/BudgetUsage"
+        - type: object
+          required: [category, rollover, thresholds_passed]
+          properties:
+            category: { $ref: "#/components/schemas/BudgetCategory" }
+            rollover: { type: boolean, description: "What is left at the end of this month stays in it, also when that is below zero. Otherwise it goes back to what can be allotted next month." }
+            thresholds_passed: { $ref: "#/components/schemas/BudgetPassed" }
+    EnvelopesResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [month, since, income, from_before, allotted, to_allot, envelopes, without_envelope]
+          additionalProperties: false
+          properties:
+            month: { type: string, pattern: "^\\d{4}-\\d{2}$" }
+            since: { type: string, pattern: "^\\d{4}-\\d{2}$", description: The first month of this time in the mode. }
+            income: { $ref: "#/components/schemas/Money", description: What was received in the month. }
+            from_before:
+              $ref: "#/components/schemas/Money"
+              description: >-
+                What was not allotted last month, plus what came back from envelopes without `rollover`, minus what was spent without an
+                envelope. Can be below zero.
+            allotted: { $ref: "#/components/schemas/Money", description: What was put in envelopes this month. }
+            to_allot: { $ref: "#/components/schemas/Money", description: "`income` + `from_before` - `allotted`. Below zero when more was put in envelopes than there is." }
+            envelopes: { type: array, items: { $ref: "#/components/schemas/Envelope" }, description: In the order of the categories. }
+            without_envelope:
+              type: object
+              description: What was spent in categories that have no envelope, nor their parent.
+              required: [spent, left, categories]
+              additionalProperties: false
+              properties:
+                spent: { $ref: "#/components/schemas/Money" }
+                left: { $ref: "#/components/schemas/Money", description: "`spent` below zero. It is taken from what can be allotted next month." }
+                categories: { type: array, items: { $ref: "#/components/schemas/BudgetSpentCategory" }, description: The most first. }
+    BudgetsWidget:
+      type: object
+      description: The widget `budgets` of `GET /dashboard`, for the current month.
+      required: [month, mode, days_left, total, per_day, rows]
+      additionalProperties: false
+      properties:
+        month: { type: string, pattern: "^\\d{4}-\\d{2}$" }
+        mode: { $ref: "#/components/schemas/BudgetModeKey" }
+        days_left: { type: integer }
+        total: { anyOf: [{ $ref: "#/components/schemas/BudgetUsage" }, { type: "null" }], description: As in `BudgetStatus`. }
+        per_day: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+        rows:
+          type: array
+          description: At most five, the ones closest to their end or beyond it first. Limits, envelopes or groups, and the budgets of projects and cost centers.
+          items:
+            allOf:
+              - $ref: "#/components/schemas/BudgetUsage"
+              - type: object
+                required: [type, id, category, thresholds_passed]
+                properties:
+                  type: { type: string, enum: [category, budget_group, project, cost_center] }
+                  id: { type: string, description: "The id of the category, project or cost center, or `needs`, `wants` or `savings`." }
+                  category: { anyOf: [{ $ref: "#/components/schemas/BudgetCategory" }, { type: "null" }] }
+                  thresholds_passed: { $ref: "#/components/schemas/BudgetPassed" }

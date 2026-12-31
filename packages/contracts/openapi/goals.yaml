@@ -1,0 +1,295 @@
+# Savings goals (WP-206). The module `goals`: on in a new essentials and freelancer workspace.
+#
+# A goal is an amount to put aside, with or without a day. A contribution is a note that some of it was put aside: IT MOVES NO MONEY. When money
+# really moved, the contribution can name the transaction; it then counts only while that is posted.
+#
+# Goals are shared by the whole workspace: every member with `goals.view` sees all of them and what each member put in. So the account a goal is kept in and the
+# transaction of a contribution have to be shared ones when they are chosen. When the account is hidden later, the others get null for both and nothing more.
+#
+# Rights: `goals.view` reads. `goals.create` makes goals, and puts money aside for every goal: a household saves together. `goals.update` and `goals.delete` reach the
+# goals the caller made, with `goals.manage` every one. A contribution can be taken out by who made it, or with `goals.manage`.
+#
+# Status: `reached` when what counts is the target or more, and `active` again when it is less, or the target is raised. Event `goal.reached`, once each time it
+# gets there. `archived` is set and undone by a person (`is_archived`).
+#
+# In the budget mode `percentage`, what is put aside in a month counts as savings (budgets.yaml).
+openapi: 3.1.0
+info:
+  title: Savings goals
+  version: 1.0.0
+paths:
+  /goals:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listGoals
+      summary: The goals of the workspace
+      description: Needs `goals.view`. Cursor-paginated. Active ones first, then the reached and the archived ones; the nearest day first, and those without a day after them.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[status]"
+          in: query
+          required: false
+          description: "One status, or several with commas between them: `active,reached`."
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Goal" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createGoal
+      summary: Start saving for something
+      description: Needs `goals.create`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, target]
+              properties:
+                name: { type: string, maxLength: 150 }
+                target: { $ref: "#/components/schemas/Money", description: "Above zero, in any currency of `GET /currencies`." }
+                target_on: { type: [string, "null"], format: date, description: "The day by which it should be there. Not before today." }
+                account_id: { $ref: "#/components/schemas/GoalAccountId" }
+      responses:
+        "201":
+          description: Made.
+          content: { application/json: { schema: { $ref: "#/components/schemas/GoalResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /goals/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showGoal
+      summary: One goal
+      description: Needs `goals.view`. What was put in is at `GET /goals/{id}/contributions`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/GoalResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateGoal
+      summary: Change a goal, archive it or bring it back
+      description: See `can.update`. Send only what changes. The status follows the new target at once.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 150 }
+                target: { $ref: "#/components/schemas/Money", description: "Another currency only while nothing was put in." }
+                target_on: { type: [string, "null"], format: date, description: "Not before today, unless it is the day the goal has already." }
+                account_id: { $ref: "#/components/schemas/GoalAccountId" }
+                is_archived: { type: boolean }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/GoalResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`goal_has_contributions`: something was put in already, so its currency stays."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteGoal
+      summary: Delete a goal, with the notes of what was put in
+      description: See `can.delete`. No transaction changes.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /goals/{id}/contributions:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: listGoalContributions
+      summary: What was put in, and by whom
+      description: Needs `goals.view`. Cursor-paginated, the latest day first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/GoalContribution" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: addGoalContribution
+      summary: Put money aside for a goal
+      description: >-
+        Needs `goals.create`, for every goal (`can.contribute`). A note only: no balance changes. While a transaction is named by a contribution, its currency stays and its amount cannot go below what was put aside from it
+        (`409 transaction_in_use` with the module `goals`); cancelling it is possible, and the contribution stops counting.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { $ref: "#/components/schemas/Money", description: "Above zero, in the currency of the goal." }
+                contributed_on: { type: string, format: date, description: "Not after today. Today when it is left out, or the day of the transaction." }
+                note: { type: [string, "null"], maxLength: 200 }
+                transaction_id:
+                  anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }]
+                  description: >-
+                    A posted transaction in a shared account, of any type, in the currency of the goal. All contributions that name it, over all goals, are not more
+                    than its amount.
+      responses:
+        "201":
+          description: Noted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: "#/components/schemas/GoalContribution" }
+                  meta: { type: object, required: [goal], properties: { goal: { $ref: "#/components/schemas/Goal", description: The goal as it is now. } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`goal_is_archived`: bring it back first. `idempotency_in_progress`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`. `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /goals/{id}/contributions/{contribution}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: contribution, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    delete:
+      operationId: deleteGoalContribution
+      summary: Take a contribution out again
+      description: "See its `can.delete`: the caller made it, or holds `goals.manage`. The transaction it names stays as it is."
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. The goal can be `active` again. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    GoalStatus: { type: string, enum: [active, reached, archived] }
+    GoalAccountId:
+      anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }]
+      description: Where the money is kept. A shared account that is not archived, in any currency. It only says where; its balance has no part in the goal.
+    Goal:
+      type: object
+      required: [id, name, status, target, saved, missing, percent, target_on, months_left, suggested_monthly, account, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        status: { $ref: "#/components/schemas/GoalStatus" }
+        target: { $ref: "#/components/schemas/Money" }
+        saved: { $ref: "#/components/schemas/Money", description: Everything that was put in and counts. Can be more than the target. }
+        missing: { $ref: "#/components/schemas/Money", description: What is still to save. Zero when the target is reached. }
+        percent: { type: integer, description: "How much of the target is saved, in whole percents, rounded down. Can be above 100." }
+        target_on: { type: [string, "null"], format: date }
+        months_left: { type: [integer, "null"], description: "How many months the month of `target_on` is after the current one. Zero when it is this month or has passed. Null without a day." }
+        suggested_monthly:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: >-
+            What to put aside each month from the current one to that of `target_on`, both with them: `missing` over `months_left` + 1, rounded up. All of `missing` when the day has
+            passed. Null without a day.
+        account:
+          description: Null when none was chosen, and when it is hidden from the caller.
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } }
+        can:
+          type: object
+          required: [update, delete, contribute]
+          additionalProperties: false
+          properties: { update: { type: boolean }, delete: { type: boolean }, contribute: { type: boolean, description: False for an archived one. } }
+        created_at: { type: string, format: date-time }
+    GoalResponse:
+      type: object
+      required: [data]
+      properties: { data: { $ref: "#/components/schemas/Goal" } }
+    GoalContribution:
+      type: object
+      required: [id, amount, contributed_on, note, transaction_id, counts, created_by, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        amount: { $ref: "#/components/schemas/Money" }
+        contributed_on: { type: string, format: date }
+        note: { type: [string, "null"] }
+        transaction_id: { type: [string, "null"], description: Null when it names none, and when that is hidden from the caller. }
+        counts: { type: boolean, description: False when the transaction it names was cancelled. }
+        created_by:
+          description: Who put it in. Null when that is not known any more.
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } }
+        can:
+          type: object
+          required: [delete]
+          additionalProperties: false
+          properties: { delete: { type: boolean } }
+        created_at: { type: string, format: date-time }
+    GoalsWidget:
+      type: object
+      description: "The widget `goals` of `GET /dashboard`: at most four active goals, the nearest day first."
+      required: [goals, count]
+      additionalProperties: false
+      properties:
+        goals: { type: array, items: { $ref: "#/components/schemas/Goal" } }
+        count: { type: integer, description: How many active goals there are in all. }
