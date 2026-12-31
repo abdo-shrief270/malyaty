@@ -18,7 +18,7 @@ const id = useId()
 const fieldsOf = (milestone: Milestone | null) => ({ title: milestone?.title ?? '', amount: milestone?.amount.amount ?? (null as number | null), day: milestone?.due_on ?? '' })
 type Fields = ReturnType<typeof fieldsOf>
 const draft = reactive<Fields>(fieldsOf(null))
-let filled: Fields = fieldsOf(null)
+const filled = shallowRef<Fields>(fieldsOf(null))
 const amountInvalid = ref(false)
 const dayIncomplete = ref(false)
 const checked = ref(false)
@@ -28,8 +28,8 @@ watch(
   open,
   (isOpen) => {
     if (!isOpen) return
-    filled = fieldsOf(props.milestone)
-    Object.assign(draft, filled)
+    filled.value = fieldsOf(props.milestone)
+    Object.assign(draft, filled.value)
     amountInvalid.value = dayIncomplete.value = checked.value = false
     unsure.value = null
     form.clear()
@@ -42,8 +42,8 @@ watch(
   (milestone) => {
     if (!milestone || !open.value) return
     const now = fieldsOf(milestone)
-    followRecord(draft, filled, now)
-    filled = now
+    followRecord(draft, filled.value, now)
+    filled.value = now
   },
 )
 watch(() => draft.day, () => (dayIncomplete.value = false))
@@ -60,7 +60,7 @@ const otherError = computed(() => {
   return odd ? form.fieldError(odd) : names.length ? null : form.error.value
 })
 
-const isDirty = computed(() => open.value && (amountInvalid.value || Object.keys(changedFields({ ...draft }, filled)).length > 0))
+const isDirty = computed(() => open.value && (amountInvalid.value || Object.keys(changedFields({ ...draft }, filled.value)).length > 0))
 const guard = useUnsavedGuard(() => isDirty.value)
 
 const element = useTemplateRef<HTMLFormElement>('element')

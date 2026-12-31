@@ -35,14 +35,14 @@ const fieldsOf = (project: ProjectWithMilestones | null) => ({
 })
 type Fields = ReturnType<typeof fieldsOf>
 const draft = reactive<Fields>(fieldsOf(props.project))
-let filled: Fields = fieldsOf(props.project)
+const filled = shallowRef<Fields>(fieldsOf(props.project))
 watch(
   () => props.project,
   (project) => {
     if (!project) return
     const now = fieldsOf(project)
-    followRecord(draft, filled, now)
-    filled = now
+    followRecord(draft, filled.value, now)
+    filled.value = now
   },
 )
 
@@ -94,7 +94,7 @@ async function toFirstError(): Promise<void> {
 
 // --- saving ---------------------------------------------------------------------------------------------------------------
 const saved = ref(false)
-const isDirty = computed(() => !saved.value && (invalid.price || invalid.rate || invalid.budget || Object.keys(changedFields({ ...draft }, filled)).length > 0))
+const isDirty = computed(() => !saved.value && (invalid.price || invalid.rate || invalid.budget || Object.keys(changedFields({ ...draft }, filled.value)).length > 0))
 const guard = useUnsavedGuard(() => isDirty.value)
 /** No answer came back: a new one may be there, a change may be made. */
 const unsure = ref<'new' | 'change' | null>(null)
