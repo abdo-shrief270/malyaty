@@ -34,13 +34,9 @@ final class SwitchFeature extends WriteTool
         return ['key', 'enabled'];
     }
 
-    public function switchesModules(): bool
-    {
-        return true;
-    }
-
     public function perform(ToolInput $input, InnerApi $api): Card
     {
+        self::holdWorkspace();
         $key = (string) $input->text('key');
         if (preg_match('/\A[a-z0-9_]{1,60}\z/', $key) !== 1) {
             throw Refusal::input('`key` is not a key of `list_features`.');

@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $tool
  * @property array<string, mixed> $input
  * @property array<string, mixed> $card see Support\Card
+ * @property int $revision goes up when the card says something else
  * @property string $status
  * @property string|null $error
  * @property Carbon|null $decided_at
@@ -42,6 +43,8 @@ class ProposedAction extends Model
     protected $table = 'assistant_actions';
 
     protected $guarded = [];
+
+    protected $attributes = ['revision' => 1];
 
     /** @return BelongsTo<Message, $this> */
     public function message(): BelongsTo
@@ -78,6 +81,6 @@ class ProposedAction extends Model
      */
     protected function casts(): array
     {
-        return ['input' => 'array', 'card' => 'array', 'decided_at' => 'datetime'];
+        return ['input' => 'array', 'card' => 'array', 'revision' => 'integer', 'decided_at' => 'datetime'];
     }
 }

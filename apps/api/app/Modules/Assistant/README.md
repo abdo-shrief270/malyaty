@@ -50,6 +50,12 @@ else does not exist for it.
   again. Claude has no way to confirm.
 
 To add one: a class in `Tools/`, a line in `Support\Toolbox`, words in `lang/*/cards.php`, a test in `Tests/CardTest.php`.
+What a change brings along in other records stands on the card too, such as a stage that is owed again or an invoice that is
+paid with its due. When a card says something else than before, its `revision` goes up, and an approval names the one it saw.
+
+A tool that may switch a module on takes the workspace's row (`WriteTool::holdWorkspace()`) before it writes anything, but after
+the rows that others hold while they write: a contact, a project. `Tests/CardConcurrencyTest.php` has the cases.
+
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only
 through `POST /attachments`: `AddAttachment` deletes it again when the transaction is rolled back.

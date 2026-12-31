@@ -21,6 +21,18 @@ return [
         'feature_on' => 'Switch on', 'feature_off' => 'Switch off',
         'settings' => 'Change the settings',
     ],
+    // On the button of the card, and in the line that stays when it is done.
+    'verbs' => [
+        'save' => ['button' => 'Save', 'done' => 'Saved'],
+        'delete' => ['button' => 'Delete', 'done' => 'Deleted'],
+        'remove' => ['button' => 'Remove', 'done' => 'Removed'],
+        'skip' => ['button' => 'Skip', 'done' => 'Skipped'],
+        'issue' => ['button' => 'Issue', 'done' => 'Issued'],
+        'send' => ['button' => 'Send', 'done' => 'Sent'],
+        'cancel_invoice' => ['button' => 'Cancel the invoice', 'done' => 'Cancelled'],
+        'switch_on' => ['button' => 'Switch on', 'done' => 'Switched on'],
+        'switch_off' => ['button' => 'Switch off', 'done' => 'Switched off'],
+    ],
     'labels' => [
         'from' => 'From', 'into' => 'Into', 'to' => 'To', 'received' => 'Arrives as', 'category' => 'Category', 'contact' => 'With', 'for' => 'For', 'what' => 'What',
         'date' => 'Date', 'due_on' => 'Due on', 'amount' => 'Amount', 'account' => 'Account', 'balance' => 'Balance', 'still_owed' => 'Still owed',
@@ -34,10 +46,12 @@ return [
         'begins_on' => 'Starts', 'ends_on' => 'Ends', 'project_status' => 'Status', 'also_on' => 'Also switches on', 'stage' => 'Stage', 'stage_state' => 'Now',
         'time' => 'Time', 'billable' => 'The client pays for it',
         'invoice' => 'Invoice', 'sent_to' => 'Emailed to', 'message' => 'Message', 'line' => 'Line', 'quantity' => 'Quantity', 'hours' => 'Hours', 'discount' => 'Discount', 'total' => 'Total', 'language' => 'Language of the invoice', 'invoice_status' => 'Status',
+        'owed_again' => 'Owed again', 'status_of_invoice' => 'Status of the invoice', 'status_of_milestone' => 'Status of the stage',
     ],
     'notes' => [
         'stays_cancelled' => 'It stays in your list, marked as cancelled.',
         'gone' => 'It is deleted for good.',
+        'project_gone' => 'It is deleted for good, with its stages.',
         'recorded_stays' => 'What was recorded until now stays.',
         'stage_owed' => 'The client owes you this from now on. It is income once it is paid.',
         'invoice_draft' => 'It is a draft: the client owes nothing for it yet.',
@@ -72,6 +86,8 @@ return [
         'stage_state' => ['planned' => 'Planned', 'due' => 'Waiting to be paid', 'invoiced' => 'On an invoice', 'paid' => 'Paid', 'removed' => 'Deleted'],
         'billable' => ['yes' => 'Yes', 'no' => 'No'],
         'invoice_status' => ['draft' => 'Draft', 'sent' => 'Waiting to be paid', 'partial' => 'Paid in part', 'paid' => 'Paid', 'void' => 'Cancelled'],
+        'status_of_invoice' => ['sent' => 'Waiting to be paid', 'partial' => 'Paid in part', 'paid' => 'Paid'],
+        'status_of_milestone' => ['due' => 'Waiting to be paid', 'paid' => 'Paid'],
         'language' => ['ar' => 'Arabic', 'en' => 'English'],
     ],
 ];

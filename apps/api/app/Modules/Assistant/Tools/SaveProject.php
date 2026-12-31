@@ -8,8 +8,8 @@ use App\Modules\Assistant\Support\Refusal;
 use App\Modules\Assistant\Support\ToolInput;
 
 /**
- * Its stages have a tool of their own (SaveStages): they take the turn of the dues, and this one holds the workspace's row
- * already. Whoever has the turn and writes something waits for that row, so the two would wait for each other.
+ * Its stages have a tool of their own (SaveStages): they take the turn of the dues, and this one may hold the workspace's
+ * row already. Whoever has the turn and writes something waits for that row, so the two would wait for each other.
  */
 final class SaveProject extends WriteTool
 {
@@ -53,16 +53,20 @@ final class SaveProject extends WriteTool
         ];
     }
 
-    /** The first one by the hour switches time tracking on. */
-    public function switchesModules(): bool
-    {
-        return true;
-    }
-
     public function perform(ToolInput $input, InnerApi $api): Card
     {
         $id = $input->optionalId('project_id');
-        $before = $id === null ? null : $api->get("projects/{$id}")['data'];
+        if ($input->optionalId('contact_id') !== null) {
+            self::holdContact($input->id('contact_id'));
+        }
+        // A change of nothing answers with what is there and keeps others from billing it. They hold the project and then write, so
+        // it comes before the workspace.
+        $held = $id === null ? null : $api->ask('PATCH', "projects/{$id}");
+        $before = $held['data'] ?? null;
+        if (($input->text('billing_type') ?? $before['billing_type'] ?? null) === 'hourly') {
+            // The first one by the hour switches time tracking on.
+            self::holdWorkspace();
+        }
         $fields = $input->only('contact_id', 'name', 'billing_type', 'currency', 'status', 'starts_on', 'ends_on', 'notes');
         $amounts = $input->only(...array_keys(self::AMOUNTS));
         if ($amounts !== []) {
@@ -88,7 +92,7 @@ final class SaveProject extends WriteTool
             ->change('ends_on', $before['ends_on'] ?? null, $after['ends_on'], 'date')
             ->change('project_status', $before['status'] ?? null, $after['status'], 'choice')
             ->change('notes', $before['notes'] ?? null, $after['notes']);
-        foreach ($answer['meta']['modules_enabled'] as $feature) {
+        foreach ([...$held['meta']['modules_enabled'] ?? [], ...$answer['meta']['modules_enabled']] as $feature) {
             $card->row('also_on', $feature, 'feature');
         }
 

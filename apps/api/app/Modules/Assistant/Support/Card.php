@@ -22,7 +22,13 @@ final class Card
         $this->data = ['title' => $title, 'icon' => $icon, 'summary' => null, 'amount' => null, 'sign' => 0, 'is_danger' => false, 'note' => null, 'rows' => [], 'link' => null];
     }
 
-    /** @param  string  $title  a key of lang/<locale>/cards.php `titles` */
+    /** What the tap does, a key of `verbs`, by the title. It saves something with any other. */
+    private const array VERBS = [
+        'remove_expense' => 'remove', 'remove_income' => 'remove', 'remove_transfer' => 'remove', 'skip_scheduled' => 'skip',
+        'issue_invoice' => 'issue', 'send_invoice' => 'send', 'cancel_invoice' => 'cancel_invoice', 'feature_on' => 'switch_on', 'feature_off' => 'switch_off',
+    ];
+
+    /** @param  string  $title  a key of lang/<locale>/cards.php `titles`. Those with `delete_` say so on the button too */
     public static function of(string $title, string $icon): self
     {
         return new self($title, $icon);
@@ -140,14 +146,18 @@ final class Card
     public function render(string $status): array
     {
         $done = $status === ProposedAction::DONE;
+        $title = $this->data['title'];
+        $verb = self::VERBS[$title] ?? (str_starts_with($title, 'delete_') ? 'delete' : 'save');
 
         return [
-            'title' => __('assistant::cards.titles.'.$this->data['title']),
+            'title' => __('assistant::cards.titles.'.$title),
             'icon' => $this->data['icon'],
             'summary' => $this->data['summary'],
             'amount' => $this->data['amount'],
             'sign' => $this->data['sign'],
             'is_danger' => $this->data['is_danger'],
+            'button' => __("assistant::cards.verbs.{$verb}.button"),
+            'done' => __("assistant::cards.verbs.{$verb}.done"),
             'note' => $this->data['note'] === null ? null : __('assistant::cards.notes.'.$this->data['note']),
             'rows' => array_map(fn (array $row): array => [
                 'label' => __('assistant::cards.labels.'.$row['label']),
