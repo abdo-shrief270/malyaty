@@ -8,11 +8,15 @@ use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Attachments\Support\FileName;
 use App\Modules\Attachments\Support\FileType;
 use App\Modules\Auth\Models\User;
+use App\Modules\Budgets\Models\Budget;
+use App\Modules\Budgets\Models\EnvelopeAllocation;
 use App\Modules\Categories\Models\Category;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Currency\Models\Currency;
+use App\Modules\Goals\Models\Goal;
+use App\Modules\Goals\Models\GoalContribution;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Invoicing\Models\InvoiceItem;
 use App\Modules\Invoicing\Models\InvoiceSettings;
@@ -86,6 +90,75 @@ final class WorkspaceExport
         if ($this->context->can('scheduled.view')) {
             $this->scheduled($user, $own, $folder);
         }
+        if ($this->context->can('budgets.view')) {
+            $this->budgets($own, $isOwner, $folder);
+        }
+        if ($this->context->can('goals.view')) {
+            $this->goals($user, $own, $folder);
+        }
+    }
+
+    /**
+     * What was planned, with a row for each amount a budget had. Envelopes and the parts of the income belong to nobody, so they are
+     * only in the copy of the owner.
+     *
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function budgets(\Closure $own, bool $isOwner, string $folder): void
+    {
+        $csv = $this->csv($folder, 'budgets', ['id', 'kind', 'name', 'period', 'counts_from', 'currency', 'amount', 'percent', 'rollover', 'starts_on', 'ends_on']);
+        $projects = Project::query()->pluck('name', 'id');
+        /** @var Budget $budget */
+        foreach ($own(Budget::query()->with(['amounts', 'category']))->lazyById(500) as $budget) {
+            $name = $budget->scope_key ?? ($budget->isOfCategory() ? $budget->category?->name : $projects->get((string) $budget->scope_id, $budget->scope_id));
+            $row = fn (string $from, ?string $amount): array => [
+                $budget->id, $budget->scope_type, $name, $budget->period, $from, $budget->currency, $amount, $budget->percent, $budget->rollover, $budget->starts_on, $budget->ends_on,
+            ];
+            if ($budget->scope_type === Budget::GROUP) {
+                $csv->add($row($budget->starts_on, null));
+            }
+            foreach ($budget->amounts as $amount) {
+                $csv->add($row($amount->starts_on, $this->amount($amount->amount, (string) $budget->currency)));
+            }
+        }
+        $csv->close();
+        if (! $isOwner) {
+            return;
+        }
+
+        $base = $this->context->requireWorkspace()->baseCurrency();
+        $csv = $this->csv($folder, 'envelopes', ['id', 'counts_from', 'category', 'currency', 'amount', 'rollover']);
+        $names = Category::query()->pluck('name', 'id');
+        foreach (EnvelopeAllocation::query()->lazyById(500) as $row) {
+            $csv->add([$row->id, $row->month_on, (string) $names->get($row->category_id), $base, $this->amount($row->allocated_amount, $base), $row->rollover]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function goals(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'goals', ['id', 'name', 'status', 'currency', 'target', 'saved', 'target_on', 'account']);
+        /** @var Goal $goal */
+        foreach ($own(Goal::query()->withSaved()->with('account'))->lazyById(500) as $goal) {
+            $csv->add([
+                $goal->id, $goal->name, $goal->status, $goal->currency, $this->amount($goal->target_amount, $goal->currency), $this->amount((int) $goal->saved, $goal->currency),
+                $goal->target_on, $goal->account?->isVisibleTo($user) ? $goal->account->name : null,
+            ]);
+        }
+        $csv->close();
+
+        $csv = $this->csv($folder, 'goal_contributions', ['id', 'goal', 'date', 'currency', 'amount', 'note', 'transaction_id', 'recorded_by']);
+        /** @var GoalContribution $contribution */
+        foreach ($own(GoalContribution::query()->whereHas('goal')->with(['goal', 'transaction', 'creator']))->lazyById(500) as $contribution) {
+            $csv->add([
+                $contribution->id, $contribution->goal->name, $contribution->contributed_on, $contribution->goal->currency, $this->amount($contribution->amount, $contribution->goal->currency),
+                $contribution->note, $contribution->transaction?->isVisibleTo($user) ? $contribution->transaction_id : null, $contribution->creator?->name,
+            ]);
+        }
+        $csv->close();
     }
 
     /**

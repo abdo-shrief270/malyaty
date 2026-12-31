@@ -25,5 +25,8 @@ return [
         'issued_on' => 'Date of the invoice', 'minutes' => 'Minutes', 'number' => 'Number', 'paid' => 'Paid', 'payment_details' => 'How to pay',
         'price' => 'Price', 'project' => 'Project', 'quantity' => 'Quantity', 'subtotal' => 'Subtotal',
         'tagline' => 'Line under the name', 'total' => 'Total', 'worked_by' => 'Worked by',
+        // Budgets and goals.
+        'counts_from' => 'Counts from', 'goal' => 'Goal', 'percent' => 'Percent of the income', 'period' => 'Period', 'rollover' => 'Carries over',
+        'saved' => 'Saved', 'target' => 'Target', 'target_on' => 'Target date',
     ],
 ];
