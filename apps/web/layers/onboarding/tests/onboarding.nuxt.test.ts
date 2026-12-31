@@ -99,6 +99,35 @@ describe('the first questions, with taps', () => {
     expect(view.wrapper.get('[data-testid^="review-account"]').text().replace(/\s/g, '')).toBe('CashKWD1,500')
   })
 
+  it('asks again for an amount that does not fit the decimals of the new currency', async () => {
+    const view = await open('/en/app/welcome', newcomerApi())
+    await tap(view, 'purpose-personal', 'account-cash', 'account-bank', 'next', 'currency-KWD')
+    const amounts = view.wrapper.findAll('[data-testid="money-input"]')
+    await amounts[0]!.setValue('1.505')
+    await amounts[1]!.setValue('20')
+    await submit(view)
+    expect(step(view)).toBe('review')
+    await tap(view, 'change', 'change-currency', 'currency-EGP')
+    expect(step(view)).toBe('balances')
+    expect(view.wrapper.findAll<HTMLInputElement>('[data-testid="money-input"]').map((field) => field.element.value)).toEqual(['', '20'])
+    // Left empty it is an answer.
+    await submit(view)
+    expect(step(view)).toBe('review')
+  })
+
+  it('asks again for an amount that was left unreadable', async () => {
+    const view = await open('/en/app/welcome', newcomerApi())
+    await tap(view, 'purpose-personal', 'account-cash', 'next', 'currency-EGP')
+    await view.get('money-input').setValue('1500')
+    await submit(view)
+    await view.wrapper.get('[data-testid="change"]').trigger('click')
+    await view.wrapper.get('[data-testid^="change-account-"]').trigger('click')
+    await settle()
+    await view.get('money-input').setValue('15.005')
+    await tap(view, 'back', 'currency-EGP')
+    expect(step(view)).toBe('balances')
+  })
+
   it('does not open a question before the ones it needs', async () => {
     const view = await open('/en/app/welcome?step=review', newcomerApi())
     expect(step(view)).toBe('purpose')
@@ -157,6 +186,19 @@ describe('the first questions, in own words', () => {
     expect(step(view)).toBe('balances')
     await tap(view, 'skip-balances')
     expect(step(view)).toBe('review')
+  })
+
+  it('keeps the currency of an account when that becomes the main one', async () => {
+    const api = newcomerApi({ has_agreed: true })
+    api.on('POST', '/onboarding/interpret', () => ok({ data: { ...readAnswers, currency: null, accounts: [{ type: 'bank', name: 'US dollar account', currency: 'USD', balance: { amount: 60_000, currency: 'USD' } }] } }))
+    const view = await open('/en/app/welcome', api)
+    await type(view, 'freelancer, 600 dollars in the bank')
+    await tap(view, 'currency-USD')
+    expect(step(view)).toBe('review')
+    expect(view.wrapper.get('[data-testid^="review-account"]').text().replace(/\s/g, '')).toContain('USdollaraccount')
+    expect(view.find('review-modules').exists()).toBe(false)
+    await tap(view, 'start')
+    expect(sent(api).body).toMatchObject({ currency: 'USD', accounts: [{ name: 'US dollar account', currency: 'USD', balance: { amount: 60_000, currency: 'USD' } }] })
   })
 
   it('gives the words back when Claude cannot be asked, and asks again for an agreement that is gone', async () => {
