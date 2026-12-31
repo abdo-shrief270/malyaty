@@ -2,14 +2,14 @@
 import type { ApiData } from '~/types/api'
 import type { Transaction, TransactionStatus, TransactionTemplate } from '../../../types/transactions'
 
-// Records an expense, an income or a transfer. In the address: `type` (the quick actions), `account` and `contact` (what
-// the page before was about), `template` (one that needs something before it can be used). Files are chosen before it is
+// Records an expense, an income or a transfer. In the address: `type` (the quick actions), `account`, `contact` and
+// `project` (what the page before was about), `template` (one that needs something before it can be used). Files are chosen before it is
 // saved and sent after it; when some do not arrive, nothing is saved again: the page goes on with the files alone.
 const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const api = useWorkspaceApi()
-const { can } = useCapabilities()
+const { can, field } = useCapabilities()
 const accounts = useAccounts()
 const names = useNamesOf()
 const recorded = useRecorded()
@@ -38,6 +38,10 @@ const start = useLoad(async () => {
   if (account && !account.is_archived) draft.account = account.id
   // Without it the form is just as good: the person chooses.
   if (can('contacts.view')) draft.contact = await names.contact(asked('contact'))
+  if (field('transaction.project') && can('projects.view') && draft.type !== 'transfer') {
+    const project = await names.project(asked('project'))
+    if (project) for (const line of draft.lines) line.project = project.id
+  }
   return { template: null, draft }
 })
 const hasNoAccount = computed(() => accounts.list.value !== null && !accounts.active.value.length)

@@ -18,7 +18,7 @@ const props = withDefaults(
 )
 
 const { t } = useI18n()
-const { can } = useCapabilities()
+const { can, field } = useCapabilities()
 const id = useId()
 
 const isTransfer = computed(() => draft.value.type === 'transfer')
@@ -26,9 +26,12 @@ const kind = computed(() => kindOf(draft.value.type))
 const showsContact = computed(() => can('contacts.view') || !!draft.value.contact)
 const showsTags = computed(() => can('categories.view') || draft.value.tags.length > 0)
 
-const isOpen = ref(props.moreOpen || !!draft.value.contact || draft.value.tags.length > 0)
+/** A template is used for one project after the other. */
+const showsProject = computed(() => !props.template && !isTransfer.value && ((field('transaction.project') && can('projects.view')) || draft.value.lines.some((line) => line.project)))
+
+const isOpen = ref(props.moreOpen || draft.value.lines.some((line) => line.project) || !!draft.value.contact || draft.value.tags.length > 0)
 watch(
-  () => props.problemOf('contact_id', 'tag_ids', 'status'),
+  () => props.problemOf('contact_id', 'tag_ids', 'status', ...draft.value.lines.map((_, at) => `lines.${at}.project_id`)),
   (problem) => problem && (isOpen.value = true),
 )
 const cost = computed(() => (props.entry.amounts.value ? unitCost(props.entry.amounts.value.out, props.entry.amounts.value.arrived) : null))
@@ -104,13 +107,14 @@ onMounted(() => {
     <slot name="after-category" />
     <UiInput v-model="draft.description" :label="t('transactions.form.description')" :hint="t('transactions.form.description_hint')" name="description" autocomplete="off" :maxlength="500" :error="problemOf('description')" />
 
-    <div v-if="showsContact || showsTags || $slots.more">
+    <div v-if="showsContact || showsProject || showsTags || $slots.more">
       <UiButton variant="link" :aria-expanded="isOpen" :aria-controls="`${id}-more`" data-testid="more-fields" @click="isOpen = !isOpen">
-        {{ t(template ? 'transactions.form.more_template' : 'transactions.form.more') }}
+        {{ t(template ? 'transactions.form.more_template' : showsProject ? 'transactions.form.more_project' : 'transactions.form.more') }}
         <UiIcon name="chevron-down" :size="20" :class="{ 'rotate-180': isOpen }" />
       </UiButton>
       <div v-show="isOpen" :id="`${id}-more`" class="mt-3 flex flex-col gap-5" data-testid="more">
         <ContactPicker v-if="showsContact" v-model="draft.contact" :label="t('transactions.form.contact')" :flow="kind === 'income' ? 'in' : 'out'" :error="problemOf('contact_id')" />
+        <TransactionProject v-if="showsProject" v-model="draft.lines" :error="problemOf(...draft.lines.map((_, at) => `lines.${at}.project_id`))" />
         <TagPicker v-if="showsTags" v-model="draft.tags" :label="t('transactions.form.tags')" :error="problemOf('tag_ids')" />
         <slot name="more" />
       </div>

@@ -38,13 +38,16 @@ async function focusIn(key: string, selector: string): Promise<void> {
   root.value?.querySelector<HTMLElement>(`[data-line="${key}"] ${selector}`)?.focus()
 }
 
+/** For the project of the others, when they have one. */
+const another = (): DraftLine => newLine(lines.value[0]?.project ? { project: lines.value[0].project } : {})
+
 function split(): void {
-  lines.value.push(newLine())
+  lines.value.push(another())
   void focusIn(lines.value[0]!.key, '[data-testid="money-input"]')
 }
 
 function add(): void {
-  const line = newLine()
+  const line = another()
   lines.value.push(line)
   void focusIn(line.key, 'input')
 }

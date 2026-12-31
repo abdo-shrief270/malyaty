@@ -49,6 +49,7 @@ jobs:
           code="$(curl -sS -o ready.json -w '%{http_code}' http://localhost:8080/ready)"; cat ready.json; echo " ($code)"
           [ "$code" = 503 ] && [ "$(cat ready.json)" = '{"version":"v0.0.0","database":false,"cache":false}' ]
           docker exec api php -v | head -1
+          docker exec api typst --version
           docker exec api php -m | grep -E '^(pdo_pgsql|redis|intl|sodium|pcntl)$'
           docker exec api sh -c 'id -un; for c in tar find stat chgrp chown chmod; do command -v $c; done'
       - name: Logs on failure

@@ -2,6 +2,8 @@
 
 use App\Modules\Accounts\Support\AccountUsage;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Auth\Models\User;
+use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Models\WorkspaceMember;
@@ -13,12 +15,10 @@ use App\Modules\Transactions\Actions\UpdateTransaction;
 use App\Modules\Transactions\Actions\VoidTransaction;
 use App\Modules\Transactions\Events\TransactionEffectChanged;
 use App\Modules\Transactions\Models\Transaction;
-use App\Modules\Transactions\Support\Dimensions;
 use App\Modules\Transactions\Support\EntryTransactions;
 use App\Modules\Transactions\Support\Fingerprint;
 use App\Modules\Transactions\Support\NotAMember;
 use App\Modules\Transactions\Support\OnBehalfOf;
-use App\Modules\Transactions\Support\Refused;
 use App\Modules\Transactions\Support\TransactionBook;
 use App\Modules\Transactions\Support\TransactionHold;
 use App\Modules\Transactions\Support\TransactionHolds;
@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 
-require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Projects/Tests/Helpers.php';
 
 beforeEach(function () {
     Carbon::setTestNow('2026-03-15 10:00:00');
@@ -200,14 +200,21 @@ it('does many changes as one', function () {
     expect(balanceOf($this->account))->toBe(9800);
 });
 
-it('takes a project once a module knows projects', function () {
-    $known = '01jabcdefghjkmnpqrstvwxyz0';
-    app(Dimensions::class)->register('project_id', fn (array $ids) => array_diff($ids, [$known]) === [] ? null : throw Refused::fields(array_map(fn () => 'dimension_unavailable', array_diff($ids, [$known]))));
+it('takes a project while the module is on, and finds its transactions', function () {
+    Features::enable($this->workspace, 'projects');
+    $known = projectOf($this->workspace)->id;
     $body = fn (string $id) => ['type' => 'expense', 'account_id' => $this->account->id, 'amount' => money(1), 'lines' => [['project_id' => $id]]];
     $id = ($this->client)()->postJson('/api/v1/transactions', $body($known))->assertCreated()->assertContract()->assertJsonPath('data.lines.0.project_id', $known)->json('data.id');
     ($this->client)()->postJson('/api/v1/transactions', $body('01jabcdefghjkmnpqrstvwxyz1'))->assertValidationFailed(['lines.0.project_id'])->assertContract();
+    Transactions::expense($this->workspace, $this->account);
+    $hidden = Accounts::make($this->workspace, ['visibility' => 'private'], as: $member = Tenants::member($this->workspace));
+    $private = Transactions::expense($this->workspace, $hidden, data: ['lines' => [['project_id' => $known, 'amount' => Money::of(400, 'EGP')], ['project_id' => $known, 'amount' => Money::of(600, 'EGP')]]], as: $member)->id;
+    $found = fn (User $user, string $project) => ($this->client)($user)->getJson('/api/v1/transactions?filter[project_id]='.strtoupper($project))->assertOk()->assertContract()->json('data.*.id');
+    expect($found($this->owner, $known))->toBe([$id])->and($found($member, $known))->toBe([$private, $id])->and($found($this->owner, '01jabcdefghjkmnpqrstvwxyz1'))->toBe([]);
+    ($this->client)()->getJson('/api/v1/transactions?filter[project_id]=x')->assertValidationFailed(['filter.project_id'])->assertContract();
+
     // What it has it keeps, whatever became of the project.
-    app(Dimensions::class)->register('project_id', fn (array $ids) => throw Refused::fields(array_map(fn () => 'dimension_unavailable', $ids)));
+    Features::disable($this->workspace, 'projects');
     ($this->client)()->patchJson("/api/v1/transactions/{$id}", ['amount' => money(5)])->assertOk()->assertJsonPath('data.lines.0.project_id', $known);
 });
 

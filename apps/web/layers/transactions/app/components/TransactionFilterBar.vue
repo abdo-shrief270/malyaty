@@ -67,8 +67,9 @@ const isLess = computed(() => min.value !== null && max.value !== null && max.va
 
 // --- records whose id is in the address ---------------------------------------------------------------------------------
 const contact = shallowRef<ContactSummary | null>(null)
+const project = shallowRef<{ id: string; name: string } | null>(null)
 const tags = shallowRef<TagSummary[]>([])
-async function name(key: 'contact' | 'tag', find: (id: string) => Promise<{ id: string; name: string } | null>, put: (item: { id: string; name: string } | null) => void): Promise<void> {
+async function name(key: 'contact' | 'project' | 'tag', find: (id: string) => Promise<{ id: string; name: string } | null>, put: (item: { id: string; name: string } | null) => void): Promise<void> {
   const wanted = filters[key]
   put(null)
   if (!wanted) return
@@ -81,6 +82,11 @@ watch(
   { immediate: true },
 )
 watch(
+  () => filters.project,
+  (now) => now !== (project.value?.id ?? '') && void name('project', names.project, (item) => (project.value = item)),
+  { immediate: true },
+)
+watch(
   () => filters.tag,
   (now) => now !== (tags.value[0]?.id ?? '') && void name('tag', names.tag, (item) => (tags.value = item ? [item] : [])),
   { immediate: true },
@@ -88,6 +94,10 @@ watch(
 function setContact(item: ContactSummary | null): void {
   contact.value = item
   filters.contact = item?.id ?? ''
+}
+function setProject(item: { id: string; name: string } | null): void {
+  project.value = item
+  filters.project = item?.id ?? ''
 }
 /** One at a time: the last one chosen. */
 function setTag(items: TagSummary[]): void {
@@ -141,6 +151,7 @@ const dayClasses = 'min-h-11 w-full rounded-field border bg-ground px-4 text-bod
         <TagPicker :model-value="tags" :create="false" :label="t('transactions.filter.tag')" @update:model-value="setTag" />
       </template>
       <ContactPicker v-if="can('contacts.view')" :model-value="contact" :create="false" :label="t('transactions.form.contact')" @update:model-value="setContact" />
+      <ProjectPicker v-if="can('projects.view')" :model-value="project" :label="t('transactions.form.project')" @update:model-value="setProject" />
       <UiField v-slot="{ id: field, describedBy }" :label="t('transactions.filter.from')">
         <input :id="field" v-model="from" type="date" name="from" :min="FIRST_ENTRY_DAY" :max="LAST_ENTRY_DAY" :aria-describedby="describedBy" :class="[dayClasses, 'border-muted/70']">
       </UiField>

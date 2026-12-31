@@ -216,6 +216,12 @@ describe('the page of one', () => {
     expect(view.text('due-origin')).toContain('comes from another record (Invoice)')
     expect(view.text('due-origin')).toContain('changed, cancelled and deleted there')
     for (const button of ['due-edit', 'due-cancel', 'due-reopen', 'due-delete']) expect(view.has(button)).toBe(false)
+    expect(view.has('due-invoice')).toBe(false)
+  })
+
+  it('leads from the amount of an invoice to the invoice, for who may see it', async () => {
+    const view = await openPage(of(ids.invoice), new ContactsApi([...data.allKeys, 'invoicing.view']))
+    expect(view.get('due-invoice').attributes('href')).toMatch(/^\/en\/app\/invoices\/01/)
   })
 
   it('has nothing to change for who may only look', async () => {

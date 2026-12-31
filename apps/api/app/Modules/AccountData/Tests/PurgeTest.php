@@ -5,6 +5,8 @@ use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Admin\Actions\CloseWorkspace;
 use App\Modules\Admin\Actions\SuspendUser;
 use App\Modules\Auth\Models\User;
+use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\Workspace;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
 
 beforeEach(function () {
@@ -57,6 +60,9 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         Transactions::transfer($one, $account, Accounts::make($one), 100);
         halfPaidDue($one, $account, $one->owner);
         receiptOn($this, $one, $one->owner, $entry);
+        Features::enable($one, 'projects', 'invoicing', 'time_tracking');
+        $project = projectOf($one);
+        invoiceOf($one, ['project_id' => $project->id, 'items' => [['description' => 'x', 'milestone_id' => milestoneOf($one, $project)->id], ['description' => 'x', 'time_entry_ids' => [timeOf($one, $project)->id], 'unit_amount' => Money::of(5, 'EGP')]]], isIssued: true);
     }
     Storage::disk('local')->assertExists("attachments/{$workspace->id}");
     asSomebodyNew();
@@ -222,6 +228,26 @@ it('removes private accounts in the workspace of others and keeps what was share
     $this->artisan('transactions:check-balances')->assertSuccessful();
 });
 
+it('keeps the projects, the time and the invoices of a deleted account in the workspaces of others', function () {
+    $workspace = Tenants::workspace();
+    Features::enable($workspace, 'projects', 'invoicing', 'time_tracking');
+    $user = Tenants::member($workspace, user: User::factory()->create(['name' => 'Karim Unmistakable', 'locale' => 'en']));
+    $project = projectOf($workspace, by: $user);
+    $time = timeOf($workspace, $project, by: $user);
+    $invoice = invoiceOf($workspace, ['project_id' => $project->id], isIssued: true, by: $user);
+    Tenants::as($this, $user, $workspace)->postJson("/api/v1/invoices/{$invoice->id}/pay", ['account_id' => privateAccount($workspace, $user)->id])->assertCreated();
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Karim Unmistakable'))->toBe([]);
+    $owner = Tenants::as($this, $workspace->owner, $workspace);
+    $owner->getJson("/api/v1/invoices/{$invoice->id}")->assertOk()->assertContract()->assertJsonPath('data.status', 'paid')->assertJsonPath('data.created_by.name', 'Deleted account');
+    $owner->getJson("/api/v1/time-entries/{$time->id}")->assertOk()->assertContract()->assertJsonPath('data.user.name', 'Deleted account');
+    assertBillingAddsUp($workspace);
+});
+
 it('waits for a workspace that is not gone yet', function () {
     $user = User::factory()->create();
     $workspace = Tenants::workspace($user);
@@ -251,9 +277,10 @@ it('has decided for every table what happens to a person in it', function () {
         // The record of support access: who, when and why, with no name in it.
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
         'attachments.uploaded_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'reconciliations.created_by', 'scheduled_items.created_by',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'invoices.created_by', 'projects.created_by', 'reconciliations.created_by',
+        'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
-        'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'tags.created_by',
+        'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'tags.created_by', 'time_entries.user_id',
         'transaction_templates.created_by', 'transaction_templates.user_id',
         'transactions.approved_by', 'transactions.created_by', 'transactions.owner_user_id',
         'user_devices.user_id', 'user_ui_prefs.user_id',

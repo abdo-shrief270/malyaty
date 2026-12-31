@@ -19,5 +19,11 @@ return [
         'transaction_id' => 'Transaction ID', 'transfer_id' => 'Transfer ID', 'type' => 'Type', 'uploaded_at' => 'Uploaded at', 'vendor' => 'Vendor',
         'void_reason' => 'Reason for voiding', 'frequency' => 'Repeats', 'interval' => 'Every', 'starts_on' => 'First day', 'ends_on' => 'Last day',
         'total_occurrences' => 'Number of times', 'next_on' => 'Next on', 'posting_mode' => 'Recorded',
+        // Projects, invoices and time.
+        'address' => 'Address', 'billable' => 'Billable', 'billing_type' => 'Billing', 'budget' => 'Budget', 'business_name' => 'Name on invoices',
+        'contract_amount' => 'Agreed amount', 'discount' => 'Discount', 'hourly_rate' => 'Hourly rate', 'invoice_id' => 'Invoice ID',
+        'issued_on' => 'Date of the invoice', 'minutes' => 'Minutes', 'number' => 'Number', 'paid' => 'Paid', 'payment_details' => 'How to pay',
+        'price' => 'Price', 'project' => 'Project', 'quantity' => 'Quantity', 'subtotal' => 'Subtotal',
+        'tagline' => 'Line under the name', 'total' => 'Total', 'worked_by' => 'Worked by',
     ],
 ];

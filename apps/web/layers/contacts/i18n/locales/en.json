@@ -177,7 +177,8 @@
     "origin": {
       "of_kind": "This amount comes from another record ({kind}).",
       "other": "This amount comes from another record.",
-      "changed_there": "It is changed, cancelled and deleted there."
+      "changed_there": "It is changed, cancelled and deleted there.",
+      "open_invoice": "Open the invoice"
     },
     "cancel": {
       "action": "No longer owed",

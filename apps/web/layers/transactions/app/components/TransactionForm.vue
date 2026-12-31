@@ -121,7 +121,7 @@ function problemOf(...names: string[]): string | undefined {
   return names.map((name) => form.fieldError(name)).find(Boolean)
 }
 /** Fields the API can name; an error about any other shows on its own. */
-const shown = /^(type|account_id|from_account_id|to_account_id|amount(\..+)?|received(\..+)?|occurred_on|description|contact_id|tag_ids(\..+)?|lines(\.\d+\.(category_id|amount(\.amount)?|note))?|fx_typed(\..+)?|status)$/
+const shown = /^(type|account_id|from_account_id|to_account_id|amount(\..+)?|received(\..+)?|occurred_on|description|contact_id|tag_ids(\..+)?|lines(\.\d+\.(category_id|amount(\.amount)?|note|project_id))?|fx_typed(\..+)?|status)$/
 const otherError = computed(() => {
   const names = Object.keys(form.fieldErrors.value)
   const odd = names.find((name) => !shown.test(name))

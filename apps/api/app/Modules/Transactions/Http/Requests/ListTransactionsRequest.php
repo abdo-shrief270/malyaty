@@ -32,6 +32,7 @@ final class ListTransactionsRequest extends FormRequest
             'filter.uncategorised' => ['sometimes', 'nullable', Rule::in(['true', 'false', '1', '0'])],
             'filter.tag_id' => $id,
             'filter.contact_id' => $id,
+            'filter.project_id' => $id,
             'filter.source' => ['sometimes', 'nullable', Rule::in(Transaction::SOURCES)],
             'filter.visibility' => ['sometimes', 'nullable', Rule::in([Transaction::VISIBILITY_WORKSPACE, Transaction::VISIBILITY_PRIVATE])],
             'filter.occurred_on' => ['sometimes', 'nullable', 'array:from,to'],
@@ -83,6 +84,9 @@ final class ListTransactionsRequest extends FormRequest
         }
         if (($tagId = $this->validated('filter.tag_id')) !== null) {
             $transactions->taggedWith([Str::lower($tagId)]);
+        }
+        if (($projectId = $this->validated('filter.project_id')) !== null) {
+            $transactions->whereIn('id', TransactionLine::query()->select('transaction_id')->where('project_id', Str::lower($projectId)));
         }
         if (($search = $this->validated('filter.search')) !== null) {
             $transactions->search($search);

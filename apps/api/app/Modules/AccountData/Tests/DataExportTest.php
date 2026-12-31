@@ -4,16 +4,21 @@ use App\Modules\AccountData\Jobs\BuildDataExportJob;
 use App\Modules\AccountData\Models\DataExport;
 use App\Modules\AccountData\Notifications\DataExportReady;
 use App\Modules\AccountData\Support\Csv;
+use App\Modules\AccountData\Support\WorkspaceExport;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Auth\Models\User;
+use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
 
 beforeEach(function () {
@@ -139,6 +144,37 @@ it('gives a member what they recorded themselves in the workspace of somebody el
         ->and(rowsOf($files['workspaces.csv']))->toHaveCount(1);
 
     expect(rowsOf(copyOf($viewer)["{$folder}/transactions.csv"] ?? ''))->toBe([]);
+});
+
+it('takes along projects, invoices and time', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'projects', 'invoicing', 'time_tracking');
+    $member = Tenants::member($workspace);
+    $project = projectOf($workspace, contactOf($workspace, 'Nile Coffee', ['email' => 'pay@nile.example']), ['budget' => Money::of(500000, 'EGP')]);
+    milestoneOf($workspace, $project, 12345);
+    timeOf($workspace, $project, 90, ['note' => 'Menu page'], $member);
+    invoiceOf($workspace, ['project_id' => $project->id, 'items' => [['description' => 'Design', 'quantity' => '2.5', 'unit_amount' => Money::of(1000, 'EGP')]], 'discount' => Money::of(50, 'EGP')], isIssued: true);
+    // The folder alone, without the archive around it.
+    $tables = function (User $user, bool $isOwner) use ($workspace): array {
+        $folder = sys_get_temp_dir().'/export-test-'.bin2hex(random_bytes(6));
+        mkdir($folder);
+        Tenants::within($workspace, fn () => app(WorkspaceExport::class)->write($user, $isOwner, $folder), as: $user);
+        $tables = collect(glob("{$folder}/*.csv"))->mapWithKeys(fn (string $file): array => [basename($file, '.csv') => rowsOf((string) file_get_contents($file))])->all();
+        File::deleteDirectory($folder);
+
+        return $tables;
+    };
+
+    app()->setLocale('en');
+    $all = $tables($workspace->owner, true);
+    expect($all['projects'][0])->toMatchArray(['Name' => 'Website', 'Contact' => 'Nile Coffee', 'Budget' => '5000.00', 'Hourly rate' => ''])
+        ->and($all['milestones'][0])->toMatchArray(['Project' => 'Website', 'Title' => 'Design', 'Amount' => '123.45', 'Status' => 'planned'])
+        ->and($all['invoices'][0])->toMatchArray(['Number' => 'INV-0001', 'Status' => 'sent', 'Contact' => 'Nile Coffee', 'Email' => 'pay@nile.example', 'Subtotal' => '25.00', 'Discount' => '0.50', 'Total' => '24.50', 'Paid' => '0.00'])
+        ->and($all['invoice_items'][0])->toMatchArray(['Description' => 'Design', 'Quantity' => '2.50', 'Price' => '10.00', 'Total' => '25.00'])
+        ->and($all['time'][0])->toMatchArray(['Project' => 'Website', 'Worked by' => $member->name, 'Minutes' => '90', 'Billable' => 'yes', 'Note' => 'Menu page'])
+        ->and($all['invoice_settings'])->toHaveCount(1);
+    $own = $tables($member, false);
+    expect($own['time'])->toHaveCount(1)->and([$own['projects'], $own['milestones'], $own['invoices'], $own['invoice_items']])->toBe([[], [], [], []])->and($own)->not->toHaveKey('invoice_settings');
 });
 
 it('leaves out what the role does not show', function () {
