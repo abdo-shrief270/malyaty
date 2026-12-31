@@ -91,17 +91,22 @@ final class WorkspaceExport
         $this->chats($user, $folder);
     }
 
-    /** What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. */
+    /**
+     * What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. Of a photo only that
+     * there is one: it is kept for some days, and what was saved from it is among the files.
+     */
     private function chats(User $user, string $folder): void
     {
         $messages = DB::table('assistant_messages as m')->join('assistant_conversations as c', 'c.id', '=', 'm.conversation_id')
-            ->where('c.workspace_id', $this->context->requireWorkspace()->workspaceId())->where('c.user_id', $user->id)->where('m.content', '!=', '');
+            ->leftJoin('assistant_photos as p', 'p.message_id', '=', 'm.id')
+            ->where('c.workspace_id', $this->context->requireWorkspace()->workspaceId())->where('c.user_id', $user->id)
+            ->where(fn ($some) => $some->where('m.content', '!=', '')->orWhereNotNull('p.message_id'));
         if ($messages->doesntExist()) {
             return;
         }
         $csv = $this->csv($folder, 'chats', ['id', 'title', 'recorded_at', 'role', 'text']);
-        foreach ($messages->select(['m.id', 'c.id as chat', 'c.title', 'm.created_at', 'm.role', 'm.content'])->lazyById(500, 'm.id', 'id') as $row) {
-            $csv->add([$row->chat, $row->title, Carbon::parse($row->created_at)->toIso8601ZuluString(), $row->role, $row->content]);
+        foreach ($messages->select(['m.id', 'c.id as chat', 'c.title', 'm.created_at', 'm.role', 'm.content', 'p.message_id as photo'])->lazyById(500, 'm.id', 'id') as $row) {
+            $csv->add([$row->chat, $row->title, Carbon::parse($row->created_at)->toIso8601ZuluString(), $row->role, implode(': ', array_filter([$row->photo === null ? '' : (string) __('assistant::chat.photo'), $row->content], fn (string $part) => $part !== ''))]);
         }
         $csv->close();
     }
