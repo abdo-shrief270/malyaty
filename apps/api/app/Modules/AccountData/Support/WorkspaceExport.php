@@ -21,6 +21,7 @@ use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Projects\Models\Milestone;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\TimeTracking\Models\TimeEntry;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionLine;
@@ -82,6 +83,9 @@ final class WorkspaceExport
         if ($this->context->can('attachments.view')) {
             $this->files($user, $own, $folder);
         }
+        if ($this->context->can('scheduled.view')) {
+            $this->scheduled($user, $own, $folder);
+        }
     }
 
     /**
@@ -115,6 +119,23 @@ final class WorkspaceExport
                 $row->id, (string) $names->get($row->account_id), $row->statement_on, $row->currency,
                 $this->amount($row->statement_balance->amount, $row->currency), $this->amount($row->app_balance->amount, $row->currency),
                 $this->amount($row->difference->amount, $row->currency), $row->note,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function scheduled(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'scheduled_items', ['id', 'title', 'kind', 'direction', 'account', 'currency', 'amount', 'frequency', 'interval',
+            'starts_on', 'ends_on', 'total_occurrences', 'next_on', 'posting_mode', 'status', 'private']);
+        /** @var ScheduledItem $item */
+        foreach ($own(ScheduledItem::query()->visibleTo($user)->with('account'))->lazyById(500) as $item) {
+            $csv->add([
+                $item->id, $item->title, $item->kind, $item->direction, $item->account->name, $item->currency, $this->amount($item->amount->amount, $item->currency),
+                $item->frequency, $item->interval, $item->starts_on, $item->ends_on, $item->total_occurrences, $item->next_on, $item->posting_mode, $item->status, $item->isPrivate(),
             ]);
         }
         $csv->close();

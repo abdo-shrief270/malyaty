@@ -14,6 +14,7 @@
 #   invoices_unpaid       UnpaidInvoicesWidget          (invoicing.yaml)
 #   projects_active       ActiveProjectsWidget          (projects.yaml)
 #   time_week             TimeWeekWidget                (time_tracking.yaml)
+#   upcoming              UpcomingWidget                (scheduled.yaml)
 #
 # Ignore a key you do not know: the API can have a widget before a client does.
 openapi: 3.1.0
