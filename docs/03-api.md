@@ -183,7 +183,7 @@ POST /ai/receipt | /ai/text | /ai/voice      each returns a draft transaction
 assistant                  GET|POST /assistant/conversations, GET|DELETE /assistant/conversations/{id},
                            POST /assistant/conversations/{id}/messages,
                            POST /assistant/actions/{id}/confirm|dismiss
-GET  /assistant/insights?month=
+GET|POST /assistant/insights?month=      POST asks for it, with the month in the body
 webhook-endpoints          CRUD + GET /webhook-endpoints/{id}/deliveries,
                            POST /webhook-deliveries/{id}/retry
 api-tokens                 GET, POST, DELETE

@@ -1,6 +1,6 @@
 # Assistant
 
-The chat in which Claude answers from the user's data and prepares changes. A feature module, on by default; an owner can
+The chat in which Claude answers from the user's data and prepares changes, and its look at a month. A feature module, on by default; an owner can
 switch it off. Contract: `/packages/contracts/openapi/assistant.yaml`. It needs a key and the user's agreement (`Ai`).
 
 ## How a message is answered
@@ -12,6 +12,18 @@ comes, `GiveUpMessage` marks it failed and gives the credit back.
 A chat belongs to its member alone. Support that acts as a user is refused every route here (`config/admin.php`). A chat that
 is deleted, or whose member takes the agreement back, is gone at once: an answer on its way stops before the next request to
 Claude, and no copy of a response is kept, which is why these routes do without the `idempotent` middleware.
+
+## A look at a month
+
+`AskInsight` takes one `ai_credits` and queues `WriteInsightJob`; there is one row for each member and month, and asking again
+writes over it. `Support\MonthFacts` collects the reports, what is owed, what comes up and the projects through
+`Support\InnerApi`, so two members get what each of them may see, and nobody reads somebody else's.
+
+Claude may not work anything out. What needs arithmetic, such as "+25%", is in the facts, and `Support\Figures` looks up every
+number it wrote: a point with one that was not given is left out. To show Claude more, add it to `MonthFacts`, without ids, and
+names under one of the keys in `Figures::NAMES`.
+
+`ask_id` is new each time. A job of an earlier time finds nothing to write to, and nothing to give back.
 
 ## Tools
 
