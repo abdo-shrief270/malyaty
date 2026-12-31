@@ -69,6 +69,8 @@
         "many": "about {amount} for each of {count} hours",
         "other": "about {amount} for each of {count} hours"
       },
+      "each_time": "about {amount} an hour, for {time}",
+      "each_time_after": "about {amount} an hour, for {time}, after what you spent",
       "after": "after what you spent"
     },
     "time": {

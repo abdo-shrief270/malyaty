@@ -117,6 +117,13 @@ describe('one project', () => {
     for (const path of ['/time-entries', '/transactions', `/projects/${ids.website}/profitability`]) expect(api.calls('GET', path)).toHaveLength(0)
   })
 
+  it('says the minutes too when it was little time', async () => {
+    const api = new ProjectsApi()
+    api.profitability = data.profitability({ expenses: egp(0), effective_hourly_rate: egp(153_846), minutes: { worked: 390, billable: 0 } })
+    const view = await openPage(page, api)
+    expect(bare(view.text('earned-about'))).toBe('about EGP 1,538 an hour, for 6 h 30 min')
+  })
+
   it('says when it cost more than it brought in', async () => {
     const api = new ProjectsApi()
     api.profitability = data.profitability({ income: egp(0), profit: egp(-240_000), effective_hourly_rate: egp(-6_300) })

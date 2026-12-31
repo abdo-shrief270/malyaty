@@ -69,6 +69,8 @@
         "many": "حوالي {amount} عن كل ساعة من {count} ساعة",
         "other": "حوالي {amount} عن كل ساعة من {count} ساعة"
       },
+      "each_time": "حوالي {amount} في الساعة، عن {time}",
+      "each_time_after": "حوالي {amount} في الساعة، عن {time}، بعد خصم ما صرفته",
       "after": "بعد خصم ما صرفته"
     },
     "time": {

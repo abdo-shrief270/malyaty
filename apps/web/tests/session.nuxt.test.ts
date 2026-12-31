@@ -285,6 +285,15 @@ describe('useCapabilities', () => {
     expect(field('never.heard_of')).toBe(false)
   })
 
+  it('answers "no" for a module that is switched off, whatever the role holds, and "yes" for one the member only hid', async () => {
+    await start()
+    await useWorkspaces().switchTo(data.ids.shop)
+    const { can, capabilities } = useCapabilities()
+    const keys = ['fx_ledger.view', 'fx_quiet.view', 'fx_projects.view', 'fx_locked.view', 'tenancy.manage']
+    capabilities.value = { ...capabilities.value!, permissions: keys }
+    expect(keys.filter(can)).toEqual(['fx_ledger.view', 'fx_quiet.view', 'tenancy.manage'])
+  })
+
   it('refetches when a call answers 403 module_disabled', async () => {
     const api = await start()
     api.on('GET', '/fx', fail(403, 'module_disabled'))

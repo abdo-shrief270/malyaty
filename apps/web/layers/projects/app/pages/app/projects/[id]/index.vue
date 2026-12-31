@@ -9,7 +9,7 @@ const localePath = useLocalePath()
 const route = useRoute()
 const api = useWorkspaceApi()
 const { can } = useCapabilities()
-const { counted, money } = useWorkText()
+const { counted, duration, money } = useWorkText()
 
 const id = String(route.params.id)
 const canView = computed(() => can('projects.view'))
@@ -36,8 +36,13 @@ const aboutEarned = computed(() => {
   if (!now) return ''
   if (!now.income.amount && !now.expenses.amount) return t('projects.earned.nothing')
   const { minutes, effective_hourly_rate: rate } = now
-  const hours = Math.round((minutes?.worked ?? 0) / 60)
-  if (rate && rate.amount > 0 && hours) return counted(now.expenses.amount ? 'projects.earned.each_hour_after' : 'projects.earned.each_hour', hours, { amount: money(wholeUnits(rate)) })
+  const worked = minutes?.worked ?? 0
+  if (rate && rate.amount > 0 && worked) {
+    const amount = money(wholeUnits(rate))
+    // Of little time the minutes are said too: 10,000 for 6 h 30 min is not 1,538 for each of 7 hours.
+    if (worked < 600 && worked % 60) return t(now.expenses.amount ? 'projects.earned.each_time_after' : 'projects.earned.each_time', { amount, time: duration(worked) })
+    return counted(now.expenses.amount ? 'projects.earned.each_hour_after' : 'projects.earned.each_hour', Math.round(worked / 60), { amount })
+  }
   return now.expenses.amount ? t('projects.earned.after') : ''
 })
 const remaining = computed(() => (shown.value ? stillToCome(shown.value) : null))
