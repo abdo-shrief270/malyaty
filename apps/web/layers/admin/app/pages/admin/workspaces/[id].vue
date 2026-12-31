@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AdminPlan, AdminWorkspaceDetail, AdminWorkspaceMember } from '#layers/admin/app/types/admin'
+import type { WorkspaceActivity } from '#layers/analytics/app/types/analytics'
 import type { ApiData } from '~/types/api'
 
 // One workspace (GET /admin/workspaces/{id}): its owner and members, its plan with the usage against the limits,
@@ -14,6 +15,10 @@ const toasts = useToasts()
 const path = computed(() => `/workspaces/${encodeURIComponent(String(route.params.id))}`)
 const detail = useLoad(async () => (await api.get<ApiData<AdminWorkspaceDetail>>(path.value)).data, { watch: [path] })
 const workspace = computed(() => detail.data.value)
+// When it was used is counted by another part of the API, so the page is there without it too.
+const { has } = useAdminSections()
+const activity = useLoad(async () => (await api.get<ApiData<WorkspaceActivity>>(`${path.value}/activity`)).data, { watch: has('growth') ? [path] : [], immediate: has('growth') })
+const lastUsed = computed(() => (activity.data.value && !activity.pending.value ? Object.fromEntries(activity.data.value.modules.map((module) => [module.key, module.last_used_on])) : null))
 const name = computed(() => isolate(workspace.value?.name))
 
 useHead({ title: () => workspace.value?.name ?? t('admin.nav.workspaces') })
@@ -109,6 +114,11 @@ const memberKind = (member: AdminWorkspaceMember) => (member.status === 'active'
               <AdminFact :label="t('workspaces.fields.locale')">{{ labels.language(workspace.locale) }}</AdminFact>
               <AdminFact :label="t('admin.workspaces.budget_mode')">{{ t(`admin.workspaces.budget_modes.${workspace.budget_mode}`) }}</AdminFact>
               <AdminFact :label="t('admin.workspaces.columns.created')">{{ labels.when(workspace.created_at) }}</AdminFact>
+              <AdminFact v-if="has('growth')" :label="t('admin.workspaces.last_used')">
+                <span v-if="activity.pending.value" class="text-muted">{{ t('states.loading') }}</span>
+                <span v-else-if="activity.error.value" data-testid="activity-error">{{ t('states.error') }} <UiButton variant="link" class="-ms-1" @click="activity.reload()">{{ t('states.retry') }}</UiButton></span>
+                <span v-else class="inline-block first-letter:uppercase" data-testid="last-used-on">{{ activity.data.value?.last_used_on ? labels.recentDay(activity.data.value.last_used_on) : t('admin.not_yet') }}</span>
+              </AdminFact>
               <AdminFact :label="t('admin.id')"><span class="ltr-run break-all">{{ workspace.id }}</span></AdminFact>
             </dl>
             <UiButton variant="link" class="-ms-1 mt-3" :to="localePath({ path: '/admin/audit-log', query: { subject_type: 'workspace', subject_id: workspace.id } })">{{ t('admin.audit.of_subject') }}</UiButton>
@@ -141,7 +151,7 @@ const memberKind = (member: AdminWorkspaceMember) => (member.status === 'active'
         </UiCard>
 
         <UiCard :title="t('admin.nav.modules')" :description="t('admin.workspaces.modules.text')">
-          <AdminWorkspaceModules :workspace="workspace" @changed="(next: AdminWorkspaceDetail) => (detail.data.value = next)" />
+          <AdminWorkspaceModules :workspace="workspace" :last-used="lastUsed" @changed="(next: AdminWorkspaceDetail) => (detail.data.value = next)" />
         </UiCard>
 
         <UiCard v-if="!workspace.closed" :title="t('admin.workspaces.close.section')">

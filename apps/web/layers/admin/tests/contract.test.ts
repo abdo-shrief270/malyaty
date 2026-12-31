@@ -17,6 +17,8 @@ describe('admin fixtures follow the contract', () => {
     ['AdminPlanOptions', [admin.planOptions]],
     ['AdminModule', admin.modules],
     ['AdminAuditEntry', admin.audit],
+    ['AdminAi', [admin.claude]],
+    ['AdminUserAi', [admin.userClaude]],
     ['StartedImpersonation', [admin.startedImpersonation]],
   ])('%s', (schema, values) => {
     expect(values.length).toBeGreaterThan(0)

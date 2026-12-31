@@ -36,7 +36,7 @@ export const ref = ({ id: userId, name, email }: AdminUserRef): AdminUserRef => 
 export const session: AdminSession = {
   user: ref(me),
   two_factor: { enabled: true, required: true, recent: false },
-  sections: ['users', 'workspaces', 'plans', 'modules', 'audit_log'],
+  sections: ['growth', 'feedback', 'users', 'workspaces', 'plans', 'modules', 'ai', 'audit_log'],
   impersonation: { minutes: 30, reason_min_length: 10, reason_max_length: 500 },
 }
 
@@ -282,3 +282,20 @@ export const startedImpersonation: StartedImpersonation = {
   user: ref(sara),
   redirect_to: '/app',
 }
+
+/** GET /admin/feedback/summary, GET /admin/ai and GET /admin/users/{id}/ai, whole: what the panel's own pages read of them is in types/overview.ts. */
+export const feedbackSummary = {
+  counts: { new: 3, planned: 7, done: 19, declined: 5 },
+  newest_new: { id: id(200), title: 'The invoice PDF does not open on my phone', kind: 'bug' as const },
+}
+export const claude = {
+  settings: { is_enabled: true, monthly_limit_micros: 60_000_000 as number | null, is_paused: false, paused_because: null as 'off' | 'limit' | null },
+  is_configured: true,
+  month: '2026-12',
+  total: { cost_micros: 41_800_000, calls: 4120, messages: 3460, people: 286, failed: 45, unpriced_calls: 0 },
+  days: [{ date: '2026-12-01', cost_micros: 620_000, calls: 51 }],
+  kinds: [{ kind: 'assistant', cost_micros: 41_800_000, calls: 4120 }],
+  failures: [{ reason: 'timeout', count: 45 }],
+  workspaces: [],
+}
+export const userClaude = { month: '2026-12', calls: 212, cost_micros: 3_100_000, has_agreed: true }

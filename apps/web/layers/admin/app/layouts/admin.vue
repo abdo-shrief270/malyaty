@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Blocks, Building2, History, LayoutDashboard, Package, Smartphone, Users } from '@lucide/vue'
+import { Activity, Blocks, Building2, History, LayoutDashboard, Mail, Megaphone, MessageSquare, Package, Smartphone, Sparkles, TrendingUp, Users } from '@lucide/vue'
 import type { AdminSection } from '#layers/admin/app/types/admin'
 
 // The frame of the super-admin panel, and its door: nothing of the panel, not even its navigation, renders before
@@ -14,13 +14,37 @@ const toasts = useToasts()
 const describe = useApiErrorMessage()
 
 void access.load()
+// The names the buttons of the panel use beside those of the shell.
+registerIcons({ mail: Mail })
 
-const icons = { users: Users, workspaces: Building2, plans: Package, modules: Blocks, audit_log: History } satisfies Record<AdminSection, unknown>
-const sections = computed(() => (access.session.value?.sections ?? []).filter((key) => key in ADMIN_SECTION_PATHS))
+const icons = {
+  growth: TrendingUp,
+  feedback: MessageSquare,
+  users: Users,
+  workspaces: Building2,
+  plans: Package,
+  modules: Blocks,
+  ai: Sparkles,
+  announcements: Megaphone,
+  system: Activity,
+  audit_log: History,
+} satisfies Record<AdminSection, unknown>
+const { has, linkTo } = useAdminSections()
+const groups = computed(() => ADMIN_NAV_GROUPS.map((keys) => keys.flatMap((key) => ({ key, to: linkTo(key) })).filter((entry) => entry.to !== null)))
 const outside = computed(() => {
   const section = adminSectionOf(route.path)
-  return section !== null && !sections.value.includes(section)
+  return section !== null && !has(section)
 })
+
+// How many messages are new, beside their entry. They change on their own pages, so it is asked again after leaving one;
+// without an answer there is just no number.
+const feedback = useFeedbackSummary()
+const countMessages = (): void => {
+  if (has('feedback')) void feedback.load().catch(() => undefined)
+}
+watch(() => access.status.value === 'ready', (ready) => ready && countMessages(), { immediate: true })
+watch(() => route.path, (_now, before) => adminSectionOf(before) === 'feedback' && countMessages())
+const badge = (key: AdminSection): number | null => (key === 'feedback' ? (feedback.summary.value?.counts.new ?? null) : null)
 
 const signingOut = ref(false)
 async function signOut(): Promise<void> {
@@ -46,9 +70,11 @@ useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
 
       <template #nav>
         <p class="px-3 text-caption font-semibold text-muted">{{ t('admin.title') }}</p>
-        <nav class="flex flex-col gap-1" :aria-label="t('admin.title')" data-testid="admin-nav">
-          <ShellNavItem :to="localePath('/admin')" exact :icon="LayoutDashboard" :label="t('admin.nav.overview')" data-nav-key="overview" />
-          <ShellNavItem v-for="key in sections" :key="key" :to="localePath(ADMIN_SECTION_PATHS[key])" :icon="icons[key]" :label="t(`admin.nav.${key}`)" :data-nav-key="key" />
+        <nav class="flex flex-col divide-y divide-line" :aria-label="t('admin.title')" data-testid="admin-nav">
+          <div v-for="(entries, index) in groups" v-show="index === 0 || entries.length" :key="index" class="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
+            <ShellNavItem v-if="index === 0" :to="localePath('/admin')" exact :icon="LayoutDashboard" :label="t('admin.nav.overview')" data-nav-key="overview" />
+            <ShellNavItem v-for="{ key, to } in entries" :key="key" :to="to!" :icon="icons[key]" :label="t(`admin.nav.${key}`)" :badge="badge(key)" :data-nav-key="key" />
+          </div>
         </nav>
 
         <div class="flex flex-col gap-1 border-t border-line pt-3 lg:mt-auto">

@@ -18,7 +18,7 @@ describe('the audit log', () => {
     expect(entries['workspace.module_enabled']).toContain('Turned together: Budgets and Goals')
     expect(entries['super_admin.granted']).toContain('From the console')
     // Only the limits that differ, with null as "no limit".
-    expect(entries['plan.updated']).toContain('Modules: from All to Budgets and Goals')
+    expect(entries['plan.updated']).toContain('Features: from All to Budgets and Goals')
     expect(entries['plan.updated']).toContain('Messages to Claude: from 100 to 500')
     expect(entries['plan.updated']).toContain('Members: from 5 to no limit')
     expect(entries['plan.updated']).not.toContain('Storage')

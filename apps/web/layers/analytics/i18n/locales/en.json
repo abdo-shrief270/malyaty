@@ -1,0 +1,70 @@
+{
+  "analytics": {
+    "growth": {
+      "types": {
+        "label": "Kind of account",
+        "all": "Everyone",
+        "personal": "Personal",
+        "freelance": "Freelance"
+      },
+      "signups": "New users each day",
+      "day": "Day",
+      "people": "People",
+      "no_signups": "Nobody signed up in this time.",
+      "in_last": "{count} in the last {range}",
+      "steps_title": "How far new users get",
+      "not_yet": "not yet",
+      "steps": {
+        "signed_up": "Signed up",
+        "email_confirmed": "Confirmed their email",
+        "workspace_ready": "Set up a workspace",
+        "first_transaction": "Recorded a first transaction",
+        "came_back": "Came back after a week"
+      },
+      "stop_before": {
+        "email_confirmed": "Most stop before confirming their email",
+        "workspace_ready": "Most stop before they set up a workspace",
+        "first_transaction": "Most stop before the first transaction"
+      },
+      "count_people": {
+        "one": "{count} person",
+        "two": "{count} people",
+        "few": "{count} people",
+        "many": "{count} people",
+        "other": "{count} people"
+      },
+      "uses": "What people use",
+      "uses_of": "People who were here this week: {count}",
+      "no_uses": "Nothing was used this week.",
+      "retention": "Who keeps coming back",
+      "retention_text": "Of the people who joined in a week, how many used the app again later",
+      "no_retention": "Nothing to show yet: a whole week has to pass first.",
+      "joined_week": "Joined in the week of",
+      "after_1": "After 1 week",
+      "after_2": "After 2 weeks",
+      "after_3": "After 3 weeks",
+      "after_4": "After 4 weeks",
+      "of_people": "{count} of {people}",
+      "privacy": "These pages count people and visits. They never show amounts, names of accounts or what somebody spent on."
+    },
+    "user": {
+      "days": {
+        "one": "Here on {count} of the last {days} days",
+        "two": "Here on {count} of the last {days} days",
+        "few": "Here on {count} of the last {days} days",
+        "many": "Here on {count} of the last {days} days",
+        "other": "Here on {count} of the last {days} days"
+      },
+      "days_list": "Used the app on: {days}",
+      "days_none": "Did not use the app on any of these days",
+      "steps": "First steps",
+      "step": {
+        "signed_up": "Signed up",
+        "email_confirmed": "Confirmed the email",
+        "workspace_ready": "Set up a workspace",
+        "first_transaction": "First transaction",
+        "first_invoice": "First invoice"
+      }
+    }
+  }
+}

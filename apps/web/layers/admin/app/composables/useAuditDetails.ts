@@ -40,6 +40,13 @@ export function useAuditDetails() {
     minutes: (value) => labels.count(Number(value)),
     started_at: (value) => labels.when(String(value)),
     expires_at: (value) => labels.when(String(value)),
+    status: (value) => (te(`admin.audit.message_status.${String(value)}`) ? t(`admin.audit.message_status.${String(value)}`) : plain(value)),
+    is_public: yesNo,
+    emailed: yesNo,
+    // Only that it changed is kept, not what it says.
+    admin_note: () => t('admin.audit.note_changed'),
+    is_enabled: yesNo,
+    monthly_limit_micros: (value) => (typeof value === 'number' ? labels.dollars(value, { short: true }) : t('admin.limits.unlimited')),
     ended: (value) => (te(`admin.audit.ended.${String(value)}`) ? t(`admin.audit.ended.${String(value)}`) : plain(value)),
   }
 

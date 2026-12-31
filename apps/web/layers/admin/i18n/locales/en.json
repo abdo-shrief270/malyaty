@@ -8,14 +8,27 @@
     "not_given": "Not given",
     "not_yet": "Not yet",
     "required": "This is needed.",
+    "you": "You",
+    "day_time": "{day}, {time}",
     "nav": {
       "overview": "Overview",
+      "growth": "Growth",
+      "feedback": "Messages",
       "users": "Users",
       "workspaces": "Workspaces",
       "plans": "Plans",
-      "modules": "Modules",
+      "modules": "Features",
+      "ai": "Claude",
+      "announcements": "Announcements",
+      "system": "System",
       "audit_log": "Audit log",
       "open_app": "Open the app"
+    },
+    "range": {
+      "label": "Days",
+      "d7": "7 days",
+      "d30": "30 days",
+      "d90": "90 days"
     },
     "access": {
       "forbidden_title": "No access",
@@ -29,12 +42,42 @@
     },
     "overview": {
       "figures": "Figures",
-      "open_workspaces": "Open workspaces",
-      "modules": "Feature modules",
+      "users": "Users",
+      "new_in": "{count} new in {range}",
+      "week": "Used it this week",
+      "of_all": "{percent} of all users",
+      "started": "Got started",
+      "recorded": "recorded a first transaction",
+      "nobody_new": "nobody new in this time",
+      "claude": "Claude this month",
+      "claude_limit": "of a {limit} limit",
+      "claude_no_limit": "no limit",
+      "new_users": "New users each day",
+      "new_and_before": "{count} in the last {range}, {before} in the {days} before",
+      "see_growth": "See growth",
       "newest_users": "Newest users",
-      "newest_workspaces": "Newest workspaces",
-      "plans": "Workspaces per plan",
       "latest_changes": "Latest changes"
+    },
+    "attention": {
+      "title": "Needs you",
+      "nothing": "All is well. Nothing needs you now.",
+      "failed": "{name}: we could not check this.",
+      "messages": {
+        "one": "{count} new message from users",
+        "two": "{count} new messages from users",
+        "few": "{count} new messages from users",
+        "many": "{count} new messages from users",
+        "other": "{count} new messages from users"
+      },
+      "newest_bug": "The newest is a problem: {title}",
+      "newest_idea": "The newest is an idea: {title}",
+      "newest_other": "The newest: {title}",
+      "claude_off": "Claude is switched off",
+      "claude_off_text": "It answers nobody until you switch it on",
+      "claude_limit": "Claude reached its limit",
+      "claude_limit_text": "It answers nobody until the limit is raised or the month ends",
+      "claude_near": "Claude used {percent} of its limit",
+      "claude_near_text": "It stops for everybody when it reaches the limit"
     },
     "filters": {
       "all": "All",
@@ -121,10 +164,19 @@
         "confirm": "Every browser and phone is signed out. They can sign in again with their password.",
         "confirm_self": "This is your own account: you are signed out here too and have to sign in again.",
         "done": "{name} is signed out everywhere. Devices: {count}."
+      },
+      "write": "Write to {name}",
+      "last_here": "Last here",
+      "requests": {
+        "one": "{count} request",
+        "two": "{count} requests",
+        "few": "{count} requests",
+        "many": "{count} requests",
+        "other": "{count} requests"
       }
     },
     "impersonate": {
-      "action": "Sign in as this user",
+      "action": "See the app as {name}",
       "title": "Sign in as {name}?",
       "text": "You will see and use the app as they do, for {minutes} minutes at most. A bar at the top shows the time left and ends it.",
       "recorded": "The start, the end and your reason are recorded, and the user sees the support session among their devices.",
@@ -165,12 +217,12 @@
         "action": "Change the plan",
         "only_one": "There is no other plan to change to.",
         "confirm_title": "Put {name} on the plan {plan}?",
-        "confirm_text": "It takes effect at once. Modules the new plan does not include go off until a plan includes them again. No data is deleted.",
+        "confirm_text": "It takes effect at once. Features the new plan does not include go off until a plan includes them again. No data is deleted.",
         "done": "{name} is on the plan {plan} now.",
         "same": "{name} was on the plan {plan} already."
       },
       "modules": {
-        "text": "What the workspace uses. Turning a module off hides it for every member and never deletes its data.",
+        "text": "What the workspace uses. Turning a feature off hides it for every member and never deletes its data.",
         "switch": "{name}, on for this workspace",
         "unavailable_plan": "Not in the workspace's plan",
         "unavailable_workspace_type": "Not for this type of workspace",
@@ -179,7 +231,9 @@
         "also_on": "Also turns on: {modules}",
         "off_title": "Turn {module} off for {name}?",
         "off_text": "It disappears for every member at once. Its data is kept.",
-        "off_action": "Turn off"
+        "off_action": "Turn off",
+        "last_used": "Last used: {day}",
+        "never_used": "Never used"
       },
       "close": {
         "section": "Close the workspace",
@@ -194,7 +248,8 @@
         "title": "Restore {name}?",
         "confirm": "Its members can open it again, with everything it had.",
         "done": "{name} is open again."
-      }
+      },
+      "last_used": "Last used"
     },
     "plans": {
       "new": "New plan",
@@ -215,12 +270,12 @@
       "is_default": "New workspaces start on this plan",
       "is_default_hint": "There is always one default plan. This one replaces the current default.",
       "is_default_fixed": "This is the default plan. To change that, make another plan the default.",
-      "modules_text": "Which modules a workspace on this plan may turn on.",
+      "modules_text": "Which features a workspace on this plan may turn on.",
       "scope": {
-        "all": "All modules",
+        "all": "All features",
         "all_hint": "Also the ones added later.",
         "chosen": "Only the ones I choose",
-        "chosen_hint": "New modules are not included until you add them."
+        "chosen_hint": "New features are not included until you add them."
       },
       "core": "Always included: {modules}",
       "incomplete_title": "Something is missing",
@@ -262,11 +317,11 @@
     },
     "modules": {
       "text": "The features of the app and how many open workspaces use each. To turn one on or off, open the workspace.",
-      "empty": "There are no feature modules yet. They appear here as they are released.",
+      "empty": "There are no features yet. They appear here as they are released.",
       "enabled_of": "{count} of {total}",
       "no_plan": "In no plan",
       "columns": {
-        "module": "Module",
+        "module": "Feature",
         "enabled": "Workspaces that use it",
         "types": "For"
       }
@@ -292,7 +347,10 @@
       "subjects": {
         "user": "User",
         "workspace": "Workspace",
-        "plan": "Plan"
+        "plan": "Plan",
+        "module": "Feature",
+        "feedback": "Message",
+        "announcement": "Announcement"
       },
       "actions": {
         "user": {
@@ -300,15 +358,18 @@
           "suspended": "User suspended",
           "restored": "User restored",
           "signed_out_everywhere": "User signed out everywhere",
-          "device_revoked": "Device signed out"
+          "device_revoked": "Device signed out",
+          "note_changed": "Support note changed"
         },
         "workspace": {
           "all": "Workspaces: everything",
           "plan_changed": "Plan changed",
-          "module_enabled": "Module turned on",
-          "module_disabled": "Module turned off",
+          "module_enabled": "Feature turned on",
+          "module_disabled": "Feature turned off",
           "closed": "Workspace closed",
-          "restored": "Workspace restored"
+          "restored": "Workspace restored",
+          "allowance_given": "Given more than its plan",
+          "allowance_removed": "Extra allowance taken back"
         },
         "plan": {
           "all": "Plans: everything",
@@ -325,6 +386,31 @@
           "all": "Super-admins: everything",
           "granted": "Super-admin given",
           "revoked": "Super-admin taken away"
+        },
+        "module": {
+          "all": "Features for everybody: everything",
+          "paused": "Feature paused for everybody",
+          "resumed": "Feature turned back on"
+        },
+        "feedback": {
+          "all": "Messages from users: everything",
+          "updated": "Message changed",
+          "answered": "Message answered"
+        },
+        "ai": {
+          "all": "Claude: everything",
+          "settings_changed": "Claude settings changed"
+        },
+        "announcement": {
+          "all": "Announcements: everything",
+          "created": "Announcement created",
+          "updated": "Announcement changed",
+          "deleted": "Announcement deleted"
+        },
+        "system": {
+          "all": "System: everything",
+          "task_retried": "Failed task tried again",
+          "task_removed": "Failed task removed"
         }
       },
       "fields": {
@@ -332,8 +418,8 @@
         "name": "Name",
         "plan": "Plan",
         "is_default": "Default plan",
-        "modules": "Modules",
-        "module": "Module",
+        "modules": "Features",
+        "module": "Feature",
         "changed": "Turned together",
         "device": "Device",
         "platform": "Type",
@@ -341,12 +427,25 @@
         "started_at": "Started",
         "expires_at": "Ends by",
         "ended": "How it ended",
-        "minutes": "Minutes"
+        "minutes": "Minutes",
+        "status": "Status",
+        "is_public": "Others can see it",
+        "admin_note": "Note",
+        "emailed": "Sent by email",
+        "is_enabled": "Claude is on",
+        "monthly_limit_micros": "Limit for a month"
       },
       "ended": {
         "stopped": "ended by the super-admin",
         "expired": "ran out of time",
         "session_ended": "the session was signed out"
+      },
+      "note_changed": "changed",
+      "message_status": {
+        "new": "New",
+        "planned": "Planned",
+        "done": "Done",
+        "declined": "Not now"
       }
     },
     "errors": {
@@ -363,10 +462,10 @@
       "cannot_suspend_super_admin": "A super-admin cannot be suspended. Take the super-admin away first, from the console.",
       "workspace_already_closed": "This workspace is closed already. Reload the page to see it as it is now.",
       "workspace_not_closed": "This workspace is not closed any more. Reload the page to see it as it is now.",
-      "module_is_core": "This module is always on and cannot be turned off.",
-      "module_unavailable": "This module is not available for this workspace.",
-      "module_unavailable_plan": "The workspace's plan does not include this module, or one that it needs. Change the plan first.",
-      "module_unavailable_workspace_type": "This module, or one that it needs, is not made for this type of workspace.",
+      "module_is_core": "This feature is always on and cannot be turned off.",
+      "module_unavailable": "This feature is not available for this workspace.",
+      "module_unavailable_plan": "The workspace's plan does not include this feature, or one that it needs. Change the plan first.",
+      "module_unavailable_workspace_type": "This feature, or one that it needs, is not made for this type of workspace.",
       "plan_is_default": "The default plan cannot be deleted. Make another plan the default first.",
       "plan_in_use": "A workspace was on this plan before, and the plan is part of its history. It cannot be deleted.",
       "plan_in_use_now": "Workspaces are on this plan, so it cannot be deleted. Open workspaces on it now: {count}.",
