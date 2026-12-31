@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { FakeApi, fail } from '../../../tests/support/fake-api'
+import { type FakeApi, fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as data from './fixtures/assistant'
 import { AssistantApi } from './support/assistant-api'

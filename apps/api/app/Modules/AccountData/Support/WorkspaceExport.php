@@ -78,7 +78,7 @@ final class WorkspaceExport
     private function chats(User $user, string $folder): void
     {
         $messages = DB::table('assistant_messages as m')->join('assistant_conversations as c', 'c.id', '=', 'm.conversation_id')
-            ->where('c.workspace_id', $this->context->requireWorkspace()->id)->where('c.user_id', $user->id)->where('m.content', '!=', '');
+            ->where('c.workspace_id', $this->context->requireWorkspace()->workspaceId())->where('c.user_id', $user->id)->where('m.content', '!=', '');
         if ($messages->doesntExist()) {
             return;
         }
