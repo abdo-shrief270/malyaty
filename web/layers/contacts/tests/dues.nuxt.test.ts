@@ -476,8 +476,8 @@ describe('noting an amount', () => {
     await view.fill({ title: 'Lunch' })
     await choose(view, 'Karim')
     const form = document.querySelector<HTMLFormElement>('dialog[open] form')!
-    form.querySelector<HTMLInputElement>('[name="is_person"]')!.click()
-    await settle()
+    // Somebody they know, in a personal workspace.
+    expect(form.querySelector<HTMLInputElement>('[name="is_person"]')!.checked).toBe(true)
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await settle()
     expect((view.get('contact-picker').element as HTMLInputElement).value).toBe('Karim')

@@ -174,6 +174,10 @@ defaults below match the personas in `docs/04-modules-and-onboarding.md`.
 | Household | Safe-to-spend, "after the home commitments to …" | Budget left, shared goal | Spent, Received, Moved | Upcoming commitments | Budgets, Commitments |
 | Company | Cash position ("Available cash"), "after vendor bills due this month" | Waiting for you (approvals), open custody | Expense, Vendor bill, Custody | Payables, and approvals marked in `attention` | Vendors, Approvals |
 
+Until those features exist, every type has the tiles Account balances, They owe
+you and You owe, and the home actions in "What works today" of
+`docs/04-modules-and-onboarding.md`.
+
 On web the company home adds a cash forecast card beside the hero and an
 approvals inbox with Approve and Reject on each row
 (`docs/design/web-home-company-*.png`).

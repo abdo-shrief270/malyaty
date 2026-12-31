@@ -18,7 +18,7 @@ What other modules use:
 | Tags by their names (imports, rules, AI drafts) | `Actions\FindOrCreateTags::handle($names)`: finds them or makes the missing ones, then give the ids to `SyncTags`. Safe when two run at once; ask for all names of a job in one call. It checks no permission: for a member's own request check `categories.create` first |
 | Comparing tag names yourself | `Models\Tag::keyOf($name)`. Names that look the same have one key (hamza forms, ى/ي, ة/ه, tashkeel, digits, case) |
 | Tags in a response | `Http\Resources\TagResource::summary($tag)`: `{ id, name }` |
-| The default categories | `Actions\SeedDefaultCategories::handle()`: once per workspace, in its language and for its type. The table `category_seeds` marks who had them, so people who deleted all of them do not get them back; later calls only add missing system categories. It runs when a workspace is created; `php artisan categories:seed-defaults` does it for the workspaces that never had them |
+| The default categories | `Actions\SeedDefaultCategories::handle()`: once per workspace, in its language, for its type and for who it is for (a freelancer has a set of their own). The table `category_seeds` marks who had them, so people who deleted all of them do not get them back; later calls only add missing system categories. It runs when a workspace is created; `php artisan categories:seed-defaults` does it for the workspaces that never had them |
 
 Rules the Actions keep: two levels, a child has the kind of its parent, at most 500 categories in a workspace, an
 archived parent has no active children, system categories change only their name, looks and budget group. Do not write
