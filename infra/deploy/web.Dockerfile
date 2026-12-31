@@ -1,5 +1,5 @@
 # The entry image: the web app's static build, served by Caddy. Built from the repository's top folder.
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 RUN corepack enable
 WORKDIR /src
 # Some of the web app's tests and scripts read beside it; the build itself needs only this folder.
