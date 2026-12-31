@@ -140,6 +140,8 @@ it('gives a member what they recorded themselves in the workspace of somebody el
     foreach ([$user, $workspace->owner] as $member) {
         $claude->says('Hello');
         Tenants::as($this, $member, $workspace)->postJson('/api/v1/assistant/conversations', ['text' => "I am {$member->id}"])->assertCreated();
+        $claude->gives(['headline' => "The month of {$member->name}", 'points' => [['tone' => 'plain', 'title' => 'Spending', 'text' => 'This went out.', 'amount' => $member->is($user) ? '2.00 EGP' : null]]]);
+        Tenants::as($this, $member, $workspace)->postJson('/api/v1/assistant/insights', ['month' => now('Africa/Cairo')->format('Y-m')])->assertOk()->assertJsonPath('data.status', 'done');
     }
 
     $files = copyOf($user);
@@ -148,6 +150,7 @@ it('gives a member what they recorded themselves in the workspace of somebody el
     expect(array_column(rowsOf($files["{$folder}/transactions.csv"]), 'الوصف'))->toBe(['By me', 'Mine and private'])
         ->and(array_column(rowsOf($files["{$folder}/accounts.csv"]), 'الاسم'))->toBe(['My own'])
         ->and(array_column(rowsOf($files["{$folder}/chats.csv"]), 'النص'))->toBe(["I am {$user->id}", 'Hello'])
+        ->and(array_map(array_values(...), array_map(fn (array $row) => array_slice($row, 2), rowsOf($files["{$folder}/insights.csv"]))))->toBe([['', "The month of {$user->name}", '', ''], ['Spending', 'This went out.', 'EGP', '2.00']])
         ->and(rowsOf($files['workspaces.csv']))->toHaveCount(1);
 
     expect(rowsOf(copyOf($viewer)["{$folder}/transactions.csv"] ?? ''))->toBe([]);

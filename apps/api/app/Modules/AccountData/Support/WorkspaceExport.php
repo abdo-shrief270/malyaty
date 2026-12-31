@@ -4,6 +4,7 @@ namespace App\Modules\AccountData\Support;
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Models\Reconciliation;
+use App\Modules\Assistant\Models\Insight;
 use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Attachments\Support\FileName;
 use App\Modules\Attachments\Support\FileType;
@@ -89,6 +90,7 @@ final class WorkspaceExport
             $this->scheduled($user, $own, $folder);
         }
         $this->chats($user, $folder);
+        $this->insights($user, $folder);
     }
 
     /** What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. */
@@ -102,6 +104,25 @@ final class WorkspaceExport
         $csv = $this->csv($folder, 'chats', ['id', 'title', 'recorded_at', 'role', 'text']);
         foreach ($messages->select(['m.id', 'c.id as chat', 'c.title', 'm.created_at', 'm.role', 'm.content'])->lazyById(500, 'm.id', 'id') as $row) {
             $csv->add([$row->chat, $row->title, Carbon::parse($row->created_at)->toIso8601ZuluString(), $row->role, $row->content]);
+        }
+        $csv->close();
+    }
+
+    /** What Claude wrote about their months: a row for its line and one for each point. Only ever their own, like the chats. */
+    private function insights(User $user, string $folder): void
+    {
+        $insights = Insight::query()->of($user->id)->where('status', Insight::DONE);
+        if ($insights->doesntExist()) {
+            return;
+        }
+        $csv = $this->csv($folder, 'insights', ['month', 'recorded_at', 'title', 'text', 'currency', 'amount']);
+        foreach ($insights->lazyById(500) as $insight) {
+            $about = [$insight->month, $insight->written_at?->toIso8601ZuluString()];
+            $csv->add([...$about, null, $insight->headline, null, null]);
+            foreach ($insight->points ?? [] as $point) {
+                $amount = $point['amount'] === null ? null : Money::fromArray($point['amount']);
+                $csv->add([...$about, $point['title'], $point['text'], $amount?->currency, $this->money($amount)]);
+            }
         }
         $csv->close();
     }
