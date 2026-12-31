@@ -113,7 +113,10 @@
       "no_account": "First add an account: the cash you carry, a bank account or a card.",
       "no_account_ask": "There is no account to record in. Ask somebody who manages the workspace to add one or to share one with you.",
       "no_name": "Cannot be shown",
-      "currency_changed": "The currency changed, so write the amount again."
+      "currency_changed": "The currency changed, so write the amount again.",
+      "project": "Project",
+      "projects_mixed": "Its parts are for different projects. Choosing one here is for all of them.",
+      "more_project": "More: contact, project, tags, files"
     },
     "split": {
       "action": "Split",

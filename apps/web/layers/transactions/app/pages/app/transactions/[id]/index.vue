@@ -45,6 +45,22 @@ const rate = computed(() => {
   return transaction.fx_rate && !cost.value ? rateSides({ base: own, quote: base, rate: transaction.fx_rate, derived: false, source: 'feed' })[0] : null
 })
 
+/** The projects its parts are for, by name: the parts carry ids only. */
+const names = useNamesOf()
+const projects = shallowRef<{ id: string; name: string }[]>([])
+let wantedProjects = ''
+watch(
+  () => [...new Set(shown.value?.lines.flatMap((line) => line.project_id ?? []))].join(),
+  async (now) => {
+    wantedProjects = now
+    const ids = now ? now.split(',') : []
+    projects.value = []
+    const found = await Promise.all(ids.map(async (project) => (await names.project(project)) ?? { id: '', name: t('transactions.form.no_name') }))
+    if (stillHere() && wantedProjects === now) projects.value = found
+  },
+  { immediate: true },
+)
+
 const attachments = computed<Attachment[]>({
   get: () => shown.value?.attachments ?? [],
   set: (files) => shown.value && record.set({ ...shown.value, attachments: files }),
@@ -239,6 +255,15 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
               <dd class="text-body text-ink">
                 <NuxtLink v-if="can('contacts.view')" :to="localePath(`/app/contacts/${shown.contact.id}`)" class="inline-flex min-h-11 items-center font-semibold text-primary hover:text-primary-strong"><bdi>{{ shown.contact.name }}</bdi></NuxtLink>
                 <bdi v-else>{{ shown.contact.name }}</bdi>
+              </dd>
+            </div>
+            <div v-if="projects.length" :class="rowClasses" data-testid="project">
+              <dt class="text-body text-muted">{{ t('transactions.form.project') }}</dt>
+              <dd class="flex flex-wrap justify-end gap-x-3 text-body text-ink">
+                <template v-for="(project, at) in projects" :key="project.id || at">
+                  <NuxtLink v-if="project.id && can('projects.view')" :to="localePath(`/app/projects/${project.id}`)" class="inline-flex min-h-11 items-center font-semibold text-primary hover:text-primary-strong"><bdi>{{ project.name }}</bdi></NuxtLink>
+                  <bdi v-else>{{ project.name }}</bdi>
+                </template>
               </dd>
             </div>
             <div v-if="shown.tags.length" :class="rowClasses" data-testid="tags">
