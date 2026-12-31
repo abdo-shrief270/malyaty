@@ -144,7 +144,8 @@ paths:
           description: >-
             `split_needs_approval`: a rule of the workspace would hold the new expense back; nothing is recorded.
             `expense_already_split`. `expense_has_several_lines`: it is divided over several categories already; make it one line
-            first. `expense_is_not_spending`: it is money that was lent or paid back. `transaction_in_use` (`details.module`):
+            first. `expense_is_not_spending`: it is money that was lent or paid back. `expense_pays_due`: it pays a due; take that
+            payment off first. `transaction_in_use` (`details.module`):
             another record needs its lines as they are. `transaction_needs_approval`, as in updateTransaction.
             `idempotency_in_progress`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }

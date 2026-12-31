@@ -79,6 +79,20 @@ it('does not say in the log who splits, changes and removes', function () {
     expect($log)->not->toContain('shared_expense.')->not->toContain($this->split['transaction']['id']);
 });
 
+it('names nobody anywhere in the log for the first split and what is paid of it, or a refused loan', function () {
+    $expectNobodyNamed = function (): void {
+        $log = ($this->client)()->getJson('/api/v1/activity?limit=100')->assertOk()->assertJsonPath('meta.next_cursor', null)->getContent();
+        expect($log)->toContain('category.created')->not->toContain($this->payer->id)->not->toContain('Payer Nobody Knows');
+    };
+    $expectNobodyNamed();
+    ($this->client)($this->payer)->postJson("/api/v1/dues/{$this->due}/settle", ['account_id' => $this->safe->id, 'amount' => money(100)])->assertCreated();
+    $expectNobodyNamed();
+    // Its category is there before anything is locked, and stays when the loan is refused.
+    ($this->client)($this->payer)->postJson('/api/v1/loans', ['direction' => 'lent', 'contact_id' => contactOf($this->workspace, 'Gone', ['is_archived' => true])->id, 'amount' => money(100), 'account_id' => $this->safe->id])
+        ->assertValidationFailed(['contact_id']);
+    $expectNobodyNamed();
+});
+
 it('follows the account when it is shared or hidden later', function () {
     $url = "/api/v1/shared-expenses/{$this->split['id']}";
     $turn = fn (string $visibility) => ($this->client)($this->payer)->patchJson("/api/v1/accounts/{$this->safe->id}", ['visibility' => $visibility])->assertOk();

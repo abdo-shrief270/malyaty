@@ -4,6 +4,7 @@ namespace App\Modules\SharedExpenses\Actions;
 
 use App\Modules\Accounts\Support\EntryAccounts;
 use App\Modules\Categories\Actions\EnsureSystemCategory;
+use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
@@ -112,6 +113,10 @@ final class CreateSharedExpense
         }
         if (SharedExpense::query()->where('transaction_id', $id)->exists()) {
             throw Refused::because('expense_already_split');
+        }
+        if (DuePayment::query()->where('transaction_id', $id)->exists()) {
+            // The other way round KeepExpenseSplit refuses it: one expense does not count for two debts.
+            throw Refused::because('expense_pays_due');
         }
         if ($transaction->lines->count() !== 1) {
             throw Refused::because('expense_has_several_lines');

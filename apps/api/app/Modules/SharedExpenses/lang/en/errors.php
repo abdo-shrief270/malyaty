@@ -6,6 +6,8 @@ return [
     'expense_already_split' => 'This expense is split already.',
     'expense_has_several_lines' => 'This expense is divided over several categories. Put it in one category first, then split it.',
     'expense_is_not_spending' => 'This is money that was lent or paid back, so there is no cost to share.',
+    'expense_pays_due' => 'This expense pays an amount you owed. Take that payment off first, then split it.',
+    'split_pays_nothing' => 'This expense is shared with others, so it cannot pay an amount you owe as well.',
     'expense_unknown' => 'This expense was not found.',
     'expense_not_posted' => 'Choose an expense that is in the balance.',
     'share_is_paid' => 'Somebody has already paid their part, or a payment is waiting. Take the payment off first.',

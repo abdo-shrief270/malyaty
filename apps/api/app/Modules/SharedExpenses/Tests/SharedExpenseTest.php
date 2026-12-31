@@ -139,6 +139,13 @@ it('refuses an expense it cannot split', function (Closure $of, int $status, str
     'an income' => [fn ($test) => Transactions::income($test->workspace, $test->account, 100)->id, 422, 'validation_failed'],
     'one that is split' => [fn ($test) => splitOf($test->workspace, $test->account, $test->sara)->transaction_id, 409, 'expense_already_split'],
     'one with several lines' => [fn ($test) => ($test->recorded)(100, ['lines' => [['amount' => $m = Money::of(50, 'EGP')], ['amount' => $m]]])->id, 409, 'expense_has_several_lines'],
+    'one that pays a due' => [function ($test) {
+        $expense = ($test->recorded)();
+        $due = ($test->client)()->postJson('/api/v1/dues', dueData($test->sara, 9000, data: ['direction' => 'payable']))->assertCreated()->json('data.id');
+        ($test->client)()->postJson("/api/v1/dues/{$due}/settle", ['transaction_id' => $expense->id])->assertCreated();
+
+        return $expense->id;
+    }, 409, 'expense_pays_due'],
     'money that was lent' => [fn ($test) => moneyOf($test->workspace, loanOf($test->workspace, $test->sara, $test->account))->id, 409, 'expense_is_not_spending'],
 ]);
 
@@ -309,6 +316,16 @@ it('keeps the expense as it is split', function () {
     ($this->pay)($data['shares'][1]['due']['id'])->assertCreated();
 });
 
+it('does not let an expense that is split pay a debt as well', function () {
+    $data = ($this->split)()->json('data');
+    $due = ($this->client)()->postJson('/api/v1/dues', dueData($this->sara, 135000, data: ['direction' => 'payable']))->assertCreated()->json('data.id');
+    $link = fn () => ($this->client)()->postJson("/api/v1/dues/{$due}/settle", ['transaction_id' => $data['transaction']['id']]);
+    $link()->assertApiError(409, 'transaction_in_use')->assertContract()->assertJsonPath('error.details.module', 'shared_expenses');
+    ($this->client)()->getJson("/api/v1/dues/{$due}")->assertJsonPath('data.settled.amount', 0);
+    ($this->client)()->deleteJson("/api/v1/shared-expenses/{$data['id']}")->assertNoContent();
+    $link()->assertCreated()->assertJsonPath('data.status', 'settled');
+});
+
 it('is only for personal workspaces', function () {
     $company = Tenants::workspace(attributes: ['type' => 'business']);
     $client = fn () => Tenants::as($this, $company->owner, $company);
@@ -401,6 +418,16 @@ it('does not exist in another workspace', function () {
     $client()->postJson('/api/v1/shared-expenses', [...$this->body, 'category_id' => null, 'shares' => [$mine]])->assertValidationFailed(['account_id']);
     $account = Accounts::make($other, [], 1000);
     $client()->postJson('/api/v1/shared-expenses', [...$this->body, 'category_id' => null, 'account_id' => $account->id, 'amount' => money(100, $account->currency)])->assertValidationFailed(['shares.1.contact_id', 'shares.2.contact_id']);
+
+    // Nothing of ours goes on a split of theirs, a new one or one that is there.
+    $body = [...$this->body, 'category_id' => null, 'account_id' => $account->id, 'amount' => money(100, $account->currency), 'shares' => [$mine]];
+    $client()->postJson('/api/v1/shared-expenses', [...$body, 'category_id' => $this->food->id])->assertValidationFailed(['category_id'])->assertContract();
+    $client()->postJson('/api/v1/shared-expenses', [...$body, 'tag_ids' => [tagOf($this->workspace, 'family')->id]])->assertValidationFailed(['tag_ids'])->assertContract();
+    $url = '/api/v1/shared-expenses/'.$client()->postJson('/api/v1/shared-expenses', [...$body, 'shares' => [['contact_id' => null], $mine]])->assertCreated()->json('data.id');
+    $before = $client()->getJson($url)->json('data');
+    $client()->patchJson($url, ['category_id' => $this->food->id])->assertValidationFailed(['category_id'])->assertContract();
+    $client()->patchJson($url, ['split_method' => 'equal', 'shares' => [$mine, ['contact_id' => $this->sara->id]]])->assertValidationFailed(['shares.1.contact_id'])->assertContract();
+    expect($client()->getJson($url)->json('data'))->toBe($before);
 });
 
 it('records once for one key', function () {

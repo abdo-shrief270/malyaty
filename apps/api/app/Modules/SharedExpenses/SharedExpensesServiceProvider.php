@@ -7,6 +7,7 @@ use App\Modules\Categories\Support\CategoryUsage;
 use App\Modules\Categories\Support\SystemCategories;
 use App\Modules\Categories\Support\SystemCategory;
 use App\Modules\Contacts\Models\Due;
+use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Contacts\Support\ContactUsage;
 use App\Modules\Contacts\Support\PaymentCategories;
 use App\Modules\PeopleLedger\Support\Loans;
@@ -36,5 +37,6 @@ final class SharedExpensesServiceProvider extends ServiceProvider
 
         $this->app->make(TransactionHolds::class)->register('shared_expenses', KeepExpenseSplit::holds(...));
         Event::listen('eloquent.saving: '.Transaction::class, [KeepExpenseSplit::class, 'savingTransaction']);
+        Event::listen('eloquent.creating: '.DuePayment::class, [KeepExpenseSplit::class, 'creatingPayment']);
     }
 }

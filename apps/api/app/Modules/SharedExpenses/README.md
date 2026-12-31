@@ -20,6 +20,7 @@ personal workspaces, on top of PeopleLedger. The endpoints are in `/packages/con
   name, a part, a title and a day, `origin_id` leads nowhere, and the log does not say who made them.
 - **The expense stays as it is split**, also while the module is off (`Listeners\KeepExpenseSplit`): not cancelled, and every
   change of its lines is compared with the split. So an Action writes the split first and the lines after it.
+- It pays no due, and an expense that pays one is not split: one expense does not count for two debts.
 - A contact who stays keeps the due. One who is taken off has it cancelled, and that needs that nothing is paid.
 
 ## Order of locks

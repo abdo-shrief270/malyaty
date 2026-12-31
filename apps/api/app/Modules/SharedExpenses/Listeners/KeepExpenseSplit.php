@@ -3,6 +3,7 @@
 namespace App\Modules\SharedExpenses\Listeners;
 
 use App\Modules\Categories\Models\Category;
+use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\SharedExpenses\Models\SharedExpense;
 use App\Modules\Transactions\Models\Transaction;
@@ -45,6 +46,14 @@ final class KeepExpenseSplit
         $split = SharedExpense::query()->where('transaction_id', $transaction->id)->first();
         if ($split !== null && ($isOther || ! self::isAsSplit($split, $transaction, $lines))) {
             throw ApiException::conflict('transaction_in_use', __('shared_expenses::errors.transaction_is_split'), ['module' => 'shared_expenses']);
+        }
+    }
+
+    /** What the others owe comes from this expense, so it does not settle something else as well. */
+    public function creatingPayment(DuePayment $payment): void
+    {
+        if (SharedExpense::query()->where('transaction_id', $payment->transaction_id)->exists()) {
+            throw ApiException::conflict('transaction_in_use', __('shared_expenses::errors.split_pays_nothing'), ['module' => 'shared_expenses']);
         }
     }
 
