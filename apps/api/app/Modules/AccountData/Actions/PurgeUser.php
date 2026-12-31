@@ -42,6 +42,7 @@ final class PurgeUser
             DB::table('workspace_members')->whereNull('user_id')->whereRaw('lower(invited_email) = ?', [mb_strtolower($user->email)])->delete();
             DB::table('workspace_members')->where('invited_by', $userId)->update(['invited_by' => null]);
             DB::table('contacts')->where('linked_user_id', $userId)->update(['linked_user_id' => null]);
+            $this->forgetFeedback($userId);
             $this->forgetInLogs($user);
 
             $user->forceFill([
@@ -63,6 +64,18 @@ final class PurgeUser
 
             return true;
         }));
+    }
+
+    /** What they told us goes. An idea that everybody sees stays, and is nobody's. */
+    private function forgetFeedback(string $userId): void
+    {
+        DB::table('feedback_votes')->where('user_id', $userId)->delete();
+        DB::table('feedback_items')->where('user_id', $userId)->where('is_public', true)->update([
+            'user_id' => null, 'workspace_id' => null, 'page' => null, 'answer' => null, 'answered_at' => null, 'admin_note' => null,
+        ]);
+        $private = DB::table('feedback_items')->where('user_id', $userId);
+        DB::table('admin_audit_log')->where('subject_type', 'feedback')->whereIn('subject_id', $private->clone()->select('id'))->update(['subject_label' => null]);
+        $private->delete();
     }
 
     /** What happened in a workspace stays readable, without the address and the device it was done from. */

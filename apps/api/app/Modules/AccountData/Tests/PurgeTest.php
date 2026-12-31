@@ -7,6 +7,10 @@ use App\Modules\Admin\Actions\SuspendUser;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Feedback\Actions\AnswerFeedback;
+use App\Modules\Feedback\Actions\SendFeedback;
+use App\Modules\Feedback\Actions\UpdateFeedback;
+use App\Modules\Feedback\Actions\VoteForIdea;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Models\Role;
@@ -254,6 +258,37 @@ it('keeps the projects, the time and the invoices of a deleted account in the wo
     assertBillingAddsUp($workspace);
 });
 
+it('removes what a deleted account wrote to us, and leaves the ideas everybody sees', function () {
+    $user = User::factory()->create();
+    $workspace = Tenants::workspace();
+    Tenants::member($workspace, user: $user);
+    $admin = User::factory()->create()->forceFill(['super_admin_at' => now()]);
+    $admin->save();
+    $write = fn (User $by, string $title, string $kind = 'idea') => app(SendFeedback::class)->handle($by, ['kind' => $kind, 'title' => $title, 'page' => '/app', 'workspace_id' => $workspace->id], 'web', 'en');
+    $private = $write($user, 'Only for the team', 'bug');
+    $public = $write($user, 'One budget for two');
+    $others = $write($workspace->owner, 'Of somebody else');
+    foreach ([$private, $public, $others] as $item) {
+        app(AnswerFeedback::class)->handle($admin, $item->id, 'Dear Unmistakable');
+        app(UpdateFeedback::class)->handle($admin, $item->id, ['admin_note' => 'Unmistakable wrote again', 'is_public' => $item !== $private]);
+    }
+    foreach ([$public, $others] as $item) {
+        app(VoteForIdea::class)->handle($user, $item->id, wants: true);
+    }
+    app(VoteForIdea::class)->handle($workspace->owner, $public->id, wants: true);
+
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Only for the team'))->toBe([])
+        ->and(DB::table('feedback_items')->orderBy('id')->pluck('id')->all())->toBe([$public->id, $others->id])
+        ->and($public->refresh()->only(['title', 'user_id', 'workspace_id', 'page', 'answer', 'answered_at', 'admin_note']))
+        ->toBe(['title' => 'One budget for two', 'user_id' => null, 'workspace_id' => null, 'page' => null, 'answer' => null, 'answered_at' => null, 'admin_note' => null])
+        ->and($others->refresh()->answer)->toBe('Dear Unmistakable')
+        ->and(DB::table('feedback_votes')->pluck('user_id')->all())->toBe([$workspace->owner_id]);
+});
+
 it('waits for a workspace that is not gone yet', function () {
     $user = User::factory()->create();
     $workspace = Tenants::workspace($user);
@@ -285,7 +320,10 @@ it('has decided for every table what happens to a person in it', function () {
         // The chats of a person hang on `ai_consents`, not on `users`.
         'ai_consents.user_id', 'ai_jobs.user_id',
         'attachments.uploaded_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by',
+        // Messages to us go, a public idea stays without them. Votes go.
+        'feedback_items.user_id', 'feedback_votes.user_id',
+        'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by',
         'reconciliations.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
         'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'tags.created_by', 'time_entries.user_id',
@@ -304,5 +342,6 @@ it('takes every tenant table along with its workspace', function () {
             and not exists (select 1 from pg_constraint k where k.contype = 'f' and k.conrelid = c.table_name::regclass and k.confrelid = 'workspaces'::regclass and k.confdeltype = 'c')
         SQL))->pluck('table_name')->all();
 
-    expect($loose)->toBe([]);
+    // Not a tenant's: it only says where somebody was when they wrote to us, and forgets that with the workspace.
+    expect($loose)->toBe(['feedback_items']);
 });
