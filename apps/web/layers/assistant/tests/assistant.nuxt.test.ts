@@ -1,10 +1,22 @@
-import { describe, expect, it, vi } from 'vitest'
+import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type FakeApi, fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as data from './fixtures/assistant'
 import { AssistantApi } from './support/assistant-api'
 
 isolateTests()
+
+// There is no canvas here: what a photo is made into is for the browser test.
+const { shrink } = vi.hoisted(() => ({ shrink: vi.fn() }))
+mockNuxtImport('shrinkPhoto', () => shrink)
+let urls = 0
+beforeEach(() => {
+  shrink.mockReset().mockImplementation(async () => new File(['small'], 'photo.jpg', { type: 'image/jpeg' }))
+  vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:test/${++urls}`)
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+})
+afterEach(() => vi.restoreAllMocks())
 
 const path = '/en/app/assistant'
 type View = Awaited<ReturnType<typeof open>>
@@ -14,6 +26,12 @@ async function say(view: View, text: string): Promise<void> {
   await settle()
 }
 const appears = (view: View, testId: string) => vi.waitFor(() => expect(view.find(testId).exists()).toBe(true), 4000)
+async function choose(view: View): Promise<void> {
+  const input = view.get('claude-photo-input')
+  Object.defineProperty(input.element, 'files', { value: [new File(['large'], 'IMG_1.jpg', { type: 'image/jpeg' })], configurable: true })
+  await input.trigger('change')
+  await settle()
+}
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim()
 const writes = (api: FakeApi) => api.requests.filter((request) => request.method !== 'GET').map((request) => `${request.method} ${request.path}`)
 
@@ -151,6 +169,172 @@ describe('the chat', () => {
     await view.get('answer-failed').get('button').trigger('click')
     await settle()
     expect(view.wrapper.findAll('[data-testid="claude-bubble"]')).toHaveLength(2)
+  })
+})
+
+describe('a photo', () => {
+  it('goes along with the words, and is shown without loading it again', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    await choose(view)
+    expect(view.find('claude-photo-preview').exists()).toBe(true)
+    await say(view, 'photo of the shop')
+    expect(view.find('claude-photo-preview').exists()).toBe(false)
+    const [sent] = api.calls('POST', '/assistant/conversations')
+    expect(sent!.body).toEqual({ text: 'photo of the shop', photo: { type: 'image/jpeg', size: 5 } })
+    expect(sent!.headers['idempotency-key']).toBeTruthy()
+    expect(sent!.headers).not.toHaveProperty('content-type')
+    await appears(view, 'card')
+    expect(view.get('claude-bubble').find('img').exists()).toBe(true)
+    expect(api.requests.some((request) => request.path.endsWith('/photo'))).toBe(false)
+  })
+
+  it('needs no words, and can be taken out again', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    await choose(view)
+    await view.get('claude-photo-remove').trigger('click')
+    expect(view.find('claude-photo-preview').exists()).toBe(false)
+    await view.get('claude-box').trigger('submit')
+    expect(writes(api)).toEqual([])
+    await choose(view)
+    await view.get('claude-box').trigger('submit')
+    await settle()
+    expect(api.calls('POST', '/assistant/conversations')[0]!.body).toEqual({ photo: { type: 'image/jpeg', size: 5 } })
+  })
+
+  it('says so when the browser cannot read it, and why the API refused it', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    shrink.mockRejectedValueOnce(new Error('HEIC'))
+    await choose(view)
+    expect(view.get('claude-photo-error').text()).toContain('HEIC')
+    expect(view.find('claude-photo-preview').exists()).toBe(false)
+
+    const keys = () => api.calls('POST', '/assistant/conversations').map((request) => request.headers['idempotency-key'])
+    api.on('POST', '/assistant/conversations', fail(422, 'validation_failed', { fields: { photo: ['This photo cannot be read.'] } }))
+    await choose(view)
+    expect(view.find('claude-photo-error').exists()).toBe(false)
+    for (let i = 0; i < 2; i++) {
+      await view.get('claude-box').trigger('submit')
+      await settle()
+      expect(view.get('send-error').text()).toBe('This photo cannot be read.')
+      expect(view.find('claude-photo-preview').exists()).toBe(true)
+    }
+    // Another photo is another message, the same one is not.
+    await choose(view)
+    await new Promise((resolve) => setTimeout(resolve, 2))
+    shrink.mockImplementationOnce(async () => new File(['another'], 'photo.jpg'))
+    await choose(view)
+    await view.get('claude-box').trigger('submit')
+    await settle()
+    expect(keys()[1]).toBe(keys()[0])
+    expect(keys()[2]).not.toBe(keys()[0])
+  })
+
+  it('waits for the agreement with its words', async () => {
+    const api = new AssistantApi({})
+    const view = await open('/en/app', api)
+    await choose(view)
+    await view.get('claude-box').trigger('submit')
+    await vi.waitFor(() => expect(view.path()).toBe(path))
+    await appears(view, 'claude-consent')
+    expect(view.get('claude-bubble').find('img').exists()).toBe(true)
+    expect(writes(api)).toEqual([])
+    await view.get('agree').trigger('click')
+    await settle()
+    expect(api.calls('POST', '/assistant/conversations')[0]!.body).toHaveProperty('photo')
+  })
+
+  it('is loaded in an earlier chat, where it may be gone, and is sent again after an answer that failed', async () => {
+    const api = new AssistantApi()
+    const photo = data.said('', true)
+    api.chats = [{ ...data.older, messages: [photo, data.message({ status: 'failed', error: 'unavailable' })] }]
+    const view = await open(`${path}?chat=${data.ids.older}`, api)
+    expect(view.find('photo').exists()).toBe(true)
+    await view.get('answer-failed').get('button').trigger('click')
+    await settle()
+    expect(api.calls('POST', `/assistant/conversations/${data.ids.older}/messages`)[0]!.body).toHaveProperty('photo')
+    expect(api.calls('GET', `/assistant/messages/${photo.id}/photo`)).toHaveLength(1)
+    view.wrapper.unmount()
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(vi.mocked(URL.createObjectURL).mock.calls.length)
+
+    api.on('GET', '/assistant/messages/*/photo', fail(404, 'not_found'))
+    const later = await open(`${path}?chat=${data.ids.older}`, api)
+    expect(later.get('photo-missing').text()).toBe('This photo is not kept any more.')
+  })
+})
+
+describe('the month', () => {
+  const answered = async (view: View) => appears(view, 'insight-headline')
+
+  it('is written about for a tap, and again', async () => {
+    const api = new AssistantApi()
+    const view = await open('/en/app', api)
+    expect(view.get('insight').text()).toContain('December, seen by Claude')
+    expect(view.get('insight-ask').text()).toMatch(/^Ask Claude how December (is going|went)$/)
+    expect(writes(api)).toEqual([])
+
+    await view.get('insight-ask').trigger('click')
+    await settle()
+    expect(api.calls('POST', '/assistant/insights')[0]!.body).toEqual({ month: '2026-12' })
+    expect(view.get('insight').text()).toContain('Claude is looking at December')
+    await answered(view)
+    expect(view.get('insight-headline').text()).toContain('<b>so far</b>')
+    const points = view.get('insight-points').findAll('li').map((item) => flat(item.text()))
+    expect(points).toHaveLength(3)
+    expect(points[1]).toMatch(/^Keep an eye on: ?Restaurants are up ?EGP ?1,260/)
+
+    await view.get('insight-ask').trigger('click')
+    await settle()
+    expect(api.calls('POST', '/assistant/insights')).toHaveLength(2)
+  })
+
+  it('asks for the agreement first', async () => {
+    const api = new AssistantApi({})
+    const view = await open('/en/app', api)
+    await view.get('insight-ask').trigger('click')
+    expect(writes(api)).toEqual([])
+    await view.get('agree').trigger('click')
+    await settle()
+    expect(writes(api)).toEqual(['PUT /me/ai/consent', 'POST /assistant/insights'])
+    await answered(view)
+  })
+
+  it.each([
+    ['nothing was recorded', fail(409, 'insight_no_data', {}, 'Nothing was recorded in December.'), 'insight-error', 'Nothing was recorded in December.'],
+    ['the messages are used up', fail(429, 'quota_exceeded', { metric: 'ai_credits', resets_on: '2027-01-01' }), 'insight-limit', '1 Jan 2027'],
+    ['the agreement was taken back', fail(403, 'ai_consent_required'), 'claude-consent', 'Claude reads what you send'],
+  ])('says so when %s', async (_when, answer, testId, words) => {
+    const view = await open('/en/app', new AssistantApi().on('POST', '/assistant/insights', answer))
+    await view.get('insight-ask').trigger('click')
+    await settle()
+    expect(view.get(testId).text()).toContain(words)
+  })
+
+  it('can fail, and be asked for again', async () => {
+    const api = new AssistantApi()
+    api.insight = { ...data.noInsight, status: 'failed', error: 'unavailable' }
+    const view = await open('/en/app', api)
+    expect(view.get('insight-failed').text()).toContain('did not count')
+    await view.get('insight-ask').trigger('click')
+    await answered(view)
+  })
+})
+
+describe('a card of a newer API', () => {
+  it('links to what this app has a page for, and never breaks the chat', async () => {
+    const day = { label: 'Date', type: 'date' as const, value: '2026-12-02', was: null }
+    const strange = { label: 'Mood', type: 'mood', value: 7, was: { happy: true } } as unknown as typeof day
+    const links = { project: '/en/app/projects/ID', invoice: '/en/app/invoices/ID', time_entry: '/en/app/time?week=2026-12-02', spaceship: null }
+    const cards = Object.keys(links).map((type, n) => ({ ...data.action(data.id(60 + n), { rows: [day], link: { type: type as 'project', id: 'ID' } }, 'done') }))
+    const api = new AssistantApi()
+    api.chats = [{ ...data.older, messages: [data.message({ content: 'Done.', actions: [...cards, data.action(data.id(70), { icon: 'rocket', rows: [strange] })] })] }]
+    const view = await open(`${path}?chat=${data.ids.older}`, api)
+    const found = view.wrapper.findAll('[data-testid="card-done"]').map((item) => item.find('a').exists() ? item.get('a').attributes('href') : null)
+    expect(found).toEqual(Object.values(links))
+    expect(view.get('card').text()).toContain('7')
+    expect(view.get('card').find('svg').exists()).toBe(true)
   })
 })
 
