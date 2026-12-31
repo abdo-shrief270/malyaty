@@ -76,6 +76,12 @@ describe('this week', () => {
     expect(view.text('time-totals')).not.toContain('Not invoiced yet')
   })
 
+  it('says no worth to who may not see projects', async () => {
+    const view = await openPage(page, new TimeApi([...everyKey.filter((key) => !key.startsWith('projects.')), 'invoicing.view']))
+    expect(view.text('time-totals')).toContain('Not invoiced yet')
+    expect(view.has('open-worth')).toBe(false)
+  })
+
   it('asks for nothing where the module is off', async () => {
     const api = new TimeApi(everyKey.filter((key) => !key.startsWith('time_tracking.')))
     const view = await openPage(page, api)

@@ -29,7 +29,8 @@ export interface TimeTotals {
   minutes: number
   billable_minutes: number
   not_invoiced_minutes: number
-  not_invoiced_worth: Money
+  /** Null without `projects.view`: it would tell the price of an hour. */
+  not_invoiced_worth: Money | null
   is_converted: boolean
   unconverted_currencies: string[]
 }

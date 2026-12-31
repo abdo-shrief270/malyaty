@@ -11,9 +11,11 @@ const rate = 40_000
 /** The routes of /packages/contracts/openapi/time_tracking.yaml over a list in memory. */
 export class TimeApi extends ProjectsApi {
   entries: TimeEntry[] = data.entries
+  private readonly maySeeProjects: boolean
 
   constructor(keys: string[] = everyKey) {
     super(keys)
+    this.maySeeProjects = keys.includes('projects.view')
     if (keys.includes('time_tracking.view')) this.extend({ nav: [{ key: 'time', route: '/app/time', icon: 'clock' }], widgets: [{ key: 'time_week', size: 'sm' }], quick_actions: keys.includes('time_tracking.create') ? ['time.create'] : [] })
     this.widgetData.time_week = () => {
       const week = this.entries.filter((entry) => entry.worked_on >= '2026-12-19')
@@ -59,7 +61,7 @@ export class TimeApi extends ProjectsApi {
   private readonly openOf = (entries: TimeEntry[]) => entries.filter((entry) => entry.billable && !entry.is_invoiced)
   private timeTotals(entries: TimeEntry[]): TimeTotals {
     const open = this.minutesIn(this.openOf(entries))
-    return { minutes: this.minutesIn(entries), billable_minutes: this.minutesIn(entries.filter((entry) => entry.billable)), not_invoiced_minutes: open, not_invoiced_worth: egp((open * rate) / 60), is_converted: false, unconverted_currencies: [] }
+    return { minutes: this.minutesIn(entries), billable_minutes: this.minutesIn(entries.filter((entry) => entry.billable)), not_invoiced_minutes: open, not_invoiced_worth: this.maySeeProjects ? egp((open * rate) / 60) : null, is_converted: false, unconverted_currencies: [] }
   }
 
   private entryOf(before: TimeEntry, { project_id: projectId, ...fields }: Partial<TimeEntryInput>): TimeEntry {

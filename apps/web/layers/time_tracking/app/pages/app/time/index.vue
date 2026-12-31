@@ -154,7 +154,7 @@ async function remove(): Promise<void> {
         <UiStatTile :label="t('time.this_week')">{{ duration(totals.data.value.week.minutes) }}</UiStatTile>
         <UiStatTile v-if="can('invoicing.view')" :label="t('time.not_invoiced')">
           {{ duration(openMinutes) }}
-          <span v-if="totals.data.value.open.not_invoiced_worth.amount" class="block text-caption font-normal text-muted" data-testid="open-worth">{{ t('time.worth', { amount: money(totals.data.value.open.not_invoiced_worth) }) }}</span>
+          <span v-if="totals.data.value.open.not_invoiced_worth?.amount" class="block text-caption font-normal text-muted" data-testid="open-worth">{{ t('time.worth', { amount: money(totals.data.value.open.not_invoiced_worth) }) }}</span>
         </UiStatTile>
         <UiStatTile :label="t('time.this_month')" class="max-lg:last:odd:col-span-2">{{ duration(totals.data.value.month.minutes) }}</UiStatTile>
       </div>
