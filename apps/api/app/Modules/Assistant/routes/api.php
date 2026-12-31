@@ -2,8 +2,8 @@
 
 use App\Modules\Assistant\Http\Controllers\ActionController;
 use App\Modules\Assistant\Http\Controllers\ConversationController;
-use App\Modules\Assistant\Http\Controllers\PhotoController;
 use App\Modules\Assistant\Http\Controllers\InsightController;
+use App\Modules\Assistant\Http\Controllers\PhotoController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('tenant')->group(function (): void {
