@@ -100,6 +100,18 @@ describe('CategoryPicker', () => {
     expect(picker.options()[1]!.attributes('aria-label')).toBe('Groceries (Food)')
   })
 
+  it('offers no category of money that only changes hands, but keeps the one the record has', async () => {
+    category.value = ids.lent
+    const { category: picker } = await openForm(new CategoriesApi(data.allKeys, [...data.categories, ...data.uncounted]))
+    expect(picker.value()).toBe('Lent')
+    await picker.click()
+    expect(picker.keys()).toContain(ids.lent)
+    expect(picker.keys()).not.toContain(ids.paidForOthers)
+    await picker.pick(ids.rent)
+    await picker.type('paid')
+    expect(picker.keys()).toEqual(['new'])
+  })
+
   it('chooses by typing, the arrows and Enter, and does not send the form', async () => {
     const { category: picker } = await openForm(new CategoriesApi())
     await picker.type('ren')
