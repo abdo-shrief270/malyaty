@@ -1,5 +1,5 @@
 # Local development stack: `make up`, then the API on http://localhost:8000 and Mailpit on
-# http://localhost:8025. The web app runs beside it with `pnpm dev` in web/, the mobile app with `flutter run` in
+# http://localhost:8025. The web app runs beside it with `pnpm dev` in apps/web/, the mobile app with `flutter run` in
 # apps/mobile/. Production uses infra/deploy, not this file.
 #
 # The project has a name of its own, never `malyaty`: that one is production's (infra/deploy/compose.yaml). With the same
