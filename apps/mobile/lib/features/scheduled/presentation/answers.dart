@@ -412,7 +412,7 @@ class _OccurrenceRowState extends ConsumerState<OccurrenceRow> {
       child: AppButton(
         key: ValueKey('$what-${occurrence.id}'),
         label: label,
-        kind: what == 'see' ? AppButtonKind.text : AppButtonKind.secondary,
+        kind: AppButtonKind.secondary,
         expand: false,
         loading: _busy == what,
         onPressed: _busy == null ? onPressed : null,
@@ -436,30 +436,44 @@ class _OccurrenceRowState extends ConsumerState<OccurrenceRow> {
     ];
     final figure = PlannedFigure(occurrence.moved, direction: direction, isGuess: occurrence.isGuess, faded: isSkipped);
 
+    final lines = <Widget>[
+      if (!widget.ofItem) Text('$day · ${isolated(occurrence.item.account.name)}', style: AppText.caption),
+      ...switch (occurrence.status) {
+        OccurrenceStatus.overdue => [StatusText(strings.t('scheduled.states.overdue'))],
+        OccurrenceStatus.due => [StatusText(strings.t('scheduled.states.due'))],
+        OccurrenceStatus.posted => [
+          StatusText(strings.t('scheduled.states.posted.${direction.name}'), color: AppColors.positive),
+        ],
+        OccurrenceStatus.skipped => [StatusText(strings.t('scheduled.states.skipped'), color: AppColors.muted)],
+        OccurrenceStatus.upcoming => const [],
+      },
+      if (occurrence.isHidden)
+        Text(strings.t('scheduled.hidden'), style: AppText.caption)
+      else if (occurrence.problem case final problem?)
+        StatusText(strings.t('scheduled.problems.${problem.api}')),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RecordRow(
-          title: widget.ofItem ? day : occurrence.item.title,
-          onTap: widget.ofItem ? null : () => openScheduledItem(context, occurrence.item.id),
-          amount: buttons.isEmpty ? figure : null,
-          lines: [
-            if (!widget.ofItem) Text('$day · ${isolated(occurrence.item.account.name)}', style: AppText.caption),
-            ...switch (occurrence.status) {
-              OccurrenceStatus.overdue => [StatusText(strings.t('scheduled.states.overdue'))],
-              OccurrenceStatus.due => [StatusText(strings.t('scheduled.states.due'))],
-              OccurrenceStatus.posted => [
-                StatusText(strings.t('scheduled.states.posted.${direction.name}'), color: AppColors.positive),
-              ],
-              OccurrenceStatus.skipped => [StatusText(strings.t('scheduled.states.skipped'), color: AppColors.muted)],
-              OccurrenceStatus.upcoming => const [],
-            },
-            if (occurrence.isHidden)
-              Text(strings.t('scheduled.hidden'), style: AppText.caption)
-            else if (occurrence.problem case final problem?)
-              StatusText(strings.t('scheduled.problems.${problem.api}')),
-          ],
-        ),
+        // A row by itself is as high as a finger, which leaves a gap when only a day stands over the buttons.
+        if (lines.isEmpty && buttons.isNotEmpty)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.cardPadding,
+              AppSpacing.md,
+              AppSpacing.cardPadding,
+              AppSpacing.sm,
+            ),
+            child: Text(day, style: AppText.rowTitle),
+          )
+        else
+          RecordRow(
+            title: widget.ofItem ? day : occurrence.item.title,
+            onTap: widget.ofItem ? null : () => openScheduledItem(context, occurrence.item.id),
+            amount: buttons.isEmpty ? figure : null,
+            lines: lines,
+          ),
         if (buttons.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(

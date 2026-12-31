@@ -403,6 +403,19 @@ void main() {
     expect(byKey('scheduled-amount EGP'), findsOneWidget);
   });
 
+  testWidgets('a problem under more details is brought into view', (tester) async {
+    await add(tester);
+    await fill(tester, 'scheduled-title', 'الإيجار');
+    await fill(tester, 'scheduled-amount EGP', '8000');
+    await tapKey(tester, 'scheduled-more');
+    await choose(tester, 'scheduled-end', t('scheduled.ends.after'));
+    await tapKey(tester, 'scheduled-save');
+    await tester.pumpAndSettle();
+    final problem = find.text(t('scheduled.form.missing.times', params: {'most': 1200}));
+    expect(problem.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(problem).dy, lessThan(tester.getTopLeft(byKey('form-error')).dy));
+  });
+
   testWidgets('without the neighbouring modules only their rows are missing', (tester) async {
     final h = await add(
       tester,

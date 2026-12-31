@@ -110,6 +110,9 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
     'kind', 'title', 'amount', 'account_id', 'category_id', 'contact_id', 'posting_mode', 'schedule', //
   ];
 
+  /// Those under "more details".
+  static const _foldedFields = ['schedule.ends_on', 'schedule.total_occurrences', 'contact_id'];
+
   bool get _isUsual => usualRhythms.contains((frequency: _draft.frequency, interval: _draft.interval));
   bool get _hasMore => _draft.end != ScheduleEnd.never || _draft.contact != null;
   FlowDirection get _direction => _draft.kind.direction;
@@ -220,7 +223,7 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
     setState(() {
       _error = error;
       // Nothing that is wrong may be folded away.
-      if (['schedule.ends_on', 'schedule.total_occurrences', 'contact_id'].any((name) => _wrong(name) != null)) {
+      if (_foldedFields.any((name) => _wrong(name) != null)) {
         _more = true;
       }
       if (_wrong('amount') != null) _amountShown = true;
@@ -229,14 +232,20 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
   }
 
   final _whenKey = GlobalKey();
+  final _foldedKey = GlobalKey();
 
   /// The first field with a message may be out of sight.
   void _scrollTo(ValidationFailure error) {
-    final isAbove = error.fields.keys.any((name) => !name.startsWith('schedule') && name != 'contact_id');
+    final names = error.fields.keys;
+    final part = names.every(_foldedFields.contains)
+        ? _foldedKey
+        : names.every((name) => name.startsWith('schedule') || _foldedFields.contains(name))
+        ? _whenKey
+        : null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_whenKey.currentContext case final part? when !isAbove) {
-        unawaited(Scrollable.ensureVisible(part, duration: const Duration(milliseconds: 200), curve: Curves.easeOut));
+      if (part?.currentContext case final shown?) {
+        unawaited(Scrollable.ensureVisible(shown, duration: const Duration(milliseconds: 200), curve: Curves.easeOut));
       } else {
         _scrollUp();
       }
@@ -666,7 +675,7 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
           onPressed: () => setState(() => _more = !_more),
         ),
       ),
-      if (_more) ..._folded(context),
+      if (_more) Column(key: _foldedKey, crossAxisAlignment: CrossAxisAlignment.stretch, children: _folded(context)),
     ];
   }
 
