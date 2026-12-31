@@ -13,10 +13,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Removes the private accounts a user has in the workspaces of others, with everything recorded in them.
  *
- * Two kinds of private transactions are also part of something shared: one that pays a due, and one whose other side is on
- * an account of somebody else. Without them the due would no longer be paid and the transfer would come from nowhere. Of
- * those the amount and the day stay, which the others see already, on an account without a name that nobody can open; what
- * it was for goes.
+ * Three kinds of private transactions are also part of something shared: one that pays a due, one recorded for a repeating
+ * item of everybody, and one whose other side is on an account of somebody else. Without them the due would no longer be
+ * paid and the transfer would come from nowhere. Of those the amount and the day stay, which the others see already, on an
+ * account without a name that nobody can open; what it was for goes.
  *
  * It writes with plain queries on purpose. The Actions of those modules log what they delete, tell each other about it and
  * refuse most of it (a posted transaction is voided, never deleted), and here nothing may be left to tell.
@@ -42,10 +42,13 @@ final class ErasePrivateAccounts
 
         $this->deleteFiles($workspaceId, $entries);
         DB::table('taggables')->where('workspace_id', $workspaceId)->where('taggable_type', 'transaction')->whereIn('taggable_id', $entries()->select('transactions.id'))->delete();
+        // With their days. One day of a shared item can still have been paid from here, and that transaction is kept below.
+        DB::table('scheduled_items')->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->delete();
         DB::table('reconciliations')->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->delete();
 
         $entries()
             ->whereNotExists(fn (Builder $payment) => $payment->from('due_payments')->whereColumn('due_payments.transaction_id', 'transactions.id'))
+            ->whereNotExists(fn (Builder $day) => $day->from('scheduled_occurrences')->whereColumn('scheduled_occurrences.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $side) => $side->from('transactions as other')
                 ->whereColumn('other.transfer_group_id', 'transactions.transfer_group_id')
                 ->whereColumn('other.id', '<>', 'transactions.id')

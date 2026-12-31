@@ -17,6 +17,7 @@ return [
         'signed_out_at' => 'Signed out at', 'statement_balance' => 'Balance on the statement', 'status' => 'Status', 'tags' => 'Tags',
         'terms_accepted_at' => 'Agreed to the terms at', 'terms_version' => 'Version of the terms', 'timezone' => 'Time zone', 'title' => 'Title',
         'transaction_id' => 'Transaction ID', 'transfer_id' => 'Transfer ID', 'type' => 'Type', 'uploaded_at' => 'Uploaded at', 'vendor' => 'Vendor',
-        'void_reason' => 'Reason for voiding',
+        'void_reason' => 'Reason for voiding', 'frequency' => 'Repeats', 'interval' => 'Every', 'starts_on' => 'First day', 'ends_on' => 'Last day',
+        'total_occurrences' => 'Number of times', 'next_on' => 'Next on', 'posting_mode' => 'Recorded',
     ],
 ];

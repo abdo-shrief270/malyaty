@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -136,6 +137,27 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     expect(User::withTrashed()->find($user->id)->purged_at->equalTo($row->purged_at))->toBeTrue();
 });
 
+it('removes repeating items of a private account, and keeps the day of a shared one paid from it', function () {
+    $this->travelTo('2026-03-15 10:00:00');
+    $workspace = Tenants::workspace();
+    $user = Tenants::member($workspace, Role::ADMIN);
+    $mine = privateAccount($workspace, $user, 'Secret savings');
+    $own = repeatingItem($workspace, $mine, ['title' => 'Secret subscription'], by: $user);
+    $rent = repeatingItem($workspace, Accounts::make($workspace), ['title' => 'Rent of everybody', 'schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-20']]);
+    $day = occurrenceOf($workspace, $rent, '2026-03-20');
+    Tenants::as($this, $user, $workspace)->postJson("/api/v1/scheduled-occurrences/{$day->id}/confirm", ['account_id' => $mine->id, 'occurred_on' => '2026-03-15'])->assertOk();
+
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Secret'))->toBe([])->and(mentions($own->id))->toBe([])
+        ->and(daysOf($workspace, $rent, 1))->toBe([['2026-03-20', 'posted', true]]);
+    assertScheduleAddsUp($workspace);
+    Transactions::assertBalanced($workspace);
+});
+
 it('removes private accounts in the workspace of others and keeps what was shared of them right', function () {
     $workspace = Tenants::workspace();
     $user = Tenants::member($workspace, user: User::factory()->create(['locale' => 'en']));
@@ -214,7 +236,9 @@ it('has decided for every table what happens to a person in it', function () {
         // The record of support access: who, when and why, with no name in it.
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
         'attachments.uploaded_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'reconciliations.created_by', 'tags.created_by',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'reconciliations.created_by', 'scheduled_items.created_by',
+        // Private exactly when its account is, and goes with it.
+        'scheduled_items.owner_user_id', 'tags.created_by',
         'transaction_templates.created_by', 'transaction_templates.user_id',
         'transactions.approved_by', 'transactions.created_by', 'transactions.owner_user_id',
         'user_devices.user_id', 'user_ui_prefs.user_id',
