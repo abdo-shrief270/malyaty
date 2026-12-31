@@ -51,12 +51,21 @@ a{display:inline-flex;align-items:center;min-height:3rem;padding:0 1.25rem;borde
 }
 
 /**
- * The service worker. It does one thing: when a page cannot be loaded it answers with the offline page, which it
- * carries inside itself. It keeps nothing on the device, neither pages nor answers of the API: this app shows people's
- * money, and what is on a phone outlives signing out. Every other request passes it by.
+ * The service worker. It does two things. When a page cannot be loaded it answers with the offline page, which it carries
+ * inside itself; every other request passes it by. And it shows what comes by push, and opens the app at it.
+ *
+ * It keeps nothing on the device, neither pages nor answers of the API: this app shows people's money, and what is on a
+ * phone outlives signing out.
+ *
+ * What the API sends (WP-603): `{ id, workspace_id, title, body, lang, target: { kind, id } | null }`. An address in it would
+ * not be used: a tap leads to our own page /app/notifications/open, which gets the ids and finds the way (layers/notifications).
+ * A window of the app that is open already is told the same, `{ type: 'notification-open', query }`, and goes there itself, so
+ * that what is being typed in it is asked about first. `{ type: 'push-changed' }` says that the browser has a new address.
  */
 export function serviceWorker(): string {
+  const texts = { ar: { title: ar.app.name, body: ar.push.unreadable }, en: { title: en.app.name, body: en.push.unreadable } }
   return `const pages = ${JSON.stringify({ ar: offlinePage('ar'), en: offlinePage('en') })}
+const texts = ${JSON.stringify(texts)}
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 self.addEventListener('fetch', (event) => {
@@ -73,6 +82,69 @@ self.addEventListener('fetch', (event) => {
       })
     }),
   )
+})
+
+const isId = (value) => typeof value === 'string' && /^[0-9a-z]{26}$/i.test(value)
+const isKind = (value) => typeof value === 'string' && /^[a-z_]{1,40}$/.test(value)
+function read(data) {
+  try {
+    const message = data.json()
+    return typeof message.title === 'string' && message.title.trim() ? message : null
+  } catch {
+    return null
+  }
+}
+
+self.addEventListener('push', (event) => {
+  // Something has to be shown for every push, or the browser takes the permission away.
+  const message = read(event.data) || {}
+  const lang = ['ar', 'en'].includes(message.lang) ? message.lang : /^ar\\b/i.test(self.navigator.language) ? 'ar' : 'en'
+  const text = message.title ? { title: message.title, body: typeof message.body === 'string' ? message.body : '' } : texts[lang]
+  const target = message.target || {}
+  const query = isId(message.id) && isId(message.workspace_id) ? { workspace: message.workspace_id, notification: message.id } : null
+  if (query && isKind(target.kind) && isId(target.id)) Object.assign(query, { kind: target.kind, id: target.id })
+  event.waitUntil(
+    self.registration.showNotification(text.title, {
+      body: text.body,
+      lang,
+      dir: lang === 'ar' ? 'rtl' : 'ltr',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/badge-96.png',
+      tag: isId(message.id) ? message.id : 'notification',
+      data: { lang, query },
+    }),
+  )
+})
+
+const windows = async () =>
+  (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((client) => /^(\\/en)?\\/app(\\/|$)/.test(new URL(client.url).pathname))
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const { lang, query } = event.notification.data
+  const open = async () => {
+    // The one that was used last comes first.
+    const [client] = await windows()
+    if (client) {
+      try {
+        await client.focus()
+        return client.postMessage({ type: 'notification-open', query })
+      } catch {
+        // It may not come to the front: another one opens.
+      }
+    }
+    return self.clients.openWindow((lang === 'en' ? '/en' : '') + '/app/notifications' + (query ? '/open?' + new URLSearchParams(query) : ''))
+  }
+  event.waitUntil(open())
+})
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const renew = async () => {
+    // Only the app can tell the API, since that takes the session: at once if it is open, else when it starts next.
+    if (!event.newSubscription && event.oldSubscription) await self.registration.pushManager.subscribe(event.oldSubscription.options).catch(() => undefined)
+    for (const client of await windows()) client.postMessage({ type: 'push-changed' })
+  }
+  event.waitUntil(renew())
 })
 `
 }

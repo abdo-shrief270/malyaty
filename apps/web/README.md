@@ -50,8 +50,9 @@ manifest per language (`/manifest.webmanifest`, `/en/manifest.webmanifest`) with
 worker `/sw.js`. `useInstall()` is behind "Install the app" in the menu and the notice on the home page of a phone: it opens
 the browser's own question where there is one, else the steps to do it by hand (every browser on an iPhone).
 
-The service worker stores nothing on the device. It only answers with an offline page when a page cannot be loaded. Keep it
-that way: what it stored of somebody's money would stay on the phone after they sign out. It is not registered under
+The service worker stores nothing on the device. It answers with an offline page when a page cannot be loaded, and shows what
+comes by push (`layers/notifications` turns that on; a tap opens `/app/notifications/open`, never an address out of the push).
+Keep it that way: what it stored of somebody's money would stay on the phone after they sign out. It is not registered under
 `pnpm dev`, and browser tests run without it except `tests/e2e/install.spec.ts`.
 
 ## Claude
