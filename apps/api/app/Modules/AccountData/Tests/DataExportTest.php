@@ -5,6 +5,7 @@ use App\Modules\AccountData\Models\DataExport;
 use App\Modules\AccountData\Notifications\DataExportReady;
 use App\Modules\AccountData\Support\Csv;
 use App\Modules\AccountData\Support\WorkspaceExport;
+use App\Modules\Accounts\Actions\UpdateAccount;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
@@ -213,6 +214,24 @@ it('takes along budgets, envelopes and goals', function () {
         ->and($all['goal_contributions'][0])->toMatchArray(['Goal' => 'Car', 'Amount' => '2.50', 'Note' => 'Bonus', 'Recorded by' => $member->name]);
     $own = tablesOf($workspace, $member, false);
     expect([$own['budgets'], $own['goals'], count($own['goal_contributions'])])->toBe([[], [], 1])->and($own)->not->toHaveKey('envelopes');
+});
+
+it('leaves out the account and the transaction of a goal that somebody else has hidden', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'goals');
+    $member = Tenants::member($workspace);
+    $box = Accounts::make($workspace, ['name' => 'Box'], as: $member);
+    $goal = goalOf($workspace, data: ['account_id' => $box->id]);
+    putAside($workspace, $goal, 250, $income = Transactions::income($workspace, $box, 250, as: $member));
+    app()->setLocale('en');
+    $read = function () use ($workspace): array {
+        $tables = tablesOf($workspace, $workspace->owner, true);
+
+        return [$tables['goals'][0]['Account'], $tables['goal_contributions'][0]['Transaction ID'], $tables['goal_contributions'][0]['Amount']];
+    };
+    expect($read())->toBe(['Box', $income->id, '2.50']);
+    Tenants::within($workspace, fn () => app(UpdateAccount::class)->handle($box, ['visibility' => 'private']), as: $member);
+    expect($read())->toBe(['', '', '2.50']);
 });
 
 it('leaves out what the role does not show', function () {
