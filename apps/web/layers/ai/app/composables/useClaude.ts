@@ -29,7 +29,7 @@ export function useClaudeReset(): (change: 'user' | 'workspace') => void {
 export function useClaude() {
   const nuxtApp = useNuxtApp()
   // At the time of the call: the layer's plugin asks for this composable before the API client is there.
-  const api = () => nuxtApp.runWithContext(() => useApi())
+  const api = () => nuxtApp.runWithContext(() => useApi()) as ReturnType<typeof useApi>
   const consent = useClaudeState()
 
   const isLoaded = computed(() => consent.value !== null)
@@ -40,7 +40,7 @@ export function useClaude() {
   function load(force = false): Promise<void> {
     if (consent.value && !force) return Promise.resolve()
     const asOf = users
-    loading ??= api()
+    return (loading ??= api()
       .get<ApiData<AiConsent>>('/me/ai')
       .then(({ data }) => {
         if (asOf === users) consent.value = data
@@ -48,8 +48,7 @@ export function useClaude() {
       .catch(() => undefined)
       .finally(() => {
         if (asOf === users) loading = null
-      })
-    return loading
+      }))
   }
 
   async function agree(): Promise<void> {

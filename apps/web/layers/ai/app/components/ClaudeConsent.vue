@@ -18,6 +18,7 @@ const points = [
 
 async function agree(): Promise<void> {
   const { ok } = await form.run(claude.agree)
+  // Only a parent that keeps this on the screen hears it; others watch `hasAgreed`.
   if (ok) emit('agreed')
 }
 </script>
