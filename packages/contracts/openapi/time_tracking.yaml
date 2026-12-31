@@ -215,10 +215,10 @@ components:
         billable_minutes: { type: integer, minimum: 0 }
         not_invoiced_minutes: { type: integer, minimum: 0, description: "Billable, and on no invoice and no draft." }
         not_invoiced_worth:
-          allOf: [{ $ref: "#/components/schemas/Money" }]
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
           description: >-
-            What `not_invoiced_minutes` come to at the hourly rate of their projects, in the base currency at today's rates. Time of a
-            project without a rate is not in it.
+            Null for a caller without `projects.view`: it would tell the hourly rate. What `not_invoiced_minutes` come to at
+            the hourly rate of their projects, in the base currency at today's rates. Time of a project without a rate is not in it.
         is_converted: { $ref: "#/components/schemas/DueIsConverted" }
         unconverted_currencies: { $ref: "#/components/schemas/DueUnconvertedCurrencies" }
     TimeWeekWidget:

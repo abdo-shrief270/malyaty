@@ -394,7 +394,8 @@ paths:
         With `transaction_id` a transaction that is recorded already pays the due. The caller has to see it, it is not void
         and no transfer, it goes the right way (an income for a receivable, an expense for a payable), and its contact is
         that of the due or none. One without a contact gets that of the due when the caller may change the transaction and
-        nothing else stands against it; otherwise it stays without. No more than its own amount can be tied to dues; when it
+        nothing else stands against it; otherwise it stays without. In the same way its line gets the project of the due, when it
+        has only one line and that has no project. No more than its own amount can be tied to dues; when it
         is in another currency than the due it pays this due alone, with whatever `amount` that is worth. Without `amount` it
         pays the smaller of what is left of the due and of the transaction; when nothing is left of one of them the answer is
         `409 due_over_settled` or `409 transaction_over_used`, as for an amount that is too much.

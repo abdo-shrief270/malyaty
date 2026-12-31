@@ -13,6 +13,7 @@ return [
     'items_needed' => 'Send the items again: they belong to the project and currency from before.',
     'other_currency' => 'Enter this amount in the currency of the invoice.',
     'discount_too_large' => 'The discount cannot be more than the items come to.',
+    'discount_needed' => 'Enter the discount again: it was in the currency from before.',
     'amount_too_large' => 'The amount cannot be this large.',
     'due_before_issued' => 'The day to pay by cannot be before the day of the invoice.',
     'number_taken' => 'Another invoice has this number.',
@@ -24,9 +25,12 @@ return [
     'work_needs_project' => 'Choose the project first.',
     'milestone_unknown' => 'This milestone does not exist in this project.',
     'time_unknown' => 'Some of this time is not in this project, or the client does not pay for it.',
+    'too_much_time' => 'One invoice takes at most :most time entries. Put the rest on another one.',
     'work_twice' => 'This is on another line already.',
 
     'to_needed' => 'This client has no email address. Enter one.',
+    'to_invalid' => 'Mail cannot be sent to this address. Check it, or enter another one.',
+    'client_address_invalid' => 'Mail cannot be sent to the email address of this client. Correct it, or enter another one here.',
     'email_not_verified' => 'Confirm your email address first, then send the invoice.',
     'logo_invalid' => 'Choose a PNG or JPEG picture of at most 1 MB and 2000 pixels a side.',
 ];

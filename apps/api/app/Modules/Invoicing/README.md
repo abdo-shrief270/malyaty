@@ -25,18 +25,24 @@ delete                   void
 
 `invoice_settings.next_number` moves only when an invoice is issued, under the lock of that row and in the same transaction. So there
 are no gaps and no number twice. A typed number moves it only when it is the next one; any other is skipped when its turn comes.
+When a draft then gives such a number up (deleted, or another one or none typed), the counter goes back to it
+(`InvoiceSettings::giveBack()`), under the same lock, and from there skips what is taken.
 
 ## Mail
 
 `Actions\SendInvoice` counts the mail towards both limits (`config/invoicing.php`), issues a draft, notes who it went to, and queues
 `Jobs\SendInvoiceMail` for after the commit. The job is encrypted. It makes the PDF, and what it throws never repeats an address:
-that would end in the log. What somebody typed is escaped and never becomes a link. Neither the activity log nor any event
+that would end in the log. An address the mailer would refuse is refused before the invoice is issued, that of the client
+too. What somebody typed is escaped and never becomes a link. Neither the activity log nor any event
 says where it went.
 
 ## PDF
 
 `Support\InvoicePdf` makes the data and `resources/pdf/invoice.typ` the page; nothing is stored. `Support\Display` writes amounts and
-days as the app does, and marks the direction of typed lines: without it "+20 100 123" would be turned around inside Arabic. To look
+days as the app does, and says the direction of typed lines and of the Latin parts in them: without it "+20 100 123" would be turned
+around inside Arabic. No mark goes into the text for that or for breaking a long word, as whoever copies an IBAN would get it too. A
+word of up to 64 characters stays in one piece, smaller when the page is too narrow for it; what is left of a longer one goes on
+the next line. After a change look at the text too: `pdftotext invoice.pdf -`. To look
 at a page, write `InvoicePdf::data()` to `data.json` beside a copy of the template and run
 `typst compile --font-path resources/pdf/fonts main.typ page-{p}.png`.
 

@@ -81,6 +81,34 @@ it('counts a payment for its project, whoever makes it and however', function ()
     expect(($this->numbers)("{$this->project->id}/profitability"))->toMatchArray(['income' => money(1000), 'open' => money(3000)]);
 });
 
+it('puts the project on the line of a transaction that is linked', function () {
+    $account = Accounts::make($this->workspace);
+    $link = function (array $data = [], $user = null) use ($account) {
+        $transaction = Transactions::income($this->workspace, $account, 100, $data);
+        $milestone = milestoneOf($this->workspace, $this->project, 100, isDue: true);
+        ($this->client)($user)->postJson("/api/v1/dues/{$milestone->due_id}/settle", ['transaction_id' => $transaction->id])->assertCreated()->assertContract();
+
+        return stored($this->workspace, $transaction);
+    };
+    $linked = $link(['description' => 'Bank']);
+    expect($linked->lines->sole()->project_id)->toBe($this->project->id)->and($linked->lines->sole()->amount)->toBe(100)->and($linked->contact_id)->toBe($this->project->contact_id)
+        ->and(($this->numbers)("{$this->project->id}/profitability"))->toMatchArray(['income' => money(100)]);
+
+    // What it says already stays.
+    $other = projectOf($this->workspace);
+    expect($link(['lines' => [['project_id' => $other->id]]])->lines->sole()->project_id)->toBe($other->id)
+        ->and($link(['lines' => [['amount' => Money::of(60, 'EGP')], ['amount' => Money::of(40, 'EGP')]]])->lines->pluck('project_id')->all())->toBe([null, null]);
+    // Somebody who may pay the due and not change the transaction, and a project that takes nothing: the due is paid all the same.
+    $clerk = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Clerk', ['dues.view', 'dues.update', 'dues.manage', 'transactions.view', 'transactions.create', 'accounts.view']));
+    expect($link(user: $clerk)->lines->sole()->project_id)->toBeNull();
+    $milestone = milestoneOf($this->workspace, $this->project, 100, isDue: true);
+    Features::disable($this->workspace, 'projects');
+    $transaction = Transactions::income($this->workspace, $account, 100);
+    ($this->client)()->postJson("/api/v1/dues/{$milestone->due_id}/settle", ['transaction_id' => $transaction->id])->assertCreated();
+    $linked = stored($this->workspace, $transaction);
+    expect($linked->lines->sole()->project_id)->toBeNull()->and($linked->contact_id)->toBe($this->project->contact_id);
+});
+
 it('takes a payment for a project that is gone', function (bool $isOff) {
     $milestone = milestoneOf($this->workspace, $this->project, 4000, isDue: true);
     // Not by the API, which refuses to delete it.

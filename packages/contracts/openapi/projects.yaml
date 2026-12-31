@@ -2,7 +2,8 @@
 #
 # A project is work for one contact, for a fixed price or by the hour. The whole workspace shares it: there are no private
 # projects. Rights: `projects.view`; `projects.create`; `projects.update` and `projects.delete` reach what the caller made, with
-# `projects.manage` every project. Whoever may change a project may change its milestones. Each project says in `can` what the
+# `projects.manage` every project. Whoever may change a project may change its milestones. Only they put one on an invoice
+# (invoicing.yaml), whatever its status. Each project says in `can` what the
 # caller may do with it.
 #
 # Where the numbers come from:
@@ -253,7 +254,8 @@ paths:
       summary: Change a milestone
       description: >-
         Needs `projects.update` on the project. For one that is `planned` or `due`; the client then owes the new amount on the new
-        day. The amount cannot go below what is paid of it (`422` on `amount`); exactly that much makes it `paid`.
+        day. The amount cannot go below what is paid of it (`422` on `amount`); exactly that much makes it `paid`. While it is on
+        a draft invoice its amount stays, and the title and the day can change.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -273,7 +275,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`milestone_is_fixed`: it is paid or on an issued invoice."
+          description: "`milestone_is_fixed`: it is paid or on an issued invoice. `milestone_on_invoice`: another `amount` while it is on a draft invoice."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/ValidationFailed" }
     delete:

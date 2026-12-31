@@ -12,7 +12,7 @@ minutes by project, and the entries that go on an invoice.
 - Time on an invoice, a draft included, stays as it is (`409 time_entry_invoiced`). Which time that is only invoicing knows:
   `BillableWork::invoicesOfTime()` and `whereInvoiced()`.
 - An entry has no price. The rate is that of the project when the time goes on an invoice, and `not_invoiced_worth` is
-  calculated with the rate of today.
+  calculated with the rate of today. Without `projects.view` it is null, as it would tell the rate.
 
 ## Lock order
 

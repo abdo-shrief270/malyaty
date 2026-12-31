@@ -10,6 +10,7 @@ use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Projects\Models\Milestone;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * For the module that puts milestones on invoices. Everything here runs inside its transaction, which has taken the turn of the
@@ -29,15 +30,19 @@ final class MilestoneBilling
     }
 
     /**
-     * Milestones that go on an invoice, a draft or an issued one, locked.
+     * Milestones that go on an invoice, a draft or an issued one, locked. The invoice takes the place of what the client owes for
+     * them by itself, so the acting member needs `update` on the project, whatever the status of a milestone is now.
      *
      * @param  list<string>  $ids
      * @return Collection<string, Milestone> by id, without those that are not there or of another project
      *
-     * @throws ApiException `409 milestone_has_payments` when one is paid by itself, wholly or in part, or a payment waits
+     * @throws ApiException `403 forbidden`; `409 milestone_has_payments` when one is paid by itself, wholly or in part, or a payment waits
      */
     public function hold(Project $project, array $ids): Collection
     {
+        if ($ids !== [] && Gate::denies('update', $project)) {
+            throw ApiException::forbidden();
+        }
         $milestones = $ids === [] ? new Collection : Milestone::query()->where('project_id', $project->id)->whereKey($ids)->orderBy('id')->lockForUpdate()->get();
         foreach ($milestones->load('due') as $milestone) {
             if ($milestone->ownDue()?->hasStandingPayments() === true) {

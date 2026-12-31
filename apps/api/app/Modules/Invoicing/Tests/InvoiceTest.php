@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Categories\Actions\SaveTag;
+use App\Modules\Categories\Models\Category;
 use App\Modules\Currency\Testing\Rates;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Invoicing\Models\Invoice;
@@ -109,6 +111,17 @@ it('changes and deletes a draft', function () {
     expect($log->pluck('action')->countBy()->all())->toBe(['invoice.created' => 1, 'invoice.updated' => 5])->and($log->toJson())->not->toContain('Thanks')->toContain('also_changed');
     ($this->client)()->deleteJson($url)->assertNoContent()->assertContract();
     ($this->client)()->getJson($url)->assertApiError(404, 'not_found')->assertContract();
+});
+
+it('asks for the discount again in another currency', function () {
+    $url = '/api/v1/invoices/'.invoiceOf($this->workspace, ['contact_id' => $this->contact->id, 'discount' => Money::of(100, 'EGP')])->id;
+    $yen = ['currency' => 'JPY', 'items' => [['description' => 'x', 'unit_amount' => money(500, 'JPY')]]];
+    ($this->client)()->patchJson($url, $yen)->assertValidationFailed(['discount'])->assertContract();
+    ($this->client)()->patchJson($url, [...$yen, 'project_id' => projectOf($this->workspace, $this->contact, ['currency' => 'JPY'])->id])->assertValidationFailed(['discount']);
+    ($this->client)()->patchJson($url, [...$yen, 'discount' => money(50, 'JPY')])->assertOk()->assertContract()->assertJsonPath('data.total', money(450, 'JPY'));
+    // The same currency, sent along, changes nothing about it.
+    ($this->client)()->patchJson($url, $yen)->assertOk()->assertJsonPath('data.discount', money(50, 'JPY'));
+    ($this->client)()->patchJson($url, ['currency' => 'EGP', 'items' => $this->items, 'discount' => null])->assertOk()->assertJsonPath('data.total', money(10833));
 });
 
 it('refuses bad input', function (array $data, string $field) {
@@ -244,6 +257,16 @@ it('keeps workspaces apart', function () {
     ($this->client)()->getJson('/api/v1/invoices')->assertJsonCount(0, 'data');
     foreach (['contact_id' => $theirs->contact_id, 'project_id' => projectOf($other)->id] as $field => $id) {
         ($this->client)()->postJson('/api/v1/invoices', ['items' => $this->items, $field => $id])->assertValidationFailed([$field]);
+    }
+    // Paid from what is ours.
+    $ours = '/api/v1/invoices/'.invoiceOf($this->workspace, ['contact_id' => $this->contact->id, 'number' => 'X'], isIssued: true)->id.'/pay';
+    $foreign = [
+        'account_id' => Accounts::make($other)->id,
+        'category_id' => Tenants::within($other, fn () => Category::query()->where('kind', 'income')->firstOrFail()->id),
+        'tag_ids' => [Tenants::within($other, fn () => app(SaveTag::class)->handle(null, 'Theirs'), as: $other->owner)->id],
+    ];
+    foreach ($foreign as $field => $value) {
+        ($this->client)()->postJson($ours, ['account_id' => Accounts::make($this->workspace)->id, $field => $value])->assertStatus(422)->assertContract()->assertJsonStructure(['error' => ['details' => ['fields' => [$field]]]]);
     }
     // Numbers belong to each workspace.
     expect(invoiceOf($this->workspace, ['contact_id' => $this->contact->id], isIssued: true)->number)->toBe('INV-0001');

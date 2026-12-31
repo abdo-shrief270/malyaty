@@ -111,6 +111,7 @@ it('lets the second of two wait, and decides on what the first left', function (
     'issuing what is being paid at its own due' => [['settle', 'ND', 'A', 1], ['issue', 'DN'], 'milestone_has_payments'],
     'marking due what an invoice gives back' => [['cancel_invoice', 'IM'], ['owe_milestone', 'N'], 'milestone_not_planned'],
     'taking back what an invoice gives back' => [['cancel_invoice', 'IM'], ['undo_milestone', 'N'], 'ok'],
+    'another amount for what is being put on a draft' => [['invoice_milestone', 'N', 'P'], ['reprice_milestone', 'N', 50], 'milestone_on_invoice'],
     'another currency for what is being billed' => [['invoice_time', 'T', 'P'], ['other_currency', 'P'], 'project_is_billed'],
 ]);
 
@@ -120,6 +121,21 @@ it('skips a number that is being typed', function () {
     expect(($this->do)(['issue', $issued->id]))->toBe('ok')->and(($this->answers)($other))->toBe(['ok']);
     expect(Tenants::within($this->workspace, fn () => $issued->refresh()->number))->toBe('INV-0002');
 });
+
+it('issues a number that a draft gives up at the same time', function (array $first, array $second) {
+    [$typed, $before, $issued] = array_map(fn () => invoiceOf($this->workspace, ['project_id' => $this->project->id]), range(1, 3));
+    ($this->do)(['number', $typed->id, 'INV-0001']);
+    ($this->do)(['issue', $before->id]);
+    $of = fn (array $work): array => array_map(fn (mixed $part) => ['T' => $typed->id, 'D' => $issued->id][$part] ?? $part, $work);
+    $other = ($this->start)([$of($first)], 400);
+    expect(($this->do)($of($second)))->toBe('ok')->and(($this->answers)($other))->toBe(['ok']);
+    // Either this one got it, or the next one does.
+    ($this->do)(['issue', invoiceOf($this->workspace, ['project_id' => $this->project->id])->id]);
+    expect(Tenants::within($this->workspace, fn () => Invoice::query()->whereNotNull('issued_at')->orderBy('number')->pluck('number')->all()))->toBe(['INV-0001', 'INV-0002', 'INV-0003']);
+})->with([
+    'issuing while it is deleted' => [['delete_invoice', 'T'], ['issue', 'D']], 'deleting it while another is issued' => [['issue', 'D'], ['delete_invoice', 'T']],
+    'issuing while it is changed' => [['number', 'T', 'X'], ['issue', 'D']], 'taking it off while another is issued' => [['issue', 'D'], ['number', 'T', null]],
+]);
 
 it('gets into no deadlock', function (int $seed) {
     $random = new Randomizer(new Mt19937($seed));

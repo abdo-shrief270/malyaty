@@ -7,6 +7,7 @@ use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 require_once __DIR__.'/../../TimeTracking/Tests/Helpers.php';
@@ -14,6 +15,9 @@ require_once __DIR__.'/../../TimeTracking/Tests/Helpers.php';
 /** An invoice of one item, for a project in `data` or a contact. */
 function invoiceOf(Workspace $workspace, array $data = [], int $amount = 10000, bool $isIssued = false, ?User $by = null): Invoice
 {
+    // Who puts a milestone on it needs the right to its project.
+    Auth::setUser($by ?? $workspace->owner);
+
     return Tenants::within($workspace, function () use ($data, $amount, $isIssued): Invoice {
         $invoice = app(SaveInvoice::class)->handle(null, ['items' => [['description' => 'Design', 'unit_amount' => Money::of($amount, $data['currency'] ?? 'EGP')]], ...$data]);
 

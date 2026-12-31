@@ -13,7 +13,8 @@ final class SendInvoiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'to' => ['sometimes', 'nullable', 'bail', 'string', 'max:254', SaveContactRequest::LINE, 'email'],
+            // Whether a mail can go there is looked at in the Action, for the address of the client too.
+            'to' => ['sometimes', 'nullable', 'bail', 'string', 'max:254', SaveContactRequest::LINE],
             'message' => ['sometimes', 'nullable', 'bail', 'string', 'max:1000', SaveContactRequest::TEXT],
             'copy_me' => ['filled', 'boolean'],
         ];
