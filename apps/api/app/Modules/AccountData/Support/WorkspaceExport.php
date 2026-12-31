@@ -32,6 +32,8 @@ use App\Modules\Transactions\Models\TransactionLine;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -96,6 +98,7 @@ final class WorkspaceExport
         if ($this->context->can('goals.view')) {
             $this->goals($user, $own, $folder);
         }
+        $this->chats($user, $folder);
     }
 
     /**
@@ -157,6 +160,21 @@ final class WorkspaceExport
                 $contribution->id, $contribution->goal->name, $contribution->contributed_on, $contribution->goal->currency, $this->amount($contribution->amount, $contribution->goal->currency),
                 $contribution->note, $contribution->transaction?->isVisibleTo($user) ? $contribution->transaction_id : null, $contribution->creator?->name,
             ]);
+        }
+        $csv->close();
+    }
+
+    /** What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. */
+    private function chats(User $user, string $folder): void
+    {
+        $messages = DB::table('assistant_messages as m')->join('assistant_conversations as c', 'c.id', '=', 'm.conversation_id')
+            ->where('c.workspace_id', $this->context->requireWorkspace()->workspaceId())->where('c.user_id', $user->id)->where('m.content', '!=', '');
+        if ($messages->doesntExist()) {
+            return;
+        }
+        $csv = $this->csv($folder, 'chats', ['id', 'title', 'recorded_at', 'role', 'text']);
+        foreach ($messages->select(['m.id', 'c.id as chat', 'c.title', 'm.created_at', 'm.role', 'm.content'])->lazyById(500, 'm.id', 'id') as $row) {
+            $csv->add([$row->chat, $row->title, Carbon::parse($row->created_at)->toIso8601ZuluString(), $row->role, $row->content]);
         }
         $csv->close();
     }

@@ -44,7 +44,7 @@ const waiting = computed(() => !onAccountPage.value && (workspaces.moving.value 
 // The last workspace went away while the app was open (closed, or the member was removed).
 const homeless = computed(() => workspaces.loaded.value && !workspaces.current.value && !workspaces.moving.value && !onAccountPage.value)
 watch(homeless, (value) => {
-  if (value) void navigateTo(localePath('/app/workspaces/new'))
+  if (value) void navigateTo(localePath(welcomePath()))
 })
 
 // One reminder at a time: a new account confirms its address first.

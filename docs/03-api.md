@@ -61,8 +61,9 @@ GET   /modules             PATCH /modules/{key}  { enabled }
 GET   /me/ui-prefs         PUT /me/ui-prefs
 GET   /activity
 GET   /usage
-onboarding                 GET /onboarding/personas, POST /onboarding/preview,
-                           POST /onboarding/ai-suggest, POST /onboarding/complete
+onboarding                 POST /onboarding/interpret, POST /onboarding/complete
+                           (both without a workspace: complete makes it)
+GET   /me/ai               PUT|DELETE /me/ai/consent
 suggestions                GET /suggestions, POST /suggestions/{id}/accept|dismiss|never
 ```
 
@@ -179,7 +180,9 @@ POST /hooks/{token}        public inbound endpoint (no auth, signature checked)
 imports                    POST /imports (upload), PUT /imports/{id}/mapping,
                            GET /imports/{id}/preview, POST /imports/{id}/commit
 POST /ai/receipt | /ai/text | /ai/voice      each returns a draft transaction
-assistant                  conversations CRUD, POST /assistant/conversations/{id}/messages
+assistant                  GET|POST /assistant/conversations, GET|DELETE /assistant/conversations/{id},
+                           POST /assistant/conversations/{id}/messages,
+                           POST /assistant/actions/{id}/confirm|dismiss
 GET  /assistant/insights?month=
 webhook-endpoints          CRUD + GET /webhook-endpoints/{id}/deliveries,
                            POST /webhook-deliveries/{id}/retry

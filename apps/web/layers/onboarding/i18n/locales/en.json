@@ -1,0 +1,75 @@
+{
+  "onboarding": {
+    "next": "Next",
+    "progress": "{at} of {of}",
+    "reading": "Reading what you wrote…",
+    "agree": "Agree and send",
+    "use_buttons": "Use the buttons instead",
+    "purpose": {
+      "title": "What will you use it for?",
+      "text": "Tap one. You can change it later.",
+      "personal": "My own money",
+      "personal_text": "Salary, spending and home",
+      "freelance": "Freelance work",
+      "freelance_text": "Clients, what they owe you, and your own spending",
+      "business": "My company",
+      "business_text": "A small company and the people in it",
+      "or": "Or say it in your own words",
+      "placeholder": "I am a designer, and…"
+    },
+    "name": {
+      "title": "What is your company called?",
+      "text": "The people you invite see this name.",
+      "label": "Company name",
+      "missing": "Write the name of your company."
+    },
+    "accounts": {
+      "title": "Where do you keep your money?",
+      "text": "Choose all that fit.",
+      "cash": "Cash",
+      "bank": "Bank account",
+      "wallet": "Phone wallet",
+      "wallet_hint": "Such as Vodafone Cash",
+      "credit_card": "Credit card",
+      "foreign": "Account in another currency",
+      "foreign_hint": "Such as US dollars",
+      "foreign_name": "{currency} account",
+      "none": "Skip, add them later",
+      "placeholder": "Or type it"
+    },
+    "currency": {
+      "title": "Which currency do you use most?",
+      "text": "Totals are shown in it. This one cannot be changed later.",
+      "other": "Another one? Type it"
+    },
+    "balances": {
+      "title": "How much is in each one now?",
+      "text": "About right is fine. You can correct it any time.",
+      "field": "How much is in {account}",
+      "owed": "What you owe on it",
+      "currency": "Currency of this account",
+      "skip": "Skip, start from zero"
+    },
+    "review": {
+      "title": "Is this right?",
+      "text": "This is what we will set up for you.",
+      "typed": "I filled this in from your message.",
+      "purpose": "For",
+      "purposes": {
+        "personal": "My own money",
+        "freelance": "Freelance work",
+        "business": "My company"
+      },
+      "currency": "Main currency",
+      "accounts": "Accounts",
+      "no_accounts": "None yet",
+      "modules": "Also switched on",
+      "other_currencies": "Other currencies",
+      "start": "Looks right, start",
+      "change": "Change an answer",
+      "change_one": "Change: {answer}",
+      "other_accounts": "Add or remove accounts",
+      "note": "Nothing is saved until you press start."
+    }
+  }
+}

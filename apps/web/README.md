@@ -54,6 +54,13 @@ The service worker stores nothing on the device. It only answers with an offline
 that way: what it stored of somebody's money would stay on the phone after they sign out. It is not registered under
 `pnpm dev`, and browser tests run without it except `tests/e2e/install.spec.ts`.
 
+## Claude
+
+`layers/ai` knows whether Claude can be used and whether the user agreed (`useClaude()`), and has the box to write in. It is what
+`layers/onboarding` (`/app/welcome`, where somebody without a workspace starts: `registerWelcome()`) and `layers/assistant` (the
+chat at `/app/assistant`) build on. What Claude writes is shown as text, never as HTML, and nothing it prepares is sent on without
+a tap on its card. When the words of the agreement change (`claude.consent`), raise `consent_version` in the API as well.
+
 ## Add a feature layer
 
 ```

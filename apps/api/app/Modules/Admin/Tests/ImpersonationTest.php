@@ -390,6 +390,19 @@ it('refuses every change to who may enter the workspace, so nothing outlasts the
     panelIn($workspace)->deleteJson('/api/v1/members/'.$memberRow)->assertApiError(403, 'impersonation_forbidden');
 });
 
+it('keeps the user\'s chats with Claude from support', function () {
+    $workspace = Tenants::workspace();
+    asSuperAdmin();
+    actAs($workspace->owner);
+
+    foreach ([
+        ['GET', 'assistant/conversations'], ['GET', 'assistant/conversations/'.Str::ulid()], ['POST', 'assistant/conversations'],
+        ['POST', 'assistant/conversations/'.Str::ulid().'/messages'], ['DELETE', 'assistant/conversations/'.Str::ulid()], ['POST', 'assistant/actions/'.Str::ulid().'/confirm'],
+    ] as [$method, $path]) {
+        assertAnnounced(panelIn($workspace)->json($method, '/api/v1/'.$path, ['text' => 'Hi'])->assertApiError(403, 'impersonation_forbidden')->assertContract(), $method.' '.$path);
+    }
+});
+
 it('refuses by itself what a later module adds under members, invitations and roles', function () {
     Route::middleware(['api', 'tenant'])->prefix('api/v1')->group(function (): void {
         foreach (['members/{id}/resend', 'invites/{id}/resend', 'roles/{id}/copy', 'api-tokens/{id}/rotate'] as $uri) {
