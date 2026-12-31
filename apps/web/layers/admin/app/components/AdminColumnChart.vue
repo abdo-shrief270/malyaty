@@ -42,7 +42,7 @@ const names = computed(() => {
 </script>
 
 <template>
-  <figure data-testid="column-chart">
+  <figure class="relative" data-testid="column-chart">
     <div dir="ltr" aria-hidden="true" class="mt-7 flex">
       <div class="relative w-10 shrink-0" :style="{ height: `${HEIGHT}px` }">
         <span v-for="tick in ticks" :key="tick" class="absolute end-2 translate-y-1/2 text-nav font-normal tabular-nums text-muted" :style="{ bottom: `${percent(tick)}%` }">{{ format(tick) }}</span>
@@ -70,12 +70,15 @@ const names = computed(() => {
         </div>
       </div>
     </div>
-    <table class="sr-only">
-      <caption>{{ label }}</caption>
-      <thead><tr><th scope="col">{{ nameLabel }}</th><th scope="col">{{ valueLabel }}</th></tr></thead>
-      <tbody>
-        <tr v-for="column in columns" :key="column.key"><th scope="row">{{ column.name }}</th><td>{{ format(column.value) }}</td></tr>
-      </tbody>
-    </table>
+    <!-- A table alone does not shrink to nothing: it would make the page longer. -->
+    <div class="sr-only">
+      <table>
+        <caption>{{ label }}</caption>
+        <thead><tr><th scope="col">{{ nameLabel }}</th><th scope="col">{{ valueLabel }}</th></tr></thead>
+        <tbody>
+          <tr v-for="column in columns" :key="column.key"><th scope="row">{{ column.name }}</th><td>{{ format(column.value) }}</td></tr>
+        </tbody>
+      </table>
+    </div>
   </figure>
 </template>
