@@ -127,10 +127,48 @@ it('puts a transaction on a project, and only while projects are on', function (
     expect($hasField())->toBe(['record_transaction' => false, 'change_transaction' => false]);
 });
 
+it('shows what becomes of the stages with another currency, and with the project', function () {
+    $project = projectFor($this, ['contract_amount' => egp(300000)]);
+    foreach (['Design' => 100000, 'Build' => 200050] as $title => $amount) {
+        made($this, "projects/{$project['id']}/milestones", ['title' => $title, 'amount' => egp($amount)]);
+    }
+    $lines = fn (array $card): array => array_map(fn (array $row): array => [$row['label'], $row['was'], $row['value']], $card['rows']);
+    $kwd = fn (int $amount): array => ['amount' => $amount, 'currency' => 'KWD'];
+
+    $change = proposed($this, 'save_project', ['project_id' => $project['id'], 'currency' => 'KWD']);
+    expect($lines($change['card']))->toBe([
+        ['Currency', 'EGP', 'KWD'], ['Price', egp(300000), $kwd(3000000)],
+        ['Stage', null, 'Design'], ['Price', egp(100000), $kwd(1000000)], ['Stage', null, 'Build'], ['Price', egp(200050), $kwd(2000500)],
+    ]);
+
+    // One more stage since: it is shown before it is changed too.
+    made($this, "projects/{$project['id']}/milestones", ['title' => 'Test', 'amount' => egp(100)]);
+    confirm($this, $change['id'])->assertApiError(409, 'assistant_action_changed');
+    confirm($this, $change['id'])->assertOk();
+    expect(array_column(read($this, "projects/{$project['id']}")['milestones'], 'amount'))->toBe([$kwd(1000000), $kwd(2000500), $kwd(1000)]);
+
+    $delete = proposed($this, 'delete_record', ['type' => 'project', 'id' => $project['id']]);
+    expect($delete['card'])->toMatchArray(['button' => 'Delete', 'done' => 'Deleted', 'note' => 'It is deleted for good, with its stages.'])->and($lines($delete['card']))->toBe([
+        ['Name', null, 'Website'], ['With', null, 'Delta'],
+        ['Stage', null, 'Design'], ['Price', null, $kwd(1000000)], ['Stage', null, 'Build'], ['Price', null, $kwd(2000500)], ['Stage', null, 'Test'], ['Price', null, $kwd(1000)],
+    ]);
+});
+
+it('says that paying what is owed for a stage pays the stage', function () {
+    $project = projectFor($this);
+    $stage = made($this, "projects/{$project['id']}/milestones", ['title' => 'Design', 'amount' => egp(100000)]);
+    $due = made($this, "projects/{$project['id']}/milestones/{$stage['id']}/due", [])['due_id'];
+
+    $part = proposed($this, 'settle_due', ['due_id' => $due, 'account_id' => $this->cash->id, 'amount' => '400']);
+    expect(rows($part['card']))->not->toHaveKey('Status of the stage');
+    $paid = proposed($this, 'settle_due', ['due_id' => $due, 'account_id' => $this->cash->id]);
+    expect(rows($paid['card']))->toMatchArray(['Status of the stage' => ['Waiting to be paid', 'Paid']]);
+});
+
 it('deletes a project nothing is on', function () {
     $project = projectFor($this);
     $delete = proposed($this, 'delete_record', ['type' => 'project', 'id' => $project['id']]);
-    expect($delete['card'])->toMatchArray(['title' => 'Delete this project?', 'is_danger' => true])->and(rows($delete['card']))->toBe(['Name' => 'Website', 'With' => 'Delta'])
+    expect($delete['card'])->toMatchArray(['title' => 'Delete this project?', 'is_danger' => true, 'note' => 'It is deleted for good.'])->and(rows($delete['card']))->toBe(['Name' => 'Website', 'With' => 'Delta'])
         ->and(read($this, 'projects'))->toHaveCount(1);
     confirm($this, $delete['id'])->assertOk();
     expect(read($this, 'projects'))->toBe([]);

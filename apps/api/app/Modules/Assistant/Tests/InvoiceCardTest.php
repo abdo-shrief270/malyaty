@@ -135,7 +135,7 @@ it('issues an invoice on the tap, without a gap in the numbers and without a mai
     Queue::fake()->except(AnswerMessageJob::class);
     Mail::fake();
     $action = proposed($this, 'save_invoice', ['contact_id' => $this->client['id'], 'lines' => [['description' => 'Logo', 'price' => '1000']], 'issue' => true]);
-    expect($action['card'])->toMatchArray(['title' => 'Issue this invoice', 'summary' => 'INV-0001', 'amount' => egp(100000), 'note' => 'The client owes you this from now on. After this it can be cancelled, but not changed. No email is sent.'])
+    expect($action['card'])->toMatchArray(['title' => 'Issue this invoice', 'button' => 'Issue', 'done' => 'Issued', 'summary' => 'INV-0001', 'amount' => egp(100000), 'note' => 'The client owes you this from now on. After this it can be cancelled, but not changed. No email is sent.'])
         ->and(rows($action['card']))->toMatchArray(['Invoice' => 'INV-0001', 'With' => 'Delta', 'Line' => 'Logo', 'Date' => '2026-12-31', 'Due on' => '2027-01-14'])
         ->and(read($this, 'invoices'))->toBe([])->and(read($this, 'dues'))->toBe([])->and(($this->nextNumber)())->toBe(1);
 
@@ -164,7 +164,7 @@ it('emails an issued invoice on the tap, once, and nothing before it', function 
     // As often as they like: a card costs none of the mails of the hour.
     proposed($this, 'send_invoice', $input);
     $action = proposed($this, 'send_invoice', [...$input, 'to' => 'boss@delta.example', 'message' => 'As agreed.']);
-    expect($action['card'])->toMatchArray(['title' => 'Email this invoice', 'summary' => 'INV-0001', 'amount' => egp(100000), 'is_danger' => false, 'note' => 'An email cannot be taken back.'])
+    expect($action['card'])->toMatchArray(['title' => 'Email this invoice', 'summary' => 'INV-0001', 'amount' => egp(100000), 'is_danger' => false, 'note' => 'An email cannot be taken back.', 'button' => 'Send', 'done' => 'Sent'])
         ->and(rows($action['card']))->toBe(['Emailed to' => 'boss@delta.example', 'Message' => 'As agreed.', 'Invoice' => 'INV-0001', 'With' => 'Delta', 'Date' => '2026-12-31', 'Due on' => '2027-01-14'])
         ->and($sent())->toBe([])->and($this->mailJobs)->toBe(0)->and($count())->toBe([0, 0])
         ->and(read($this, "invoices/{$invoice['id']}"))->toMatchArray(['last_sent_at' => null, 'sent_count' => 0]);
@@ -225,6 +225,35 @@ it('notes that an invoice was paid, and says that it is an income', function () 
     expect(rows($rest['card']))->toMatchArray(['Status' => ['Paid in part', 'Paid']])->not->toHaveKey('Still owed');
     confirm($this, $rest['id'])->assertOk();
     expect(read($this, "invoices/{$invoice['id']}")['status'])->toBe('paid')->and(read($this, "accounts/{$this->cash->id}")['current_balance'])->toBe(egp(200000));
+});
+
+it('says that paying what is owed for an invoice pays the invoice', function () {
+    $invoice = ($this->issued)();
+    $part = proposed($this, 'settle_due', ['due_id' => $invoice['due_id'], 'account_id' => $this->cash->id, 'amount' => '400']);
+    expect(rows($part['card']))->toMatchArray(['Status of the invoice' => ['Waiting to be paid', 'Paid in part'], 'Still owed' => egp(60000)]);
+    confirm($this, $part['id'])->assertOk();
+
+    $rest = proposed($this, 'settle_due', ['due_id' => $invoice['due_id'], 'account_id' => $this->cash->id]);
+    expect(rows($rest['card']))->toMatchArray(['Status of the invoice' => ['Paid in part', 'Paid']]);
+    confirm($this, $rest['id'])->assertOk();
+    expect(read($this, "invoices/{$invoice['id']}")['status'])->toBe('paid');
+});
+
+it('shows which stages are owed again after an invoice is cancelled', function () {
+    $project = projectFor($this);
+    $stage = fn (string $title, int $amount): array => made($this, "projects/{$project['id']}/milestones", ['title' => $title, 'amount' => egp($amount)]);
+    [$owed, $planned] = [$stage('Design', 50000), $stage('Build', 70000)];
+    foreach ([$owed, $stage('Not on it', 100)] as $one) {
+        made($this, "projects/{$project['id']}/milestones/{$one['id']}/due", []);
+    }
+    $draft = made($this, 'invoices', ['project_id' => $project['id'], 'items' => array_map(fn (array $one): array => ['description' => 'Work', 'milestone_id' => $one['id']], [$owed, $planned])]);
+    $invoice = made($this, "invoices/{$draft['id']}/issue", []);
+
+    $cancel = proposed($this, 'cancel_invoice', ['invoice_id' => $invoice['id']]);
+    expect($cancel['card'])->toMatchArray(['amount' => egp(120000), 'button' => 'Cancel the invoice', 'done' => 'Cancelled'])
+        ->and(($this->list)($cancel['card']))->toBe([['Invoice', 'INV-0001'], ['With', 'Delta'], ['Project', 'Website'], ['Date', '2026-12-31'], ['Stage', 'Design'], ['Owed again', egp(50000)]]);
+    confirm($this, $cancel['id'])->assertOk();
+    expect(array_column(read($this, "projects/{$project['id']}")['milestones'], 'status', 'title'))->toBe(['Design' => 'due', 'Build' => 'planned', 'Not on it' => 'due']);
 });
 
 it('cancels an invoice, and deletes a draft', function () {

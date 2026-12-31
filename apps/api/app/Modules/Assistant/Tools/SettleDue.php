@@ -8,6 +8,12 @@ use App\Modules\Assistant\Support\ToolInput;
 
 final class SettleDue extends WriteTool
 {
+    /** What an invoice or a stage is by what is paid of its due: they follow it by themselves, also when the member may not see them. */
+    private const array FOLLOWERS = [
+        'invoice' => ['open' => 'sent', 'partial' => 'partial', 'settled' => 'paid'],
+        'milestone' => ['open' => 'due', 'partial' => 'due', 'settled' => 'paid'],
+    ];
+
     public function name(): string
     {
         return 'settle_due';
@@ -74,6 +80,10 @@ final class SettleDue extends WriteTool
             ->row('still_owed', $rest['amount'] === 0 ? null : $rest, 'money')
             ->row('status', $transaction['status'] === 'posted' ? null : $transaction['status'], 'choice')
             ->links('due', $after['id']);
+        $follower = self::FOLLOWERS[$before['kind']] ?? null;
+        if ($follower !== null) {
+            $card->change("status_of_{$before['kind']}", $follower[$before['status']] ?? null, $follower[$after['status']] ?? null, 'choice');
+        }
 
         return ReceiptPhoto::attach($card, $input, $api, $transaction['id']);
     }

@@ -42,10 +42,21 @@ final class CancelInvoice extends WriteTool
     {
         $invoice = $api->ask('POST', 'invoices/'.$input->id('invoice_id').'/void')['data'];
 
-        return Card::of('cancel_invoice', 'x')->for($invoice['number'])->amount($invoice['total'])->danger('invoice_cancelled')
+        $card = Card::of('cancel_invoice', 'x')->for($invoice['number'])->amount($invoice['total'])->danger('invoice_cancelled')
             ->row('invoice', $invoice['number'])
             ->row('contact', $invoice['contact']['name'])
             ->row('project', $invoice['project']['name'] ?? null)
             ->row('date', $invoice['issued_on'], 'date');
+        $stages = array_filter(array_column($invoice['items'], 'milestone_id'));
+        if ($stages !== []) {
+            // What the client owed for a stage before it came on the invoice, they owe again. The others are only planned again.
+            foreach ($api->get("projects/{$invoice['project']['id']}")['data']['milestones'] as $stage) {
+                if ($stage['status'] === 'due' && in_array($stage['id'], $stages, true)) {
+                    $card->row('stage', $stage['title'])->row('owed_again', $stage['amount'], 'money');
+                }
+            }
+        }
+
+        return $card;
     }
 }

@@ -92,6 +92,14 @@ final class SaveProject extends WriteTool
             ->change('ends_on', $before['ends_on'] ?? null, $after['ends_on'], 'date')
             ->change('project_status', $before['status'] ?? null, $after['status'], 'choice')
             ->change('notes', $before['notes'] ?? null, $after['notes']);
+        // Another currency writes the amounts of its stages anew.
+        $stages = array_column($before['milestones'] ?? [], null, 'id');
+        foreach ($after['milestones'] as $stage) {
+            $was = $stages[$stage['id']]['amount'] ?? $stage['amount'];
+            if ($was !== $stage['amount']) {
+                $card->row('stage', $stage['title'])->row('price', $stage['amount'], 'money', $was);
+            }
+        }
         foreach ([...$held['meta']['modules_enabled'] ?? [], ...$answer['meta']['modules_enabled']] as $feature) {
             $card->row('also_on', $feature, 'feature');
         }

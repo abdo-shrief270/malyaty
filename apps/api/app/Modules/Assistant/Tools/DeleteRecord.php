@@ -55,8 +55,14 @@ final class DeleteRecord extends WriteTool
                 ->row('line', implode(' + ', array_column($record['items'], 'description')));
         }
 
-        return $card->for($record['name'] ?? $record['title'])
+        $card->for($record['name'] ?? $record['title'])
             ->row(isset($record['title']) ? 'for' : 'name', $record['name'] ?? $record['title'])
             ->row('contact', in_array($type, ['due', 'project'], true) ? $record['contact']['name'] : null);
+        // One that anything else is on cannot be deleted, so these are only planned.
+        foreach ($record['milestones'] ?? [] as $stage) {
+            $card->note('project_gone')->row('stage', $stage['title'])->row('price', $stage['amount'], 'money');
+        }
+
+        return $card;
     }
 }
