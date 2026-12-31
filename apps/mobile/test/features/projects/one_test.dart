@@ -49,7 +49,7 @@ void main() {
       expect(inside('stage-s2', '15,000'), findsOneWidget);
       expect(inside('stage-s2', h.s('projects.stage.part_paid', {'amount': ''}).trim()), findsOneWidget);
       expect(inside('stage-s4', h.s('projects.stage.status.draft')), findsOneWidget);
-      expect(inside('stage-s4', h.s('work.draft_invoice')), findsOneWidget);
+      expect(inside('stage-s4', h.s('work.draft_invoice')), findsNothing);
       // A stage that is paid, partly paid or on a draft is not taken back or asked for again.
       for (final id in ['s1', 's2', 's4']) {
         expect(byKey('stage-done-$id'), findsNothing);

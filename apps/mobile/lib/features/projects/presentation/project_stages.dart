@@ -122,7 +122,11 @@ class _ProjectStagesState extends ConsumerState<ProjectStages> {
   Widget _row(BuildContext context, Milestone stage) {
     final Milestone(:id, :invoice, :status, :dueId) = stage;
     final isIdle = _running == null;
-    final caption = [if (invoice != null) invoiceName(context.strings, invoice), ?_day(context, stage)].join(' · ');
+    // A draft without a number is only "On a draft", which stands under it.
+    final caption = [
+      if (invoice?.number != null) invoiceName(context.strings, invoice!),
+      ?_day(context, stage),
+    ].join(' · ');
     final word = _status(context, stage);
     final bill = ref.watch(mayBillWorkProvider);
     final openInvoice = ref.watch(maySeeInvoiceProvider);

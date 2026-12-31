@@ -13,7 +13,7 @@ const timeAr = <String, String>{
   'time.form.title': 'أضف وقتًا عملته',
   'time.form.edit_title': 'تعديل الوقت',
   'time.form.project': 'المشروع',
-  'time.form.day': 'اليوم',
+  'time.form.day': 'التاريخ',
   'time.form.hours': 'ساعات',
   'time.form.minutes': 'دقائق',
   'time.form.note': 'ماذا أنجزت؟',
