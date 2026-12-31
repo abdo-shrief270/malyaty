@@ -5,6 +5,7 @@ import '../features/accounts/accounts_feature.dart';
 import '../features/contacts/contacts_feature.dart';
 import '../features/transactions/transactions_feature.dart';
 import '../features/reports/reports_feature.dart';
+import '../features/onboarding/onboarding_feature.dart';
 import 'feature.dart';
 
 // APPEND-ONLY. This is the one shared file a feature's work package touches (docs/05-work-packages.md).
@@ -28,4 +29,5 @@ final List<Feature> featureRegistry = [
   contactsFeature,
   transactionsFeature,
   reportsFeature,
+  onboardingFeature,
 ];
