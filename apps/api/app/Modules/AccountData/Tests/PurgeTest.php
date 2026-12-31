@@ -5,6 +5,8 @@ use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Admin\Actions\CloseWorkspace;
 use App\Modules\Admin\Actions\SuspendUser;
 use App\Modules\Ai\Testing\FakeClaude;
+use App\Modules\Announcements\Actions\NoteAnnouncement;
+use App\Modules\Announcements\Models\Announcement;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Feedback\Actions\AnswerFeedback;
@@ -289,6 +291,19 @@ it('removes what a deleted account wrote to us, and leaves the ideas everybody s
         ->and(DB::table('feedback_votes')->pluck('user_id')->all())->toBe([$workspace->owner_id]);
 });
 
+it('forgets which announcements a deleted account saw', function () {
+    [$user, $other] = User::factory()->count(2)->create();
+    $announcement = Announcement::query()->create(['text_ar' => 'جديد', 'text_en' => 'New', 'published_at' => now()]);
+    foreach ([$user, $other] as $person) {
+        app(NoteAnnouncement::class)->handle($person, $announcement->id, closed: true);
+    }
+
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+    expect(DB::table('announcement_people')->pluck('user_id')->all())->toBe([$other->id]);
+});
+
 it('waits for a workspace that is not gone yet', function () {
     $user = User::factory()->create();
     $workspace = Tenants::workspace($user);
@@ -321,6 +336,8 @@ it('has decided for every table what happens to a person in it', function () {
         'ai_consents.user_id', 'ai_jobs.user_id',
         // Who last changed the limits of Claude. It stays, by "Deleted account".
         'ai_settings.updated_by',
+        // What we showed a person goes with them. Who wrote it stays, by "Deleted account".
+        'announcement_people.user_id', 'announcements.created_by', 'announcements.updated_by',
         'attachments.uploaded_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
         'data_exports.user_id', 'due_payments.created_by', 'dues.created_by',
         // Messages to us go, a public idea stays without them. Votes go.

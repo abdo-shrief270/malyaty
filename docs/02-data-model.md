@@ -518,6 +518,15 @@ product_events [Analytics]   (global, append-only, no updated_at)
   -- app.used and module.used { module }: once a day, for 400 days. occurred_at is
   -- the start of that day in the default timezone, never the moment
 
+announcements [Announcements]   (global)
+  text_ar? | text_en? (both once it is published) | audience enum(all,personal,freelance,company)
+  opens? (a page of the app) | starts_at? | ends_at? | published_at? (null: a draft)
+  created_by? fk users | updated_by? fk users
+  -- draft, planned, showing or ended is worked out, never stored
+
+announcement_people [Announcements]   (global, no timestamps)
+  announcement_id fk | user_id fk | seen_at | closed_at? | unique(announcement_id, user_id)
+
 feedback_items [Feedback]   (global)
   user_id? (null: the person is gone, their public idea stayed)
   workspace_id? fk (null on delete; where they were when they wrote)
