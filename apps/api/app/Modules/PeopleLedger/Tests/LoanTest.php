@@ -203,6 +203,45 @@ it('keeps the loan and its transaction saying the same', function () {
     ($this->client)()->postJson("{$url}/void", ['reason' => 'x'])->assertOk();
 });
 
+it('does not open a loan again whose transaction is void', function () {
+    $id = ($this->lend)()->json('data.id');
+    $open = fn () => ($this->client)()->patchJson("/api/v1/dues/{$id}", ['is_cancelled' => false]);
+    ($this->client)()->patchJson("/api/v1/dues/{$id}", ['is_cancelled' => true])->assertOk();
+    // The money still counts.
+    $open()->assertOk()->assertJsonPath('data.status', 'open');
+    ($this->cancel)($id)->assertOk();
+    $open()->assertApiError(409, 'loan_is_taken_back')->assertContract();
+    ($this->client)()->getJson("/api/v1/dues/{$id}")->assertJsonPath('data.status', 'cancelled');
+    ($this->client)()->patchJson("/api/v1/dues/{$id}", ['title' => 'By mistake'])->assertOk()->assertJsonPath('data.status', 'cancelled');
+    // One without a transaction is as free as any due.
+    $old = ($this->lend)(['account_id' => null])->json('data.id');
+    ($this->cancel)($old)->assertOk();
+    ($this->client)()->patchJson("/api/v1/dues/{$old}", ['is_cancelled' => false])->assertOk()->assertJsonPath('data.status', 'open');
+});
+
+it('does not let the money of a loan pay another debt', function () {
+    $loan = ($this->lend)()->json('data.id');
+    $transaction = moneyOf($this->workspace, $loan)->id;
+    $due = ($this->client)()->postJson('/api/v1/dues', dueData($this->karim, 500000, data: ['direction' => 'payable']))->assertCreated()->json('data.id');
+    $link = fn () => ($this->client)()->postJson("/api/v1/dues/{$due}/settle", ['transaction_id' => $transaction]);
+    $link()->assertApiError(409, 'transaction_in_use')->assertContract()->assertJsonPath('error.details.module', 'people_ledger');
+    ($this->client)()->getJson("/api/v1/dues/{$due}")->assertJsonPath('data.settled.amount', 0)->assertJsonPath('data.payments', []);
+    // Without its loan it is an ordinary one.
+    ($this->client)()->deleteJson("/api/v1/dues/{$loan}")->assertNoContent();
+    $link()->assertCreated()->assertJsonPath('data.status', 'settled');
+});
+
+it('counts a transaction as income again when it is taken off the loan it was linked to', function () {
+    $income = fn (): int => ($this->client)()->getJson('/api/v1/reports/trend?from=2026-03-01&to=2026-03-31')->assertOk()->json('data.totals.income.amount');
+    $loan = ($this->lend)(['amount' => money(200000)])->json('data.id');
+    $transaction = Transactions::income($this->workspace, $this->account, 200000);
+    expect($income())->toBe(200000);
+    $payment = ($this->client)()->postJson("/api/v1/dues/{$loan}/settle", ['transaction_id' => $transaction->id])->assertCreated()->json('meta.payment_id');
+    expect($income())->toBe(0);
+    ($this->client)()->deleteJson("/api/v1/dues/{$loan}/payments/{$payment}")->assertNoContent();
+    expect($income())->toBe(200000);
+});
+
 it('lists the loans with filters and totals', function () {
     $sara = contactOf($this->workspace, 'Sara');
     $first = ($this->lend)(['due_on' => '2026-03-01'])->json('data.id');
@@ -268,6 +307,11 @@ it('does not exist in another workspace', function () {
     $client()->postJson("/api/v1/loans/{$id}/cancel")->assertNotFound()->assertContract();
     $client()->postJson('/api/v1/loans', ['direction' => 'lent', 'contact_id' => $this->karim->id, 'amount' => money(1)])->assertValidationFailed(['contact_id']);
     $client()->postJson('/api/v1/loans', ['direction' => 'lent', 'contact_id' => contactOf($other)->id, 'amount' => money(1), 'account_id' => $this->account->id])->assertValidationFailed(['account_id']);
+    // Neither a category nor a tag of ours goes on a loan of theirs.
+    $account = Accounts::make($other, ['currency' => 'EGP']);
+    $theirs = ['direction' => 'lent', 'contact_id' => contactOf($other)->id, 'amount' => money(1), 'account_id' => $account->id];
+    $client()->postJson('/api/v1/loans', [...$theirs, 'category_id' => categoryOf($this->workspace)->id])->assertValidationFailed(['category_id'])->assertContract();
+    $client()->postJson('/api/v1/loans', [...$theirs, 'tag_ids' => [tagOf($this->workspace, 'family')->id]])->assertValidationFailed(['tag_ids'])->assertContract();
     expect($client()->getJson('/api/v1/loans')->json('data'))->toBe([])->and($client()->getJson('/api/v1/people-balances')->json('data'))->toBe([]);
 
     RestrictedDatabaseRole::assume();

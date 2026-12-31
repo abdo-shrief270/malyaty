@@ -6,7 +6,9 @@ use App\Modules\Categories\Models\Category;
 use App\Modules\Categories\Support\SystemCategories;
 use App\Modules\Categories\Support\SystemCategory;
 use App\Modules\Contacts\Models\Due;
+use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Contacts\Support\PaymentCategories;
+use App\Modules\Contacts\Support\PrivateMoney;
 use App\Modules\Dashboard\Support\WidgetSources;
 use App\Modules\PeopleLedger\Listeners\KeepLoanTogether;
 use App\Modules\PeopleLedger\Support\Loans;
@@ -33,10 +35,12 @@ final class PeopleLedgerServiceProvider extends ServiceProvider
         $payments = $this->app->make(PaymentCategories::class);
         $payments->register(Due::LOAN, Due::RECEIVABLE, Loans::PAID_BACK_TO_ME);
         $payments->register(Due::LOAN, Due::PAYABLE, Loans::PAID_BACK_BY_ME);
+        $this->app->make(PrivateMoney::class)->register(Due::LOAN, fn (Due $due): bool => Loans::moneyOf($due->id)->where('visibility', Transaction::VISIBILITY_PRIVATE)->exists());
 
         $this->app->make(TransactionHolds::class)->register('people_ledger', KeepLoanTogether::holds(...));
         Event::listen('eloquent.updating: '.Transaction::class, [KeepLoanTogether::class, 'updatingTransaction']);
         Event::listen('eloquent.updating: '.Due::class, [KeepLoanTogether::class, 'updatingDue']);
+        Event::listen('eloquent.creating: '.DuePayment::class, [KeepLoanTogether::class, 'creatingPayment']);
         $this->app->make(WidgetSources::class)->register('people_balances', PeopleBalancesWidget::class);
     }
 }

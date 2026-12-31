@@ -3,6 +3,7 @@
 namespace App\Modules\PeopleLedger\Listeners;
 
 use App\Modules\Contacts\Models\Due;
+use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\PeopleLedger\Support\Loans;
 use App\Modules\PeopleLedger\Support\Refused;
@@ -42,16 +43,38 @@ final class KeepLoanTogether
 
     public function updatingTransaction(Transaction $transaction): void
     {
-        if ($transaction->isDirty(self::FIXED) && ($dueId = Loans::dueIdOf($transaction)) !== null && Due::query()->whereKey($dueId)->exists()) {
+        if ($transaction->isDirty(self::FIXED) && self::isOfLoan($transaction)) {
             throw ApiException::conflict('transaction_in_use', __('people_ledger::errors.transaction_of_loan'), ['module' => 'people_ledger']);
         }
     }
 
     public function updatingDue(Due $due): void
     {
-        if ($due->kind === Due::LOAN && $due->isDirty(['contact_id', 'direction', 'currency'])
-            && Transaction::query()->where('source', Transaction::MANUAL)->where('source_ref', Loans::reference($due->id))->where('status', '<>', Transaction::VOID)->exists()) {
+        if ($due->kind !== Due::LOAN) {
+            return;
+        }
+        if ($due->isDirty(['contact_id', 'direction', 'currency']) && Loans::moneyOf($due->id)->where('status', '<>', Transaction::VOID)->exists()) {
             throw Refused::because('loan_is_recorded');
         }
+        if ($due->isDirty('status') && $due->getRawOriginal('status') === Due::CANCELLED && Loans::moneyOf($due->id)->where('status', Transaction::VOID)->exists()) {
+            throw Refused::because('loan_is_taken_back');
+        }
+    }
+
+    /** The money of one debt does not pay another one as well. */
+    public function creatingPayment(DuePayment $payment): void
+    {
+        // Read here and not kept: it may still change before the payment is counted.
+        $transaction = $payment->transaction()->first();
+        if ($transaction !== null && self::isOfLoan($transaction)) {
+            throw ApiException::conflict('transaction_in_use', __('people_ledger::errors.loan_pays_nothing'), ['module' => 'people_ledger']);
+        }
+    }
+
+    private static function isOfLoan(Transaction $transaction): bool
+    {
+        $dueId = Loans::dueIdOf($transaction);
+
+        return $dueId !== null && Due::query()->whereKey($dueId)->exists();
     }
 }

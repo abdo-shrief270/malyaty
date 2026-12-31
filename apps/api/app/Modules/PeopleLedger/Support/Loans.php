@@ -47,6 +47,16 @@ final class Loans
     }
 
     /**
+     * The transaction of a loan, read again.
+     *
+     * @return Builder<Transaction>
+     */
+    public static function moneyOf(string $dueId): Builder
+    {
+        return Transaction::query()->where('source', Transaction::MANUAL)->where('source_ref', self::reference($dueId));
+    }
+
+    /**
      * Reads the transactions of all these loans at once, for transactionOf().
      *
      * @param  iterable<Due>  $loans

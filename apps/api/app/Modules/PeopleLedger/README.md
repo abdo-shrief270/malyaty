@@ -24,7 +24,10 @@ transaction moved it, which says which due in its `source_ref` (`loan:<due id>`)
   refused, because nobody owes money that has not moved. The transaction keeps account, amount and contact, and is
   cancelled only with the loan (`Listeners\KeepLoanTogether`, also while the module is off).
 - **The due is everybody's, the transaction may not be.** Who does not see the account is told that there is a transaction
-  and nothing about it, and cannot cancel the loan. The log does not say who lent from a private account.
+  and nothing about it, and cannot cancel the loan. The log does not say who lent from a private account, or who changes the due
+  of that loan (`PrivateMoney` of Contacts).
+- **The money of a loan pays no other due** (`409 transaction_in_use`), and a loan whose transaction is void is not opened
+  again (`409 loan_is_taken_back`).
 - Deleting the due at `/dues` lets the transaction go: it stays, as an ordinary one.
 
 ## Order of locks
