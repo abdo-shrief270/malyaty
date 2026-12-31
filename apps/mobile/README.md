@@ -103,8 +103,9 @@ its own screens (`transactions` gives accounts and contacts their links, so that
 shows nothing. `attachments` deletes with it the files it gave to other apps.
 
 Settings rows and header actions are not named by the capabilities: they show to every member who holds their
-`permission`, or to everybody without one. The API leaves a permission in the capabilities when its module is off, as
-on the web, so the screen behind such a row must still handle `403 module_disabled`.
+`permission`, or to everybody without one. The API leaves a permission in the capabilities when its module is off;
+`Capabilities.can` and `canProvider` say no then, as on the web. A module can be switched off by somebody else at any
+moment, so every screen must still handle `403 module_disabled`.
 
 Rules for a feature:
 

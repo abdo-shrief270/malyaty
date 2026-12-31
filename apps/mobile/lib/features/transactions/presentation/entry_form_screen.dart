@@ -22,6 +22,7 @@ import '../data/transactions_api.dart';
 import '../domain/entry_draft.dart';
 import '../domain/template.dart';
 import '../domain/transaction.dart';
+import 'entry_projects.dart';
 import 'parts.dart';
 import 'rate_part.dart';
 import 'templates_screen.dart';
@@ -30,13 +31,14 @@ import 'transactions_screen.dart';
 
 /// Opens the form for something that was spent, received or moved, with what is known already. It needs
 /// `transactions.create`. Without an [accountId] it starts with the account that was used last on this phone. Returns
-/// the transaction once it is saved, or null.
+/// the transaction once it is saved, or null. The [project] is its id, and is left out where the form asks for none.
 Future<Transaction?> addTransaction(
   BuildContext context, {
   TransactionType type = TransactionType.expense,
   String? accountId,
   Named? contact,
-}) => _open(context, _Record(type: type, accountId: accountId, contact: contact));
+  String? project,
+}) => _open(context, _Record(type: type, accountId: accountId, contact: contact, project: project));
 
 /// The same form filled with what [template] says, for one that has to be looked at before it can be recorded.
 Future<Transaction?> addFromTemplate(BuildContext context, Template template) =>
@@ -64,11 +66,12 @@ sealed class _Purpose {
 }
 
 class _Record extends _Purpose {
-  const _Record({required this.type, this.accountId, this.contact, this.template});
+  const _Record({required this.type, this.accountId, this.contact, this.project, this.template});
 
   final TransactionType type;
   final String? accountId;
   final Named? contact;
+  final String? project;
   final Template? template;
 }
 
@@ -175,12 +178,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _amountsShown = !ref.read(balanceHiddenProvider);
     if (_template == null) {
       switch (_purpose) {
-        case _Record(:final type, :final contact):
+        case _Record(:final type, :final contact, :final project):
           _amountsShown = true;
-          _begin(
-            EntryDraft(type: type)
-              ..contact = contact == null ? null : ContactSummary(id: contact.id, name: contact.name),
-          );
+          final draft = EntryDraft(type: type)
+            ..contact = contact == null ? null : ContactSummary(id: contact.id, name: contact.name);
+          if (project != null && ref.read(pickedProjectsProvider) != null) draft.parts.single.setProject(project);
+          _begin(draft);
         case _Change(:final entry):
           _before = EntryDraft.of(entry);
           _begin(EntryDraft.of(entry));
@@ -210,7 +213,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _description.text = draft.description;
     _filled++;
     // What is folded away and holds something is shown.
-    _more = draft.contact != null || draft.tags.isNotEmpty;
+    _more =
+        draft.contact != null || draft.tags.isNotEmpty || (!_isTemplate && draft.projectIds.any((id) => id != null));
     // Without an account the amount says which currency it is in. It is never read in another one.
     _openCurrency = draft.account == null ? draft.amountCurrency : null;
     if (draft.to?.id == draft.account?.id) draft.to = null;
@@ -308,12 +312,24 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     };
   }
 
+  /// What the API says about the project of a part (`lines.0.project_id`).
+  String? get _projectProblem => switch (_error) {
+    final ValidationFailure error => switch (error.fields.keys
+        .where((key) => key.endsWith('.project_id'))
+        .firstOrNull) {
+      final key? => error.first(key),
+      null => null,
+    },
+    _ => null,
+  };
+
   void _show(Object error) {
     setState(() {
       _error = error;
       // Nothing that is wrong may be folded away.
       if (error is ValidationFailure &&
-          error.fields.keys.any((key) => const {'contact_id', 'tag_ids'}.contains(fieldOf(key)))) {
+          (_projectProblem != null ||
+              error.fields.keys.any((key) => const {'contact_id', 'tag_ids'}.contains(fieldOf(key))))) {
         _more = true;
       }
     });
@@ -548,6 +564,19 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (picked != null && mounted) setState(() => _draft!.contact = picked.contact);
   }
 
+  Future<void> _pickProject(EntryProjects projects) async {
+    final ids = _draft!.projectIds;
+    final picked = await projects.pick(context, currentId: ids.length == 1 ? ids.single : null);
+    if (picked != null && mounted) _setProject(picked.id);
+  }
+
+  /// It belongs to each part, and is chosen here for all of them.
+  void _setProject(String? id) => setState(() {
+    for (final part in _draft!.parts) {
+      part.setProject(id);
+    }
+  });
+
   Future<void> _pickTags() async {
     final picked = await pickTags(context, selected: _draft!.tags);
     if (picked == null || !mounted) return;
@@ -575,6 +604,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       setState(() {
         final now = _draft!;
         final currency = filled.amountCurrency;
+        // A template names no project: the one that was chosen stays.
+        if (now.parts.first case DraftPart(:final projectId?)) {
+          for (final part in filled.parts) {
+            part.setProject(projectId);
+          }
+        }
         final fits = now.account?.id != filled.to?.id && (currency == null || currency == now.account?.currency);
         _begin(
           filled
@@ -596,7 +631,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   void _addPart() => setState(() {
     final draft = _draft!;
     final rest = draft.left;
-    draft.parts.add(DraftPart(amount: draft.isSplit && rest > 0 ? Money(rest, _currency) : null));
+    final part = DraftPart(amount: draft.isSplit && rest > 0 ? Money(rest, _currency) : null);
+    // For the project of the others.
+    if (draft.parts.first case DraftPart(saysProject: true, :final projectId)) part.setProject(projectId);
+    draft.parts.add(part);
     _touched = true;
   });
 
@@ -926,10 +964,13 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final seesContacts = ref.watch(canProvider('contacts.view'));
     final seesTags = ref.watch(canProvider('categories.view'));
     final contact = draft.contact;
+    final projects = ref.watch(pickedProjectsProvider);
+    final has = draft.projectIds.any((id) => id != null);
+    final showsProject = !_isTemplate && !draft.isTransfer && (projects != null || has);
     final tags = draft.tags.map((tag) => _nameOr(context, tag.name)).join(context.t('common.list_separator'));
     return [
       const SizedBox(height: AppSpacing.sm),
-      if (seesContacts || contact != null || seesTags || draft.tags.isNotEmpty)
+      if (seesContacts || contact != null || showsProject || seesTags || draft.tags.isNotEmpty)
         AppListCard(
           children: [
             if (seesContacts || contact != null)
@@ -941,6 +982,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
                 error: partError(_error, 'contact_id'),
                 onPick: seesContacts ? _pickContact : null,
               ),
+            if (showsProject) _projectRow(context, draft, projects),
             if (seesTags || draft.tags.isNotEmpty)
               PickRow(
                 key: const Key('entry-tags'),
@@ -995,6 +1037,25 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         ),
       ],
     ];
+  }
+
+  /// The project of all parts. Where the form does not ask for one, a record that has one still says so.
+  Widget _projectRow(BuildContext context, EntryDraft draft, EntryProjects? projects) {
+    final ids = draft.projectIds;
+    final isMixed = ids.length > 1;
+    final id = isMixed ? null : ids.single;
+    final names = ref.watch(entryProjectsProvider);
+    return PickRow(
+      key: const Key('entry-project'),
+      title: context.t('transactions.project'),
+      value: id == null ? null : nameOrWhy(context, names == null ? '' : names.nameOf(ref, id)),
+      none: isMixed ? '' : context.t('transactions.project_none'),
+      note: isMixed ? context.t('transactions.projects_mixed') : null,
+      error: _projectProblem,
+      clearLabel: context.t('transactions.filter.clear_one'),
+      onPick: projects == null ? null : () => _pickProject(projects),
+      onClear: projects == null ? null : () => _setProject(null),
+    );
   }
 
   List<Widget> _templateChoices(BuildContext context) {

@@ -14,6 +14,7 @@ import '../../contacts/contacts_feature.dart' show openContact;
 import '../../currency/currency_feature.dart' show CurrencyRate, Decimal, RateSource, rateSentence;
 import '../domain/transaction.dart';
 import 'entry_form_screen.dart';
+import 'entry_projects.dart';
 import 'many_at_once.dart';
 import 'parts.dart';
 import 'rate_part.dart';
@@ -246,6 +247,15 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
           key: const Key('entry-contact'),
           onTap: ref.watch(canProvider('contacts.view')) ? () => openContact(context, contact.id) : null,
         ),
+      if (ref.watch(entryProjectsProvider) case final projects?)
+        for (final id in entry.projectIds)
+          if (projects.nameOf(ref, id) case final name)
+            fact(
+              'transactions.project',
+              nameOrWhy(context, name),
+              key: ValueKey('entry-project-$id'),
+              onTap: name == '' ? null : () => projects.open(context, id),
+            ),
       if (entry.tags.isNotEmpty)
         fact('transactions.tags', entry.tags.map((tag) => tag.name).join(strings.t('common.list_separator'))),
       if (entry.createdBy case final name?)

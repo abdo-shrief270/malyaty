@@ -15,13 +15,16 @@ export 'presentation/contact_picker.dart';
 export 'presentation/contact_screen.dart' show openContact;
 export 'presentation/contacts_providers.dart' show ContactsChange, contactsChangesProvider;
 export 'presentation/due_form_screen.dart' show addDue;
+export 'presentation/due_origins.dart' show DueOrigin, dueOriginsProvider;
 export 'presentation/due_screen.dart' show openDue;
+export 'presentation/settle_screen.dart' show PrivatePaymentNotice;
 
 /// Contacts and dues (WP-104): two entries of the navigation, each with its own permission, and on the home page what is
 /// owed each way and the quick action for a new amount. Other features import this
 /// file for [pickContact], [openContact], [openDue] and [addDue]. After a write of their own that changes what is owed (a
 /// payment) they call `ref.read(contactsChangesProvider.notifier).reload()`, and every list and balance follows. What
-/// they add to the screen of a contact goes into [contactExtrasProvider].
+/// they add to the screen of a contact goes into [contactExtrasProvider], and the way from a due to the record of theirs
+/// that made it into [dueOriginsProvider].
 final contactsFeature = Feature(
   key: 'contacts',
   screens: {'contacts': (_) => const ContactsScreen(), 'dues': (_) => const DuesScreen()},

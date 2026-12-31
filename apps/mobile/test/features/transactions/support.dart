@@ -70,12 +70,16 @@ Map<String, dynamic> lineJson(
   Map<String, dynamic>? category,
   String? note,
   String? currency,
+  String? project,
 }) => {
   'id': id,
   'position': 0,
   'category': category,
   'amount': money(amount, currency ?? 'EGP'),
   'base_amount': money(amount),
+  'project_id': project,
+  'department_id': null,
+  'cost_center_id': null,
   'note': note,
 };
 
@@ -218,7 +222,8 @@ Map<String, dynamic> templateJson(
 
 /// The shell's harness with every feature, and an API that remembers transactions and templates.
 class EntriesHarness extends Harness {
-  EntriesHarness({super.language, this.permissions = allRights, this.source}) : super(features: featureRegistry) {
+  EntriesHarness({super.language, this.permissions = allRights, this.source, this.fields = const {}})
+    : super(features: featureRegistry) {
     final can = _can('transactions.update');
     entries = [
       entryJson('e1', can: can),
@@ -271,11 +276,19 @@ class EntriesHarness extends Harness {
   final List<String> permissions;
   final FakeAttachmentSource? source;
 
+  /// The optional form fields that are on.
+  final Set<String> fields;
+
   String get language => prefs.values['app.locale'] ?? 'ar';
   bool _can(String permission) => permissions.contains(permission);
   bool _isHome(http.Request request) => request.headers['X-Workspace-Id'] == '01WSHOME';
 
-  Map<String, dynamic> capabilities(String workspace) => capabilitiesJson(
+  Map<String, dynamic> capabilities(String workspace) => {
+    ..._shown(workspace),
+    'fields': {for (final field in fields) field: true},
+  };
+
+  Map<String, dynamic> _shown(String workspace) => capabilitiesJson(
     workspaceId: workspace,
     permissions: permissions,
     nav: [
@@ -387,9 +400,18 @@ class EntriesHarness extends Harness {
       })
       ..on('PATCH /transactions/$id', (request) {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final lines = entryOf(id)!['lines'] as List;
         change(id, {
           for (final key in ['type', 'amount', 'description', 'occurred_on'])
             if (body.containsKey(key)) key: body[key],
+          if (body['lines'] case final List<Object?> asked)
+            'lines': [
+              for (final (at, line) in asked.indexed)
+                {
+                  ...lines[at] as Map<String, dynamic>,
+                  if ((line! as Map).containsKey('project_id')) 'project_id': (line as Map)['project_id'],
+                },
+            ],
         });
         return _answer(id);
       })

@@ -23,7 +23,28 @@ export 'domain/transaction.dart'
         maxDescription,
         maxEntryAmount;
 export 'presentation/entry_form_screen.dart' show addTransaction;
-export 'presentation/parts.dart' show EntryRow, OwnerGuard, PickRow, UnsureNotice, dayName, mayBeRecorded, todayOnPhone;
+export 'presentation/entry_projects.dart' show EntryProjects, entryProjectsDoorProvider;
+export 'presentation/parts.dart'
+    show
+        EntryRow,
+        EyeAction,
+        FieldProblem,
+        FilterChips,
+        FilterChoice,
+        LoadError,
+        Loading,
+        OfflineNotice,
+        OwnerGuard,
+        PickRow,
+        RecordRow,
+        Segments,
+        UnsureNotice,
+        dayName,
+        isLost,
+        mayBeRecorded,
+        partError,
+        searchPause,
+        todayOnPhone;
 export 'presentation/rate_part.dart' show RatePart, UnitPrice;
 export 'presentation/transaction_screen.dart';
 export 'presentation/transactions_providers.dart'
