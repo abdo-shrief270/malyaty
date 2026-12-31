@@ -382,11 +382,13 @@ class _HoursSheetState extends ConsumerState<_HoursSheet> {
                 style: AppText.body.copyWith(color: isTooMany ? AppColors.danger : AppColors.ink),
               )
             else if (entries.length > 1)
-              AppListRow(
-                key: const Key('hours-all'),
-                title: context.t('invoices.hours.all'),
-                trailing: Checkbox(value: hasAll, onChanged: (_) => _all(hasAll)),
-                onTap: () => _all(hasAll),
+              MergeSemantics(
+                child: AppListRow(
+                  key: const Key('hours-all'),
+                  title: context.t('invoices.hours.all'),
+                  trailing: Checkbox(value: hasAll, onChanged: (_) => _all(hasAll)),
+                  onTap: () => _all(hasAll),
+                ),
               ),
             Expanded(
               // It can be a thousand of them.
@@ -395,16 +397,18 @@ class _HoursSheetState extends ConsumerState<_HoursSheet> {
                 separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.line),
                 itemBuilder: (context, at) {
                   final entry = entries[at];
-                  return AppListRow(
-                    key: ValueKey('hours-${entry.id}'),
-                    title: entry.note ?? context.t('invoices.hours.no_note'),
-                    caption: [
-                      formatIsoDay(strings, entry.workedOn),
-                      duration(strings, entry.minutes),
-                      if (entry.user.id != me) isolate(entry.user.name),
-                    ].join(' · '),
-                    trailing: Checkbox(value: _chosen.contains(entry.id), onChanged: (_) => _toggle(entry.id)),
-                    onTap: () => _toggle(entry.id),
+                  return MergeSemantics(
+                    child: AppListRow(
+                      key: ValueKey('hours-${entry.id}'),
+                      title: entry.note ?? context.t('invoices.hours.no_note'),
+                      caption: [
+                        formatIsoDay(strings, entry.workedOn),
+                        duration(strings, entry.minutes),
+                        if (entry.user.id != me) isolate(entry.user.name),
+                      ].join(' · '),
+                      trailing: Checkbox(value: _chosen.contains(entry.id), onChanged: (_) => _toggle(entry.id)),
+                      onTap: () => _toggle(entry.id),
+                    ),
                   );
                 },
               ),
