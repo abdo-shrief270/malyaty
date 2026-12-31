@@ -1,0 +1,516 @@
+# Repeating income and expenses (WP-201): a salary, the rent, subscriptions and bills.
+#
+# A scheduled item says what repeats, on which account, and on which days. Each of its days is an occurrence, written 18 months
+# ahead. On the day the app records it: `posting_mode: auto` posts a transaction, `confirm` makes a pending one, and a person
+# confirms it with what it really was. The transaction can also be posted, changed and voided in the transactions API; the
+# occurrence follows by itself. Voiding a posted one opens its occurrence again, and voiding a pending one skips it.
+#
+# An item is private exactly when its account is, and then only the owner of the account sees it. The amount is in the currency
+# of the account.
+#
+# Who may do what: `scheduled.view` reads, `scheduled.create` adds, `scheduled.update` (with pausing, confirming and skipping) and
+# `scheduled.delete` reach what the caller made, with `scheduled.manage` every shared one. What is planned gets recorded, so adding
+# and changing need `transactions.create` as well. Skipping and deleting cancel a transaction that waits, and take the right to
+# do that. Each item and occurrence says in `can` what the caller may do with it now.
+#
+# Later, from the same package: loans with interest, gam'eya, card installments and settling early.
+openapi: 3.1.0
+info:
+  title: Scheduled items
+  version: 1.0.0
+paths:
+  /scheduled-items:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listScheduledItems
+      summary: What repeats
+      description: Needs `scheduled.view`. Cursor-paginated, the one that comes next first and the completed ones last.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { name: "filter[direction]", in: query, required: false, schema: { $ref: "#/components/schemas/ScheduledDirection" } }
+        - { name: "filter[status]", in: query, required: false, schema: { $ref: "#/components/schemas/ScheduledItemStatus" } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/ScheduledItem" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createScheduledItem
+      summary: Add something that repeats
+      description: >-
+        Needs `scheduled.create` and `transactions.create`. The first day is today or later: what was paid before is an ordinary transaction. One that is due
+        today is recorded right after the answer.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/ScheduledItemInput" }
+                - { type: object, required: [kind, title, amount, account_id, schedule] }
+      responses:
+        "201":
+          description: Added.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledItemResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: >-
+            `scheduled_limit_reached`: the caller made 500 items that are not completed. `idempotency_in_progress`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`. `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /scheduled-items/preview:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: previewSchedule
+      summary: The days of a schedule before it is saved
+      description: Needs `scheduled.create` and `transactions.create`. Stores nothing. Saving the same schedule gives the same days. Of one that began in the past it shows what comes from today on.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ScheduleInput" } } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [days, count, last_on]
+                    additionalProperties: false
+                    properties:
+                      days: { type: array, maxItems: 6, items: { type: string, format: date }, description: The first days. }
+                      count: { type: [integer, "null"], description: How many there are in all. Null when it goes on. }
+                      last_on: { type: [string, "null"], format: date, description: The last one. Null when it goes on. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /scheduled-items/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showScheduledItem
+      summary: One item
+      description: Needs `scheduled.view`. Its days are at `GET /scheduled-occurrences?filter[scheduled_item_id]=`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledItemResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateScheduledItem
+      summary: Change what has not been recorded yet
+      description: >-
+        See `can.update`. Send only what changes. Transactions stay as they are, also one that waits to be confirmed; every
+        other open occurrence gets the new amount. `kind` cannot change the direction. An account in another currency needs an
+        `amount` in it.
+
+
+        `schedule` is replaced as a whole. With another first day or another rhythm, what was planned from today on goes, and the new
+        days begin with `starts_on`, which is today or later and after everything that is recorded already
+        (`schedule.continues_on`). `total_occurrences` counts from there. When only the end changes, send `frequency`, `interval` and
+        `starts_on` as they are: the days stay, and `total_occurrences` counts from the first one.
+
+
+        Moving a private item to a shared account shares what comes. What was recorded or skipped until then stays with its owner.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledItemInput" } } }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledItemResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `scheduled_item_changed`: somebody changed it at this very moment, load it again.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteScheduledItem
+      summary: Stop it for good
+      description: >-
+        See `can.delete`. What was recorded stays in the accounts. A transaction that still waits to be confirmed is voided.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `scheduled_item_changed`: something was recorded at this very moment, try again. `transaction_in_use`: another module needs the transaction that waits.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /scheduled-items/{id}/pause:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: pauseScheduledItem
+      summary: Record nothing until it is resumed
+      description: See `can.pause`. A transaction that waits already stays.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledItemResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `scheduled_item_not_active`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /scheduled-items/{id}/resume:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: resumeScheduledItem
+      summary: Go on with the next day
+      description: See `can.resume`. The days that passed while it was paused are skipped.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledItemResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `scheduled_item_not_paused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /scheduled-occurrences:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listScheduledOccurrences
+      summary: The days of the items
+      description: >-
+        Needs `scheduled.view`. Cursor-paginated, by day. Those of a paused item that have no transaction are left out, unless
+        `filter[scheduled_item_id]` asks for it. Written 18 months ahead, and always at least the next one.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [due_on, "-due_on"], default: due_on } }
+        - { name: "filter[scheduled_item_id]", in: query, required: false, schema: { $ref: "#/components/schemas/Ulid" } }
+        - { name: "filter[direction]", in: query, required: false, schema: { $ref: "#/components/schemas/ScheduledDirection" } }
+        - name: "filter[status]"
+          in: query
+          required: false
+          description: "`open`, `posted`, `skipped`, or several with commas. `open` is upcoming, due and overdue together: tell them apart by the day."
+          schema: { type: string, maxLength: 100 }
+        - { name: "filter[due_on][from]", in: query, required: false, schema: { type: string, format: date } }
+        - { name: "filter[due_on][to]", in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/ScheduledOccurrence" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /scheduled-occurrences/{id}/confirm:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: confirmScheduledOccurrence
+      summary: It was paid or received
+      description: >-
+        See `can.confirm`. Posts the transaction that waits, or records one when there is none yet, also ahead of its day. Send
+        what was different: without `amount` it is that of the transaction that waits, else the planned one; without
+        `occurred_on` its day, or today when that has not come. A rule of the workspace can hold the transaction back: the
+        occurrence stays open then, with a pending `transaction`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What really moved, in the currency of the account it moved in." }
+                occurred_on: { type: string, format: date, description: Not after today. }
+                account_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Another account, this time only. One in another currency needs `amount`." }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledOccurrenceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `occurrence_not_open`: recorded or skipped already. `occurrence_changed`: somebody did that at this very moment. `transaction_in_use`: another module needs the transaction that waits as it is. `transaction_is_void`, `transaction_wrong_status`: it was changed at this very moment. `idempotency_in_progress`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`, also on `lines` and `lines.0.category_id` when the split or the category of the item does not fit any more. `exchange_rate_missing` (`details.base`, `details.quote`, `details.on`). `balance_out_of_range` and `amount_out_of_range`. `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /scheduled-occurrences/{id}/skip:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: skipScheduledOccurrence
+      summary: It does not happen this time
+      description: See `can.skip`. A transaction that waits for it is voided.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledOccurrenceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `occurrence_not_open`, `occurrence_changed`, `transaction_in_use`, `transaction_is_void`: as for confirming.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /scheduled-occurrences/{id}/reopen:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: reopenScheduledOccurrence
+      summary: Expect one that was skipped after all
+      description: See `can.reopen`. When its day has come, a person confirms it; nothing records it by itself.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledOccurrenceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `occurrence_not_skipped`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+components:
+  schemas:
+    ScheduledKind:
+      type: string
+      enum: [salary, recurring_income, recurring_expense, subscription, variable_bill]
+      description: "Money in: `salary`, `recurring_income`. Money out: the others. The amount of a `variable_bill` is an estimate."
+    ScheduledDirection: { type: string, enum: [inflow, outflow] }
+    ScheduledItemStatus:
+      type: string
+      enum: [active, paused, completed]
+      description: "`completed`: every day of its schedule is recorded or skipped."
+    ScheduledPostingMode:
+      type: string
+      enum: [auto, confirm]
+      description: "`auto`: posted on the day by itself. `confirm`: waits as a pending transaction until a person confirms it. A `variable_bill` is always `confirm`."
+    ScheduledFrequency:
+      type: string
+      enum: [weekly, monthly, quarterly, yearly, custom]
+      description: "`custom` is every `interval` days."
+    ScheduleInput:
+      type: object
+      required: [frequency, starts_on]
+      additionalProperties: false
+      properties:
+        frequency: { $ref: "#/components/schemas/ScheduledFrequency" }
+        interval: { type: integer, minimum: 1, maximum: 366, default: 1, description: "2 with `monthly` is every other month." }
+        starts_on:
+          type: string
+          format: date
+          description: The first day, from today to ten years ahead, or that of the item as it is. It gives the day of the month too; a shorter month has it on its last day.
+        ends_on: { type: [string, "null"], format: date, description: No day after this one. Not together with `total_occurrences`. }
+        total_occurrences: { type: [integer, "null"], minimum: 1, maximum: 1200, description: "How many days there are, from the first one on." }
+    ScheduledItemInput:
+      type: object
+      properties:
+        kind: { $ref: "#/components/schemas/ScheduledKind" }
+        title: { type: string, maxLength: 150, description: Also the description of its transactions. }
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "For each time, more than zero, in the currency of the account." }
+        account_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: An account the caller sees that is not archived. }
+        category_id: { type: [string, "null"], description: "Of the kind `income` for money in, `expense` for money out." }
+        contact_id: { type: [string, "null"] }
+        posting_mode: { allOf: [{ $ref: "#/components/schemas/ScheduledPostingMode" }], default: confirm }
+        schedule: { $ref: "#/components/schemas/ScheduleInput" }
+    ScheduledAccount:
+      type: object
+      required: [id, name, type]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        type: { type: string }
+    ScheduledItem:
+      type: object
+      required: [id, kind, direction, title, amount, amount_is_estimate, account, category, contact, schedule, next_on, posting_mode, status, visibility, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        kind: { $ref: "#/components/schemas/ScheduledKind" }
+        direction: { $ref: "#/components/schemas/ScheduledDirection" }
+        title: { type: string }
+        amount: { $ref: "#/components/schemas/Money" }
+        amount_is_estimate: { type: boolean }
+        account: { $ref: "#/components/schemas/ScheduledAccount" }
+        category:
+          anyOf:
+            - type: object
+              required: [id, name, icon, color]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+                icon: { type: [string, "null"] }
+                color: { type: [string, "null"] }
+            - { type: "null" }
+        contact:
+          anyOf:
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+            - { type: "null" }
+        schedule:
+          type: object
+          required: [frequency, interval, starts_on, ends_on, total_occurrences, last_on, continues_on]
+          additionalProperties: false
+          properties:
+            frequency: { $ref: "#/components/schemas/ScheduledFrequency" }
+            interval: { type: integer }
+            starts_on: { type: string, format: date }
+            ends_on: { type: [string, "null"], format: date }
+            total_occurrences: { type: [integer, "null"] }
+            last_on: { type: [string, "null"], format: date, description: The last day there is. Null when it goes on. }
+            continues_on: { type: [string, "null"], format: date, description: "The first day from today on after everything that was recorded. Where another rhythm begins unless a person chooses another day." }
+        next_on: { type: [string, "null"], format: date, description: "The first open occurrence, which can be overdue. Null when there is none." }
+        posting_mode: { $ref: "#/components/schemas/ScheduledPostingMode" }
+        status: { $ref: "#/components/schemas/ScheduledItemStatus" }
+        visibility: { type: string, enum: [workspace, private], description: That of its account. }
+        can:
+          type: object
+          required: [update, pause, resume, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            pause: { type: boolean }
+            resume: { type: boolean }
+            delete: { type: boolean }
+        created_at: { type: string, format: date-time }
+    ScheduledItemResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/ScheduledItem" }
+    ScheduledOccurrence:
+      type: object
+      required: [id, item, due_on, amount, status, problem, transaction, transaction_is_hidden, can]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        item:
+          type: object
+          required: [id, kind, direction, title, posting_mode, amount_is_estimate, account]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            kind: { $ref: "#/components/schemas/ScheduledKind" }
+            direction: { $ref: "#/components/schemas/ScheduledDirection" }
+            title: { type: string }
+            posting_mode: { $ref: "#/components/schemas/ScheduledPostingMode" }
+            amount_is_estimate: { type: boolean }
+            account: { $ref: "#/components/schemas/ScheduledAccount" }
+        due_on: { type: string, format: date }
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What was planned. What really moved is in `transaction`. }
+        status:
+          type: string
+          enum: [upcoming, due, overdue, posted, skipped]
+          description: "`due` is today. The first three are open: nothing counts in a balance yet."
+        problem:
+          type: [string, "null"]
+          enum: [rate_missing, account_archived, category_archived, contact_archived, member_left, other, null]
+          description: "Why the app could not record it. It tries again every day, and right after the item is changed."
+        transaction:
+          description: "The one that waits (`pending`) or that was posted. Null when there is none, or when the caller does not see it."
+          anyOf:
+            - type: object
+              required: [id, status, account_id, amount, occurred_on]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                status: { type: string, enum: [pending, posted] }
+                account_id: { $ref: "#/components/schemas/Ulid" }
+                amount: { $ref: "#/components/schemas/Money" }
+                occurred_on: { type: string, format: date }
+            - { type: "null" }
+        transaction_is_hidden: { type: boolean, description: "There is one, in an account the caller does not see or without `transactions.view`." }
+        can:
+          type: object
+          required: [confirm, skip, reopen]
+          additionalProperties: false
+          properties:
+            confirm: { type: boolean }
+            skip: { type: boolean }
+            reopen: { type: boolean }
+    ScheduledOccurrenceResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/ScheduledOccurrence" }
+    UpcomingWidget:
+      type: object
+      description: "The data of the widget `upcoming`: what is overdue, due and coming within a month, the first day first."
+      required: [occurrences, count]
+      additionalProperties: false
+      properties:
+        occurrences: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/ScheduledOccurrence" } }
+        count: { type: integer, description: "How many there are, also the ones that are not in the list." }

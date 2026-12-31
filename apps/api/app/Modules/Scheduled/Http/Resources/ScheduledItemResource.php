@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Modules\Scheduled\Http\Resources;
+
+use App\Modules\Currency\Support\ExchangeRates;
+use App\Modules\Scheduled\Models\ScheduledItem;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * `ScheduledItem` in the contract, for a member who sees the item. Read it through load() or make it with one().
+ *
+ * @mixin ScheduledItem
+ */
+final class ScheduledItemResource extends JsonResource
+{
+    /**
+     * @param  Builder<ScheduledItem>  $items
+     * @return Builder<ScheduledItem>
+     */
+    public static function load(Builder $items): Builder
+    {
+        return $items->select('scheduled_items.*')->withContinuesOn(app(ExchangeRates::class)->today())->with(['account', 'category', 'contact']);
+    }
+
+    public static function one(ScheduledItem $item): self
+    {
+        return new self(self::load(ScheduledItem::query())->findOrFail($item->id));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        $mayUpdate = Gate::allows('update', $this->resource);
+
+        return [
+            'id' => $this->id,
+            'kind' => $this->kind,
+            'direction' => $this->direction,
+            'title' => $this->title,
+            'amount' => $this->amount,
+            'amount_is_estimate' => $this->isEstimate(),
+            'account' => ['id' => $this->account->id, 'name' => $this->account->name, 'type' => $this->account->type],
+            'category' => $this->category?->only(['id', 'name', 'icon', 'color']),
+            'contact' => $this->contact?->only(['id', 'name']),
+            'schedule' => [
+                'frequency' => $this->frequency,
+                'interval' => $this->interval,
+                'starts_on' => $this->starts_on,
+                'ends_on' => $this->ends_on,
+                'total_occurrences' => $this->total_occurrences,
+                'last_on' => $this->schedule()->last(),
+                'continues_on' => $this->getAttribute('continues_on'),
+            ],
+            'next_on' => $this->next_on,
+            'posting_mode' => $this->posting_mode,
+            'status' => $this->status,
+            'visibility' => $this->visibility,
+            'can' => [
+                'update' => $mayUpdate,
+                'pause' => $mayUpdate && $this->status === ScheduledItem::ACTIVE,
+                'resume' => $mayUpdate && $this->status === ScheduledItem::PAUSED,
+                'delete' => Gate::allows('delete', $this->resource),
+            ],
+            'created_at' => $this->created_at->toIso8601ZuluString(),
+        ];
+    }
+}

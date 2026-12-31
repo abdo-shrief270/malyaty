@@ -1,0 +1,407 @@
+{
+  "contacts": {
+    "title": "Contacts",
+    "add": "Add a contact",
+    "added": "{name} was added.",
+    "empty": "There are no contacts yet.",
+    "empty_add": "There are no contacts yet. Add the people and companies you deal with: a client, a vendor, an employee or a friend.",
+    "filter": "What the list shows",
+    "search": "Search by name, phone or email",
+    "none_match": "Nothing matches \"{query}\".",
+    "none_of_role": "There are no contacts of this kind.",
+    "show_all": "Show all contacts",
+    "gone": "This contact is not here any more.",
+    "stale": "We could not refresh this. What you see may not be the newest.",
+    "about": "Details",
+    "roles": {
+      "client": "Client",
+      "vendor": "Vendor",
+      "employee": "Employee",
+      "person": "Person"
+    },
+    "role_filter": {
+      "label": "Kind",
+      "all": "All kinds",
+      "client": "Clients",
+      "vendor": "Vendors",
+      "employee": "Employees",
+      "person": "People"
+    },
+    "linked": {
+      "me": "{name} (you)",
+      "unknown": "The member linked now",
+      "somebody": "Somebody who is or was a member of this workspace"
+    },
+    "form": {
+      "add_title": "New contact",
+      "edit_title": "Edit {name}",
+      "add": "Add",
+      "name": "Name",
+      "name_missing": "Write the name.",
+      "roles": "What are they to you?",
+      "role_missing": "Choose at least one.",
+      "phone": "Phone number",
+      "email": "Email",
+      "notes": "Notes",
+      "linked": "Member of this workspace",
+      "linked_hint": "If they also work here with you.",
+      "not_linked": "Not a member",
+      "unsure_new": "No answer came back, so {name} may have been added. Look in the list before you try again.",
+      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure."
+    },
+    "archive": {
+      "filter": "Archived",
+      "about": "These are not offered for anything new. What is recorded with them stays.",
+      "empty": "Nobody is archived.",
+      "is": "Archived: not offered for anything new.",
+      "action": "Archive",
+      "title": "Archive {name}?",
+      "text": "This contact is not offered for anything new. What is recorded with them stays, and you can restore them at any time.",
+      "done": "{name} was archived."
+    },
+    "restore": {
+      "action": "Restore",
+      "done": "{name} is back in the list."
+    },
+    "remove": {
+      "title": "Delete {name}?",
+      "text": "This contact is gone for good. With money owed or another record they cannot be deleted, but they can be archived.",
+      "done": "{name} was deleted."
+    },
+    "in_use": {
+      "title": "{name} cannot be deleted",
+      "text": "There is money owed or another record with this contact. Archive them instead: they are not offered for anything new, and their records stay.",
+      "archived": "There is money owed or another record with this contact, so they stay in the archive.",
+      "ask_manager": "There is money owed or another record with this contact. Ask somebody who manages the workspace to archive them."
+    },
+    "balance": {
+      "title": "Open between you",
+      "none": "Nothing is open between you.",
+      "no_history": "No amount was ever noted between you.",
+      "net_receivable": "All together, they owe you",
+      "net_payable": "All together, you owe them",
+      "even": "What they owe you and what you owe them is the same."
+    },
+    "picker": {
+      "placeholder": "Choose a contact",
+      "clear": "Clear the choice",
+      "no_access": "Your role in this workspace does not include contacts.",
+      "create_named": "Add \"{name}\"",
+      "more": "There are more. Type more of the name to find the one you want."
+    },
+    "transactions": {
+      "see": "See transactions",
+      "add": "Add a transaction"
+    }
+  },
+  "dues": {
+    "title": "Money owed",
+    "add": "Add an amount",
+    "added": "The amount was added.",
+    "late": "Late",
+    "due_on": "due {date}",
+    "was_due_on": "was due {date}",
+    "no_day": "no date",
+    "paid_of": "{paid} of {amount} paid",
+    "none_match": "Nothing matches these filters.",
+    "show_all": "Clear the filters",
+    "gone": "This amount is not here any more.",
+    "no_change": "You may not change this amount.",
+    "empty": {
+      "receivable": "Nobody owes you anything.",
+      "payable": "You owe nobody anything."
+    },
+    "directions": {
+      "label": "Which way",
+      "receivable": {
+        "of_all": "They owe you",
+        "of_them": "Owes you",
+        "of_named": "{name} owes you",
+        "of_named_past": "{name} owed you",
+        "paid": "Paid to you",
+        "hint": "Money that comes to you."
+      },
+      "payable": {
+        "of_all": "You owe",
+        "of_them": "You owe",
+        "of_named": "You owe {name}",
+        "of_named_past": "You owed {name}",
+        "paid": "Paid by you",
+        "hint": "Money you have to pay."
+      }
+    },
+    "statuses": {
+      "settled": "Paid in full",
+      "cancelled": "Cancelled"
+    },
+    "kinds": {
+      "loan": "Loan",
+      "shared_expense": "Shared expense",
+      "milestone": "Project milestone",
+      "invoice": "Invoice",
+      "vendor_bill": "Vendor bill",
+      "expense_claim": "Expense claim",
+      "other": "Something else"
+    },
+    "totals": {
+      "about": "about",
+      "converted": "Amounts in other currencies are in the total at today's rates.",
+      "unconverted": "Not in the total: {currencies}. There is no exchange rate for them.",
+      "without": "Without {currencies}: no exchange rate",
+      "no_total": "No total: no exchange rate for {currencies}"
+    },
+    "filter": {
+      "label": "What the list shows",
+      "status": "Status",
+      "owed": "Still owed",
+      "settled": "Paid",
+      "cancelled": "Cancelled",
+      "all": "All of them",
+      "late": "Late only",
+      "more": "More filters",
+      "more_count": "More filters ({count})",
+      "contact": "Contact",
+      "kind": "Kind",
+      "any_kind": "Any kind",
+      "from": "Due from",
+      "to": "Due until",
+      "ends_before": "This is before the first day."
+    },
+    "facts": {
+      "contact": "Contact",
+      "amount": "Agreed amount",
+      "day": "Day to pay",
+      "kind": "Kind",
+      "added": "Added on"
+    },
+    "origin": {
+      "of_kind": "This amount comes from another record ({kind}).",
+      "other": "This amount comes from another record.",
+      "changed_there": "It is changed, cancelled and deleted there.",
+      "open_invoice": "Open the invoice"
+    },
+    "cancel": {
+      "action": "No longer owed",
+      "title": "Is \"{title}\" no longer owed?",
+      "text": "It is marked as cancelled and leaves the total. It stays in the list, and you can bring it back at any time.",
+      "done": "The amount is cancelled."
+    },
+    "reopen": {
+      "action": "Owed again",
+      "done": "The amount is owed again."
+    },
+    "remove": {
+      "title": "Delete \"{title}\"?",
+      "text": "It is gone for good, with its files. Delete it when it was added by mistake. If it was forgiven, choose \"No longer owed\" instead.",
+      "done": "The amount was deleted."
+    },
+    "form": {
+      "add_title": "New amount",
+      "edit_title": "Edit the amount",
+      "add": "Add",
+      "shared": "Everybody in this workspace who may see money owed will see this.",
+      "fixed": "Something was paid of this amount or waits to be counted, so its contact, its currency and who owes whom are fixed.",
+      "direction": "Who owes whom?",
+      "contact": "Who is it with?",
+      "title": "What is it for?",
+      "title_hint": "Such as: Thursday dinner, or the rest of the kitchen.",
+      "amount": "Amount",
+      "currency": "Currency",
+      "day": "Day to pay (optional)",
+      "day_hint": "Leave it empty when no day was agreed.",
+      "day_incomplete": "Finish the date, or clear it.",
+      "notes": "Notes (optional)",
+      "files": "Files (optional)",
+      "missing": {
+        "direction": "Choose who owes whom.",
+        "contact": "Choose a contact.",
+        "title": "Write what it is for.",
+        "amount": "Write the amount.",
+        "zero": "The amount has to be more than zero.",
+        "currency": "Choose a currency."
+      },
+      "below_paid": "{paid} was paid of it, so it cannot be less.",
+      "unsure_new": "No answer came back, so the amount may have been added. Press \"Add\" again as it is: it is not recorded twice. If you want to change something first, look in the list.",
+      "unsure_running": "The first attempt is still being saved. Wait a moment, then press \"Add\" again as it is: it is not recorded twice. If you want to change something first, look in the list.",
+      "unsure_stuck": "Something went wrong on our side, and the amount may have been added. Look in the list first. If it is not there, add it as a new one.",
+      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure.",
+      "look": "Open the list in a new tab",
+      "save_as_new": "It is not there, add it",
+      "saved_with_files": "The amount was added. Only its files are left.",
+      "files_stay": "Stay here",
+      "files_left": "The amount is saved, but some of its files have not arrived yet.",
+      "open": "Open the amount",
+      "below_taken": "{paid} is paid or waiting, so it cannot be less."
+    },
+    "waiting_of": "{amount} waiting",
+    "owed": {
+      "after": {
+        "none": "Nothing stays owed after this.",
+        "some": "{left} stays owed after this.",
+        "part_waits": "{left} stays owed after this, and {waiting} of it is waiting to be counted.",
+        "all_waits": "{left} stays owed after this, and all of it is waiting to be counted."
+      },
+      "now": {
+        "none": "Nothing is owed any more.",
+        "some": "{left} is still owed.",
+        "part_waits": "{left} is still owed, and {waiting} of it is waiting to be counted.",
+        "all_waits": "{left} is still owed, and all of it is waiting to be counted."
+      }
+    },
+    "parts": {
+      "paid": "Paid",
+      "waiting": "Waiting",
+      "left": "Left to pay"
+    },
+    "pay": {
+      "title": {
+        "receivable": "They paid you",
+        "payable": "You paid"
+      },
+      "of": "{action}: {title}",
+      "how": "How do you want to note it?",
+      "now": "Record it now",
+      "recorded": "It is recorded already",
+      "left_of": {
+        "receivable": "{name} still has to pay you",
+        "payable": "You still have to pay {name}"
+      },
+      "waits": "{waiting} of it is waiting to be counted, so you can record up to {left} now.",
+      "over": "Only {left} is left to pay.",
+      "account": {
+        "receivable": "Which account did it go to?",
+        "payable": "Which account did you pay from?"
+      },
+      "paid": {
+        "receivable": "What arrived in the account",
+        "payable": "What left the account"
+      },
+      "paid_hint": "This account is in {currency}.",
+      "ahead": "This day has not come yet, so we keep the payment as planned: it stays owed until you record it. If it happened already, choose today or an earlier day.",
+      "category": "Category (optional)",
+      "note": "Note (optional)",
+      "note_hint": "Without a note we write \"{title}\".",
+      "private": {
+        "receivable": "This account is private. The others who may see money owed will see the amount and the day, and nothing about the account or who received it.",
+        "payable": "This account is private. The others who may see money owed will see the amount and the day, and nothing about the account or who paid."
+      },
+      "left_changed": "Something was paid of this amount meanwhile. {left} is left to pay now.",
+      "to_contact": "Open the contact",
+      "done": {
+        "posted": "{paid} is recorded.",
+        "planned": "{paid} is kept as planned. It counts when you record it.",
+        "linked": "{paid} is noted as paid. It counts when the transaction is recorded."
+      },
+      "no": {
+        "cancelled": "This amount is cancelled, so nothing can be paid of it.",
+        "settled": "This amount is paid in full.",
+        "waiting": "All that is left is waiting to be counted already.",
+        "may": "You may not record a payment of this amount."
+      },
+      "unsure": {
+        "lost": "No answer came back, so the payment may be recorded. Try again as it is: it is not recorded twice. If you want to change something first, look at the payments.",
+        "running": "The first attempt is still being saved. Wait a moment, then try again as it is: it is not recorded twice. If you want to change something first, look at the payments.",
+        "stuck": "Something went wrong on our side, and the payment may be recorded. Look at the payments first. If it is not there, record it as a new one.",
+        "look": "Open the payments in a new tab",
+        "again": "It is not there, record it"
+      }
+    },
+    "link": {
+      "which": {
+        "receivable": "Which transaction was it?",
+        "payable": "Which transaction was it?"
+      },
+      "search": "Search by what it was for",
+      "another": "Choose another",
+      "missing": "Choose the transaction.",
+      "none": {
+        "receivable": "There is no income from {name} here, and none without a contact.",
+        "payable": "There is no expense for {name} here, and none without a contact."
+      },
+      "none_match": "Nothing matches \"{query}\".",
+      "none_yet": "None of the newest ones fits. Show more to look further back.",
+      "amount": "How much of it was for this? (optional)",
+      "amount_hint": "Leave it empty to take as much as fits.",
+      "worth": "How much did it pay of this?",
+      "worth_hint": "The transaction is in another currency, so write what it was worth here.",
+      "over": "Only {left} of this transaction is free. The rest pays something else."
+    },
+    "payments": {
+      "title": "Payments",
+      "empty": "Nothing is paid yet.",
+      "waiting": "Waiting",
+      "void": "Cancelled",
+      "by": "Noted by {name}",
+      "hidden": {
+        "receivable": "Received in a private account",
+        "payable": "Paid from a private account"
+      },
+      "not_shown": "Your role does not show transactions.",
+      "see": "See the transaction",
+      "see_of": "See the transaction of {amount}, {date}",
+      "remove": {
+        "action": "Take this payment off",
+        "of": "Take the payment of {amount}, {date} off",
+        "title": "Take this payment off?",
+        "text": "{amount} is owed again. The transaction stays, in the balance too. If the money never moved, cancel the transaction as well.",
+        "text_waiting": "{amount} is left to pay again. The transaction stays where it is.",
+        "text_void": "The transaction of {amount} is cancelled and counts for nothing. It stays in the history.",
+        "done": "The payment was taken off. The transaction stays."
+      }
+    },
+    "widget": {
+      "receivable": "They owe you",
+      "payable": "You owe",
+      "late": "{amount} late",
+      "late_count": "Late: {count}"
+    },
+    "quick": {
+      "receivable": "Owed to you"
+    }
+  },
+  "errors": {
+    "codes": {
+      "contact_in_use": "There is money owed or another record with this contact. Archive them instead.",
+      "due_has_payments": "Something was paid of this amount, or waits to be counted. Its contact, its currency and who owes whom are fixed, and it cannot be cancelled or deleted.",
+      "due_has_origin": "This amount comes from another record. Change it there.",
+      "idempotency_in_progress": "The first attempt is still being saved. Wait a moment, then try again.",
+      "idempotency_key_reused": "This was sent before with other details. Look in the list, then add it again.",
+      "due_over_settled": "This is more than what is left to pay.",
+      "due_cancelled": "This amount is cancelled, so nothing can be paid of it.",
+      "due_changed": "Somebody changed this amount just now. Look at it again, then save.",
+      "due_currency_mismatch": "The currency of this amount changed. Look at it again, then save.",
+      "due_busy": "Somebody is paying this amount or adding a file to it right now. Try again in a moment.",
+      "contact_is_archived": "This contact is archived. Restore them first, then record the payment.",
+      "transaction_over_used": "This transaction pays other amounts already, and not enough of it is free.",
+      "transaction_already_linked": "This transaction pays this amount already. Take that payment off first."
+    }
+  },
+  "modules": {
+    "dues": {
+      "name": "Money owed",
+      "description": "What people owe you and what you owe them."
+    }
+  },
+  "activity": {
+    "actions": {
+      "contact": {
+        "created": "Added a contact",
+        "updated": "Changed a contact",
+        "deleted": "Deleted a contact"
+      },
+      "due": {
+        "created": "Added an amount owed",
+        "updated": "Changed an amount owed",
+        "deleted": "Deleted an amount owed",
+        "payment_added": "Added a payment to an amount owed",
+        "payment_removed": "Took a payment off an amount owed"
+      }
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "dues_receivable": "What others owe you",
+      "dues_payable": "What you owe"
+    }
+  }
+}

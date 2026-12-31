@@ -145,9 +145,10 @@ A contact's balance is the sum of open dues by direction. Dues with a
 direction. `scheduled_occurrences` are the concrete dated instances.
 
 - Occurrences are generated ahead for 18 months or until the item ends.
-- A daily job marks occurrences `due`, sends reminders, and for
+- Whether an open occurrence is upcoming, due or overdue follows from its day
+  and is not stored. A daily job announces what is due, and for
   `posting_mode = auto` creates a posted transaction. For `confirm` it creates
-  a pending transaction and notifies.
+  a pending transaction. Reminders before the day come with notifications.
 - Variable bills carry an estimate; confirming lets the user enter the actual
   amount.
 - Loans: the schedule is computed at creation (`flat` or `reducing`).
@@ -286,15 +287,27 @@ One interface with provider-agnostic methods:
 | extractReceipt | image | IngestCandidate |
 | parseText | text | IngestCandidate |
 | transcribe | audio | text, then parseText |
-| assist | question + conversation | answer, using read-only tools |
+| assist | question + conversation | answer, from tools that read, and proposals from tools that write |
 | suggestModules | free-text description | module list for onboarding |
 
 - Every call records an `ai_jobs` row and consumes `ai_credits` from
   `usage_counters`. When the quota is exhausted the feature returns a clear
   quota error; manual entry is never blocked.
-- Assistant tools are read-only query functions that run under the asking
-  user's workspace, permissions and visibility scope.
-- Provider and model ids come from configuration.
+- Built so far: `Ai` (the gateway to the Claude API, consent, `ai_jobs`),
+  `Onboarding` (reads typed answers) and `Assistant` (the chat). Each has a
+  README.
+- A user agrees once that what they type and the money data it needs go to
+  Anthropic (`ai_consents`). Without it nothing is sent. Taking it back
+  deletes their chats.
+- Assistant tools call this API's own routes as the asking user, inside the
+  application. So permissions, visibility, validation and activity log are
+  those of the module, and there is no second set of rules.
+- A tool that writes is tried in a transaction that is rolled back. What the API
+  answered becomes a card; the change is made only when the user approves the
+  card, and is tried again then: if it would say something else by now, the
+  user is asked again.
+- Model ids come from configuration, the key only from the server's
+  environment (`ANTHROPIC_API_KEY`). Without a key the features are hidden.
 
 ## 16. Outbound events and notifications
 

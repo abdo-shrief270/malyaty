@@ -37,7 +37,7 @@ Every night: the database and the uploaded files, locked on the server before th
 gone after **30 days**; the bucket's own rule does that. A restore test runs every month by itself, and its failure rings.
 
 After a restore, run `php artisan account:purge` in the `app` container before people come back: the backup may still hold people who
-are gone (`api/app/Modules/AccountData/README.md`).
+are gone (`apps/api/app/Modules/AccountData/README.md`).
 
 ## Email
 
@@ -59,6 +59,17 @@ The port in the example is 2465, not 465: some hosts block 25 and 465 for new se
 new password, finished copy of the data and deleted account is one email. When the day is used up, a waiting email is tried for 14
 minutes and then counts as failed. Nothing tells you that yet: look at Horizon. After midnight UTC, `php artisan queue:retry all` in the `app` container sends what failed; a link for a new password (60 minutes) is too old by then. If this happens more than once, it is time
 for the paid plan.
+
+## Claude
+
+The chat and the typed answers of the onboarding use the Claude API. Without a key both are hidden.
+
+1. In the [Claude Console](https://platform.claude.com), make a workspace for this app with a monthly spend limit, and an API key in it.
+2. Put the key into `ANTHROPIC_API_KEY` and apply the settings (above). Until then its value is `null`.
+3. Open the app, agree, and write "I paid 50 for coffee". A card appears after some seconds.
+
+The model set in the app needs an organization with 30 days of data retention at Anthropic. Costs and the other settings:
+`apps/api/app/Modules/Ai/README.md`.
 
 ## The first super-admin
 

@@ -1,0 +1,275 @@
+{
+  "site": {
+    "nav": {
+      "label": "Main menu",
+      "footer": "More pages",
+      "sign_in": "Sign in",
+      "start": "Start for free",
+      "privacy": "Privacy",
+      "terms": "Terms",
+      "support": "Help",
+      "home": "Home page"
+    },
+    "home": {
+      "title": "Where your money goes, and what you owe",
+      "description": "Record what you spend and receive, see all your accounts together, and know who owes you and whom you owe. In Arabic and English, free.",
+      "headline": "Know where your money goes, and what you owe",
+      "text": "Record what you spent and received in seconds. See your accounts, your month and the money others owe you in one place.",
+      "note": "Free. No card needed.",
+      "example": {
+        "label": "An example of the month card",
+        "caption": "Example",
+        "month": "This month",
+        "in": "In",
+        "out": "Out",
+        "left": "Difference",
+        "where": "Where it went",
+        "home": "Home",
+        "food": "Food",
+        "transport": "Getting around"
+      },
+      "features_title": "What you can do today",
+      "features": {
+        "accounts": {
+          "title": "All your accounts together",
+          "text": "Cash, bank, mobile wallet and card, in more than one currency. Total balance in yours."
+        },
+        "entry": {
+          "title": "Spent, received, moved",
+          "text": "An amount, an account, and you are done. Save what repeats and record it with one tap, and keep the receipt with it."
+        },
+        "dues": {
+          "title": "Money owed, both ways",
+          "text": "Who owes you and whom you owe, with due dates and payments in parts."
+        },
+        "reports": {
+          "title": "Where the money went",
+          "text": "By category, month by month, and how your balance changed. Every number leads to what is behind it."
+        },
+        "together": {
+          "title": "Together, with privacy",
+          "text": "Invite your family or your team, choose what each may do, and keep an account of your own that nobody else sees."
+        },
+        "check": {
+          "title": "Numbers you can trust",
+          "text": "Type what is really in the account. The app shows the difference and records the correction."
+        }
+      },
+      "for_title": "Who it is for",
+      "for": {
+        "person": {
+          "title": "You and your home",
+          "text": "Your salary, your spending and what you put aside, alone or with the family."
+        },
+        "freelancer": {
+          "title": "Freelancers",
+          "text": "Income in more than one currency, and which client has not paid yet."
+        },
+        "company": {
+          "title": "Small companies",
+          "text": "Cash, bank and custody in one place, with a role for each member."
+        }
+      },
+      "honest_title": "Good to know",
+      "honest": {
+        "free": "It is free now. Paid plans may come later. We will tell you before that, and nothing is charged unless you agree.",
+        "early": "This is a first version. Installments, budgets and invoices are not in it yet; we are working on them.",
+        "accounting": "It is not accounting software: no journal entries, no tax and no official invoices.",
+        "bank": "It is not connected to your bank and never asks for a card number or a bank password. You record, and you decide."
+      },
+      "last_title": "Start with the last thing you spent",
+      "last_text": "It takes a minute to open an account."
+    },
+    "legal": {
+      "updated": "Last updated: {date}",
+      "contents": "On this page"
+    },
+    "contact": {
+      "email": "Write to us at {email}.",
+      "missing": "Our email address is not set on this site yet."
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "description": "What we keep about you, why, who can see it, how long, and how you take it with you or delete it.",
+      "intro": "{app} holds something personal: your money. This page says what we keep, why, and what you can do about it. {operator} runs {app} and is responsible for this data.",
+      "sections": {
+        "collect": {
+          "title": "What we keep",
+          "items": {
+            "account": "Your account: name, email address, a phone number if you add one, language, time zone and currency. Your password is kept only as a hash that cannot be turned back.",
+            "money": "What you record: accounts and balances, transactions, categories, notes, and money owed.",
+            "people": "People you add as contacts: a name, and a phone number, email address or notes if you write them. Add only what you need, and only what you may share.",
+            "files": "Files you attach, such as receipts. A photo can hold the place where it was taken. Remove that first if you do not want us to keep it.",
+            "chats": "Your chats with Claude, if you use it, and what it prepared for you in them. Only you can read them.",
+            "technical": "Sign-ins and changes: the kind of device or browser, the IP address, the time, and what was changed. This protects your account and shows the members of a workspace who did what."
+          },
+          "after": "We never ask for a full card number or for the password of your bank. Please do not write them in notes either."
+        },
+        "why": {
+          "title": "Why we use it",
+          "items": {
+            "service": "To run the service you asked for: record, add up, show and share with the members you choose.",
+            "security": "To protect your account, find misuse and repair faults.",
+            "email": "To send the emails the service needs: confirming your address, a new password, invitations, and important notices about your account."
+          },
+          "after": "Records about money are sensitive data. We use them only with your consent, which you give when you create your account, and only for this. We do not sell your data, show ads, or use it to judge your credit."
+        },
+        "see": {
+          "title": "Who can see it",
+          "items": {
+            "members": "The members of your workspace, according to their role. Nobody else in the workspace sees a private account or what is recorded in it. If you pay a shared amount from a private account, the others see the amount and the day.",
+            "support": "Our support team, only when it is needed to help you or to protect the service. Opening your account needs a written reason, lasts a limited time and is recorded.",
+            "providers": "The companies that host our servers, keep our backups and deliver our emails. They work for us and may not use the data for themselves. Some of them may be outside your country.",
+            "claude": "Anthropic, the company that makes Claude, only if you agree to it in the app. What you write to Claude goes there, with the money data needed to answer: accounts, amounts, categories, and the names of contacts. Anthropic is outside your country. It deletes this within 30 days, and keeps it longer only where the law or its rules against misuse need it.",
+            "authorities": "Authorities, only where the law obliges us."
+          },
+          "after": "Daily exchange rates come from a public source. We send it nothing about you."
+        },
+        "protect": {
+          "title": "How we protect it",
+          "items": {
+            "transport": "Every connection is encrypted.",
+            "separate": "Every workspace is kept apart, in the app and again in the database.",
+            "backups": "Backups are made every night and encrypted before they leave the server.",
+            "two_step": "You can turn on two-step sign-in, see every device that is signed in, and sign it out."
+          },
+          "after": "No system is perfectly safe. If something happens to your data that puts you at risk, we will tell you and the authority in charge, within the time the law sets."
+        },
+        "keep": {
+          "title": "How long we keep it",
+          "items": {
+            "open": "As long as your account is open.",
+            "chats": "Your chats with Claude until you delete them, or stop using Claude in Settings.",
+            "closed": "When you delete your account or close a workspace, access ends at once. After 30 days the data is removed for good.",
+            "backups": "Backups are deleted after 30 days, so the last copy is gone 60 days after you asked at the latest.",
+            "shared": "What you recorded in a workspace that belongs to somebody else stays there for its members, without your name on it. Your private accounts there are removed with your account. Where they paid part of something shared, the amount and the day stay, so that the others' numbers stay right."
+          }
+        },
+        "rights": {
+          "title": "What you can do",
+          "items": {
+            "see": "See and correct your data in the app.",
+            "take": "Take a copy of it: Settings, then “Your data”. It holds everything in the workspaces you own, and what you recorded in the workspaces of others.",
+            "delete": "Delete your account in the same place.",
+            "claude": "Stop using Claude in Settings. That deletes your chats, and everything else goes on working.",
+            "withdraw": "Take back your consent at any time. Since the service cannot run without this data, that means deleting your account.",
+            "complain": "Ask us about your data or object to how we use it, and complain to the data protection authority in your country. In Egypt that is the Personal Data Protection Center."
+          }
+        },
+        "cookies": {
+          "title": "Cookies",
+          "text": "We use only the cookies that sign-in needs: one for your session, one that protects your requests, and one that keeps you signed in if you ask for it. Your browser also remembers the workspace and account you used last. There are no advertising or tracking cookies."
+        },
+        "age": {
+          "title": "Age",
+          "text": "{app} is for people aged 18 and over."
+        },
+        "changes": {
+          "title": "Changes",
+          "text": "If we change something important on this page, we will tell you in the app or by email before it applies."
+        },
+        "contact": {
+          "title": "Contact"
+        }
+      }
+    },
+    "terms": {
+      "title": "Terms of use",
+      "description": "The rules for using the service, in plain words.",
+      "intro": "These terms are an agreement between you and {operator}, who runs {app}. By creating an account you accept them.",
+      "sections": {
+        "service": {
+          "title": "What the service is",
+          "text": "{app} helps you record and understand your money. It is not a bank, does not hold or move money, and is not accounting software. Nothing in it is financial, tax or legal advice."
+        },
+        "account": {
+          "title": "Your account",
+          "items": {
+            "age": "You must be 18 or over.",
+            "true": "Use an email address that is yours.",
+            "safe": "Keep your password to yourself, and tell us if you think somebody else is using your account."
+          }
+        },
+        "data": {
+          "title": "Your data",
+          "text": "What you record belongs to you. You allow us to store and process it only to run the service, as the privacy policy says. You may export it or delete it whenever you want."
+        },
+        "workspace": {
+          "title": "Sharing a workspace",
+          "text": "The owner of a workspace decides who joins it and what each member may do, and can close it. Record somebody else's data only if you may."
+        },
+        "use": {
+          "title": "What is not allowed",
+          "items": {
+            "law": "Using the service for anything illegal.",
+            "harm": "Trying to get into somebody else's data, to break the service or to overload it.",
+            "files": "Uploading harmful files."
+          },
+          "after": "We may suspend an account that does this. Where possible, we will say why first."
+        },
+        "price": {
+          "title": "Price",
+          "text": "The service is free now, with limits on storage and the number of members. Paid plans may come later. We will tell you beforehand, and nothing is charged unless you agree."
+        },
+        "limits": {
+          "title": "What we cannot promise",
+          "text": "This is an early version. We work to keep it right and running, but it can stop or contain a mistake, and exchange rates are approximate. Claude can misunderstand you: look at each card before you approve it. Check important numbers against your bank before you decide on them. As far as the law allows, we are not liable for losses from relying on the service alone. Nothing here takes away a right the law gives you."
+        },
+        "end": {
+          "title": "Ending",
+          "text": "You can delete your account at any time. If we ever have to end the service, we will give you notice and time to export your data."
+        },
+        "law": {
+          "title": "Law",
+          "text": "Egyptian law applies to these terms, without taking away the protection that the law of your own country gives you."
+        },
+        "changes": {
+          "title": "Changes",
+          "text": "If we change these terms, we will tell you before the change applies. If you do not agree, you can delete your account."
+        },
+        "contact": {
+          "title": "Contact"
+        }
+      }
+    },
+    "support": {
+      "title": "Help",
+      "description": "Answers to common questions, how to reach us, and how to delete your account.",
+      "contact_title": "Write to us",
+      "contact_text": "Tell us what you did and what you saw. Do not send passwords, codes or card numbers. We will never ask for them.",
+      "questions_title": "Common questions",
+      "questions": {
+        "email": {
+          "title": "The confirmation email did not arrive",
+          "text": "Look in the spam folder first. Then sign in and choose “Send the link again” at the top of the page."
+        },
+        "password": {
+          "title": "I forgot my password",
+          "text": "Choose “Forgot your password?” on the sign-in page. The link we send works for 60 minutes."
+        },
+        "device": {
+          "title": "I lost the phone with my sign-in codes",
+          "text": "Use one of the recovery codes you saved. Each works once. Without them, write to us from the email address of your account."
+        },
+        "balance": {
+          "title": "The balance is not what my bank shows",
+          "text": "Open the account and choose “Check the balance”. Type the real balance and the app records the difference."
+        },
+        "bank": {
+          "title": "Is it connected to my bank?",
+          "text": "No. You record what you spend and receive yourself."
+        },
+        "phone": {
+          "title": "Is there a phone app?",
+          "text": "Not in the app stores yet. You can put the site on your phone like an app: sign in, open the menu and choose “Install the app”."
+        }
+      },
+      "delete": {
+        "title": "Delete your account and data",
+        "text": "Sign in and open Settings, then “Your data”. Take a copy first if you want one, then choose “Delete my account”.",
+        "after": "You are signed out everywhere at once. After 30 days your account, your workspaces and their files are removed for good. Backups follow within another 30 days. If you change your mind in the first 30 days, write to us from the email address of the account.",
+        "cannot": "If you cannot sign in, write to us from the email address of your account."
+      }
+    }
+  }
+}

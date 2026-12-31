@@ -14,9 +14,9 @@ api track  ──> contract + implementation merged to develop
 
 | Track | Branch | Owns |
 |---|---|---|
-| api | `wp/<id>-api` | `/api/app/Modules/<Folder>/`, `/contracts/openapi/<module>.yaml` |
-| web | `wp/<id>-web` | `/web/layers/<module>/` |
-| mobile | `wp/<id>-mobile` | `/mobile/lib/features/<module>/` + one line in `feature_registry.dart` |
+| api | `wp/<id>-api` | `/apps/api/app/Modules/<Folder>/`, `/packages/contracts/openapi/<module>.yaml` |
+| web | `wp/<id>-web` | `/apps/web/layers/<module>/` |
+| mobile | `wp/<id>-mobile` | `/apps/mobile/lib/features/<module>/` + one line in `feature_registry.dart` |
 
 Rules:
 
@@ -58,7 +58,7 @@ Decided on 2026-12-27 (`docs/00-scope.md`): Waves 0 and 1 open first, on the web
 That pulls WP-606 (api, web), WP-608 and WP-701 to 705 forward, cut to what
 exists. Each of them comes back at full size after the waves it was written for:
 a new module has to be added to the export and to the purge
-(`api/app/Modules/AccountData/README.md`), and to the security review.
+(`apps/api/app/Modules/AccountData/README.md`), and to the security review.
 
 ## 2. Launch brief template
 
@@ -143,6 +143,10 @@ All depend only on Wave 1, except 202, which also follows 201 because
 certificate and deposit payouts are scheduled items. The rest can be in
 progress together (within the concurrency limit).
 
+Of 201 the API and web parts of salaries, other income, expenses, subscriptions
+and variable bills are built, ahead of the launch. Loans with interest, gam'eya,
+card installments, early settlement, reminders and the mobile screens are not.
+
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|
 | 201 | Scheduled items | Every kind, occurrence generation, auto and confirm posting, loan schedules, gam'eya | api, web, mobile | 106 | A7, D-E |
@@ -223,7 +227,7 @@ assumes.
 | Item | Why |
 |---|---|
 | `.claude/settings.json` with `"worktree": { "baseRef": "head" }` | By default new worktrees branch from the remote default branch. With `head`, they branch from the checkout the orchestrating session runs in, so launch that session from an up-to-date `develop` |
-| `.worktreeinclude` listing `api/.env`, `api/.env.testing`, `web/.env` | A worktree is a fresh checkout; gitignored env files are copied only if listed here |
+| `.worktreeinclude` listing `apps/api/.env`, `apps/api/.env.testing`, `apps/web/.env` | A worktree is a fresh checkout; gitignored env files are copied only if listed here |
 | `.claude/worktrees/` in `.gitignore` | Keeps worktree contents out of the main checkout's status |
 | Branch rename as the builder's first step | Claude Code creates the worktree on a `worktree-<name>` branch. Builders run `git switch -c wp/<id>-<track>` before the first commit |
 | One test database per worktree | Tests need PostgreSQL (RLS, enums). Each api worktree sets `DB_DATABASE` in `.env.testing` to a name derived from its branch and creates it before the first test run, so parallel tracks never share a schema |

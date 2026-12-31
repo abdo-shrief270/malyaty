@@ -41,9 +41,10 @@ user_devices [Auth]
 
 workspaces [Tenancy] SD
   type enum(personal,business) | name | owner_id fk users
+  persona enum(essentials,freelancer,business)   -- who it is for; `business` exactly when the type is (check). More with WP-601
   base_currency char(3) | country char(2) | timezone | locale
   budget_mode enum(none,category_limit,envelope,percentage)
-  settings jsonb   -- invoice prefix/next number, card due basis, percentages...
+  settings jsonb   -- card due basis, percentages... (invoices have their own table, H)
   purge_after?     -- the owner closed it; one that support closed has none
 
 workspace_members [Tenancy] T
@@ -103,7 +104,8 @@ user_ui_prefs [Entitlements] T
 
 onboarding_responses [Onboarding] T
   user_id fk | path enum(persona,ai,manual,skip) | persona?
-  answers jsonb | ai_input text? | resulting_modules jsonb | completed_at?
+  answers jsonb | resulting_modules jsonb | completed_at?
+  -- what was tapped or understood; never the typed text, names or amounts
 
 module_suggestions [Discovery] T
   user_id fk | module_key | reason
@@ -216,26 +218,22 @@ due_payments [Contacts] T
 ```
 scheduled_items [Scheduled] T SD
   direction enum(inflow,outflow)
-  kind enum(installment,subscription,variable_bill,loan,gameya,
-            card_installment,salary,recurring_income,recurring_expense)
-  title | amount | currency | amount_is_estimate bool
+  kind enum(subscription,variable_bill,salary,recurring_income,recurring_expense)
+    -- later: loan, gameya, card_installment
+  title | amount | currency (that of the account)
   account_id fk | category_id? | contact_id?
-  project_id? | department_id? | cost_center_id?
+  visibility | owner_user_id?   -- those of the account
   frequency enum(weekly,monthly,quarterly,yearly,custom) | interval int
-  day_of_month? | starts_on | ends_on? | total_occurrences?
-  posting_mode enum(auto,confirm) | reminder_days_before int
-  status enum(active,paused,completed,cancelled)
-  meta jsonb
-    -- loan: principal_amount, rate, method(flat|reducing)
-    -- gameya: members, turn, turns_total
-    -- subscription: provider, plan
+    -- custom counts days; the day of the month is that of starts_on
+  starts_on | ends_on? | total_occurrences? | generated_until | next_on?
+  posting_mode enum(auto,confirm) | paused_on?
+  status enum(active,paused,completed) | created_by? fk users
 
 scheduled_occurrences [Scheduled] T
-  scheduled_item_id fk | sequence_no | direction enum(inflow,outflow)
-  due_on | amount | principal_amount? | interest_amount?
-  status enum(upcoming,due,posted,skipped,overdue)
-  transaction_id?
-  index(workspace_id, due_on, status)
+  scheduled_item_id fk | due_on | amount | currency
+  status enum(open,posted,skipped)
+    -- upcoming, due and overdue follow from due_on and today; they are not stored
+  transaction_id? unique | owner_user_id? | needs_person bool | problem? | tried_on? | announced_at?
 ```
 
 ## F. Credit cards
@@ -296,21 +294,38 @@ projects [Projects] T SD
 project_milestones [Projects] T
   project_id fk | title | amount | due_on?
   status enum(planned,due,invoiced,paid) | due_id?
+  -- due_id: what the client owes for it by itself. It stays, cancelled, while
+  -- an invoice asks for the milestone, and is opened again with its void.
 
-invoices [Invoicing] T SD
-  contact_id fk | project_id? | number | issued_on | due_on?
+invoice_settings [Invoicing] T   unique(workspace_id)
+  business_name? | tagline? | address? | payment_details? | default_notes?
+  default_language enum(ar,en) | due_days smallint | logo_attachment_id?
+  prefix | next_number int | digits smallint
+  -- next_number moves under the lock of this row, when an invoice is issued.
+
+invoices [Invoicing] T
+  contact_id fk | project_id? | number? | issued_on? | due_on?
   currency | subtotal_amount | discount_amount | total_amount
   status enum(draft,sent,partial,paid,void) | language enum(ar,en)
-  notes? | pdf_attachment_id? | due_id? | sent_at?
+  notes? | due_id? | issued_at? | last_sent_at? | last_sent_to? | sent_count int
+  sender jsonb? | client jsonb?   -- names and addresses as they were when issued
   unique(workspace_id, number)
+  -- A draft is deleted for good, an issued one is only ever void. The PDF is
+  -- made when it is asked for and never stored.
 
 invoice_items [Invoicing] T
-  invoice_id fk | description | quantity numeric(12,2) | unit_amount | amount
-  milestone_id? | sort int
+  invoice_id fk | description | quantity numeric(11,2) | unit_amount | amount
+  position smallint
+
+invoice_work [Invoicing] T   -- what an item is for: one of the two
+  invoice_id fk | invoice_item_id fk | milestone_id? | time_entry_id?
+  released_at?   -- set when the invoice is void
+  unique(milestone_id) and unique(time_entry_id) where released_at is null
 
 time_entries [TimeTracking] T
   project_id fk | user_id fk | worked_on | minutes int | note?
-  billable bool | invoice_item_id?
+  is_billable bool
+  -- What is invoiced is in invoice_work.
 ```
 
 ## I. Cost centers and assets
@@ -445,18 +460,27 @@ import_rows [Imports] T
   batch_id fk | row_no | raw jsonb | parsed jsonb | fingerprint
   status enum(new,duplicate,imported,skipped,error) | transaction_id?
 
-ai_jobs [Ai] T
+ai_jobs [Ai]   (workspace_id? null during onboarding, so not a tenant table)
   user_id fk | kind enum(receipt,text,voice,assistant,onboarding)
-  input_ref? | output jsonb? | status enum(queued,done,failed)
-  provider | model | input_tokens int | output_tokens int
-  cost_micros bigint | error?
+  status enum(done,failed) | model | input_tokens int | output_tokens int
+  cost_micros bigint? | error?
+  -- what it cost, never what was said
+
+ai_consents [Ai]
+  user_id fk unique | version int | agreed_at
 
 assistant_conversations [Assistant] T
-  user_id fk | title?
+  user_id fk ai_consents.user_id (cascade: no consent, no chats)
+  title | last_message_at
 
 assistant_messages [Assistant] T
-  conversation_id fk | role enum(user,assistant,tool) | content text
-  tool_calls jsonb?
+  conversation_id fk | role enum(user,assistant) | content text
+  figure jsonb? | suggestions jsonb? | status enum(thinking,done,failed) | error?
+  idempotency_key? (hashed, unique per workspace)
+
+assistant_actions [Assistant] T
+  message_id fk | tool | input jsonb | card jsonb
+  status enum(proposed,done,dismissed,failed) | error? | decided_at?
 
 webhook_endpoints [WebhooksOut] T SD
   url | secret (encrypted) | events jsonb | is_active bool

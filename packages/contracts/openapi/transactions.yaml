@@ -1,0 +1,941 @@
+# Transactions and templates (WP-106): money that comes in, goes out, or moves between two accounts.
+#
+# Shape. A transaction is a header with one or more lines; the lines split the amount over categories and always add up
+# to it exactly. Amounts are above zero: `direction` says whether the money came in or went out. A transfer is two
+# transactions, one for each account, that belong together: `POST /transactions/transfer` writes both, and changing,
+# posting or voiding one of them does it to both. Each names the other in `counterpart`.
+#
+# Status. `draft` -> `pending` -> `posted` -> `void`; a draft can also be posted directly and a pending one voided. Only
+# posted transactions are in the balance of their account. A new one is `posted` unless the request says otherwise.
+#
+# Visibility. A transaction is private exactly when its account is. A private one is there for the owner of the account
+# only: for everybody else, the owner of the workspace included, it does not exist (404), and it is in no list and no
+# total of theirs. When an account is hidden or shared, all its transactions follow.
+#
+# Base currency. `base_amount` is the amount in the base currency of the workspace at the time, with `fx_rate`. The rate
+# is the one of the day unless a person typed one (`fx_typed`), which is given back the way it was typed. For a draft and
+# a pending transaction it is looked up once more when they are posted, because their day may have been one to come.
+#
+# Who may do what: `transactions.view` reads. `transactions.create` records, in any account the caller sees.
+# `transactions.update` changes, submits and posts, `transactions.delete` voids and deletes, both for what the caller
+# recorded; with `transactions.manage` they reach every shared one. A private one is its owner's alone. Each transaction
+# says in `can` what the caller may do with it now.
+#
+# Approvals: a rule of the workspace can keep a transaction from being posted until somebody approves it. What would be
+# posted is `pending` then, with a normal answer: look at its `status`. A change of a posted one that the rule does not let
+# through answers `409 transaction_needs_approval`, and nothing changes.
+#
+# Balances: `422 balance_out_of_range` (`details.currency`) when an account would hold more than a client can.
+openapi: 3.1.0
+info:
+  title: Transactions
+  version: 1.0.0
+paths:
+  /transactions:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listTransactions
+      summary: The transactions the caller may see, with their totals
+      description: >-
+        Needs `transactions.view`. Cursor-paginated, the newest day first and on one day the last recorded first. A
+        transfer is in the list twice, once for each account the caller sees; filter by an account for one side of it.
+        A filter on something the caller cannot see, or that does not exist, finds nothing.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[account_id]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[type]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/TransactionType" }
+        - name: "filter[status]"
+          in: query
+          required: false
+          description: >-
+            One status, or several with commas between them, such as `draft,pending`. Without it the list has all but
+            the void ones.
+          schema: { type: string }
+        - name: "filter[category_id]"
+          in: query
+          required: false
+          description: Transactions with a line in this category or in one of its children.
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[uncategorised]"
+          in: query
+          required: false
+          description: "`true` for income and expenses with a line that has no category."
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+        - name: "filter[tag_id]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[contact_id]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[project_id]"
+          in: query
+          required: false
+          description: Transactions with a line for this project.
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[source]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/TransactionSource" }
+        - name: "filter[visibility]"
+          in: query
+          required: false
+          description: "`private` gives the ones on the caller's own private accounts."
+          schema: { type: string, enum: [workspace, private] }
+        - name: "filter[occurred_on][from]"
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: "filter[occurred_on][to]"
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: "filter[amount][currency]"
+          in: query
+          required: false
+          description: Required with `from` or `to`. Alone, it gives the transactions in this currency.
+          schema: { type: string, description: ISO 4217 code. }
+        - name: "filter[amount][from]"
+          in: query
+          required: false
+          description: Minor units, the amount itself included.
+          schema: { type: integer, minimum: 0 }
+        - name: "filter[amount][to]"
+          in: query
+          required: false
+          description: Minor units, the amount itself included.
+          schema: { type: integer, minimum: 0 }
+        - name: "filter[search]"
+          in: query
+          required: false
+          description: >-
+            Transactions whose description, or the note of a line, contains this text. Compared without case, invisible
+            marks, tashkeel and tatweel, with أ إ آ ٱ as ا, ى as ي, ة as ه, and Arabic-Indic and Persian digits as 0-9.
+          schema: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Transaction" } }
+                  meta:
+                    type: object
+                    required: [next_cursor, totals]
+                    additionalProperties: false
+                    properties:
+                      next_cursor: { type: [string, "null"], description: Pass as `cursor` for the next page; null on the last page. }
+                      totals: { $ref: "#/components/schemas/TransactionTotals" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createTransaction
+      summary: Record an income or an expense
+      description: >-
+        Needs `transactions.create` and an account the caller sees; an archived account takes nothing new. The answer can
+        be `pending` where `posted` was asked for, when a rule of the workspace wants an approval first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [{ $ref: "#/components/schemas/EntryFields" }]
+              type: object
+              required: [type, account_id, amount]
+              properties:
+                status: { $ref: "#/components/schemas/NewTransactionStatus" }
+      responses:
+        "201":
+          description: Recorded.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/IdempotencyInProgress" }
+        "422": { $ref: "#/components/responses/TransactionRefused" }
+
+  /transactions/transfer:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: createTransfer
+      summary: Move money between two accounts
+      description: >-
+        Needs `transactions.create` and two different accounts the caller sees. Writes both sides at once and answers
+        with the outgoing one. When only one of the accounts is private, the others see the side on the shared account
+        and that its other side is hidden.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [{ $ref: "#/components/schemas/TransferFields" }]
+              type: object
+              required: [from_account_id, to_account_id, amount]
+              properties:
+                status: { $ref: "#/components/schemas/NewTransactionStatus" }
+      responses:
+        "201":
+          description: Recorded. The outgoing side, with the other one in `counterpart`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/IdempotencyInProgress" }
+        "422": { $ref: "#/components/responses/TransactionRefused" }
+
+  /transactions/bulk:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: bulkTransactions
+      summary: Do one thing to many transactions
+      description: >-
+        Does it to all of them or to none. Each one needs what the same change alone needs: `transactions.update` for
+        `set_category`, `set_contact`, `add_tags`, `remove_tags`, `post` and `submit`, `transactions.delete` for `void`
+        and `delete`. When one is refused nothing changes, and `422 bulk_refused` says why for each. Naming both sides of
+        a transfer is the same as naming one. `post` leaves the ones that need an approval first `pending`, as
+        `POST /transactions/{id}/post` does; that is no refusal.
+
+
+        `set_category` is for income and expenses with one line. `delete` is for drafts.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, action]
+              properties:
+                ids: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/Ulid" } }
+                action:
+                  type: string
+                  enum: [set_category, set_contact, add_tags, remove_tags, post, submit, void, delete]
+                category_id: { type: [string, "null"], description: "Required for `set_category`. Null takes the category off." }
+                contact_id: { type: [string, "null"], description: "Required for `set_contact`. Null takes the contact off." }
+                tag_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  description: Required for `add_tags` and `remove_tags`.
+                  items: { $ref: "#/components/schemas/Ulid" }
+                reason: { type: string, maxLength: 500, description: "Required for `void`." }
+      responses:
+        "200":
+          description: Done to all of them.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [action, ids]
+                    additionalProperties: false
+                    properties:
+                      action: { type: string }
+                      ids: { type: array, items: { $ref: "#/components/schemas/Ulid" }, description: "The ids of the request, each once." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/IdempotencyInProgress" }
+        "422":
+          description: >-
+            `validation_failed`; `bulk_refused` with `details.errors`: `{ <id>: { code, message } }`, where the code is one
+            that the same change alone would answer (`not_found`, `forbidden`, `transaction_is_void`,
+            `transaction_needs_approval`, ...), `transaction_is_split` or `transfer_has_no_category`; `balance_out_of_range`; or `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /transactions/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showTransaction
+      summary: One transaction
+      description: Needs `transactions.view`. A void one too. Somebody else's private transaction answers 404.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateTransaction
+      summary: Change a transaction
+      description: >-
+        Needs `can.update`. Send only what changes. A posted one moves the balance by the difference.
+
+
+        An income or an expense takes the fields of createTransaction and can become the other of the two. A transfer
+        takes the fields of createTransfer, whichever of its sides the id names, and both sides change. A field of the
+        other kind answers 422, and so do `status`, `visibility` that does not fit the account, and `source`.
+
+
+        The rate stays when only the amount changes. Another day or another currency looks the rate up again; a typed rate
+        is kept as long as its currencies are. `fx_typed: null` always looks up the rate of the day, instead of a typed one or
+        of the one that was looked up before. In a transfer between two foreign currencies both sides are worth what the
+        outgoing one is; when one of the accounts is in the base currency the two amounts are the rate, and `fx_typed: null`
+        changes nothing.
+
+
+        When one account of a transfer is private and the other one shared, before the change or after it, an account that
+        stays in the transfer stays on its side (422 on `from_account_id` or `to_account_id`): void it and record it again.
+
+
+        Moving a shared transaction to a private account takes it away from everybody else, so only who recorded it may do
+        that (403).
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - { $ref: "#/components/schemas/EntryFields" }
+                - { $ref: "#/components/schemas/TransferFields" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `transaction_is_void`; `transaction_in_use` (`details.module`): another record needs it as it is, and the message
+            says why; or `transaction_needs_approval`: it is posted, and a rule of the workspace does not let what it counts
+            for change (amount, account, day, contact, categories and so on) without an approval. Void it and record it again.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/TransactionRefused" }
+    delete:
+      operationId: deleteTransaction
+      summary: Delete a draft
+      description: >-
+        Needs `can.delete`. Only a draft can be deleted; anything else stays in the history: void it with
+        `POST /transactions/{id}/void`. The draft of a transfer goes with both sides.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `transaction_not_a_draft` (`details.status`, and `details.use` with the value `void`, or null for one that is
+            void already), or `transaction_in_use` (`details.module`).
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /transactions/{id}/post:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: postTransaction
+      summary: Post a draft or a pending transaction
+      description: >-
+        Needs `can.post`. From now on it is in the balance. Its day must not be after today in the timezone of the
+        workspace (`422` on `occurred_on`), and its account not archived (`422` on `account_id`). When a rule of the workspace
+        wants an approval first the approval is asked for and the answer is 200 with the status `pending`, for a draft and
+        for one that is pending already; posting that one again changes nothing but the rate.
+
+
+        A rate that nobody typed is looked up again for its day, so `base_amount` and `fx_rate` can be others than before.
+        When there is none any more the saved one stays.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TransactionStatusConflict" }
+        "422": { $ref: "#/components/responses/TransactionRefused" }
+
+  /transactions/{id}/submit:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: submitTransaction
+      summary: Make a draft pending
+      description: Needs `can.submit`. A pending transaction is not in the balance yet; the forecast counts it.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TransactionStatusConflict" }
+        "422": { $ref: "#/components/responses/TransactionRefused" }
+
+  /transactions/{id}/void:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: voidTransaction
+      summary: Cancel a posted or a pending transaction
+      description: >-
+        Needs `can.void`. Takes it out of the balance and keeps it for the history. It cannot be undone, and a void
+        transaction cannot be changed. A draft is deleted instead.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TransactionStatusConflict" }
+        "422": { $ref: "#/components/responses/TransactionRefused" }
+
+  /templates:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listTemplates
+      summary: The caller's own templates and the shared ones
+      description: Needs `transactions.view`. Cursor-paginated, by `sort` and then by age.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[is_favorite]"
+          in: query
+          required: false
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+        - name: "filter[is_shared]"
+          in: query
+          required: false
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/TransactionTemplate" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createTemplate
+      summary: Save a template
+      description: >-
+        Needs `transactions.create`. The new template goes to the end of the list. What `payload` names has to exist and
+        be the caller's to use, and a shared template cannot name a private account.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, payload]
+              properties:
+                name: { type: string, maxLength: 100 }
+                is_shared: { type: boolean, default: false, description: "True for everybody in the workspace, false for the caller alone." }
+                is_favorite: { type: boolean, default: false }
+                payload: { $ref: "#/components/schemas/TemplatePayload" }
+      responses:
+        "201":
+          description: Saved.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionTemplateResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /templates/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showTemplate
+      summary: One template
+      description: Needs `transactions.view`. Somebody else's own template answers 404.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionTemplateResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateTemplate
+      summary: Change a template
+      description: >-
+        Needs `can.update`: `transactions.update` on a template the caller made, or `transactions.manage` on a shared one.
+        Send only what changes; `payload` is replaced as a whole. `is_shared` needs `can.share`: only who made a template
+        shares it or takes it back.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100 }
+                is_shared: { type: boolean }
+                is_favorite: { type: boolean, description: On a shared template it is everybody's favorite. }
+                sort: { type: integer, minimum: 0, maximum: 1000000 }
+                payload: { $ref: "#/components/schemas/TemplatePayload" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionTemplateResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteTemplate
+      summary: Delete a template
+      description: >-
+        Needs `can.delete`: `transactions.delete` on a template the caller made, or `transactions.manage` on a shared one.
+        What was recorded with it stays.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /templates/{id}/use:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: useTemplate
+      summary: Record what a template says
+      description: >-
+        Needs `transactions.create`. Records an income, an expense or a transfer with today's date and `source: template`.
+        Each field of the body replaces the one of the template, `lines` as a whole; the type is the template's, and another one is
+        refused. Between two currencies a new `amount` needs a new `received` too (`422` on `received`). What the template
+        names is checked again, because it may be gone, archived or hidden by now: a `422` then
+        names the field, which the request can replace.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Fields of createTransaction or, for the template of a transfer, of createTransfer.
+      responses:
+        "201":
+          description: Recorded.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TransactionResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/IdempotencyInProgress" }
+        "422": { $ref: "#/components/responses/TransactionRefused" }
+
+components:
+  responses:
+    IdempotencyInProgress:
+      description: "`idempotency_in_progress`: the first request with this key is still running."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    TransactionStatusConflict:
+      description: >-
+        `transaction_wrong_status` (`details.status`): it is not in a status this starts from. `transaction_is_void`.
+        `transaction_in_use` (`details.module`): another record needs it as it is, and the message says why.
+        `idempotency_in_progress`.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    TransactionRefused:
+      description: >-
+        `validation_failed` with `details.fields`. `visibility_follows_account` (`details.visibility`): a transaction is
+        private exactly when its account is. `exchange_rate_missing` (`details.base`, `details.quote`, `details.on`): there
+        is no rate for that day or before, send `fx_typed`. `amount_out_of_range` (`details.currency`): the amount in the
+        base currency is too large. `balance_out_of_range` (`details.currency`). `idempotency_key_reused`.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  schemas:
+    TransactionType: { type: string, enum: [income, expense, transfer] }
+    TransactionStatus:
+      type: string
+      enum: [draft, pending, posted, void]
+      description: >-
+        `draft`: not finished or not confirmed. `pending`: waits for an approval or a confirmation. `posted`: in the
+        balance. `void`: cancelled or rejected.
+    NewTransactionStatus:
+      type: string
+      enum: [draft, pending, posted]
+      default: posted
+      description: A posted one is not after today in the timezone of the workspace; a draft and a pending one may be.
+    TransactionSource:
+      type: string
+      enum: [manual, template, scheduled, import, webhook, ai_receipt, ai_text, ai_voice, api]
+    TransactionAmount:
+      allOf: [{ $ref: "#/components/schemas/Money" }]
+      description: More than zero, at most 999999999999999 minor units, in the currency of the account.
+    TransactionDay:
+      type: string
+      format: date
+      description: From 1900-01-01 to 2200-12-31. Today in the timezone of the workspace when it is left out of a new one.
+    TransactionDescription: { type: [string, "null"], maxLength: 500, description: One line of text. }
+    TransactionTagIds:
+      type: array
+      maxItems: 20
+      description: Tags of the workspace. The list replaces the tags there are; an empty one takes them off.
+      items: { $ref: "#/components/schemas/Ulid" }
+    RequestedVisibility:
+      type: string
+      enum: [workspace, private]
+      description: >-
+        Can be left out: a transaction is private exactly when its account is. Anything else answers
+        `422 visibility_follows_account`.
+    TypedRate:
+      type: [object, "null"]
+      description: >-
+        A rate somebody typed: one unit of `per` costs `rate` units of the other currency, so
+        `{ "rate": "89500", "per": "USD" }` is 1 USD = 89,500 LBP. `per` is the currency of the account or the base
+        currency. Null when the rate was looked up.
+      required: [rate, per]
+      additionalProperties: false
+      properties:
+        rate: { type: string, description: "Above zero, at most 8 decimals, never a JSON number." }
+        per: { type: string, description: ISO 4217 code. }
+    DimensionId:
+      type: [string, "null"]
+      description: For a module that is not there yet; a value answers 422 until it is.
+    EntryLineInput:
+      type: object
+      properties:
+        id:
+          allOf: [{ $ref: "#/components/schemas/Ulid" }]
+          description: "In a PATCH, the line that stays: what the request leaves out of it does not change. A line without an id is new."
+        category_id: { type: [string, "null"], description: A category of this kind (income or expense) that is not archived. }
+        amount:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Above zero, in the currency of the account. Can be left out of a single line, which has the whole amount.
+        note: { type: [string, "null"], maxLength: 500 }
+        project_id: { $ref: "#/components/schemas/DimensionId" }
+        department_id: { $ref: "#/components/schemas/DimensionId" }
+        cost_center_id: { $ref: "#/components/schemas/DimensionId" }
+    EntryFields:
+      type: object
+      description: An income or an expense.
+      properties:
+        type: { type: string, enum: [income, expense] }
+        account_id: { $ref: "#/components/schemas/Ulid" }
+        amount: { $ref: "#/components/schemas/TransactionAmount" }
+        occurred_on: { $ref: "#/components/schemas/TransactionDay" }
+        description: { $ref: "#/components/schemas/TransactionDescription" }
+        contact_id: { type: [string, "null"], description: A contact of the workspace that is not archived. }
+        branch_id: { $ref: "#/components/schemas/DimensionId" }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: >-
+            How the amount is split. The amounts add up to `amount` exactly, or it answers 422 on `lines`. Left out of a new
+            one, there is a single line without a category. In a PATCH the list replaces the lines there are; without it a
+            single line follows a new amount, and several lines have to be sent along.
+          items: { $ref: "#/components/schemas/EntryLineInput" }
+        tag_ids: { $ref: "#/components/schemas/TransactionTagIds" }
+        fx_typed:
+          allOf: [{ $ref: "#/components/schemas/TypedRate" }]
+          description: Only for an account that is not in the base currency.
+        visibility: { $ref: "#/components/schemas/RequestedVisibility" }
+    TransferFields:
+      type: object
+      description: A transfer, both sides of it.
+      properties:
+        from_account_id: { $ref: "#/components/schemas/Ulid" }
+        to_account_id: { $ref: "#/components/schemas/Ulid" }
+        amount:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: What leaves the first account, in its currency.
+        received:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: >-
+            What arrives in the second account, in its currency. Required when the currencies differ; otherwise it is
+            `amount` and can be left out.
+        occurred_on: { $ref: "#/components/schemas/TransactionDay" }
+        description: { $ref: "#/components/schemas/TransactionDescription" }
+        contact_id: { type: [string, "null"] }
+        branch_id: { $ref: "#/components/schemas/DimensionId" }
+        tag_ids: { $ref: "#/components/schemas/TransactionTagIds" }
+        fx_typed:
+          allOf: [{ $ref: "#/components/schemas/TypedRate" }]
+          description: >-
+            The rate of the first account's currency to the base currency. Only when neither account is in the base
+            currency: otherwise the two amounts are the rate.
+        visibility: { $ref: "#/components/schemas/RequestedVisibility" }
+
+    TransactionLine:
+      type: object
+      required: [id, category, amount, base_amount, project_id, department_id, cost_center_id, note]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        category:
+          type: [object, "null"]
+          required: [id, name, icon, color]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+            icon: { type: [string, "null"] }
+            color: { type: [string, "null"] }
+        amount: { $ref: "#/components/schemas/Money" }
+        base_amount:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: Null when that of the transaction is.
+        project_id: { type: [string, "null"] }
+        department_id: { type: [string, "null"] }
+        cost_center_id: { type: [string, "null"] }
+        note: { type: [string, "null"] }
+    TransactionAccount:
+      type: object
+      required: [id, name, type]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        type: { type: string, enum: [cash, bank, wallet, credit_card, custody] }
+    TransactionCounterpart:
+      type: [object, "null"]
+      description: The other side of a transfer. Null on an income and an expense.
+      required: [is_hidden, transaction_id, account, amount]
+      additionalProperties: false
+      properties:
+        is_hidden:
+          type: boolean
+          description: True when the other account is private and not the caller's. The other fields are null then, and nothing in `can` is true.
+        transaction_id: { type: [string, "null"] }
+        account: { anyOf: [{ $ref: "#/components/schemas/TransactionAccount" }, { type: "null" }] }
+        amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+    Transaction:
+      type: object
+      required:
+        - id
+        - type
+        - direction
+        - status
+        - account
+        - amount
+        - fx_rate
+        - fx_typed
+        - base_amount
+        - occurred_on
+        - description
+        - contact
+        - branch_id
+        - lines
+        - tags
+        - attachments
+        - counterpart
+        - source
+        - visibility
+        - owner_user_id
+        - created_by
+        - voided_at
+        - void_reason
+        - in_use_by
+        - can
+        - created_at
+        - updated_at
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        type: { $ref: "#/components/schemas/TransactionType" }
+        direction:
+          type: string
+          enum: [in, out]
+          description: "`in` for an income and the receiving side of a transfer, `out` for an expense and the other side."
+        status: { $ref: "#/components/schemas/TransactionStatus" }
+        account: { $ref: "#/components/schemas/TransactionAccount" }
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Always above zero. }
+        fx_rate:
+          type: [string, "null"]
+          description: >-
+            What one unit of the currency was in the base currency, at eight decimals: for showing. Do not calculate with
+            it, it is rounded. Null when `base_amount` is.
+        fx_typed: { $ref: "#/components/schemas/TypedRate" }
+        base_amount:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: >-
+            The amount in the base currency. Both sides of a transfer have the same one. Null on a side of a transfer whose
+            other side is hidden from the caller (`counterpart.is_hidden`), when it comes from that side: it would say what
+            the hidden amount is. Never null on an income or an expense.
+        occurred_on: { type: string, format: date }
+        description: { type: [string, "null"] }
+        contact:
+          type: [object, "null"]
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        branch_id: { type: [string, "null"] }
+        lines: { type: array, minItems: 1, items: { $ref: "#/components/schemas/TransactionLine" } }
+        tags:
+          type: array
+          description: By name.
+          items:
+            type: object
+            required: [id, name]
+            additionalProperties: false
+            properties:
+              id: { $ref: "#/components/schemas/Ulid" }
+              name: { type: string }
+        attachments:
+          type: array
+          description: >-
+            Added with `POST /attachments` and the type `transaction`. Empty for a member without `attachments.view`. A
+            file belongs to one side of a transfer.
+          items: { $ref: "#/components/schemas/Attachment" }
+        counterpart: { $ref: "#/components/schemas/TransactionCounterpart" }
+        source: { $ref: "#/components/schemas/TransactionSource" }
+        visibility: { type: string, enum: [workspace, private] }
+        owner_user_id: { type: [string, "null"], description: "Whose private transaction it is: always the caller. Null on a shared one." }
+        created_by:
+          type: [object, "null"]
+          description: Who recorded it. Null when the app did, for nobody in particular.
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        voided_at: { type: [string, "null"], format: date-time }
+        void_reason: { type: [string, "null"] }
+        in_use_by:
+          type: [object, "null"]
+          description: >-
+            Another module needs it as it is, so some or all changes are refused although the caller's role would allow
+            them. What holds a side of a transfer that the caller does not see is not said. `can` says what is left; its description, contact, tags and categories may still be open to change. The
+            message is for people.
+          required: [module, message]
+          additionalProperties: false
+          properties:
+            module: { type: string }
+            message: { type: string }
+        can:
+          type: object
+          description: What the caller may do with it now, in the status it has.
+          required: [update, post, submit, void, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            post: { type: boolean }
+            submit: { type: boolean }
+            void: { type: boolean }
+            delete: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    TransactionResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/Transaction" }
+    TransactionTotals:
+      type: object
+      description: >-
+        What came in and went out, in the base currency from `base_amount`: the posted transactions that match the filters,
+        on this page or not, that the caller may see. Transfers are not in it. A transaction that matches by one of its lines
+        counts with its whole amount.
+      required: [income, expense, net]
+      additionalProperties: false
+      properties:
+        income: { $ref: "#/components/schemas/Money" }
+        expense: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Zero or above. }
+        net: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Income minus expense. }
+
+    TemplatePayload:
+      type: object
+      description: >-
+        What the template fills in: `type`, and any of the fields of createTransaction (`account_id`, `amount`,
+        `description`, `contact_id`, `branch_id`, `lines`, `tag_ids`), or for a transfer those of createTransfer
+        (`from_account_id`, `to_account_id`, `amount`, `received`, `description`, `contact_id`, `branch_id`, `tag_ids`). No
+        day, no rate and no status. The lines stay in their order and have to add up only when the template is used. Of
+        several lines each one says something: a line without a category and an amount answers `422` on
+        `payload.lines.<n>`. A single line has no amount of its own, and one that says nothing is left out.
+      required: [type]
+      properties:
+        type: { $ref: "#/components/schemas/TransactionType" }
+    TransactionTemplate:
+      type: object
+      required: [id, name, is_shared, is_favorite, sort, payload, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        is_shared: { type: boolean }
+        is_favorite: { type: boolean }
+        sort: { type: integer }
+        payload:
+          allOf: [{ $ref: "#/components/schemas/TemplatePayload" }]
+          description: >-
+            Only the fields the template has. When an account becomes private, the shared templates that name it lose the
+            account and keep the rest.
+        can:
+          type: object
+          required: [update, share, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            share: { type: boolean, description: Whether the caller may change `is_shared`. }
+            delete: { type: boolean }
+        created_at: { type: string, format: date-time }
+    TransactionTemplateResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/TransactionTemplate" }

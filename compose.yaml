@@ -1,18 +1,18 @@
 # Local development stack: `make up`, then the API on http://localhost:8000 and Mailpit on
-# http://localhost:8025. The web app runs beside it with `pnpm dev` in web/, the mobile app with `flutter run` in
-# mobile/. Production uses infra/deploy, not this file.
+# http://localhost:8025. The web app runs beside it with `pnpm dev` in apps/web/, the mobile app with `flutter run` in
+# apps/mobile/. Production uses infra/deploy, not this file.
 #
 # The project has a name of its own, never `malyaty`: that one is production's (infra/deploy/compose.yaml). With the same
 # name, `make up` and `make reset` on a server that runs production would act on its containers and its database volume.
 name: malyaty-dev
 
 x-api: &api
-  build: { context: ./api, target: dev }
+  build: { context: ./apps/api, target: dev }
   # The contracts sit next to /app, where the API looks for them (config/kernel.php): the contract check and the
   # contract assertions of the test suite read them.
-  volumes: ["./api:/app", "./contracts:/contracts:ro"]
-  # Optional: the entrypoint creates api/.env from .env.example on first start; the values below win.
-  env_file: [{ path: ./api/.env, required: false }]
+  volumes: ["./apps/api:/app", "./packages/contracts:/packages/contracts:ro"]
+  # Optional: the entrypoint creates apps/api/.env from .env.example on first start; the values below win.
+  env_file: [{ path: ./apps/api/.env, required: false }]
   environment: &api-env
     APP_ENV: local
     DB_CONNECTION: pgsql

@@ -1,0 +1,55 @@
+<script setup lang="ts">
+// Settings, Claude: the agreement, and taking it back.
+const { t, locale } = useI18n()
+const claude = useClaude()
+const toasts = useToasts()
+const form = useFormSubmit()
+const loading = ref(!claude.isLoaded.value)
+const asking = ref(false)
+
+useHead({ title: () => t('claude.settings.title') })
+
+async function load(): Promise<void> {
+  loading.value = true
+  await claude.load()
+  loading.value = false
+}
+onMounted(load)
+
+const agreedOn = computed(() => formatDate(claude.consent.value?.agreed_at?.slice(0, 10) ?? null, locale.value))
+
+async function stop(): Promise<void> {
+  const { ok } = await form.run(claude.withdraw)
+  if (!ok) return
+  asking.value = false
+  toasts.success(t('claude.settings.stopped'))
+}
+</script>
+
+<template>
+  <div class="max-w-2xl">
+    <h2 class="mb-1 text-section">{{ t('claude.settings.title') }}</h2>
+    <p class="mb-5 text-body text-muted">{{ t('claude.settings.text') }}</p>
+    <UiSkeleton v-if="loading" shape="card" />
+    <UiErrorState v-else-if="!claude.isLoaded.value" @retry="load" />
+    <p v-else-if="!claude.isAvailable.value" class="text-body" data-testid="claude-unavailable">{{ t('claude.settings.unavailable') }}</p>
+    <UiCard v-else-if="claude.hasAgreed.value" class="flex flex-col items-start gap-4" data-testid="claude-agreed">
+      <p class="flex items-start gap-3 text-body"><UiIcon name="circle-check" :size="20" class="mt-0.5 shrink-0 text-positive" />{{ t('claude.settings.agreed', { date: agreedOn }) }}</p>
+      <UiButton variant="secondary" icon="trash" data-testid="claude-stop" @click="asking = true">{{ t('claude.settings.stop') }}</UiButton>
+    </UiCard>
+    <template v-else>
+      <p class="mb-3 text-body">{{ t('claude.settings.not_agreed') }}</p>
+      <ClaudeConsent :agree-label="t('claude.settings.agree')" :refuse-label="t('claude.settings.back')" @refused="$router.back()" />
+    </template>
+    <UiConfirmDialog
+      v-model:open="asking"
+      :title="t('claude.settings.stop_title')"
+      :message="t('claude.settings.stop_text')"
+      :confirm-label="t('claude.settings.stop')"
+      danger
+      :pending="form.pending.value"
+      :error="form.error.value"
+      @confirm="stop"
+    />
+  </div>
+</template>

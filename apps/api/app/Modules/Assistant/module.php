@@ -1,0 +1,25 @@
+<?php
+
+use App\Modules\Assistant\AssistantServiceProvider;
+
+// Claude in the app: a chat that answers from the user's data and prepares changes that the user approves one by one. It
+// has no way of its own to the data: every tool is a request to the API of the module that owns it, as the member, so there
+// is nothing here to keep in step with their rules. Those modules are core, except `multi_currency` and those that
+// may be off; a tool of a module that is off is answered by it. A feature: a company can switch it off for everybody.
+return [
+    'key' => 'assistant',
+    'requires' => ['ai', 'tenancy', 'entitlements', 'accounts', 'categories', 'contacts', 'transactions', 'reports'],
+    'permissions' => [
+        // Chatting. What Claude may read and prepare is what the member may do.
+        'assistant.view',
+    ],
+    // Without a key there is nothing behind it. This is read when the application starts, before the config of the modules.
+    'nav' => (string) config('services.anthropic.key') === '' ? [] : [
+        ['key' => 'assistant', 'route' => '/app/assistant', 'icon' => 'message-circle', 'order' => 15, 'permission' => 'assistant.view'],
+    ],
+    'widgets' => (string) config('services.anthropic.key') === '' ? [] : [
+        // A box to write in. It has no data.
+        ['key' => 'ask_assistant', 'size' => 'full', 'permission' => 'assistant.view'],
+    ],
+    'providers' => [AssistantServiceProvider::class],
+];

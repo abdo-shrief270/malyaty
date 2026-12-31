@@ -1,0 +1,378 @@
+<?php
+
+namespace App\Modules\AccountData\Support;
+
+use App\Modules\Accounts\Models\Account;
+use App\Modules\Accounts\Models\Reconciliation;
+use App\Modules\Attachments\Models\Attachment;
+use App\Modules\Attachments\Support\FileName;
+use App\Modules\Attachments\Support\FileType;
+use App\Modules\Auth\Models\User;
+use App\Modules\Categories\Models\Category;
+use App\Modules\Contacts\Models\Contact;
+use App\Modules\Contacts\Models\Due;
+use App\Modules\Contacts\Models\DuePayment;
+use App\Modules\Currency\Models\Currency;
+use App\Modules\Invoicing\Models\Invoice;
+use App\Modules\Invoicing\Models\InvoiceItem;
+use App\Modules\Invoicing\Models\InvoiceSettings;
+use App\Modules\Invoicing\Support\Parties;
+use App\Modules\Kernel\Money\Money;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Projects\Models\Milestone;
+use App\Modules\Projects\Models\Project;
+use App\Modules\Scheduled\Models\ScheduledItem;
+use App\Modules\TimeTracking\Models\TimeEntry;
+use App\Modules\Transactions\Models\Transaction;
+use App\Modules\Transactions\Models\TransactionLine;
+use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+
+/**
+ * The part of one workspace that goes into a user's copy. It runs with the workspace bound and the member acting, reads
+ * through the same scopes and policies as the screens (CLAUDE.md rule 2), and leaves out what the member's role does not
+ * show them.
+ *
+ * In a workspace they own that is everything they see there. In one of somebody else it is what they recorded themselves:
+ * a member is not handed the books of a company because they work with them.
+ */
+final class WorkspaceExport
+{
+    /** @var array<string, int>|null */
+    private ?array $minorUnits = null;
+
+    public function __construct(private readonly WorkspaceContext $context, private readonly Gate $gate) {}
+
+    /**
+     * @param  bool  $isOwner  whether the workspace is theirs
+     * @param  string  $folder  an empty folder on this machine
+     */
+    public function write(User $user, bool $isOwner, string $folder): void
+    {
+        $own = function (Builder $query, string $column = 'created_by') use ($user, $isOwner): Builder {
+            return $isOwner ? $query : $query->where($query->getModel()->qualifyColumn($column), $user->id);
+        };
+
+        if ($this->context->can('accounts.view')) {
+            $this->accounts($user, $own, $folder);
+            $this->reconciliations($user, $own, $folder);
+        }
+        if ($this->context->can('categories.view')) {
+            $this->categories($own, $folder);
+        }
+        if ($this->context->can('contacts.view')) {
+            $this->contacts($own, $folder);
+            $this->dues($own, $folder);
+            $this->payments($user, $own, $folder);
+        }
+        if ($this->context->can('transactions.view')) {
+            $this->transactions($user, $own, $folder);
+        }
+        if ($this->context->can('projects.view')) {
+            $this->projects($own, $folder);
+        }
+        if ($this->context->can('invoicing.view')) {
+            $this->invoices($own, $isOwner, $folder);
+        }
+        if ($this->context->can('time_tracking.view')) {
+            $this->time($own, $folder);
+        }
+        if ($this->context->can('attachments.view')) {
+            $this->files($user, $own, $folder);
+        }
+        if ($this->context->can('scheduled.view')) {
+            $this->scheduled($user, $own, $folder);
+        }
+        $this->chats($user, $folder);
+    }
+
+    /** What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. */
+    private function chats(User $user, string $folder): void
+    {
+        $messages = DB::table('assistant_messages as m')->join('assistant_conversations as c', 'c.id', '=', 'm.conversation_id')
+            ->where('c.workspace_id', $this->context->requireWorkspace()->workspaceId())->where('c.user_id', $user->id)->where('m.content', '!=', '');
+        if ($messages->doesntExist()) {
+            return;
+        }
+        $csv = $this->csv($folder, 'chats', ['id', 'title', 'recorded_at', 'role', 'text']);
+        foreach ($messages->select(['m.id', 'c.id as chat', 'c.title', 'm.created_at', 'm.role', 'm.content'])->lazyById(500, 'm.id', 'id') as $row) {
+            $csv->add([$row->chat, $row->title, Carbon::parse($row->created_at)->toIso8601ZuluString(), $row->role, $row->content]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function accounts(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'accounts', ['id', 'name', 'type', 'currency', 'opening_on', 'opening_balance', 'balance', 'institution', 'last_four', 'private', 'archived']);
+        /** @var Account $account */
+        foreach ($own(Account::query()->visibleTo($user))->lazyById(500) as $account) {
+            $csv->add([
+                $account->id, $account->name, $account->type, $account->currency, $account->opening_on->toDateString(),
+                $this->amount($account->opening_balance->amount, $account->currency), $this->amount($account->current_balance->amount, $account->currency),
+                $account->institution, $account->last_four, $account->isPrivate(), $account->is_archived,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function reconciliations(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'reconciliations', ['id', 'account', 'date', 'currency', 'statement_balance', 'app_balance', 'difference', 'note']);
+        $query = Reconciliation::query()->whereIn('account_id', Account::query()->visibleTo($user)->select('id'));
+        $names = Account::query()->visibleTo($user)->pluck('name', 'id');
+        /** @var Reconciliation $row */
+        foreach ($own($query)->lazyById(500) as $row) {
+            $csv->add([
+                $row->id, (string) $names->get($row->account_id), $row->statement_on, $row->currency,
+                $this->amount($row->statement_balance->amount, $row->currency), $this->amount($row->app_balance->amount, $row->currency),
+                $this->amount($row->difference->amount, $row->currency), $row->note,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function scheduled(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'scheduled_items', ['id', 'title', 'kind', 'direction', 'account', 'currency', 'amount', 'frequency', 'interval',
+            'starts_on', 'ends_on', 'total_occurrences', 'next_on', 'posting_mode', 'status', 'private']);
+        /** @var ScheduledItem $item */
+        foreach ($own(ScheduledItem::query()->visibleTo($user)->with('account'))->lazyById(500) as $item) {
+            $csv->add([
+                $item->id, $item->title, $item->kind, $item->direction, $item->account->name, $item->currency, $this->amount($item->amount->amount, $item->currency),
+                $item->frequency, $item->interval, $item->starts_on, $item->ends_on, $item->total_occurrences, $item->next_on, $item->posting_mode, $item->status, $item->isPrivate(),
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function categories(\Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'categories', ['id', 'name', 'parent', 'kind', 'archived']);
+        /** @var Category $category */
+        foreach ($own(Category::query()->with('parent'))->lazyById(500) as $category) {
+            $csv->add([$category->id, $category->name, $category->parent?->name, $category->kind, $category->is_archived]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function contacts(\Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'contacts', ['id', 'name', 'phone', 'email', 'client', 'vendor', 'employee', 'person', 'notes', 'archived']);
+        /** @var Contact $contact */
+        foreach ($own(Contact::query())->lazyById(500) as $contact) {
+            $csv->add([
+                $contact->id, $contact->name, $contact->phone, $contact->email,
+                $contact->is_client, $contact->is_vendor, $contact->is_employee, $contact->is_person, $contact->notes, $contact->is_archived,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function dues(\Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'dues', ['id', 'contact', 'direction', 'kind', 'title', 'currency', 'amount', 'settled', 'due_on', 'status', 'notes']);
+        /** @var Due $due */
+        foreach ($own(Due::query()->with('contact'))->lazyById(500) as $due) {
+            $csv->add([
+                $due->id, $due->contact->name, $due->direction, $due->kind, $due->title, $due->currency,
+                $this->amount($due->amount->amount, $due->currency), $this->amount($due->settled->amount, $due->currency),
+                (string) $due->getRawOriginal('due_on'), $due->status, $due->notes,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function payments(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'due_payments', ['id', 'due_id', 'transaction_id', 'date', 'currency', 'amount', 'status']);
+        /** @var DuePayment $payment */
+        foreach ($own(DuePayment::query()->with('transaction'))->lazyById(500) as $payment) {
+            $csv->add([
+                $payment->id, $payment->due_id,
+                // Somebody else's private one: the payment list on the screen leaves it out too.
+                $payment->transaction->isVisibleTo($user) ? $payment->transaction_id : null,
+                $payment->transaction->occurred_on, $payment->currency, $this->amount($payment->amount->amount, $payment->currency), $payment->transaction->status,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function transactions(User $user, \Closure $own, string $folder): void
+    {
+        $base = $this->context->requireWorkspace()->baseCurrency();
+        // A row for each line: a transaction that is split over categories has several, with the same id.
+        $csv = $this->csv($folder, 'transactions', ['id', 'date', 'type', 'direction', 'status', 'account', 'currency', 'amount', 'base_currency', 'base_amount',
+            'category', 'contact', 'description', 'note', 'tags', 'transfer_id', 'private', 'void_reason', 'recorded_by', 'recorded_at']);
+        $query = Transaction::query()->visibleTo($user)->with(['account', 'contact', 'lines.category', 'tags', 'creator']);
+        /** @var Transaction $transaction */
+        foreach ($own($query)->lazyById(500) as $transaction) {
+            /** @var TransactionLine $line */
+            foreach ($transaction->lines as $line) {
+                $csv->add([
+                    $transaction->id, $transaction->occurred_on, $transaction->type, $transaction->direction, $transaction->status,
+                    $transaction->account->name, $transaction->currency,
+                    $this->amount((int) $line->getRawOriginal('amount'), $transaction->currency), $base, $this->amount((int) $line->getRawOriginal('base_amount'), $base),
+                    $line->category?->name, $transaction->contact?->name, $transaction->description, $line->note,
+                    $transaction->tags->pluck('name')->implode(', '), $transaction->transfer_group_id, $transaction->isPrivate(), $transaction->void_reason,
+                    $transaction->creator?->name, $transaction->created_at->toIso8601ZuluString(),
+                ]);
+            }
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function projects(\Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'projects', ['id', 'name', 'contact', 'status', 'billing_type', 'currency', 'contract_amount', 'hourly_rate', 'budget', 'starts_on', 'ends_on', 'notes']);
+        $milestones = $this->csv($folder, 'milestones', ['id', 'project', 'title', 'currency', 'amount', 'due_on', 'status']);
+        /** @var Project $project */
+        foreach ($own(Project::query()->with(['contact', 'milestones']))->lazyById(500) as $project) {
+            $csv->add([
+                $project->id, $project->name, $project->contact->name, $project->status, $project->billing_type, $project->currency,
+                $this->money($project->contract), $this->money($project->hourly_rate), $this->money($project->budget), $project->starts_on, $project->ends_on, $project->notes,
+            ]);
+            /** @var Milestone $milestone */
+            foreach ($project->milestones as $milestone) {
+                $milestones->add([$milestone->id, $project->name, $milestone->title, $milestone->currency, $this->money($milestone->amount), $milestone->due_on, $milestone->status]);
+            }
+        }
+        $csv->close();
+        $milestones->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function invoices(\Closure $own, bool $isOwner, string $folder): void
+    {
+        $csv = $this->csv($folder, 'invoices', ['id', 'number', 'status', 'contact', 'email', 'phone', 'project', 'currency', 'subtotal', 'discount', 'total', 'paid', 'issued_on', 'due_on', 'locale', 'notes']);
+        $items = $this->csv($folder, 'invoice_items', ['invoice_id', 'description', 'quantity', 'currency', 'price', 'total']);
+        /** @var Invoice $invoice */
+        foreach ($own(Invoice::query()->with(['contact', 'project', 'due', 'items']))->lazyById(500) as $invoice) {
+            $client = Parties::client($invoice);
+            $csv->add([
+                $invoice->id, $invoice->number, $invoice->status, $client['name'], $client['email'], $client['phone'], $invoice->project?->name, $invoice->currency,
+                $this->money($invoice->subtotal), $this->money($invoice->discount), $this->money($invoice->total), $this->money($invoice->due?->settled),
+                $invoice->issued_on, $invoice->due_on, $invoice->language, $invoice->notes,
+            ]);
+            /** @var InvoiceItem $item */
+            foreach ($invoice->items as $item) {
+                $items->add([$invoice->id, $item->description, $item->shortQuantity(), $invoice->currency, $this->amount($item->unit_amount, $invoice->currency), $this->amount($item->amount, $invoice->currency)]);
+            }
+        }
+        $csv->close();
+        $items->close();
+
+        if ($isOwner) {
+            $csv = $this->csv($folder, 'invoice_settings', ['business_name', 'tagline', 'address', 'payment_details', 'notes']);
+            $settings = InvoiceSettings::current();
+            $csv->add([$settings->business_name, $settings->tagline, $settings->address, $settings->payment_details, $settings->default_notes]);
+            $csv->close();
+        }
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function time(\Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'time', ['id', 'date', 'project', 'worked_by', 'minutes', 'billable', 'note']);
+        /** @var TimeEntry $entry */
+        foreach ($own(TimeEntry::query()->with(['project', 'user']), 'user_id')->lazyById(500) as $entry) {
+            $csv->add([$entry->id, $entry->worked_on, $entry->project->name, $entry->user->name, $entry->minutes, $entry->is_billable, $entry->note]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function files(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'files', ['file', 'kind', 'record', 'record_id', 'uploaded_at']);
+        /** @var Attachment $attachment */
+        foreach ($own(Attachment::query(), 'uploaded_by')->lazyById(200) as $attachment) {
+            if (! $this->gate->forUser($user)->allows('view', $attachment)) {
+                continue;
+            }
+            // The id in front, so that two files called receipt.jpg do not become one.
+            $name = $attachment->id.'-'.mb_substr(self::safe(FileName::forDownload($attachment->original_name, FileType::from($attachment->mime))), -80);
+            $source = Storage::disk($attachment->disk)->readStream($attachment->path);
+            if ($source === null) {
+                // One lost file must not keep somebody from the rest of their data.
+                report(new RuntimeException("The file of attachment [{$attachment->id}] is missing on the disk [{$attachment->disk}]."));
+                $csv->add(['', $attachment->kind, $attachment->attachable_type, $attachment->attachable_id, $attachment->created_at->toIso8601ZuluString()]);
+
+                continue;
+            }
+            if (! is_dir($folder.'/files')) {
+                mkdir($folder.'/files', 0700);
+            }
+            $isCopied = file_put_contents("{$folder}/files/{$name}", $source) !== false;
+            fclose($source);
+            if (! $isCopied) {
+                throw new RuntimeException('Could not write a file of the export.');
+            }
+            $csv->add(['files/'.$name, $attachment->kind, $attachment->attachable_type, $attachment->attachable_id, $attachment->created_at->toIso8601ZuluString()]);
+        }
+        $csv->close();
+    }
+
+    /** As a file or a folder on every system. */
+    public static function safe(string $name): string
+    {
+        return trim((string) preg_replace('~[\\\\/:*?"<>|\p{Cc}]+~u', ' ', $name), ' .');
+    }
+
+    /**
+     * @param  list<string>  $columns
+     */
+    private function csv(string $folder, string $name, array $columns): Csv
+    {
+        return new Csv("{$folder}/{$name}.csv", array_map(fn (string $column): string => (string) __("account_data::export.columns.{$column}"), $columns));
+    }
+
+    private function money(?Money $money): ?string
+    {
+        return $money === null ? null : $this->amount($money->amount, $money->currency);
+    }
+
+    private function amount(int $minor, string $currency): string
+    {
+        $this->minorUnits ??= Currency::query()->pluck('minor_unit', 'code')->map(fn (mixed $unit): int => (int) $unit)->all();
+
+        return Csv::amount($minor, $this->minorUnits[$currency] ?? 2);
+    }
+}

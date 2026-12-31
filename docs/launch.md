@@ -18,7 +18,7 @@ real phones. This is the list for the person who runs the service. Everything th
 - [ ] **Backups.** A bucket at another company than the server's, and one restore that worked (`infra/deploy/README.md`, "Backups").
 - [ ] **Alarms.** The server's own alarms in Telegram, and a check from outside that asks `https://api.<domain>/ready` every few minutes.
 - [ ] **Privacy policy and terms.** Read both as your own promise, with a lawyer if you can. They are in
-      `web/layers/site/i18n/locales`. They name you through `OPERATOR_NAME` and `CONTACT_EMAIL`.
+      `apps/web/layers/site/i18n/locales`. They name you through `OPERATOR_NAME` and `CONTACT_EMAIL`.
 - [ ] **Egypt's data protection law (151 of 2020).** Its regulations took effect in November 2025 with a year to comply. As we
       read the summaries of [Baker McKenzie](https://connectontech.bakermckenzie.com/egypt-important-data-protection-update/) and
       [Mamen Law Firm](https://www.mamenlawfirm.com/articles/egypt-data-protection-executive-regulations-compliance.html):
@@ -27,7 +27,8 @@ real phones. This is the list for the person who runs the service. Everything th
       This is not legal advice: ask a lawyer what applies to you before the first sign-up.
 - [ ] **The first super-admin** (`infra/deploy/README.md`), with two-factor authentication.
 - [ ] **A first try yourself** on the real address: register, confirm the email, add an account and a transaction with a photo,
-      invite a second person, take a copy of the data, delete the second account. Once on an iPhone (Safari) too.
+      invite a second person, take a copy of the data, delete the second account. Once on an iPhone (Safari) too. On both kinds of
+      phone, choose "Install the app" in the menu and open it from the new icon.
 - [ ] **Exchange rates.** After the first evening (17:00 UTC), look whether the rates of the day are there. The source was
       never tried from the machine where this was built.
 
@@ -35,8 +36,15 @@ real phones. This is the list for the person who runs the service. Everything th
 
 Merge `develop` into `main`, wait for its checks, then press **Release** (Actions → Release → Run workflow).
 
+## Claude in the app
+
+The chat and the typed answers of the first questions appear only when the server has `ANTHROPIC_API_KEY`
+(`infra/deploy/README.md`, "Claude"). Without it the first questions work with taps, and nothing else changes. Before the key is
+set in production: a spend limit in the Claude Console, and a reading of the new lines about Anthropic in the privacy policy by
+whoever answers for it.
+
 ## Not in this release
 
-Scheduled items, budgets, invoicing, credit cards, notifications, onboarding, imports, AI, the public API and the phone apps.
-The public pages say so. Before the apps go to the stores, `mobile/store` and the listing texts need another look: they
+Loans, gam'eya and reminders, budgets, invoicing, credit cards, notifications, imports, the public API and the phone apps.
+The public pages say so. Before the apps go to the stores, `apps/mobile/store` and the listing texts need another look: they
 describe the full product (`docs/store-release.md`).

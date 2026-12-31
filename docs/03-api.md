@@ -1,7 +1,7 @@
 # 03 — API
 
 REST over JSON, versioned under `/api/v1`. The per-module OpenAPI files in
-`/contracts/openapi/` are the binding contract. This file fixes the
+`/packages/contracts/openapi/` are the binding contract. This file fixes the
 conventions and lists the endpoint map so contracts stay consistent across
 modules.
 
@@ -61,8 +61,9 @@ GET   /modules             PATCH /modules/{key}  { enabled }
 GET   /me/ui-prefs         PUT /me/ui-prefs
 GET   /activity
 GET   /usage
-onboarding                 GET /onboarding/personas, POST /onboarding/preview,
-                           POST /onboarding/ai-suggest, POST /onboarding/complete
+onboarding                 POST /onboarding/interpret, POST /onboarding/complete
+                           (both without a workspace: complete makes it)
+GET   /me/ai               PUT|DELETE /me/ai/consent
 suggestions                GET /suggestions, POST /suggestions/{id}/accept|dismiss|never
 ```
 
@@ -93,9 +94,9 @@ exchange-rates             GET /exchange-rates?on=, PUT|DELETE /exchange-rates/o
 ```
 scheduled-items            CRUD + POST /scheduled-items/{id}/pause | /resume
                            POST /scheduled-items/preview   (schedule before saving)
-                           POST /scheduled-items/{id}/early-settle
+                           POST /scheduled-items/{id}/early-settle   (later, with loans)
 scheduled-occurrences      GET (filter by range, status)
-                           POST /scheduled-occurrences/{id}/confirm | /skip
+                           POST /scheduled-occurrences/{id}/confirm | /skip | /reopen
 credit-cards               GET/PUT /accounts/{id}/card
 card-statements            GET /accounts/{id}/statements, GET /card-statements/{id}
 card-rewards               CRUD under /accounts/{id}/rewards
@@ -117,9 +118,12 @@ zakat                      GET/PUT /zakat/profile, POST /zakat/calculate,
 ### Freelance
 
 ```
-projects                   CRUD + GET /projects/{id}/profitability
-milestones                 CRUD under /projects/{id}/milestones
-invoices                   CRUD + POST /invoices/{id}/send | /void, GET /invoices/{id}/pdf
+projects                   CRUD + GET /projects/profitability | /projects/{id}/profitability
+milestones                 create, change, delete under /projects/{id}/milestones
+                           + POST .../{id}/due | /undo
+invoices                   CRUD (drafts) + POST /invoices/{id}/issue | /send | /pay | /void,
+                           GET /invoices/{id}/pdf
+GET  PATCH /invoice-settings   PUT DELETE /invoice-settings/logo
 time-entries               CRUD
 ```
 
@@ -176,7 +180,9 @@ POST /hooks/{token}        public inbound endpoint (no auth, signature checked)
 imports                    POST /imports (upload), PUT /imports/{id}/mapping,
                            GET /imports/{id}/preview, POST /imports/{id}/commit
 POST /ai/receipt | /ai/text | /ai/voice      each returns a draft transaction
-assistant                  conversations CRUD, POST /assistant/conversations/{id}/messages
+assistant                  GET|POST /assistant/conversations, GET|DELETE /assistant/conversations/{id},
+                           POST /assistant/conversations/{id}/messages,
+                           POST /assistant/actions/{id}/confirm|dismiss
 GET  /assistant/insights?month=
 webhook-endpoints          CRUD + GET /webhook-endpoints/{id}/deliveries,
                            POST /webhook-deliveries/{id}/retry
@@ -197,7 +203,7 @@ GET  /referral
 
 A browser session of a super-admin only, never a token. Every change needs a
 recent second factor. The rules are in the head of
-`/contracts/openapi/admin.yaml`.
+`/packages/contracts/openapi/admin.yaml`.
 
 ```
 GET  /admin/session                   may this session use the panel
