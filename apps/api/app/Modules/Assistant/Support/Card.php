@@ -67,6 +67,14 @@ final class Card
         return $this;
     }
 
+    /** @param  string  $note  a key of `notes`: what else follows from it */
+    public function note(string $note): self
+    {
+        $this->data['note'] = $note;
+
+        return $this;
+    }
+
     public function links(string $type, mixed $id): self
     {
         $this->data['link'] = is_string($id) ? ['type' => $type, 'id' => $id] : null;
@@ -78,7 +86,7 @@ final class Card
      * A line of the card. One without a value is left out, and so is a change that changes nothing.
      *
      * @param  string  $label  a key of `labels`
-     * @param  string  $type  `text`; `money` as { amount, currency }; `date` as Y-m-d; `feature`, a key of a module; `rhythm` as [frequency, interval]; or `choice` and `choices`, keys of `choices.<label>`
+     * @param  string  $type  `text`; `money` as { amount, currency }; `date` as Y-m-d; `feature`, a key of a module; `rhythm` as [frequency, interval]; `duration` in minutes; or `choice` and `choices`, keys of `choices.<label>`
      * @param  mixed  $was  the value before
      */
     public function row(string $label, mixed $value, string $type = 'text', mixed $was = null): self
@@ -143,7 +151,7 @@ final class Card
             'note' => $this->data['note'] === null ? null : __('assistant::cards.notes.'.$this->data['note']),
             'rows' => array_map(fn (array $row): array => [
                 'label' => __('assistant::cards.labels.'.$row['label']),
-                'type' => in_array($row['type'], ['choice', 'choices', 'rhythm'], true) ? 'text' : $row['type'],
+                'type' => in_array($row['type'], ['choice', 'choices', 'rhythm', 'duration'], true) ? 'text' : $row['type'],
                 'value' => self::words($row, $row['value']),
                 'was' => self::words($row, $row['was']),
             ], $this->data['rows']),
@@ -161,7 +169,19 @@ final class Card
             $row['type'] === 'choice' => $word($value),
             $row['type'] === 'choices' && is_array($value) => implode(app()->getLocale() === 'ar' ? '، ' : ', ', array_map($word, $value)),
             $row['type'] === 'rhythm' && is_array($value) => trans_choice('assistant::cards.rhythm.'.$value[0], (int) $value[1]),
+            $row['type'] === 'duration' && is_int($value) => self::duration($value),
             default => $value,
         };
+    }
+
+    /** "3 h 30 min", "3 h" or "45 min", as on the pages about time. */
+    private static function duration(int $minutes): string
+    {
+        [$hours, $rest] = [intdiv($minutes, 60), $minutes % 60];
+
+        return implode(' ', array_filter([
+            $hours > 0 || $rest === 0 ? (string) __('assistant::cards.duration.hours', ['count' => $hours]) : null,
+            $rest > 0 ? (string) __('assistant::cards.duration.minutes', ['count' => $rest]) : null,
+        ]));
     }
 }

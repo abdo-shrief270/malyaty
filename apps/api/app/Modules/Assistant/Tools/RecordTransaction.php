@@ -35,7 +35,13 @@ final class RecordTransaction extends WriteTool
             'date' => self::day('The day it happened. Today when left out.'),
             'is_private' => self::flag('Only when the user asks to hide it from the other members, and only in a private account.'),
             'attach_photo' => ReceiptPhoto::field(),
+            'project_id' => self::text('The project it was for, from `list_projects`, when the user names one.'),
         ];
+    }
+
+    public function fieldsOfModules(): array
+    {
+        return ['project_id' => 'projects'];
     }
 
     protected function required(): array
@@ -51,17 +57,19 @@ final class RecordTransaction extends WriteTool
     public function perform(ToolInput $input, InnerApi $api): Card
     {
         $account = $api->get('accounts/'.$input->id('account_id'))['data'];
-        $category = $input->optionalId('category_id');
+        $line = $input->only('category_id', 'project_id');
         $made = $api->ask('POST', 'transactions', [
             'type' => $input->text('type'),
             'account_id' => $account['id'],
             'amount' => $input->money('amount', $account['currency']),
             'occurred_on' => $input->text('date'),
             ...$input->only('description', 'contact_id'),
-            ...($category === null ? [] : ['lines' => [['category_id' => $category]]]),
+            ...($line === [] ? [] : ['lines' => [$line]]),
             ...($input->flag('is_private') === true ? ['visibility' => 'private'] : []),
         ])['data'];
 
-        return ReceiptPhoto::attach(TransactionCards::new($made), $input, $api, $made['id']);
+        $card = TransactionCards::new($made)->row('project', TransactionCards::project($made, $api));
+
+        return ReceiptPhoto::attach($card, $input, $api, $made['id']);
     }
 }

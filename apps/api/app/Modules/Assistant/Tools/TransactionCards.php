@@ -3,6 +3,7 @@
 namespace App\Modules\Assistant\Tools;
 
 use App\Modules\Assistant\Support\Card;
+use App\Modules\Assistant\Support\InnerApi;
 
 /** What the tools about transactions say on their cards, from `Transaction` of the API. */
 final class TransactionCards
@@ -50,6 +51,14 @@ final class TransactionCards
         $names = array_unique(array_filter(array_map(fn (array $line) => $line['category']['name'] ?? null, $transaction['lines'])));
 
         return $names === [] ? null : implode(' + ', $names);
+    }
+
+    /** @param  array<string, mixed>  $transaction  which has only the ids of its projects */
+    public static function project(array $transaction, InnerApi $api): ?string
+    {
+        $ids = array_unique(array_filter(array_column($transaction['lines'], 'project_id')));
+
+        return $ids === [] ? null : implode(' + ', array_map(fn (string $id): string => $api->get("projects/{$id}")['data']['name'], $ids));
     }
 
     /**
