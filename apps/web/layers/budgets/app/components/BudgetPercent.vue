@@ -2,7 +2,7 @@
 import type { BudgetPercentage, BudgetStatus } from '../types/budgets'
 
 // A month in needs, wants and savings: what was received, and where it goes.
-const props = defineProps<{ plan: BudgetStatus; percentage: BudgetPercentage; isAhead: boolean }>()
+const props = defineProps<{ plan: BudgetStatus; percentage: BudgetPercentage; when: 'past' | 'now' | 'ahead' }>()
 
 const { t } = useI18n()
 const localePath = useLocalePath()
@@ -12,7 +12,8 @@ const { list } = useLabels()
 
 const days = computed(() => budgetMonthDays(props.plan.month))
 const about = computed(() => {
-  if (props.isAhead) return t('budgets.percent.ahead', { month: monthName(props.plan.month) })
+  if (props.when === 'ahead') return t('budgets.percent.ahead', { month: monthName(props.plan.month) })
+  if (props.when === 'past') return props.percentage.has_income ? t('budgets.percent.about_past', { month: monthName(props.plan.month) }) : t('budgets.percent.no_income_then')
   return t(props.percentage.has_income ? 'budgets.percent.about' : 'budgets.percent.no_income')
 })
 </script>

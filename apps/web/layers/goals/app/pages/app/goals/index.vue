@@ -78,7 +78,7 @@ function onSaved(goal: Goal): void {
           {{ t('contacts.stale') }}
           <template #action><UiButton variant="secondary" size="sm" @click="list.reloadQuietly()">{{ t('states.retry') }}</UiButton></template>
         </UiNotice>
-        <div class="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="goals">
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="goals">
           <GoalCard v-for="goal in list.items.value" :key="goal.id" :goal="goal" @put="put(goal)" />
         </div>
         <UiLoadMore :has-more="list.hasMore.value" :loading="list.loadingMore.value" :error="list.moreError.value" @more="more" />

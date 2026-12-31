@@ -212,6 +212,12 @@ describe('envelopes', () => {
     expect(view.field('amount')).toBe('1000')
   })
 
+  it('leaves an earlier month as it was', async () => {
+    const view = await openPage(`${PATH}?month=2026-11`, withMode('envelope', (api) => (api.modeBefore = 'envelope')))
+    expect(textOf(view, 'budget-figure')).toContain('You received EGP 22,000 in November 2026')
+    expect(view.has('envelope-add')).toBe(false)
+  })
+
   it('cannot be filled by a viewer', async () => {
     const api = budgetViewer()
     api.plan('envelope')

@@ -68,6 +68,7 @@
       "too_much": "وزّعت أكثر مما لديك بمقدار",
       "about": "استلمت {income} هذا الشهر ووضعت {allotted} في الأظرف",
       "about_ahead": "وضعت {allotted} في أظرف {month}",
+      "about_past": "استلمت {income} في {month} ووضعت {allotted} في الأظرف",
       "from_before": "ومعها {amount} من الشهور السابقة",
       "from_before_less": "خُصم منها {amount} من الشهور السابقة",
       "left_of": "باقي من {amount}",
@@ -83,12 +84,14 @@
       "then_left": "يبقى لتوزّعه {amount}",
       "more_than_there": "هذا أكثر مما بقي لتوزّعه بمقدار {amount}",
       "without": "صُرف بدون ظرف",
-      "without_text": "صرفت {amount} في تصنيفات ليس لها ظرف. تُخصم مما توزّعه الشهر التالي."
+      "without_text": "صرفت {amount} في تصنيفات ليس لها ظرف. تُخصم مما توزّعه في الشهر الذي يليه."
     },
     "percent": {
       "received": "استلمت",
       "about": "وهذا هو توزيعه هذا الشهر",
       "ahead": "لم يبدأ {month} بعد.",
+      "about_past": "وهذا هو توزيعه في {month}",
+      "no_income_then": "لم تستلم شيئًا في هذا الشهر.",
       "no_income": "لم تستلم شيئًا في هذا الشهر بعد. تظهر الأجزاء عندما تسجل دخلًا.",
       "of_income": "{percent}% من دخلك",
       "to_go": "يتبقى {amount} للهدف",
@@ -179,7 +182,7 @@
       "left_income": "باقي من دخلك",
       "over_income": "صرفت أكثر من دخلك بمقدار",
       "empty": "ضع خطة لما تصرفه كل شهر.",
-      "no_rows": "لا توجد حدود في خطتك بعد."
+      "no_rows": "لم تضع حدودًا بعد."
     }
   },
   "dashboard": {

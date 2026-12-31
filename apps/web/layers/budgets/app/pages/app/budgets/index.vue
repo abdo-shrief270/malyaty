@@ -71,8 +71,8 @@ const show = (to: string): void => void router.push(localePath({ path: '/app/bud
         <p v-if="hadOtherWay" class="text-body text-muted" data-testid="other-way">{{ t('budgets.other_way', { month: monthName(month), way: t(`budgets.ways.${mode}.title`) }) }}</p>
 
         <BudgetLimits v-if="mode === 'category_limit'" :plan="shown.plan" :when="when" :can-plan="canPlan" />
-        <BudgetEnvelopes v-else-if="mode === 'envelope' && shown.envelopes" :plan="shown.envelopes" :is-ahead="when === 'ahead'" :reload="page.refresh" @changed="page.refresh()" />
-        <BudgetPercent v-else-if="mode === 'percentage' && shown.plan.percentage" :plan="shown.plan" :percentage="shown.plan.percentage" :is-ahead="when === 'ahead'" />
+        <BudgetEnvelopes v-else-if="mode === 'envelope' && shown.envelopes" :plan="shown.envelopes" :when="when" :reload="page.refresh" @changed="page.refresh()" />
+        <BudgetPercent v-else-if="mode === 'percentage' && shown.plan.percentage" :plan="shown.plan" :percentage="shown.plan.percentage" :when="when" />
         <UiCard v-else data-testid="no-plan">
           <UiEmptyState v-if="when === 'past'" :message="t('budgets.none_then', { month: monthName(month) })" :action-label="t('budgets.month.now')" action-icon="calendar" :action-to="localePath('/app/budgets')" />
           <UiEmptyState v-else :message="t(canPlan ? 'budgets.empty' : 'budgets.empty_member')" :action-label="canPlan ? t('budgets.start') : undefined" :action-to="canPlan ? localePath('/app/budgets/setup') : undefined" />

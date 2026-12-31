@@ -15,7 +15,7 @@ export const budgetKeys = ['budgets.view', 'budgets.create', 'budgets.update', '
 export const month = '2026-12'
 export const egp = (amount: number): Money => ({ amount, currency: 'EGP' })
 
-const own = (at: number, categoryId: string, name: string, icon: string, group: Category['budget_group']): Category => ({ ...categories[0]!, id: categoryId, name, icon, color: null, budget_group: group, sort: 10 + at })
+const own = (at: number, categoryId: string, name: string, icon: string, group: Category['budget_group']): Category => ({ ...categories[0]!, id: categoryId, name, icon, color: '#1D55E8', budget_group: group, sort: 10 + at })
 /** The categories of the screens that were agreed, after those every other test has. */
 export const planned: Category[] = [
   own(1, ids.groceries, 'Weekly groceries', 'shopping-basket', 'needs'),
@@ -23,7 +23,7 @@ export const planned: Category[] = [
   own(3, ids.transport, 'Transport', 'bus', 'needs'),
   own(4, ids.school, 'School', 'graduation-cap', 'needs'),
   own(5, ids.clothes, 'Clothes', 'shirt', 'wants'),
-  own(6, ids.bills, 'Home bills', 'plug', 'needs'),
+  own(6, ids.bills, 'Home bills', 'lightbulb', 'needs'),
   own(7, ids.gifts, 'Gifts', 'gift', null),
 ]
 export const allCategories = [...categories.filter((item) => !['Eating out'].includes(item.name)), ...planned]

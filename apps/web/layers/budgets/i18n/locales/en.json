@@ -68,6 +68,7 @@
       "too_much": "You shared out more than you have by",
       "about": "You received {income} this month and put {allotted} in envelopes",
       "about_ahead": "You put {allotted} in the envelopes of {month}",
+      "about_past": "You received {income} in {month} and put {allotted} in envelopes",
       "from_before": "{amount} came along from the months before",
       "from_before_less": "{amount} was taken off for the months before",
       "left_of": "left of {amount}",
@@ -83,12 +84,14 @@
       "then_left": "Then {amount} is still to share out",
       "more_than_there": "This is {amount} more than there is to share out",
       "without": "Spent without an envelope",
-      "without_text": "You spent {amount} in categories without an envelope. It is taken from what you share out next month."
+      "without_text": "You spent {amount} in categories without an envelope. It is taken from what you share out the month after."
     },
     "percent": {
       "received": "You received",
       "about": "here is where it goes this month",
       "ahead": "{month} has not begun yet.",
+      "about_past": "here is where it went in {month}",
+      "no_income_then": "Nothing was received in this month.",
       "no_income": "Nothing was received in this month yet. The parts show once you record income.",
       "of_income": "{percent}% of your income",
       "to_go": "{amount} to go",
@@ -179,7 +182,7 @@
       "left_income": "Left of your income",
       "over_income": "More than your income by",
       "empty": "Plan what you spend each month.",
-      "no_rows": "Your plan has no limits yet."
+      "no_rows": "You have set no limits yet."
     }
   },
   "dashboard": {
