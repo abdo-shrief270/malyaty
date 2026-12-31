@@ -1,0 +1,346 @@
+{
+  "invoices": {
+    "title": "Invoices",
+    "add": "New invoice",
+    "quick": "Invoice",
+    "search": "Search by number or client",
+    "empty": "No invoices yet. Write the first one, and see who paid and who still owes you.",
+    "empty_viewer": "No invoices yet.",
+    "none_here": "There is no invoice here.",
+    "none_match": "No invoice matches \"{query}\".",
+    "show_all": "Show all invoices",
+    "waiting": "Waiting to be paid",
+    "late": "Late",
+    "paid_in": "Paid in {month}",
+    "chips": {
+      "label": "Which invoices",
+      "all": "All",
+      "waiting": "Waiting",
+      "late": "Late",
+      "paid": "Paid",
+      "drafts": "Drafts"
+    },
+    "draft": "Draft",
+    "status": {
+      "draft": "Not sent yet",
+      "sent": "Sent",
+      "issued": "Ready, not emailed",
+      "paid": "Paid",
+      "void": "Cancelled",
+      "left": "{amount} left"
+    },
+    "days_late": {
+      "one": "{count} day late",
+      "two": "{count} days late",
+      "few": "{count} days late",
+      "many": "{count} days late",
+      "other": "{count} days late"
+    },
+    "of": "of {amount}",
+    "gone": "This invoice is not here any more. It may have been deleted.",
+    "no_change": "This invoice cannot be changed. Only a draft can, by who wrote it or who manages the invoices.",
+    "languages": {
+      "ar": "Arabic",
+      "en": "English"
+    },
+    "sheet": {
+      "label": "The invoice",
+      "title": "Invoice",
+      "draft": "Draft",
+      "cancelled": "Cancelled",
+      "to": "To",
+      "date": "Date",
+      "pay_by": "Please pay by",
+      "for": "For",
+      "quantity": "Quantity",
+      "price": "Price",
+      "total": "Total",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "paid": "Paid",
+      "to_pay": "Total to pay",
+      "how_to_pay": "How to pay",
+      "notes": "Notes"
+    },
+    "form": {
+      "edit_title": "Change the draft",
+      "save": "Save as draft",
+      "review": "Review and send",
+      "who": "Who is it for?",
+      "client": "Client",
+      "project": "Project",
+      "date": "Date",
+      "pay_by": "Pay by",
+      "language": "Invoice language",
+      "currency": "Currency",
+      "what": "What are you charging for?",
+      "description": "What is it for?",
+      "quantity": "Quantity",
+      "price": "Price",
+      "hour_price": "Price of an hour",
+      "line": "Line {number}",
+      "amount": "Amount of this line",
+      "from_stage": "From the project stage",
+      "from_time": {
+        "one": "From {count} time entry",
+        "two": "From {count} time entries",
+        "few": "From {count} time entries",
+        "many": "From {count} time entries",
+        "other": "From {count} time entries"
+      },
+      "remove": "Remove",
+      "remove_of": "Remove line {number}",
+      "ready": "{time} of work is ready to invoice",
+      "ready_worth": "{project}, worth {amount}",
+      "add_ready": "Add it",
+      "add_line": "Add a line",
+      "add_stage": "Project stage",
+      "add_hours": "Hours",
+      "discount": "Discount",
+      "note": "Note to the client",
+      "preview": "What your client sees",
+      "total": "Total",
+      "work_failed": "We could not get the stages and hours of this project.",
+      "taken_off": "The lines that came from the other project were taken off.",
+      "hours_name": "Work on {project}",
+      "hours_days": "{from} to {to}",
+      "missing": {
+        "client": "Choose the client.",
+        "currency": "Choose the currency.",
+        "line": "Add at least one line.",
+        "description": "Write what it is for.",
+        "two_lines": "Write one or two lines.",
+        "quantity": "Enter a number above zero, like 1 or 2.5.",
+        "price": "Enter the price.",
+        "before": "This cannot be before the date of the invoice.",
+        "discount": "This is more than the lines come to.",
+        "large": "This is too large for one invoice.",
+        "zero": "There is nothing to pay on it yet. Enter a price first.",
+        "many": "An invoice has room for 100 lines."
+      },
+      "taken": {
+        "stage": "This stage is on another invoice, or part of it is paid. Remove it here.",
+        "hours": "Some of this time is on another invoice. Remove it and choose the hours again."
+      }
+    },
+    "stages": {
+      "title": "Which stage?",
+      "text": "Stages that are on no invoice and not paid yet.",
+      "none": "No stage of this project is left to invoice."
+    },
+    "hours": {
+      "title": "Which hours?",
+      "text": "Work the client pays for that is on no invoice yet.",
+      "none": "No hours of this project are left to invoice.",
+      "add": "Add {time}",
+      "add_none": "Add",
+      "all": "Choose all",
+      "no_note": "Work"
+    },
+    "saved": "The draft was saved.",
+    "saved_unsent": "Saved. Now look at it once more and send it.",
+    "unsure": {
+      "new": {
+        "lost": "No answer came back, so the draft may have been saved. Saving again as it is does not make a second one.",
+        "running": "It is still being saved. Wait a moment, then save again: that does not make a second one.",
+        "stuck": "We could not finish saving it. Look in the drafts first: if it is not there, save it as a new one.",
+        "look": "Look in the drafts",
+        "again": "Save as a new one"
+      },
+      "send": {
+        "lost": "No answer came back, so it may have been sent. Trying again as it is does not send it twice.",
+        "running": "It is still on its way. Wait a moment, then try again: that does not send it twice.",
+        "stuck": "We could not finish sending it. Look at the invoice first: if it was not emailed, send it again.",
+        "look": "Look at the invoice",
+        "again": "Send it again"
+      },
+      "pay": {
+        "lost": "No answer came back, so the payment may have been recorded. Trying again as it is does not record it twice.",
+        "running": "It is still being recorded. Wait a moment, then try again: that does not record it twice.",
+        "stuck": "We could not finish recording it. Look at the invoice first: if the payment is not there, record it as a new one.",
+        "look": "Look at the invoice",
+        "again": "Record as a new one"
+      }
+    },
+    "send": {
+      "title": "Send invoice",
+      "again_title": "Send {number} again",
+      "back": "Back to editing",
+      "card": "Email it to your client",
+      "to": "Send to",
+      "to_missing": "Enter the email address of the client.",
+      "to_wrong": "Enter an email address, like name{'@'}example.com.",
+      "message": "Message",
+      "text": "Hello,\nHere is the invoice for {what}.\nThank you, {name}",
+      "text_plain": "Hello,\nHere is your invoice.\nThank you, {name}",
+      "copy": "Send me a copy",
+      "email": "Send by email",
+      "myself": "I will send it myself",
+      "what_happens": "It gets its number and its date now, and {amount} is added to what {name} owes you. After that it can be cancelled, but not changed.",
+      "sent": "{number} is on its way to {to}.",
+      "ready": "{number} is ready. Save the PDF and send it to your client.",
+      "open_pdf": "Open the PDF",
+      "zero": "There is nothing to pay on it yet. Go back and enter a price.",
+      "limit": "You sent many invoices. You can email 10 in an hour, and 30 in a day for the whole workspace. Try again later, or send it yourself.",
+      "no_send": "You may not send this invoice.",
+      "is_void": "This invoice is cancelled, so it is not sent any more.",
+      "verify": {
+        "title": "Confirm your own email first",
+        "text": "Your client answers to {email}, so we need to know that it is yours. Open the link we sent you, then come back here.",
+        "resend": "Send me the link again",
+        "resent": "Sent. Look in your inbox."
+      }
+    },
+    "one": {
+      "draft_title": "Draft invoice",
+      "draft_hero": "Not sent to {name} yet",
+      "draft_about": "Nothing is owed until you send it.",
+      "owes": "{name} owes you",
+      "paid_hero": "{name} paid all of it",
+      "void_hero": "Cancelled. {name} owes nothing for it.",
+      "pay_by_today": "to be paid today",
+      "pay_by": {
+        "one": "to be paid by {date}, in {count} day",
+        "two": "to be paid by {date}, in {count} days",
+        "few": "to be paid by {date}, in {count} days",
+        "many": "to be paid by {date}, in {count} days",
+        "other": "to be paid by {date}, in {count} days"
+      },
+      "was_due": {
+        "one": "was to be paid by {date}, {count} day late",
+        "two": "was to be paid by {date}, {count} days late",
+        "few": "was to be paid by {date}, {count} days late",
+        "many": "was to be paid by {date}, {count} days late",
+        "other": "was to be paid by {date}, {count} days late"
+      },
+      "paid_of": "{paid} of {total} is paid",
+      "in_waiting": "{amount} is recorded and waits to be confirmed",
+      "pay": "Record a payment",
+      "send_again": "Send again",
+      "send_first": "Send by email",
+      "pdf": "PDF",
+      "more_cancel": "More: cancel the invoice",
+      "more_delete": "More: delete the draft",
+      "payments": {
+        "title": "Payments",
+        "empty": "Nothing has been paid yet. When the money arrives, record it here and it goes into your account.",
+        "empty_viewer": "Nothing has been paid yet.",
+        "draft": "Send the invoice first. Then you can record what is paid here.",
+        "change": "Change the payments",
+        "waiting": "Waits to be confirmed",
+        "void": "Cancelled"
+      },
+      "project": "Project",
+      "history": "What happened",
+      "happened": {
+        "emailed": "Emailed to the client",
+        "emailed_times": {
+          "one": "Emailed to the client {count} time",
+          "two": "Emailed to the client {count} times",
+          "few": "Emailed to the client {count} times",
+          "many": "Emailed to the client {count} times",
+          "other": "Emailed to the client {count} times"
+        },
+        "issued": "Got its number",
+        "issued_as": "It counts since then",
+        "made": "Made",
+        "by_you": "by you",
+        "by": "by {name}",
+        "at": "{day}, {time}"
+      },
+      "cancel": {
+        "title": "Cancel {number}?",
+        "text": "{name} owes nothing for it any more. It keeps its number and cannot come back. Its stages and hours can go on another invoice.",
+        "action": "Cancel the invoice",
+        "done": "{number} is cancelled.",
+        "refused_title": "It cannot be cancelled now",
+        "refused": "Something of it is paid. Take the payments off first, then cancel it.",
+        "keep": "Keep it"
+      },
+      "delete": {
+        "title": "Delete this draft?",
+        "text": "It is gone for good. Its stages and hours can go on another invoice.",
+        "done": "The draft was deleted."
+      }
+    },
+    "pay": {
+      "amount": "How much arrived?",
+      "hint": "All that is left. Change it for a part.",
+      "account": "Into which account?",
+      "when": "When?",
+      "category": "Category",
+      "record": "Record {amount}",
+      "record_none": "Record",
+      "not_now": "Not now",
+      "over": "Only {left} is left to pay.",
+      "paid": "What reached the account?",
+      "paid_hint": "This account is in {currency}.",
+      "ahead": "This day is still to come, so the payment waits until you confirm it.",
+      "done": "{amount} is recorded."
+    },
+    "details": {
+      "title": "Invoice details",
+      "from": "Who it is from",
+      "starts": "What every new invoice starts with",
+      "looks": "How it looks",
+      "logo": "Your logo",
+      "change_logo": "Change logo",
+      "remove_logo": "Remove logo",
+      "logo_hint": "A PNG or JPEG picture of at most 1 MB.",
+      "logo_wrong": "Choose a PNG or JPEG picture of at most 1 MB.",
+      "logo_saved": "The logo was changed.",
+      "logo_removed": "The logo was removed.",
+      "name": "Name on the invoice",
+      "tagline": "Line under it",
+      "address": "Address and phone",
+      "pay": "How clients pay you",
+      "next": "Next number",
+      "next_wrong": "End it with a number, like INV-0013. What comes before has at most 20 letters.",
+      "days": "Days to pay",
+      "days_wrong": "Enter a number of days from 0 to 365.",
+      "language": "Usual language",
+      "note": "Usual note",
+      "read_only": "Only who manages the invoices can change these.",
+      "example": {
+        "client": "Your client",
+        "line": "Your work\nWhat it was"
+      }
+    },
+    "widget": {
+      "title": "Waiting to be paid",
+      "empty": "Nobody owes you for an invoice.",
+      "late": "{amount} late"
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "invoices_unpaid": "Clients owe you"
+    }
+  },
+  "errors": {
+    "codes": {
+      "work_already_invoiced": "A stage or some of this time is on another invoice already.",
+      "milestone_has_payments": "A part of a stage on it is paid already, so it cannot go on an invoice.",
+      "invoice_not_draft": "This invoice is not a draft any more, so it stays as it is. Cancel it and write a new one instead.",
+      "invoice_is_draft": "This invoice is still a draft. Send it first.",
+      "invoice_is_void": "This invoice is cancelled.",
+      "invoice_total_zero": "There is nothing to pay on this invoice yet.",
+      "email_not_verified": "Confirm your own email address first."
+    }
+  },
+  "activity": {
+    "actions": {
+      "invoice": {
+        "created": "Wrote an invoice",
+        "updated": "Changed a draft invoice",
+        "deleted": "Deleted a draft invoice",
+        "issued": "Made an invoice count",
+        "emailed": "Emailed an invoice",
+        "voided": "Cancelled an invoice"
+      },
+      "invoice_settings": {
+        "updated": "Changed the invoice details"
+      }
+    }
+  }
+}
