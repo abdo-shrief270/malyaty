@@ -11,6 +11,9 @@
 #   recent_transactions   DashboardRecentTransactions   (here)
 #   month_summary         MonthSummaryWidget            (reports.yaml)
 #   top_categories        TopCategoriesWidget           (reports.yaml)
+#   invoices_unpaid       UnpaidInvoicesWidget          (invoicing.yaml)
+#   projects_active       ActiveProjectsWidget          (projects.yaml)
+#   time_week             TimeWeekWidget                (time_tracking.yaml)
 #
 # Ignore a key you do not know: the API can have a widget before a client does.
 openapi: 3.1.0

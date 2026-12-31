@@ -117,9 +117,12 @@ zakat                      GET/PUT /zakat/profile, POST /zakat/calculate,
 ### Freelance
 
 ```
-projects                   CRUD + GET /projects/{id}/profitability
-milestones                 CRUD under /projects/{id}/milestones
-invoices                   CRUD + POST /invoices/{id}/send | /void, GET /invoices/{id}/pdf
+projects                   CRUD + GET /projects/profitability | /projects/{id}/profitability
+milestones                 create, change, delete under /projects/{id}/milestones
+                           + POST .../{id}/due | /undo
+invoices                   CRUD (drafts) + POST /invoices/{id}/issue | /send | /pay | /void,
+                           GET /invoices/{id}/pdf
+GET  PATCH /invoice-settings   PUT DELETE /invoice-settings/logo
 time-entries               CRUD
 ```
 
