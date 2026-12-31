@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -141,7 +142,7 @@ class ScheduledItem extends Model
     }
 
     /**
-     * Reads `continues_on` with the items: the first day from today on that nothing was recorded for. Where a new schedule
+     * Reads `continues_on` with the items: the first day from today on after everything that was recorded. Where a new schedule
      * would begin if nobody chooses another day.
      *
      * @param  Builder<static>  $query
@@ -149,6 +150,8 @@ class ScheduledItem extends Model
     public function scopeWithContinuesOn(Builder $query, string $today): void
     {
         $query->addSelect(['continues_on' => ScheduledOccurrence::query()->selectRaw('min(due_on)')
-            ->whereColumn('scheduled_item_id', 'scheduled_items.id')->unrecorded()->where('due_on', '>=', $today)]);
+            ->whereColumn('scheduled_item_id', 'scheduled_items.id')->unrecorded()->where('due_on', '>=', $today)
+            ->whereNotExists(fn (QueryBuilder $later) => $later->from('scheduled_occurrences as later')->whereColumn('later.scheduled_item_id', 'scheduled_items.id')
+                ->whereNotNull('later.transaction_id')->whereColumn('later.due_on', '>', 'scheduled_occurrences.due_on'))]);
     }
 }

@@ -9,8 +9,9 @@
 # of the account.
 #
 # Who may do what: `scheduled.view` reads, `scheduled.create` adds, `scheduled.update` (with pausing, confirming and skipping) and
-# `scheduled.delete` reach what the caller made, with `scheduled.manage` every shared one. Confirming needs
-# `transactions.create` as well. Each item and occurrence says in `can` what the caller may do with it now.
+# `scheduled.delete` reach what the caller made, with `scheduled.manage` every shared one. What is planned gets recorded, so adding
+# and changing need `transactions.create` as well. Skipping and deleting cancel a transaction that waits, and take the right to
+# do that. Each item and occurrence says in `can` what the caller may do with it now.
 #
 # Later, from the same package: loans with interest, gam'eya, card installments and settling early.
 openapi: 3.1.0
@@ -49,7 +50,7 @@ paths:
       operationId: createScheduledItem
       summary: Add something that repeats
       description: >-
-        Needs `scheduled.create`. The first day is today or later: what was paid before is an ordinary transaction. One that is due
+        Needs `scheduled.create` and `transactions.create`. The first day is today or later: what was paid before is an ordinary transaction. One that is due
         today is recorded right after the answer.
       security: [{ session: [] }, { token: [] }]
       parameters:
@@ -70,7 +71,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
           description: >-
-            `scheduled_limit_reached`: 500 items that are not completed. `idempotency_in_progress`.
+            `scheduled_limit_reached`: the caller made 500 items that are not completed. `idempotency_in_progress`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422":
           description: >-
@@ -83,7 +84,7 @@ paths:
     post:
       operationId: previewSchedule
       summary: The days of a schedule before it is saved
-      description: Needs `scheduled.create`. Stores nothing. Saving the same schedule gives the same days.
+      description: Needs `scheduled.create` and `transactions.create`. Stores nothing. Saving the same schedule gives the same days. Of one that began in the past it shows what comes from today on.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -134,9 +135,13 @@ paths:
         `amount` in it.
 
 
-        `schedule` is replaced as a whole: what was planned from today on goes, and the new days begin with `starts_on`, which is
-        today or later and after everything that is recorded already. `total_occurrences` counts from there. When only the end
-        changes, send `schedule.continues_on` of the item as `starts_on`.
+        `schedule` is replaced as a whole. With another first day or another rhythm, what was planned from today on goes, and the new
+        days begin with `starts_on`, which is today or later and after everything that is recorded already
+        (`schedule.continues_on`). `total_occurrences` counts from there. When only the end changes, send `frequency`, `interval` and
+        `starts_on` as they are: the days stay, and `total_occurrences` counts from the first one.
+
+
+        Moving a private item to a shared account shares what comes. What was recorded or skipped until then stays with its owner.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -361,9 +366,9 @@ components:
         starts_on:
           type: string
           format: date
-          description: The first day, from today to ten years ahead. It gives the day of the month too; a shorter month has it on its last day.
+          description: The first day, from today to ten years ahead, or that of the item as it is. It gives the day of the month too; a shorter month has it on its last day.
         ends_on: { type: [string, "null"], format: date, description: No day after this one. Not together with `total_occurrences`. }
-        total_occurrences: { type: [integer, "null"], minimum: 1, maximum: 1200, description: How many days there are. }
+        total_occurrences: { type: [integer, "null"], minimum: 1, maximum: 1200, description: "How many days there are, from the first one on." }
     ScheduledItemInput:
       type: object
       properties:
@@ -426,7 +431,7 @@ components:
             ends_on: { type: [string, "null"], format: date }
             total_occurrences: { type: [integer, "null"] }
             last_on: { type: [string, "null"], format: date, description: The last day there is. Null when it goes on. }
-            continues_on: { type: [string, "null"], format: date, description: "The first day from today on that has no transaction yet. What a form sends as `starts_on` unless a person chooses another one." }
+            continues_on: { type: [string, "null"], format: date, description: "The first day from today on after everything that was recorded. Where another rhythm begins unless a person chooses another day." }
         next_on: { type: [string, "null"], format: date, description: "The first open occurrence, which can be overdue. Null when there is none." }
         posting_mode: { $ref: "#/components/schemas/ScheduledPostingMode" }
         status: { $ref: "#/components/schemas/ScheduledItemStatus" }

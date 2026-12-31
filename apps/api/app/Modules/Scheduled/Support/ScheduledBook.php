@@ -9,6 +9,7 @@ use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Transactions\Models\Transaction;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -86,9 +87,11 @@ final class ScheduledBook
     public function tie(ScheduledOccurrence $asRead, Transaction $transaction): void
     {
         $this->takeTurn();
-        $occurrence = ScheduledOccurrence::query()->unrecorded()->with('item')->find($asRead->id);
-        // `item` is missing when it was deleted.
-        if ($occurrence?->getRelation('item') === null || ! $occurrence->amount->equals($asRead->amount)
+        $userId = $this->context->userId();
+        // Null for the daily job on a shared account whose item is of somebody who left.
+        $occurrence = ScheduledOccurrence::query()->unrecorded()->when($userId, fn (Builder $query, string $id) => $query->visibleTo($id))->with('item')->find($asRead->id);
+        // `item` is missing when it was deleted. It waits for a person when one took it back meanwhile.
+        if ($occurrence?->getRelation('item') === null || $occurrence->needs_person !== $asRead->needs_person || ! $occurrence->amount->equals($asRead->amount)
             || $occurrence->item->only(self::RECORDED) !== $asRead->item->only(self::RECORDED)) {
             throw Refused::changed();
         }
@@ -120,6 +123,11 @@ final class ScheduledBook
     /** Stores an occurrence without a transaction that was opened again or skipped. What is due by now waits for a person from here on. */
     public function release(ScheduledOccurrence $occurrence): void
     {
+        $item = ScheduledItem::query()->find($occurrence->scheduled_item_id);
+        if ($occurrence->isOpen() && $item !== null) {
+            // The price or the account can be another one since.
+            $occurrence->amount = $item->amount;
+        }
         $occurrence->fill(['problem' => null, 'needs_person' => $occurrence->isOpen() && $occurrence->due_on <= $this->rates->today()])->save();
         $this->itemOf($occurrence);
     }

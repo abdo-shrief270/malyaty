@@ -94,8 +94,8 @@ it('knows the day in the timezone of the workspace, also when the clock changes'
 
         return count(Queue::pushedJobs(), COUNT_RECURSIVE) - $before > 0 ? 1 : 0;
     };
-    // 03:00 in Cairo before and after the change to summer time (24 April 2026), and in Apia (UTC+13).
-    expect([$run('2026-04-23 01:05:00'), $run('2026-04-24 00:05:00'), $run('2026-04-24 01:05:00'), $run('2026-04-24 14:05:00')])->toBe([1, 1, 0, 1]);
+    // 05:00 in Cairo before and after the change to summer time (24 April 2026), and in Apia (UTC+13).
+    expect([$run('2026-04-23 03:05:00'), $run('2026-04-24 02:05:00'), $run('2026-04-24 03:05:00'), $run('2026-04-24 16:05:00')])->toBe([1, 1, 0, 1]);
 });
 
 it('confirms with what it really was', function () {
@@ -186,6 +186,36 @@ it('says why it could not record one, tries again, and stops nothing else', func
     // A change of the item tries at once.
     ($this->client)()->patchJson("/api/v1/scheduled-items/{$noRate->id}", ['account_id' => $this->account->id, 'amount' => money(100)])->assertOk();
     expect(daysOf($this->workspace, $noRate, 1))->toBe([['2026-03-20', 'posted', true]]);
+});
+
+it('plans with the price of today what opens again', function () {
+    $item = repeatingItem($this->workspace, $this->account, ['posting_mode' => 'auto', 'schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-20']]);
+    ($this->do)($item, '2026-03-20', 'confirm')->assertOk();
+    ($this->do)($item, '2026-03-27', 'skip')->assertOk();
+    ($this->client)()->patchJson("/api/v1/scheduled-items/{$item->id}", ['amount' => money(600000)])->assertOk();
+    ($this->do)($item, '2026-03-27', 'reopen')->assertOk()->assertJsonPath('data.amount.amount', 600000);
+    ($this->client)()->postJson('/api/v1/transactions/'.($this->entry)($item, '2026-03-20').'/void', ['reason' => 'x'])->assertOk();
+    // Paid ahead and taken back: it is recorded on its day, as planned.
+    ($this->day)('2026-03-27');
+    expect(occurrenceOf($this->workspace, $item, '2026-03-20')->amount->amount)->toBe(600000)->and(($this->entries)())->toHaveCount(3);
+});
+
+it('keeps what was recorded while it was private when it moves to a shared account', function () {
+    $member = Tenants::member($this->workspace);
+    $secret = Accounts::make($this->workspace, ['visibility' => 'private'], 1000000, as: $member);
+    $item = repeatingItem($this->workspace, $secret, ['title' => 'Secret', 'amount' => money(777), 'schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-15']], by: $member);
+    ($this->client)($member)->patchJson('/api/v1/transactions/'.($this->entry)($item, '2026-03-15'), ['account_id' => $this->account->id, 'description' => 'Household'])->assertOk();
+    ($this->do)($item, '2026-03-22', 'confirm', user: $member)->assertOk();
+    ($this->client)($member)->patchJson("/api/v1/scheduled-items/{$item->id}", ['account_id' => $this->account->id, 'amount' => money(100), 'title' => 'Shared'])->assertOk();
+
+    $days = fn ($user) => ($this->client)($user)->getJson("/api/v1/scheduled-occurrences?filter[scheduled_item_id]={$item->id}&limit=3")->assertOk()->json('data.*.due_on');
+    expect($days($this->owner))->toBe(['2026-03-29', '2026-04-05', '2026-04-12'])->and($days($member))->toBe(['2026-03-15', '2026-03-22', '2026-03-29']);
+    $hidden = occurrenceOf($this->workspace, $item, '2026-03-15');
+    ($this->client)()->postJson("/api/v1/scheduled-occurrences/{$hidden->id}/skip")->assertNotFound();
+
+    // Nor does what is cancelled with an item say what it was called.
+    ($this->client)($member)->deleteJson("/api/v1/scheduled-items/{$item->id}")->assertNoContent();
+    expect(Tenants::within($this->workspace, fn () => Transaction::query()->findOrFail($hidden->transaction_id)->void_reason))->not->toContain('Shared')->not->toContain('Secret');
 });
 
 it('goes on for the workspace when who made it has left, but not in their private account', function () {

@@ -90,27 +90,39 @@ final class ItemInput
     private function schedule(ScheduledItem $item, array $data): void
     {
         $schedule = Schedule::fromInput($data);
-        $this->ensureCanBegin($schedule, 'schedule.');
+        $goesOn = $item->exists && $schedule->hasRhythmOf($item->schedule());
+        $this->ensureFits($schedule, 'schedule.', isNew: ! $goesOn);
+        $yesterday = $this->yesterday();
         $item->fill([
+            // From the old end on when there is more now. What passed after it was not planned, and is not made up for.
+            'generated_until' => $goesOn ? max(min($item->generated_until, $item->schedule()->last() ?? $item->generated_until), $yesterday) : self::dayBefore($schedule->startsOn),
             'frequency' => $schedule->frequency, 'interval' => $schedule->interval, 'starts_on' => $schedule->startsOn,
             'ends_on' => $schedule->endsOn, 'total_occurrences' => $schedule->total,
-            'generated_until' => CarbonImmutable::parse($schedule->startsOn, 'UTC')->subDay()->format('Y-m-d'),
         ]);
     }
 
+    public function yesterday(): string
+    {
+        return self::dayBefore($this->rates->today());
+    }
+
+    private static function dayBefore(string $day): string
+    {
+        return CarbonImmutable::parse($day, 'UTC')->subDay()->format('Y-m-d');
+    }
+
     /**
-     * For a schedule that begins now, saved or only looked at.
-     *
      * @param  string  $prefix  where its fields are in the request
+     * @param  bool  $isNew  it begins with this, so not in the past
      */
-    public function ensureCanBegin(Schedule $schedule, string $prefix = ''): void
+    public function ensureFits(Schedule $schedule, string $prefix = '', bool $isNew = true): void
     {
         $today = $this->rates->today();
         $problem = match (true) {
-            $schedule->startsOn < $today => ['starts_on', 'starts_in_the_past'],
+            $isNew && $schedule->startsOn < $today => ['starts_on', 'starts_in_the_past'],
             $schedule->startsOn > CarbonImmutable::parse($today, 'UTC')->addYears(self::YEARS_AHEAD)->format('Y-m-d') => ['starts_on', 'starts_too_late'],
             $schedule->endsOn !== null && $schedule->endsOn < $schedule->startsOn => ['ends_on', 'ends_before_it_starts'],
-            $schedule->total !== null && $schedule->last() > Schedule::LAST_DAY => ['total_occurrences', 'ends_too_late'],
+            $schedule->endsTooLate() => ['total_occurrences', 'ends_too_late'],
             default => null,
         };
         if ($problem !== null) {

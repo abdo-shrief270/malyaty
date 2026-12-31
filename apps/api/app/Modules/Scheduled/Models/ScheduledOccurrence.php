@@ -86,13 +86,15 @@ class ScheduledOccurrence extends Model
     }
 
     /**
-     * Those of items the member sees that are not deleted.
+     * Those of items the member sees that are not deleted, without what was recorded while the item was private to somebody else.
      *
      * @param  Builder<static>  $query
      */
     public function scopeVisibleTo(Builder $query, Authenticatable|string $user): void
     {
-        $query->whereIn($this->qualifyColumn('scheduled_item_id'), ScheduledItem::query()->visibleTo($user)->select('id'));
+        $query->whereIn($this->qualifyColumn('scheduled_item_id'), ScheduledItem::query()->visibleTo($user)->select('id'))
+            ->where(fn (Builder $any) => $any->whereNull($this->qualifyColumn('owner_user_id'))
+                ->orWhere($this->qualifyColumn('owner_user_id'), $user instanceof Authenticatable ? $user->getAuthIdentifier() : $user));
     }
 
     /**

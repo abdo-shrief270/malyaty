@@ -82,6 +82,21 @@ final readonly class Schedule
         };
     }
 
+    /** Later than the database and its readers can say. */
+    public function endsTooLate(): bool
+    {
+        $last = (string) $this->last();
+
+        // The year 10078 comes before 2200 as text.
+        return strlen($last) > strlen(self::LAST_DAY) || $last > self::LAST_DAY;
+    }
+
+    /** The same days as another one, as far as both go. */
+    public function hasRhythmOf(self $other): bool
+    {
+        return [$this->frequency, $this->interval, $this->startsOn] === [$other->frequency, $other->interval, $other->startsOn];
+    }
+
     /** How many days there are in all. Null when it goes on. */
     public function count(): ?int
     {

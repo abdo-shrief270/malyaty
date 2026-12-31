@@ -25,7 +25,8 @@ final class SkipOccurrence
     public function handle(ScheduledOccurrence $occurrence): ScheduledOccurrence
     {
         $this->transactions->together(function () use ($occurrence): void {
-            $read = ScheduledOccurrence::query()->whereHas('item')->with('item')->findOrFail($occurrence->id);
+            $transaction = null;
+            $read = ScheduledOccurrence::query()->visibleTo((string) $this->context->userId())->with('item')->findOrFail($occurrence->id);
             if (! $read->isOpen()) {
                 throw Refused::conflict('occurrence_not_open');
             }
@@ -39,11 +40,12 @@ final class SkipOccurrence
                 }
             } else {
                 $this->book->takeTurn();
-                $now = ScheduledOccurrence::query()->unrecorded()->find($read->id) ?? throw Refused::changed();
+                $now = ScheduledOccurrence::query()->visibleTo((string) $this->context->userId())->unrecorded()->find($read->id) ?? throw Refused::changed();
                 $now->status = ScheduledOccurrence::SKIPPED;
                 $this->book->release($now);
             }
-            $this->activity->record('scheduled_item.occurrence_skipped', $read->item, ['due_on' => $read->due_on]);
+            // Everybody who sees the item reads this, and not whose private account it waited in.
+            $this->activity->record('scheduled_item.occurrence_skipped', $read->item, ['due_on' => $read->due_on], withoutActor: $transaction?->isPrivate() === true && ! $read->item->isPrivate());
         });
 
         return $occurrence->refresh();

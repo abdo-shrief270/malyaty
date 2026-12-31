@@ -9,14 +9,17 @@ use App\Modules\Scheduled\Jobs\ProcessScheduled;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Support\ItemInput;
 use App\Modules\Scheduled\Support\Refused;
+use App\Modules\Scheduled\Support\Schedule;
 use App\Modules\Scheduled\Support\ScheduledBook;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Changes what has not been recorded yet. Transactions stay as they are, also one that waits.
  *
  * A new schedule takes the place of the old one from its first day on: what was planned from today on goes, and what was
- * recorded or is overdue stays.
+ * recorded or is overdue stays. One with the first day and the rhythm of the old one only ends at another time: it still counts
+ * from that first day, so the 31st stays the 31st.
  */
 final class UpdateScheduledItem
 {
@@ -44,7 +47,12 @@ final class UpdateScheduledItem
             }
 
             if (isset($data['schedule'])) {
-                $this->clearTheWay($item);
+                $this->clearTheWay($item, $read->schedule());
+            }
+            if ($read->isPrivate() && ! $item->isPrivate()) {
+                // What was recorded or skipped so far was nobody else's business, and that stays so.
+                $item->occurrences()->whereNull('owner_user_id')->whereNotIn('id', $item->occurrences()->unrecorded()->select('id'))
+                    ->update(['owner_user_id' => $read->owner_user_id]);
             }
             $this->log($item);
             $item->save();
@@ -57,11 +65,18 @@ final class UpdateScheduledItem
         });
     }
 
-    private function clearTheWay(ScheduledItem $item): void
+    private function clearTheWay(ScheduledItem $item, Schedule $before): void
     {
-        // The new schedule begins today or later, so nothing that is overdue is in its way.
         $today = $this->book->horizon(months: 0);
-        $item->occurrences()->whereNull('transaction_id')->where('due_on', '>=', $today)->delete();
+        $planned = $item->occurrences()->whereNull('transaction_id')->where('due_on', '>=', $today);
+        $now = $item->schedule();
+        if ($now->hasRhythmOf($before)) {
+            $planned->when($now->last(), fn (Builder $query, string $last) => $query->where('due_on', '>', $last), fn (Builder $query) => $query->whereRaw('false'))->delete();
+
+            return;
+        }
+        // The new schedule begins today or later, so nothing that is overdue is in its way.
+        $planned->delete();
         if ($item->occurrences()->where('due_on', '>=', $item->starts_on)->exists()) {
             // Paid ahead of its day, or waiting to be confirmed today.
             throw Refused::field('schedule.starts_on', 'starts_on_taken');

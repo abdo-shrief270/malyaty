@@ -11,7 +11,8 @@ made now (`Entitlements\Support\PersonaDefaults`), and everybody else switches i
 
 - **One schedule, one way to count.** `Support\Schedule` knows every day of it and touches no database. The day of the month is
   that of `starts_on`; a shorter month has its last day, and the next one the right day again. A schedule is replaced as a
-  whole, never patched, and a new one begins today or later. What was recorded before keeps its day.
+  whole, and a new one begins today or later. What was recorded before keeps its day. One with the first day and the rhythm of the
+  item only ends at another time: it still counts from that first day, so the 31st stays the 31st after an edit in April.
 - **Days are written 18 months ahead**, and always at least the next one. The daily job adds the missing ones.
 - **`upcoming`, `due` and `overdue` are not stored.** `$occurrence->stateOn($today)`, with `ExchangeRates::today()`: the day of
   the workspace.
@@ -22,9 +23,14 @@ made now (`Entitlements\Support\PersonaDefaults`), and everybody else switches i
 - **It records for who made the item**, and for the workspace when they have left. In a private account it goes on for nobody
   but its owner.
 - **An occurrence follows its transaction**, wherever that is changed (`Listeners\FollowTransaction`): posted, it is done. A
-  pending one that is cancelled skips the day. A posted one that is cancelled opens it again, and only a person records it anew.
+  pending one that is cancelled skips the day. A posted one that is cancelled opens it again: once its day has come only a person
+  records it anew, and one that was paid ahead is recorded on its day, as planned. A day that opens again has the price of today.
 - **An item is private exactly when its account is** (`Listeners\FollowAccount`). A shared item can have a day that was paid from
-  a private account. Who does not see that transaction is told `transaction_is_hidden` and nothing else.
+  a private account. Who does not see that transaction is told `transaction_is_hidden` and nothing else. When an item moves from
+  a private to a shared account, what was recorded until then stays its owner's (`scheduled_occurrences.owner_user_id`).
+- **Planning takes the right to record.** Adding and changing an item need `transactions.create`, and skipping or deleting need
+  the right to cancel what waits. A role that loses it later does not stop what repeats already.
+- **An item that is over is not paused any more.** Opening one of its days again makes it active.
 - **Only the plan is here.** Changing an amount changes the days nothing was recorded for. Deleting an item cancels what still
   waits and leaves what was recorded.
 
@@ -38,6 +44,9 @@ made now (`Entitlements\Support\PersonaDefaults`), and everybody else switches i
 So an occurrence is read **without** the turn before its transaction is made, and looked at again in `ScheduledBook::tie()`. If
 something was different: `409 occurrence_changed`, and nothing is recorded. After `takeTurn()` lock no account and no transaction.
 Whoever takes back more than one transaction locks them all first (`Actions\DeleteScheduledItem`).
+One exception: when an account is hidden or shared, `FollowAccount` has the turn while Transactions changes the transactions of that
+account. Everybody else who wants those holds the account first, which is locked then.
+
 `Tests/ConcurrencyTest.php` tries this with real processes.
 
 ## For other modules

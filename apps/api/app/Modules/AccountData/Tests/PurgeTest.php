@@ -144,8 +144,18 @@ it('removes repeating items of a private account, and keeps the day of a shared 
     $mine = privateAccount($workspace, $user, 'Secret savings');
     $own = repeatingItem($workspace, $mine, ['title' => 'Secret subscription'], by: $user);
     $rent = repeatingItem($workspace, Accounts::make($workspace), ['title' => 'Rent of everybody', 'schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-20']]);
-    $day = occurrenceOf($workspace, $rent, '2026-03-20');
-    Tenants::as($this, $user, $workspace)->postJson("/api/v1/scheduled-occurrences/{$day->id}/confirm", ['account_id' => $mine->id, 'occurred_on' => '2026-03-15'])->assertOk();
+    $first = occurrenceOf($workspace, $rent, '2026-03-20');
+    Tenants::as($this, $user, $workspace)->postJson("/api/v1/scheduled-occurrences/{$first->id}/confirm", ['account_id' => $mine->id, 'occurred_on' => '2026-03-15'])->assertOk();
+
+    // One waits to be confirmed, and one is of an item that is gone.
+    $day = fn ($item, $on) => occurrenceOf($workspace, $item, $on);
+    $water = repeatingItem($workspace, Accounts::make($workspace), ['title' => 'Water', 'schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-15']], by: $user);
+    $waiting = Tenants::as($this, $user, $workspace)->patchJson('/api/v1/transactions/'.$day($water, '2026-03-15')->transaction_id, ['account_id' => $mine->id])->assertOk()->json('data.id');
+    $doctor = contactOf($workspace);
+    Tenants::as($this, $user, $workspace)->patchJson('/api/v1/transactions/'.$day($rent, '2026-03-20')->transaction_id, ['contact_id' => $doctor->id])->assertOk();
+    $gone = repeatingItem($workspace, Accounts::make($workspace), ['title' => 'Gone']);
+    $paid = Tenants::as($this, $user, $workspace)->postJson('/api/v1/scheduled-occurrences/'.$day($gone, '2026-04-01')->id.'/confirm', ['account_id' => $mine->id])->assertOk()->json('data.transaction.id');
+    Tenants::as($this, $workspace->owner, $workspace)->deleteJson("/api/v1/scheduled-items/{$gone->id}")->assertNoContent();
 
     asSomebodyNew();
     deleteAccountOf($user);
@@ -153,7 +163,12 @@ it('removes repeating items of a private account, and keeps the day of a shared 
     $this->artisan('account:purge')->assertSuccessful();
 
     expect(mentions('Secret'))->toBe([])->and(mentions($own->id))->toBe([])
-        ->and(daysOf($workspace, $rent, 1))->toBe([['2026-03-20', 'posted', true]]);
+        // Shared once, so everybody's log still says that it was there.
+        ->and(DB::table('transactions')->whereIn('id', [$waiting, $paid])->count())->toBe(0)
+        ->and(daysOf($workspace, $rent, 1))->toBe([['2026-03-20', 'posted', true]])
+        ->and(daysOf($workspace, $water, 1))->toBe([['2026-03-15', 'open', false]]);
+    Tenants::as($this, $workspace->owner, $workspace)->deleteJson("/api/v1/contacts/{$doctor->id}")->assertNoContent();
+    Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/scheduled-occurrences/'.$day($water, '2026-03-15')->id.'/confirm')->assertOk();
     assertScheduleAddsUp($workspace);
     Transactions::assertBalanced($workspace);
 });
@@ -238,7 +253,7 @@ it('has decided for every table what happens to a person in it', function () {
         'attachments.uploaded_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
         'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'reconciliations.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
-        'scheduled_items.owner_user_id', 'tags.created_by',
+        'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'tags.created_by',
         'transaction_templates.created_by', 'transaction_templates.user_id',
         'transactions.approved_by', 'transactions.created_by', 'transactions.owner_user_id',
         'user_devices.user_id', 'user_ui_prefs.user_id',

@@ -98,7 +98,7 @@ final class ProcessDueOccurrences
 
     private function recordOne(string $id, string $today): void
     {
-        $occurrence = ScheduledOccurrence::query()->unrecorded()->with('item')->find($id);
+        $occurrence = ScheduledOccurrence::query()->unrecorded()->where('needs_person', false)->with('item')->find($id);
         $item = $occurrence?->getRelation('item');
         if ($occurrence === null || $item === null || $item->status !== ScheduledItem::ACTIVE) {
             return;

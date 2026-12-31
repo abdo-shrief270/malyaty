@@ -36,7 +36,7 @@ final class ConfirmOccurrence
     public function handle(ScheduledOccurrence $occurrence, array $data = []): ScheduledOccurrence
     {
         $this->transactions->together(function () use ($occurrence, $data): void {
-            $occurrence = ScheduledOccurrence::query()->with('item')->findOrFail($occurrence->id);
+            $occurrence = ScheduledOccurrence::query()->visibleTo((string) $this->context->userId())->with('item')->findOrFail($occurrence->id);
             if (! $occurrence->isOpen()) {
                 throw Refused::conflict('occurrence_not_open');
             }

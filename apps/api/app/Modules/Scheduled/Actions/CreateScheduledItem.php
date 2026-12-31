@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 /** Something that repeats, with its days. What is due today is recorded right after, as on any other day. */
 final class CreateScheduledItem
 {
-    /** In a workspace, without the deleted and the completed ones. */
+    /** That one member made, without the deleted and the completed ones. For all together it would tell how many private ones there are. */
     public const int MAX_ITEMS = 500;
 
     public function __construct(
@@ -35,8 +35,7 @@ final class CreateScheduledItem
             $this->input->give($item, $data);
 
             $this->book->takeTurn();
-            // Everybody's, also the private ones: it protects the machine and says nothing about whose they are.
-            if (ScheduledItem::query()->where('status', '<>', ScheduledItem::COMPLETED)->count() >= self::MAX_ITEMS) {
+            if (ScheduledItem::query()->where('created_by', $this->context->userId())->where('status', '<>', ScheduledItem::COMPLETED)->count() >= self::MAX_ITEMS) {
                 throw Refused::conflict('scheduled_limit_reached');
             }
             $item->save();

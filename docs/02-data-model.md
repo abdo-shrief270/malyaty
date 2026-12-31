@@ -232,7 +232,7 @@ scheduled_occurrences [Scheduled] T
   scheduled_item_id fk | due_on | amount | currency
   status enum(open,posted,skipped)
     -- upcoming, due and overdue follow from due_on and today; they are not stored
-  transaction_id? unique | needs_person bool | problem? | tried_on? | announced_at?
+  transaction_id? unique | owner_user_id? | needs_person bool | problem? | tried_on? | announced_at?
 ```
 
 ## F. Credit cards

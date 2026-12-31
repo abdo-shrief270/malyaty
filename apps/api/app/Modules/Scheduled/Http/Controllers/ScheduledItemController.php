@@ -50,9 +50,10 @@ final class ScheduledItemController
     {
         Gate::authorize('create', ScheduledItem::class);
         $schedule = $request->schedule();
-        $input->ensureCanBegin($schedule);
+        // An item that began long ago sends its first day, and sees what comes now.
+        $input->ensureFits($schedule, isNew: false);
         $days = [];
-        for ($day = $schedule->startsOn; $day !== null && count($days) < self::DAYS_IN_PREVIEW; $day = $schedule->next($day)) {
+        for ($day = $schedule->next($input->yesterday()); $day !== null && count($days) < self::DAYS_IN_PREVIEW; $day = $schedule->next($day)) {
             $days[] = $day;
         }
 
@@ -66,7 +67,12 @@ final class ScheduledItemController
 
     public function destroy(string $id, DeleteScheduledItem $delete): Response
     {
-        $delete->handle($this->item($id, 'delete'));
+        $item = $this->item($id, 'delete');
+        // It cancels what waits to be confirmed, and that takes the right to those.
+        foreach ($delete->waiting($item) as $transaction) {
+            Gate::authorize('delete', $transaction);
+        }
+        $delete->handle($item);
 
         return response()->noContent();
     }

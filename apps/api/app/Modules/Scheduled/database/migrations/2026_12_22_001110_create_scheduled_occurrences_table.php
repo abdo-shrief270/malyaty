@@ -22,6 +22,8 @@ return new class extends Migration
             $table->string('status', 10)->default('open');
             // Posted when the occurrence is, else pending. A void one lets go of it.
             $table->ulid('transaction_id')->nullable()->unique();
+            // Recorded or skipped while the item was private, which it no longer is: theirs alone.
+            $table->foreignUlid('owner_user_id')->nullable()->constrained('users')->restrictOnDelete();
             // Nothing is recorded by itself any more: somebody took it back or opened it again, or its day is long past.
             $table->boolean('needs_person')->default(false);
             // Why it could not be recorded, and the last day that was tried.

@@ -34,7 +34,7 @@ final class DeleteScheduledItem
             // All at once, before the first one takes the turn.
             $this->transactions->lock(array_column($waiting, 'id'));
             foreach ($waiting as $transaction) {
-                $this->void->handle($transaction, __('scheduled::messages.void_deleted', ['title' => $item->title]));
+                $this->void->handle($transaction, __('scheduled::messages.void_deleted'));
             }
 
             $item = $this->book->item($item->id);
@@ -49,9 +49,11 @@ final class DeleteScheduledItem
     }
 
     /**
+     * What waits to be confirmed and is cancelled with it.
+     *
      * @return list<Transaction>
      */
-    private function waiting(ScheduledItem $item): array
+    public function waiting(ScheduledItem $item): array
     {
         $ids = $item->occurrences()->where('status', ScheduledOccurrence::OPEN)->whereNotNull('transaction_id')->pluck('transaction_id');
 

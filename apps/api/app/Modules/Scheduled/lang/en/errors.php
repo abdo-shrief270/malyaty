@@ -12,7 +12,7 @@ return [
     'ends_too_late' => 'This would end after the year 2200.',
     'starts_on_taken' => 'There is already one recorded for this day or later. Choose a day after it.',
     'transaction_hidden' => 'This was recorded in an account you do not see. Only its owner can change it.',
-    'scheduled_limit_reached' => 'This workspace has 500 repeating items, and that is the most it can have. Delete one first.',
+    'scheduled_limit_reached' => 'You have added 500 repeating items, and that is the most there can be. Delete one first.',
     'scheduled_item_changed' => 'Somebody changed this just now. Load it again.',
     'scheduled_item_not_active' => 'Only something that is active can be paused.',
     'scheduled_item_not_paused' => 'This is not paused.',

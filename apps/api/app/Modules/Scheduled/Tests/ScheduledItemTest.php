@@ -135,18 +135,45 @@ it('puts a new schedule in the place of what was planned', function () {
     $change = fn (array $schedule) => ($this->client)()->patchJson("/api/v1/scheduled-items/{$item->id}", ['schedule' => $schedule]);
 
     // The one of today waits to be confirmed already.
-    $change(['frequency' => 'monthly', 'starts_on' => '2026-03-15'])->assertValidationFailed(['schedule.starts_on'])->assertContract();
+    $change(['frequency' => 'weekly', 'starts_on' => '2026-03-15'])->assertValidationFailed(['schedule.starts_on'])->assertContract();
     $change(['frequency' => 'weekly', 'starts_on' => '2026-03-20', 'total_occurrences' => 2])->assertOk()
         ->assertJsonPath('data.schedule.last_on', '2026-03-27')->assertJsonPath('data.schedule.continues_on', '2026-03-20')->assertJsonPath('data.next_on', '2026-03-15');
     expect(daysOf($this->workspace, $item, 9))->toBe([['2026-03-15', 'open', true], ['2026-03-20', 'open', false], ['2026-03-27', 'open', false]]);
 
     // What was skipped ahead is planned again, and paid ahead stays.
     ($this->client)()->postJson('/api/v1/scheduled-occurrences/'.occurrenceOf($this->workspace, $item, '2026-03-27')->id.'/skip')->assertOk();
-    $change(['frequency' => 'weekly', 'starts_on' => '2026-03-20'])->assertOk();
+    $change(['frequency' => 'custom', 'interval' => 7, 'starts_on' => '2026-03-20'])->assertOk();
     expect(daysOf($this->workspace, $item)[2])->toBe(['2026-03-27', 'open', false]);
     ($this->client)()->postJson('/api/v1/scheduled-occurrences/'.occurrenceOf($this->workspace, $item, '2026-03-20')->id.'/confirm')->assertOk();
     $change(['frequency' => 'monthly', 'starts_on' => '2026-03-20'])->assertValidationFailed(['schedule.starts_on']);
     $change(['frequency' => 'monthly', 'starts_on' => '2026-03-21'])->assertOk();
+});
+
+it('keeps the day of the month when only the end changes', function () {
+    Carbon::setTestNow('2026-03-31 10:00:00');
+    $item = repeatingItem($this->workspace, $this->account, ['posting_mode' => 'auto', 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-03-31']]);
+    $days = fn (int $first) => array_column(daysOf($this->workspace, $item, $first), 0);
+    Carbon::setTestNow('2026-04-02 10:00:00');
+    $may = occurrenceOf($this->workspace, $item, '2026-05-31');
+    ($this->client)()->postJson("/api/v1/scheduled-occurrences/{$may->id}/skip")->assertOk();
+    $change = fn (array $end) => ($this->client)()->patchJson("/api/v1/scheduled-items/{$item->id}", ['schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-03-31', ...$end]]);
+
+    $change(['ends_on' => '2026-06-15'])->assertOk()->assertContract()->assertJsonPath('data.schedule.last_on', '2026-05-31');
+    // The skipped one stays skipped, and April is not done again.
+    expect(daysOf($this->workspace, $item, 9))->toBe([['2026-03-31', 'posted', true], ['2026-04-30', 'open', false], ['2026-05-31', 'skipped', false]]);
+    $change(['total_occurrences' => 6])->assertOk()->assertJsonPath('data.schedule.last_on', '2026-08-31');
+    expect($days(9))->toBe(['2026-03-31', '2026-04-30', '2026-05-31', '2026-06-30', '2026-07-31', '2026-08-31']);
+    $change([])->assertOk();
+    expect($days(8))->toHaveCount(8)->and($days(8)[7])->toBe('2026-10-31');
+
+    // Over since April, and it goes on in June: May is not made up for.
+    $change(['ends_on' => '2026-04-30'])->assertOk();
+    Tenants::within($this->workspace, fn () => ScheduledOccurrence::query()->where('due_on', '2026-05-31')->exists()) ? $this->fail('May is still planned') : null;
+    Carbon::setTestNow('2026-06-02 10:00:00');
+    $change([])->assertOk();
+    expect($days(3))->toBe(['2026-03-31', '2026-04-30', '2026-06-30']);
+    // In the past only as it is.
+    ($this->client)()->patchJson("/api/v1/scheduled-items/{$item->id}", ['schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-31']])->assertValidationFailed(['schedule.starts_on']);
 });
 
 it('is completed after its last day and goes on when it gets more', function () {
@@ -255,6 +282,18 @@ it('answers nothing while the module is off, and still follows the transactions'
     Carbon::setTestNow('2026-03-22 10:00:00');
     $this->artisan('scheduled:process', ['--all' => true]);
     expect(daysOf($this->workspace, $item, 2))->toBe([['2026-03-15', 'posted', true], ['2026-03-22', 'open', false]]);
+});
+
+it('takes the right to transactions to plan them, and to cancel what waits', function () {
+    $role = fn (string ...$keys) => Tenants::member($this->workspace, Tenants::role($this->workspace, 'Role '.count($keys), ['accounts.view', 'transactions.view', 'scheduled.view', 'scheduled.create', 'scheduled.update', 'scheduled.delete', 'scheduled.manage', ...$keys]));
+    $planner = $role();
+    $item = repeatingItem($this->workspace, $this->account, ['schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-15']]);
+    ($this->client)($planner)->postJson('/api/v1/scheduled-items', repeating($this->account, ['posting_mode' => 'auto']))->assertApiError(403, 'forbidden');
+    ($this->client)($planner)->patchJson("/api/v1/scheduled-items/{$item->id}", ['posting_mode' => 'auto'])->assertApiError(403, 'forbidden');
+    ($this->client)($planner)->deleteJson("/api/v1/scheduled-items/{$item->id}")->assertApiError(403, 'forbidden');
+    expect(($this->entries)())->toHaveCount(1);
+    ($this->client)($role('transactions.delete', 'transactions.manage'))->deleteJson("/api/v1/scheduled-items/{$item->id}")->assertNoContent();
+    expect(array_column(($this->entries)(), 1))->toBe(['void']);
 });
 
 it('has at most 500 that go on', function () {
