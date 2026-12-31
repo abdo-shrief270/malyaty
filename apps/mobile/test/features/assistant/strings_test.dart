@@ -45,7 +45,8 @@ void main() {
 
   test('every icon of a card is known', () {
     final icons = FeatureIndex(featureRegistry);
-    for (final name in [...assistantFeature.icons.keys, 'calendar-clock', 'hand-coins', 'settings', 'wallet']) {
+    final others = ['briefcase', 'calendar-clock', 'clock', 'file-text', 'hand-coins', 'settings', 'wallet'];
+    for (final name in [...assistantFeature.icons.keys, ...others, 'flag', 'mail', 'send']) {
       expect(icons.icon(name), isNot(LucideIcons.circle), reason: name);
     }
   });

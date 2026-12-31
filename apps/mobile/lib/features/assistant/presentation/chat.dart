@@ -247,7 +247,9 @@ class Chat extends ChangeNotifier {
     _cardFailures.remove(action.id);
     _tell();
     try {
-      final decided = await (isConfirmed ? _api.confirm(action.id) : _api.dismiss(action.id));
+      final decided = await (isConfirmed
+          ? _api.confirm(action.id, revision: action.revision)
+          : _api.dismiss(action.id));
       if (asOf == _opened) _chat = _chat?.withAction(decided);
       // Also when the screen was left meanwhile.
       if (isConfirmed) _onRecordsChanged();

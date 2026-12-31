@@ -19,7 +19,6 @@ import 'assistant_providers.dart';
 import 'card_view.dart';
 import 'chat.dart';
 import 'chats_screen.dart';
-import 'waiting.dart';
 
 /// Opens a new chat that begins with [first].
 Future<void> openAssistant(BuildContext context, Outgoing first) => Navigator.of(context).push(

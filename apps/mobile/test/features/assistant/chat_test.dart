@@ -21,6 +21,8 @@ void main() {
       final h = AssistantHarness(language: language);
       h.assistant.answer = _card(
         actionJson(
+          button: 'Record it',
+          done: 'Recorded',
           rows: [
             rowJson('Account', 'text', 'Cash'),
             rowJson('Day', 'date', '2026-12-22'),
@@ -45,10 +47,12 @@ void main() {
       await askAgain(tester, times: 3);
       expect(h.asked, asked, reason: 'nothing to wait for');
 
+      expect(find.descendant(of: key('card-confirm'), matching: find.text('Record it')), findsOneWidget);
       await tapVisible(tester, key('card-confirm'));
       expect(h.api.sent(_confirm), hasLength(1));
+      expect(h.api.lastBody(_confirm), {'revision': 1});
       expect(key('card-done'), findsOneWidget);
-      expect(find.textContaining(a('assistant.card.saved', language: language), findRichText: true), findsOneWidget);
+      expect(find.textContaining('Recorded', findRichText: true), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -108,25 +112,31 @@ void main() {
     expect(key('card-dismissed'), findsOneWidget);
   });
 
-  testWidgets('a dangerous card says "Remove" and "Keep it"', (tester) async {
+  testWidgets('a dangerous card can be kept, and says what it did', (tester) async {
     final h = AssistantHarness(language: 'en');
-    await h.openEarlier(tester, [_asked, _card(actionJson(isDanger: true, amount: null))]);
-    expect(find.text('Remove'), findsOneWidget);
+    await h.openEarlier(tester, [
+      _asked,
+      _card(actionJson(isDanger: true, amount: null, button: 'Delete', done: 'Deleted')),
+    ]);
+    expect(find.text('Delete'), findsOneWidget);
     expect(find.text('Keep it'), findsOneWidget);
     await tapVisible(tester, key('card-confirm'));
-    expect(find.textContaining('Removed', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Deleted', findRichText: true), findsOneWidget);
   });
 
   testWidgets('a card that changed meanwhile is shown as it is now, and needs another tap', (tester) async {
     final h = AssistantHarness();
     await h.openEarlier(tester, [_asked, _card()]);
     h.api.fails(_confirm, 409, 'assistant_action_changed', message: 'The balance moved.');
-    h.assistant.put([_asked, _card(actionJson(title: 'Another title'))]);
+    h.assistant.put([_asked, _card(actionJson(title: 'Another title', revision: 2))]);
     await tapVisible(tester, key('card-confirm'));
     expect(find.text('Another title'), findsOneWidget);
     expect(find.text('The balance moved.'), findsOneWidget);
+    expect(h.api.lastBody(_confirm), {'revision': 1});
     expect(h.api.sent(_confirm), hasLength(1));
-    expect(key('card-confirm'), findsOneWidget);
+    // The next tap is for what is on the screen now.
+    await tapVisible(tester, key('card-confirm'));
+    expect(h.api.lastBody(_confirm), {'revision': 2});
   });
 
   testWidgets('a changed card that could not be loaded cannot be approved', (tester) async {
@@ -330,6 +340,33 @@ void main() {
     await goBack(tester);
     expect(h.asked, 4);
     h.assistant.thinks = 0;
+  });
+
+  testWidgets('closes the microphone behind another tab and another page, and keeps the words', (tester) async {
+    final speech = FakeSpeech();
+    final h = AssistantHarness(speech: speech);
+    h.prefs.values['claude.voice_told'] = '1';
+    await h.open(tester);
+    Future<void> speak(String words) async {
+      await tapVisible(tester, key('claude-voice'));
+      speech.hear(words);
+      await tester.pump();
+      expect(speech.isOpen, isTrue);
+    }
+
+    await speak('Taxi');
+    await h.tab(tester, 'dashboard');
+    expect(speech.isOpen, isFalse);
+    await h.tab(tester, 'assistant');
+    expect(key('claude-voice'), findsOneWidget);
+    expect(boxText(tester), 'Taxi');
+
+    await speak('50');
+    await tester.tap(key('earlier-chats'));
+    await tester.pumpAndSettle();
+    expect(speech.isOpen, isFalse);
+    await goBack(tester);
+    expect(boxText(tester), 'Taxi 50');
   });
 
   testWidgets('says so when the answer cannot be found out', (tester) async {

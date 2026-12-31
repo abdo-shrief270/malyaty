@@ -140,18 +140,28 @@ enum ActionStatus { proposed, done, dismissed, failed }
 
 /// Something Claude prepared. Nothing of it happens before the member approves its card.
 class AssistantAction {
-  const AssistantAction({required this.id, required this.status, this.error, required this.card});
+  const AssistantAction({
+    required this.id,
+    required this.status,
+    required this.revision,
+    this.error,
+    required this.card,
+  });
 
   factory AssistantAction.fromJson(Json json) => AssistantAction(
     id: asString(json['id']),
     // One this app does not know is over: only what is surely proposed gets a button.
     status: ActionStatus.values.asNameMap()[json['status']] ?? ActionStatus.failed,
+    revision: asInt(json['revision']),
     error: asStringOrNull(json['error']),
     card: ActionCard.fromJson(asJson(json['card'])),
   );
 
   final String id;
   final ActionStatus status;
+
+  /// Which card this is: it goes up when the card says something else, and goes back with the approval.
+  final int revision;
 
   /// Why it could not be done.
   final String? error;
@@ -169,6 +179,8 @@ class ActionCard {
     this.amount,
     this.isIncoming = false,
     this.isDanger = false,
+    required this.button,
+    required this.done,
     this.note,
     this.rows = const [],
     this.link,
@@ -181,6 +193,8 @@ class ActionCard {
     amount: _money(json['amount']),
     isIncoming: json['sign'] == 1,
     isDanger: asBool(json['is_danger']),
+    button: asString(json['button']),
+    done: asString(json['done']),
     note: asStringOrNull(json['note']),
     rows: asJsonList(json['rows']).map(CardRow.fromJson).toList(),
     link: json['link'] == null
@@ -200,6 +214,12 @@ class ActionCard {
 
   /// It takes something away.
   final bool isDanger;
+
+  /// On the button that approves it, such as "Save" or "Send".
+  final String button;
+
+  /// Of the one line that stays, such as "Saved" or "Sent".
+  final String done;
   final String? note;
   final List<CardRow> rows;
 

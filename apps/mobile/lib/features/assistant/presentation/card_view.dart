@@ -54,17 +54,13 @@ class CardView extends ConsumerWidget {
   Widget _closed(BuildContext context) {
     final card = action.card;
     final (icon, color, words) = switch (action.status) {
-      ActionStatus.done => (
-        LucideIcons.circleCheck,
-        AppColors.positive,
-        card.isDanger ? 'assistant.card.done' : 'assistant.card.saved',
-      ),
+      ActionStatus.done => (LucideIcons.circleCheck, AppColors.positive, card.done),
       ActionStatus.dismissed => (
         LucideIcons.x,
         AppColors.muted,
-        card.isDanger ? 'assistant.card.kept' : 'assistant.card.dismissed',
+        context.t(card.isDanger ? 'assistant.card.kept' : 'assistant.card.dismissed'),
       ),
-      _ => (LucideIcons.circleAlert, AppColors.danger, 'assistant.card.failed'),
+      _ => (LucideIcons.circleAlert, AppColors.danger, context.t('assistant.card.failed')),
     };
     final open = action.status == ActionStatus.done ? linkAction(context, card.link) : null;
     final error = action.error;
@@ -89,7 +85,7 @@ class CardView extends ConsumerWidget {
                         style: AppText.body,
                         children: [
                           TextSpan(
-                            text: context.t(words),
+                            text: words,
                             style: TextStyle(fontWeight: FontWeight.w600, color: color),
                           ),
                           const TextSpan(text: ' · '),
@@ -189,7 +185,7 @@ class CardView extends ConsumerWidget {
                       )
                     : AppButton(
                         key: const Key('card-confirm'),
-                        label: context.t(card.isDanger ? 'assistant.card.remove' : 'assistant.card.save'),
+                        label: card.button,
                         kind: card.isDanger ? AppButtonKind.danger : AppButtonKind.primary,
                         icon: card.isDanger ? null : LucideIcons.check,
                         loading: busy,

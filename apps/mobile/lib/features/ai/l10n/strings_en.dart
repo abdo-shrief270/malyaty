@@ -36,6 +36,6 @@ const Map<String, String> aiEn = {
   'claude.settings.unavailable': 'Claude cannot be used here yet.',
   'claude.settings.stop': 'Stop and delete my chats',
   'claude.settings.stop_title': 'Stop using Claude?',
-  'claude.settings.stop_text': 'All your chats are deleted for good, in every workspace. What you saved from them stays. You can start again any time.',
+  'claude.settings.stop_text': 'All your chats, and what Claude wrote about your months, are deleted for good, in every workspace. What you saved from them stays. You can start again any time.',
   'claude.settings.stopped': 'Your chats are deleted. Nothing is sent to Claude any more.',
 };
