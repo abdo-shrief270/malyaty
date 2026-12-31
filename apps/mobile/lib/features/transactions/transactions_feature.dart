@@ -23,6 +23,7 @@ export 'domain/transaction.dart'
         maxDescription,
         maxEntryAmount;
 export 'presentation/entry_form_screen.dart' show addTransaction;
+export 'presentation/entry_projects.dart' show EntryProjects, entryProjectsDoorProvider;
 export 'presentation/parts.dart'
     show
         EntryRow,
