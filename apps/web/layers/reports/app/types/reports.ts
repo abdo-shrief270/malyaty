@@ -68,6 +68,10 @@ export interface CashFlow {
   opening_balances: Money
   income: Money
   expense: Money
+  /** Borrowed or paid back to you: not in `income`. */
+  loans_in: Money
+  /** Lent, paid back or paid for others: not in `expense`. */
+  loans_out: Money
   moved_in: Money
   moved_out: Money
   rate_difference: Money
