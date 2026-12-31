@@ -209,7 +209,7 @@
       "when": "When it repeats",
       "often": "How often?",
       "every": "Every",
-      "unit": "Of what?",
+      "unit": "Unit",
       "first_day": "First day",
       "first_day_hint": "The days are counted from this one.",
       "next_day": "Next day",
@@ -247,7 +247,7 @@
         "updated": "Changed something that repeats",
         "deleted": "Deleted something that repeats",
         "paused": "Paused something that repeats",
-        "resumed": "Started something that repeats again",
+        "resumed": "Restarted something that repeats",
         "visibility_changed": "Changed who sees something that repeats",
         "occurrence_skipped": "Skipped a day of something that repeats",
         "occurrence_reopened": "Brought back a day of something that repeats"
