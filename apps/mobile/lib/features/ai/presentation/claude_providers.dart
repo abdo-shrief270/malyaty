@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../../core/session/session_providers.dart';
 import '../data/ai_api.dart';
+import '../data/phone_speech.dart';
 import '../domain/ai_consent.dart';
+import '../domain/speech.dart';
 
 final _userIdProvider = Provider<String>((ref) => ref.watch(currentUserProvider)?.id ?? '');
 
@@ -58,3 +62,6 @@ final claudeProvider = Provider<AsyncValue<AiConsent>>((ref) {
 
 /// Whether to offer anything that needs Claude. False until the API said yes: everything has another way.
 final claudeAvailableProvider = Provider<bool>((ref) => ref.watch(claudeProvider).value?.isAvailable ?? false);
+
+/// Turns speech into words. Null where the app cannot: no microphone is offered then. Tests bring their own.
+final speechProvider = Provider<Speech?>((ref) => Platform.isAndroid || Platform.isIOS ? PhoneSpeech() : null);

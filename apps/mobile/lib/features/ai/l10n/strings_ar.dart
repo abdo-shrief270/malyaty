@@ -3,6 +3,19 @@ const Map<String, String> aiAr = {
   'claude.send': 'إرسال',
   'claude.photo': 'أضف صورة',
 
+  // Speaking
+  'claude.voice': 'تحدّث بدل الكتابة',
+  'claude.voice.stop': 'إيقاف الاستماع',
+  'claude.voice.listening': 'نستمع إليك. قلها بكلماتك.',
+  'claude.voice.first_title': 'تحدّث بدل الكتابة',
+  'claude.voice.first':
+      'قد تعالج الصوتَ الشركةُ التي توفّر لهاتفك تحويل الكلام إلى كلمات. ولا يصلنا إلا الكلمات عندما ترسلها.',
+  'claude.voice.first_go': 'متابعة',
+  'claude.voice.nothing': 'لم نسمع شيئًا. حاول مجددًا وأنت أقرب إلى الهاتف.',
+  'claude.voice.refused': 'لا يُسمح للتطبيق باستخدام الميكروفون. يمكنك السماح به من إعدادات هاتفك.',
+  'claude.voice.unavailable': 'لا يستطيع هذا الهاتف تحويل الكلام إلى كلمات بهذه اللغة.',
+  'claude.voice.failed': 'انقطع الاستماع. حاول مجددًا أو اكتبها.',
+
   // The agreement. Change it together with `claudeTextVersion`.
   'claude.consent.title': 'Claude يقرأ ما ترسله إليه',
   'claude.consent.sent':

@@ -3,6 +3,18 @@ const Map<String, String> aiEn = {
   'claude.send': 'Send',
   'claude.photo': 'Add a photo',
 
+  // Speaking
+  'claude.voice': 'Speak instead of typing',
+  'claude.voice.stop': 'Stop listening',
+  'claude.voice.listening': 'Listening. Say it in your own words.',
+  'claude.voice.first_title': 'Speak instead of typing',
+  'claude.voice.first': 'The company behind the speech recognition of your phone may process the sound. We get only the words, once you send them.',
+  'claude.voice.first_go': 'Continue',
+  'claude.voice.nothing': 'Nothing was heard. Try again, a little closer to the phone.',
+  'claude.voice.refused': 'The app may not use the microphone. You can allow it in the settings of your phone.',
+  'claude.voice.unavailable': 'This phone cannot turn speech into words in this language.',
+  'claude.voice.failed': 'Listening broke off. Try again, or type it.',
+
   // The agreement. Change it together with `claudeTextVersion`.
   'claude.consent.title': 'Claude reads what you send it',
   'claude.consent.sent':

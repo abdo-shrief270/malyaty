@@ -34,11 +34,12 @@ Future<(Harness, FakeClaude)> _openMore(
 
 /// A page with a box, as a feature uses it.
 class _Page extends StatefulWidget {
-  const _Page({this.pending = false, this.onPhoto, this.photo});
+  const _Page({this.pending = false, this.onPhoto, this.photo, this.withVoice = false});
 
   final bool pending;
   final VoidCallback? onPhoto;
   final Widget? photo;
+  final bool withVoice;
 
   @override
   State<_Page> createState() => _PageState();
@@ -57,14 +58,15 @@ class _PageState extends State<_Page> {
         pending: widget.pending,
         onPhoto: widget.onPhoto,
         photo: widget.photo,
+        withVoice: widget.withVoice,
         onSend: sent.add,
       ),
     ),
   );
 }
 
-Future<_PageState> _box(WidgetTester tester, _Page page) async {
-  final h = Harness(features: [aiFeature]);
+Future<_PageState> _box(WidgetTester tester, _Page page, {FakeSpeech? speech, String language = 'ar'}) async {
+  final h = AiHarness(speech: speech, language: language);
   await h.pump(tester, small: true);
   unawaited(Navigator.of(tester.element(_more)).push(MaterialPageRoute<void>(builder: (_) => page)));
   await tester.pumpAndSettle();
@@ -83,7 +85,15 @@ void main() {
         .map((f) => f.readAsStringSync())
         .join('\n');
     final used = RegExp(r"'(claude(?:\.[a-z0-9_]+)+)'").allMatches(sources).map((m) => m.group(1)!).toSet();
-    expect(used, aiAr.keys.toSet());
+    // Put together from what went wrong.
+    expect(
+      {...used, for (final problem in SpeechProblem.values) 'claude.voice.${problem.name}'},
+      {
+        ...aiAr.keys,
+        // What this phone remembers, and no string.
+        'claude.voice_told',
+      },
+    );
     for (final key in aiAr.keys) {
       expect(placeholders(aiAr[key]!), placeholders(aiEn[key]!), reason: key);
       expect(AppStrings.values['ar'], isNot(contains(key)));
@@ -147,7 +157,7 @@ void main() {
     });
   });
 
-  testWidgets('the agreement is of the user: another one is asked again', (tester) async {
+  testWidgets('the agreement is forgotten when the API says so, and Claude stays offered', (tester) async {
     final h = Harness(features: [aiFeature]);
     FakeClaude(h.api, agreed: true);
     await h.pump(tester);
@@ -186,6 +196,104 @@ void main() {
       expect(find.byKey(const Key('claude-photo')), findsOneWidget);
       await tester.tap(find.byKey(const Key('claude-send')));
       expect(page.sent, ['']);
+    });
+  });
+
+  group('speaking', () {
+    final voice = find.byKey(const Key('claude-voice'));
+    final stop = find.byKey(const Key('claude-voice-stop'));
+
+    Future<_PageState> start(WidgetTester tester, FakeSpeech speech, {String language = 'ar', String? typed}) async {
+      final page = await _box(tester, const _Page(withVoice: true), speech: speech, language: language);
+      if (typed != null) page.text.text = typed;
+      await tester.tap(voice);
+      await tester.pumpAndSettle();
+      if (find.text(c('claude.voice.first', language: language)).evaluate().isNotEmpty) {
+        expect(speech.isOpen, isFalse);
+        await tester.tap(find.text(c('claude.voice.first_go', language: language)));
+        await tester.pumpAndSettle();
+      }
+      return page;
+    }
+
+    testWidgets('says once who may process the sound, then fills the box and sends nothing', (tester) async {
+      final speech = FakeSpeech();
+      final page = await start(tester, speech, typed: 'اليوم');
+      expect(speech.languages, ['ar']);
+      expect(find.text(c('claude.voice.listening')), findsOneWidget);
+      speech.hear('دفعت');
+      await tester.pump();
+      speech.hear('دفعت خمسين للتاكسي');
+      await tester.pump();
+      expect(page.text.text, 'اليوم دفعت خمسين للتاكسي');
+      await tester.tap(stop);
+      await tester.pumpAndSettle();
+      expect(speech.stopped, 1);
+      expect(find.byKey(const Key('claude-voice-note')), findsNothing);
+      expect(page.sent, isEmpty);
+
+      // The second time it listens at once.
+      await tester.tap(voice);
+      await tester.pumpAndSettle();
+      expect(speech.languages, hasLength(2));
+      speech.hear('وقهوة');
+      await tester.pump();
+      expect(page.text.text, 'اليوم دفعت خمسين للتاكسي وقهوة');
+    });
+
+    testWidgets('"Cancel" at the first question opens nothing, and it asks again', (tester) async {
+      final speech = FakeSpeech();
+      await _box(tester, const _Page(withVoice: true), speech: speech);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(voice);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(text('common.cancel')));
+        await tester.pumpAndSettle();
+      }
+      expect(speech.languages, isEmpty);
+    });
+
+    testWidgets('typing or leaving the app closes the microphone and keeps the words', (tester) async {
+      final speech = FakeSpeech();
+      final page = await start(tester, speech, language: 'en');
+      speech.hear('Taxi 50');
+      await tester.pump();
+      await tester.enterText(find.byKey(const Key('claude-text')), 'Taxi 60');
+      await tester.pumpAndSettle();
+      expect(speech.isOpen, isFalse);
+      expect(voice, findsOneWidget);
+      expect(page.text.text, 'Taxi 60');
+
+      await tester.tap(voice);
+      await tester.pumpAndSettle();
+      expect(speech.isOpen, isTrue);
+      await background(tester);
+      await tester.pump();
+      expect(speech.isOpen, isFalse);
+      await foreground(tester);
+      expect(page.text.text, 'Taxi 60');
+      expect(voice, findsOneWidget);
+    });
+
+    testWidgets('says why there are no words', (tester) async {
+      final speech = FakeSpeech();
+      await start(tester, speech);
+      await speech.end();
+      await tester.pumpAndSettle();
+      expect(find.text(c('claude.voice.nothing')), findsOneWidget);
+      for (final problem in SpeechProblem.values) {
+        await tester.tap(voice);
+        await tester.pumpAndSettle();
+        speech.fail(problem);
+        await tester.pumpAndSettle();
+        expect(find.text(c('claude.voice.${problem.name}')), findsOneWidget);
+        expect(voice, findsOneWidget);
+      }
+    });
+
+    testWidgets('is not offered where the phone cannot', (tester) async {
+      await _box(tester, const _Page(withVoice: true));
+      expect(voice, findsNothing);
     });
   });
 
