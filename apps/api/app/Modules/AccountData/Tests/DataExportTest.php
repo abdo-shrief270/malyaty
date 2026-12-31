@@ -9,6 +9,8 @@ use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Feedback\Models\FeedbackItem;
+use App\Modules\Feedback\Models\FeedbackVote;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -182,6 +184,23 @@ it('takes along projects, invoices and time', function () {
         ->and($all['invoice_settings'])->toHaveCount(1);
     $own = $tables($member, false);
     expect($own['time'])->toHaveCount(1)->and([$own['projects'], $own['milestones'], $own['invoices'], $own['invoice_items']])->toBe([[], [], [], []])->and($own)->not->toHaveKey('invoice_settings');
+});
+
+it('takes along what they wrote to us and the ideas they voted for', function () {
+    [$user, $other] = User::factory()->count(2)->create(['locale' => 'en']);
+    $write = fn (User $by, array $attributes) => FeedbackItem::query()->create(['user_id' => $by->id, 'kind' => 'idea', 'platform' => 'web', 'locale' => 'en', ...$attributes]);
+    $mine = $write($user, ['title' => 'Mine', 'body' => 'More of it', 'answer' => 'Thank you', 'answered_at' => now(), 'admin_note' => 'Hidden note']);
+    $public = $write($other, ['title' => 'Of everybody', 'is_public' => true]);
+    $notAnyMore = $write($other, ['title' => 'Hidden again']);
+    foreach ([$mine, $public, $notAnyMore] as $item) {
+        FeedbackVote::query()->create(['item_id' => $item->id, 'user_id' => $user->id]);
+    }
+
+    $files = copyOf($user);
+    expect(rowsOf($files['feedback.csv']))->toHaveCount(1)
+        ->and(rowsOf($files['feedback.csv'])[0])->toMatchArray(['ID' => $mine->id, 'Kind' => 'idea', 'Title' => 'Mine', 'Text' => 'More of it', 'Status' => 'new', 'Answer' => 'Thank you'])
+        ->and(array_column(rowsOf($files['feedback_votes.csv']), 'Title', 'ID'))->toBe([$mine->id => 'Mine', $public->id => 'Of everybody', $notAnyMore->id => ''])
+        ->and(implode($files))->not->toContain('Hidden');
 });
 
 it('leaves out what the role does not show', function () {

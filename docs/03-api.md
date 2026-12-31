@@ -195,7 +195,9 @@ api-tokens                 GET, POST, DELETE
 notifications              GET, POST /notifications/{id}/read, POST /notifications/read-all
 GET/PUT /notification-preferences
 POST /events               which screens were opened (batched, no workspace header)
-feedback                   GET, POST, POST /feedback/{id}/vote
+feedback                   GET ?scope=mine|ideas, POST, DELETE /feedback/{id}
+                           POST, DELETE /feedback/{id}/vote
+                           (no workspace header)
 GET  /referral
 ```
 
@@ -218,6 +220,8 @@ admin/plans                CRUD + GET /admin/plan-options
 GET  /admin/modules        GET /admin/audit-log
 GET  /admin/growth?days=7|30|90&account_type=all|personal|freelance
 GET  /admin/users/{id}/activity       GET /admin/workspaces/{id}/activity
+admin/feedback             GET, GET /admin/feedback/summary, GET, PATCH /admin/feedback/{id}
+                           POST /admin/feedback/{id}/answer
 POST /admin/impersonations            act as a user, for support
 GET  /impersonation        DELETE /impersonation    (the user's session, not the panel's)
 ```

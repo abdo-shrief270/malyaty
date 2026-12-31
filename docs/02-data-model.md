@@ -515,10 +515,14 @@ product_events [Analytics]   (global, append-only, no updated_at)
   -- the start of that day in the default timezone, never the moment
 
 feedback_items [Feedback]   (global)
-  user_id fk | workspace_id? | kind enum(bug,idea,other) | title | body
-  status enum(new,planned,done,declined)
+  user_id? (null: the person is gone, their public idea stayed)
+  workspace_id? fk (null on delete; where they were when they wrote)
+  kind enum(bug,idea,other) | title | body?
+  status enum(new,planned,done,declined) | is_public bool (ideas only)
+  page? (the name of the page, no ids) | platform enum(web,android,ios)
+  locale | answer? | answered_at? | admin_note?
 
-feedback_votes [Feedback]
+feedback_votes [Feedback]   (global, no updated_at)
   item_id fk | user_id fk | unique(item_id, user_id)
 
 referral_codes [Feedback]

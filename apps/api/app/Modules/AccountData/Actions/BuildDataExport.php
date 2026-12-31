@@ -9,6 +9,8 @@ use App\Modules\AccountData\Support\StoredFiles;
 use App\Modules\AccountData\Support\UserWorkspaces;
 use App\Modules\AccountData\Support\WorkspaceExport;
 use App\Modules\Auth\Models\User;
+use App\Modules\Feedback\Models\FeedbackItem;
+use App\Modules\Feedback\Models\FeedbackVote;
 use App\Modules\Kernel\Support\WebLink;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Models\WorkspaceMember;
@@ -65,6 +67,7 @@ final class BuildDataExport
     {
         $this->files->put($folder.'/README.txt', "\u{FEFF}".__('account_data::export.readme', ['app' => (string) config('app.name'), 'date' => now()->toDateString()]));
         $this->profile($user, $folder);
+        $this->feedback($user, $folder);
 
         $members = $this->workspaces->owned($user)->concat($this->workspaces->joined($user))->filter(fn (WorkspaceMember $member) => $member->isActive())->values();
         $csv = new Csv($folder.'/workspaces.csv', $this->headers(['folder', 'name', 'type', 'base_currency', 'owner', 'role', 'joined_at']));
@@ -97,6 +100,33 @@ final class BuildDataExport
             $csv->add([$device->name, $device->platform, $device->last_seen_at->toIso8601ZuluString(), $device->revoked_at?->toIso8601ZuluString()]);
         }
         $csv->close();
+    }
+
+    /** What they told us and what we answered, and the ideas of others they want too. */
+    private function feedback(User $user, string $folder): void
+    {
+        $items = FeedbackItem::query()->where('user_id', $user->id)->orderBy('id')->get();
+        if ($items->isNotEmpty()) {
+            $csv = new Csv($folder.'/feedback.csv', $this->headers(['id', 'recorded_at', 'kind', 'title', 'text', 'status', 'answer', 'answered_at']));
+            foreach ($items as $item) {
+                $csv->add([
+                    $item->id, $item->created_at->toIso8601ZuluString(), $item->kind, $item->title, $item->body,
+                    $item->status, $item->answer, $item->answered_at?->toIso8601ZuluString(),
+                ]);
+            }
+            $csv->close();
+        }
+
+        $votes = FeedbackVote::query()->where('user_id', $user->id)->with('item')->orderBy('id')->get();
+        if ($votes->isNotEmpty()) {
+            $csv = new Csv($folder.'/feedback_votes.csv', $this->headers(['id', 'title', 'recorded_at']));
+            foreach ($votes as $vote) {
+                // Not the words of somebody else that are not public any more.
+                $isShown = $vote->item->is_public || $vote->item->user_id === $user->id;
+                $csv->add([$vote->item_id, $isShown ? $vote->item->title : null, $vote->created_at->toIso8601ZuluString()]);
+            }
+            $csv->close();
+        }
     }
 
     private function zip(string $folder, string $path): void
