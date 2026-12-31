@@ -1,6 +1,10 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:malyaty/app/app_strings.dart';
+import 'package:malyaty/app/feature.dart';
+import 'package:malyaty/app/feature_registry.dart';
+import 'package:material_ui/material_ui.dart' show Locale;
 
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
@@ -375,5 +379,6 @@ class WorkHarness extends EntriesHarness {
       });
   }
 
+  AppStrings get strings => AppStrings(Locale(language), FeatureIndex(featureRegistry).strings);
   String s(String key, [Map<String, Object?> params = const {}]) => t(key, language: language, params: params);
 }

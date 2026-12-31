@@ -323,7 +323,7 @@ class _FormState extends ConsumerState<_Form> {
             title: context.t('projects.form.contact'),
             leading: _contact == null ? null : InitialsAvatar(name: _contact!.name),
             value: _contact?.name,
-            none: context.t('projects.form.missing.contact'),
+            none: context.t('projects.form.no_contact'),
             error: partError(_error, 'contact_id'),
             onPick: canPick ? _pickContact : null,
           ),

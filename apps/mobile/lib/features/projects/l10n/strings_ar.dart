@@ -8,6 +8,7 @@ const projectsAr = <String, String>{
   'work.draft_invoice': 'فاتورة مسودة',
   'work.due_on': 'تستحق {date}',
   'work.was_due_on': 'كانت تستحق {date}',
+  'work.not_paid_for': 'بدون أجر',
 
   'projects.one': 'المشروع',
   'projects.add': 'مشروع جديد',
@@ -105,6 +106,7 @@ const projectsAr = <String, String>{
   'projects.form.name': 'اسم المشروع',
   'projects.form.name_hint': 'مثلًا: تجديد الموقع',
   'projects.form.contact': 'العميل',
+  'projects.form.no_contact': 'لم تختره بعد',
   'projects.form.billing': 'كيف تأخذ أجرك عليه؟',
   'projects.form.fixed': 'سعر ثابت',
   'projects.form.fixed_hint': 'سعر واحد للعمل كله، على مراحل إن أردت.',

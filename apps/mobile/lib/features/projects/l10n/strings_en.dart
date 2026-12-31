@@ -8,6 +8,7 @@ const projectsEn = <String, String>{
   'work.draft_invoice': 'Draft invoice',
   'work.due_on': 'due {date}',
   'work.was_due_on': 'was due {date}',
+  'work.not_paid_for': 'Not paid for',
 
   'projects.one': 'Project',
   'projects.add': 'New project',
@@ -107,6 +108,7 @@ const projectsEn = <String, String>{
   'projects.form.name': 'Name of the project',
   'projects.form.name_hint': 'Such as: website redesign',
   'projects.form.contact': 'Client',
+  'projects.form.no_contact': 'Not chosen yet',
   'projects.form.billing': 'How are you paid for it?',
   'projects.form.fixed': 'A fixed price',
   'projects.form.fixed_hint': 'One price for all of it, in stages if you like.',

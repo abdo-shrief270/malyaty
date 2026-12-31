@@ -1,19 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
+import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../transactions/transactions_feature.dart' show LoadError, OfflineNotice, OwnerGuard, searchPause;
 import '../domain/project.dart';
 import 'parts.dart';
+import 'project_form_screen.dart';
 import 'projects_providers.dart';
 import 'work_loading.dart';
 
 /// Picks one project in a sheet, the newest first: the API searches the names. With [contactId] only the ones of that
-/// client. [currentId] is the one the record has already, and is marked. Cancelled ones are not offered. Returns null when
-/// the sheet was closed without a choice, and when the workspace changed.
+/// client; otherwise a new one can be added on the way. [currentId] is the one the record has already, and is marked.
+/// Cancelled ones are not offered. Returns null when the sheet was closed without a choice, and when the workspace changed.
 ///
 /// It needs `projects.view`: ask `canProvider` before offering it.
 Future<Project?> pickProject(BuildContext context, {String? contactId, String? currentId}) =>
@@ -57,6 +60,12 @@ class _ProjectPickerState extends ConsumerState<_ProjectPicker> {
   void _searched(String text) {
     _typing?.cancel();
     _typing = Timer(searchPause, () => setState(() => _query = text.trim()));
+  }
+
+  /// A new one is the one that was wanted.
+  Future<void> _add() async {
+    final added = await addProject(context);
+    if (added != null && mounted) Navigator.of(context).pop(added);
   }
 
   @override
@@ -122,6 +131,17 @@ class _ProjectPickerState extends ConsumerState<_ProjectPicker> {
         ),
       if (value.items.isEmpty)
         inset(EmptyState(message: context.t(_query.isEmpty ? 'projects.picker.empty' : 'common.no_match'))),
+      // Of one client only: a new project could be for another.
+      if (widget.contactId == null && ref.watch(canProvider('projects.create')))
+        inset(
+          AppButton(
+            key: const Key('project-picker-add'),
+            label: context.t('projects.add'),
+            kind: AppButtonKind.text,
+            icon: LucideIcons.plus,
+            onPressed: _add,
+          ),
+        ),
       inset(MoreButton(feed: value, onMore: ref.read(projectFeedLoaderProvider(_asked).notifier).loadMore)),
     ];
   }

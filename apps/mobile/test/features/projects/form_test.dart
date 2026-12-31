@@ -115,7 +115,7 @@ void main() {
     final h = await add(tester);
     await tapKey(tester, 'project-save');
     expect(find.text(t('projects.form.missing.name')), findsOneWidget);
-    expect(find.text(t('projects.form.missing.contact')), findsWidgets);
+    expect(find.text(t('projects.form.missing.contact')), findsOneWidget);
     expect(h.api.sent(create), isEmpty);
   });
 
