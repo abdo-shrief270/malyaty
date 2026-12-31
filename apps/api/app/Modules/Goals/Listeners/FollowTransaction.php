@@ -19,6 +19,9 @@ final class FollowTransaction
 
     public function handle(TransactionEffectChanged $event): void
     {
+        if ($event->before === null) {
+            return; // Posted only now: nothing could name it yet.
+        }
         $transaction = $event->transaction;
         $goalIds = GoalContribution::query()->where('transaction_id', $transaction->id)->select('goal_id');
         $goals = Goal::query()->whereIn('id', $goalIds)->orderBy('id')->lock('for no key update')->get();
