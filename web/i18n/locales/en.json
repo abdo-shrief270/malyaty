@@ -73,6 +73,26 @@
     "more_hint": "Switched off. Open one to see how to turn it on.",
     "refresh_failed": "We could not refresh. What you see may be out of date."
   },
+  "install": {
+    "action": "Install the app",
+    "title": "Keep it on your phone",
+    "text": "Put the app on your home screen and open it with one tap. No app store needed.",
+    "later": "Not now",
+    "done": "Got it",
+    "steps_title": "Add it to your home screen",
+    "apple": {
+      "one": "In Safari, tap the page menu, then “Share”. In some versions the Share button is already on the bar.",
+      "two": "Scroll down and tap “Add to Home Screen”.",
+      "three": "Leave “Open as Web App” on if you see it, then tap “Add”.",
+      "after": "Open it from the new icon and sign in there once: the iPhone keeps it apart from Safari."
+    },
+    "android": {
+      "one": "Open the menu of your browser. It is usually three dots.",
+      "two": "Tap “Install app” or “Add to Home screen”.",
+      "three": "Confirm, and look for the icon among your apps.",
+      "after": "If the menu has neither, open this page in Chrome."
+    }
+  },
   "auth": {
     "sign_out": "Sign out",
     "session_ended": "You were signed out. Sign in again to continue.",

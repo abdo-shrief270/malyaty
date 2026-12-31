@@ -27,7 +27,8 @@ real phones. This is the list for the person who runs the service. Everything th
       This is not legal advice: ask a lawyer what applies to you before the first sign-up.
 - [ ] **The first super-admin** (`infra/deploy/README.md`), with two-factor authentication.
 - [ ] **A first try yourself** on the real address: register, confirm the email, add an account and a transaction with a photo,
-      invite a second person, take a copy of the data, delete the second account. Once on an iPhone (Safari) too.
+      invite a second person, take a copy of the data, delete the second account. Once on an iPhone (Safari) too. On both kinds of
+      phone, choose "Install the app" in the menu and open it from the new icon.
 - [ ] **Exchange rates.** After the first evening (17:00 UTC), look whether the rates of the day are there. The source was
       never tried from the machine where this was built.
 

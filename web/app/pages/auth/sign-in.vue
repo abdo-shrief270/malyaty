@@ -15,7 +15,8 @@ useHead({ title: () => t('auth.sign_in.title') })
 
 const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
 const password = ref('')
-const remember = ref(false)
+// On a phone's home screen people expect to stay signed in, as in any app; in a browser they ask for it.
+const remember = ref(isInstalledApp())
 
 // Step two: the password was right and the second factor is owed.
 const challenge = ref<string | null>(null)

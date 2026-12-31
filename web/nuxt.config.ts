@@ -42,7 +42,8 @@ export default defineNuxtConfig({
   },
   routeRules: clientOnly,
   nitro: {
-    prerender: { routes: ['/', '/en'], crawlLinks: true },
+    // The manifests and the service worker (server/routes) make the app installable on a phone.
+    prerender: { routes: ['/', '/en', '/manifest.webmanifest', '/en/manifest.webmanifest', '/sw.js'], crawlLinks: true },
     hooks: {
       'prerender:generate'(route) {
         if (route.contents && route.fileName?.endsWith('.html')) {

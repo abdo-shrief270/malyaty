@@ -43,6 +43,17 @@ The public pages (home, privacy, terms, support) are the layer `layers/site`. Wh
 from `NUXT_PUBLIC_OPERATOR_NAME` and `NUXT_PUBLIC_CONTACT_EMAIL`. After a change to the privacy policy or the terms, raise
 `LEGAL_VERSION` in `app/utils/legal.ts`: it is stored with every new sign-up.
 
+## Installed on a phone
+
+The site can be installed like an app, from the browser. `server/utils/pwa.ts` makes the parts when the site is built: a
+manifest per language (`/manifest.webmanifest`, `/en/manifest.webmanifest`) with the name from `app.name`, and the service
+worker `/sw.js`. `useInstall()` is behind "Install the app" in the menu and the notice on the home page of a phone: it opens
+the browser's own question where there is one, else the steps to do it by hand (every browser on an iPhone).
+
+The service worker stores nothing on the device. It only answers with an offline page when a page cannot be loaded. Keep it
+that way: what it stored of somebody's money would stay on the phone after they sign out. It is not registered under
+`pnpm dev`, and browser tests run without it except `tests/e2e/install.spec.ts`.
+
 ## Add a feature layer
 
 ```
