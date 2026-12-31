@@ -60,6 +60,7 @@ const icons = shallowReactive(new Map<string, Component>())
 const nav = shallowReactive(new Map<string, NavDefinition>())
 const widgets = shallowReactive(new Map<string, Component>())
 const quickActions = shallowReactive(new Map<string, QuickActionDefinition>())
+const headerActions = shallowReactive(new Map<string, Component>())
 const settingsSections = shallowReactive(new Map<string, SettingsSection>())
 let firstStep: string | null = null
 let welcome: string | null = null
@@ -110,6 +111,18 @@ export function registerQuickActions(entries: Record<string, QuickActionDefiniti
 
 export function quickActionDefinition(key: string): QuickActionDefinition | undefined {
   return quickActions.get(key)
+}
+
+/**
+ * Small round controls (<UiIconButton>) beside the logo, on every page of the product: at the top of a phone, and of the side
+ * column on a computer. There is room for one or two. Each decides by itself when there is nothing to show.
+ */
+export function registerHeaderActions(entries: Record<string, Component>): void {
+  addAll(headerActions, entries)
+}
+
+export function listHeaderActions(): [string, Component][] {
+  return [...headerActions]
 }
 
 /** Where somebody goes who has just made a workspace, as a path without the language prefix; Home when no layer has one. */
@@ -168,7 +181,7 @@ export function resetLayerState(change: StateChange): void {
 
 /** For tests: forget everything that was registered. */
 export function clearRegistries(): void {
-  for (const registry of [icons, nav, widgets, quickActions, settingsSections]) registry.clear()
+  for (const registry of [icons, nav, widgets, quickActions, headerActions, settingsSections]) registry.clear()
   firstStep = null
   welcome = null
   stateResets.clear()

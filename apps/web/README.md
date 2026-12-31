@@ -94,6 +94,7 @@ export default defineNuxtPlugin(() => {
   registerNav({ cards: { label: 'cards.nav', group: 'cards.group', badge: () => 3 } })
   registerWidgets({ card_due: defineAsyncComponent(() => import('../components/CardDueWidget.vue')) })
   registerQuickActions({ 'card.payment': { label: 'cards.pay', icon: 'credit-card', to: '/app/cards/pay' } })
+  registerHeaderActions({ cards: defineAsyncComponent(() => import('../components/CardsButton.vue')) })
   registerSettingsSections([{ key: 'cards', group: 'workspace', label: 'cards.nav', to: '/app/settings/cards', permission: 'cards.manage', order: 70 }])
 })
 ```
@@ -108,6 +109,8 @@ export default defineNuxtPlugin(() => {
   with the message `dashboard.widgets.<key>` in both languages: that is what the member sees when they arrange the home page.
 - A quick action has `to`, or `run()` to open something. The first one is the primary tile.
 - `registerFirstStep('/app/accounts/start')` says where a new workspace opens. One layer has it: Accounts.
+- A header action is a small round control beside the logo, on every page: a component on its own, such as `<UiIconButton :to>`.
+  There is room for one or two.
 - Name the module with the messages `modules.<key>.name` and `.description` (features page, permissions).
 - Paths in a registration have no language prefix. In templates use `localePath('/app/...')`.
 - Optional form fields: `useCapabilities().field('transaction.project')`. When it is false, still show the value
