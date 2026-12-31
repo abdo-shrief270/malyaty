@@ -15,6 +15,7 @@ import '../domain/due.dart';
 import 'contact_screen.dart';
 import 'contacts_providers.dart';
 import 'due_form_screen.dart';
+import 'due_origins.dart';
 import 'parts.dart';
 import 'payments_section.dart';
 import 'settle_screen.dart';
@@ -153,10 +154,7 @@ class _DuePageState extends ConsumerState<_DuePage> {
     );
     return [
       if (stale) OfflineNotice(onRetry: () => unawaited(_reload())),
-      if (due.hasOrigin) ...[
-        NoticeCard(icon: LucideIcons.link, message: context.t('dues.origin_help')),
-        const SectionGap(),
-      ],
+      if (due.hasOrigin) ...[_OriginNotice(due), const SectionGap()],
       Text(dueSentence(strings, due), style: AppText.heroLabel),
       DueFigure(due, style: AppText.heroFigure),
       Text(due.title, style: AppText.rowTitle),
@@ -249,5 +247,26 @@ class _DuePageState extends ConsumerState<_DuePage> {
         ),
       ],
     ];
+  }
+}
+
+/// Says that the due belongs to another record, and leads there where a feature knows the way and the member may see it.
+class _OriginNotice extends ConsumerWidget {
+  const _OriginNotice(this.due);
+
+  final Due due;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final origin = ref.watch(dueOriginsProvider)[due.originType];
+    final id = due.originId;
+    final leads = origin != null && id != null && ref.watch(canProvider(origin.permission));
+    return NoticeCard(
+      key: const Key('due-origin'),
+      icon: LucideIcons.link,
+      message: context.t('dues.origin_help'),
+      actionLabel: leads ? context.t(origin.labelKey) : null,
+      onAction: leads ? () => origin.open(context, id) : null,
+    );
   }
 }

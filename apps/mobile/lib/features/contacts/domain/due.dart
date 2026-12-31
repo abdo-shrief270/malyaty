@@ -92,6 +92,7 @@ class Due {
     this.status = DueStatus.open,
     this.isOverdue = false,
     this.originType,
+    this.originId,
     this.notes,
     this.attachments = const [],
     this.canUpdate = false,
@@ -117,6 +118,7 @@ class Due {
       status: DueStatus.values.asNameMap()[json['status']] ?? DueStatus.open,
       isOverdue: asBool(json['is_overdue']),
       originType: json['origin'] is Json ? asString(asJson(json['origin'])['type']) : null,
+      originId: json['origin'] is Json ? asStringOrNull(asJson(json['origin'])['id']) : null,
       notes: asStringOrNull(json['notes']),
       // Read without the signed link that opens each file.
       attachments: Attachment.listOf(json['attachments']),
@@ -174,6 +176,9 @@ class Due {
 
   /// The kind of record of another module that made it, or null. Such a due is changed there.
   final String? originType;
+
+  /// That record's id.
+  final String? originId;
   final String? notes;
   final List<Attachment> attachments;
   final bool canUpdate;
