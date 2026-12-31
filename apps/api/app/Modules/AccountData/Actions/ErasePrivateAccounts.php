@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Removes the private accounts a user has in the workspaces of others, with everything recorded in them.
  *
- * Three kinds of private transactions are also part of something shared: one that pays a due, one recorded for a repeating
- * item of everybody, and one whose other side is on an account of somebody else. Without them the due would no longer be
- * paid and the transfer would come from nowhere. Of those the amount and the day stay, which the others see already, on an
+ * Four kinds of private transactions are also part of something shared: one that pays a due, one recorded for a repeating
+ * item of everybody, one that was put aside for a goal, and one whose other side is on an account of somebody else. Without
+ * them the due would no longer be paid and the transfer would come from nowhere. Of those the amount and the day stay, which the others see already, on an
  * account without a name that nobody can open; what it was for goes.
  *
  * It writes with plain queries on purpose. The Actions of those modules log what they delete, tell each other about it and
@@ -46,7 +46,13 @@ final class ErasePrivateAccounts
         $this->shared($workspaceId, $entries);
         DB::table('reconciliations')->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->delete();
 
+        // What was hidden after it was chosen for a goal. The contributions of a deleted goal count nowhere.
+        DB::table('savings_goals')->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->update(['account_id' => null]);
+        DB::table('goal_contributions')->where('workspace_id', $workspaceId)->whereIn('transaction_id', $entries()->select('transactions.id'))
+            ->whereIn('goal_id', DB::table('savings_goals')->where('workspace_id', $workspaceId)->whereNotNull('deleted_at')->select('id'))->delete();
+
         $entries()
+            ->whereNotExists(fn (Builder $part) => $part->from('goal_contributions')->whereColumn('goal_contributions.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $payment) => $payment->from('due_payments')->whereColumn('due_payments.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $day) => $day->from('scheduled_occurrences')->whereColumn('scheduled_occurrences.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $side) => $side->from('transactions as other')

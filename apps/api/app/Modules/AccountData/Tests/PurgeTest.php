@@ -6,6 +6,7 @@ use App\Modules\Admin\Actions\CloseWorkspace;
 use App\Modules\Admin\Actions\SuspendUser;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
+use App\Modules\Budgets\Models\BudgetAlert;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
+require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
 require_once __DIR__.'/../../SharedExpenses/Tests/Helpers.php';
@@ -64,7 +67,13 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         receiptOn($this, $one, $one->owner, $entry);
         loanOf($one, contactOf($one), $account);
         splitOf($one, $account, contactOf($one));
-        Features::enable($one, 'projects', 'invoicing', 'time_tracking');
+        Features::enable($one, 'projects', 'invoicing', 'time_tracking', 'budgets', 'goals');
+        putAside($one, goalOf($one), 5, Transactions::income($one, $account, 5));
+        planBy($one, 'envelope');
+        Tenants::as($this, $one->owner, $one)->putJson('/api/v1/envelopes', ['envelopes' => [['category_id' => someCategory($one)->id, 'amount' => money(1)]]])->assertOk();
+        planBy($one, 'category_limit');
+        Tenants::as($this, $one->owner, $one)->putJson('/api/v1/budgets/category-limits', ['limits' => [['category_id' => someCategory($one)->id, 'amount' => money(1)]]])->assertOk();
+        Transactions::expense($one, $account, 5, ['lines' => [['category_id' => someCategory($one)->id]]]);
         $project = projectOf($one);
         invoiceOf($one, ['project_id' => $project->id, 'items' => [['description' => 'x', 'milestone_id' => milestoneOf($one, $project)->id], ['description' => 'x', 'time_entry_ids' => [timeOf($one, $project)->id], 'unit_amount' => Money::of(5, 'EGP')]]], isIssued: true);
     }
@@ -288,6 +297,38 @@ it('keeps what others owe for an expense and a loan from a private account that 
     $this->artisan('transactions:check-balances')->assertSuccessful();
 });
 
+it('keeps the goals and budgets of a deleted account, and forgets what only it had spent', function () {
+    $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'budgets', 'goals');
+    $user = Tenants::member($workspace, user: User::factory()->create(['name' => 'Karim Unmistakable', 'locale' => 'en']));
+    planBy($workspace, 'category_limit');
+    $category = someCategory($workspace);
+    Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/budgets', ['scope_type' => 'category', 'scope_id' => $category->id, 'amount' => money(1000)])->assertCreated();
+    [$jar, $later] = [privateAccount($workspace, $user), Accounts::make($workspace, as: $user)];
+    Transactions::expense($workspace, $jar, 2000, ['lines' => [['category_id' => $category->id]]], as: $user);
+    expect(Tenants::within($workspace, fn () => BudgetAlert::query()->pluck('for_user_id')->unique()->all()))->toBe([$user->id]);
+
+    [$goal, $gone] = [goalOf($workspace, 100, ['account_id' => $later->id], $user), goalOf($workspace, 100, by: $user)];
+    [$income, $other] = [Transactions::income($workspace, $later, 100, ['description' => 'Karim bonus'], as: $user), Transactions::income($workspace, $later, 50, as: $user)];
+    putAside($workspace, $goal, 100, $income, by: $user);
+    putAside($workspace, $gone, 50, $other, by: $user);
+    Tenants::as($this, $workspace->owner, $workspace)->deleteJson("/api/v1/goals/{$gone->id}")->assertNoContent();
+    // Hidden after it was chosen.
+    Tenants::as($this, $user, $workspace)->patchJson("/api/v1/accounts/{$later->id}", ['visibility' => 'private'])->assertOk();
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Unmistakable'))->toBe([])->and(Tenants::within($workspace, fn () => Transaction::query()->whereKey([$income->id, $other->id])->pluck('description', 'id')->all()))->toBe([$income->id => null])
+        ->and(Tenants::within($workspace, fn () => BudgetAlert::query()->count()))->toBe(0);
+    $owner = Tenants::as($this, $workspace->owner, $workspace);
+    $owner->getJson("/api/v1/goals/{$goal->id}")->assertOk()->assertContract()->assertJsonPath('data.status', 'reached')->assertJsonPath('data.saved', money(100))->assertJsonPath('data.account', null);
+    $owner->getJson("/api/v1/goals/{$goal->id}/contributions")->assertOk()->assertJsonPath('data.0.created_by.name', 'Deleted account')->assertJsonPath('data.0.transaction_id', null)->assertJsonPath('data.0.counts', true);
+    expect(Tenants::within($workspace, fn () => DB::table('savings_goals')->whereNotNull('account_id')->count()))->toBe(0);
+    Transactions::assertBalanced($workspace);
+});
+
 it('waits for a workspace that is not gone yet', function () {
     $user = User::factory()->create();
     $workspace = Tenants::workspace($user);
@@ -318,9 +359,12 @@ it('has decided for every table what happens to a person in it', function () {
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
         // The chats of a person hang on `ai_consents`, not on `users`.
         'ai_consents.user_id', 'ai_jobs.user_id',
-        'attachments.uploaded_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by',
-        'reconciliations.created_by', 'scheduled_items.created_by',
+        'attachments.uploaded_by',
+        // What only their own spending reached: gone.
+        'budget_alerts.for_user_id',
+        'budgets.created_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'goal_contributions.created_by', 'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by', 'reconciliations.created_by',
+        'savings_goals.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
         'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'shared_expenses.created_by', 'tags.created_by', 'time_entries.user_id',
         'transaction_templates.created_by', 'transaction_templates.user_id',

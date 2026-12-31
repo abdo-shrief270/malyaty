@@ -350,22 +350,37 @@ asset_reminders [CostCenters] T
 ## J. Budgets and goals
 
 ```
+budget_mode_changes [Budgets] T   -- from which month which mode holds; `workspaces.budget_mode` is the last one
+  mode enum(none,category_limit,envelope,percentage) | starts_on (first of a month)
+  unique(workspace_id, starts_on)
+
 budgets [Budgets] T
   scope_type enum(category,budget_group,project,cost_center)
   scope_id? | scope_key? (needs|wants|savings for budget_group)
-  period enum(monthly,total) | amount | currency
-  rollover bool | starts_on | ends_on? | alert_thresholds jsonb
+  period enum(monthly,total) | currency? | percent? (of the income, for budget_group)
+  rollover bool | starts_on | ends_on? | alert_thresholds jsonb | created_by? fk users
+  unique(workspace_id, scope_type, scope_id) where it is monthly and has no end
+  -- targets of a budget_group are three rows for each month in which they changed
 
-envelope_allocations [Budgets] T
-  month_on (first day of month) | category_id fk | allocated_amount
+budget_amounts [Budgets] T   -- what a budget is from a month on; the currency is that of the budget
+  budget_id fk | starts_on (first of a month) | amount
+  unique(budget_id, starts_on)
+
+envelope_allocations [Budgets] T   -- in the base currency
+  month_on (first day of month) | category_id fk | allocated_amount | rollover bool
   unique(workspace_id, month_on, category_id)
+
+budget_alerts [Budgets] T   -- an event `budget.threshold` that was raised, so that it is not raised again
+  subject_type enum(budget,envelope,budget_group) | subject_key | month_on? (null for a total budget)
+  threshold | for_user_id? fk users   -- set when only their own private spending got it there
+  unique over all of them, nulls too
 
 savings_goals [Goals] T SD
   name | target_amount | currency | target_on? | account_id?
-  status enum(active,reached,archived)
+  status enum(active,reached,archived) | created_by? fk users
 
-goal_contributions [Goals] T
-  goal_id fk | transaction_id? | amount | contributed_on
+goal_contributions [Goals] T   -- the currency is that of the goal
+  goal_id fk | transaction_id? | amount | contributed_on | note? | created_by? fk users
 ```
 
 ## K. Shared expenses
@@ -536,7 +551,7 @@ referrals [Feedback]
 | Project profitability | Income lines minus expense lines with the `project_id`, optionally minus time cost |
 | Card available limit | Limit, balance owed, remaining installment principal |
 | Safe-to-spend | See architecture section 10 |
-| Budget remaining | Budget amount minus posted expense lines in the period |
+| Budget remaining | Budget amount, plus what is carried over, minus the posted expense lines in the period the member may see |
 | Envelope balance | Allocations plus rollover minus spending |
 | Fuel consumption, cost per km | `asset_logs` between full tanks |
-| Goal progress | Sum of `goal_contributions` |
+| Goal progress | Sum of `goal_contributions`, without those whose transaction is no longer posted |
