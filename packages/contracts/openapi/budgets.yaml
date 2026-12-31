@@ -21,6 +21,8 @@
 # `budgets.manage` every one. Filling envelopes takes `budgets.update`: they belong to everybody. The mode and saving all limits at once take `budgets.manage`.
 #
 # Event `budget.threshold`: once for each budget, month and threshold, some seconds after the spending that passed it was recorded.
+# Setting or changing a budget raises nothing: a threshold that was passed before is told with the next shared spending. What only private spending reached is told to its
+# owner alone, and nobody without `budgets.view` is told. What was put aside for goals counts in no alert.
 openapi: 3.1.0
 info:
   title: Budgets
@@ -444,11 +446,11 @@ components:
             target_percent: { type: integer, description: "The part of the income that `amount` is. The three amounts add up to the income exactly." }
             spending: { $ref: "#/components/schemas/Money", description: What was spent in its categories. A sub-category without a group of its own has that of its parent. }
             set_aside:
-              $ref: "#/components/schemas/Money"
+              anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
               description: >-
                 What was put aside for goals in this month, at the rate of its day. Only `savings` has it, the others have zero, and so has everything while `goals` is switched
                 off. A contribution that names an expense is not in it, because that expense counts in the group of its category. `spent` is
-                `spending` and `set_aside` together.
+                `spending` and `set_aside` together. Null for `savings` when the caller lacks `goals.view`: it is then in none of the numbers, here, in `total` and in the widget.
             thresholds_passed: { $ref: "#/components/schemas/BudgetPassed" }
             categories: { type: array, items: { $ref: "#/components/schemas/BudgetSpentCategory" }, description: "Where `spending` went, the most first." }
     BudgetStatus:
@@ -491,7 +493,7 @@ components:
                   properties:
                     spent: { $ref: "#/components/schemas/Money" }
                     categories: { type: array, items: { $ref: "#/components/schemas/BudgetSpentCategory" } }
-                unconverted_currencies: { type: array, items: { type: string }, description: Currencies in which something was put aside that has no rate for its day. It is not counted. }
+                unconverted_currencies: { type: array, items: { type: string }, description: "Currencies in which something was put aside that has no rate for its day. It is not counted. Empty without `goals.view`." }
           description: Only in the mode `percentage`.
     BudgetStatusResponse:
       type: object

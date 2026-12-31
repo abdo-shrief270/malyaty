@@ -6,6 +6,7 @@ use App\Modules\Budgets\Models\Budget;
 use App\Modules\Categories\Models\Category;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Money\MoneyRule;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
@@ -23,7 +24,12 @@ final class SaveCategoryLimitsRequest extends FormRequest
             'limits.*.amount' => ['required', 'bail', new MoneyRule(allowZero: false)],
             'limits.*.amount.amount' => ['integer', 'max:'.Budget::MAX_AMOUNT],
             'limits.*.rollover' => ['filled', 'boolean:strict'],
-            'limits.*.alert_thresholds' => ['sometimes', ...SaveBudgetRequest::THRESHOLDS],
+            'limits.*.alert_thresholds' => ['sometimes', 'bail', ...SaveBudgetRequest::THRESHOLDS, function (string $attribute, mixed $value, Closure $fail): void {
+                // `distinct` would compare them with those of the other limits.
+                if (is_array($value) && array_unique($value, SORT_REGULAR) !== $value) {
+                    $fail('validation.distinct')->translate();
+                }
+            }],
             'limits.*.alert_thresholds.*' => array_diff(SaveBudgetRequest::THRESHOLD, ['distinct']),
         ];
     }

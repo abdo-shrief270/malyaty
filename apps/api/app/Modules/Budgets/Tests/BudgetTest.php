@@ -10,6 +10,7 @@ use App\Modules\Transactions\Testing\Transactions;
 
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../Projects/Tests/Helpers.php';
+require_once __DIR__.'/../../Reports/Tests/Helpers.php';
 
 beforeEach(function () {
     goToMonth('2026-12');
@@ -177,6 +178,46 @@ it('counts for projects and cost centers in every mode', function () {
     }
 });
 
+it('has one amount for all days of a total, also when it begins earlier', function () {
+    $total = ['scope_type' => 'project', 'scope_id' => projectOf($this->workspace)->id, 'period' => 'total', 'starts_on' => '2027-03-01', 'ends_on' => '2027-06-30'];
+    $id = ($this->limit)([...$total, 'amount' => money(1000)])->assertCreated()->json('data.id');
+    ($this->client)()->patchJson("/api/v1/budgets/{$id}", ['starts_on' => '2027-01-10', 'amount' => money(2000)])->assertOk()->assertJsonPath('data.amount', money(2000));
+    goToMonth('2027-04');
+    ($this->client)()->getJson("/api/v1/budgets/{$id}")->assertOk()->assertJsonPath('data.amount', money(2000));
+    expect(budgetStatus($this, $this->workspace)['budgets'][0]['amount'])->toBe(money(2000));
+});
+
+it('leaves the days of a budget that was taken away to a new one', function () {
+    $total = ['scope_type' => 'project', 'scope_id' => projectOf($this->workspace)->id, 'period' => 'total', 'starts_on' => '2026-12-01', 'ends_on' => '2027-06-30'];
+    $id = ($this->limit)($total)->assertCreated()->json('data.id');
+    goToMonth('2027-01');
+    ($this->client)()->deleteJson("/api/v1/budgets/{$id}")->assertNoContent();
+    ($this->limit)($total)->assertCreated();
+    ($this->limit)($total)->assertApiError(409, 'budget_exists');
+});
+
+it('shows each member their own numbers of a project, and keeps a project that was planned for', function () {
+    $project = projectOf($this->workspace);
+    $id = ($this->limit)(['scope_type' => 'project', 'scope_id' => $project->id, 'amount' => money(1000)])->assertCreated()->json('data.id');
+    [$one, $two] = [Tenants::member($this->workspace), Tenants::member($this->workspace)];
+    $line = ['lines' => [['category_id' => $this->food->id, 'project_id' => $project->id]]];
+    ($this->spend)(100, line: ['project_id' => $project->id]);
+    foreach ([[$one, 20], [$two, 3]] as [$member, $amount]) {
+        Transactions::expense($this->workspace, Accounts::make($this->workspace, ['visibility' => 'private'], as: $member), $amount, $line, $member);
+    }
+    foreach ([[$this->workspace->owner, 100], [$one, 120], [$two, 103]] as [$user, $spent]) {
+        expect(budgetStatus($this, $this->workspace, $user)['budgets'][0]['spent'])->toBe(money($spent))
+            ->and(widgetFor($this, $this->workspace, $user, 'budgets')['rows'][0]['spent'])->toBe(money($spent));
+    }
+
+    $empty = projectOf($this->workspace);
+    $budget = ($this->limit)(['scope_type' => 'project', 'scope_id' => $empty->id])->assertCreated()->json('data.id');
+    $delete = fn () => ($this->client)()->deleteJson("/api/v1/projects/{$empty->id}");
+    $delete()->assertApiError(409, 'project_in_use')->assertContract();
+    ($this->client)()->deleteJson("/api/v1/budgets/{$budget}")->assertNoContent();
+    $delete()->assertNoContent();
+});
+
 it('saves all limits at once, and the same again changes nothing', function () {
     [$rent, $fun, $old] = [categoryOf($this->workspace, 'Rent'), categoryOf($this->workspace, 'Fun'), categoryOf($this->workspace, 'Old')];
     ($this->limit)();
@@ -202,11 +243,14 @@ it('saves all limits at once, and the same again changes nothing', function () {
     $put([['category_id' => $rent->id, 'amount' => money(1)], ['category_id' => strtoupper($rent->id), 'amount' => money(1)]])->assertValidationFailed(['limits.0.category_id']);
     $put([['category_id' => $rent->id, 'amount' => money(1, 'USD')]])->assertValidationFailed(['limits.0.amount']);
     $put([['category_id' => $rent->id, 'amount' => money(1), 'alert_thresholds' => [0]]])->assertValidationFailed(['limits.0.alert_thresholds.0']);
+    $put([['category_id' => $rent->id, 'amount' => money(1), 'alert_thresholds' => [80, 80]]])->assertValidationFailed(['limits.0.alert_thresholds'])->assertContract();
     ($this->client)()->putJson('/api/v1/budgets/category-limits')->assertValidationFailed(['limits']);
     expect($stored())->toBe($before);
     // One that is archived later can stay.
     ($this->client)()->patchJson("/api/v1/categories/{$rent->id}", ['is_archived' => true])->assertOk();
     $put($limits)->assertOk();
+    // Two limits may have the same alerts.
+    $put(array_map(fn (array $limit) => [...$limit, 'alert_thresholds' => [80, 100]], $limits))->assertOk();
     $put([])->assertOk()->assertJsonPath('data.budgets', []);
 });
 

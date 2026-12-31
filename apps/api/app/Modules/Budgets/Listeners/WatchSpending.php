@@ -38,11 +38,12 @@ final class WatchSpending
         }
 
         $workspaceId = $this->context->requireId('Checking budgets');
+        $ownerId = $event->transaction->isPrivate() ? $event->transaction->owner_user_id : null;
         // Only now, and not with the job's own afterCommit: its turn in the queue is taken when it is dispatched, and a check that runs
         // before this is committed would not see it.
-        DB::afterCommit(function () use ($workspaceId, $month, $checks): void {
+        DB::afterCommit(function () use ($workspaceId, $month, $ownerId, $checks): void {
             foreach ($checks as $touched) {
-                CheckBudgets::dispatch($workspaceId, $month, ...$touched);
+                CheckBudgets::dispatch($workspaceId, $month, $ownerId, ...$touched);
             }
         });
     }

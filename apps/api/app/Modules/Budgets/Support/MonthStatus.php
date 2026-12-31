@@ -54,7 +54,11 @@ final class MonthStatus
                     'target_percent' => $groups->targets[$group],
                     ...$this->usage($groups->usages[$group]),
                     'spending' => $this->money(Usage::sum($groups->spending[$group] ?? [])),
-                    'set_aside' => $this->money($group === GroupStatus::SAVINGS ? $groups->setAside : new Number(0)),
+                    'set_aside' => match (true) {
+                        $group !== GroupStatus::SAVINGS => $this->money(new Number(0)),
+                        $groups->setAside === null => null,
+                        default => $this->money($groups->setAside),
+                    },
                     'categories' => $this->byCategory($groups->spending[$group] ?? [], $now['categories']),
                 ], array_keys($groups->targets)),
                 'without_group' => [

@@ -24,7 +24,7 @@ final class GoalsServiceProvider extends ServiceProvider
         // A deleted goal does not come back.
         $this->app->make(AccountUsage::class)->register('goals', fn (string $id): bool => Goal::query()->where('account_id', $id)->exists());
         // Budgets need no goals and goals no budgets: this says what counts as savings while both are on.
-        $this->app->make(SavingsSources::class)->register('goals', PutAside::between(...));
+        $this->app->make(SavingsSources::class)->register('goals', 'goals.view', PutAside::between(...));
         Event::listen(TransactionEffectChanged::class, FollowTransaction::class);
         $this->app->make(WidgetSources::class)->register('goals', GoalsWidget::class);
     }

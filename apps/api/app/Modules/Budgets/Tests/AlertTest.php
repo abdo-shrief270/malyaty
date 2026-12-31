@@ -11,6 +11,7 @@ use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Actions\VoidTransaction;
 use App\Modules\Transactions\Testing\Transactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 
@@ -176,4 +177,45 @@ it('tells everybody once an account is shared, and forgets what was told about a
     expect(array_slice($this->raised, 1))->toBe([['budget', $id, '2026-12', 80, null]]);
     ($this->client)()->deleteJson("/api/v1/budgets/{$id}")->assertNoContent();
     expect(Tenants::within($this->workspace, fn () => BudgetAlert::query()->count()))->toBe(0);
+});
+
+it('starts nothing for the others with private spending', function () {
+    $member = Tenants::member($this->workspace);
+    $mine = Accounts::make($this->workspace, ['visibility' => 'private'], as: $member);
+    $other = Tenants::member($this->workspace);
+    ($this->spend)(300, account: Accounts::make($this->workspace, ['visibility' => 'private'], as: $other), as: $other);
+    ($this->spend)(700);
+    // Made afterwards, so nobody was told that 80% have passed.
+    $id = ($this->limit)(['amount' => money(800), 'alert_thresholds' => [80, 100]]);
+    ($this->spend)(1, account: $mine, as: $member);
+    expect($this->raised)->toBe([['budget', $id, '2026-12', 80, $member->id]]);
+    // The next shared one tells everybody, and each what they see themselves.
+    ($this->spend)(1);
+    expect(array_slice($this->raised, 1))->toBe([['budget', $id, '2026-12', 80, null], ['budget', $id, '2026-12', 100, $other->id]]);
+
+    // Shared and private spending of the same moment do not stand in each other's way.
+    Queue::fake();
+    ($this->spend)(1, account: $mine, as: $member);
+    ($this->spend)(1);
+    ($this->spend)(1);
+    Queue::assertPushed(CheckBudgets::class, 2);
+});
+
+it('tells no member who may not see budgets', function () {
+    $member = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Spender', ['accounts.view', 'transactions.view', 'transactions.create']));
+    ($this->limit)();
+    $mine = Accounts::make($this->workspace, ['visibility' => 'private'], as: $member);
+    ($this->spend)(900, account: $mine, as: $member);
+    ($this->spend)(1);
+    expect($this->raised)->toBe([]);
+});
+
+it('tells nothing of spending that is taken back', function () {
+    ($this->limit)();
+    DB::beginTransaction();
+    Tenants::as($this, $this->workspace->owner, $this->workspace)->postJson('/api/v1/transactions', ['type' => 'expense', 'account_id' => $this->account->id, 'amount' => money(900), 'lines' => [['category_id' => $this->food->id]]])->assertCreated();
+    DB::rollBack();
+    expect($this->raised)->toBe([]);
+    ($this->spend)(900);
+    expect($this->raised)->toHaveCount(1);
 });

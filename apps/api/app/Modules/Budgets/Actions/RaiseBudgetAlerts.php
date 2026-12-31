@@ -17,6 +17,8 @@ use App\Modules\Budgets\Support\MonthlySpending;
 use App\Modules\Budgets\Support\Spending;
 use App\Modules\Budgets\Support\Usage;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Tenancy\Models\WorkspaceMember;
+use App\Modules\Tenancy\Support\PermissionResolver;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\NotAMember;
 use App\Modules\Transactions\Support\OnBehalfOf;
@@ -28,8 +30,9 @@ use Illuminate\Support\Str;
  * Raises `budget.threshold` for the budgets that a line in this category, project or cost center counts for, in the month of the line,
  * and in the current one when what is left moves on into it. For a job: nobody may be acting.
  *
- * What shared spending alone reached is for everybody. Then each member who has something private looks at it as they see it, and what
- * only their view reached is for them alone.
+ * After shared spending: what that alone reached is for everybody. Then each member who has something private looks at it as they see it,
+ * and what only their view reached is for them alone. After private spending only its owner looks, and nobody else learns that there
+ * was any. Somebody who may not see budgets is not told.
  *
  * @phpstan-type Reached array{type: string, key: string, month: string|null, usage: Usage}
  */
@@ -42,20 +45,29 @@ final class RaiseBudgetAlerts
         private readonly EnvelopeStatus $envelopes,
         private readonly GroupStatus $groups,
         private readonly OnBehalfOf $onBehalfOf,
+        private readonly PermissionResolver $permissions,
         private readonly WorkspaceContext $context,
     ) {}
 
-    public function handle(string $month, ?string $categoryId, ?string $projectId = null, ?string $costCenterId = null): void
+    /**
+     * @param  string|null  $ownerId  whose private spending it was, null for a shared one
+     */
+    public function handle(string $month, ?string $categoryId, ?string $projectId = null, ?string $costCenterId = null, ?string $ownerId = null): void
     {
         $look = fn (): array => $this->look($month, array_filter([Budget::CATEGORY => $categoryId, Budget::PROJECT => $projectId, Budget::COST_CENTER => $costCenterId]));
-        $this->raise($look(), null);
+        if ($ownerId === null) {
+            $this->raise($look(), null);
+        }
 
         // Ids only, and only to ask for each of them what they see themselves.
-        $members = Transaction::query()->posted()->where('type', Transaction::EXPENSE)->where('visibility', Transaction::VISIBILITY_PRIVATE)
-            ->where('occurred_on', '<=', Month::last(max($month, $this->book->month())))->distinct()->pluck('owner_user_id');
-        foreach ($members as $userId) {
+        $userIds = $ownerId !== null ? [$ownerId] : Transaction::query()->posted()->where('type', Transaction::EXPENSE)->where('visibility', Transaction::VISIBILITY_PRIVATE)
+            ->where('occurred_on', '<=', Month::last(max($month, $this->book->month())))->distinct()->pluck('owner_user_id')->all();
+        foreach (WorkspaceMember::query()->whereIn('user_id', $userIds)->with('role.permissions')->orderBy('id')->get() as $member) {
+            if (! in_array('budgets.view', $this->permissions->for($member->role), true)) {
+                continue;
+            }
             try {
-                $this->raise($this->onBehalfOf->run((string) $userId, $look), (string) $userId);
+                $this->raise($this->onBehalfOf->run($member->user_id, $look), $member->user_id);
             } catch (NotAMember) {
                 // They left. Nobody else learns of it.
             }

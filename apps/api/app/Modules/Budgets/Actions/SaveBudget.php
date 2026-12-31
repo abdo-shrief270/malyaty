@@ -92,6 +92,8 @@ final class SaveBudget
         }
         $budget->save();
         if ($new !== $old) {
+            // A total that begins earlier now has the amount of its old first day still to come.
+            BudgetAmount::query()->where('budget_id', $budget->id)->where('starts_on', '>', Month::first($from))->delete();
             BudgetAmount::query()->updateOrCreate(['budget_id' => $budget->id, 'starts_on' => Month::first($from)], ['amount' => $new]);
         }
         $this->activity->record($isNew ? 'budget.created' : 'budget.updated', $budget, $isNew
@@ -117,10 +119,13 @@ final class SaveBudget
         }
     }
 
-    /** No two budgets for one scope on the same day. Everybody has the turn, so none is being added meanwhile. */
+    /**
+     * No two budgets for one scope on the same day. Everybody has the turn, so none is being added meanwhile. One that is over is no
+     * longer in the way: a total that was taken away ended with last month, and its days can be planned again.
+     */
     private function ensureAlone(Budget $budget): void
     {
-        $others = Budget::query()->where('scope_type', $budget->scope_type)->where('scope_id', $budget->scope_id)
+        $others = Budget::query()->notOverBefore($this->book->month())->where('scope_type', $budget->scope_type)->where('scope_id', $budget->scope_id)
             ->when($budget->exists, fn ($query) => $query->whereKeyNot($budget->id))
             ->when($budget->ends_on !== null, fn ($query) => $query->where('starts_on', '<=', $budget->ends_on))
             ->where(fn ($any) => $any->whereNull('ends_on')->orWhere('ends_on', '>=', $budget->starts_on));

@@ -42,7 +42,7 @@ final class GroupStatus
         // Split so that the three add up to the income. They are zero when there is none.
         $amounts = array_combine(array_keys($targets), $this->sums->money((string) $income)->allocate(...array_values($targets)));
         $usages = array_map(fn (Money $amount, string $group): Usage => new Usage(
-            new Number($amount->amount), new Number(0), Usage::sum($spending[$group] ?? []) + ($group === self::SAVINGS ? $aside['amount'] : new Number(0)), Budget::DEFAULT_THRESHOLDS,
+            new Number($amount->amount), new Number(0), Usage::sum($spending[$group] ?? []) + ($group === self::SAVINGS && $aside['amount'] !== null ? $aside['amount'] : new Number(0)), Budget::DEFAULT_THRESHOLDS,
         ), $amounts, array_keys($amounts));
 
         return new Groups($income, $targets, array_combine(array_keys($targets), $usages), $spending, $aside['amount'], $aside['unconverted_currencies']);

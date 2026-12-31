@@ -132,9 +132,47 @@ it('shares the income out over needs, wants and savings', function () {
 
     // What another module says was put aside counts as savings, at the rate of its day.
     Rates::feed('2026-12-05', ['EGP' => '50']);
-    app(SavingsSources::class)->register('budgets', fn (string $from, string $to) => $from === '2026-12-01' && $to === '2026-12-31'
+    app(SavingsSources::class)->register('budgets', 'goals.view', fn (string $from, string $to) => $from === '2026-12-01' && $to === '2026-12-31'
         ? [[Money::of(100, 'EGP'), '2026-12-01'], [Money::of(10, 'USD'), '2026-12-05'], [Money::of(7, 'SAR'), '2026-12-05'], [Money::of(9, 'USD'), '2026-12-01']] : []);
     [$groups, $total, $percentage] = $read();
     expect($groups['savings'])->toBe([2000, 0, 1100, 900, 55])->and($total)->toBe([10001, 0, 7250, 2751, 72])
         ->and([$percentage['groups'][2]['spending'], $percentage['groups'][2]['set_aside'], $percentage['groups'][0]['set_aside'], $percentage['unconverted_currencies']])->toBe([money(500), money(600), money(0), ['SAR', 'USD']]);
+});
+
+it('shares out the income as each member sees it', function () {
+    planBy($this->workspace, 'percentage', $this->targets);
+    Tenants::within($this->workspace, fn () => app(UpdateCategory::class)->handle($this->food, ['budget_group' => 'needs']), as: $this->workspace->owner);
+    $line = ['lines' => [['category_id' => $this->food->id]]];
+    Transactions::income($this->workspace, $this->account, 1000);
+    Transactions::expense($this->workspace, $this->account, 100, $line);
+    [$one, $two] = [Tenants::member($this->workspace), Tenants::member($this->workspace)];
+    foreach ([[$one, 200, 20], [$two, 40, 3]] as [$member, $received, $spent]) {
+        $private = Accounts::make($this->workspace, ['visibility' => 'private'], as: $member);
+        Transactions::income($this->workspace, $private, $received, as: $member);
+        Transactions::expense($this->workspace, $private, $spent, $line, $member);
+    }
+    foreach ([[$this->workspace->owner, 1000, 100], [$one, 1200, 120], [$two, 1040, 103]] as [$user, $income, $spent]) {
+        $status = budgetStatus($this, $this->workspace, $user);
+        $needs = $status['percentage']['groups'][0];
+        expect([$status['income'], $needs['amount'], $needs['spent'], $needs['categories'][0]['spent'], $status['total']['spent']])
+            ->toBe([money($income), money(intdiv($income, 2)), money($spent), money($spent), money($spent)]);
+    }
+});
+
+it('changes nothing in another workspace', function () {
+    $theirs = Tenants::workspace(attributes: ['base_currency' => 'EGP', 'timezone' => 'Africa/Cairo']);
+    Features::enable($theirs, 'budgets');
+    planBy($theirs, 'category_limit');
+    goToMonth('2027-01');
+    planBy($theirs, 'percentage', ['needs' => 10, 'wants' => 20, 'savings' => 70]);
+    $read = fn () => [
+        array_map(fn (string $month) => budgetStatus($this, $theirs, month: $month), ['2026-12', '2027-01']),
+        Tenants::within($theirs, fn () => array_map(fn (string $model) => $model::query()->orderBy('id')->get()->toArray(), [BudgetModeChange::class, Budget::class])),
+        Tenants::as($this, $theirs->owner, $theirs)->getJson('/api/v1/me/capabilities')->assertOk()->json('workspace.budget_mode'),
+    ];
+    $before = $read();
+    foreach ([['mode' => 'percentage', 'targets' => $this->targets], ['mode' => 'envelope'], ['mode' => 'none']] as $data) {
+        ($this->put)($data)->assertOk();
+    }
+    expect($read())->toBe($before)->and($before[2])->toBe('percentage')->and(array_column($before[0], 'mode'))->toBe(['category_limit', 'percentage']);
 });

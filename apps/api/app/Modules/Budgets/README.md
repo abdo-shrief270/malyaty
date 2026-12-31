@@ -7,9 +7,12 @@ switched off.
 
 | Need | Use |
 |---|---|
-| Money that is put aside without being spent | `Support\SavingsSources::register('<module>', ...)`. It counts as savings in the mode `percentage` |
+| Money that is put aside without being spent | `Support\SavingsSources::register('<module>', '<module>.view', ...)`. It counts as savings in the mode `percentage`, for members who hold the permission |
 | Know that a threshold was reached | the event `Events\BudgetThresholdReached`. Read who may be told before you tell anybody |
 | The current mode | `workspaces.budget_mode`. Written only by `Actions\SwitchBudgetMode` |
+
+It adds itself to `Support\ProjectUsage` of Projects, so that a project with a budget is not deleted. Projects is not in `requires`, because
+budgets work without it: this is a named exception to golden rule 5.
 
 ## What counts
 
@@ -38,9 +41,13 @@ when somebody asks: nothing is stored that could go wrong when an old transactio
 ## Alerts
 
 `WatchSpending` hears of an expense that is posted or changed, and queues `CheckBudgets` for each category, project and cost center of its
-lines, once for a short time. `RaiseBudgetAlerts` looks first as nobody, so at what is shared: that is for everybody. Then as each member
-who has private spending: what only that reached is raised with their `for_user_id`. A row in `budget_alerts` under a unique key keeps
-each from being raised twice. Changing an amount raises nothing.
+lines, once for a short time. After shared spending `RaiseBudgetAlerts` looks first as nobody, so at what is shared: that is for everybody.
+Then as each member who has private spending: what only that reached is raised with their `for_user_id`. After private spending it looks
+only as its owner, and nothing is raised for the others. Members without `budgets.view` are left out. A row in `budget_alerts` under a
+unique key keeps each from being raised twice.
+
+Setting a budget, changing its amount and filling an envelope raise nothing. A threshold that was passed before is told with the next
+shared spending. What was put aside for goals counts in no alert: not everybody who is told may know of it.
 
 ## Lock order
 
