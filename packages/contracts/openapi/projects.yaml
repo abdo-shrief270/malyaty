@@ -1,0 +1,553 @@
+# Projects and their milestones (WP-204). The module `projects`: off in a new workspace, on for a freelancer.
+#
+# A project is work for one contact, for a fixed price or by the hour. The whole workspace shares it: there are no private
+# projects. Rights: `projects.view`; `projects.create`; `projects.update` and `projects.delete` reach what the caller made, with
+# `projects.manage` every project. Whoever may change a project may change its milestones. Each project says in `can` what the
+# caller may do with it.
+#
+# Where the numbers come from:
+#   - `amounts` of a project are what its client was asked for and paid: its milestones and invoices, in the currency of the
+#     project. They are the same for everybody who sees the project.
+#   - The profitability is what was really received and spent: the posted lines of transactions with this `project_id`, in the
+#     base currency. A line in a private account counts for its owner only, so TWO MEMBERS CAN GET DIFFERENT NUMBERS for one
+#     project, and neither is told that the other's are different. Say "what you see" when somebody asks about it.
+#
+# A line of a transaction gets a project with `lines[].project_id` (transactions.yaml), and `GET /transactions` filters by it.
+# The payment of a milestone or an invoice carries the project by itself.
+openapi: 3.1.0
+info:
+  title: Projects
+  version: 1.0.0
+paths:
+  /projects:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listProjects
+      summary: The projects of the workspace
+      description: Needs `projects.view`. Cursor-paginated, newest first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[status]"
+          in: query
+          required: false
+          description: "One status, or several with commas between them: `lead,active`."
+          schema: { type: string }
+        - name: "filter[contact_id]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[search]"
+          in: query
+          required: false
+          description: Projects whose name, or the name of whose client, contains this text. Compared as in `GET /contacts`.
+          schema: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Project" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createProject
+      summary: Start a project
+      description: >-
+        Needs `projects.create`. The first project by the hour switches on `time_tracking`, unless somebody switched that off
+        before. `meta.modules_enabled` names what was switched on now, for a notice with an undo (PATCH /modules/{key}); load
+        the capabilities again when it is not empty.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contact_id, name, billing_type]
+              properties:
+                contact_id: { $ref: "#/components/schemas/ProjectContactId" }
+                name: { type: string, maxLength: 150 }
+                status: { allOf: [{ $ref: "#/components/schemas/ProjectStatus" }], description: "`active` when it is left out." }
+                billing_type: { $ref: "#/components/schemas/ProjectBillingType" }
+                currency: { type: string, description: "A code of `GET /currencies`. The base currency of the workspace when it is left out." }
+                contract_amount: { $ref: "#/components/schemas/ProjectContractAmount" }
+                hourly_rate: { $ref: "#/components/schemas/ProjectHourlyRate" }
+                budget: { $ref: "#/components/schemas/ProjectBudget" }
+                starts_on: { $ref: "#/components/schemas/ProjectDay" }
+                ends_on: { $ref: "#/components/schemas/ProjectDay" }
+                notes: { type: [string, "null"], maxLength: 2000 }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProjectSaved" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /projects/profitability:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showProjectsProfitability
+      summary: What all projects together brought in, or those of one client
+      description: >-
+        Needs `projects.view` and `transactions.view`. The numbers of `GET /projects/{id}/profitability` added up over all
+        projects, or over those of one client.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: "filter[contact_id]"
+          in: query
+          required: false
+          description: Only the projects of this contact. One without projects has zeros.
+          schema: { $ref: "#/components/schemas/Ulid" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProfitabilityResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /projects/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showProject
+      summary: One project, with its milestones
+      description: Needs `projects.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProjectResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateProject
+      summary: Change a project
+      description: >-
+        Needs `projects.update`, on a project the caller made, or `projects.manage`. Send only what changes. The status is set
+        freely, in any order.
+
+
+        The client and the currency are fixed once something of the project is billed: a milestone the client owes, or an
+        invoice, also a draft or a cancelled one (`is_billed`, `409 project_is_billed`). Before that, a new currency keeps the
+        figures: 500 pounds become 500 dollars, in the planned milestones too, unless the same request sends other amounts.
+
+
+        A project that becomes `hourly` switches on `time_tracking` as in createProject.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contact_id: { $ref: "#/components/schemas/ProjectContactId" }
+                name: { type: string, maxLength: 150 }
+                status: { $ref: "#/components/schemas/ProjectStatus" }
+                billing_type: { $ref: "#/components/schemas/ProjectBillingType" }
+                currency: { type: string }
+                contract_amount: { $ref: "#/components/schemas/ProjectContractAmount" }
+                hourly_rate: { $ref: "#/components/schemas/ProjectHourlyRate" }
+                budget: { $ref: "#/components/schemas/ProjectBudget" }
+                starts_on: { $ref: "#/components/schemas/ProjectDay" }
+                ends_on: { $ref: "#/components/schemas/ProjectDay" }
+                notes: { type: [string, "null"], maxLength: 2000 }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProjectSaved" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`project_is_billed`: its client and currency are fixed."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteProject
+      summary: Delete a project nothing points at
+      description: >-
+        Needs `projects.delete`, on a project the caller made, or `projects.manage`. Not when a transaction, a due, an invoice, a
+        time entry or a milestone that is not `planned` belongs to it, also one the caller cannot see. Set its status to `done` or
+        `cancelled` instead.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: "Deleted, with its planned milestones." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`project_in_use`: something belongs to it. The answer does not say what."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /projects/{id}/profitability:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showProjectProfitability
+      summary: What one project brought in, after what was spent on it
+      description: >-
+        Needs `projects.view` and `transactions.view`. Everything is in the base currency. `income` and `expenses` are the posted
+        lines with this project that the caller may see, at the rate of their day; what is in somebody else's private account is
+        left out without a word, so members can get different numbers. Transfers are not counted.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProfitabilityResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /projects/{id}/milestones:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: createMilestone
+      summary: Plan a milestone
+      description: Needs `projects.update` on the project. It starts `planned`, and nobody owes anything for it yet.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, amount]
+              properties:
+                title: { type: string, maxLength: 150 }
+                amount: { $ref: "#/components/schemas/MilestoneAmount" }
+                due_on: { $ref: "#/components/schemas/ProjectDay" }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/MilestoneResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /projects/{id}/milestones/{milestone}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: milestone, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    patch:
+      operationId: updateMilestone
+      summary: Change a milestone
+      description: >-
+        Needs `projects.update` on the project. For one that is `planned` or `due`; the client then owes the new amount on the new
+        day. The amount cannot go below what is paid of it (`422` on `amount`); exactly that much makes it `paid`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 150 }
+                amount: { $ref: "#/components/schemas/MilestoneAmount" }
+                due_on: { $ref: "#/components/schemas/ProjectDay" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/MilestoneResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`milestone_is_fixed`: it is paid or on an issued invoice."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteMilestone
+      summary: Delete a planned milestone
+      description: Needs `projects.update` on the project.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`milestone_is_fixed`: it is not `planned`, or it is on an invoice, a draft included."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /projects/{id}/milestones/{milestone}/due:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: milestone, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: markMilestoneDue
+      summary: It is done, the client owes it now
+      description: >-
+        Needs `projects.update` on the project, and nothing of `dues.*`. Makes an amount the client owes (kind `milestone` in
+        `GET /dues`, `due_id` here), which is paid with `POST /dues/{id}/settle`. Not needed for a milestone that goes on an
+        invoice: the invoice is what the client owes then.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/MilestoneResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`milestone_not_planned`: it is owed, invoiced or paid already. `idempotency_in_progress`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`idempotency_key_reused`, or `validation_failed` for a key that is empty or too long."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /projects/{id}/milestones/{milestone}/undo:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: milestone, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: undoMilestoneDue
+      summary: The client does not owe it after all
+      description: Needs `projects.update` on the project. Cancels the amount that is owed and makes the milestone `planned` again.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/MilestoneResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `milestone_not_due`: it is planned, or an invoice asks for it. `due_has_payments`: something of it is paid, or a payment
+            is waiting.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+components:
+  schemas:
+    ProjectStatus:
+      type: string
+      enum: [lead, active, paused, done, cancelled]
+      description: "`lead`: not started yet, perhaps never. Only people change it."
+    ProjectBillingType:
+      type: string
+      enum: [fixed, hourly]
+      description: "`fixed`: one price, `contract_amount`. `hourly`: by the hour, `hourly_rate`."
+    ProjectContactId:
+      allOf: [{ $ref: "#/components/schemas/Ulid" }]
+      description: Whom the work is for. Any contact of the workspace that is not archived, or the one it has.
+    ProjectContractAmount:
+      anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+      description: >-
+        The price agreed for a `fixed` project, more than zero, in the currency of the project. Null when none is agreed yet, and
+        always for an `hourly` one.
+    ProjectHourlyRate:
+      anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+      description: >-
+        The price of an hour, more than zero, in the currency of the project. An `hourly` project needs one; a `fixed` one may have
+        one for work outside the price.
+    ProjectBudget:
+      anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+      description: "What may be spent on it, more than zero, in the currency of the project. Shown and not enforced."
+    ProjectDay:
+      type: [string, "null"]
+      format: date
+      description: "From 1900-01-01 to 2200-12-31. A project does not end before it starts."
+    MilestoneAmount:
+      allOf: [{ $ref: "#/components/schemas/Money" }]
+      description: More than zero, in the currency of the project.
+    ProjectAmounts:
+      type: object
+      description: >-
+        What the client was asked for, in the currency of the project: its milestones and invoices, never both for the same work.
+        Drafts and cancelled ones are not in it.
+      required: [billed, paid, open, overdue, planned]
+      additionalProperties: false
+      properties:
+        billed: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Asked for so far: `paid` and `open` together." }
+        paid: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Received of it. }
+        open: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Still owed, late or not." }
+        overdue: { allOf: [{ $ref: "#/components/schemas/Money" }], description: The part of `open` whose day has passed. }
+        planned: { allOf: [{ $ref: "#/components/schemas/Money" }], description: The milestones that are still `planned`. }
+    ProjectMinutes:
+      anyOf:
+        - type: object
+          required: [worked, billable]
+          additionalProperties: false
+          properties:
+            worked: { type: integer, minimum: 0, description: All of it. }
+            billable: { type: integer, minimum: 0, description: "What the client pays for, invoiced or not." }
+        - { type: "null" }
+      description: Time worked by everybody. Null when `time_tracking` is off, or the caller may not see time entries.
+    Project:
+      type: object
+      required: [id, name, contact, status, billing_type, currency, contract_amount, hourly_rate, budget, starts_on, ends_on, notes, amounts, milestone_counts, minutes, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        contact:
+          type: object
+          description: The client.
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        status: { $ref: "#/components/schemas/ProjectStatus" }
+        billing_type: { $ref: "#/components/schemas/ProjectBillingType" }
+        currency: { type: string }
+        contract_amount: { $ref: "#/components/schemas/ProjectContractAmount" }
+        hourly_rate: { $ref: "#/components/schemas/ProjectHourlyRate" }
+        budget: { $ref: "#/components/schemas/ProjectBudget" }
+        starts_on: { type: [string, "null"], format: date }
+        ends_on: { type: [string, "null"], format: date }
+        notes: { type: [string, "null"] }
+        amounts: { $ref: "#/components/schemas/ProjectAmounts" }
+        milestone_counts:
+          type: object
+          required: [total, paid]
+          additionalProperties: false
+          properties:
+            total: { type: integer, minimum: 0 }
+            paid: { type: integer, minimum: 0 }
+        minutes: { $ref: "#/components/schemas/ProjectMinutes" }
+        is_billed: { type: boolean, description: The client and the currency are fixed. Only in the answers with one project. }
+        milestones:
+          type: array
+          description: "In the order they were made. Only in the answers with one project."
+          items: { $ref: "#/components/schemas/Milestone" }
+        can:
+          type: object
+          description: What the caller may do with it.
+          required: [update, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean, description: Also decides about its milestones. }
+            delete: { type: boolean, description: A project in use is still refused. }
+        created_at: { type: string, format: date-time }
+    ProjectWithMilestones:
+      allOf:
+        - { $ref: "#/components/schemas/Project" }
+        - { type: object, required: [is_billed, milestones] }
+    ProjectResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/ProjectWithMilestones" }
+    ProjectSaved:
+      type: object
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/ProjectWithMilestones" }
+        meta:
+          type: object
+          required: [modules_enabled]
+          additionalProperties: false
+          properties:
+            modules_enabled:
+              type: array
+              description: The keys of the modules this switched on. Mostly empty.
+              items: { type: string }
+    WorkInvoice:
+      anyOf:
+        - type: object
+          required: [id, number, status, due_on]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            number: { type: [string, "null"], description: Null for a draft nobody typed a number for. }
+            status: { type: string, enum: [draft, sent, partial, paid] }
+            due_on: { type: [string, "null"], format: date }
+        - { type: "null" }
+      description: >-
+        The invoice this is on, a draft included. A cancelled invoice lets go of it. Null when it is on none, and for a caller who may
+        not see invoices.
+    Milestone:
+      type: object
+      required: [id, title, amount, due_on, status, is_overdue, paid, due_id, invoice, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        title: { type: string }
+        amount: { $ref: "#/components/schemas/Money" }
+        due_on: { type: [string, "null"], format: date, description: "The day it is planned for, or has to be paid." }
+        status:
+          type: string
+          enum: [planned, due, invoiced, paid]
+          description: >-
+            `planned`: nothing is owed. `due`: the client owes it, perhaps with a part paid. `invoiced`: an issued invoice asks for it.
+            `paid`: the due or the invoice is settled; it goes back when that is undone.
+        is_overdue: { type: boolean, description: "It is `due`, and its day has passed. For one on an invoice look at the invoice." }
+        paid: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What is paid of its own due. Zero for one on an invoice, whose payments are for the whole invoice." }
+        due_id:
+          type: [string, "null"]
+          description: "What to pay at `POST /dues/{id}/settle`. Null when it is planned or on an issued invoice."
+        invoice: { $ref: "#/components/schemas/WorkInvoice" }
+        can:
+          type: object
+          description: What the caller may do with it now.
+          required: [update, delete, mark_due, undo]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean }
+            mark_due: { type: boolean }
+            undo: { type: boolean }
+        created_at: { type: string, format: date-time }
+    MilestoneResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Milestone" }
+    Profitability:
+      type: object
+      description: In the base currency of the workspace, for the caller. See the head of this file.
+      required: [income, expenses, profit, minutes, effective_hourly_rate, open, is_converted, unconverted_currencies]
+      additionalProperties: false
+      properties:
+        income: { $ref: "#/components/schemas/Money" }
+        expenses: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Zero or more. }
+        profit: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Income minus expenses. Can be negative." }
+        minutes: { $ref: "#/components/schemas/ProjectMinutes" }
+        effective_hourly_rate:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: "`profit` for each hour worked, billable or not. Null when no time was recorded or `minutes` is null."
+        open:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: What the client still owes, at today's rates. Not in `income`.
+        is_converted: { $ref: "#/components/schemas/DueIsConverted" }
+        unconverted_currencies: { $ref: "#/components/schemas/DueUnconvertedCurrencies" }
+    ProfitabilityResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Profitability" }
+    ActiveProjectsWidget:
+      type: object
+      description: "The widget `projects_active`: what `GET /projects?filter[status]=active&limit=5` answers."
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Project" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }

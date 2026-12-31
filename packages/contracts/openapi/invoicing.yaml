@@ -1,0 +1,643 @@
+# Invoices to clients (WP-204). The module `invoicing`: requires `projects`, on for a freelancer. No taxes and no e-invoicing.
+#
+# The life of an invoice:
+#   draft    Items that can change, nothing owed, no number unless somebody typed one. It can be deleted.
+#   sent     Issued: it has its number, the client owes the total (`due_id`, kind `invoice` in `GET /dues`), and nothing of it
+#            changes any more. "Sent" does not say that it was emailed: `last_sent_at` does.
+#   partial, paid    Follow the payments of that due, also when they are made at `POST /dues/{id}/settle`, and back.
+#   void     Cancelled. It keeps its number and can be read, the milestones and the time on it are free again. In texts say
+#            "cancelled".
+# `is_overdue` is said apart: issued, not paid, and its day has passed.
+#
+# Numbers have no gaps: one is taken when the invoice is issued, never for a draft. A number that somebody typed is kept as it is.
+#
+# Rights: `invoicing.view`; `invoicing.create`; `invoicing.update` and `invoicing.delete` reach what the caller made, with
+# `invoicing.manage` every invoice. Issue, send, pay and cancel take `invoicing.update`, pay `transactions.create` as well. Nothing
+# of `dues.*` is asked. Each invoice says in `can` what is open to the caller now.
+openapi: 3.1.0
+info:
+  title: Invoicing
+  version: 1.0.0
+paths:
+  /invoices:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listInvoices
+      summary: The invoices of the workspace
+      description: Needs `invoicing.view`. Cursor-paginated, newest first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[status]"
+          in: query
+          required: false
+          description: >-
+            One of `draft`, `sent`, `partial`, `paid`, `void`; or `unpaid` (`sent` and `partial`); or `overdue` (`unpaid`, and its
+            day has passed). Several with commas between them match any of them.
+          schema: { type: string }
+        - name: "filter[contact_id]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[project_id]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[issued_on][from]"
+          in: query
+          required: false
+          description: A draft without a day matches no range.
+          schema: { type: string, format: date }
+        - name: "filter[issued_on][to]"
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: "filter[search]"
+          in: query
+          required: false
+          description: Invoices whose number, or the name of whose client, contains this text. Compared as in `GET /contacts`.
+          schema: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Invoice" } }
+                  meta:
+                    type: object
+                    required: [next_cursor, totals]
+                    additionalProperties: false
+                    properties:
+                      next_cursor: { type: [string, "null"] }
+                      totals: { $ref: "#/components/schemas/InvoiceTotals" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createInvoice
+      summary: Write a draft
+      description: >-
+        Needs `invoicing.create`. Send `project_id`, and the client and the currency are those of the project; or `contact_id` for an
+        invoice without one. Follow with issueInvoice or sendInvoice to make it count.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/InvoiceInput" }
+                - { type: object, required: [items] }
+      responses:
+        "201":
+          description: Created, as a draft.
+          content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/WorkTaken" }
+        "422": { $ref: "#/components/responses/InvoiceInvalid" }
+
+  /invoices/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showInvoice
+      summary: One invoice, with its items and payments
+      description: Needs `invoicing.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateInvoice
+      summary: Change a draft
+      description: >-
+        Needs `invoicing.update`, on an invoice the caller made, or `invoicing.manage`. Send only what changes. `items` replaces all
+        items, and is needed along with another project or currency.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceInput" } } }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/WorkTaken" }
+        "422": { $ref: "#/components/responses/InvoiceInvalid" }
+    delete:
+      operationId: deleteInvoice
+      summary: Delete a draft
+      description: Needs `invoicing.delete`, on an invoice the caller made, or `invoicing.manage`. An issued one is cancelled instead.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: "Deleted. Its milestones and time are free again." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InvoiceNotDraft" }
+
+  /invoices/{id}/issue:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: issueInvoice
+      summary: Make a draft count, without emailing it
+      description: >-
+        Needs `invoicing.update` as in updateInvoice. The invoice takes the next number, unless one was typed, and today as its day,
+        unless it has one; without a day to pay by it takes the number of days in the settings. The client owes the total from now on.
+        A milestone on it that was owed by itself is owed through the invoice instead. The names, addresses and payment details of
+        this moment are kept with the invoice.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InvoiceNotIssuable" }
+        "422": { $ref: "#/components/responses/InvoiceUnready" }
+
+  /invoices/{id}/send:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: sendInvoice
+      summary: Email the invoice to the client
+      description: >-
+        Needs `invoicing.update` as in updateInvoice. A draft is issued first, as in issueInvoice. Then the PDF is emailed in the
+        language of the invoice. The client's answer goes to the email address of the caller. The mail goes out a moment after the
+        answer; when it cannot be delivered the invoice stays issued, and it can be sent again.
+
+
+        At most 10 mails an hour for each member and 30 a day for each workspace.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                to: { type: [string, "null"], format: email, maxLength: 254, description: "The email address of the client when it is left out." }
+                message: { type: [string, "null"], maxLength: 1000, description: "Plain text in the mail. Nothing in it becomes a link." }
+                copy_me: { type: boolean, default: false, description: "Send the caller the same mail, without telling the client." }
+      responses:
+        "200":
+          description: On its way.
+          content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`forbidden`. `email_not_verified`: the caller has to confirm their own email address first."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`invoice_is_void`: a cancelled one is not sent. For a draft also what issueInvoice answers."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`, on `to` when the client has no email address and none was sent. For a draft also what issueInvoice answers."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /invoices/{id}/pay:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: payInvoice
+      summary: The client paid, all of it or a part
+      description: >-
+        Needs `invoicing.update` as in updateInvoice, and `transactions.create`. Records an income as `POST /dues/{id}/settle` does,
+        for the due of the invoice. To tie a transaction that is there already, and to take a payment off, use that due
+        (contacts.yaml).
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DuePaymentToRecord" } } }
+      responses:
+        "201":
+          description: Paid. The invoice as it is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { $ref: "#/components/schemas/InvoiceWithItems" }
+                  meta:
+                    type: object
+                    required: [payment_id]
+                    additionalProperties: false
+                    properties:
+                      payment_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Which one of `payments` is new. Look at its status." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`invoice_is_draft`, `invoice_is_void`, and what `POST /dues/{id}/settle` answers for a payment it records."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: What `POST /dues/{id}/settle` answers for a payment it records.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /invoices/{id}/void:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: voidInvoice
+      summary: Cancel an issued invoice
+      description: >-
+        Needs `invoicing.update` as in updateInvoice. The client owes nothing for it any more. It keeps its number and cannot come
+        back; its time can go on another invoice, and a milestone is again what it was before, also owed by itself.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `due_has_payments`: something of it is paid, or a payment is waiting; cancel those transactions or take the payments off the
+            due first. `invoice_is_draft`: delete it instead. `invoice_is_void`: it is cancelled already.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /invoices/{id}/pdf:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showInvoicePdf
+      summary: The invoice as a PDF
+      description: >-
+        Needs `invoicing.view`. A4, in the language of the invoice, made when it is asked for. A draft has "Draft" on it and shows the
+        settings and the client of now, a cancelled one has "Cancelled".
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: "The file, to be shown in the browser (`Content-Disposition: inline`)."
+          content: { application/pdf: { schema: { type: string, format: binary } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /invoice-settings:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showInvoiceSettings
+      summary: What is on every invoice
+      description: Needs `invoicing.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceSettingsResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    patch:
+      operationId: updateInvoiceSettings
+      summary: Change what is on every invoice
+      description: >-
+        Needs `invoicing.manage`. Send only what changes. Invoices that are issued keep what they have, except the logo. For one field
+        "next number" in a form, send `prefix`, `next_number` and `digits` together.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                business_name: { type: [string, "null"], maxLength: 100, description: The name of the workspace when it is null. }
+                tagline: { type: [string, "null"], maxLength: 150 }
+                address: { type: [string, "null"], maxLength: 500 }
+                payment_details: { type: [string, "null"], maxLength: 1000 }
+                default_notes: { type: [string, "null"], maxLength: 1000 }
+                default_language: { $ref: "#/components/schemas/InvoiceLanguage" }
+                due_days: { type: integer, minimum: 0, maximum: 365 }
+                prefix: { type: [string, "null"], maxLength: 20 }
+                next_number: { type: integer, minimum: 1, maximum: 999999999 }
+                digits: { type: integer, minimum: 1, maximum: 9 }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceSettingsResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /invoice-settings/logo:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    put:
+      operationId: putInvoiceLogo
+      summary: Set the logo
+      description: >-
+        Needs `invoicing.manage`. Takes the place of the one there is, on issued invoices too. It counts towards the storage of the plan.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: "A PNG or JPEG picture of at most 1 MB and 2000 pixels a side." }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceSettingsResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429":
+          description: "`quota_exceeded` with `details.metric` = `storage_bytes`: the storage of the plan is full."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503":
+          description: "`service_unavailable`: the file could not be stored. Nothing was changed; try again."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: deleteInvoiceLogo
+      summary: Take the logo off
+      description: Needs `invoicing.manage`. Also when there is none.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: There is no logo now. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+components:
+  responses:
+    WorkTaken:
+      description: >-
+        `work_already_invoiced`: a milestone or time in `items` is on another invoice, a draft included. `milestone_has_payments`: a part
+        of that milestone is paid, or a payment is waiting. `invoice_not_draft` for a change. `idempotency_in_progress` for a new one.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InvoiceInvalid:
+      description: >-
+        `validation_failed`, on `number` for one that another invoice has, on `items.0.milestone_id` or `items.0.time_entry_ids` for work that
+        is not of this project, not billable or not there. `amount_out_of_range`. `idempotency_key_reused` for a new one.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InvoiceNotDraft:
+      description: "`invoice_not_draft`: it is issued or cancelled."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InvoiceNotIssuable:
+      description: >-
+        `invoice_not_draft`: it is issued or cancelled already. `milestone_has_payments`: a part of a milestone on it was paid meanwhile, or a
+        payment is waiting. `contact_is_archived`: restore the client first. `idempotency_in_progress`.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InvoiceUnready:
+      description: >-
+        `invoice_total_zero`: there is nothing to pay on it. `validation_failed`, on `due_on` when the day to pay by is before the day of the
+        invoice. `idempotency_key_reused`.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    InvoiceStatus:
+      type: string
+      enum: [draft, sent, partial, paid, void]
+      description: See the head of this file. `void` is called "cancelled" in every text.
+    InvoiceLanguage:
+      type: string
+      enum: [ar, en]
+      description: Of the PDF and the mail, whatever language the app is in.
+    InvoiceQuantity:
+      type: string
+      pattern: '^\d{1,9}(\.\d{1,2})?$'
+      description: 'More than zero, with at most two decimals: "1", "2.5", "12.25". Answers have none or both: "1", "2.50".'
+    InvoiceDescription:
+      type: string
+      maxLength: 500
+      description: "One or two lines. The second is smaller on the PDF."
+    InvoiceInput:
+      type: object
+      properties:
+        project_id:
+          type: [string, "null"]
+          description: "The client and the currency are those of the project then, and `contact_id` and `currency` are left out."
+        contact_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "The client, for an invoice without a project. Not an archived one." }
+        currency: { type: string, description: "For an invoice without a project. The base currency when it is left out." }
+        number: { type: [string, "null"], maxLength: 32, description: "Null: the next one, when it is issued. A typed one moves the counter only when it is the next one." }
+        issued_on: { type: [string, "null"], format: date, description: "Null: the day it is issued." }
+        due_on: { type: [string, "null"], format: date, description: "Not before `issued_on`. Null: as many days after it as the settings say." }
+        language: { allOf: [{ $ref: "#/components/schemas/InvoiceLanguage" }], description: That of the settings when it is left out. }
+        notes: { type: [string, "null"], maxLength: 1000, description: "Printed on it. The default notes of the settings when it is left out; null for none." }
+        discount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Taken off the sum of the items, and at most that much." }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: In the order they are printed.
+          items:
+            type: object
+            required: [description]
+            properties:
+              description: { $ref: "#/components/schemas/InvoiceDescription" }
+              quantity:
+                allOf: [{ $ref: "#/components/schemas/InvoiceQuantity" }]
+                description: "1 when it is left out. Leave it out with `time_entry_ids`: it is the time in hours then, rounded to two decimals."
+              unit_amount:
+                allOf: [{ $ref: "#/components/schemas/Money" }]
+                description: >-
+                  The price of one, zero or more, in the currency of the invoice. May be left out with `milestone_id`, whose amount it is then, and
+                  with `time_entry_ids` when the project has an hourly rate.
+              milestone_id: { type: [string, "null"], description: "A milestone of the project that is `planned` or `due` with nothing paid. In one item only." }
+              time_entry_ids:
+                type: array
+                maxItems: 1000
+                description: "Billable time of the project that is on no invoice. Not together with `milestone_id`."
+                items: { $ref: "#/components/schemas/Ulid" }
+    InvoiceItem:
+      type: object
+      required: [description, quantity, unit_amount, amount, milestone_id, time_entry_ids]
+      additionalProperties: false
+      properties:
+        description: { $ref: "#/components/schemas/InvoiceDescription" }
+        quantity: { $ref: "#/components/schemas/InvoiceQuantity" }
+        unit_amount: { $ref: "#/components/schemas/Money" }
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "`quantity` times `unit_amount`, half a unit rounded up." }
+        milestone_id: { type: [string, "null"] }
+        time_entry_ids: { type: array, items: { $ref: "#/components/schemas/Ulid" }, description: "A cancelled invoice still names the milestone and the time it had." }
+    Invoice:
+      type: object
+      required: [id, number, status, is_overdue, contact, project, currency, subtotal, discount, total, paid, waiting, remaining, issued_on, due_on, language, last_sent_at, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        number: { type: [string, "null"], description: "Null for a draft nobody typed a number for." }
+        status: { $ref: "#/components/schemas/InvoiceStatus" }
+        is_overdue: { type: boolean }
+        contact:
+          type: object
+          description: The client, by the name of now.
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        project:
+          anyOf:
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+            - { type: "null" }
+        currency: { type: string }
+        subtotal: { allOf: [{ $ref: "#/components/schemas/Money" }], description: The sum of the items. }
+        discount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Zero for none. }
+        total: { $ref: "#/components/schemas/Money" }
+        paid: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Posted payments. }
+        waiting: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Payments that are not posted yet, not in `paid`. At most `remaining` minus `waiting` can be paid now." }
+        remaining: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What is still to pay. Zero for a draft and a cancelled one." }
+        issued_on: { type: [string, "null"], format: date }
+        due_on: { type: [string, "null"], format: date }
+        language: { $ref: "#/components/schemas/InvoiceLanguage" }
+        last_sent_at: { type: [string, "null"], format: date-time, description: When it was last emailed from the app. }
+        notes: { type: [string, "null"], description: "This and what follows only in the answers with one invoice, `can` and `created_at` aside." }
+        items: { type: array, items: { $ref: "#/components/schemas/InvoiceItem" } }
+        from: { $ref: "#/components/schemas/InvoiceSender" }
+        to: { $ref: "#/components/schemas/InvoiceClient" }
+        payments: { type: array, description: "The oldest first.", items: { $ref: "#/components/schemas/DuePayment" } }
+        due_id: { type: [string, "null"], description: "What the client owes for it (`GET /dues/{id}`). Null for a draft." }
+        issued_at: { type: [string, "null"], format: date-time }
+        last_sent_to: { type: [string, "null"], description: "The address of the last mail." }
+        sent_count: { type: integer, minimum: 0 }
+        created_by:
+          anyOf:
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+            - { type: "null" }
+        can:
+          type: object
+          description: What the caller may do with it now, its status counted.
+          required: [update, delete, issue, send, pay, void]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean }
+            issue: { type: boolean }
+            send: { type: boolean }
+            pay: { type: boolean, description: "False when all that is left is waiting." }
+            void: { type: boolean, description: "False while something of it is paid or waiting." }
+        created_at: { type: string, format: date-time }
+    InvoiceWithItems:
+      allOf:
+        - { $ref: "#/components/schemas/Invoice" }
+        - { type: object, required: [notes, items, from, to, payments, due_id, issued_at, last_sent_to, sent_count, created_by] }
+    InvoiceResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/InvoiceWithItems" }
+    InvoiceSender:
+      type: object
+      description: "Who asks for the money: as it was when the invoice was issued, and the settings of now for a draft."
+      required: [name, tagline, address, payment_details]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        tagline: { type: [string, "null"] }
+        address: { type: [string, "null"] }
+        payment_details: { type: [string, "null"] }
+    InvoiceClient:
+      type: object
+      description: "Who pays: as it was when the invoice was issued, and the contact of now for a draft."
+      required: [name, email, phone]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        email: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+    InvoiceTotals:
+      type: object
+      description: >-
+        In the base currency at today's rates, over the invoices that match the filters. Drafts and cancelled ones are never in it.
+      required: [billed, paid, open, overdue, paid_this_month, is_converted, unconverted_currencies]
+      additionalProperties: false
+      properties:
+        billed: { $ref: "#/components/schemas/Money" }
+        paid: { $ref: "#/components/schemas/Money" }
+        open: { $ref: "#/components/schemas/Money" }
+        overdue: { allOf: [{ $ref: "#/components/schemas/Money" }], description: The part of `open` whose day has passed. }
+        paid_this_month: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "The payments of `paid` that are dated in this month." }
+        is_converted: { $ref: "#/components/schemas/DueIsConverted" }
+        unconverted_currencies: { $ref: "#/components/schemas/DueUnconvertedCurrencies" }
+    InvoiceSettings:
+      type: object
+      required: [business_name, tagline, address, payment_details, default_notes, default_language, due_days, prefix, next_number, digits, next_number_text, logo, can]
+      additionalProperties: false
+      properties:
+        business_name: { type: [string, "null"], description: The name of the workspace is printed when it is null. }
+        tagline: { type: [string, "null"], description: "One line under the name, such as what the business does." }
+        address: { type: [string, "null"], description: "Address, phone and other lines, as typed." }
+        payment_details: { type: [string, "null"], description: "How to pay: a bank account, a wallet." }
+        default_notes: { type: [string, "null"] }
+        default_language: { $ref: "#/components/schemas/InvoiceLanguage" }
+        due_days: { type: integer, description: Days from the invoice to the day to pay by. }
+        prefix: { type: string }
+        next_number: { type: integer }
+        digits: { type: integer, description: "Zeros are put in front up to this many." }
+        next_number_text: { type: string, description: "What the next invoice will be called, such as `INV-0013`. A number that is taken by then is skipped." }
+        logo:
+          anyOf: [{ $ref: "#/components/schemas/Attachment" }, { type: "null" }]
+          description: "Without one the PDF shows the first letter of the name. Show the picture from its `download_url`. Null too for a member without `attachments.view`."
+        can:
+          type: object
+          required: [update]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+    InvoiceSettingsResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/InvoiceSettings" }
+    UnpaidInvoicesWidget:
+      type: object
+      description: "The widget `invoices_unpaid`: the totals of `GET /invoices`, and the five unpaid invoices whose day comes first."
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/Invoice" } }
+        meta:
+          type: object
+          required: [totals]
+          additionalProperties: false
+          properties:
+            totals: { $ref: "#/components/schemas/InvoiceTotals" }

@@ -1,0 +1,233 @@
+# Time worked on projects (WP-204). The module `time_tracking`: requires `projects`, and is switched on by itself when a project
+# is billed by the hour.
+#
+# An entry is one day, one project and a number of minutes, noted by hand; there is no running clock. Everybody records their
+# own time. Whoever holds `time_tracking.view` sees the time of all; `time_tracking.update` and `time_tracking.delete` reach
+# one's own entries, with `time_tracking.manage` everybody's.
+#
+# Billable time goes on an invoice (invoicing.yaml, `time_entry_ids`). From then on it is fixed, on a draft too, until the draft
+# lets go of it or the invoice is cancelled.
+openapi: 3.1.0
+info:
+  title: Time tracking
+  version: 1.0.0
+paths:
+  /time-entries:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listTimeEntries
+      summary: Time worked
+      description: >-
+        Needs `time_tracking.view`. Cursor-paginated, the latest day first. `meta.totals` count every entry the filters match, on
+        this page or not: ask with a range of days for the total of a week, and with `limit=1` when only the total matters.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[project_id]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[user_id]"
+          in: query
+          required: false
+          description: Whose time.
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[worked_on][from]"
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: "filter[worked_on][to]"
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: "filter[billable]"
+          in: query
+          required: false
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+        - name: "filter[invoiced]"
+          in: query
+          required: false
+          description: >-
+            `true` for what is on an invoice, a draft included; `false` for the rest. With `filter[billable]=true` and a project,
+            `false` is what can go on the next invoice.
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/TimeEntry" } }
+                  meta:
+                    type: object
+                    required: [next_cursor, totals]
+                    additionalProperties: false
+                    properties:
+                      next_cursor: { type: [string, "null"] }
+                      totals: { $ref: "#/components/schemas/TimeTotals" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createTimeEntry
+      summary: Note time the caller worked
+      description: Needs `time_tracking.create`. Always the caller's own.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_id, minutes]
+              properties:
+                project_id: { $ref: "#/components/schemas/TimeProjectId" }
+                worked_on: { type: string, format: date, description: "Today when it is left out. Not after today in the timezone of the workspace, and not before 1900-01-01." }
+                minutes: { type: integer, minimum: 1, maximum: 1440 }
+                note: { type: [string, "null"], maxLength: 500 }
+                billable: { type: boolean, default: true }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TimeEntryResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /time-entries/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showTimeEntry
+      summary: One entry
+      description: Needs `time_tracking.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TimeEntryResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateTimeEntry
+      summary: Change an entry
+      description: >-
+        Needs `time_tracking.update`, on an entry of the caller, or `time_tracking.manage`. Send only what changes. It stays the time
+        of the same person.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                project_id: { $ref: "#/components/schemas/TimeProjectId" }
+                worked_on: { type: string, format: date }
+                minutes: { type: integer, minimum: 1, maximum: 1440 }
+                note: { type: [string, "null"], maxLength: 500 }
+                billable: { type: boolean }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/TimeEntryResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TimeEntryInvoiced" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteTimeEntry
+      summary: Delete an entry
+      description: Needs `time_tracking.delete`, on an entry of the caller, or `time_tracking.manage`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TimeEntryInvoiced" }
+
+components:
+  responses:
+    TimeEntryInvoiced:
+      description: "`time_entry_invoiced`: it is on an invoice, a draft included. Take it off the draft or cancel the invoice first."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    TimeProjectId:
+      allOf: [{ $ref: "#/components/schemas/Ulid" }]
+      description: A project of this workspace, whatever its status.
+    TimeEntry:
+      type: object
+      required: [id, project, user, worked_on, minutes, note, billable, is_invoiced, invoice, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        project:
+          type: object
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        user:
+          type: object
+          description: Who worked. Also somebody who left.
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        worked_on: { type: string, format: date }
+        minutes: { type: integer, minimum: 1, maximum: 1440 }
+        note: { type: [string, "null"] }
+        billable: { type: boolean, description: The client pays for it. }
+        is_invoiced: { type: boolean, description: "It is on an invoice, a draft included." }
+        invoice: { $ref: "#/components/schemas/WorkInvoice" }
+        can:
+          type: object
+          description: What the caller may do with it now. Both are false while it is on an invoice.
+          required: [update, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean }
+        created_at: { type: string, format: date-time }
+    TimeEntryResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/TimeEntry" }
+    TimeTotals:
+      type: object
+      description: Over all entries that match the filters.
+      required: [minutes, billable_minutes, not_invoiced_minutes, not_invoiced_worth, is_converted, unconverted_currencies]
+      additionalProperties: false
+      properties:
+        minutes: { type: integer, minimum: 0 }
+        billable_minutes: { type: integer, minimum: 0 }
+        not_invoiced_minutes: { type: integer, minimum: 0, description: "Billable, and on no invoice and no draft." }
+        not_invoiced_worth:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: >-
+            What `not_invoiced_minutes` come to at the hourly rate of their projects, in the base currency at today's rates. Time of a
+            project without a rate is not in it.
+        is_converted: { $ref: "#/components/schemas/DueIsConverted" }
+        unconverted_currencies: { $ref: "#/components/schemas/DueUnconvertedCurrencies" }
+    TimeWeekWidget:
+      type: object
+      description: "The widget `time_week`: the time of everybody in this week, which starts on Saturday."
+      required: [from, to, minutes, not_invoiced_minutes]
+      additionalProperties: false
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date, description: Today. }
+        minutes: { type: integer, minimum: 0 }
+        not_invoiced_minutes: { type: integer, minimum: 0, description: "Billable and on no invoice, of any week." }
