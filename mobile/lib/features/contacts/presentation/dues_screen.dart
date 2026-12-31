@@ -17,22 +17,28 @@ import 'parts.dart';
 /// The `dues` entry of the navigation: what others owe the workspace and what it owes them, one side at a time. The most
 /// urgent come first; the total comes from the API.
 class DuesScreen extends ConsumerWidget {
-  const DuesScreen({super.key});
+  const DuesScreen({super.key, this.direction = DueDirection.receivable});
+
+  /// The side it opens with.
+  final DueDirection direction;
 
   // Another workspace starts anew.
   @override
-  Widget build(BuildContext context, WidgetRef ref) => _Dues(key: ValueKey(ref.watch(contactsOwnerProvider)));
+  Widget build(BuildContext context, WidgetRef ref) =>
+      _Dues(key: ValueKey(ref.watch(contactsOwnerProvider)), direction: direction);
 }
 
 class _Dues extends ConsumerStatefulWidget {
-  const _Dues({super.key});
+  const _Dues({super.key, required this.direction});
+
+  final DueDirection direction;
 
   @override
   ConsumerState<_Dues> createState() => _DuesState();
 }
 
 class _DuesState extends ConsumerState<_Dues> {
-  DueDirection _direction = DueDirection.receivable;
+  late DueDirection _direction = widget.direction;
   DueState _state = DueState.owed;
   _KindAndDay _more = const (kind: null, from: null, to: null);
 

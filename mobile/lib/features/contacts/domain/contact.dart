@@ -14,6 +14,14 @@ enum ContactRole {
   String get field => 'is_$name';
 }
 
+/// What a new contact most likely is, ticked for them in its form: somebody they know in a personal workspace, a client
+/// when money comes in for a freelancer. Null where it could be either. [persona] is the one of the workspace.
+ContactRole? usualRole(String? persona, {bool moneyIn = false}) => switch (persona) {
+  'essentials' => ContactRole.person,
+  'freelancer' when moneyIn => ContactRole.client,
+  _ => null,
+};
+
 /// A contact as other records carry it: `{ id, name }`. What the contact picker takes and returns.
 class ContactSummary {
   const ContactSummary({required this.id, required this.name});

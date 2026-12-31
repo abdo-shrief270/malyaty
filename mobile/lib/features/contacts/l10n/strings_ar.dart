@@ -3,6 +3,8 @@ const Map<String, String> contactsAr = {
   // The entries of the navigation, and the second module name the roles are written with
   'nav.contacts': 'جهات الاتصال',
   'nav.dues': 'لك وعليك',
+  'home.widget.dues_receivable': 'لك عند الناس',
+  'home.widget.dues_payable': 'عليك للناس',
   'modules.dues.name': 'لك وعليك',
 
   // The list of contacts
@@ -90,6 +92,12 @@ const Map<String, String> contactsAr = {
   'dues.state.settled': 'مدفوع',
   'dues.state.cancelled': 'ملغى',
   'dues.state.all': 'الكل',
+  'dues.quick_receivable': 'لك مبلغ',
+  'dues.tile.late': 'متأخر: {amount}',
+  'dues.tile.late_count': 'متأخر: {count}',
+  'dues.tile.missing': 'بدون {currencies}: لا يوجد سعر صرف',
+  'dues.tile.no_total': 'لا يوجد إجمالي لعدم وجود سعر صرف: {currencies}',
+  'dues.tile.failed': 'تعذّر التحميل. اضغط للمحاولة مرة أخرى.',
   'dues.filter': 'النوع والموعد',
   'dues.filter_apply': 'اعرض',
   'dues.filter_clear': 'أزل اختيار النوع والموعد',

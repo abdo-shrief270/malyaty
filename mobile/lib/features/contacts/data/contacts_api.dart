@@ -54,6 +54,13 @@ class ContactsApi {
   Future<Json> duesRaw(DueQuery query, {String? cursor}) =>
       _api.get('/dues', query: {'limit': _pageSize, 'cursor': cursor, ...query.parameters});
 
+  /// The widgets [keys] of the home page by key (contracts/openapi/dashboard.yaml), as the API sent them. What the API has
+  /// no data for is null.
+  Future<Json> widgetsRaw(List<String> keys) async {
+    final json = await _api.get('/dashboard', query: {'keys': keys.join(',')});
+    return {for (final widget in asJsonList(json['widgets'])) asString(widget['key']): widget['data']};
+  }
+
   Future<Due> due(String id) async => Due.fromJson(_record(await _api.get('/dues/$id')));
 
   Future<Due> createDue(Json body, {required IdempotencyKey once}) async =>

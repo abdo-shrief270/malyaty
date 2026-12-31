@@ -197,7 +197,7 @@ class _FormState extends ConsumerState<_Form> {
   }
 
   Future<void> _pickContact() async {
-    final picked = await pickContact(context, current: _contact);
+    final picked = await pickContact(context, current: _contact, moneyIn: _direction == DueDirection.receivable);
     if (picked != null && mounted) setState(() => _contact = picked.contact);
   }
 

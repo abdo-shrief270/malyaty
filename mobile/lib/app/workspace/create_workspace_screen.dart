@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_failure.dart';
@@ -9,11 +8,13 @@ import '../../core/reference/regions.dart';
 import '../../core/session/session_providers.dart';
 import '../../core/widgets/widgets.dart';
 import '../app_strings.dart';
+import '../feature.dart';
 import '../settings/accept_invitation_screen.dart';
 import 'choice_screen.dart';
+import 'persona.dart';
 
-/// Creates a workspace (`POST /workspaces`): its kind, name, main currency, country and timezone. The caller becomes
-/// the owner and the app switches to it. The last three start from where the phone is and are always shown: the main
+/// Creates a workspace (`POST /workspaces`): who it is for, its name, main currency, country and timezone. The caller
+/// becomes the owner, the app switches to it and opens the first thing to fill in ([Feature.firstStep]). The last three start from where the phone is and are always shown: the main
 /// currency can never change afterwards.
 ///
 /// With [first] it is the screen a new user lands on, with no way back but signing out.
@@ -28,7 +29,10 @@ class CreateWorkspaceScreen extends ConsumerStatefulWidget {
 
 class _CreateWorkspaceScreenState extends ConsumerState<CreateWorkspaceScreen> {
   final _name = TextEditingController();
-  String _type = 'personal';
+  String _persona = 'essentials';
+
+  /// The name that was filled in for the user, which another choice replaces as long as nobody typed over it.
+  String _filledIn = '';
 
   // Until the phone has said where it is, and when it does not say: the product's home.
   String _country = 'EG';
@@ -106,6 +110,19 @@ class _CreateWorkspaceScreenState extends ConsumerState<CreateWorkspaceScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fillInName();
+  }
+
+  void _fillInName() {
+    final typed = _name.text.trim();
+    if (typed.isNotEmpty && typed != _filledIn) return;
+    _filledIn = _persona == 'business' ? '' : context.t('workspace.name_default.$_persona');
+    if (_name.text != _filledIn) _name.text = _filledIn;
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     super.dispose();
@@ -121,11 +138,15 @@ class _CreateWorkspaceScreenState extends ConsumerState<CreateWorkspaceScreen> {
       _saving = true;
       _error = null;
     });
+    // The first workspace puts the home page in the place of this screen, so what comes next is found before.
+    final navigator = Navigator.of(context);
+    final firstStep = ref.read(featuresProvider).firstStep;
     try {
       await ref
           .read(workspacesLoaderProvider.notifier)
           .create(
-            type: _type,
+            type: typeOfPersona(_persona),
+            persona: _persona,
             name: name,
             baseCurrency: _currency,
             country: _country,
@@ -134,6 +155,7 @@ class _CreateWorkspaceScreenState extends ConsumerState<CreateWorkspaceScreen> {
           );
       if (!mounted) return;
       if (!widget.first) closePage<void>(context);
+      if (firstStep != null) unawaited(navigator.push(MaterialPageRoute<void>(builder: firstStep)));
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure);
     } finally {
@@ -166,33 +188,21 @@ class _CreateWorkspaceScreenState extends ConsumerState<CreateWorkspaceScreen> {
           Text(context.t('workspace.first_intro'), style: AppText.body.copyWith(color: AppColors.muted)),
           const SectionGap(),
         ],
-        Text(context.t('workspace.type_label'), style: AppText.sectionTitle),
-        const SizedBox(height: AppSpacing.sm),
-        AppListCard(
-          children: [
-            for (final type in const ['personal', 'business'])
-              AppListRow(
-                key: ValueKey('workspace-type-$type'),
-                leading: Icon(type == 'personal' ? LucideIcons.user : LucideIcons.building2),
-                title: context.t('workspace.type.$type'),
-                caption: context.t('workspace.type.${type}_help'),
-                trailing: Semantics(
-                  selected: _type == type,
-                  child: Icon(
-                    _type == type ? LucideIcons.circleCheck : LucideIcons.circle,
-                    color: _type == type ? AppColors.primary : AppColors.muted,
-                  ),
-                ),
-                onTap: () => setState(() => _type = type),
-              ),
-          ],
+        PersonaChoice(
+          label: context.t('workspace.persona_question'),
+          personas: const ['essentials', 'freelancer', 'business'],
+          value: _persona,
+          onChanged: (persona) => setState(() {
+            _persona = persona;
+            _fillInName();
+          }),
         ),
         const SectionGap(),
         AppTextField(
           key: const Key('workspace-name'),
           controller: _name,
           label: context.t('workspace.name'),
-          hint: context.t(_type == 'personal' ? 'workspace.name_hint_personal' : 'workspace.name_hint_business'),
+          hint: context.t(_persona == 'business' ? 'workspace.name_hint_business' : 'workspace.name_hint_personal'),
           error: fieldError(_error, 'name'),
           maxLength: 100,
           textInputAction: TextInputAction.done,

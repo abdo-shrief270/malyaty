@@ -45,7 +45,7 @@ class _WorkspaceSwitcher extends ConsumerWidget {
                         key: ValueKey('workspace-${workspace.id}'),
                         title: workspace.name,
                         caption: context.t('workspace.caption', {
-                          'type': context.t('workspace.type.${workspace.type}'),
+                          'type': context.t('workspace.persona.${workspace.persona}'),
                           'role': workspace.role.name,
                         }),
                         trailing: workspace.id == currentId

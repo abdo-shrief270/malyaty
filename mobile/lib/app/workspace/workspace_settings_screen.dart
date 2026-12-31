@@ -8,10 +8,12 @@ import '../../core/text/digits.dart';
 import '../../core/widgets/widgets.dart';
 import '../app_strings.dart';
 import 'choice_screen.dart';
+import 'persona.dart';
 
 /// The settings of the current workspace: name, country, timezone and language (`PATCH /workspaces/{id}`, for members
 /// with `tenancy.manage`; read-only for the rest), and closing it (`DELETE /workspaces/{id}`, for `tenancy.delete`).
-/// Its kind and base currency are shown and never change.
+/// Who it is for changes between personal and freelance; a company stays one. Its base currency is shown and never
+/// changes.
 class WorkspaceSettingsScreen extends ConsumerStatefulWidget {
   const WorkspaceSettingsScreen({super.key});
 
@@ -25,6 +27,10 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
   late String _country = _initial?.country ?? '';
   late String _timezone = _initial?.timezone ?? '';
   late String _locale = _initial?.locale ?? 'ar';
+
+  /// As it was last saved, and as it is chosen now.
+  late String _savedPersona = _initial?.persona ?? '';
+  late String _persona = _savedPersona;
   bool _saving = false;
   Object? _error;
 
@@ -47,9 +53,20 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
       _error = null;
     });
     try {
-      await ref
+      final container = ProviderScope.containerOf(context, listen: false);
+      final saved = await ref
           .read(workspacesLoaderProvider.notifier)
-          .save(_initial!.id, name: name, country: _country, timezone: _timezone, locale: _locale);
+          .save(
+            _initial!.id,
+            name: name,
+            country: _country,
+            timezone: _timezone,
+            locale: _locale,
+            persona: _persona == _savedPersona ? null : _persona,
+          );
+      // The home page follows it, also when this screen was left meanwhile.
+      if (saved.persona != _savedPersona) container.invalidate(capabilitiesLoaderProvider);
+      _savedPersona = saved.persona;
       if (mounted) showAppMessage(context, context.t('common.saved'));
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure);
@@ -157,12 +174,23 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
           ],
         ),
         const SectionGap(),
+        if (workspace.type == 'personal' && canManage) ...[
+          PersonaChoice(
+            label: context.t('workspace.persona_label'),
+            help: context.t('workspace.persona_change_help'),
+            personas: const ['essentials', 'freelancer'],
+            value: _persona,
+            onChanged: _saving ? null : (persona) => setState(() => _persona = persona),
+          ),
+          const SectionGap(),
+        ],
         AppListCard(
           children: [
-            AppListRow(
-              title: context.t('workspace.type_label'),
-              caption: context.t('workspace.type.${workspace.type}'),
-            ),
+            if (workspace.type != 'personal' || !canManage)
+              AppListRow(
+                title: context.t('workspace.persona_label'),
+                caption: context.t('workspace.persona.${workspace.persona}'),
+              ),
             AppListRow(
               title: context.t('workspace.base_currency'),
               caption: currencyName(context.strings, workspace.baseCurrency),

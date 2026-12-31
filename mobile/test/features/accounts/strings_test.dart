@@ -47,6 +47,11 @@ void main() {
         'accounts.type.${type.key}_help',
         'accounts.name_hint.${type.key}',
       ],
+      for (final row in ['cash', 'bank', 'wallet', 'foreign']) ...[
+        'accounts.start.name.$row',
+        'accounts.start.row.$row',
+        'accounts.start.row.${row}_help',
+      ],
       for (final group in AccountGroup.values) 'accounts.group.${group.name}',
       for (final way in ['hide', 'share']) ...[
         'accounts.$way',

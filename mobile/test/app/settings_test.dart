@@ -198,6 +198,17 @@ void main() {
         'timezone': 'Africa/Cairo',
         'locale': 'ar',
       });
+
+      // Who it is for is sent once it is another one, and the home page is asked for again.
+      final asked = h.api.sent('GET /me/capabilities').length;
+      h.api.json('PATCH /workspaces/01WSHOME', {'data': workspaceJson(name: 'Family', persona: 'freelancer')});
+      await tapVisible(tester, find.byKey(const ValueKey('workspace-persona-freelancer')));
+      expect(find.byKey(const ValueKey('workspace-persona-business')), findsNothing);
+      await tapVisible(tester, find.byKey(const Key('workspace-save')));
+      expect(h.api.lastBody('PATCH /workspaces/01WSHOME'), containsPair('persona', 'freelancer'));
+      expect(h.api.sent('GET /me/capabilities').length, asked + 1);
+      await tapVisible(tester, find.byKey(const Key('workspace-save')));
+      expect(h.api.lastBody('PATCH /workspaces/01WSHOME'), isNot(contains('persona')));
     });
 
     testWidgets('two-step sign-in: the key, the first code, the recovery codes once ($language)', (tester) async {

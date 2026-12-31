@@ -27,8 +27,12 @@ class AccountNotices extends LateMessages {
 
   /// [name] was added, and [modules] were switched on for the workspace by it (docs/04-modules-and-onboarding.md §5).
   /// Whoever may switch modules can take that back here.
-  void added(String name, List<String> modules) {
-    final added = strings.t('accounts.added', {'name': name});
+  void added(String name, List<String> modules) => _done(strings.t('accounts.added', {'name': name}), modules);
+
+  /// The first accounts of a workspace are there, and [modules] were switched on by them.
+  void started(List<String> modules) => _done(strings.t('accounts.start.done'), modules);
+
+  void _done(String added, List<String> modules) {
     if (modules.isEmpty) return say(added);
     final names = modules.map((key) => moduleName(strings, key)).join(strings.t('common.list_separator'));
     final owner = _container.read(accountsOwnerProvider);
