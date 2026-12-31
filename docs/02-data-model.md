@@ -509,8 +509,10 @@ notification_preferences [Notifications] T
   unique(workspace_id, user_id, event_key)
 
 product_events [Analytics]   (global, append-only, no updated_at)
-  user_id? | workspace_id? | name | props jsonb | occurred_at
-  index(name, occurred_at)
+  user_id? | workspace_id? | name | props jsonb | occurred_at | once_key? unique
+  index(name, occurred_at), index(user_id, name, occurred_at)
+  -- app.used and module.used { module }: once a day, for 400 days. occurred_at is
+  -- the start of that day in the default timezone, never the moment
 
 feedback_items [Feedback]   (global)
   user_id fk | workspace_id? | kind enum(bug,idea,other) | title | body

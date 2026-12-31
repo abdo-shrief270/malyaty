@@ -1,0 +1,252 @@
+# How many people come, how far they get, who comes back and what they use (WP-604).
+#
+# The API writes by itself, once a day for each person, that they used the app (any signed-in request that worked) and
+# which modules they changed something in. The clients add which screens were opened, with POST /events. What is kept is a
+# person, a workspace, a module and a day, for 400 days: no moment, no text, nothing of what was recorded. Nothing is
+# written while a super-admin acts as a user.
+#
+# The `/admin/*` routes are the panel's: the head of admin.yaml says who gets in. They count people and name days; they
+# never answer with an amount, the name of an account, a description or anything a person typed. Every day in them is a day
+# in the time zone of the country the product is made for (Africa/Cairo unless the server is set up otherwise), not in UTC.
+openapi: 3.1.0
+info:
+  title: Analytics
+  version: 1.0.0
+paths:
+  /events:
+    post:
+      operationId: storeProductEvents
+      summary: Tell which screens were opened
+      description: >-
+        A user-level route: no workspace header. Send what gathered, at most once a minute or when the app goes to the
+        background, and forget it whatever the answer is. The same module, workspace and day count once, so nothing is lost
+        or counted twice by sending again. All of a batch or, with a `422`, nothing of it. A user can send 60 batches a minute. In a session in
+        which a super-admin acts as a user it answers `403 impersonation_forbidden`: do not send there.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events: { type: array, minItems: 1, maxItems: 50, items: { $ref: "#/components/schemas/ProductEvent" } }
+      responses:
+        "202": { description: Taken. No body. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /admin/growth:
+    get:
+      operationId: adminShowGrowth
+      summary: Everything the growth page and the overview show about people
+      description: >-
+        Counts of people, suspended ones too, without the accounts that were removed for good. Up to five minutes old. Use
+        before the server first wrote it down is not known and counts as none.
+      security: [{ session: [] }]
+      parameters:
+        - { name: days, in: query, required: false, description: "The range: this many days, today included.", schema: { type: integer, enum: [7, 30, 90], default: 30 } }
+        - name: account_type
+          in: query
+          required: false
+          description: >-
+            `personal` for the people who own a workspace for everyday money (persona `essentials`), `freelance` for one of
+            a freelancer, also if it is closed. Somebody who owns both is in both. Every number of the answer follows it.
+          schema: { type: string, enum: [all, personal, freelance], default: all }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Growth" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/users/{id}/activity:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: adminShowUserActivity
+      summary: When one user was here, how far they got and what they use
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/UserActivity" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/workspaces/{id}/activity:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: adminShowWorkspaceActivity
+      summary: When a workspace was last used, and each module in it
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/WorkspaceActivity" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    ProductEvent:
+      type: object
+      required: [name, module]
+      properties:
+        name: { type: string, enum: [screen.opened] }
+        module: { type: string, description: "The key of the feature module the screen belongs to, as in GET /me/capabilities. Any other is a `422`." }
+        workspace_id: { type: [string, "null"], description: "The workspace that was open. One the user is an active member of, or it is a `422`." }
+        occurred_at: { type: [string, "null"], format: date-time, description: "When, for what is sent later. More than 48 hours ago, in the future or left out, it counts as now." }
+
+    Growth:
+      type: object
+      required: [users, active, signups, steps, modules, retention]
+      additionalProperties: false
+      properties:
+        users:
+          type: object
+          required: [total, new, new_before]
+          additionalProperties: false
+          properties:
+            total: { type: integer }
+            new: { type: integer, description: Signed up in the range. }
+            new_before: { type: integer, description: Signed up in as many days right before it. }
+        active:
+          type: object
+          required: [week, share]
+          additionalProperties: false
+          properties:
+            week: { type: integer, description: "People who used the app in the last 7 days, today included, whatever the range is." }
+            share: { type: integer, minimum: 0, maximum: 100, description: "`week` in percent of `users.total`, rounded." }
+        signups:
+          type: array
+          description: Every day of the range, oldest first, also those without a sign-up.
+          items:
+            type: object
+            required: [date, count]
+            additionalProperties: false
+            properties:
+              date: { type: string, format: date }
+              count: { type: integer }
+        steps:
+          type: array
+          description: >-
+            How far the people who signed up in the range got, always these five in this order. Each is counted by itself, so
+            a later one can be higher than the one before it.
+          items:
+            type: object
+            required: [key, count]
+            additionalProperties: false
+            properties:
+              key:
+                type: string
+                enum: [signed_up, email_confirmed, workspace_ready, first_transaction, came_back]
+                description: >-
+                  `workspace_ready`: made a workspace or joined one. `first_transaction`: recorded one that counts, or did
+                  until it was cancelled, in any workspace; a draft is none. `came_back`: used the app on a day at least 7
+                  days after the one they signed up on.
+              count: { type: integer }
+        modules:
+          type: array
+          description: "How many people used each module in the last 7 days, today included, most used first. A module that nobody used is not in it."
+          items:
+            type: object
+            required: [key, people]
+            additionalProperties: false
+            properties:
+              key: { type: string }
+              people: { type: integer }
+        retention:
+          type: array
+          description: "The people who signed up in each of the last weeks that are over, oldest first: 4 weeks for 7 and 30 days, 12 for 90."
+          items:
+            type: object
+            required: [week_start, people, after]
+            additionalProperties: false
+            properties:
+              week_start: { type: string, format: date, description: A Monday. }
+              people: { type: integer }
+              after:
+                type: array
+                description: "How many of them used the app in the first, second, third and fourth week after that one. Null for a week that is not over."
+                minItems: 4
+                maxItems: 4
+                items: { type: [integer, "null"] }
+
+    ModuleLastUsed:
+      type: object
+      required: [key, last_used_on]
+      additionalProperties: false
+      properties:
+        key: { type: string }
+        last_used_on: { type: string, format: date }
+
+    UserActivity:
+      type: object
+      required: [last_seen_on, last_seen_at, days, steps, modules]
+      additionalProperties: false
+      properties:
+        last_seen_on: { type: [string, "null"], format: date }
+        last_seen_at: { type: [string, "null"], format: date-time, description: "The moment, to about five minutes, as their devices tell it. Not that of an admin who acted as them." }
+        days:
+          type: array
+          description: The last 30 days, oldest first, today included.
+          items:
+            type: object
+            required: [date, used]
+            additionalProperties: false
+            properties:
+              date: { type: string, format: date }
+              used: { type: boolean }
+        steps:
+          type: array
+          description: "The first steps in this order, as `steps` of Growth means them. `at` is null for one not taken. `first_invoice` is only there for somebody who issued one."
+          items:
+            type: object
+            required: [key, at]
+            additionalProperties: false
+            properties:
+              key: { type: string, enum: [signed_up, email_confirmed, workspace_ready, first_transaction, first_invoice] }
+              at: { type: [string, "null"], format: date-time }
+        modules:
+          type: array
+          description: The last used first. One that was never used is not in it.
+          items: { $ref: "#/components/schemas/ModuleLastUsed" }
+
+    WorkspaceActivity:
+      type: object
+      required: [last_used_on, modules]
+      additionalProperties: false
+      properties:
+        last_used_on: { type: [string, "null"], format: date, description: "The last day somebody opened a screen of a module in it or changed something." }
+        modules:
+          type: array
+          description: The last used first. One that was never used is not in it.
+          items: { $ref: "#/components/schemas/ModuleLastUsed" }
