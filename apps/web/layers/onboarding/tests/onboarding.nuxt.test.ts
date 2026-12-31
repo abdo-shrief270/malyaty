@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FakeApi, fail, ok } from '../../../tests/support/fake-api'
+import { personal } from '../../../tests/fixtures/data'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { newcomerApi, readAnswers } from './support/onboarding-api'
 
@@ -140,6 +141,38 @@ describe('the first questions, with taps', () => {
     await tap(view, 'purpose-personal', 'next', 'currency-EGP', 'start')
     expect(view.get('form-error').text()).toBe('Too much for one account.')
     expect(view.path()).toContain('step=review')
+  })
+
+  it('never makes two workspaces when an answer gets lost', async () => {
+    const api = newcomerApi()
+    const complete = () => api.calls('POST', '/onboarding/complete')
+    const view = await open('/en/app/welcome', api)
+    await tap(view, 'purpose-personal', 'next', 'currency-EGP')
+    api.on('POST', '/onboarding/complete', fail(504, 'gateway_timeout'))
+    await tap(view, 'start', 'start')
+    expect(complete()).toHaveLength(2)
+    expect(complete()[1]!.headers['idempotency-key']).toBe(complete()[0]!.headers['idempotency-key'])
+
+    // Changed answers wait while the first ones may still be at work.
+    await tap(view, 'change', 'change-currency', 'currency-USD', 'start')
+    expect(complete()).toHaveLength(2)
+    expect(view.get('form-error').text()).toContain('Wait two minutes')
+
+    // The first request did get through.
+    api.workspaces = [{ ...personal }]
+    await tap(view, 'start')
+    expect(complete()).toHaveLength(2)
+    expect(view.path()).toBe('/en/app')
+  })
+
+  it('tries again with a new key when the API said that it failed', async () => {
+    const api = newcomerApi()
+    const view = await open('/en/app/welcome', api)
+    await tap(view, 'purpose-personal', 'next', 'currency-EGP')
+    api.on('POST', '/onboarding/complete', fail(500, 'server_error'))
+    await tap(view, 'start', 'start')
+    const [first, second] = api.calls('POST', '/onboarding/complete')
+    expect(second!.headers['idempotency-key']).not.toBe(first!.headers['idempotency-key'])
   })
 
   it('sends somebody who has a workspace home', async () => {

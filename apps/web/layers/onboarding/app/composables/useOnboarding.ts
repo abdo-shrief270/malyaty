@@ -3,12 +3,20 @@ import type { DraftAccount, OnboardingAccount, OnboardingAnswers, OnboardingStep
 import type { AccountTile } from '../utils/onboarding'
 
 const useDraft = () => useState('onboarding:draft', newOnboardingDraft)
+/** The last try to start whose outcome nobody knows: it may have made the workspace, or still be at it. */
+const useUnsure = () => useState<{ body: string; key: string; at: number } | null>('onboarding:unsure', () => null)
+/** No request runs on the API for as long as this. */
+const LONGEST_REQUEST = 120_000
 let accounts = 0
 
 /** What empties the answers, for registerStateReset() in the layer's plugin. */
 export function useOnboardingReset(): () => void {
   const draft = useDraft()
-  return () => (draft.value = newOnboardingDraft())
+  const unsure = useUnsure()
+  return () => {
+    draft.value = newOnboardingDraft()
+    unsure.value = null
+  }
 }
 
 /**
@@ -22,7 +30,7 @@ export function useOnboarding() {
   const workspaces = useWorkspaces()
   const currencies = useCurrencies()
   const draft = useDraft()
-  const once = createOnceKey()
+  const unsure = useUnsure()
 
   const steps = computed(() => stepsFor(draft.value))
   const open = computed(() => openStep(draft.value))
@@ -115,7 +123,19 @@ export function useOnboarding() {
   }
 
   // --- the end ---------------------------------------------------------------------------------------------------
-  /** Makes the workspace with its accounts, and opens it. */
+  /** Nobody is here who had a workspace, so any there is now is new. */
+  async function openIfMade(): Promise<boolean> {
+    const { data } = await api.get<ApiData<Workspace[]>>('/me/workspaces')
+    if (!data[0]) return false
+    data.forEach(workspaces.upsert)
+    await workspaces.switchTo(data[0].id)
+    return true
+  }
+
+  /**
+   * Makes the workspace with its accounts, and opens it. After a lost answer the same answers go out with the same key,
+   * and changed ones wait until the first request is surely over: they would make a second workspace.
+   */
   async function complete(): Promise<void> {
     const body = {
       purpose: draft.value.purpose,
@@ -124,7 +144,27 @@ export function useOnboarding() {
       accounts: draft.value.accounts.map(toApi),
       was_typed: draft.value.wasTyped,
     }
-    const { data } = await api.post<ApiData<Workspace>>('/onboarding/complete', body, { headers: { 'Idempotency-Key': once.keyFor(body) } })
+    const text = JSON.stringify(body)
+    if (unsure.value) {
+      if (await openIfMade()) return
+      if (Date.now() - unsure.value.at >= LONGEST_REQUEST) unsure.value = null
+      else if (unsure.value.body !== text) throw new ApiError(0, 'onboarding_wait', t('onboarding.review.wait'))
+    }
+    const key = unsure.value?.key ?? createOnceKey().keyFor(body)
+    let data: Workspace
+    try {
+      data = (await api.post<ApiData<Workspace>>('/onboarding/complete', body, { headers: { 'Idempotency-Key': key } })).data
+    } catch (cause) {
+      if (isApiError(cause) && (cause.status === 0 || cause.status >= 500 || cause.is('idempotency_in_progress'))) {
+        if (!unsure.value || !cause.is('idempotency_in_progress')) unsure.value = { body: text, key, at: Date.now() }
+        const isMade = await openIfMade().catch(() => null)
+        if (isMade) return
+        // The API itself said that it failed, and there is none: it is over, and the next try needs a new key.
+        if (isMade === false && [500, 503].includes(cause.status)) unsure.value = null
+      } else if (isApiError(cause) && cause.status === 422) unsure.value = null
+      throw cause
+    }
+    unsure.value = null
     workspaces.upsert(data)
     await workspaces.switchTo(data.id)
   }

@@ -69,7 +69,8 @@
       "change": "Change an answer",
       "change_one": "Change: {answer}",
       "other_accounts": "Add or remove accounts",
-      "note": "Nothing is saved until you press start."
+      "note": "Nothing is saved until you press start.",
+      "wait": "Your first answers may still be on their way. Wait two minutes before you send changed ones, so that you do not get it twice."
     }
   }
 }
