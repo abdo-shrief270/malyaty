@@ -9,15 +9,15 @@ on:
     branches-ignore: [main, "dependabot/**"]
     paths:
       - "tools/store/**"
-      - "mobile/store/**"
-      - "mobile/pubspec.yaml"
+      - "apps/mobile/store/**"
+      - "apps/mobile/pubspec.yaml"
       - ".github/workflows/store-tools.yml"
       - ".github/workflows/store-listing.yml"
   pull_request:
     paths:
       - "tools/store/**"
-      - "mobile/store/**"
-      - "mobile/pubspec.yaml"
+      - "apps/mobile/store/**"
+      - "apps/mobile/pubspec.yaml"
       - ".github/workflows/store-tools.yml"
       - ".github/workflows/store-listing.yml"
 

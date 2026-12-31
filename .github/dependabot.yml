@@ -7,7 +7,7 @@
 version: 2
 updates:
   - package-ecosystem: composer
-    directory: /api
+    directory: /apps/api
     target-branch: develop
     schedule: { interval: weekly, day: sunday, time: "06:00", timezone: Africa/Cairo }
     open-pull-requests-limit: 5
@@ -19,7 +19,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
-    directory: /web
+    directory: /apps/web
     target-branch: develop
     schedule: { interval: weekly, day: sunday, time: "06:00", timezone: Africa/Cairo }
     open-pull-requests-limit: 5
@@ -43,7 +43,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: pub
-    directory: /mobile
+    directory: /apps/mobile
     target-branch: develop
     schedule: { interval: weekly, day: sunday, time: "06:00", timezone: Africa/Cairo }
     open-pull-requests-limit: 5
@@ -61,7 +61,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: docker
-    directories: [/api, /infra/deploy]
+    directories: [/apps/api, /infra/deploy]
     target-branch: develop
     schedule: { interval: monthly }
     open-pull-requests-limit: 3

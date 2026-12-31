@@ -1,6 +1,6 @@
 """Shared pieces of the store-listing tools: listing config, PNG checks, HTTP transport and secret-safe logging.
 
-The app's listing lives in ``mobile/store/listing.json`` (see ``tools/store/README.md``), with one entry per store
+The app's listing lives in ``apps/mobile/store/listing.json`` (see ``tools/store/README.md``), with one entry per store
 language. Paths in it are relative to that file's folder; image entries are glob patterns, so images added later are
 picked up.
 """
@@ -290,12 +290,13 @@ def pubspec_version(app_dir: Path) -> str:
 def load_listing(app: str, root: Path = REPO_ROOT) -> Listing:
     if app not in APPS:
         raise StoreError(f"unknown app {app!r}; use one of {', '.join(APPS)}")
-    base = root / app / "store"
+    folder = root / "apps" / app
+    base = folder / "store"
     path = base / "listing.json"
     if not path.is_file():
         raise StoreError(f"{_rel(path)} not found")
     raw = json.loads(path.read_text(encoding="utf-8"))
-    return parse_listing(app, base, raw, pubspec_version(root / app))
+    return parse_listing(app, base, raw, pubspec_version(folder))
 
 
 def parse_listing(app: str, base: Path, raw: dict[str, Any], version: str) -> Listing:
