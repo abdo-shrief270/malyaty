@@ -39,6 +39,8 @@ final class CreateModuleDue
      * @param  string  $contactId  answers `422 validation_failed` on `contact_id` when it is not in this workspace; an
      *                             archived contact is fine, because the record is there already
      * @param  string  $title  shown in lists; longer than Due::MAX_TITLE it is cut
+     * @param  bool  $withoutActor  the activity log does not say who made it: the money moved in a private account, and the
+     *                              due is everybody's
      */
     public function handle(
         string $kind,
@@ -50,6 +52,7 @@ final class CreateModuleDue
         ?string $dueOn = null,
         ?string $projectId = null,
         ?string $notes = null,
+        bool $withoutActor = false,
     ): Due {
         if ($kind === Due::OTHER || ! in_array($direction, Due::KINDS[$kind] ?? [], true)) {
             throw new InvalidArgumentException("No module makes a due of kind [{$kind}] that is [{$direction}].");
@@ -73,6 +76,6 @@ final class CreateModuleDue
             'project_id' => $projectId,
             'notes' => $notes,
             'created_by' => $this->context->userId(),
-        ])));
+        ]), $withoutActor));
     }
 }

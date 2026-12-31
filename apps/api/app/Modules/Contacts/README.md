@@ -49,6 +49,7 @@ more than its own amount together; one in another currency than the due pays tha
 | Pay it with a transaction that is there (an import, a bank's message) | `Actions\LinkDuePayment::handle($due, $transactionId, $amount)`. The acting member has to see the transaction. It gets the contact of the due, and its only line the project, when it has none and the member may change it. Without an amount: the smaller of what is left of the two, in one currency |
 | It was the wrong due | `Actions\RemoveDuePayment::handle($due, $paymentId)`. The transaction stays as it is, in the balance too |
 | The payments of a due | `$due->payments()`, with `$due->waiting()` and `$due->unpaid()`. Somebody who does not see the transaction of one is not told which it is, its account, or who made it: `Http\Resources\DuePaymentResource`. Amount, day, status and `created_at` are for everybody who sees the due |
+| A category for payments nobody chose one for (money that comes back is no income) | `Support\PaymentCategories::register(Due::LOAN, Due::RECEIVABLE, $systemKey)` in `boot()`. A linked transaction gets it when its only line has none and all of it pays the due |
 | A status of your own (`invoices.status`) | Listen to `Events\DueSettledAmountChanged`: every change of what is settled, in the same database transaction. `due.settled` alone says nothing of a part, or of a payment that is taken back |
 
 None of them checks a permission. Look at the `status` of the transaction afterwards: a rule can hold it back.
@@ -66,7 +67,8 @@ None of them checks a permission. Look at the `status` of the transaction afterw
 - **The activity log does not say who paid from a private account.** The payment, the change of the due that follows when it
   is posted or voided, and taking it off have no actor when the owner of a private transaction does it. Somebody else who
   takes it off is named. A listener to `DueSettledAmountChanged` that writes an entry of its own must not name the acting
-  member either.
+  member either. Your own module says so when it makes, changes or cancels a due because of a private transaction:
+  `withoutActor: true`.
 
 ### Lock order
 

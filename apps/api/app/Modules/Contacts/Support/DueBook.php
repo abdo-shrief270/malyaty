@@ -40,8 +40,12 @@ final class DueBook
         DB::select('select pg_advisory_xact_lock(hashtextextended(?, 0))', ['dues:'.$this->context->requireId('Changing dues')]);
     }
 
-    /** Inside the transaction that holds the contact. */
-    public function add(Due $due): Due
+    /**
+     * Inside the transaction that holds the contact.
+     *
+     * @param  bool  $withoutActor  as in change()
+     */
+    public function add(Due $due, bool $withoutActor = false): Due
     {
         $this->ensureAmountIsRight($due);
         PrivateQuery::run(fn () => $due->save());
@@ -49,7 +53,7 @@ final class DueBook
         $this->activity->record('due.created', $due, [
             'contact_id' => $due->contact_id, 'direction' => $due->direction, 'kind' => $due->kind, 'title' => $due->title,
             'amount' => $due->amount->amount, 'currency' => $due->currency, 'due_on' => $due->due_on,
-        ]);
+        ], withoutActor: $withoutActor);
         event(new DueCreated($due->workspace_id, $due->id, $due->contact_id, $due->kind, $due->direction));
 
         return $due;

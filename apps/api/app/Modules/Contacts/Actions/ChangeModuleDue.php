@@ -18,9 +18,10 @@ final class ChangeModuleDue
 
     /**
      * @param  array{contact_id?: string, title?: string, amount?: Money, due_on?: string|null, notes?: string|null, project_id?: string|null}  $data  only what changes
+     * @param  bool  $withoutActor  as in CreateModuleDue
      */
-    public function handle(Due $due, array $data): Due
+    public function handle(Due $due, array $data, bool $withoutActor = false): Due
     {
-        return $this->dues->change($due->id, fn (Due $due) => $this->changes->apply($due, $data));
+        return $this->dues->change($due->id, fn (Due $due) => $this->changes->apply($due, $data), $withoutActor);
     }
 }

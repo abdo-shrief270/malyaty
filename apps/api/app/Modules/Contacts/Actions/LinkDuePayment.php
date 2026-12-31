@@ -6,6 +6,7 @@ use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Contacts\Support\DuePayments;
 use App\Modules\Contacts\Support\Invalid;
+use App\Modules\Contacts\Support\PaymentCategories;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Transactions\Actions\UpdateTransaction;
@@ -20,8 +21,8 @@ use Illuminate\Support\Str;
  * to its own amount together. In another currency than the due the two amounts cannot be compared, so it pays one due alone.
  *
  * It checks no permission, except for what it does on the way: a transaction without a contact gets that of the due, and its
- * line the project of the due when it has only one line and no project, if the acting member may change it and nothing else
- * stands against that. The rest is as in RecordDuePayment.
+ * line the project of the due when it has only one line and no project, and the category of such payments (PaymentCategories)
+ * when it has none and all of it pays the due, if the acting member may change it and nothing else stands against that. The rest is as in RecordDuePayment.
  */
 final class LinkDuePayment
 {
@@ -29,6 +30,7 @@ final class LinkDuePayment
         private readonly TransactionBook $book,
         private readonly UpdateTransaction $update,
         private readonly DuePayments $payments,
+        private readonly PaymentCategories $defaults,
     ) {}
 
     /**
@@ -38,18 +40,19 @@ final class LinkDuePayment
     public function handle(Due $due, string $transactionId, ?Money $amount = null): DuePayment
     {
         $transactionId = Str::lower($transactionId);
+        $category = $this->defaults->idFor($due);
 
-        return DB::transaction(function () use ($due, $transactionId, $amount): DuePayment {
+        return DB::transaction(function () use ($due, $transactionId, $amount, $category): DuePayment {
             // Without a lock: a due comes after accounts and transactions. confirm() looks again.
             $due = Due::query()->findOrFail($due->id);
             $most = $this->payments->amountFor($due, $amount);
 
-            $payment = $this->book->together(function () use ($due, $transactionId, $most, $amount): DuePayment {
+            $payment = $this->book->together(function () use ($due, $transactionId, $most, $amount, $category): DuePayment {
                 // `for update`, not only held: two who link it at once take turns, so it never pays more than it is.
                 $transaction = $this->book->lock([$transactionId])[$transactionId] ?? throw Invalid::field('transaction_id', 'transaction_unknown');
                 $this->ensureFits($due, $transaction);
                 $pays = $this->pays($due, $transaction, $most, isGiven: $amount !== null);
-                $this->complete($due, $transaction);
+                $this->complete($due, $transaction, $pays->currency !== $transaction->currency || $pays->equals($transaction->amount) ? $category : null);
 
                 return $this->payments->add($due, $transaction, $pays);
             });
@@ -105,13 +108,14 @@ final class LinkDuePayment
         return $isTooMuch ? $left : $amount;
     }
 
-    /** What the transaction does not say yet and the due does, each for itself: the contact, and the project of its one line. */
-    private function complete(Due $due, Transaction $transaction): void
+    /** What the transaction does not say yet and the due does, each for itself: the contact, and the project and the category of its one line. */
+    private function complete(Due $due, Transaction $transaction, ?string $category): void
     {
         $line = $transaction->lines->count() === 1 ? $transaction->lines->first() : null;
         $missing = array_filter([
             $transaction->contact_id === null ? ['contact_id' => $due->contact_id] : [],
             $due->project_id !== null && $line !== null && $line->project_id === null ? ['lines' => [['id' => $line->id, 'project_id' => $due->project_id]]] : [],
+            $category !== null && $line !== null && $line->category_id === null ? ['lines' => [['id' => $line->id, 'category_id' => $category]]] : [],
         ]);
         if ($missing === [] || Gate::denies('update', $transaction)) {
             return;

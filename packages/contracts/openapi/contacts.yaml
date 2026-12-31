@@ -388,14 +388,17 @@ paths:
 
         Without `transaction_id` the payment is recorded now: a receivable as an income, a payable as an expense, in
         `account_id` and with the contact of the due. A rule of the workspace can hold the transaction back; the payment is
-        waiting then. An archived contact takes nothing new (`409 contact_is_archived`): restore it first.
+        waiting then. An archived contact takes nothing new (`409 contact_is_archived`): restore it first. Without
+        `category_id` the payment of a loan or a shared expense goes to a category that does not count (`is_counted: false` in
+        GET /categories): money that comes back is no income. With another category it counts as that.
 
 
         With `transaction_id` a transaction that is recorded already pays the due. The caller has to see it, it is not void
         and no transfer, it goes the right way (an income for a receivable, an expense for a payable), and its contact is
         that of the due or none. One without a contact gets that of the due when the caller may change the transaction and
         nothing else stands against it; otherwise it stays without. In the same way its line gets the project of the due, when it
-        has only one line and that has no project. No more than its own amount can be tied to dues; when it
+        has only one line and that has no project, and for a loan or a shared expense the category above, when it has none and
+        all of it pays the due. No more than its own amount can be tied to dues; when it
         is in another currency than the due it pays this due alone, with whatever `amount` that is worth. Without `amount` it
         pays the smaller of what is left of the due and of the transaction; when nothing is left of one of them the answer is
         `409 due_over_settled` or `409 transaction_over_used`, as for an amount that is too much.
@@ -684,7 +687,7 @@ components:
             What moved in the account, in its currency. Required when that is not the currency of the due; otherwise leave it out,
             it could only be the same as `amount`.
         occurred_on: { type: string, format: date, description: "Today when it is left out. Not after today for a posted one." }
-        category_id: { type: [string, "null"], description: "Of the kind `income` for a receivable, `expense` for a payable." }
+        category_id: { type: [string, "null"], description: "Of the kind `income` for a receivable, `expense` for a payable. Without one, a loan and a shared expense have a category of their own: leave it out for them." }
         description: { type: [string, "null"], maxLength: 500, description: The title of the due when it is left out. }
         tag_ids: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Ulid" } }
         fx_typed:
