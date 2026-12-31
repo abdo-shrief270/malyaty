@@ -171,4 +171,16 @@ describe('the first questions, in own words', () => {
     await type(view, 'My salary')
     expect(view.find('claude-consent').exists()).toBe(true)
   })
+
+  it('says that Claude rests in place of the box, keeps the words, and the buttons go on', async () => {
+    const api = newcomerApi({ has_agreed: true })
+    api.on('POST', '/onboarding/interpret', fail(503, 'ai_paused'))
+    const view = await open('/en/app/welcome', api)
+    await type(view, 'My salary')
+    expect(view.get('claude-paused').text()).toContain('My salary')
+    expect(view.find('claude-box').exists()).toBe(false)
+    expect(view.find('typed-error').exists()).toBe(false)
+    await tap(view, 'purpose-personal', 'next', 'currency-EGP')
+    expect(step(view)).toBe('review')
+  })
 })

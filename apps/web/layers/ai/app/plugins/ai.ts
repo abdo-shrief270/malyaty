@@ -1,7 +1,7 @@
-import { ArrowUp, MessageCircle, Undo2 } from '@lucide/vue'
+import { ArrowUp, ChevronLeft, ChevronRight, MessageCircle, Undo2 } from '@lucide/vue'
 
 export default defineNuxtPlugin((nuxtApp) => {
-  registerIcons({ 'arrow-up': ArrowUp, 'message-circle': MessageCircle, 'undo-2': Undo2 })
+  registerIcons({ 'arrow-up': ArrowUp, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight, 'message-circle': MessageCircle, 'undo-2': Undo2 })
   registerStateReset(useClaudeReset())
 
   const claude = useClaude()

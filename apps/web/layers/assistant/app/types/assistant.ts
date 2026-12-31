@@ -45,7 +45,7 @@ export interface AssistantMessage {
   figure: AssistantFigure | null
   suggestions: string[]
   status: 'thinking' | 'done' | 'failed'
-  error: 'unavailable' | 'refused' | 'too_long' | null
+  error: 'unavailable' | 'paused' | 'refused' | 'too_long' | null
   actions: AssistantAction[]
   created_at: string
 }

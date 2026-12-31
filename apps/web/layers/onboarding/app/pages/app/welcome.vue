@@ -115,7 +115,8 @@ async function read(): Promise<void> {
     await goOn()
   } catch (cause) {
     if (isApiError(cause) && cause.code === 'ai_consent_required') return claude.forget()
-    failure.value = describe(cause)
+    if (isApiError(cause) && cause.code === 'ai_paused') claude.pause()
+    else failure.value = describe(cause)
     takeBack()
   } finally {
     isReading.value = false
@@ -211,7 +212,8 @@ async function signOut(): Promise<void> {
         <OnboardingBalances v-else-if="step === 'balances'" class="sm:flex-none" @next="goOn" />
         <OnboardingReview v-else-if="!isDone" class="sm:flex-none" @change="show" @done="finish" />
 
-        <div v-if="canType" class="flex flex-col gap-2.5" :class="{ 'mt-auto sm:mt-0': step === 'purpose' }">
+        <ClaudePaused v-if="canType && claude.isPaused.value" :unsent="typed.trim() || undefined" :class="{ 'mt-auto sm:mt-0': step === 'purpose' }" />
+        <div v-else-if="canType" class="flex flex-col gap-2.5" :class="{ 'mt-auto sm:mt-0': step === 'purpose' }">
           <UiNotice v-if="failure" kind="danger" data-testid="typed-error">{{ failure }}</UiNotice>
           <p v-if="step === 'purpose'" class="text-caption font-semibold text-muted">{{ t('onboarding.purpose.or') }}</p>
           <ClaudeBox v-model="typed" :placeholder="t(`onboarding.${step}.placeholder`)" :label="t('onboarding.purpose.or')" :maxlength="1000" @send="send" />

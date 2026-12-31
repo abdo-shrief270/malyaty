@@ -1,0 +1,123 @@
+{
+  "feedback": {
+    "title": "Tell us",
+    "text": "A problem, an idea, or anything you want to ask or say.",
+    "kinds": {
+      "bug": "A problem",
+      "idea": "An idea",
+      "other": "Something else"
+    },
+    "status": {
+      "new": "New",
+      "planned": "Planned",
+      "done": "Done",
+      "declined": "Not now"
+    },
+    "votes": "People who want this: {count}",
+    "more": "Read more",
+    "support": "Nothing can be written or voted for in this person’s name while support is viewing the account.",
+    "form": {
+      "kind": "What is it?",
+      "title": "In a few words",
+      "body": "Tell us more",
+      "title_short": "Write at least three letters.",
+      "idea_note": "Others may see and vote for your idea, without your name. Leave out amounts and private details.",
+      "note": "Only we read this. Leave out amounts and private details.",
+      "along": {
+        "both": "We also see your name, the workspace that is open ({workspace}) and the page you came from: {page}",
+        "workspace": "We also see your name and the workspace that is open ({workspace}).",
+        "page": "We also see your name and the page you came from: {page}"
+      },
+      "send": "Send",
+      "sent": "Sent, thank you. When we answer, you read it here and by email.",
+      "lost": "We could not see whether this was sent. Look under “What you sent” before you send it again.",
+      "too_many": "You sent as many messages as one day allows. Send the next one tomorrow."
+    },
+    "ideas": {
+      "title": "Ideas from others",
+      "text": "Tap to say you want it too",
+      "want": "I want this too: {title}. {count}",
+      "empty": "No ideas to vote for yet.",
+      "gone": "This idea is not shown any more."
+    },
+    "mine": {
+      "title": "What you sent",
+      "empty": "Nothing yet. What you send us, and our answer, will be here.",
+      "body": "What you wrote",
+      "public": "others see it, votes: {count}",
+      "answer": "Our answer, {date}",
+      "delete_title": "Delete this message?",
+      "delete_text": "It is removed for good, with our answer.",
+      "delete_public": "It is removed for good, with our answer and its votes. Others will not see it any more.",
+      "deleted": "The message was deleted."
+    },
+    "admin": {
+      "title": "Messages from users",
+      "text": "Problems, ideas and thanks sent from inside the app",
+      "status_label": "Status",
+      "status": {
+        "new": "New",
+        "planned": "Planned",
+        "done": "Done",
+        "declined": "Not now"
+      },
+      "kinds": {
+        "bug": "Problem",
+        "idea": "Idea",
+        "other": "Other"
+      },
+      "search": "Words in the message, a name or an email",
+      "kind": "Kind",
+      "all_kinds": "All kinds",
+      "sorts": {
+        "desc_created_at": "Newest first",
+        "created_at": "Oldest first",
+        "desc_votes": "Most votes first"
+      },
+      "empty": "Nobody has written yet.",
+      "nobody": "Deleted account",
+      "missing": "There is no message at this address. The person may have deleted it.",
+      "message": "The message",
+      "no_body": "Nothing more than the title.",
+      "want": "people want this too",
+      "status_about": "Change the status of {title}",
+      "status_voters": "The sender and everybody who sees the idea see this status.",
+      "status_sender": "The sender sees this status.",
+      "stale": "We could not ask how this message is now. What you see may be old.",
+      "lost": {
+        "change": "We could not see whether this was saved. Compare it with what is shown now.",
+        "answer": "We could not see whether the answer was sent. Check the time of the last answer before you send again: each one is emailed."
+      },
+      "public": {
+        "label": "Others can see and vote",
+        "text": "They see the title, the message and the status, without the name and without your answer. Read it first: private details would be seen by everybody.",
+        "about_on": "Show {title} to everybody",
+        "about_off": "Hide {title} from others",
+        "on": "Others can see it and vote now.",
+        "off": "Only the sender sees it now."
+      },
+      "answer": {
+        "title": "Answer",
+        "label": "What the person will read, in the app and by email",
+        "again": "Last answered {when}. A new answer takes its place and is emailed too.",
+        "send": "Send the answer",
+        "about": "Answer {title}",
+        "sent": "Your answer is in the app and on its way by email.",
+        "not_emailed": "The answer is saved, but no email was sent: the account is suspended or deleted.",
+        "nobody": "The sender deleted their account, so there is nobody to answer."
+      },
+      "from": "From",
+      "name": "Name",
+      "workspace": "Workspace",
+      "sent_from": "Sent from",
+      "language": "Language",
+      "sent_at": "Sent",
+      "note": {
+        "title": "Your note",
+        "label": "Only admins see this",
+        "save": "Save note",
+        "about": "Note on {title}"
+      }
+    }
+  }
+}

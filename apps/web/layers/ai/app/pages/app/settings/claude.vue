@@ -30,6 +30,7 @@ async function stop(): Promise<void> {
   <div class="max-w-2xl">
     <h2 class="mb-1 text-section">{{ t('claude.settings.title') }}</h2>
     <p class="mb-5 text-body text-muted">{{ t('claude.settings.text') }}</p>
+    <ClaudePaused v-if="!loading && claude.isPaused.value" class="mb-5" />
     <UiSkeleton v-if="loading" shape="card" />
     <UiErrorState v-else-if="!claude.isLoaded.value" @retry="load" />
     <p v-else-if="!claude.isAvailable.value" class="text-body" data-testid="claude-unavailable">{{ t('claude.settings.unavailable') }}</p>

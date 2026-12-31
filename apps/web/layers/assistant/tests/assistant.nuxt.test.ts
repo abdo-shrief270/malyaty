@@ -154,6 +154,47 @@ describe('the chat', () => {
   })
 })
 
+describe('while Claude is stopped for everybody', () => {
+  const agreed = { has_agreed: true, agreed_at: '2026-12-31T12:00:00Z' }
+
+  it('says so in place of the box at home', async () => {
+    const view = await open('/en/app', new AssistantApi({ is_paused: true }))
+    expect(view.find('claude-paused').exists()).toBe(true)
+    expect(view.find('claude-box').exists()).toBe(false)
+  })
+
+  it('says so in place of the box in the chat, and what was said can be read', async () => {
+    const view = await open(`${path}?chat=${data.ids.older}`, new AssistantApi({ ...agreed, is_paused: true }))
+    expect(view.get('answer').text()).toBe('Delta owes you 9,000.')
+    expect(view.get('claude-paused').get('a').attributes('href')).toBe('/en/app/transactions/new')
+    for (const none of ['claude-box', 'new-chat', 'claude-consent']) expect(view.find(none).exists()).toBe(false)
+    expect(view.get('claude-paused').findAll('button')).toHaveLength(0)
+  })
+
+  it('keeps the words of a question that was not sent any more', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    api.on('POST', '/assistant/conversations', fail(503, 'ai_paused'))
+    await say(view, 'I paid 500 for internet')
+    expect(view.get('claude-paused').get('[data-testid="claude-bubble"]').text()).toBe('I paid 500 for internet')
+    expect(view.get('claude-paused').text()).toContain('This was not sent.')
+    expect(view.find('send-error').exists()).toBe(false)
+    expect(view.find('assistant-empty').exists()).toBe(false)
+  })
+
+  it('offers no other try after an answer that it stopped', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    api.on('GET', '/me/ai', () => ({ status: 200, body: { data: { is_available: true, is_paused: true, ...agreed, version: 1 } } }))
+    await say(view, 'please pause')
+    await appears(view, 'answer-failed')
+    await settle()
+    expect(view.get('answer-failed').text()).toContain('Claude was resting')
+    expect(view.get('answer-failed').find('button').exists()).toBe(false)
+    expect(view.find('claude-paused').exists()).toBe(true)
+  })
+})
+
 describe('earlier chats', () => {
   it('opens one, and deletes one after a question', async () => {
     const api = new AssistantApi()
