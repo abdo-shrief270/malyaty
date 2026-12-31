@@ -119,16 +119,17 @@ final class Growth
     }
 
     /**
-     * Of the people who joined in each of the last weeks that are over: how many used the app in the first, second, third
-     * and fourth week after it.
+     * Of the people who joined in each of the last weeks with at least one whole week after it: how many used the app in
+     * the first, second, third and fourth week after it.
      *
      * @return list<array{week_start: string, people: int, after: list<int|null>}> oldest first
      */
     private function retention(?string $persona, CarbonImmutable $today, int $weeks): array
     {
         $thisWeek = $today->startOfWeek(CarbonImmutable::MONDAY);
-        $first = $thisWeek->subWeeks($weeks);
-        $joined = $this->people($persona)->where('created_at', '>=', $first->utc())->where('created_at', '<', $thisWeek->utc())
+        $end = $thisWeek->subWeek();
+        $first = $end->subWeeks($weeks);
+        $joined = $this->people($persona)->where('created_at', '>=', $first->utc())->where('created_at', '<', $end->utc())
             ->select('id')->selectRaw("date_trunc('week', ".Days::sql('created_at').')::date as week', [Days::timezone()]);
         // Each person once for a week they were here in.
         $used = DB::table('product_events')->select('user_id')->selectRaw("date_trunc('week', ".Days::sql('occurred_at').')::date as week', [Days::timezone()])

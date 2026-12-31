@@ -56,6 +56,14 @@ describe('what the server writes', function () {
         expect(eventsWritten())->toBe([]);
     });
 
+    it('writes nothing for the panel, whose people do not use the product there', function () {
+        asSuperAdmin();
+        DB::table('product_events')->delete();
+        panel()->getJson('/api/v1/admin/growth')->assertOk();
+
+        expect(eventsWritten())->toBe([]);
+    });
+
     it('costs one query a day', function () {
         ($this->client)()->getJson('/api/v1/accounts')->assertOk();
         $queries = [];

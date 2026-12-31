@@ -94,7 +94,7 @@ it('counts how far the people of the range got', function () {
 });
 
 it('counts who comes back, week by week from Monday to Sunday', function () {
-    // The last four weeks that are over begin on 30 November, 7, 14 and 21 December.
+    // The last four weeks with a whole one after them begin on 23 and 30 November, 7 and 14 December.
     $first = joinedAt('2026-11-30 00:00');
     $second = joinedAt('2026-12-06 23:59');
     usedApp($first, '2026-11-30', '2026-12-07', '2026-12-13', '2026-12-21', '2026-12-31');
@@ -105,21 +105,21 @@ it('counts who comes back, week by week from Monday to Sunday', function () {
 
     $retention = ($this->growth)()['retention'];
     expect($retention)->toBe([
+        ['week_start' => '2026-11-23', 'people' => 1, 'after' => [0, 0, 0, 0]],
         ['week_start' => '2026-11-30', 'people' => 2, 'after' => [1, 1, 1, null]],
         ['week_start' => '2026-12-07', 'people' => 0, 'after' => [0, 0, null, null]],
         ['week_start' => '2026-12-14', 'people' => 1, 'after' => [1, null, null, null]],
-        ['week_start' => '2026-12-21', 'people' => 0, 'after' => [null, null, null, null]],
     ])->and(($this->growth)('days=7')['retention'])->toBe($retention);
 
     $quarter = ($this->growth)('days=90')['retention'];
-    expect($quarter)->toHaveCount(12)->and($quarter[0]['week_start'])->toBe('2026-10-05')->and($quarter[7])->toBe(['week_start' => '2026-11-23', 'people' => 1, 'after' => [0, 0, 0, 0]])
+    expect($quarter)->toHaveCount(12)->and($quarter[0]['week_start'])->toBe('2026-09-28')
         ->and(array_slice($quarter, 8))->toBe($retention);
 });
 
 it('tells everyday money and freelance work apart, everywhere in the answer', function () {
     foreach (['essentials' => 2, 'freelancer' => 1] as $persona => $people) {
         foreach (range(1, $people) as $ignored) {
-            $workspace = Tenants::workspace(joinedAt('2026-12-22 12:00'), ['persona' => $persona]);
+            $workspace = Tenants::workspace(joinedAt('2026-12-15 12:00'), ['persona' => $persona]);
             Transactions::expense($workspace, Accounts::make($workspace));
             usedApp($workspace->owner, '2026-12-29', '2026-12-31');
             usedModule($workspace->owner, 'transactions', '2026-12-31', $workspace);
@@ -127,7 +127,7 @@ it('tells everyday money and freelance work apart, everywhere in the answer', fu
     }
     // A closed workspace still says what they came for, and a member of one does not own it.
     $workspace->delete();
-    Tenants::member($workspace, user: joinedAt('2026-12-22 12:00'));
+    Tenants::member($workspace, user: joinedAt('2026-12-15 12:00'));
 
     foreach (['personal' => 2, 'freelance' => 1] as $type => $people) {
         $growth = ($this->growth)("account_type={$type}");

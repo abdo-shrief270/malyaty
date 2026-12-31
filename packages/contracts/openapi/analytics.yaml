@@ -185,7 +185,7 @@ components:
               people: { type: integer }
         retention:
           type: array
-          description: "The people who signed up in each of the last weeks that are over, oldest first: 4 weeks for 7 and 30 days, 12 for 90."
+          description: "The people who signed up in each of the last weeks with at least one whole week after it, oldest first: 4 weeks for 7 and 30 days, 12 for 90."
           items:
             type: object
             required: [week_start, people, after]

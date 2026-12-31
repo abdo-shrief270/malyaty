@@ -20,7 +20,7 @@ use Throwable;
  * on a route of a feature module they used that module. Reading says nothing about a module, because the home page reads
  * from many; the clients tell which screen was opened (POST /events).
  *
- * Nothing is written for a super-admin who acts as the user.
+ * Nothing is written for a super-admin who acts as the user, nor for the panel: who runs the product does not use it there.
  */
 final class RecordUseOfRequest
 {
@@ -42,7 +42,7 @@ final class RecordUseOfRequest
     {
         // The header is there from the answer that starts it on, the context until the one that ends it.
         $isSupport = $this->impersonation->impersonatorId() !== null || $response->headers->has(GuardImpersonation::HEADER);
-        if ($isSupport || $response->getStatusCode() >= 400) {
+        if ($isSupport || $request->is('api/v1/admin', 'api/v1/admin/*') || $response->getStatusCode() >= 400) {
             return;
         }
 
