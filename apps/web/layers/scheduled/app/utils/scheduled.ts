@@ -1,4 +1,4 @@
-import type { ConfirmInput, OccurrenceStatus, ScheduledDirection, ScheduledFrequency, ScheduledItem, ScheduledKind, ScheduledOccurrence, ScheduleInput } from '../types/scheduled'
+import type { ConfirmInput, ScheduledDirection, ScheduledFrequency, ScheduledItem, ScheduledKind, ScheduledOccurrence, ScheduleInput } from '../types/scheduled'
 
 /** Every kind and the way its money goes, in the order of the form. */
 export const scheduledKinds = { recurring_expense: 'outflow', subscription: 'outflow', variable_bill: 'outflow', salary: 'inflow', recurring_income: 'inflow' } as const satisfies Record<ScheduledKind, ScheduledDirection>
@@ -18,8 +18,6 @@ export const MAX_INTERVAL = 366
 export const MAX_TIMES = 1200
 export const isWholeUpTo = (value: number | null, most: number): value is number => value !== null && Number.isInteger(value) && value >= 1 && value <= most
 
-/** Still to be decided: nothing of it counts in a balance. */
-export const isOpen = (status: OccurrenceStatus): boolean => ['upcoming', 'due', 'overdue'].includes(status)
 /** Its day has come. */
 export const isWaitingForYou = (occurrence: ScheduledOccurrence): boolean => occurrence.status === 'due' || occurrence.status === 'overdue'
 
