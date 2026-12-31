@@ -17,8 +17,7 @@ const Map<String, String> aiEn = {
 
   // The agreement. Change it together with `claudeTextVersion`.
   'claude.consent.title': 'Claude reads what you send it',
-  'claude.consent.sent':
-      'Your messages and photos, and the money data needed to answer, go to Anthropic, the company that makes Claude.',
+  'claude.consent.sent': 'Your messages and photos go to Anthropic, the company that makes Claude, with the data needed to answer: accounts, amounts, what is owed and what repeats, descriptions, notes, contacts, projects, time and invoices.',
   'claude.consent.asks': 'Claude cannot save, change or delete anything without you. You approve each step.',
   'claude.consent.undo': 'You can stop this and delete your chats under "More", then "Claude".',
   'claude.consent.old_app': 'This text has changed since your app was made. Update the app, or agree on the website.',
@@ -28,9 +27,9 @@ const Map<String, String> aiEn = {
   'claude.settings.text':
       'Claude reads what you send it, answers questions about your money and prepares entries for you to approve.',
   'claude.settings.agreed':
-      'You agreed on {date} that your messages and photos, and the money data needed to answer, go to Anthropic.',
+      'You agreed on {date} that your messages and photos, and the data needed to answer, go to Anthropic.',
   'claude.settings.agreed_once':
-      'You agreed that your messages and photos, and the money data needed to answer, go to Anthropic.',
+      'You agreed that your messages and photos, and the data needed to answer, go to Anthropic.',
   'claude.settings.not_agreed': 'You have not agreed, so nothing is sent to Claude.',
   'claude.settings.agree': 'Agree',
   'claude.settings.back': 'Not now',

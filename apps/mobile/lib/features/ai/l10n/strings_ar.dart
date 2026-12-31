@@ -18,8 +18,7 @@ const Map<String, String> aiAr = {
 
   // The agreement. Change it together with `claudeTextVersion`.
   'claude.consent.title': 'Claude يقرأ ما ترسله إليه',
-  'claude.consent.sent':
-      'رسائلك وصورك، وما يلزم من بياناتك المالية للرد، تُرسل إلى Anthropic، الشركة التي تطوّر Claude.',
+  'claude.consent.sent': 'رسائلك وصورك تُرسل إلى Anthropic، الشركة التي تطوّر Claude، ومعها ما يلزم من بياناتك للرد: الحسابات والمبالغ، وما لك وما عليك وما يتكرر، والأوصاف والملاحظات، وجهات الاتصال والمشاريع والوقت والفواتير.',
   'claude.consent.asks': 'لا يحفظ Claude شيئًا ولا يغيّره ولا يحذفه بدونك. أنت توافق على كل خطوة.',
   'claude.consent.undo': 'يمكنك إيقافه وحذف محادثاتك من «المزيد» ثم «Claude».',
   'claude.consent.old_app': 'تغيّر هذا النص بعد إصدار تطبيقك. حدّث التطبيق، أو وافق من الموقع.',
@@ -27,8 +26,8 @@ const Map<String, String> aiAr = {
   // The page under "More"
   'claude.settings.title': 'Claude',
   'claude.settings.text': 'يقرأ Claude ما ترسله إليه، ويجيب عن أسئلتك عن أموالك، ويجهّز لك ما تريد تسجيله لتوافق عليه.',
-  'claude.settings.agreed': 'وافقت في {date} على إرسال رسائلك وصورك، وما يلزم من بياناتك المالية للرد، إلى Anthropic.',
-  'claude.settings.agreed_once': 'وافقت على إرسال رسائلك وصورك، وما يلزم من بياناتك المالية للرد، إلى Anthropic.',
+  'claude.settings.agreed': 'وافقت في {date} على إرسال رسائلك وصورك، وما يلزم من بياناتك للرد، إلى Anthropic.',
+  'claude.settings.agreed_once': 'وافقت على إرسال رسائلك وصورك، وما يلزم من بياناتك للرد، إلى Anthropic.',
   'claude.settings.not_agreed': 'لم توافق بعد، فلا يُرسل شيء إلى Claude.',
   'claude.settings.agree': 'موافق',
   'claude.settings.back': 'ليس الآن',
