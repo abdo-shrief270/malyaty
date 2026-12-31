@@ -130,17 +130,20 @@ class InvoiceSheet extends ConsumerWidget {
         InvoiceLogo(name: sheet.from.name),
         const SizedBox(width: AppSpacing.md),
         Expanded(
+          flex: 3,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(sheet.from.name, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
               for (final line in [...linesOf(sheet.from.tagline), ...linesOf(sheet.from.address)])
-                Text(line, style: AppText.caption),
+                // A phone number has a direction of its own.
+                Text(isolate(line), style: AppText.caption),
             ],
           ),
         ),
         const SizedBox(width: AppSpacing.md),
-        Flexible(
+        Expanded(
+          flex: 2,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -214,7 +217,7 @@ class InvoiceSheet extends ConsumerWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       for (final (at, text) in linesOf(line.description).indexed)
-        Text(text, style: at == 0 ? _strong : AppText.caption),
+        Text(isolate(text), style: at == 0 ? _strong : AppText.caption),
     ],
   );
 
@@ -295,7 +298,7 @@ class InvoiceSheet extends ConsumerWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: AppText.caption)),
-          Flexible(
+          Expanded(
             child: Text(
               _figure(formatter, amount),
               style: _number.copyWith(fontWeight: FontWeight.w600),
@@ -360,7 +363,7 @@ class InvoiceSheet extends ConsumerWidget {
       if (linesOf(text) case final lines when lines.isNotEmpty) ...[
         const SizedBox(height: AppSpacing.lg),
         Text(words.t(key), style: _label),
-        for (final line in lines) Text(line, style: _plain),
+        for (final line in lines) Text(isolate(line), style: _plain),
       ],
   ];
 }

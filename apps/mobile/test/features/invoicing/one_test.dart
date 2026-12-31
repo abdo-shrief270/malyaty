@@ -39,6 +39,8 @@ void main() {
       expect(inside('invoice-sheet', t('invoices.sheet.to_pay', language: 'en')), findsOneWidget);
       expect(inside('invoice-sheet', 'December 31, 2026'), findsOneWidget);
       expect(inside('invoice-sheet', secretBank), findsOneWidget);
+      // A phone number keeps its own direction in an Arabic invoice too.
+      expect(inside('invoice-sheet', '\u2068+20 100 555 0101\u2069'), findsOneWidget);
       expect(inside('invoice-sheet-total', '4,500'), findsOneWidget);
     });
 

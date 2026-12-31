@@ -23,7 +23,11 @@ Future<T?> _show<T>(BuildContext context, Widget child, {bool typed = false}) =>
   builder: (context) => OwnerGuard(
     isSheet: true,
     child: Padding(
-      padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsetsDirectional.only(
+        // One that is not dragged has no handle over its title.
+        top: typed ? AppSpacing.xl : 0,
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: child,
     ),
   ),
@@ -207,12 +211,15 @@ class _LineSheetState extends State<_LineSheet> {
               children: [
                 Expanded(child: Text(context.t('invoices.form.amount'), style: AppText.body)),
                 if (amount != null)
-                  Flexible(
-                    child: MoneyText(
-                      Money(amount, widget.currency),
-                      key: const Key('line-amount'),
-                      sign: MoneySign.none,
-                      style: AppText.rowAmount,
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: MoneyText(
+                        Money(amount, widget.currency),
+                        key: const Key('line-amount'),
+                        sign: MoneySign.none,
+                        style: AppText.rowAmount,
+                      ),
                     ),
                   ),
               ],

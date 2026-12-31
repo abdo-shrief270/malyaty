@@ -223,7 +223,10 @@ class _Totals extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           StatTile(
             label: context.t('invoices.paid_in', {'month': context.t('invoices.month.$month')}),
-            child: figure(totals?.paidThisMonth, sign: MoneySign.incoming),
+            child: figure(
+              totals?.paidThisMonth,
+              sign: totals?.paidThisMonth.amount == 0 ? MoneySign.auto : MoneySign.incoming,
+            ),
           ),
           if (totals != null) ConversionNote(totals),
         ],

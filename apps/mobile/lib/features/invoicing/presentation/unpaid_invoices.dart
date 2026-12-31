@@ -65,8 +65,9 @@ class _Sum extends ConsumerWidget {
   final InvoiceTotals totals;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
+  Widget build(BuildContext context, WidgetRef ref) => Container(
     padding: const EdgeInsetsDirectional.all(AppSpacing.cardPadding),
+    alignment: AlignmentDirectional.centerStart,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

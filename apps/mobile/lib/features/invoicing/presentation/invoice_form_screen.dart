@@ -594,14 +594,17 @@ class _FormState extends ConsumerState<_Form> {
               ),
             ),
           ),
-          Flexible(
-            child: AppButton(
-              key: const Key('form-look'),
-              label: context.t('invoices.see'),
-              kind: AppButtonKind.text,
-              icon: LucideIcons.eye,
-              expand: false,
-              onPressed: _look,
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: AppButton(
+                key: const Key('form-look'),
+                label: context.t('invoices.see'),
+                kind: AppButtonKind.text,
+                icon: LucideIcons.eye,
+                expand: false,
+                onPressed: _look,
+              ),
             ),
           ),
         ],
