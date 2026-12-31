@@ -5,6 +5,7 @@ import '../features/accounts/accounts_feature.dart';
 import '../features/contacts/contacts_feature.dart';
 import '../features/transactions/transactions_feature.dart';
 import '../features/reports/reports_feature.dart';
+import '../features/ai/ai_feature.dart';
 import '../features/onboarding/onboarding_feature.dart';
 import 'feature.dart';
 
@@ -29,5 +30,6 @@ final List<Feature> featureRegistry = [
   contactsFeature,
   transactionsFeature,
   reportsFeature,
+  aiFeature,
   onboardingFeature,
 ];
