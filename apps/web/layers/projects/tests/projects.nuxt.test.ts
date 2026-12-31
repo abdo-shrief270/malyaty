@@ -215,6 +215,21 @@ describe('its stages', () => {
     expect(api.calls('PATCH', `${stages}/${ids.launch}`)[0]!.body).toEqual({ amount: egp(1_600_000) })
   })
 
+  it.each([['/en', 'is on a draft invoice, so its amount stays'], ['', 'في مسودة فاتورة، فيبقى مبلغها كما هو']])('keeps its amount while a draft invoice has it ("%s")', async (prefix, words) => {
+    const api = new ProjectsApi()
+    const view = await openPage(page.replace('/en', prefix), api)
+    await inStage(view, ids.launch, 'stage-open')
+    // It went on a draft while the dialog was open.
+    api.projects = api.projects.map((project) => ({ ...project, milestones: project.milestones.map((stage) => (stage.id === ids.launch ? { ...stage, invoice: { id: '01jinv00000000000000000013', number: null, status: 'draft' as const, due_on: null } } : stage)) }))
+    await view.fill({ amount: '16000' })
+    await view.submit('stage-form')
+    expect(view.dialog().text()).toContain(words)
+    expect(view.field('amount')).toBe('16000')
+    await view.fill({ amount: '15000', title: 'Go live' })
+    await view.submit('stage-form')
+    expect(view.wrapper.find('dialog[open]').exists()).toBe(false)
+  })
+
   it('goes away after a question', async () => {
     const api = new ProjectsApi()
     const view = await openPage(page, api)

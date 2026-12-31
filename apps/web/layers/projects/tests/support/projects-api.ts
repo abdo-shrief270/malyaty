@@ -75,7 +75,10 @@ export class ProjectsApi extends TransactionsApi {
       this.putStages(project, project.milestones.map((item) => (item.id === found.id ? now : item)))
       return ok({ data: now })
     }
-    this.on('PATCH', '/projects/*/milestones/*', stage((found, project, body) => (found.can.update ? change(found, project, body) : fail(409, 'milestone_is_fixed'))))
+    this.on('PATCH', '/projects/*/milestones/*', stage((found, project, body) => {
+      if (!found.can.update) return fail(409, 'milestone_is_fixed')
+      return found.invoice && 'amount' in body ? fail(409, 'milestone_on_invoice') : change(found, project, body)
+    }))
     this.on('DELETE', '/projects/*/milestones/*', stage((found, project) => {
       if (!found.can.delete) return fail(409, 'milestone_is_fixed')
       this.putStages(project, project.milestones.filter((item) => item.id !== found.id))

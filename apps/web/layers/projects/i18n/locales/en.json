@@ -210,6 +210,7 @@
     "codes": {
       "project_in_use": "There are transactions, amounts owed, invoices or time on this project, so it cannot be deleted. Mark it as done or cancelled instead: its records stay.",
       "project_is_billed": "The client was asked for money of this project already, so its client and currency stay as they are.",
+      "milestone_on_invoice": "This stage is on a draft invoice, so its amount stays. Take it off the draft first, then change it.",
       "milestone_is_fixed": "The client was asked for this stage already, or it is on an invoice, so it stays as it is.",
       "milestone_not_planned": "The client owes this stage already, or it is on an invoice.",
       "milestone_not_due": "The client does not owe this stage by itself."
