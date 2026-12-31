@@ -123,6 +123,8 @@ Rules for a feature:
 - A refusal (`403`) is the last word until the API answers again. A loader that shows its last answer without a
   connection must not bring back what was refused after it, and deletes its copy on the phone.
 - Use `EdgeInsetsDirectional` and `start`/`end`, so Arabic works by itself.
+- A card of Claude can change any record. A feature that keeps answers in a provider adds a line to `recordsChangedProvider`
+  (`features/assistant`), so that they load again after one was approved.
 
 ## Money, uploads and downloads
 
@@ -188,13 +190,16 @@ A field for a code of digits takes `CodeDigitsFormatter`, so pasted spaces and A
 - Android permissions: `open_filex` brings `READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` and
   `READ_MEDIA_AUDIO`, and the manifest removes them (`tools:node="remove"`): the app opens only its own files and picks
   photos with the system's picker. After an update of a package that handles files, look at the merged manifest again.
+- Speaking to Claude (`features/ai`) uses the phone's own speech recognition: `RECORD_AUDIO` with the `<queries>` for the
+  recognition service, and no Bluetooth permission, so a headset's microphone is not used. The sound goes to the phone's
+  recognition alone, which may send it to its maker; the app gets words.
 - Android `FileProvider`: the manifest limits the one of `open_filex` (`com.crazecoder.openfile.FileProvider`) to the
   folder `attachments/opened/` in the cache, with `res/xml/opened_files.xml`. Another app can read only what was opened
   in it.
 - iOS texts in `Info.plist`, each with both languages in one string: `NSFaceIDUsageDescription` for the app lock,
   `NSCameraUsageDescription` for photos of receipts and documents, and `NSPhotoLibraryUsageDescription`, which the App
-  Store asks for because of `image_picker`, although the system's photo picker needs no permission. There is no text for
-  the microphone, because the app records no video.
+  Store asks for because of `image_picker`, although the system's photo picker needs no permission. `NSMicrophoneUsageDescription`
+  and `NSSpeechRecognitionUsageDescription` are for speaking to Claude.
 - Both: `MainActivity.kt` and `AppDelegate.swift` answer the method channel `app/device`, `bootMillis` (time since the
   phone started, sleep included) and `timezone` (its name). The Dart side is `lib/core/device/device_channel.dart`.
 
