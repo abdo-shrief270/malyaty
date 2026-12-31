@@ -538,6 +538,13 @@ feedback_items [Feedback]   (global)
 feedback_votes [Feedback]   (global, no updated_at)
   item_id fk | user_id fk | unique(item_id, user_id)
 
+mail_days [Operations]   (global, no id or timestamps)
+  day date pk (UTC) | sent int (one for each address) | last_at
+
+timed_tasks [Operations]   (global, no id or timestamps; the schedule, as the console last saw it)
+  key pk (the command or the job) | expression | timezone
+  last_run_at? | last_result? enum(ok,failed)
+
 referral_codes [Feedback]
   user_id fk unique | code unique
 

@@ -227,6 +227,9 @@ admin/feedback             GET, GET /admin/feedback/summary, GET, PATCH /admin/f
 GET  /admin/ai             ?month=2026-12: cost and use of Claude (ai.yaml)
                            PATCH /admin/ai/settings, GET /admin/users/{id}/ai
 admin/announcements        CRUD
+GET  /admin/system         queue, emails, files, services and timed work
+                           GET /admin/system/failed-tasks, DELETE /admin/system/failed-tasks/{id}
+                           POST /admin/system/failed-tasks/{id}/retry | /admin/system/failed-tasks/retry (all)
 POST /admin/impersonations            act as a user, for support
 GET  /impersonation        DELETE /impersonation    (the user's session, not the panel's)
 ```
