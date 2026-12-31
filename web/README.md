@@ -30,7 +30,7 @@ pnpm dev          # http://localhost:3000, expects the API on http://localhost:8
 
 The site is generated to static files. The marketing pages are pre-rendered for search engines; everything under
 `/app`, `/auth`, `/invites` and `/admin` renders in the browser only and starts from `200.html`. Production serves the files from the edge Caddy image
-(`infra/prod`); `scripts/serve-static.mjs` does the same locally and in CI.
+(`infra/deploy`); `scripts/serve-static.mjs` does the same locally and in CI.
 
 Two settings are fixed at build time: `NUXT_PUBLIC_API_BASE` (the API's URL) and `NUXT_PUBLIC_SITE_URL` (this site's
 public URL, for canonical and alternate-language links).

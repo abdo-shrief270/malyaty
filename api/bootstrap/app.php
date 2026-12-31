@@ -1,11 +1,13 @@
 <?php
 
+use App\Modules\Kernel\Http\Controllers\ReadinessController;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Http\Errors\ErrorResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,9 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // Like /up without any middleware: a session would need the cache that this address reports on.
+        then: fn () => Route::get('/ready', ReadinessController::class),
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Behind Caddy (infra/prod): trust X-Forwarded-* only from the proxies listed in TRUSTED_PROXIES
+        // Behind Caddy (infra/deploy): trust X-Forwarded-* only from the proxies listed in TRUSTED_PROXIES
         // (comma-separated addresses or ranges), so rate limits and secure cookies see the real client.
         $proxies = array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', '')))));
 

@@ -167,4 +167,4 @@ mobile:  flutter analyze | flutter test
 | `docs/06-design-system.md` | You build or change any screen on web or mobile |
 | `docs/launch.md` | You prepare the public opening, or want to know what is left for it |
 | `docs/store-release.md` | You release the mobile app or change its store listing |
-| `infra/prod/README.md` | You deploy, or change the production stack |
+| `infra/deploy/README.md` | You deploy, or change the production stack |

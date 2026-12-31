@@ -1,0 +1,8 @@
+*
+!web
+!infra/deploy/Caddyfile
+web/node_modules
+web/.output
+web/.nuxt
+web/.env
+web/.env.*

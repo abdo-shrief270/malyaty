@@ -2,10 +2,10 @@
 name: API
 
 on:
-  # main only ever receives commits that already passed here (develop is merged into it; Dependabot PRs are checked
-  # as pull requests), so a second run on main or on a Dependabot branch would repeat the same check.
+  # On main too: a release needs green checks on the very commit it is made from (tools/release/gate.py). Dependabot's
+  # branches are checked as pull requests.
   push:
-    branches-ignore: [main, "dependabot/**"]
+    branches-ignore: ["dependabot/**"]
     paths:
       - "api/**"
       - ".github/workflows/api.yml"

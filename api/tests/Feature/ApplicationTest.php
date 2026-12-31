@@ -1,10 +1,33 @@
 <?php
 
 use App\Modules\Auth\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 it('answers the health check', function () {
     $this->get('/up')->assertOk();
+});
+
+it('says which release runs, and that its database and cache answer', function () {
+    config(['app.release' => 'v9.8.7']);
+
+    $this->get('/ready')
+        ->assertOk()
+        ->assertHeader('Cache-Control', 'no-store, private')
+        ->assertExactJson(['version' => 'v9.8.7', 'database' => true, 'cache' => true])
+        ->assertCookieMissing(config('session.cookie'));
+});
+
+it('is not ready without its database, and does not say why in public', function () {
+    DB::shouldReceive('selectOne')->andThrow(new RuntimeException('the reason'));
+
+    $this->get('/ready')->assertStatus(503)->assertJson(['database' => false, 'cache' => true])->assertDontSee('the reason');
+});
+
+it('is not ready without its cache', function () {
+    Cache::shouldReceive('get')->andThrow(new RuntimeException('the reason'));
+
+    $this->get('/ready')->assertStatus(503)->assertJson(['database' => true, 'cache' => false])->assertDontSee('the reason');
 });
 
 it('names the product from configuration, never from a hardcoded string', function () {

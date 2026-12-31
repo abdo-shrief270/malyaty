@@ -1,15 +1,13 @@
-# Edge server: TLS for the two hosts, the static web app and the API.
-#   {$API_HOST}   -> Laravel (FrankenPHP in the `app` container): the API under /api
-#   {$SITE_HOST}  -> (example.com, or a sub-domain such as money.example.com) the Nuxt build: pre-rendered marketing pages, and the product under /app and the
-#                    super-admin panel under /admin (both client-only)
-#
-# On a shared server (compose.shared-host.yaml) the server's own proxy terminates TLS and forwards these hosts here:
-# CADDY_SITE_PREFIX=http:// serves them over plain HTTP inside Docker, and EDGE_TRUSTED_PROXIES lets the forwarded
-# client address and https scheme through (rate limits, secure cookies). Standalone, both stay at their defaults.
+# Malyaty's entry on a server, behind the server's front door, which does TLS. Plain HTTP: only the front door reaches it.
+#   API_HOST   -> Laravel (FrankenPHP in the `app` container): the API under /api, and /ready
+#   SITE_HOST  -> the Nuxt build: pre-rendered marketing pages, and the product under /app and the super-admin panel
+#                 under /admin (both client-only)
 {
-	email {$ACME_EMAIL}
+	admin off
+	auto_https off
 	servers {
-		trusted_proxies static {$EDGE_TRUSTED_PROXIES:127.0.0.1/32}
+		# Only the front door, on the network it shares with Malyaty, may name the visitor's address and https.
+		trusted_proxies static {$EDGE_SUBNET:127.0.0.1/32}
 	}
 }
 
@@ -26,17 +24,21 @@
 	}
 }
 
-{$CADDY_SITE_PREFIX}{$API_HOST} {
+http://{$API_HOST} {
 	import common
 	# Receipts, attachments and statement imports. Well above post_max_size (api/docker/php.prod.ini), so that the API
 	# answers a file that is too large, with its error code and CORS headers. This only stops what is far beyond it.
 	request_body {
 		max_size 64MB
 	}
-	reverse_proxy app:8080
+	reverse_proxy app:8080 {
+		# While a release swaps the API, a request waits a few seconds instead of failing.
+		lb_try_duration 20s
+		lb_try_interval 250ms
+	}
 }
 
-{$CADDY_SITE_PREFIX}{$SITE_HOST} {
+http://{$SITE_HOST} {
 	import common
 	header {
 		X-Frame-Options "DENY"
@@ -55,10 +57,4 @@
 	# A pre-rendered page if there is one, else the client-only shell (every /app route starts from it).
 	try_files {path} {path}/index.html /200.html
 	file_server
-}
-
-# Other addresses that lead to the site, such as www.example.com. None unless REDIRECT_HOSTS names them (comma-separated);
-# the default is a name nobody can call, over plain HTTP so that no certificate is asked for.
-{$REDIRECT_HOSTS:http://redirect.invalid} {
-	redir https://{$SITE_HOST}{uri} 308
 }

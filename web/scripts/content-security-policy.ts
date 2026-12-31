@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 // What a page of the static build may load and where it may send things, written into each page as it is built, since
 // only then are its inline scripts (Nuxt's configuration and import map) known. So a script that somebody manages to
 // put into a page does not run, and cannot send what it reads to another site.
-// `frame-ancestors` works only as a header: infra/prod/Caddyfile sends it.
+// `frame-ancestors` works only as a header: infra/deploy/Caddyfile sends it.
 
 const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)(?![^>]*type="application\/json")[^>]*>([\s\S]*?)<\/script>/g
 

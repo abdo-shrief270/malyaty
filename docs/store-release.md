@@ -1,7 +1,8 @@
 # Store releases
 
-A `v*` tag sends the mobile app (`com.malyaty.app`, `mobile/`) to testers with no further clicks, once the repository
-variable `STORE_RELEASE` is `true`. The same tag deploys production (`deploy.yml`).
+The button **Store release** sends the mobile app (`com.malyaty.app`, `mobile/`) to testers. A `v*` tag that a person pushes does
+it too, once the repository variable `STORE_RELEASE` is `true`. The tag that the **Release** button makes does not: GitHub starts
+no workflow for a tag that a workflow made.
 
 | Workflow | When | What |
 |---|---|---|

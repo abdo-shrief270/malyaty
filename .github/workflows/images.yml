@@ -1,36 +1,25 @@
-# Builds the production images without pushing whenever their inputs change, so a broken Dockerfile shows up on the
-# branch, not in the deploy from main. The edge image is built with placeholder static files.
-# `dev-stack` runs `make up` and checks every service is healthy.
+# Builds the release's images without pushing them whenever their inputs change, so a broken Dockerfile shows up on the
+# branch and not in a release. `dev-stack` runs `make up` and checks every service is healthy.
 name: Images
 
 on:
-  # main only ever receives commits that already passed here (develop is merged into it; Dependabot PRs are checked
-  # as pull requests), so a second run on main or on a Dependabot branch would repeat the same check.
+  # On main too: a release needs green checks on the very commit it is made from (tools/release/gate.py).
   push:
-    branches-ignore: [main, "dependabot/**"]
-    paths:
+    branches-ignore: ["dependabot/**"]
+    paths: &paths
       - "api/Dockerfile"
       - "api/docker/**"
       - "api/.dockerignore"
       - "api/composer.lock"
-      - "infra/prod/**"
-      - "infra/dev/**"
+      - "web/pnpm-lock.yaml"
+      - "infra/**"
+      - "tools/release/**"
       - "compose.yaml"
       - "Makefile"
       - ".github/workflows/images.yml"
-      - ".github/workflows/deploy*.yml"
+      - ".github/workflows/release.yml"
   pull_request:
-    paths:
-      - "api/Dockerfile"
-      - "api/docker/**"
-      - "api/.dockerignore"
-      - "api/composer.lock"
-      - "infra/prod/**"
-      - "infra/dev/**"
-      - "compose.yaml"
-      - "Makefile"
-      - ".github/workflows/images.yml"
-      - ".github/workflows/deploy*.yml"
+    paths: *paths
   workflow_dispatch:
 
 concurrency:
@@ -39,94 +28,74 @@ concurrency:
 
 permissions:
   contents: read
-  packages: read # the deploy workflow's layer cache in GHCR
 
 jobs:
-  build:
+  api:
+    name: The API's image
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: api
-            context: api
-            file: api/Dockerfile
-            target: prod
-          - name: web
-            context: infra/prod
-            file: infra/prod/web.Dockerfile
-            target: ""
     steps:
       - uses: actions/checkout@v7
-      - name: Placeholder static build
-        if: matrix.name == 'web'
-        run: |
-          mkdir -p infra/prod/web
-          echo '<!doctype html><title>site</title>' > infra/prod/web/index.html
-          echo '<!doctype html><title>app</title>' > infra/prod/web/200.html
-      - uses: docker/setup-buildx-action@v4
-      # Reuse the layers the deploy workflow pushes (…:buildcache), so unchanged layers are pulled instead of rebuilt.
-      # Read-only; without access (forks, or before the first deploy) the build just runs cold.
-      - uses: docker/login-action@v4
-        if: matrix.name == 'api'
-        continue-on-error: true
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Cache reference
-        id: cache
-        if: matrix.name == 'api'
-        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/malyaty-api:buildcache" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v7
-        with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.file }}
-          target: ${{ matrix.target }}
-          push: false
-          load: true
-          tags: malyaty-${{ matrix.name }}:check
-          cache-from: ${{ steps.cache.outputs.ref && format('type=registry,ref={0}', steps.cache.outputs.ref) || '' }}
-      # The API image starts, caches its config and answers /up with a minimal environment (no database needed).
-      - name: Smoke-run the API image
-        if: matrix.name == 'api'
+      - run: docker build --quiet -t malyaty-api:check api
+      # It starts, caches its configuration and answers /up with a minimal environment. Without a database and a cache
+      # it must not call itself ready.
+      - name: Smoke run
         run: |
           docker run -d --name api -p 8080:8080 \
-            -e APP_KEY="base64:$(openssl rand -base64 32)" -e APP_URL=http://localhost -e DB_HOST=127.0.0.1 \
-            -e SESSION_DRIVER=array -e CACHE_STORE=array -e QUEUE_CONNECTION=sync malyaty-api:check
+            -e APP_KEY="base64:$(openssl rand -base64 32)" -e APP_URL=http://localhost -e DB_CONNECTION=pgsql -e DB_HOST=127.0.0.1 \
+            -e REDIS_HOST=127.0.0.1 -e SESSION_DRIVER=array -e CACHE_STORE=redis -e QUEUE_CONNECTION=sync -e APP_RELEASE=v0.0.0 malyaty-api:check
           for i in $(seq 1 30); do curl -fsS http://localhost:8080/up > /dev/null && break; sleep 2; done
           curl -fsS http://localhost:8080/up > /dev/null
+          code="$(curl -sS -o ready.json -w '%{http_code}' http://localhost:8080/ready)"; cat ready.json; echo " ($code)"
+          [ "$code" = 503 ] && [ "$(cat ready.json)" = '{"version":"v0.0.0","database":false,"cache":false}' ]
           docker exec api php -v | head -1
           docker exec api php -m | grep -E '^(pdo_pgsql|redis|intl|sodium|pcntl)$'
-          docker exec api sh -c 'id -un'
-      # The edge image serves the site, falls back to 200.html for the client-rendered app, and proxies the API host.
-      - name: Smoke-run the edge image
-        if: matrix.name == 'web'
-        run: |
-          docker run -d --name edge -p 8081:80 \
-            -e CADDY_SITE_PREFIX=http:// -e API_HOST=api.example.test -e SITE_HOST=example.test \
-            -e ACME_EMAIL=ops@example.test malyaty-web:check
-          for i in $(seq 1 15); do curl -fsS -H 'Host: example.test' http://localhost:8081/ > /dev/null && break; sleep 1; done
-          curl -fsS -H 'Host: example.test' http://localhost:8081/ | grep -q '<title>site</title>'
-          curl -fsS -H 'Host: example.test' http://localhost:8081/app/accounts | grep -q '<title>app</title>'
-      - name: The edge image on a server with another site
-        if: matrix.name == 'web'
-        run: bash infra/prod/tests/shared-host.sh malyaty-web:check
+          docker exec api sh -c 'id -un; for c in tar find stat chgrp chown chmod; do command -v $c; done'
       - name: Logs on failure
         if: failure()
-        run: docker logs api || docker logs edge || true
+        run: docker logs api
+
+  web:
+    name: The entry's image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Without its public values it is not built
+        run: |
+          if docker build --quiet -t malyaty-web:empty -f infra/deploy/web.Dockerfile . > out.txt 2>&1; then echo "it was built without its values"; exit 1; fi
+          grep -q "NUXT_PUBLIC_API_BASE must be an https address" out.txt || { tail -20 out.txt; exit 1; }
+      - name: Build
+        run: >-
+          docker build --quiet -t malyaty-web:check -f infra/deploy/web.Dockerfile
+          --build-arg NUXT_PUBLIC_API_BASE=https://api.malyaty.example.test --build-arg NUXT_PUBLIC_SITE_URL=https://malyaty.example.test
+          --build-arg NUXT_PUBLIC_CONTACT_EMAIL=help@example.test --build-arg "NUXT_PUBLIC_OPERATOR_NAME=An Operator" .
+      - name: Its values are in the pages
+        run: |
+          docker run --rm malyaty-web:check grep -rqF https://api.malyaty.example.test /srv/web
+          docker run --rm malyaty-web:check grep -rqF 'An Operator' /srv/web
+      - name: Behind a front door
+        run: bash infra/deploy/tests/entry.sh malyaty-web:check
 
   dev-stack:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      # Production's Compose project is `malyaty`. With the same name here, `make up` and `make reset` on a server
+      # that runs production would act on its containers and its database volume.
+      - name: The development stack has a project name of its own
+        run: |
+          dev="$(sed -n 's/^name: *//p' compose.yaml)"
+          prod="$(sed -n 's/^name: *//p' infra/deploy/compose.yaml)"
+          echo "development: $dev · production: $prod"
+          [ -n "$dev" ] && [ -n "$prod" ] && [ "$dev" != "$prod" ]
       - name: make up
         run: make up
       - name: Health
         run: |
           curl -fsS http://localhost:8000/up > /dev/null && echo "api ok"
+          curl -fsS http://localhost:8000/ready && echo
           curl -fsS http://localhost:8025 > /dev/null && echo "mailpit ok"
           docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
           test -z "$(docker compose ps --format '{{.Service}} {{.Health}}' | grep -v -E ' (healthy|)$')"
