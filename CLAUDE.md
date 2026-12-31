@@ -34,10 +34,10 @@ Do not upgrade or swap any of these inside a work package.
 ## Repository layout
 
 ```
-/api          Laravel API (the super-admin endpoints included)
-/web          Nuxt app: marketing pages at /, the product under /app, the super-admin panel under /admin
-/mobile       Flutter app (Android + iOS)
-/contracts    OpenAPI files per module + capabilities schema (source of truth)
+/apps/api     Laravel API (the super-admin endpoints included)
+/apps/web     Nuxt app: marketing pages at /, the product under /app, the super-admin panel under /admin
+/apps/mobile  Flutter app (Android + iOS)
+/packages     contracts: OpenAPI files per module + capabilities schema (source of truth)
 /docs         Specs (see index at the bottom)
 /infra        Production and staging stack (Docker Compose, Caddy), dev database setup
 /tools        Store listing tools (Google Play, App Store Connect)
@@ -88,7 +88,7 @@ These are not negotiable. A change that breaks one is rejected in review.
 
 ## Module anatomy
 
-API (`/api/app/Modules/<Module>/`):
+API (`/apps/api/app/Modules/<Module>/`):
 
 ```
 module.php            manifest: key, requires, permissions, nav, widgets...
@@ -109,13 +109,13 @@ Tests/                Pest, runs with the module
 translations and policies. Adding a module never requires editing a shared
 file in the API.
 
-Web (`/web/layers/<module>/`): a Nuxt layer with its own `pages/`,
-`components/`, `composables/`, `i18n/`. Layers in `/web/layers` are
+Web (`/apps/web/layers/<module>/`): a Nuxt layer with its own `pages/`,
+`components/`, `composables/`, `i18n/`. Layers in `/apps/web/layers` are
 auto-registered.
 
-Mobile (`/mobile/lib/features/<module>/`): `data/`, `domain/`,
+Mobile (`/apps/mobile/lib/features/<module>/`): `data/`, `domain/`,
 `presentation/`, plus one line in the append-only
-`/mobile/lib/app/feature_registry.dart`.
+`/apps/mobile/lib/app/feature_registry.dart`.
 
 ## Work package protocol
 
@@ -133,7 +133,7 @@ Work is split into work packages (WPs) listed in `docs/05-work-packages.md`.
 
 ## Definition of done
 
-- Contract (`/contracts/openapi/<module>.yaml`) matches the implementation.
+- Contract (`/packages/contracts/openapi/<module>.yaml`) matches the implementation.
 - API: Pest tests per endpoint for happy path, validation, tenancy isolation
   (a second workspace cannot read or write), permission (a `viewer` cannot
   mutate), and visibility where private items apply.

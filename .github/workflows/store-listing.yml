@@ -1,8 +1,8 @@
 # Store listings from the repo, run by hand (Actions → "Store listing" → Run workflow). Pushes the app's listing, in
-# Arabic and English, as written in mobile/store/listing.json and the text files it points to, to Google Play and/or
+# Arabic and English, as written in apps/mobile/store/listing.json and the text files it points to, to Google Play and/or
 # App Store Connect with tools/store (play_listing.py, asc_listing.py). Leave dry_run on to print the planned calls
 # without sending anything; turn it off to apply them. Builds and releases stay in the release workflows; run this
-# before a store submission whenever the listing changed (mobile/store/*/README.md lists what it sets and what stays
+# before a store submission whenever the listing changed (apps/mobile/store/*/README.md lists what it sets and what stays
 # manual).
 #
 # Runs from main (or any branch): a listing change is not a deploy, so it does not use the "production" environment,

@@ -1,0 +1,68 @@
+# Reports
+
+Income and expenses by category, their trend, and the cash flow of the accounts, with the permission `reports.view`. Contract:
+`/packages/contracts/openapi/reports.yaml`. Also the widgets `month_summary` and `top_categories` of the dashboard.
+
+## What counts
+
+- Only posted transactions that the acting member may see.
+- `base_amount`, the worth in the base currency on the day of the entry. The database adds it up, as text, and it stays a
+  decimal string until it leaves as `Money` (`Sums`).
+- Transfers are neither income nor expense.
+- By category and trend count lines, so a split transaction is in several categories, and with a category filter only its
+  matching lines count.
+
+## Adding a report
+
+| Class | What it does |
+|---|---|
+| `Support\PostedLines` | The base query: posted, visible, in a period, filtered, without transfers, joined to its lines. Group it by whatever the report is about |
+| `Support\ManyRows` | Runs such a query. Always use it: see Speed |
+| `Support\Period` | Days from and to; the period before, buckets, the limit of five years |
+| `Support\Interval` | Month or week, in PHP and in SQL. A week starts on Saturday, and only here |
+| `Support\ReportFilters`, `ResolveFilters` | The filters, and how ids of a client become them |
+| `Support\Sums` | Reads, adds and shares sums, and turns them into `Money` |
+| `Http\Requests\ReportRequest` | Validates the period and the filters |
+
+A report by project (WP-304) is a class like `ByCategory` that groups `PostedLines::in($period, $filters)` by
+`transaction_lines.project_id`. It needs no second way to decide what counts.
+
+An id in a filter that does not exist, is in another workspace or is private to somebody else gives the same 422.
+Filters are `filter[...]`, as in the list of transactions. One that only another report has is refused, one that none has is
+ignored. `type` is a parameter of by-category, which is always about one type, and a filter of the trend.
+
+`Period::previous($today)` says what a period is compared with: whole months with whole months, one that is not over with the
+same days until today, the others with as many days before.
+
+## Cash flow
+
+Two kinds of numbers. What the accounts had and have is their balance in their own currency at the end of a day, valued at the
+rate of that day (of today when the day is to come). What came in, went out and moved counts with `base_amount`, as in the
+other reports, and an opening balance on its `opening_on` with the rate of that day. For a foreign account the two do not meet,
+and the rest is `rate_difference`, in each bucket and in total:
+
+    start + opening + income - expense + moved in - moved out + rate difference = end
+
+So a bucket starts with what the one before ended with, and the end of a period that ends today or later is the net worth of
+`GET /accounts`, archived accounts included. `CashFlow::valued()` repeats the rules of `AccountTotals` for that, and
+`Tests/CashFlowPropertyTest.php` holds the two together.
+
+Transfers between two accounts of the report cancel out; the ones to any other account (another member's private one, or every
+other account when the report is about one) are `moved_in` and `moved_out`.
+
+The worth of a transfer between currencies can come from its other side only. When that side is hidden, the amount seen here is
+converted with the rate of its day, as in `Transaction::worthFor()`, so neither the moves nor `rate_difference` give away the
+hidden amount.
+
+A balance, an opening balance or such a transfer without a rate for its day is left out and its currency named in
+`missing_currencies`. `rate_difference` takes up what is left out, so the sum still holds.
+
+## Speed
+
+`Tests/ManyRowsTest.php` runs everything on 50,000 transactions, with and without fresh statistics. Two things keep it fast, and
+look odd:
+
+- Every query over transactions runs inside `ManyRows::read()`. It keeps PostgreSQL from reading one table again for each row
+  of the other, which it chose with old statistics (an import into a table that was empty) and which took over ten minutes.
+- `RatesOfDays` looks up the rates of many days in one query. It repeats the lookup of `ExchangeRates::find()`, and a test holds
+  the two together. It belongs in Currency.

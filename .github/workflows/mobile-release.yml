@@ -1,5 +1,5 @@
 # Store build of the Android app, run by hand (Actions → "Mobile release" → Run workflow) or by store-release.yml.
-# Builds a signed Android App Bundle (or APK) with mobile/tool/build_release.sh and attaches it, with its debug
+# Builds a signed Android App Bundle (or APK) with apps/mobile/tool/build_release.sh and attaches it, with its debug
 # symbols, to the run. Uses the chosen GitHub environment: variable API_HOST (the same one the deploy uses), and these
 # secrets, set at repository or environment level:
 #   ANDROID_KEYSTORE_BASE64   the upload keystore (.jks), base64-encoded:  base64 -w0 malyaty-upload.jks
@@ -66,7 +66,7 @@ jobs:
     environment: ${{ inputs.environment }}
     defaults:
       run:
-        working-directory: mobile
+        working-directory: apps/mobile
     env:
       PACKAGE: com.malyaty.app
       FLAVOR: ${{ inputs.environment == 'production' && 'prod' || 'staging' }}
@@ -166,7 +166,7 @@ jobs:
           NOTES_EN: ${{ inputs.release_notes_en }}
         run: |
           mkdir -p "$RUNNER_TEMP/whatsnew"
-          # Play takes up to 500 characters per language; one file per language of the listing (mobile/store/listing.json).
+          # Play takes up to 500 characters per language; one file per language of the listing (apps/mobile/store/listing.json).
           python3 - "$RUNNER_TEMP/whatsnew" <<'PY'
           import os, pathlib, sys
           notes = {"ar": os.environ.get("NOTES_AR", "").strip() or "تحسينات وإصلاحات.",

@@ -18,7 +18,7 @@ real phones. This is the list for the person who runs the service. Everything th
 - [ ] **Backups.** A bucket at another company than the server's, and one restore that worked (`infra/deploy/README.md`, "Backups").
 - [ ] **Alarms.** The server's own alarms in Telegram, and a check from outside that asks `https://api.<domain>/ready` every few minutes.
 - [ ] **Privacy policy and terms.** Read both as your own promise, with a lawyer if you can. They are in
-      `web/layers/site/i18n/locales`. They name you through `OPERATOR_NAME` and `CONTACT_EMAIL`.
+      `apps/web/layers/site/i18n/locales`. They name you through `OPERATOR_NAME` and `CONTACT_EMAIL`.
 - [ ] **Egypt's data protection law (151 of 2020).** Its regulations took effect in November 2025 with a year to comply. As we
       read the summaries of [Baker McKenzie](https://connectontech.bakermckenzie.com/egypt-important-data-protection-update/) and
       [Mamen Law Firm](https://www.mamenlawfirm.com/articles/egypt-data-protection-executive-regulations-compliance.html):
@@ -38,5 +38,5 @@ Merge `develop` into `main`, wait for its checks, then press **Release** (Action
 ## Not in this release
 
 Loans, gam'eya and reminders, budgets, invoicing, credit cards, notifications, onboarding, imports, AI, the public API and the phone apps.
-The public pages say so. Before the apps go to the stores, `mobile/store` and the listing texts need another look: they
+The public pages say so. Before the apps go to the stores, `apps/mobile/store` and the listing texts need another look: they
 describe the full product (`docs/store-release.md`).

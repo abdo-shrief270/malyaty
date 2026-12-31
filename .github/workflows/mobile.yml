@@ -8,13 +8,13 @@ on:
   push:
     branches-ignore: [main, "dependabot/**"]
     paths:
-      - "mobile/**"
-      - "!mobile/store/**"
+      - "apps/mobile/**"
+      - "!apps/mobile/store/**"
       - ".github/workflows/mobile.yml"
   pull_request:
     paths:
-      - "mobile/**"
-      - "!mobile/store/**"
+      - "apps/mobile/**"
+      - "!apps/mobile/store/**"
       - ".github/workflows/mobile.yml"
 
 concurrency:
@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: mobile
+        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
