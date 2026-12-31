@@ -121,6 +121,15 @@ async function reopen(): Promise<void> {
         <template v-if="shown.origin.type === 'invoice' && can('invoicing.view')" #action>
           <UiButton :to="localePath(`/app/invoices/${shown.origin.id}`)" variant="secondary" size="sm" data-testid="due-invoice">{{ t('dues.origin.open_invoice') }}</UiButton>
         </template>
+        <template v-else-if="shown.origin.type === 'shared_expense' && can('shared_expenses.view')" #action>
+          <UiButton :to="localePath(`/app/shared-expenses/${shown.origin.id}`)" variant="secondary" size="sm" data-testid="due-split">{{ t('dues.origin.open_split') }}</UiButton>
+        </template>
+      </UiNotice>
+      <UiNotice v-else-if="shown.kind === 'loan' && can('people_ledger.view')" data-testid="due-loan">
+        {{ t('dues.origin.loan') }}
+        <template #action>
+          <UiButton :to="localePath(`/app/people/loans/${shown.id}`)" variant="secondary" size="sm" data-testid="open-loan">{{ t('dues.origin.open_loan') }}</UiButton>
+        </template>
       </UiNotice>
 
       <div class="grid items-start gap-[22px] lg:grid-cols-2">
