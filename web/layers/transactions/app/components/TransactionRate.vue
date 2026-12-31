@@ -92,7 +92,7 @@ const label = (code: string): string => currencyInText(code, locale.value)
       <p v-if="isNeeded" class="mb-2 text-body text-ink" data-testid="rate-needed">{{ t('transactions.rate.needed') }}</p>
       <UiField v-slot="{ id, describedBy, invalid: isWrong }" :label="t('currency.form.rate', { unit: label(unit), currency: label(other) })" :error="problem ?? error" :required="isNeeded">
         <div
-          class="flex min-h-12 items-stretch rounded-button border bg-ground has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary"
+          class="flex min-h-11 items-stretch rounded-field border bg-ground has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary"
           :class="isWrong ? 'border-danger' : 'border-muted/70'"
         >
           <span aria-hidden="true" class="shrink-0 self-center ps-4 text-body text-muted"><bdi>1</bdi> <bdi>{{ currencyLabel(unit, locale) }}</bdi> =</span>

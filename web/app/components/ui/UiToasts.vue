@@ -12,7 +12,7 @@ const icons = { info: 'info', positive: 'circle-check', attention: 'circle-alert
     <div
       v-for="toast in toasts"
       :key="toast.id"
-      class="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-button bg-ink px-4 py-3 text-white"
+      class="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-field bg-ink px-4 py-3 text-white"
       :role="toast.kind === 'danger' ? 'alert' : 'status'"
       :data-kind="toast.kind"
     >

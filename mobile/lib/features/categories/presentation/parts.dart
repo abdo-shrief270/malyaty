@@ -19,7 +19,7 @@ class Segments<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(AppRadius.button),
+      borderRadius: BorderRadius.circular(AppRadius.field),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsetsDirectional.all(AppSpacing.xs),

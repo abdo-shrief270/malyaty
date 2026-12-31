@@ -215,7 +215,7 @@ function onBlur(): void {
         :aria-invalid="invalid || undefined"
         :disabled="disabled || !canView"
         :placeholder="t(mayAdd ? 'categories.tags.placeholder' : 'categories.tags.search')"
-        class="min-h-12 w-full rounded-button border bg-ground ps-4 pe-12 text-start text-body text-ink disabled:bg-surface disabled:text-muted"
+        class="min-h-11 w-full rounded-field border bg-ground ps-4 pe-12 text-start text-body text-ink disabled:bg-surface disabled:text-muted"
         :class="invalid ? 'border-danger' : 'border-muted/70'"
         data-testid="tag-picker"
         @click="show"
@@ -229,7 +229,7 @@ function onBlur(): void {
         v-if="box.open.value"
         ref="popup"
         popover="manual"
-        class="fixed inset-auto z-50 m-0 overflow-y-auto rounded-button border border-line bg-ground p-1.5 text-ink"
+        class="fixed inset-auto z-50 m-0 overflow-y-auto rounded-field border border-line bg-ground p-1.5 text-ink"
         data-testid="tag-options"
         @mousedown.prevent
       >

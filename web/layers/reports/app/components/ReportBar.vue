@@ -95,7 +95,7 @@ watch(
   (count) => !count && void keepFocus(`[aria-controls="${id}-more"]`),
 )
 
-const dayClasses = 'min-h-12 w-full rounded-button border bg-ground px-4 text-body text-ink'
+const dayClasses = 'min-h-11 w-full rounded-field border bg-ground px-4 text-body text-ink'
 </script>
 
 <template>
@@ -107,10 +107,10 @@ const dayClasses = 'min-h-12 w-full rounded-button border bg-ground px-4 text-bo
       <div v-if="view !== 'by-category'" class="min-w-56 flex-1 sm:max-w-60">
         <UiSelect :model-value="interval" :label="t('reports.interval.label')" :options="intervals" name="interval" @update:model-value="(value: string) => (filters.interval = value)" />
       </div>
-      <div v-if="view === 'by-category'" class="flex min-h-12 items-center gap-2" role="group" :aria-label="t('reports.type.label')">
+      <div v-if="view === 'by-category'" class="flex min-h-11 items-center gap-2" role="group" :aria-label="t('reports.type.label')">
         <CategoryFilterChip v-for="value in (['expense', 'income'] as const)" :key="value" :label="t(`reports.type.${value}`)" :pressed="type === value" :data-type="value" @click="of.setType(value)" />
       </div>
-      <div class="flex min-h-12 flex-wrap items-center gap-3">
+      <div class="flex min-h-11 flex-wrap items-center gap-3">
         <UiButton v-if="hasMore" variant="secondary" size="sm" icon="filter" :aria-expanded="isOpen" :aria-controls="`${id}-more`" data-testid="more-filters" @click="isOpen = !isOpen">{{ used.length ? t('reports.filter.more_count', { count: used.length }) : t('reports.filter.more') }}</UiButton>
         <UiButton v-if="used.length" variant="link" data-testid="clear-filters" @click="of.clear()">{{ t('reports.filter.clear') }}</UiButton>
       </div>

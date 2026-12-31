@@ -6,7 +6,7 @@ enum AppButtonKind {
   /// `primary` fill, white text: the one main action of a screen.
   primary,
 
-  /// `ground` fill, `line` border, `ink` text.
+  /// A quiet fill without an outline (`surface` on the page, `ground` on a card), `ink` text.
   secondary,
 
   /// A secondary button in `danger`: remove, revoke, sign out everywhere.
@@ -16,7 +16,7 @@ enum AppButtonKind {
   text,
 }
 
-/// The app's button (design system §6): a word, optionally with an icon before it, 48 high. While [loading] it
+/// The app's button (design system §6): fully round, a word, optionally with an icon before it, 44 high. While [loading] it
 /// shows a spinner and ignores taps, so a write cannot be sent twice.
 class AppButton extends StatelessWidget {
   const AppButton({
@@ -62,7 +62,7 @@ class AppButton extends StatelessWidget {
         else if (icon != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-            child: Icon(icon, size: 20),
+            child: Icon(icon, size: 17),
           ),
         Flexible(child: Text(label, textAlign: TextAlign.center)),
       ],
@@ -82,7 +82,7 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// A round 48 icon button on `surface` (the bell and the eye of the home header). [label] is read by screen readers
+/// A round 40 icon button with a quiet fill (the bell and the eye of the home header). [label] is read by screen readers
 /// and shown as a tooltip: an icon never stands alone without a name.
 class AppIconButton extends StatelessWidget {
   const AppIconButton({super.key, required this.icon, required this.label, required this.onPressed});
@@ -96,13 +96,68 @@ class AppIconButton extends StatelessWidget {
     return IconButton(
       onPressed: onPressed,
       tooltip: label,
-      icon: Icon(icon),
+      icon: Icon(icon, size: 20),
       style: IconButton.styleFrom(
-        backgroundColor: AppColors.surface,
+        backgroundColor: OnSurface.quietFill(context),
         foregroundColor: AppColors.ink,
         fixedSize: const Size.square(AppSpacing.iconButton),
         shape: const CircleBorder(),
       ),
     );
   }
+}
+
+/// Marks what stands on a `surface` card: the quiet fill of secondary and icon buttons is `ground` there, as `surface`
+/// on `surface` could not be seen.
+class OnSurface extends StatelessWidget {
+  const OnSurface({super.key, required this.child});
+
+  final Widget child;
+
+  static Color quietFill(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_QuietFill>() == null ? AppColors.surface : AppColors.ground;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = OutlinedButtonTheme.of(context).style;
+    return _QuietFill(
+      child: OutlinedButtonTheme(
+        data: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: AppColors.ground,
+            disabledBackgroundColor: AppColors.ground,
+          ).merge(style),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _QuietFill extends InheritedWidget {
+  const _QuietFill({required super.child});
+
+  @override
+  bool updateShouldNotify(_QuietFill oldWidget) => false;
+}
+
+/// Room around something that looks lower than a finger needs, such as a chip: a tap in it counts as well.
+class TouchArea extends StatelessWidget {
+  const TouchArea({super.key, required this.onTap, required this.child});
+
+  final VoidCallback? onTap;
+
+  /// Handles its own taps, and is [AppSpacing.chip] high or more.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsetsDirectional.symmetric(vertical: (AppSpacing.touch - AppSpacing.chip) / 2),
+      child: child,
+    ),
+  );
 }

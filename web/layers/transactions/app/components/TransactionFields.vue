@@ -52,7 +52,7 @@ onMounted(() => {
         <label
           v-for="type in types"
           :key="type"
-          class="flex min-h-12 cursor-pointer flex-wrap items-center justify-center gap-x-2 rounded-button border px-2 py-2 text-center text-button has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
+          class="flex min-h-11 cursor-pointer flex-wrap items-center justify-center gap-x-2 rounded-field border px-2 py-2 text-center text-button has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
           :class="draft.type === type ? 'border-primary bg-primary-soft text-primary-strong' : 'border-muted/70 bg-ground text-ink hover:bg-surface'"
         >
           <input type="radio" :name="`${id}-type`" :value="type" :checked="draft.type === type" class="sr-only" :data-type="type" @change="entry.setType(type)">

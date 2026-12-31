@@ -120,7 +120,7 @@ const title = computed(() => (props.currency ? t('currency.form.title_of', { nam
         </p>
         <UiField v-slot="{ id, describedBy, invalid }" :label="t('currency.form.rate', { unit: label(unit), currency: label(other) })" :error="rateError" required>
           <div
-            class="flex min-h-12 items-stretch rounded-button border bg-ground has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary"
+            class="flex min-h-11 items-stretch rounded-field border bg-ground has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary"
             :class="invalid ? 'border-danger' : 'border-muted/70'"
           >
             <span aria-hidden="true" class="shrink-0 self-center ps-4 text-body text-muted"><bdi>1</bdi> <bdi>{{ currencyLabel(unit, locale) }}</bdi> =</span>
