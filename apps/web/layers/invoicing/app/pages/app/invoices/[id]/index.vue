@@ -166,6 +166,7 @@ async function remove(): Promise<void> {
         {{ t('invoices.send.ready', { number: isolate(shown.number) }) }}
         <template #action><UiButton size="sm" icon="download" :loading="pdf.isOpening.value" data-testid="ready-pdf" @click="pdf.open(shown)">{{ t('invoices.send.open_pdf') }}</UiButton></template>
       </UiNotice>
+      <UiNotice v-if="isHeldByStage(shown)" data-testid="held-by-stage">{{ t('invoices.send.no_stage') }}</UiNotice>
       <UiNotice v-if="invoice.stale.value" kind="attention" data-testid="stale">
         {{ t('contacts.stale') }}
         <template #action><UiButton variant="secondary" size="sm" @click="invoice.refresh()">{{ t('states.retry') }}</UiButton></template>

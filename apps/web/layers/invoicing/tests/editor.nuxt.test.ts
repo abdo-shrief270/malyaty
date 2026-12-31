@@ -3,7 +3,7 @@ import { fail } from '../../../tests/support/fake-api'
 import { isolateTests, settle } from '../../../tests/support/nuxt'
 import { ids as contactIds } from '../../contacts/tests/fixtures/contacts'
 import { egp, ids as projectIds } from '../../projects/tests/fixtures/projects'
-import { ids as timeIds } from '../../time_tracking/tests/fixtures/time'
+import { entry, ids as timeIds } from '../../time_tracking/tests/fixtures/time'
 import { arrive, holdAnswers, leave, loseAnswers, onFixtureDay, openPage, toShop, type Page } from '../../transactions/tests/support/view'
 import * as data from './fixtures/invoices'
 import { everyKey, InvoicingApi, invoiceViewer } from './support/invoicing-api'
@@ -171,7 +171,7 @@ describe('for a project', () => {
     await view.press('save-draft')
     expect(api.calls('POST', '/invoices')[0]!.body).toMatchObject({
       project_id: projectIds.website,
-      items: [{ time_entry_ids: [timeIds.layout, timeIds.before], unit_amount: egp(40_000) }, { description: 'Launch', quantity: '1', unit_amount: egp(1_500_000), milestone_id: projectIds.launch }],
+      items: [{ time_entry_ids: [timeIds.before, timeIds.layout], unit_amount: egp(40_000) }, { description: 'Launch', quantity: '1', unit_amount: egp(1_500_000), milestone_id: projectIds.launch }],
     })
     expect(api.calls('POST', '/invoices')[0]!.body).not.toHaveProperty('contact_id')
   })
@@ -228,6 +228,49 @@ describe('for a project', () => {
     expect(api.calls('GET', '/time-entries')).toHaveLength(0)
   })
 
+  it('offers stages only to who may change the project, and says why one was refused', async () => {
+    const api = new InvoicingApi()
+    const locked = () => (api.projects = api.projects.map((project) => ({ ...project, can: { update: false, delete: false } })))
+    const view = await openPage(start, api)
+    await view.press('add-stage')
+    await view.click(view.dialog().get('[data-stage]').element)
+    locked()
+    await view.press('save-draft')
+    expect(view.text('form-error')).toContain('only for somebody who may change the project')
+    expect(view.has('add-stage')).toBe(false)
+    expect(view.has('add-hours')).toBe(true)
+    // Without the stage it goes.
+    await view.press('line-remove')
+    await view.press('add-line')
+    await inLine(view, 0, { description: 'Work', price: '10' })
+    await view.press('save-draft')
+    await arrive(/\/01jnew\d+$/)
+  })
+
+  it('takes 1,000 time entries at most, the oldest first, and says that the rest stays', async () => {
+    const api = new InvoicingApi()
+    const own = (at: number) => `01jtime${String(at).padStart(19, '0')}`
+    api.entries = Array.from({ length: 1003 }, (_, at) => entry(own(at), at < 3 ? '2026-12-20' : '2026-12-10', 60, null))
+    const view = await openPage(start, api)
+    await view.press('add-hours')
+    expect(view.text('hours-limit')).toContain('up to 1,000 time entries')
+    expect(view.get('hours-add').text()).toContain('1,000 h')
+    await view.click(view.dialog().get(`[data-hours="${own(0)}"] input`).element)
+    expect(view.text('hours-limit')).toContain('Choose fewer')
+    expect(view.get('hours-add').attributes('disabled')).toBeDefined()
+    await view.press('hours-close')
+
+    await view.press('add-ready')
+    expect(valueOf(view, 0, 'quantity')).toBe('1000')
+    expect(bare(view.text('ready'))).toMatch(/3 h of work is ready.*The rest stays for the next one/)
+    expect(view.has('add-ready')).toBe(false)
+    expect(view.get('add-hours').attributes('disabled')).toBeDefined()
+    await view.press('save-draft')
+    const [line] = (api.calls('POST', '/invoices')[0]!.body as { items: { time_entry_ids: string[] }[] }).items
+    expect(line!.time_entry_ids).toHaveLength(1000)
+    expect(line!.time_entry_ids).not.toContain(own(0))
+  })
+
   it('says which line went on another invoice meanwhile', async () => {
     const api = new InvoicingApi()
     const view = await openPage(start, api)
@@ -258,6 +301,19 @@ describe('a draft', () => {
     await view.press('save-draft')
     expect(api.calls('PATCH', `/invoices/${ids.draft}`)[0]!.body).toEqual({ items: [{ description: 'A small shop', quantity: '1', unit_amount: egp(500_000) }] })
     await arrive(`/en/app/invoices/${ids.draft}`)
+  })
+
+  it('sends its discount and its lines with another currency', async () => {
+    const api = new InvoicingApi()
+    api.putInvoice(data.invoice(ids.draft, [data.item('A small shop', '1', 480_000, 480_000)], { status: 'draft', discount: egp(10_000) }))
+    const view = await openPage(edit, api)
+    await view.pick(view.wrapper.get('[name="currency"]').element, 'USD', true)
+    await view.press('save-draft')
+    expect(api.calls('PATCH', `/invoices/${ids.draft}`)[0]!.body).toEqual({
+      currency: 'USD',
+      discount: { amount: 10_000, currency: 'USD' },
+      items: [{ description: 'A small shop', quantity: '1', unit_amount: { amount: 480_000, currency: 'USD' } }],
+    })
   })
 
   it('that did not change is sent without saving', async () => {

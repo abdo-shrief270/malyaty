@@ -117,6 +117,9 @@ export class InvoicingApi extends TimeApi {
     const project = input.project_id === undefined ? before.project && this.projects.find((item) => item.id === before.project!.id) : this.projects.find((item) => item.id === input.project_id)
     const contact = project?.contact ?? this.contactsApi.contacts.find((item) => item.id === input.contact_id) ?? before.contact
     const items: InvoiceItem[] = []
+    if (project && !project.can.update && input.items?.some((line) => line.milestone_id)) return refused(403, 'forbidden')
+    if ((input.items ?? []).flatMap((line) => line.time_entry_ids ?? []).length > 1000) return invalid('items', 'At most 1,000 time entries fit on one invoice.')
+    if (before.discount.amount && input.currency && input.currency !== before.currency && input.discount === undefined) return invalid('discount', 'Send the discount in the new currency.')
     for (const [at, line] of (input.items ?? []).entries()) {
       const stage = project?.milestones.find((item) => item.id === line.milestone_id)
       if (line.milestone_id && (!stage || (stage.invoice && stage.invoice.id !== before.id))) return refused(409, 'work_already_invoiced')
@@ -147,6 +150,7 @@ export class InvoicingApi extends TimeApi {
 
   private issue(found: InvoiceWithItems): FakeResponse | null {
     if (found.status !== 'draft') return refused(409, 'invoice_not_draft')
+    if (found.items.some((line) => line.milestone_id) && this.projects.some((project) => project.id === found.project?.id && !project.can.update)) return refused(403, 'forbidden')
     if (!found.total.amount) return refused(422, 'invoice_total_zero')
     const issuedOn = found.issued_on ?? today
     const number = found.number ?? this.settings.next_number_text

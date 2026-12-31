@@ -50,7 +50,8 @@ describe('what is sent', () => {
     const before = invoiceInput(invoiceDraftOf(draft, data.settings, today), data.settings, today)
     expect(invoiceChanges(before, before)).toEqual({})
     expect(Object.keys(invoiceChanges({ ...before, notes: 'x' }, before))).toEqual(['notes'])
-    expect(Object.keys(invoiceChanges({ ...before, project_id: 'p' }, before)).sort()).toEqual(['items', 'project_id'])
+    expect(Object.keys(invoiceChanges({ ...before, project_id: 'p' }, before)).sort()).toEqual(['discount', 'items', 'project_id'])
+    expect(invoiceChanges({ ...before, currency: 'USD' }, before)).toMatchObject({ currency: 'USD', discount: null, items: before.items })
   })
   it('knows a line nobody wrote in', () => {
     expect(isBlankLine(newInvoiceLine())).toBe(true)

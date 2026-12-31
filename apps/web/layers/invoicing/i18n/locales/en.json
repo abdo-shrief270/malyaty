@@ -118,6 +118,8 @@
         "zero": "There is nothing to pay on it yet. Enter a price first.",
         "many": "An invoice has room for 100 lines."
       },
+      "time_full": "An invoice takes up to 1,000 time entries. The rest stays for the next one.",
+      "stage_forbidden": "A stage of a project goes on an invoice only for somebody who may change the project. Remove the stage, or ask them to do it.",
       "taken": {
         "stage": "This stage is on another invoice, or part of it is paid. Remove it here.",
         "hours": "Some of this time is on another invoice. Remove it and choose the hours again."
@@ -131,6 +133,8 @@
     "hours": {
       "title": "Which hours?",
       "text": "Work the client pays for that is on no invoice yet.",
+      "limit": "An invoice takes up to 1,000 time entries. The oldest that still fit are chosen.",
+      "too_many": "These are more than still fit. Choose fewer.",
       "none": "No hours of this project are left to invoice.",
       "add": "Add {time}",
       "add_none": "Add",
@@ -182,6 +186,7 @@
       "open_pdf": "Open the PDF",
       "zero": "There is nothing to pay on it yet. Go back and enter a price.",
       "limit": "You sent many invoices. You can email 10 in an hour, and 30 in a day for the whole workspace. Try again later, or send it yourself.",
+      "no_stage": "There is a stage of a project on this invoice, so only somebody who may change the project can send it. Ask them, or take the stage off.",
       "no_send": "You may not send this invoice.",
       "is_void": "This invoice is cancelled, so it is not sent any more.",
       "verify": {

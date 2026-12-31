@@ -8,8 +8,8 @@ export const invoiceChips = { all: undefined, waiting: 'unpaid', late: 'overdue'
 export type InvoiceChip = keyof typeof invoiceChips
 
 export const MAX_INVOICE_LINES = 100
-/** The most time on one line. */
-export const MAX_LINE_TIME = 1000
+/** The most time entries on one invoice, on all its lines together. */
+export const MAX_INVOICE_TIME = 1000
 
 /** One line of an invoice as somebody fills it in. */
 export interface InvoiceDraftLine {
@@ -102,10 +102,10 @@ export function invoiceInput(draft: InvoiceDraft, settings: Pick<InvoiceSettings
   }
 }
 
-/** Only what differs, and the lines too when what they belong to does. */
+/** Only what differs, and all that has a price too when what it belongs to does: the currency can be another one. */
 export function invoiceChanges(now: InvoiceInput, before: InvoiceInput): Partial<InvoiceInput> {
   const changes = Object.fromEntries(Object.entries(now).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(before[name as keyof InvoiceInput]))) as Partial<InvoiceInput>
-  return 'project_id' in changes || 'currency' in changes ? { ...changes, items: now.items } : changes
+  return 'project_id' in changes || 'currency' in changes ? { ...changes, discount: now.discount, items: now.items } : changes
 }
 
 /** What a line comes to; null while something of it is missing. */
@@ -137,6 +137,9 @@ export function readNextNumber(text: string): { prefix: string; next_number: num
   if (prefix === undefined || !digits || prefix.length > 20 || Number(digits) < 1) return null
   return { prefix, next_number: Number(digits), digits: digits.length }
 }
+
+/** A draft whose stage keeps the caller from sending it: only who may change the project may ask for a stage. */
+export const isHeldByStage = ({ status, can, items }: Pick<InvoiceWithItems, 'status' | 'can' | 'items'>): boolean => status === 'draft' && can.update && !can.send && items.some((item) => item.milestone_id)
 
 /** Something of it is paid or on its way: it cannot be cancelled. */
 export const hasPayments = ({ paid, waiting }: { paid: Money; waiting: Money }): boolean => paid.amount > 0 || waiting.amount > 0

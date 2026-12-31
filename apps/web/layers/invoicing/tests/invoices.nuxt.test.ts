@@ -155,6 +155,43 @@ describe('sending', () => {
     expect(view.text('form-error')).toContain('10 in an hour')
   })
 
+  it('says so when no mail can go to that address, also to the one the client has', async () => {
+    const api = verified()
+    api.on('POST', '/invoices/*/send', fail(422, 'validation_failed', { fields: { to: ['No mail can be sent to this address.'] } }))
+    const view = await openPage(`${page(ids.twelve)}/send`, api)
+    await view.submit('send-form')
+    expect(view.wrapper.text()).toContain('No mail can be sent to this address.')
+    expect((document.activeElement as HTMLInputElement).name).toBe('to')
+    expect(view.field('to')).toBe('accounts@delta.example')
+  })
+
+  const withStage = (can = data.canOf.draft) => data.invoice(ids.draft, [data.item('Launch', '1', 1_500_000, 1_500_000, { milestone_id: projectIds.launch })], { status: 'draft', project: { id: projectIds.website, name: 'Website redesign' }, can })
+  const held = { ...data.canOf.draft, issue: false, send: false }
+
+  it('is for who may change the project when a stage of it is on the draft', async () => {
+    const api = verified()
+    api.putInvoice(withStage(held))
+    const view = await openPage(send, api)
+    expect(view.text('no-send')).toContain('only somebody who may change the project can send it')
+  })
+
+  it('is not offered on the page of such a draft, with the reason', async () => {
+    const api = verified()
+    api.putInvoice(withStage(held))
+    const view = await openPage(page(ids.draft), api)
+    expect(view.has('invoice-send')).toBe(false)
+    expect(view.text('held-by-stage')).toContain('take the stage off')
+  })
+
+  it('says why when that changed meanwhile', async () => {
+    const api = verified()
+    api.putInvoice(withStage())
+    const view = await openPage(`/app/invoices/${ids.draft}/send`, api)
+    api.projects = api.projects.map((project) => ({ ...project, can: { update: false, delete: false } }))
+    await view.press('send-myself')
+    expect(view.wrapper.text()).toContain('فلا يرسلها إلا من يمكنه تعديل المشروع')
+  })
+
   it('went out after all when only the answer got lost', async () => {
     const api = verified()
     const view = await openPage(send, api)

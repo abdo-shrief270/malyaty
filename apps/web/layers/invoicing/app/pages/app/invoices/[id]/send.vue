@@ -62,6 +62,7 @@ const isUnverified = computed(() => form.errorCode.value === 'email_not_verified
 const isZero = computed(() => isDraft.value && !shown.value?.total.amount)
 const otherError = computed(() => {
   if (form.errorCode.value === 'email_not_verified') return null
+  if (form.errorCode.value === 'forbidden' && shown.value?.items.some((item) => item.milestone_id)) return t('invoices.send.no_stage')
   if (form.errorCode.value === 'rate_limited') return t('invoices.send.limit')
   const odd = Object.keys(form.fieldErrors.value).find((name) => !['to', 'message'].includes(name))
   return odd ? form.fieldError(odd) : Object.keys(form.fieldErrors.value).length ? null : form.error.value
@@ -149,7 +150,7 @@ const sheet = computed(() => {
     <UiSkeleton v-else-if="invoice.pending.value" shape="form" />
     <ContactRecordError v-else-if="!shown" :error="invoice.error.value" :gone="t('invoices.gone')" @retry="retry" />
     <UiNotice v-else-if="shown.status === 'void'" data-testid="no-send">{{ t('invoices.send.is_void') }}</UiNotice>
-    <UiNotice v-else-if="!shown.can.send" data-testid="no-send">{{ t('invoices.send.no_send') }}</UiNotice>
+    <UiNotice v-else-if="!shown.can.send" data-testid="no-send">{{ t(isHeldByStage(shown) ? 'invoices.send.no_stage' : 'invoices.send.no_send') }}</UiNotice>
     <div v-else class="grid items-start gap-[22px] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <UiCard :title="t('invoices.send.card')">
         <form ref="element" class="flex flex-col gap-[14px]" novalidate data-testid="send-form" @submit.prevent="email">

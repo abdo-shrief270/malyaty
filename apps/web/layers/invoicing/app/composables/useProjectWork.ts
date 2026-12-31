@@ -24,6 +24,8 @@ export function useProjectWork(lines: () => readonly InvoiceDraftLine[], invoice
 
   const seesTime = computed(() => can('time_tracking.view'))
   const seesProject = computed(() => can('projects.view'))
+  /** Only who may change the project may ask the client for a stage of it. */
+  const mayAddStage = computed(() => seesProject.value && project.value?.can.update !== false)
 
   /** The time on the draft as it is saved: asked for page by page until all of it is found. */
   async function timeOnDraft(id: string): Promise<TimeEntry[]> {
@@ -88,5 +90,5 @@ export function useProjectWork(lines: () => readonly InvoiceDraftLine[], invoice
     return !line.time.every((id) => free.has(id))
   }
 
-  return { project, pending, error, load, stages, hours, readyMinutes, readyWorth, isTaken, seesTime, seesProject }
+  return { project, pending, error, load, stages, hours, readyMinutes, readyWorth, isTaken, seesTime, seesProject, mayAddStage }
 }

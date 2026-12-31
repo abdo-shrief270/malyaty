@@ -157,23 +157,20 @@ async function onHours(entries: readonly TimeEntry[]): Promise<void> {
   await ready()
   addTime(entries)
 }
-/** One line for hours, or more when there are more than one can hold. */
+/** How many time entries still fit. */
+const timeRoom = computed(() => Math.max(0, MAX_INVOICE_TIME - draft.lines.reduce((sum, line) => sum + line.time.length, 0)))
+/** One line for hours: the oldest that still fit. What is left over is still offered, with the reason. */
 function addTime(entries: readonly TimeEntry[], focus = true): void {
-  const lines: InvoiceDraftLine[] = []
-  for (let at = 0; at < entries.length; at += MAX_LINE_TIME) {
-    const part = entries.slice(at, at + MAX_LINE_TIME)
-    const days = part.map((entry) => entry.worked_on).sort()
-    const [from, to] = [days[0]!, days.at(-1)!].map((day) => formatDate(day, draft.language))
-    lines.push(
-      newInvoiceLine({
-        description: [word('invoices.form.hours_name', { project: part[0]!.project.name }), from === to ? from : word('invoices.form.hours_days', { from: from!, to: to! })].join('\n'),
-        quantity: quantityText(hoursOf(part.reduce((sum, entry) => sum + entry.minutes, 0))),
-        price: work.project.value?.hourly_rate?.amount ?? null,
-        time: part.map((entry) => entry.id),
-      }),
-    )
-  }
-  if (lines.length) void put(lines, focus)
+  const part = [...entries].sort((a, b) => a.worked_on.localeCompare(b.worked_on)).slice(0, timeRoom.value)
+  if (!part.length) return
+  const [from, to] = [part[0]!, part.at(-1)!].map((entry) => formatDate(entry.worked_on, draft.language))
+  const line = newInvoiceLine({
+    description: [word('invoices.form.hours_name', { project: part[0]!.project.name }), from === to ? from : word('invoices.form.hours_days', { from: from!, to: to! })].join('\n'),
+    quantity: quantityText(hoursOf(part.reduce((sum, entry) => sum + entry.minutes, 0))),
+    price: work.project.value?.hourly_rate?.amount ?? null,
+    time: part.map((entry) => entry.id),
+  })
+  void put([line], focus)
 }
 async function removeLine(at: number): Promise<void> {
   draft.lines = draft.lines.filter((_line, index) => index !== at)
@@ -252,6 +249,7 @@ const shownLineProblems = computed<LineProblems[]>(() =>
 const problem = (field: keyof typeof problems.value, ...names: string[]): string | undefined => (checked.value ? problems.value[field] : null) ?? names.map((name) => form.fieldError(name)).find(Boolean)
 const shownNames = /^(contact_id|project_id|currency|issued_on|due_on|language|notes|discount(\..+)?|items\.\d+\.(description|quantity|unit_amount(\.amount|\.currency)?|milestone_id|time_entry_ids))$/
 const otherError = computed(() => {
+  if (form.errorCode.value === 'forbidden' && draft.lines.some((line) => line.milestone)) return t('invoices.form.stage_forbidden')
   const names = Object.keys(form.fieldErrors.value)
   const odd = names.find((name) => !shownNames.test(name))
   return odd ? form.fieldError(odd) : names.length ? null : form.error.value
@@ -302,9 +300,9 @@ async function save(next: 'keep' | 'send'): Promise<void> {
       saved.value = true
       return emit('closed', form.error.value ?? '')
     }
-    if (['work_already_invoiced', 'milestone_has_payments', 'validation_failed'].includes(code) && draft.project) {
+    if (['work_already_invoiced', 'milestone_has_payments', 'validation_failed', 'forbidden'].includes(code) && draft.project) {
       await work.load(draft.project.id)
-      taken.value = code !== 'validation_failed'
+      taken.value = ['work_already_invoiced', 'milestone_has_payments'].includes(code)
     }
     return toFirstError()
   }
@@ -358,9 +356,9 @@ const cardTotal = computed(() => ({ amount: total.value, currency: currency.valu
             <div v-if="draft.project && work.readyMinutes.value && !isFull" class="flex flex-wrap items-center gap-x-[14px] gap-y-2.5 rounded-tile bg-primary-soft px-4 py-3.5" data-testid="ready">
               <div class="min-w-0 flex-[1_1_220px]">
                 <p class="text-body font-semibold text-ink">{{ t('invoices.form.ready', { time: duration(work.readyMinutes.value) }) }}</p>
-                <p class="text-caption break-words text-ink">{{ readyText }}</p>
+                <p class="text-caption break-words text-ink" data-testid="ready-about">{{ timeRoom ? readyText : t('invoices.form.time_full') }}</p>
               </div>
-              <UiButton size="sm" data-testid="add-ready" @click="onHours(work.hours.value)">{{ t('invoices.form.add_ready') }}</UiButton>
+              <UiButton v-if="timeRoom" size="sm" data-testid="add-ready" @click="onHours(work.hours.value)">{{ t('invoices.form.add_ready') }}</UiButton>
             </div>
             <UiNotice v-if="work.error.value" kind="attention" data-testid="work-failed">
               {{ t('invoices.form.work_failed') }}
@@ -370,8 +368,8 @@ const cardTotal = computed(() => ({ amount: total.value, currency: currency.valu
             <div class="flex flex-wrap gap-2.5">
               <UiButton variant="secondary" icon="plus" :disabled="isFull" data-testid="add-line" @click="put([newInvoiceLine()])">{{ t('invoices.form.add_line') }}</UiButton>
               <template v-if="draft.project">
-                <UiButton v-if="work.seesProject.value" variant="secondary" icon="flag" :disabled="isFull || !work.project.value" data-testid="add-stage" @click="stagesOpen = true">{{ t('invoices.form.add_stage') }}</UiButton>
-                <UiButton v-if="work.seesTime.value" variant="secondary" icon="clock" :disabled="isFull || work.pending.value" data-testid="add-hours" @click="hoursOpen = true">{{ t('invoices.form.add_hours') }}</UiButton>
+                <UiButton v-if="work.mayAddStage.value" variant="secondary" icon="flag" :disabled="isFull || !work.project.value" data-testid="add-stage" @click="stagesOpen = true">{{ t('invoices.form.add_stage') }}</UiButton>
+                <UiButton v-if="work.seesTime.value" variant="secondary" icon="clock" :disabled="isFull || !timeRoom || work.pending.value" data-testid="add-hours" @click="hoursOpen = true">{{ t('invoices.form.add_hours') }}</UiButton>
               </template>
             </div>
           </div>
@@ -385,7 +383,7 @@ const cardTotal = computed(() => ({ amount: total.value, currency: currency.valu
         </UiCard>
 
         <InvoiceStages v-model:open="stagesOpen" :stages="work.stages.value" @choose="addStage" />
-        <InvoiceHours v-model:open="hoursOpen" :entries="work.hours.value" @choose="onHours($event)" />
+        <InvoiceHours v-model:open="hoursOpen" :entries="work.hours.value" :room="timeRoom" @choose="onHours($event)" />
       </form>
 
       <UiCard as="aside" :title="t('invoices.form.preview')" class="lg:sticky lg:top-6 max-lg:[&>header]:hidden">
