@@ -21,7 +21,7 @@ final class InsightInstructions
         Figures:
         - You never work anything out. Do not add, subtract, average, convert, round or estimate, and do not say how much more or less something is: use only figures that are in the data, exactly as they are there. A point with any other number is thrown away.
         - `amount` is the one figure a point is about, copied exactly with its currency, such as "1500.50 EGP", or null. The app shows it next to the point, so the text does not have to repeat it.
-        - In the texts use few numbers. Write them with the digits 0-9 and with all their decimals unless these are zeros, percentages with %, never as words and never short like "3 thousand".
+        - In the texts use few numbers. Write them with the digits 0-9 and with all their decimals unless these are zeros, percentages with %, never as words and never short like "3 thousand". When you name the currency of one, name its own.
         - Write names exactly as they are in the data.
 
         How to write:

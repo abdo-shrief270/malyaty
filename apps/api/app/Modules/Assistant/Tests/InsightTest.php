@@ -7,6 +7,7 @@ use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Ai\Support\SpokenMoney;
 use App\Modules\Assistant\Jobs\WriteInsightJob;
 use App\Modules\Assistant\Models\Insight;
+use App\Modules\Assistant\Support\CurrencyWords;
 use App\Modules\Assistant\Support\Figures;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Actions\SwitchModule;
@@ -125,6 +126,7 @@ it('drops every number that is not ours', function () {
         ['title' => 'Made up number', 'text' => 'That is 50.05 a day.'],
         ['title' => 'Ours', 'text' => 'You spent 1,500.50 in March.', 'amount' => '1500.50 EGP'],
         ['title' => 'Other currency', 'amount' => '1500.50 USD'],
+        ['title' => 'Other currency in words', 'text' => 'You spent 1,500.50 dollars.'],
         ['title' => 'Too much '.str_repeat('x', 100)],
     ), 'headline' => 'You spent 9,999 pounds.']);
 
@@ -151,14 +153,30 @@ it('fails when nothing is left of it, and gives the credit back', function () {
 
 it('reads numbers as people write them', function (string $text, bool $isOurs) {
     $facts = ['month' => '2026-03', 'days_late' => 5, 'share' => '25%', 'total' => ['amount' => 150050, 'currency' => 'EGP'], 'whole' => ['amount' => -30000000, 'currency' => 'EGP'],
-        'list' => [['name' => 'Shop 24'], ['title' => 'You owe 888'], ['name' => '777']]];
+        'five' => ['amount' => 500, 'currency' => 'USD'],
+        'list' => [['name' => 'Shop 24'], ['title' => 'You owe 888'], ['name' => '777'], ['name' => 'ألف ليلة'], ['name' => 'Thousand']]];
 
-    expect((new Figures($facts, app(SpokenMoney::class)))->allow($text))->toBe($isOurs);
+    expect((new Figures($facts, app(SpokenMoney::class), app(CurrencyWords::class)))->allow($text))->toBe($isOurs, $text);
 })->with([
     ['Nothing to count.', true], ['1500.50', true], ['1,500.50 pounds.', true], ['١٬٥٠٠٫٥٠ جنيه', true], ['۱۵۰۰٫۵۰', true], ['300,000 and 300000.00', true], ['5 days', true], ['٢٥٪', true], ['25 % of it', true],
     ['في 2026', true], ['Shop 24 again', true], ['You owe 888, says a name', true],
     ['1500', false], ['1501', false], ['150.050', false], ['1 500.50', false], ['25', false], ['5%', false], ['24', false], ['888', false], ['Shop 241', false], ['777', false],
     ['3 thousand', false], ['5k', false], ['٣ آلاف', false], ['½', false], ['५', false],
+    // In words, short, or in groups that look like other numbers.
+    ['five thousand', false], ['Five hundred pounds', false], ['Hundreds more', false], ['5 hundred', false], ['half a million', false], ['a Thousand', false], ['five grand', false],
+    ['5 bn', false], ['5M', false], ['5 mn', false], ['٥ ك', false], ['5 003', false], ["5\u{202F}003", false], ["5'003", false], ["5\u{200B}003", false], ['1 500,50', false],
+    ['خمسة آلاف', false], ['خَمسة ألاف', false], ['خمس تلاف', false], ['ألف جنيه', false], ['ألفين', false], ['بألف', false], ['والألفان', false], ['مليون', false], ['المليارات', false], ['مية جنيه', false],
+    ['ميت جنيه', false], ['خمسمية', false], ['ربعميت جنيه', false], ['ثلاثمائة', false], ['تلات مية', false], ['مئتي جنيه', false], ['متين جنيه', true], ['المئات', false],
+    ['One of the two, both twice, for the first time', true], ['Three categories in twenty days', true], ['The grand total', true], ['تصنيفين من تلاتة، مرة واحدة', true],
+    ['المية والكهربا', true], ['كمية يومية', true], ['اختلاف الخدمية', true], ['مصاريف ألف ليلة', true], ['ألف ليلة ب 1500.50', true],
+    ['5 meals', true], ['5 مرات', true], ['25 percent', true], ['5 percent', false], ['٢٥ في المية', true], ['25 بالمئة', true], ['5 بالمية', false],
+    // With a currency that is not its own.
+    ['1500.50 EGP', true], ['EGP 1,500.50', true], ['1500.50 Egyptian pounds', true], ['E£1,500.50', true], ['1500.50 L.E.', true], ['LE 1500.50', true], ['1500.50 ج.م.', true], ['1500.50 جنيهًا', true],
+    ['١٥٠٠٫٥٠ جنيه مصري', true], ['$5', true], ['5 US dollars', true], ['٥ دولارات', true], ['5.00 USD and EGP 1500.50', true], ['1500.50 pounds, 5 days late', true], ['USD 5, EGP 300,000', true],
+    ['5 days in pounds', true], ['Try 5 days', true], ['All 5 of them', true], ['300,000 is what the dollars are not in', true],
+    ['1500.50 USD', false], ['USD 1500.50', false], ['$1,500.50', false], ['1,500.50$', false], ['1500.50 dollars', false], ['1500.50 US dollars', false], ['1500.50 in dollars', false], ['1500.50 €', false],
+    ['1500.50 Sudanese pounds', false], ['1500.50 دولار', false], ['١٥٠٠٫٥٠ بالدولار', false], ['1500.50 ريال', false], ['1500.50 جنيه سوداني', false], ['1500.50 د.إ', false], ['1500.50 SAR', false],
+    ['5 EGP', false], ['5 pounds', false], ['٥ جنيه', false], ['25 EGP', false], ['1500.50 USD and 5.00 EGP', false], ['1500.50 piasters', false], ['1500.50 قرش', false], ['2026 EGP', false],
 ]);
 
 it('writes in the language of the app', function () {
