@@ -37,7 +37,7 @@ Do not upgrade or swap any of these inside a work package.
 /apps/api     Laravel API (the super-admin endpoints included)
 /apps/web     Nuxt app: marketing pages at /, the product under /app, the super-admin panel under /admin
 /apps/mobile  Flutter app (Android + iOS)
-/packages/contracts OpenAPI files per module + capabilities schema (source of truth)
+/packages     contracts: OpenAPI files per module + capabilities schema (source of truth)
 /docs         Specs (see index at the bottom)
 /infra        Production and staging stack (Docker Compose, Caddy), dev database setup
 /tools        Store listing tools (Google Play, App Store Connect)

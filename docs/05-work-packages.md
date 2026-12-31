@@ -14,9 +14,9 @@ api track  ──> contract + implementation merged to develop
 
 | Track | Branch | Owns |
 |---|---|---|
-| api | `wp/<id>-api` | `/api/app/Modules/<Folder>/`, `/packages/contracts/openapi/<module>.yaml` |
-| web | `wp/<id>-web` | `/web/layers/<module>/` |
-| mobile | `wp/<id>-mobile` | `/mobile/lib/features/<module>/` + one line in `feature_registry.dart` |
+| api | `wp/<id>-api` | `/apps/api/app/Modules/<Folder>/`, `/packages/contracts/openapi/<module>.yaml` |
+| web | `wp/<id>-web` | `/apps/web/layers/<module>/` |
+| mobile | `wp/<id>-mobile` | `/apps/mobile/lib/features/<module>/` + one line in `feature_registry.dart` |
 
 Rules:
 

@@ -170,7 +170,7 @@ It builds on the same pieces, without workspaces or capabilities:
 
 ## Tests
 
-`tests/fixtures/data.ts` holds sample answers, checked against `/contracts` by `tests/unit/contract.test.ts`.
+`tests/fixtures/data.ts` holds sample answers, checked against `/packages/contracts` by `tests/unit/contract.test.ts`.
 `tests/support/fake-api.ts` plays the API with them; `open('/en/app', new FakeApi())` from `tests/support/nuxt.ts`
 mounts the whole app at an address, and `stubApi(page)` from `tests/e2e/support.ts` does the same in the browser.
 

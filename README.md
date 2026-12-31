@@ -11,7 +11,7 @@ The specification is in [`docs/`](docs/00-scope.md); [`CLAUDE.md`](CLAUDE.md) ho
 | [`apps/api/`](apps/api/README.md) | Laravel 13 API (PHP 8.5, PostgreSQL 17, Redis, Horizon), including the super-admin endpoints |
 | [`apps/web/`](apps/web/README.md) | Nuxt 4 app: marketing pages at `/`, the product under `/app`, the super-admin panel under `/admin` |
 | [`apps/mobile/`](apps/mobile/README.md) | Flutter app for Android and iOS, and its store listing in `apps/mobile/store/` |
-| [`contracts/`](packages/contracts/README.md) | OpenAPI file per module: the source of truth for web and mobile |
+| [`packages/contracts/`](packages/contracts/README.md) | OpenAPI file per module: the source of truth for web and mobile |
 | [`docs/`](docs/00-scope.md) | Scope, architecture, data model, API, modules, work packages, [store releases](docs/store-release.md) |
 | [`infra/`](infra/deploy/README.md) | What a server needs for a release (Docker Compose, Caddy), and the dev database setup |
 | [`tools/store/`](tools/store/README.md) | Pushes the store listing to Google Play and App Store Connect |
