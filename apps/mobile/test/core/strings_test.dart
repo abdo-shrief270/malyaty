@@ -60,7 +60,12 @@ void main() {
       for (final action in ['up', 'down', 'show', 'hide']) 'home.arrange.$action',
       for (final platform in ['web', 'android', 'ios']) 'devices.platform.$platform',
       for (final code in ['ar', 'en']) 'language.$code',
-      for (final type in ['personal', 'business']) ...['workspace.type.$type', 'workspace.type.${type}_help'],
+      for (final type in ['personal', 'business']) 'workspace.type.$type',
+      for (final persona in ['essentials', 'freelancer', 'business']) ...[
+        'workspace.persona.$persona',
+        'workspace.persona.${persona}_help',
+      ],
+      for (final persona in ['essentials', 'freelancer']) 'workspace.name_default.$persona',
       for (final action in ['view', 'create', 'update', 'delete', 'approve', 'export', 'manage'])
         'permission.action.$action',
       for (final metric in ['ai_credits', 'storage_bytes', 'webhook_events', 'api_requests', 'members'])
@@ -96,6 +101,8 @@ void main() {
       'home.widget',
       'language',
       'workspace.type',
+      'workspace.persona',
+      'workspace.name_default',
       'permission',
       'usage.metric',
     };

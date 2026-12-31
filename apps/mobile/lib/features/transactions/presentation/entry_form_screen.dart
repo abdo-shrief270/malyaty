@@ -539,7 +539,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   }
 
   Future<void> _pickContact() async {
-    final picked = await pickContact(context, current: _draft!.contact, allowNone: true);
+    final picked = await pickContact(
+      context,
+      current: _draft!.contact,
+      allowNone: true,
+      moneyIn: _draft!.type == TransactionType.income,
+    );
     if (picked != null && mounted) setState(() => _draft!.contact = picked.contact);
   }
 

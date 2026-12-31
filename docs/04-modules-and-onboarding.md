@@ -168,7 +168,9 @@ The defaults are in `Entitlements\Support\PersonaDefaults` and
 wins over them. A switch changes navigation and home actions; it leaves modules
 and categories as they are. On web, sign-up is two pages: who it is for
 (`/app/workspaces/new`), then the first accounts and balances
-(`/app/accounts/start`, which a layer names with `registerFirstStep`).
+(`/app/accounts/start`, which a layer names with `registerFirstStep`). The phone
+app has the same two screens; there a feature names the second one with
+`Feature.firstStep`.
 
 ### Situation questions
 

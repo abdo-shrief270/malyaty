@@ -557,6 +557,73 @@ final dueProvider = Provider.autoDispose.family<AsyncValue<Loaded<Due>>, String>
 );
 
 // ---------------------------------------------------------------------------------------------------------------
+// The home page
+
+/// The two widgets of the home page: `dues_receivable` and `dues_payable`.
+String openDuesKey(DueDirection direction) => 'dues_${direction.name}';
+
+/// What is still owed each way, from one request for the widgets that are on the home page. The last answer is kept on the
+/// phone for display, for one user in one workspace.
+class OpenDuesLoader extends AsyncNotifier<Owned<Json>> with _KeepsRefusal<Json> {
+  @override
+  Future<Owned<Json>> build() async {
+    final owner = ref.watch(contactsOwnerProvider);
+    final userId = ref.watch(_userIdProvider);
+    final workspaceId = ref.watch(currentWorkspaceIdProvider);
+    // Not `watch`: the figures stay on the screen while they load again.
+    ref.listen(contactsChangesProvider, (_, _) => ref.invalidateSelf());
+    _followPayments();
+    // The member arranged the home page, or pulled it down. In another workspace they come after this was asked for the
+    // first time, and until then there was nothing to ask.
+    ref.listen(capabilitiesProvider, (before, now) {
+      if (now.value != null && !identical(before?.value, now.value)) ref.invalidateSelf();
+    });
+    final load = ++_load;
+    final offered = {...?ref.read(capabilitiesProvider).value?.widgets.map((entry) => entry.key)};
+    final keys = [...DueDirection.values.map(openDuesKey).where(offered.contains)];
+    if (userId.isEmpty || workspaceId == null || keys.isEmpty) return (owner: owner, value: const <String, dynamic>{});
+    final cache = ref.read(displayCacheProvider);
+    final session = ref.read(sessionProvider.notifier);
+    final name = 'dues.home.$userId.$workspaceId';
+    void keep(Json json) {
+      if (session.isUser(userId)) unawaited(cache.write(name, json));
+    }
+
+    try {
+      final data = await ref.read(contactsApiProvider).widgetsRaw(keys);
+      _answered(load);
+      final value = {for (final key in keys) key: data[key]};
+      keep(value);
+      return (owner: owner, value: value);
+    } on ApiFailure catch (failure) {
+      if (failure is ForbiddenFailure) keep(const {});
+      _failed(load, owner, failure);
+      final last = _shown;
+      if (last != null && last.owner == owner && last.value.isNotEmpty) return last;
+      final cached = cache.read(name);
+      if (cached == null || cached.isEmpty) rethrow;
+      return (owner: owner, value: cached);
+    }
+  }
+}
+
+final openDuesLoaderProvider = AsyncNotifierProvider.autoDispose<OpenDuesLoader, Owned<Json>>(OpenDuesLoader.new);
+
+/// What is still owed one way: loading, failed, null when the API has no data for it, or the figures.
+final openDuesProvider = Provider.autoDispose.family<AsyncValue<OpenDues?>, DueDirection>((ref, direction) {
+  final loader = ref.watch(openDuesLoaderProvider);
+  final loaded = _onlyOf(loader, ref.watch(contactsOwnerProvider));
+  // Shown again a moment ago: it is on its way.
+  if (loaded.value case final json? when !json.containsKey(openDuesKey(direction)) && loader.isLoading) {
+    return const AsyncLoading();
+  }
+  return loaded.whenData((json) {
+    final data = json[openDuesKey(direction)];
+    return data is Json ? OpenDues.fromJson(data) : null;
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 // The people of the workspace
 
 // By owner, so that one workspace's members are never offered in the next.

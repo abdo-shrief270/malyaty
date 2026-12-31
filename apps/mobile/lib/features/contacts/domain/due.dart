@@ -243,6 +243,41 @@ class DueTotals {
   final List<String> unconverted;
 }
 
+/// What is still owed in one direction, as the home page shows it (`DashboardOpenDues` in packages/contracts/openapi/dashboard.yaml).
+class OpenDues {
+  const OpenDues({
+    required this.remaining,
+    required this.late,
+    required this.lateCount,
+    required this.isConverted,
+    required this.unconverted,
+  });
+
+  factory OpenDues.fromJson(Json json) => OpenDues(
+    remaining: Money.fromJson(asJson(json['remaining'])),
+    late: Money.fromJson(asJson(json['late'])),
+    lateCount: asInt(json['late_count']),
+    isConverted: asBool(json['is_converted']),
+    unconverted: asStringList(json['unconverted_currencies']),
+  );
+
+  /// In the base currency.
+  final Money remaining;
+
+  /// The part of it whose day has passed.
+  final Money late;
+
+  /// How many are late, also in a currency without a rate.
+  final int lateCount;
+  final bool isConverted;
+
+  /// Currencies without a rate: they are in neither amount.
+  final List<String> unconverted;
+
+  /// False when there is something, and nothing of it could be converted.
+  bool get hasTotal => unconverted.isEmpty || remaining.amount != 0;
+}
+
 /// Which dues a list shows, by what became of them.
 enum DueState {
   owed([DueStatus.open, DueStatus.partial]),

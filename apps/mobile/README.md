@@ -82,6 +82,7 @@ user picks another) and `LOCK_MAX_ATTEMPTS` (wrong PINs before the user is signe
          onSelected: (context, ref) => openNotifications(context),
        ),
      ],
+     firstStep: (_) => const FirstBalancesScreen(),                 // rarely: what a new workspace fills in first
      onStart: (ref) => ref.read(oldReportsProvider),                // rarely: what an earlier run left on the phone
    );
    ```
@@ -92,6 +93,9 @@ A home widget needs the string `home.widget.<key>` in both languages: its name o
 
 The shell shows a key only when `GET /me/capabilities` names it, and ignores keys nobody registered. `icons` adds an
 icon name the shell does not know. The first feature to register a key keeps it.
+
+`firstStep` is the screen that opens over the home page of a workspace somebody just created (the first accounts). The
+first feature that has one wins. It has to close itself when there is nothing to do, and can always be left for later.
 
 `onStart` runs once, right after the app's first frame, also when nobody is signed in and before the capabilities are
 there. It is for cleaning up what an earlier run may have left on the phone, and for handing another feature what it shows on

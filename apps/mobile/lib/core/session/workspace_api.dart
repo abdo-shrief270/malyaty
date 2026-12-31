@@ -17,6 +17,7 @@ class WorkspaceApi {
   /// never be changed afterwards.
   Future<Workspace> create({
     required String type,
+    required String persona,
     required String name,
     String? baseCurrency,
     String? country,
@@ -24,23 +25,32 @@ class WorkspaceApi {
   }) async {
     final json = await _api.post(
       '/workspaces',
-      body: {'type': type, 'name': name, 'base_currency': ?baseCurrency, 'country': ?country, 'timezone': ?timezone},
+      body: {
+        'type': type,
+        'persona': persona,
+        'name': name,
+        'base_currency': ?baseCurrency,
+        'country': ?country,
+        'timezone': ?timezone,
+      },
       workspace: false,
     );
     return Workspace.fromJson(asJson(json['data']));
   }
 
-  /// `PATCH /workspaces/{id}`: needs `tenancy.manage`. The kind and the base currency never change.
+  /// `PATCH /workspaces/{id}`: needs `tenancy.manage`. The type and the base currency never change, and [persona] only
+  /// between `essentials` and `freelancer`.
   Future<Workspace> update(
     String id, {
     required String name,
     required String country,
     required String timezone,
     required String locale,
+    String? persona,
   }) async {
     final json = await _api.patch(
       '/workspaces/$id',
-      body: {'name': name, 'country': country, 'timezone': timezone, 'locale': locale},
+      body: {'name': name, 'country': country, 'timezone': timezone, 'locale': locale, 'persona': ?persona},
     );
     return Workspace.fromJson(asJson(json['data']));
   }

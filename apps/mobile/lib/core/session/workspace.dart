@@ -25,6 +25,7 @@ class Workspace {
   const Workspace({
     required this.id,
     required this.type,
+    required this.persona,
     required this.name,
     required this.ownerId,
     required this.baseCurrency,
@@ -37,6 +38,8 @@ class Workspace {
   factory Workspace.fromJson(Json json) => Workspace(
     id: asString(json['id']),
     type: asString(json['type'], 'personal'),
+    // What an older version of the app kept on the phone does not have it.
+    persona: asString(json['persona'], json['type'] == 'business' ? 'business' : 'essentials'),
     name: asString(json['name']),
     ownerId: asString(json['owner_id']),
     baseCurrency: asString(json['base_currency']),
@@ -50,6 +53,10 @@ class Workspace {
 
   /// `personal` or `business`.
   final String type;
+
+  /// Who it is for: `essentials` (personal money), `freelancer` or `business`. It decides what a workspace starts with
+  /// and what its home page puts first, never what somebody may do.
+  final String persona;
   final String name;
   final String ownerId;
   final String baseCurrency;
@@ -63,6 +70,7 @@ class Workspace {
   Json toJson() => {
     'id': id,
     'type': type,
+    'persona': persona,
     'name': name,
     'owner_id': ownerId,
     'base_currency': baseCurrency,

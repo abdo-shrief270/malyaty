@@ -40,11 +40,13 @@ Map<String, dynamic> roleSummaryJson([String key = 'owner', String name = 'Owner
 Map<String, dynamic> workspaceJson({
   String id = '01WSHOME',
   String type = 'personal',
+  String? persona,
   String name = 'My account',
   String role = 'owner',
 }) => {
   'id': id,
   'type': type,
+  'persona': persona ?? (type == 'business' ? 'business' : 'essentials'),
   'name': name,
   'owner_id': '01USER',
   'base_currency': 'EGP',
