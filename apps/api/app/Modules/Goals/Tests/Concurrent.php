@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Auth\Models\User;
 use App\Modules\Goals\Actions\AddContribution;
 use App\Modules\Goals\Actions\DeleteGoal;
 use App\Modules\Goals\Actions\RemoveContribution;
@@ -15,6 +16,7 @@ use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Support\PermissionResolver;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
@@ -64,6 +66,8 @@ if (getenv('CONCURRENT_GOALS') !== false && ! function_exists('test')) {
     $answers = $context->runAs(Workspace::query()->findOrFail($workspaceId), function () use ($context, $userId, $pause, $pieces): array {
         $role = WorkspaceMember::query()->where('user_id', $userId)->with('role.permissions')->firstOrFail()->role;
         $context->actingAs($userId, $role->key, app(PermissionResolver::class)->for($role));
+        // The policies ask about them.
+        Auth::setUser(User::query()->findOrFail($userId));
         if ($pause === 0) {
             echo 'started';
 

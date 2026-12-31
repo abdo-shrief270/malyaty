@@ -53,6 +53,8 @@ paths:
       summary: Start saving for something
       description: Needs `goals.create`.
       security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
       requestBody:
         required: true
         content:
@@ -71,7 +73,12 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/GoalResponse" } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "409":
+          description: "`idempotency_in_progress`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`. `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /goals/{id}:
     parameters:
@@ -179,7 +186,7 @@ paths:
                   anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }]
                   description: >-
                     A posted transaction in a shared account, of any type, in the currency of the goal. All contributions that name it, over all goals, are not more
-                    than its amount.
+                    than its amount. The two sides of a transfer are the same money, so what names either counts for both.
       responses:
         "201":
           description: Noted.

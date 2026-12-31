@@ -23,8 +23,13 @@ final class FollowTransaction
             return; // Posted only now: nothing could name it yet.
         }
         $transaction = $event->transaction;
-        $goalIds = GoalContribution::query()->where('transaction_id', $transaction->id)->select('goal_id');
-        $goals = Goal::query()->whereIn('id', $goalIds)->orderBy('id')->lock('for no key update')->get();
+        // It is locked, so nobody names it now. Most are named by nothing, and ask for no turn.
+        $goalIds = GoalContribution::query()->where('transaction_id', $transaction->id)->distinct()->pluck('goal_id')->all();
+        if ($goalIds === []) {
+            return;
+        }
+        $this->book->takeTurn();
+        $goals = Goal::query()->whereKey($goalIds)->orderBy('id')->lock('for no key update')->get();
         if ($goals->isEmpty()) {
             return;
         }

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('tenant')->whereUlid(['id', 'contribution'])->group(function (): void {
     Route::get('goals', [GoalController::class, 'index']);
-    Route::post('goals', [GoalController::class, 'store']);
+    Route::post('goals', [GoalController::class, 'store'])->middleware('idempotent');
     Route::get('goals/{id}', [GoalController::class, 'show']);
     Route::patch('goals/{id}', [GoalController::class, 'update']);
     Route::delete('goals/{id}', [GoalController::class, 'destroy']);

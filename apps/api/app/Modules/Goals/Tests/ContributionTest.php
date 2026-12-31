@@ -11,10 +11,12 @@ use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Reports/Tests/Helpers.php';
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-20 10:00:00');
@@ -121,6 +123,39 @@ it('takes any posted transaction in the currency of the goal', function () {
     }
 });
 
+it('puts the money of a transfer aside once, whichever side is named', function () {
+    [$out, $in] = Transactions::transfer($this->workspace, $this->account, $there = Accounts::make($this->workspace), 100);
+    ($this->add)(['amount' => money(60), 'transaction_id' => $out->id])->assertCreated();
+    ($this->add)(['amount' => money(41), 'transaction_id' => $in->id])->assertValidationFailed(['amount'])->assertContract();
+    ($this->add)(['amount' => money(40), 'transaction_id' => $in->id])->assertCreated();
+    $patch = fn (int $amount) => ($this->client)()->patchJson("/api/v1/transactions/{$in->id}", ['amount' => money($amount)]);
+    $patch(99)->assertApiError(409, 'transaction_in_use');
+    $patch(101)->assertOk();
+
+    // Between two currencies it is a part of either side.
+    Rates::feed('2026-12-01', ['EGP' => '50']);
+    $dollars = Accounts::make($this->workspace, ['currency' => 'USD']);
+    [$out, $in] = Transactions::transfer($this->workspace, $this->account, $dollars, 5000, ['received' => Money::of(101, 'USD')]);
+    $abroad = goalOf($this->workspace, data: ['target' => Money::of(500, 'USD')]);
+    ($this->add)(['amount' => money(2500), 'transaction_id' => $out->id])->assertCreated();
+    ($this->add)(['amount' => money(51, 'USD'), 'transaction_id' => $in->id], goal: $abroad)->assertValidationFailed(['amount']);
+    ($this->add)(['amount' => money(50, 'USD'), 'transaction_id' => $in->id], goal: $abroad)->assertCreated();
+
+    // The other side is somebody's own later, and still the same money.
+    $member = Tenants::member($this->workspace);
+    [$out, $in] = Transactions::transfer($this->workspace, $this->account, $own = Accounts::make($this->workspace, as: $member), 100);
+    ($this->add)(['amount' => money(100), 'transaction_id' => $in->id], $member)->assertCreated();
+    Tenants::within($this->workspace, fn () => app(UpdateAccount::class)->handle($own, ['visibility' => 'private']), as: $member);
+    ($this->add)(['amount' => money(1), 'transaction_id' => $out->id])->assertValidationFailed(['amount']);
+});
+
+it('tells nothing of what is taken back', function () {
+    DB::beginTransaction();
+    ($this->add)(['amount' => money(1000)])->assertCreated();
+    DB::rollBack();
+    expect($this->raised)->toBe([])->and(goalState($this->workspace, $this->goal))->toBe(['active', 0]);
+});
+
 it('takes no private transaction, and hides one that is hidden later', function () {
     $member = Tenants::member($this->workspace);
     $private = Transactions::income($this->workspace, Accounts::make($this->workspace, ['visibility' => 'private'], as: $member), 100, as: $member);
@@ -176,6 +211,19 @@ it('counts as savings in the percentages, without what was spent or cancelled', 
     expect($aside())->toBe([630, ['USD']]);
     ($this->client)()->postJson("/api/v1/transactions/{$void->id}/void", ['reason' => 'x'])->assertOk();
     expect($aside())->toBe([230, ['USD']]);
+
+    // Who may not see goals learns nothing of them, and not from the sums either.
+    $planner = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Planner', ['budgets.view', 'transactions.view', 'accounts.view']));
+    $status = fn ($user) => ($this->client)($user)->getJson('/api/v1/budgets/status')->assertOk()->assertContract()->json('data');
+    $of = fn (array $savings): array => [$savings['set_aside'] ?? null, $savings['spent']['amount'], $savings['left']['amount'], $savings['percent']];
+    [$all, $some] = [$status($this->owner), $status($planner)];
+    expect($of($all['percentage']['groups'][2]))->toBe([money(230), 230, -224, 3833])->and($of($some['percentage']['groups'][2]))->toBe([null, 0, 6, 0])
+        ->and($some['percentage']['unconverted_currencies'])->toBe([])->and($some['percentage']['groups'][0]['set_aside'])->toBe(money(0))
+        ->and([$all['total']['spent'], $some['total']['spent']])->toBe([money(237), money(7)]);
+    foreach ([[$this->owner, 230], [$planner, 0]] as [$user, $spent]) {
+        $rows = widgetFor($this, $this->workspace, $user, 'budgets')['rows'];
+        expect(array_column($rows, 'spent', 'id')['savings'])->toBe(money($spent));
+    }
     ($this->client)()->deleteJson("/api/v1/goals/{$this->goal->id}")->assertNoContent();
     expect($aside())->toBe([100, ['USD']]);
     Features::disable($this->workspace, 'goals');

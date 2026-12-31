@@ -11,14 +11,15 @@ use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Transactions\Models\Transaction;
-use App\Modules\Transactions\Support\EntryTransactions;
+use App\Modules\Transactions\Support\TransactionBook;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** Notes that money was put aside for a goal. */
 final class AddContribution
 {
     public function __construct(
-        private readonly EntryTransactions $transactions,
+        private readonly TransactionBook $transactions,
         private readonly GoalBook $book,
         private readonly ExchangeRates $rates,
         private readonly WorkspaceContext $context,
@@ -67,11 +68,10 @@ final class AddContribution
 
     private function transaction(string $id): Transaction
     {
-        $transaction = $this->transactions->one($id);
-        // Two goals that take from it add up one after the other, and an account that is just being hidden is waited for: that does not
-        // stop at the lock above. So decide on what this one reads.
-        $transaction = Transaction::query()->lock('for no key update')->findOrFail($transaction->id);
-        if ($transaction->isPrivate()) {
+        $id = Str::lower($id);
+        // With its account, which may just be being hidden, and with both sides of a transfer: they are the same money.
+        $transaction = $this->transactions->lock([$id])[$id] ?? null;
+        if ($transaction === null || $transaction->isPrivate()) {
             // What was put in is for everybody. The same answer as for a transaction that is not there.
             throw Refused::field('transaction_id', 'transactions::errors.transaction_unknown');
         }

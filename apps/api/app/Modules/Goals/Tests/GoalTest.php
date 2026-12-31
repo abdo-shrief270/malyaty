@@ -51,6 +51,14 @@ it('makes, shows, changes and deletes a goal', function () {
     expect(Tenants::within($this->workspace, fn () => Goal::query()->withTrashed()->count()))->toBe(1);
 });
 
+it('makes it once for the same key', function () {
+    $post = fn (string $name) => ($this->client)()->withHeader('Idempotency-Key', 'one')->postJson('/api/v1/goals', [...$this->data, 'name' => $name]);
+    $first = $post('Car')->assertCreated()->assertContract()->json();
+    expect($post('Car')->assertCreated()->json())->toBe($first);
+    $post('Boat')->assertApiError(422, 'idempotency_key_reused')->assertContract();
+    ($this->client)()->getJson('/api/v1/goals')->assertOk()->assertJsonCount(1, 'data');
+});
+
 it('refuses bad input', function (array $data, string $field) {
     ($this->client)()->postJson('/api/v1/goals', [...$this->data, ...$data])->assertValidationFailed([$field])->assertContract();
     ($this->client)()->patchJson('/api/v1/goals/'.goalOf($this->workspace)->id, $data)->assertValidationFailed([$field])->assertContract();
