@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File, FileSystemException;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -24,6 +25,15 @@ class UploadFile {
 
   /// The name of the form field.
   final String field;
+
+  /// What is in it, for a picture that has to be made smaller first. Throws a [FileFailure] when it is gone.
+  Future<Uint8List> read() async {
+    try {
+      return _bytes ?? await File(_path!).readAsBytes();
+    } on FileSystemException {
+      throw const FileFailure();
+    }
+  }
 
   Future<http.MultipartFile> _part() async => _bytes != null
       ? http.MultipartFile.fromBytes(field, _bytes, filename: name)

@@ -293,6 +293,8 @@ void main() {
     test('a file that is gone is said so, before anything is sent', () async {
       const gone = UploadFile.path('/no/such/file.jpg', name: 'file.jpg');
       await expectLater(client().upload('/attachments', files: [gone]), throwsA(isA<FileFailure>()));
+      await expectLater(gone.read(), throwsA(isA<FileFailure>()));
+      expect(utf8.decode(await picture.read()), 'PICTURE');
       expect(api.requests, isEmpty);
     });
   });
