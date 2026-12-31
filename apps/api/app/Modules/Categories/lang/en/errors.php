@@ -22,5 +22,6 @@ return [
     'tag_name_invalid' => 'The name of a tag has 1 to :max characters, and at least one of them can be seen.',
     'category_unknown' => 'This category does not exist in this workspace.',
     'category_is_archived' => 'This category is archived. Choose another one.',
+    'category_is_not_counted' => 'Money lent or paid back does not count as spending. Choose another category.',
     'category_of_other_kind' => 'This category is of the other type. Choose an income category for income and an expense category for an expense.',
 ];

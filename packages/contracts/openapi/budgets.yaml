@@ -15,6 +15,7 @@
 # limits, envelopes and targets are the same for all. A split transaction counts line by line. Every amount is in the base currency; one in another currency is
 # `422 validation_failed`.
 #
+# A category that does not count (`is_counted` false, such as money lent) gets no budget: `422` on its field.
 # A category stands for its sub-categories too. Both can have a budget, and then each counts what is under it. No total adds the two up.
 #
 # Rights: `budgets.view` reads, `budgets.create` adds, `budgets.update` and `budgets.delete` reach the budgets the caller made, with

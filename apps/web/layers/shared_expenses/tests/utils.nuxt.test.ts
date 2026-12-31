@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { divideAmount, percentText, readPercent } from '#layers/shared_expenses/app/utils/division'
+import { divideAmount, percentText, readPercentHundredths } from '#layers/shared_expenses/app/utils/division'
 
 // The rule of /packages/contracts/openapi/shared_expenses.yaml, with the numbers of the API's own tests.
 describe('how an amount is divided', () => {
@@ -33,7 +33,7 @@ describe('a percentage', () => {
     ['x', null],
     ['', null],
   ])('reads %s', (text, hundredths) => {
-    expect(readPercent(text)).toBe(hundredths)
+    expect(readPercentHundredths(text)).toBe(hundredths)
   })
 
   it('is written as the API takes it', () => {

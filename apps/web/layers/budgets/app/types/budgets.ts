@@ -59,7 +59,8 @@ export interface BudgetGroupMonth extends BudgetUsage {
   target_percent: number
   spending: Money
   /** What was put aside for goals. Only `savings` has it. */
-  set_aside: Money
+  /** Null for a member who may not see the goals; then it is in no other number either. */
+  set_aside: Money | null
   thresholds_passed: number[]
   categories: BudgetSpentCategory[]
 }

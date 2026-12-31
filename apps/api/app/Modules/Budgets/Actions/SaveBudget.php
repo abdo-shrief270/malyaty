@@ -107,7 +107,7 @@ final class SaveBudget
     {
         $id = (string) $budget->scope_id;
         if ($budget->isOfCategory()) {
-            $this->categories->one($id, Category::EXPENSE, 'scope_id');
+            $this->categories->one($id, Category::EXPENSE, 'scope_id', countedOnly: true);
 
             return;
         }

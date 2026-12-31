@@ -106,7 +106,7 @@ export function useBudgetSetup() {
   }
 
   // --- what it comes to -------------------------------------------------------------------------------------------------
-  const percents = computed(() => GROUPS.map((group) => readPercent(targets[group])))
+  const percents = computed(() => GROUPS.map((group) => readWholePercent(targets[group])))
   const percentSum = computed(() => percents.value.reduce<number>((sum, percent) => sum + (percent ?? 0), 0))
   const wantedTargets = computed<BudgetTargets | null>(() => {
     const [needs, wants, savings] = percents.value

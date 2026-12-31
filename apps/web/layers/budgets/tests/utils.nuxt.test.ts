@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addBudgetMonths, budgetMonthDays, budgetMonthName, isBudgetMonth } from '#layers/budgets/app/utils/budget-months'
 import { commonSwitch, followPlan, limitRows, newPlanRow, suggestedRows, thresholdsWith } from '#layers/budgets/app/utils/budget-plan'
-import { percentPart, readPercent, standingOf, sumUnits, toSpend, usedPart } from '#layers/budgets/app/utils/budget-usage'
+import { percentPart, readWholePercent, standingOf, sumUnits, toSpend, usedPart } from '#layers/budgets/app/utils/budget-usage'
 import * as data from './fixtures/budgets'
 import { BudgetsApi } from './support/budgets-api'
 
@@ -41,7 +41,7 @@ describe('what a budget comes to', () => {
     expect(standingOf(data.usage(0, 0), [])).toBe('fine')
   })
   it('reads whole percents in any digits', () => {
-    expect(['50', '٣٠', '20%', '20.0', '33.3', '101', '-5', '', 'x'].map(readPercent)).toEqual([50, 30, 20, 20, null, null, null, null, null])
+    expect(['50', '٣٠', '20%', '20.0', '33.3', '101', '-5', '', 'x'].map(readWholePercent)).toEqual([50, 30, 20, 20, null, null, null, null, null])
   })
 })
 

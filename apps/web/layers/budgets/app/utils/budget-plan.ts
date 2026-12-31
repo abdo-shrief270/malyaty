@@ -36,7 +36,7 @@ export const envelopeRows = (envelopes: Envelope[]): PlanRow[] =>
 export function suggestedRows(categories: Category[], spent: ReadonlyMap<string, unknown> | null): PlanRow[] {
   const main = categoryTree(categories, 'expense')
     .map((node) => node.category)
-    .filter((category) => !category.is_archived)
+    .filter((category) => !category.is_archived && category.is_counted)
   const used = main.filter((category) => spent?.has(category.id))
   return (used.length ? used : main.slice(0, 6)).map(newPlanRow)
 }

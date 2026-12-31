@@ -33,7 +33,7 @@ export function standingOf({ left, percent }: BudgetUsage, passed: readonly numb
 }
 
 /** The whole percent somebody typed, 0 to 100, in any digits. Null when it is none. */
-export function readPercent(text: string): number | null {
+export function readWholePercent(text: string): number | null {
   const typed = readNumber(text.replace(/[%٪]/g, ''))
   if (!typed || typed.negative || /[1-9]/.test(typed.fraction) || typed.whole.length > 3) return null
   const percent = Number(typed.whole)

@@ -29,13 +29,13 @@ export function useSplitShares(total: () => number | null, split: SharedExpense 
 
   const method = ref<SplitMethod>(split?.split_method ?? 'equal')
   // In the order of the API: which part gets what is left over depends on it.
-  const known = split?.shares.map(({ contact, amount, percent, due }) => person(contact, { amount: amount.amount, percent: percent ? percentText(readPercent(percent) ?? 0) : '', due })) ?? []
+  const known = split?.shares.map(({ contact, amount, percent, due }) => person(contact, { amount: amount.amount, percent: percent ? percentText(readPercentHundredths(percent) ?? 0) : '', due })) ?? []
   /** Whoever paid takes a part when it is split equally: a split from elsewhere may be without. */
   const withMe = ref(!split || known.some(({ contact }) => !contact))
   const people = ref<SplitPerson[]>(known.some(({ contact }) => !contact) ? known : [person(null), ...known])
   const others = computed(() => people.value.filter(({ contact }) => contact))
 
-  const percentOf = ({ percent }: SplitPerson): number | null => readPercent(percent)
+  const percentOf = ({ percent }: SplitPerson): number | null => readPercentHundredths(percent)
   const takenPercent = computed(() => others.value.reduce((sum, one) => sum + (percentOf(one) ?? 0), 0))
   const takenAmount = computed(() => sumOf(others.value.map(({ amount }) => Math.max(0, amount ?? 0))))
   const isOver = computed(() => (method.value === 'percent' ? takenPercent.value > WHOLE_PERCENT : method.value === 'exact' && total() !== null && takenAmount.value > BigInt(total()!)))

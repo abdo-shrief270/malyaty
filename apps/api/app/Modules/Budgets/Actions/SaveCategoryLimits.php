@@ -39,7 +39,7 @@ final class SaveCategoryLimits
                 $ids["limits.{$index}.category_id"] = $id;
                 $this->book->ensureBase($limits[$id]['amount'], "limits.{$index}.amount");
             }
-            $this->categories->many($ids, Category::EXPENSE, array_map(strval(...), $budgets->keys()->all()));
+            $this->categories->many($ids, Category::EXPENSE, array_map(strval(...), $budgets->keys()->all()), countedOnly: true);
 
             foreach ($limits as $id => $data) {
                 $budget = $budgets->get($id) ?? new Budget(['scope_type' => Budget::CATEGORY, 'scope_id' => $id, 'currency' => $this->book->currency(),

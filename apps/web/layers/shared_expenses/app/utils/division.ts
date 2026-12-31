@@ -19,7 +19,7 @@ export function divideAmount(total: number, weights: number[]): number[] {
 export const WHOLE_PERCENT = 100_00
 
 /** `33.33` as 3333 hundredths, read as people type it; null when it is no percentage with at most two decimals. */
-export function readPercent(text: string): number | null {
+export function readPercentHundredths(text: string): number | null {
   const typed = readNumber(text.replace(/[%٪]/g, ''))
   if (!typed || typed.negative || typed.fraction.length > 2 || typed.whole.length > 3) return null
   const hundredths = Number(typed.whole + typed.fraction.padEnd(2, '0'))

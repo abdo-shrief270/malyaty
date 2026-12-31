@@ -3,6 +3,7 @@
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Budgets\Models\Budget;
 use App\Modules\Budgets\Models\BudgetAmount;
+use App\Modules\Categories\Actions\EnsureSystemCategory;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -312,3 +313,20 @@ it('shows a month that is one, at most a year ahead', function (string $month, b
     $answer = ($this->client)()->getJson("/api/v1/budgets/status?month={$month}");
     $isRight ? $answer->assertOk()->assertJsonPath('data.month', $month) : $answer->assertValidationFailed(['month'])->assertContract();
 })->with([['2027-12', true], ['2028-01', false], ['2026-13', false], ['2026-1', false], ['1999-12', false], ['2000-01', true], ['next', false]]);
+
+it('plans nothing for money that only changes hands', function () {
+    $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'budgets', 'people_ledger');
+    $lent = Tenants::within($workspace, fn () => app(EnsureSystemCategory::class)->handle('loan_lent'), as: $workspace->owner);
+    $as = fn () => Tenants::as($this, $workspace->owner, $workspace);
+    $refused = 'Money lent or paid back does not count as spending. Choose another category.';
+
+    planBy($workspace, 'category_limit');
+    $as()->postJson('/api/v1/budgets', ['scope_type' => 'category', 'scope_id' => $lent->id, 'amount' => money(1000)])
+        ->assertUnprocessable()->assertContract()->assertJsonPath('error.details.fields.scope_id.0', $refused);
+    $as()->putJson('/api/v1/budgets/category-limits', ['limits' => [['category_id' => $lent->id, 'amount' => money(1000)]]])
+        ->assertUnprocessable()->assertContract();
+    planBy($workspace, 'envelope');
+    $as()->putJson('/api/v1/envelopes', ['envelopes' => [['category_id' => $lent->id, 'amount' => money(1000)]]])
+        ->assertUnprocessable()->assertContract();
+});

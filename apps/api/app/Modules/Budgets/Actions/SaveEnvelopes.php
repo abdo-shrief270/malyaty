@@ -39,7 +39,7 @@ final class SaveEnvelopes
                     $this->book->ensureBase($envelopes[$id]['amount'], "envelopes.{$index}.amount");
                 }
             }
-            $this->categories->many($ids, Category::EXPENSE, array_map(strval(...), $known->keys()->all()));
+            $this->categories->many($ids, Category::EXPENSE, array_map(strval(...), $known->keys()->all()), countedOnly: true);
 
             $changes = [];
             foreach ($envelopes as $id => $envelope) {
