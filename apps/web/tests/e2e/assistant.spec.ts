@@ -35,6 +35,7 @@ for (const { name, prefix, dir, words } of [
 
     // Another page and back: the same chat.
     await page.getByTestId('card-open').click()
+    await expect(page).toHaveURL(/\/app\/transactions\/\w+$/)
     await page.goBack()
     await expect(page.getByTestId('card-done')).toBeVisible()
   })
