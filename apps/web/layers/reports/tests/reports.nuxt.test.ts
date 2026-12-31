@@ -274,6 +274,21 @@ describe('money in and out', () => {
     expect(view.part('[data-step="moved_out"]').find('a').exists()).toBe(false)
   })
 
+  it('has what was lent and borrowed apart from what came in and went out', async () => {
+    const api = new ReportsApi()
+    api.cashFlow = (period) => data.cashFlow(period, 100_000, () => ({ income: 9_000, expense: 4_000, loans_in: 2_000, loans_out: 5_000 }))
+    const view = await openPage(cash, api)
+    expect(view.textsOf('[data-testid="steps"] > div')).toEqual([
+      'You had EGP 1,000',
+      'In EGP +90',
+      'Out EGP -40',
+      'Lent and borrowed: in You borrowed it, or it was paid back to you. Not counted as income. EGP +20',
+      'Lent and borrowed: out You lent it, paid it back or paid it for others. Not counted as spending. EGP -50',
+      'You have EGP 1,020',
+    ])
+    expect(view.part('[data-step="loans_out"]').find('a').exists()).toBe(false)
+  })
+
   it('says nothing about hidden accounts when it is about one account', async () => {
     const api = new ReportsApi()
     api.cashFlow = (period) => data.cashFlow(period, 100_000, () => ({ moved_out: 3_000 }))
