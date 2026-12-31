@@ -19,20 +19,21 @@ it('starts a freelancer with projects, invoices and more than one currency', fun
         ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 6))->toBe(['dashboard', 'transactions', 'invoices', 'projects', 'accounts', 'dues'])
         ->and(array_slice(array_column($answer->json('widgets'), 'key'), 0, 3))->toBe(['account_balances', 'dues_receivable', 'dues_payable'])
         ->and(array_column($answer->json('widgets'), 'key'))->toContain('invoices_unpaid')
-        ->and(array_unique(array_map(fn (string $module) => $answer->json("modules.{$module}.state"), ['multi_currency', 'projects', 'invoicing', 'scheduled'])))->toBe(['enabled'])
-        ->and($answer->json('modules.time_tracking.state'))->toBe('available');
-    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->pluck('enabled_via')->all())->toBe(array_fill(0, 4, 'onboarding')));
+        ->and(array_unique(array_map(fn (string $module) => $answer->json("modules.{$module}.state"), ['multi_currency', 'projects', 'invoicing', 'scheduled', 'people_ledger'])))->toBe(['enabled'])
+        ->and($answer->json('modules.time_tracking.state'))->toBe('available')->and($answer->json('modules.shared_expenses.state'))->toBe('available');
+    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->pluck('enabled_via')->all())->toBe(array_fill(0, 5, 'onboarding')));
 });
 
-it('starts everybody else with the three things that move money', function (string $type) {
+it('starts everybody else with the three things that move money', function (string $type, string $fifth, array $states) {
     $answer = ($this->capabilities)(Tenants::workspace(null, ['type' => $type]));
 
     expect($answer->json('quick_actions'))->toBe(['transaction.expense', 'transaction.income', 'transaction.transfer'])
-        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 5))->toBe(['dashboard', 'transactions', 'scheduled', 'accounts', 'contacts'])
+        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 5))->toBe(['dashboard', 'transactions', 'scheduled', 'accounts', $fifth])
         ->and(array_column($answer->json('widgets'), 'key'))->toContain('dues_receivable', 'dues_payable')
         ->and($answer->json('modules.scheduled.state'))->toBe('enabled')
-        ->and($answer->json('modules.multi_currency.state'))->toBe('available');
-})->with(['personal', 'business']);
+        ->and($answer->json('modules.multi_currency.state'))->toBe('available')
+        ->and([$answer->json('modules.people_ledger.state'), $answer->json('modules.shared_expenses.state')])->toBe($states);
+})->with([['personal', 'people', ['enabled', 'enabled']], ['business', 'contacts', ['available', 'unavailable']]]);
 
 it('leaves what a member chose', function () {
     Tenants::as($this, $this->freelancer->owner, $this->freelancer)

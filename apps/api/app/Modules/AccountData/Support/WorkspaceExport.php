@@ -22,6 +22,8 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Projects\Models\Milestone;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Scheduled\Models\ScheduledItem;
+use App\Modules\SharedExpenses\Models\Share;
+use App\Modules\SharedExpenses\Models\SharedExpense;
 use App\Modules\TimeTracking\Models\TimeEntry;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionLine;
@@ -70,6 +72,9 @@ final class WorkspaceExport
         }
         if ($this->context->can('transactions.view')) {
             $this->transactions($user, $own, $folder);
+        }
+        if ($this->context->can('shared_expenses.view') && $this->context->can('transactions.view') && $this->context->can('dues.view')) {
+            $this->sharedExpenses($user, $own, $folder);
         }
         if ($this->context->can('projects.view')) {
             $this->projects($own, $folder);
@@ -230,6 +235,26 @@ final class WorkspaceExport
             }
         }
         $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function sharedExpenses(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'shared_expenses', ['id', 'transaction_id', 'title', 'group_label', 'currency', 'total', 'own_part', 'due_on']);
+        $shares = $this->csv($folder, 'shares', ['shared_expense_id', 'contact', 'due_id', 'currency', 'amount', 'settled']);
+        /** @var SharedExpense $split */
+        foreach ($own(SharedExpense::query()->visibleTo($user)->with(['transaction', 'shares.contact', 'shares.due']))->lazyById(500) as $split) {
+            $total = $split->total();
+            $csv->add([$split->id, $split->transaction_id, $split->title, $split->group_label, $total->currency, $this->money($total), $this->money($split->ownPart()), $split->due_on]);
+            /** @var Share $share */
+            foreach ($split->shares->whereNotNull('contact_id') as $share) {
+                $shares->add([$split->id, $share->contact?->name, $share->due_id, $total->currency, $this->amount($share->amount, $total->currency), $this->money($share->due?->settled)]);
+            }
+        }
+        $csv->close();
+        $shares->close();
     }
 
     /**

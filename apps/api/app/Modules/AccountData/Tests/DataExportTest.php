@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
+require_once __DIR__.'/../../SharedExpenses/Tests/Helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -123,6 +124,21 @@ it('has what repeats, without what others keep private', function () {
     $file = collect(copyOf($workspace->owner))->sole(fn (string $content, string $name) => str_ends_with($name, 'scheduled_items.csv'));
     expect(rowsOf($file))->toHaveCount(1)
         ->and(rowsOf($file)[0])->toMatchArray(['Title' => 'Rent', 'Account' => 'Cash box', 'Amount' => '5000.00', 'Repeats' => 'monthly', 'Next on' => '2026-04-01']);
+});
+
+it('has what was split, without what others keep private', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['name' => 'Home', 'base_currency' => 'EGP']);
+    Features::enable($workspace, 'people_ledger', 'shared_expenses');
+    $member = Tenants::member($workspace, user: User::factory()->create(['locale' => 'en']));
+    $sara = contactOf($workspace, 'Sara');
+    splitOf($workspace, Accounts::make($workspace), $sara, 9001, ['group_label' => 'Trip']);
+    splitOf($workspace, privateAccount($workspace, $member, 'Hidden'), $sara, 500, ['group_label' => 'Secret'], as: $member);
+    $tables = fn (User $user) => collect(copyOf($user))->mapWithKeys(fn (string $content, string $name) => [basename($name, '.csv') => $content])->only(['shared_expenses', 'shares'])->map(rowsOf(...))->all();
+
+    $all = $tables($workspace->owner);
+    expect($all['shared_expenses'])->toHaveCount(1)->and($all['shared_expenses'][0])->toMatchArray(['Title' => 'Dinner', 'Group' => 'Trip', 'Total' => '90.01', 'Your part' => '45.01'])
+        ->and($all['shares'])->toHaveCount(1)->and($all['shares'][0])->toMatchArray(['Shared expense ID' => $all['shared_expenses'][0]['ID'], 'Contact' => 'Sara', 'Amount' => '45.00', 'Settled' => '0.00']);
+    expect(array_column($tables($member)['shared_expenses'], 'Group'))->toBe(['Secret']);
 });
 
 it('gives a member what they recorded themselves in the workspace of somebody else', function () {

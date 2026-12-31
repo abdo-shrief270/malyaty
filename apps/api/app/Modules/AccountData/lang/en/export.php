@@ -25,5 +25,7 @@ return [
         'issued_on' => 'Date of the invoice', 'minutes' => 'Minutes', 'number' => 'Number', 'paid' => 'Paid', 'payment_details' => 'How to pay',
         'price' => 'Price', 'project' => 'Project', 'quantity' => 'Quantity', 'subtotal' => 'Subtotal',
         'tagline' => 'Line under the name', 'total' => 'Total', 'worked_by' => 'Worked by',
+        // Shared expenses.
+        'group_label' => 'Group', 'own_part' => 'Your part', 'shared_expense_id' => 'Shared expense ID',
     ],
 ];

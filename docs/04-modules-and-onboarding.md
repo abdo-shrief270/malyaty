@@ -158,7 +158,7 @@ switch between `essentials` and `freelancer` in its settings.
 
 | | essentials | freelancer | business |
 |---|---|---|---|
-| Modules switched on at the start | scheduled | scheduled, multi_currency, projects, invoicing | scheduled |
+| Modules switched on at the start | scheduled, people_ledger, shared_expenses | scheduled, multi_currency, projects, invoicing, people_ledger | scheduled |
 | Starting categories | personal set | freelance set: work first, then their own spending | business set |
 | Navigation starts with | the order of the manifests | transactions, invoices, projects, accounts, dues, contacts | the order of the manifests |
 | Home actions | Spent, Received, Moved | Spent, Received, New invoice (Owed to you while `invoicing` is off) | Spent, Received, Moved |

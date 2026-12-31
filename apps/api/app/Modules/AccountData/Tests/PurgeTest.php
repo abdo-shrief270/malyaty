@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
+require_once __DIR__.'/../../SharedExpenses/Tests/Helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -60,6 +61,8 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         Transactions::transfer($one, $account, Accounts::make($one), 100);
         halfPaidDue($one, $account, $one->owner);
         receiptOn($this, $one, $one->owner, $entry);
+        loanOf($one, contactOf($one), $account);
+        splitOf($one, $account, contactOf($one));
         Features::enable($one, 'projects', 'invoicing', 'time_tracking');
         $project = projectOf($one);
         invoiceOf($one, ['project_id' => $project->id, 'items' => [['description' => 'x', 'milestone_id' => milestoneOf($one, $project)->id], ['description' => 'x', 'time_entry_ids' => [timeOf($one, $project)->id], 'unit_amount' => Money::of(5, 'EGP')]]], isIssued: true);
@@ -248,6 +251,37 @@ it('keeps the projects, the time and the invoices of a deleted account in the wo
     assertBillingAddsUp($workspace);
 });
 
+it('keeps what others owe for an expense and a loan from a private account that is gone', function () {
+    $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'people_ledger', 'shared_expenses');
+    $user = Tenants::member($workspace, user: User::factory()->create(['name' => 'Karim Unmistakable', 'locale' => 'en']));
+    [$safe, $cash] = [privateAccount($workspace, $user, 'Unmistakable safe'), Accounts::make($workspace, [], 100000)];
+    [$sara, $mona] = [contactOf($workspace, 'Sara'), contactOf($workspace, 'Mona')];
+    $split = splitOf($workspace, $safe, [$sara, $mona], 9000, ['title' => 'Dinner', 'group_label' => 'Unmistakable trip'], as: $user);
+    $loan = loanOf($workspace, $sara, $safe, 700, data: ['description' => 'Unmistakable loan'], as: $user);
+    // One that everybody sees stays as it is.
+    $shared = splitOf($workspace, $cash, $sara, 100, as: $user);
+    $dues = Tenants::within($workspace, fn () => $split->shares()->whereNotNull('due_id')->pluck('due_id')->all());
+    // A part of it is paid already, once to the account that goes.
+    foreach ([$cash->id => $workspace->owner, $safe->id => $user] as $account => $by) {
+        Tenants::as($this, $by, $workspace)->postJson("/api/v1/dues/{$dues[0]}/settle", ['account_id' => $account, 'amount' => ['amount' => 1000, 'currency' => 'EGP']])->assertCreated();
+    }
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Unmistakable'))->toBe([])->and(mentions($split->id))->not->toHaveKeys(['shared_expenses', 'shared_expense_shares', 'dues']);
+    $owner = fn () => Tenants::as($this, $workspace->owner, $workspace);
+    $owner()->getJson("/api/v1/dues/{$dues[0]}")->assertOk()->assertContract()->assertJsonPath('data.origin', null)->assertJsonPath('data.settled.amount', 2000)->assertJsonPath('data.can.update', true);
+    $owner()->deleteJson("/api/v1/dues/{$dues[1]}")->assertNoContent();
+    $owner()->getJson("/api/v1/loans/{$loan->id}")->assertOk()->assertContract()->assertJsonPath('data.transaction', null)->assertJsonPath('data.due.remaining.amount', 700);
+    $owner()->getJson('/api/v1/shared-expenses')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $shared->id);
+    Transactions::assertBalanced($workspace);
+    assertDuesAddUp($workspace);
+    $this->artisan('transactions:check-balances')->assertSuccessful();
+});
+
 it('waits for a workspace that is not gone yet', function () {
     $user = User::factory()->create();
     $workspace = Tenants::workspace($user);
@@ -280,7 +314,7 @@ it('has decided for every table what happens to a person in it', function () {
         'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'invoices.created_by', 'projects.created_by', 'reconciliations.created_by',
         'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
-        'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'tags.created_by', 'time_entries.user_id',
+        'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'shared_expenses.created_by', 'tags.created_by', 'time_entries.user_id',
         'transaction_templates.created_by', 'transaction_templates.user_id',
         'transactions.approved_by', 'transactions.created_by', 'transactions.owner_user_id',
         'user_devices.user_id', 'user_ui_prefs.user_id',

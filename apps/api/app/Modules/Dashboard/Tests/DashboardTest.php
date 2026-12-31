@@ -50,10 +50,10 @@ function sourceOf(Closure $data): string
 
 it('has the widgets of the capabilities, in the order of the member', function () {
     $keys = fn ($user = null) => array_column(($this->client)($user)->getJson('/api/v1/me/capabilities')->assertOk()->json('widgets'), 'key');
-    expect(array_column(($this->widgets)(), 'key'))->toBe($keys())->toEqualCanonicalizing(['upcoming', 'account_balances', 'dues_receivable', 'dues_payable', 'recent_transactions', 'month_summary', 'top_categories']);
+    expect(array_column(($this->widgets)(), 'key'))->toBe($keys())->toEqualCanonicalizing(['upcoming', 'account_balances', 'dues_receivable', 'dues_payable', 'recent_transactions', 'month_summary', 'top_categories', 'people_balances']);
 
     ($this->client)()->putJson('/api/v1/me/ui-prefs', ['dashboard_layout' => ['order' => ['top_categories', 'gone', 'recent_transactions'], 'hidden' => ['month_summary']]])->assertOk();
-    expect(array_column(($this->widgets)(), 'key'))->toBe($keys())->toBe(['top_categories', 'recent_transactions', 'account_balances', 'dues_receivable', 'dues_payable', 'upcoming']);
+    expect(array_column(($this->widgets)(), 'key'))->toBe($keys())->toBe(['top_categories', 'recent_transactions', 'account_balances', 'dues_receivable', 'dues_payable', 'people_balances', 'upcoming']);
 
     // Everybody has their own order, and only what their role allows.
     expect(array_column(($this->widgets)('', Tenants::member($this->workspace, Role::VIEWER)), 'key'))->toContain('month_summary');
@@ -66,7 +66,7 @@ it('has the widgets of the capabilities, in the order of the member', function (
 it('answers only the widgets that are asked for', function () {
     ($this->client)()->putJson('/api/v1/me/ui-prefs', ['dashboard_layout' => ['order' => ['top_categories'], 'hidden' => ['month_summary']]])->assertOk();
     expect(array_column(($this->widgets)('?keys=recent_transactions,top_categories,month_summary,unknown,top_categories'), 'key'))->toBe(['top_categories', 'recent_transactions'])
-        ->and(($this->widgets)('?keys=unknown'))->toBe([])->and(($this->widgets)('?keys='))->toHaveCount(6);
+        ->and(($this->widgets)('?keys=unknown'))->toBe([])->and(($this->widgets)('?keys='))->toHaveCount(7);
     foreach (['keys[]=top_categories', 'keys=a,,b', 'keys=a%20b', 'keys='.str_repeat('a', 2001)] as $query) {
         ($this->client)()->getJson('/api/v1/dashboard?'.$query)->assertValidationFailed(['keys'])->assertContract();
     }
@@ -173,7 +173,7 @@ it('goes on after a source that left the database in a mess', function (Closure 
     $level = DB::transactionLevel();
     $widgets = ($this->widgets)();
     $data = array_column($widgets, 'data', 'key');
-    expect(array_column($widgets, 'key'))->toHaveCount(9)->and(array_slice(array_column($widgets, 'key'), 0, 2))->toBe(['fx_bad', 'fx_next'])
+    expect(array_column($widgets, 'key'))->toHaveCount(10)->and(array_slice(array_column($widgets, 'key'), 0, 2))->toBe(['fx_bad', 'fx_next'])
         ->and($data['fx_next'])->toBe(['one' => 1])
         ->and(array_filter($data, fn (mixed $one, string $key) => $one === null && $key !== 'fx_bad', ARRAY_FILTER_USE_BOTH))->toBe([])
         ->and(DB::transactionLevel())->toBe($level)->and(Workspace::query()->whereKey($this->workspace->id)->value('name'))->toBe($this->workspace->name);

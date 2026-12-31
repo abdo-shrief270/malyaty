@@ -25,5 +25,7 @@ return [
         'issued_on' => 'تاريخ الفاتورة', 'minutes' => 'الدقائق', 'number' => 'الرقم', 'paid' => 'المدفوع', 'payment_details' => 'طريقة الدفع',
         'price' => 'السعر', 'project' => 'المشروع', 'quantity' => 'الكمية', 'subtotal' => 'المجموع',
         'tagline' => 'السطر تحت الاسم', 'total' => 'الإجمالي', 'worked_by' => 'عمل عليها',
+        // Shared expenses.
+        'group_label' => 'المجموعة', 'own_part' => 'حصتك', 'shared_expense_id' => 'معرّف المصروف المشترك',
     ],
 ];
