@@ -513,7 +513,7 @@ paths:
       parameters:
         - { name: "filter[admin_id]", in: query, required: false, schema: { $ref: "#/components/schemas/Ulid" } }
         - { name: "filter[action]", in: query, required: false, description: "An action key such as `workspace.plan_changed`, or a subject with a dot (`impersonation.`) for all of its actions.", schema: { type: string } }
-        - { name: "filter[subject_type]", in: query, required: false, schema: { type: string, enum: [user, workspace, plan] } }
+        - { name: "filter[subject_type]", in: query, required: false, schema: { type: string, enum: [user, workspace, plan, module, feedback, announcement] } }
         - { name: "filter[subject_id]", in: query, required: false, schema: { type: string } }
         - { name: "filter[created_at][from]", in: query, required: false, description: "A date (from the start of that day, UTC) or a timestamp.", schema: { type: string } }
         - { name: "filter[created_at][to]", in: query, required: false, description: "A date (to the end of that day, UTC) or a timestamp.", schema: { type: string } }
@@ -657,7 +657,7 @@ components:
         sections:
           type: array
           description: The parts of the panel this admin may open.
-          items: { type: string, enum: [users, workspaces, plans, modules, audit_log] }
+          items: { type: string, enum: [growth, feedback, users, workspaces, plans, modules, ai, announcements, system, audit_log] }
         impersonation:
           type: object
           required: [minutes, reason_min_length, reason_max_length]
@@ -968,9 +968,9 @@ components:
               required: [type, id, label]
               additionalProperties: false
               properties:
-                type: { type: string, enum: [user, workspace, plan] }
+                type: { type: string, enum: [user, workspace, plan, module, feedback, announcement] }
                 id: { type: string }
-                label: { type: [string, "null"], description: "What the subject was called at the time: an email address, a workspace name, a plan key." }
+                label: { type: [string, "null"], description: "What the subject was called at the time: an email address, a workspace name, the key of a plan or a module, the title of a message." }
             - type: "null"
         changes: { type: object, description: "A summary of the change, never a secret. For an impersonation: `reason`, `expires_at`, and at the stop `ended` (`stopped`, `expired` or `session_ended`)." }
         ip: { type: [string, "null"] }

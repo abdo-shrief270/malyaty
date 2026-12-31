@@ -12,6 +12,7 @@ return [
             'device_revoked' => 'Device signed out',
             'suspended' => 'User suspended',
             'restored' => 'User restored',
+            'note_changed' => 'Support note changed',
         ],
         'workspace' => [
             'plan_changed' => 'Plan changed',
@@ -19,6 +20,8 @@ return [
             'module_disabled' => 'Module switched off',
             'closed' => 'Workspace closed',
             'restored' => 'Workspace restored',
+            'allowance_given' => 'Workspace given more than its plan',
+            'allowance_removed' => 'Extra allowance taken back',
         ],
         'plan' => [
             'created' => 'Plan created',
@@ -28,6 +31,26 @@ return [
         'impersonation' => [
             'started' => 'Started acting as a user',
             'stopped' => 'Stopped acting as a user',
+        ],
+        'module' => [
+            'paused' => 'Feature paused for everyone',
+            'resumed' => 'Feature turned back on',
+        ],
+        'feedback' => [
+            'updated' => 'Message from a user changed',
+            'answered' => 'Message from a user answered',
+        ],
+        'ai' => [
+            'settings_changed' => 'Claude limits changed',
+        ],
+        'announcement' => [
+            'created' => 'Announcement created',
+            'updated' => 'Announcement changed',
+            'deleted' => 'Announcement deleted',
+        ],
+        'system' => [
+            'task_retried' => 'Failed task tried again',
+            'task_removed' => 'Failed task removed',
         ],
     ],
 ];

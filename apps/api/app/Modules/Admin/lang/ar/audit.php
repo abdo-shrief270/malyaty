@@ -12,6 +12,7 @@ return [
             'device_revoked' => 'تسجيل خروج جهاز',
             'suspended' => 'إيقاف مستخدم',
             'restored' => 'إعادة تفعيل مستخدم',
+            'note_changed' => 'تغيّرت ملاحظة الدعم',
         ],
         'workspace' => [
             'plan_changed' => 'تغيير الباقة',
@@ -19,6 +20,8 @@ return [
             'module_disabled' => 'إيقاف وحدة',
             'closed' => 'إغلاق مساحة عمل',
             'restored' => 'إعادة فتح مساحة عمل',
+            'allowance_given' => 'أُعطيت مساحة العمل أكثر من باقتها',
+            'allowance_removed' => 'سُحبت الزيادة عن الباقة',
         ],
         'plan' => [
             'created' => 'إنشاء باقة',
@@ -28,6 +31,26 @@ return [
         'impersonation' => [
             'started' => 'بدء الدخول بحساب مستخدم',
             'stopped' => 'إنهاء الدخول بحساب مستخدم',
+        ],
+        'module' => [
+            'paused' => 'أُوقفت ميزة عند الجميع',
+            'resumed' => 'أُعيد تشغيل ميزة',
+        ],
+        'feedback' => [
+            'updated' => 'تغيّرت رسالة من مستخدم',
+            'answered' => 'رُدّ على رسالة من مستخدم',
+        ],
+        'ai' => [
+            'settings_changed' => 'تغيّرت حدود Claude',
+        ],
+        'announcement' => [
+            'created' => 'أُنشئ إعلان',
+            'updated' => 'تغيّر إعلان',
+            'deleted' => 'حُذف إعلان',
+        ],
+        'system' => [
+            'task_retried' => 'أُعيدت محاولة مهمة فاشلة',
+            'task_removed' => 'حُذفت مهمة فاشلة',
         ],
     ],
 ];
