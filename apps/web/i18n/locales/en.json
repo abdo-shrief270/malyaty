@@ -569,7 +569,7 @@
     "reports": { "name": "Reports", "description": "Where the money went, over time." },
     "notifications": { "name": "Notifications", "description": "Reminders and alerts." },
     "multi_currency": { "name": "More than one currency", "description": "Accounts and income in other currencies, converted to your main one." },
-    "scheduled": { "name": "Commitments", "description": "Bills, installments, subscriptions and income that repeat." },
+    "scheduled": { "name": "Repeating", "description": "Salary, rent, bills and subscriptions that repeat." },
     "credit_cards": { "name": "Credit cards", "description": "Statements, due dates, limits and installment plans." },
     "holdings": { "name": "Savings and assets", "description": "Gold, certificates, deposits and what else you own." },
     "people_ledger": { "name": "People", "description": "What you lent and what you borrowed, person by person." },

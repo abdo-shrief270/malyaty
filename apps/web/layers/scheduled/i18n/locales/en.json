@@ -1,0 +1,262 @@
+{
+  "scheduled": {
+    "title": "Repeating",
+    "add": "Add something that repeats",
+    "empty": "Nothing repeats yet. Add your salary, the rent or a bill once, and you see what is coming and record it with one tap.",
+    "empty_viewer": "Nothing repeats yet.",
+    "added": "Added.",
+    "gone": "This is not here any more. It may have been deleted.",
+    "no_change": "You may not change this.",
+    "hidden": "This was recorded in an account you do not see.",
+    "next": "next on {date}",
+    "about": "about",
+    "see": "See the transaction",
+    "action_of": "{action}: {title}, {date}",
+    "coming": "Coming days",
+    "coming_empty": "No day is coming.",
+    "past": "Earlier",
+    "directions": {
+      "outflow": "Money out",
+      "inflow": "Money in"
+    },
+    "each_time": {
+      "outflow": "You pay each time",
+      "inflow": "You get each time"
+    },
+    "kinds": {
+      "recurring_expense": "Rent or another expense",
+      "subscription": "Subscription",
+      "variable_bill": "Bill that changes",
+      "salary": "Salary",
+      "recurring_income": "Other income"
+    },
+    "statuses": {
+      "active": "Active",
+      "paused": "Paused",
+      "completed": "Ended"
+    },
+    "status_text": {
+      "paused": "This is paused: nothing is recorded until you start it again.",
+      "completed": "This has ended: no more days are coming."
+    },
+    "states": {
+      "overdue": "Late",
+      "due": "Today",
+      "skipped": "Skipped",
+      "posted": {
+        "outflow": "Paid",
+        "inflow": "Arrived"
+      }
+    },
+    "rhythm": {
+      "weekly": {
+        "one": "Every week",
+        "two": "Every {count} weeks",
+        "few": "Every {count} weeks",
+        "many": "Every {count} weeks",
+        "other": "Every {count} weeks"
+      },
+      "monthly": {
+        "one": "Every month",
+        "two": "Every {count} months",
+        "few": "Every {count} months",
+        "many": "Every {count} months",
+        "other": "Every {count} months"
+      },
+      "quarterly": {
+        "one": "Every 3 months",
+        "two": "Every {count} quarters",
+        "few": "Every {count} quarters",
+        "many": "Every {count} quarters",
+        "other": "Every {count} quarters"
+      },
+      "yearly": {
+        "one": "Every year",
+        "two": "Every {count} years",
+        "few": "Every {count} years",
+        "many": "Every {count} years",
+        "other": "Every {count} years"
+      },
+      "custom": {
+        "one": "Every day",
+        "two": "Every {count} days",
+        "few": "Every {count} days",
+        "many": "Every {count} days",
+        "other": "Every {count} days"
+      }
+    },
+    "usual": {
+      "weekly_1": "Every week",
+      "weekly_2": "Every 2 weeks",
+      "monthly_1": "Every month",
+      "quarterly_1": "Every 3 months",
+      "monthly_6": "Every 6 months",
+      "yearly_1": "Every year",
+      "other": "Something else"
+    },
+    "units": {
+      "custom": "Days",
+      "weekly": "Weeks",
+      "monthly": "Months",
+      "quarterly": "Quarters",
+      "yearly": "Years"
+    },
+    "ends": {
+      "never": "It does not end",
+      "on": "On a day",
+      "after": "After a number of times"
+    },
+    "modes": {
+      "confirm": {
+        "title": "Ask me first",
+        "hint": "On its day it waits here until you say that it happened."
+      },
+      "auto": {
+        "title": "Record it by itself",
+        "hint": "It counts in the balance on its day, without asking."
+      },
+      "estimate": "Asks for the amount each time"
+    },
+    "facts": {
+      "kind": "What it is",
+      "often": "How often",
+      "next": "Next day",
+      "last": "Last day",
+      "mode": "When the day comes",
+      "account_outflow": "Paid from",
+      "account_inflow": "Goes to",
+      "category": "Category",
+      "contact": "Contact"
+    },
+    "waiting": {
+      "title": "Waiting for you",
+      "text": "Did these happen? They count in the balance once you say so."
+    },
+    "problems": {
+      "rate_missing": "Not recorded: there is no exchange rate for this day yet. Add one, or record it yourself.",
+      "account_archived": "Not recorded: its account is archived. Record it with another account.",
+      "category_archived": "Not recorded: its category is archived. Choose another category for what repeats.",
+      "contact_archived": "Not recorded: its contact is archived. Choose another contact for what repeats.",
+      "member_left": "Not recorded: the person who added this is not a member any more. Record it yourself.",
+      "other": "Not recorded by itself. Record it yourself, or skip it."
+    },
+    "confirm": {
+      "outflow": {
+        "action": "Paid",
+        "title": "{title}: paid",
+        "done": "Recorded as paid."
+      },
+      "inflow": {
+        "action": "It arrived",
+        "title": "{title}: it arrived",
+        "done": "Recorded as arrived."
+      },
+      "text": "This is the one for {date}. Change what was different this time.",
+      "estimate": "This is the usual amount. Enter what it really was.",
+      "not_ahead": "Choose today or an earlier day.",
+      "shared": "Everybody who sees this account will see this, with its name.",
+      "unsure": "No answer came back, so it may be recorded. Try again as it is: it is not recorded twice.",
+      "save": "Record"
+    },
+    "skip": {
+      "action": "Skip",
+      "title": "Skip {title} on {date}?",
+      "text": "Nothing is recorded for this day. The other days stay, and you can bring this one back.",
+      "done": "Skipped."
+    },
+    "reopen": {
+      "action": "Bring back",
+      "done": "It is back."
+    },
+    "pause": {
+      "action": "Pause",
+      "done": "Paused."
+    },
+    "resume": {
+      "action": "Start again",
+      "done": "It repeats again."
+    },
+    "remove": {
+      "title": "Delete {title}?",
+      "text": "No more days will come, and what is waiting to be counted is cancelled. What was recorded stays in your transactions.",
+      "done": "Deleted."
+    },
+    "unsure": {
+      "lost": "No answer came back, so it may be added. Try again as it is: it is not added twice. If you want to change something first, look in the list.",
+      "running": "The first attempt is still being saved. Wait a moment, then try again as it is: it is not added twice. If you want to change something first, look in the list.",
+      "stuck": "Something went wrong on our side, and it may be added. Look in the list first. If it is not there, add it as a new one.",
+      "look": "Open the list in a new tab",
+      "again": "It is not there, add it"
+    },
+    "form": {
+      "add_title": "Add something that repeats",
+      "edit_title": "Change what repeats",
+      "edit_text": "This changes the days from now on. What was recorded stays as it is.",
+      "add": "Add",
+      "kind": "What is it?",
+      "title": "Name",
+      "title_hint": {
+        "outflow": "For example: Rent, Internet",
+        "inflow": "For example: Salary, Rent of the flat"
+      },
+      "amount": "Amount each time",
+      "estimate": "Usual amount",
+      "estimate_hint": "We ask for the real amount each time.",
+      "account": {
+        "outflow": "Which account do you pay from?",
+        "inflow": "Which account does it go to?"
+      },
+      "when": "When it repeats",
+      "often": "How often?",
+      "every": "Every",
+      "unit": "Of what?",
+      "first_day": "First day",
+      "first_day_hint": "The days are counted from this one.",
+      "next_day": "Next day",
+      "ends": "When does it end?",
+      "last_day": "Last day",
+      "times": "How many times?",
+      "times_from": "Counted from the first day, {date}.",
+      "days": "Next days:",
+      "no_days": "No day is left with this.",
+      "until": "Days still to come: {count}. The last one is {date}.",
+      "mode": "When the day comes",
+      "category": "Category (optional)",
+      "contact": "Contact (optional)",
+      "private": "This account is private, so only you see this.",
+      "becomes_shared": "This was private. With this account, everybody who sees the account sees it from now on.",
+      "missing": {
+        "title": "Write a name.",
+        "interval": "Enter a whole number from 1 to {most}.",
+        "past": "Choose today or a later day.",
+        "ends_before": "The last day cannot be before the first one.",
+        "times": "Enter a whole number from 1 to {most}."
+      }
+    },
+    "widget": {
+      "title": "Coming up",
+      "all": "See all",
+      "empty": "Nothing is coming up in the next month.",
+      "more": "More days in this month: {count}"
+    }
+  },
+  "activity": {
+    "actions": {
+      "scheduled_item": {
+        "created": "Added something that repeats",
+        "updated": "Changed something that repeats",
+        "deleted": "Deleted something that repeats",
+        "paused": "Paused something that repeats",
+        "resumed": "Started something that repeats again",
+        "visibility_changed": "Changed who sees something that repeats",
+        "occurrence_skipped": "Skipped a day of something that repeats",
+        "occurrence_reopened": "Brought back a day of something that repeats"
+      }
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "upcoming": "Coming up"
+    }
+  }
+}
