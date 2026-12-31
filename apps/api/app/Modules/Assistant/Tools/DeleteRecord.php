@@ -9,7 +9,8 @@ use App\Modules\Assistant\Support\ToolInput;
 
 final class DeleteRecord extends WriteTool
 {
-    private const array PATHS = ['account' => 'accounts', 'category' => 'categories', 'contact' => 'contacts', 'due' => 'dues', 'scheduled' => 'scheduled-items'];
+    private const array PATHS = ['account' => 'accounts', 'category' => 'categories', 'contact' => 'contacts', 'due' => 'dues', 'scheduled' => 'scheduled-items',
+        'project' => 'projects', 'invoice' => 'invoices', 'time_entry' => 'time-entries'];
 
     public function name(): string
     {
@@ -18,12 +19,12 @@ final class DeleteRecord extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares deleting an account, a category, a contact, something owed or something that repeats, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead. For a transaction use `remove_transaction`.';
+        return 'Prepares deleting an account, a category, a contact, something owed, something that repeats, a project, an invoice that is still a draft or an entry of time, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead, or a project with its `status`. For a transaction use `remove_transaction`, for an issued invoice `cancel_invoice`.';
     }
 
     protected function permissions(): array
     {
-        return ['accounts.delete', 'categories.delete', 'contacts.delete', 'dues.delete', 'scheduled.delete'];
+        return ['accounts.delete', 'categories.delete', 'contacts.delete', 'dues.delete', 'scheduled.delete', 'projects.delete', 'invoicing.delete', 'time_tracking.delete'];
     }
 
     protected function fields(): array
@@ -43,9 +44,19 @@ final class DeleteRecord extends WriteTool
         $record = $api->get($path)['data'];
         $api->ask('DELETE', $path);
 
-        return Card::of("delete_{$type}", 'trash-2')->for($record['name'] ?? $record['title'])->danger($type === 'scheduled' ? 'recorded_stays' : 'gone')
-            ->amount($record['amount'] ?? null, ($record['direction'] ?? null) === 'inflow' ? 1 : 0)
+        $card = Card::of("delete_{$type}", 'trash-2')->danger($type === 'scheduled' ? 'recorded_stays' : 'gone')
+            ->amount($record['amount'] ?? $record['total'] ?? $record['contract_amount'] ?? null, ($record['direction'] ?? null) === 'inflow' ? 1 : 0);
+        if ($type === 'time_entry') {
+            return $card->for($record['project']['name'])->row('project', $record['project']['name'])->row('time', $record['minutes'], 'duration')
+                ->row('date', $record['worked_on'], 'date')->row('what', $record['note']);
+        }
+        if ($type === 'invoice') {
+            return $card->for($record['contact']['name'])->row('contact', $record['contact']['name'])->row('invoice', $record['number'])->row('project', $record['project']['name'] ?? null)
+                ->row('line', implode(' + ', array_column($record['items'], 'description')));
+        }
+
+        return $card->for($record['name'] ?? $record['title'])
             ->row(isset($record['title']) ? 'for' : 'name', $record['name'] ?? $record['title'])
-            ->row('contact', $type === 'due' ? $record['contact']['name'] : null);
+            ->row('contact', in_array($type, ['due', 'project'], true) ? $record['contact']['name'] : null);
     }
 }
