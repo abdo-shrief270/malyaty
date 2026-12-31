@@ -205,7 +205,8 @@ dues [Contacts] T SD
   title | amount | currency | settled_amount
   due_on? | status enum(open,partial,settled,cancelled)
   origin_type? | origin_id? | project_id? | notes? | created_by? fk users
-  -- a vendor_bill and a loan may have no origin: the bill has no table of its own
+  -- a vendor_bill and a loan may have no origin: neither has a table of its own.
+  -- The transaction of a loan has `source_ref` loan:<due id>
 
 due_payments [Contacts] T
   due_id fk | transaction_id fk | amount | currency | created_by? fk users
@@ -370,12 +371,13 @@ goal_contributions [Goals] T
 
 ```
 shared_expenses [SharedExpenses] T
-  transaction_id fk | title | group_label?
+  transaction_id fk unique | title | group_label? | due_on? | created_by? fk users
   split_method enum(equal,exact,percent)
+  category_id? | own_amount   -- what the own line of the transaction says
 
 shared_expense_shares [SharedExpenses] T
   shared_expense_id fk | contact_id? (null = the payer's own share)
-  share_amount | due_id?
+  position | amount | percent? (hundredths) | due_id?
 ```
 
 ## L. Business

@@ -1,0 +1,378 @@
+# Shared expenses (WP-203): one expense that was paid for several people, and what each of them owes. The module
+# `shared_expenses`, for personal workspaces only: on for somebody who starts with the essentials, off for the others. It needs
+# `people_ledger`.
+#
+# The expense is an ordinary transaction and keeps its full amount and its account. Its lines say what it was: the own part in
+# the category that was chosen, the parts of the others in a category that does not count ("paid for others",
+# `is_counted: false` in GET /categories). So reports show only the own part as spending, and what the others pay back is no
+# income. Each of them owes a due of kind `shared_expense` (contacts.yaml), which is settled at `POST /dues/{id}/settle`, all of
+# it or a part. With another `category_id` there, the money that comes back counts as that income: do not offer one.
+#
+# While an expense is split, `/transactions/{id}` keeps its type, account, amount and currency, the amounts and the categories of
+# its lines, and it is not cancelled (`409 transaction_in_use`, module `shared_expenses`): change or remove the split here. Its
+# day, rate, words, contact, tags and the project of a line change there as ever.
+#
+# WHO SEES IT. A shared expense is seen by whoever sees its transaction: one that was paid from a private account, by the owner of
+# the account alone; to the others its id is not there (404). THE DUES HAVE NO PRIVATE SIDE: everybody with `dues.view` sees the
+# name of each person, their part, the title and the day. They are not told the account, the total or who paid; `origin.id` of
+# such a due leads them nowhere. Say so where a private account is chosen. When the account is shared or hidden later, the shared
+# expense follows.
+#
+# Rights: `shared_expenses.view|create|update|delete`, `.manage` for those of others, together with the rights to dues and
+# transactions that each operation names. While the module is off every path here answers `403 module_disabled`; what is split
+# stays so, and is settled at `/dues`.
+openapi: 3.1.0
+info:
+  title: Shared expenses
+  version: 1.0.0
+paths:
+  /shared-expenses:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listSharedExpenses
+      summary: What was split
+      description: >-
+        Needs `shared_expenses.view`, `transactions.view` and `dues.view`, as every answer here does. The last day first.
+        Cursor-paginated.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[contact_id]"
+          in: query
+          required: false
+          description: The ones this contact has a part in.
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[transaction_id]"
+          in: query
+          required: false
+          description: "The split of this expense, or nothing."
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[group_label]"
+          in: query
+          required: false
+          description: Exactly this label.
+          schema: { type: string, maxLength: 60 }
+        - name: "filter[status]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/SharedExpenseStatus" }
+        - name: "filter[occurred_on][from]"
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: "filter[occurred_on][to]"
+          in: query
+          required: false
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/SharedExpense" } }
+                  meta:
+                    type: object
+                    required: [next_cursor]
+                    additionalProperties: false
+                    properties:
+                      next_cursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createSharedExpense
+      summary: Split an expense
+      description: >-
+        Either a new expense, with `account_id` and `amount`, or `transaction_id` of one that is recorded. Not both: with
+        `transaction_id` the fields of a new expense answer `422`.
+
+
+        Needs `shared_expenses.create`, `dues.create` and `transactions.create`, or for a recorded one the right to change it.
+
+
+        A recorded one has to be posted, an expense, with one line, and not split yet. That line becomes the own part and keeps its
+        note and its project. Without `category_id` it keeps its category too.
+
+
+        All or nothing: when a rule of the workspace holds the new expense back, nothing is recorded.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, split_method, shares]
+              properties:
+                title: { $ref: "#/components/schemas/SharedExpenseTitle" }
+                group_label: { $ref: "#/components/schemas/SharedExpenseGroup" }
+                due_on: { $ref: "#/components/schemas/SharedExpenseDueOn" }
+                category_id: { $ref: "#/components/schemas/SharedExpenseCategory" }
+                split_method: { $ref: "#/components/schemas/SplitMethod" }
+                shares: { $ref: "#/components/schemas/ShareInputs" }
+                transaction_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: An expense that is recorded. }
+                account_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "For a new expense, with `amount`: the account it was paid from." }
+                amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "All that was paid, in the currency of the account." }
+                occurred_on: { type: string, format: date, description: "Not after today. Today when it is left out." }
+                description: { type: [string, "null"], maxLength: 500, description: Of the transaction. The title when it is left out. }
+                contact_id: { type: [string, "null"], description: "Who was paid, as in createTransaction." }
+                tag_ids: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Ulid" } }
+                fx_typed:
+                  type: [object, "null"]
+                  description: A rate, as in createTransaction.
+                  required: [rate, per]
+                  additionalProperties: false
+                  properties:
+                    rate: { type: string }
+                    per: { type: string }
+      responses:
+        "201":
+          description: Split.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SharedExpenseResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: >-
+            `split_needs_approval`: a rule of the workspace would hold the new expense back; nothing is recorded.
+            `expense_already_split`. `expense_has_several_lines`: it is divided over several categories already; make it one line
+            first. `expense_is_not_spending`: it is money that was lent or paid back. `transaction_in_use` (`details.module`):
+            another record needs its lines as they are. `transaction_needs_approval`, as in updateTransaction.
+            `idempotency_in_progress`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`: on `transaction_id` for one that is not there, not posted or no expense; on `shares` when the
+            parts do not add up to the expense or the percentages to 100; on `shares.N.contact_id`, `.amount` or `.percent` for
+            one of them. `exchange_rate_missing` (`details.base`, `details.quote`, `details.on`): send `fx_typed`.
+            `amount_out_of_range`, `balance_out_of_range`, `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /shared-expenses/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showSharedExpense
+      summary: One shared expense
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/SharedExpenseResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateSharedExpense
+      summary: Change who pays what
+      description: >-
+        Only what changes. `split_method` and `shares` come together and replace all shares; a contact who was there keeps their
+        due. The dues follow: title, day and amounts are changed, one is made for somebody new, and that of somebody who is no
+        longer there is cancelled. The amount of the expense does not change here: remove the split first.
+
+
+        Needs `shared_expenses.update` on one the caller made, or `.manage`, `dues.create`, `dues.update` and the right to change
+        the transaction.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { $ref: "#/components/schemas/SharedExpenseTitle" }
+                group_label: { $ref: "#/components/schemas/SharedExpenseGroup" }
+                due_on: { $ref: "#/components/schemas/SharedExpenseDueOn" }
+                category_id: { $ref: "#/components/schemas/SharedExpenseCategory" }
+                split_method: { $ref: "#/components/schemas/SplitMethod" }
+                shares: { $ref: "#/components/schemas/ShareInputs" }
+      responses:
+        "200":
+          description: Changed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SharedExpenseResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `due_has_payments` (`details.contact_id`): somebody who would no longer have a part has paid something, or a payment of
+            theirs is waiting; take it off first. `transaction_in_use` (`details.module`): another record needs the lines as they
+            are. `transaction_needs_approval`, as in updateTransaction.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`, as in createSharedExpense, and on a share that would be less than what is paid of it:
+            `shares.N.amount`, `shares.N.percent`, or `shares.N.contact_id` when it is split equally.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: deleteSharedExpense
+      summary: Remove the split
+      description: >-
+        The dues are cancelled and the expense is one line again, all of it in its category: it counts as the caller's own
+        spending. With `cancel_transaction=true` the expense is cancelled too, and the money is back in the account.
+
+
+        Needs `shared_expenses.delete` on one the caller made, or `.manage`, `dues.update` and the right to change the transaction,
+        or to cancel it.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: cancel_transaction
+          in: query
+          required: false
+          schema: { type: string, enum: ["true", "false", "1", "0"], default: "false" }
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `due_has_payments` (`details.contact_id`): somebody has paid something, or a payment is waiting; take it off first.
+            `transaction_in_use` (`details.module`): another record needs the expense as it is. `transaction_needs_approval`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`, or `balance_out_of_range`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+components:
+  schemas:
+    SplitMethod:
+      type: string
+      enum: [equal, exact, percent]
+      description: >-
+        `equal`: the same for everybody. `exact`: each share says its amount. `percent`: each says its percentage. What does not
+        divide goes out one minor unit at a time, to the shares that lost the most by rounding down, the first ones first, so
+        `equal` of 10.00 among three is 3.34, 3.33 and 3.33. The parts always add up to the expense.
+    SharedExpenseStatus:
+      type: string
+      enum: [open, settled]
+      description: "`open` while anybody still owes a part."
+    SharedExpenseTitle: { type: string, minLength: 1, maxLength: 150, description: "What it was. It is the title of the dues, so everybody who sees dues reads it." }
+    SharedExpenseGroup: { type: [string, "null"], maxLength: 60, description: "To find the ones that belong together, such as a trip." }
+    SharedExpenseDueOn: { type: [string, "null"], format: date, description: When the others are to pay. The day of every due. }
+    SharedExpenseCategory:
+      type: [string, "null"]
+      description: >-
+        Of the own part: an expense category that counts. Null for none. Also kept while the own part is zero, for when that changes
+        or the split is removed.
+    ShareInputs:
+      type: array
+      minItems: 1
+      maxItems: 50
+      description: "At least one with a contact, each contact once, and at most one without a contact: the own part."
+      items:
+        type: object
+        additionalProperties: false
+        properties:
+          contact_id:
+            type: [string, "null"]
+            description: A contact of this workspace that is not archived, unless it has a share already. Null or left out for the own part.
+          amount:
+            allOf: [{ $ref: "#/components/schemas/Money" }]
+            description: "Only with `exact`, and required then. Above zero, but the own part may be zero."
+          percent:
+            type: string
+            pattern: '^(100|\d{1,2})(\.\d{1,2})?$'
+            description: "Only with `percent`, and required then: `33.33`. All of them add up to 100. Above zero, but the own part may be zero."
+    SharedExpense:
+      type: object
+      required: [id, title, group_label, split_method, category, due_on, total, own_part, others_part, still_owed, status, transaction, shares, created_at, can]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        title: { type: string }
+        group_label: { type: [string, "null"] }
+        split_method: { $ref: "#/components/schemas/SplitMethod" }
+        category:
+          description: Of the own part.
+          anyOf:
+            - type: object
+              required: [id, name, icon, color]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+                icon: { type: [string, "null"] }
+                color: { type: [string, "null"] }
+            - { type: "null" }
+        due_on: { type: [string, "null"], format: date }
+        total: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What was paid. }
+        own_part: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What counts as spending. }
+        others_part: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What the others owe or owed. The two add up to `total`. }
+        still_owed: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What is left of `others_part`. }
+        status: { $ref: "#/components/schemas/SharedExpenseStatus" }
+        transaction:
+          type: object
+          required: [id, account, occurred_on, description]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            account:
+              type: object
+              required: [id, name, type]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+                type: { type: string }
+            occurred_on: { type: string, format: date }
+            description: { type: [string, "null"] }
+        shares:
+          type: array
+          description: In the order they were sent.
+          items:
+            type: object
+            required: [contact, amount, percent, due]
+            additionalProperties: false
+            properties:
+              contact:
+                description: Null for the own part.
+                anyOf:
+                  - type: object
+                    required: [id, name]
+                    additionalProperties: false
+                    properties:
+                      id: { $ref: "#/components/schemas/Ulid" }
+                      name: { type: string }
+                  - { type: "null" }
+              amount: { $ref: "#/components/schemas/Money" }
+              percent: { type: [string, "null"], description: "With `percent`, as `33.33`. Null otherwise." }
+              due:
+                description: What the contact owes. Null for the own part.
+                anyOf:
+                  - type: object
+                    required: [id, status, settled, waiting, remaining, is_overdue]
+                    additionalProperties: false
+                    properties:
+                      id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Settle it at `/dues/{id}/settle`." }
+                      status: { type: string, enum: [open, partial, settled] }
+                      settled: { $ref: "#/components/schemas/Money" }
+                      waiting: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "In payments that are drafts or wait for an approval." }
+                      remaining: { $ref: "#/components/schemas/Money" }
+                      is_overdue: { type: boolean }
+                  - { type: "null" }
+        created_at: { type: string, format: date-time }
+        can:
+          type: object
+          required: [update, delete, cancel_transaction]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean, description: False too once something is paid or waits. }
+            cancel_transaction: { type: boolean, description: "Whether `cancel_transaction=true` is open to the caller." }
+    SharedExpenseResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/SharedExpense" }
