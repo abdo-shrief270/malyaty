@@ -130,6 +130,9 @@ registerStateReset((change) => (draft.value = null)) // change: 'user' | 'worksp
 another workspace opens. Signing out and a session that ended also load the page again from the start; signing in and
 changing the workspace do not, so without the reset the next user or workspace sees the old state.
 
+What the layer has to end on the device itself while the session is still there goes into `registerSignOutStep({ before, failed })`:
+`before` runs when somebody signs out (3 seconds at most), `failed` when that did not go through.
+
 ### Work of several calls
 
 `useWorkspaceApi()` uses the workspace that is open when a call starts. When several calls belong together (read,
