@@ -132,7 +132,7 @@ async function onUnsure(): Promise<void> {
 }
 
 /** With what the list is about. */
-const addTo = computed(() => localePath({ path: '/app/transactions/new', query: { ...(filters.type.value ? { type: filters.type.value } : {}), ...(filters.filter.value.account_id ? { account: String(filters.filter.value.account_id) } : {}), ...(filters.filter.value.contact_id ? { contact: String(filters.filter.value.contact_id) } : {}) } }))
+const addTo = computed(() => localePath({ path: '/app/transactions/new', query: { ...(filters.type.value ? { type: filters.type.value } : {}), ...(filters.filter.value.account_id ? { account: String(filters.filter.value.account_id) } : {}), ...(filters.filter.value.contact_id ? { contact: String(filters.filter.value.contact_id) } : {}), ...(filters.filter.value.project_id ? { project: String(filters.filter.value.project_id) } : {}) } }))
 </script>
 
 <template>

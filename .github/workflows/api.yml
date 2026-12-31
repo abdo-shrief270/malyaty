@@ -59,6 +59,8 @@ jobs:
           path: ~/.cache/composer/files
           key: composer-${{ hashFiles('apps/api/composer.lock') }}
       - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Typst, which makes the PDFs
+        run: sudo sh docker/install-typst.sh
       # .env.testing names the test database; the tests refuse to run on any database without "test" in its name.
       - run: cp .env.example .env && cp .env.testing.example .env.testing && php artisan key:generate
       - name: Style (Pint)

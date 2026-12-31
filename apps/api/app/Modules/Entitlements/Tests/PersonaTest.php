@@ -12,14 +12,16 @@ beforeEach(function () {
     $this->freelancer = Tenants::workspace(null, ['persona' => 'freelancer']);
 });
 
-it('starts a freelancer with what clients owe and with more than one currency', function () {
+it('starts a freelancer with projects, invoices and more than one currency', function () {
     $answer = ($this->capabilities)($this->freelancer);
 
-    expect($answer->json('quick_actions'))->toBe(['transaction.expense', 'transaction.income', 'dues.receivable'])
-        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 4))->toBe(['dashboard', 'transactions', 'dues', 'accounts'])
+    expect($answer->json('quick_actions'))->toBe(['transaction.expense', 'transaction.income', 'invoice.create'])
+        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 6))->toBe(['dashboard', 'transactions', 'invoices', 'projects', 'accounts', 'dues'])
         ->and(array_slice(array_column($answer->json('widgets'), 'key'), 0, 3))->toBe(['account_balances', 'dues_receivable', 'dues_payable'])
-        ->and($answer->json('modules.multi_currency.state'))->toBe('enabled');
-    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->orderBy('module_key')->pluck('enabled_via', 'module_key')->all())->toBe(['assistant' => 'onboarding', 'multi_currency' => 'onboarding', 'scheduled' => 'onboarding']));
+        ->and(array_column($answer->json('widgets'), 'key'))->toContain('invoices_unpaid')
+        ->and(array_unique(array_map(fn (string $module) => $answer->json("modules.{$module}.state"), ['assistant', 'multi_currency', 'projects', 'invoicing', 'scheduled'])))->toBe(['enabled'])
+        ->and($answer->json('modules.time_tracking.state'))->toBe('available');
+    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->pluck('enabled_via')->all())->toBe(array_fill(0, 5, 'onboarding')));
 });
 
 it('starts everybody else with the three things that move money', function (string $type) {
@@ -57,7 +59,7 @@ it('offers to note an amount only to who may', function () {
 
     expect(($this->capabilities)($workspace, Tenants::member($workspace, Role::VIEWER))->json('quick_actions'))->toBe([])
         ->and(($this->capabilities)($workspace, $clerk)->json('quick_actions'))->toBe([])
-        ->and(($this->capabilities)($workspace, Tenants::member($workspace))->json('quick_actions'))->toContain('dues.receivable');
+        ->and(($this->capabilities)($workspace, Tenants::member($workspace))->json('quick_actions'))->toContain('invoice.create')->not->toContain('dues.receivable');
 });
 
 it('makes the workspace without a module its plan does not have', function () {

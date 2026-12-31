@@ -70,9 +70,15 @@ export function useCapabilities() {
     return request
   }
 
-  /** True when the member holds the permission key. Decide by this, never by the role's name. */
+  /**
+   * True when the member holds the permission key and its module is on in the workspace. A role keeps the permissions of a
+   * module that is switched off, but the API refuses its routes then (`module_disabled`). A module the member only hid for
+   * themselves still works. Decide by this, never by the role's name.
+   */
   function can(permission: string): boolean {
-    return capabilities.value?.permissions.includes(permission) ?? false
+    if (!capabilities.value?.permissions.includes(permission)) return false
+    const state = moduleState(permission.split('.')[0]!)
+    return state !== 'available' && state !== 'unavailable'
   }
 
   /** True when the optional form field is on (`fields` in capabilities). */

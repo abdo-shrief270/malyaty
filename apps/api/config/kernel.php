@@ -8,4 +8,13 @@ return [
     */
     'contracts_path' => env('CONTRACTS_PATH', base_path('../../packages/contracts/openapi')),
 
+    /*
+    | PDFs (Kernel\Pdf\PdfRenderer) are made by Typst, one program without a server. docker/install-typst.sh puts it in the
+    | images; CI and a machine without Docker run the same script.
+    */
+    'pdf' => [
+        'typst' => env('TYPST_BINARY', 'typst'),
+        'timeout' => 20,
+    ],
+
 ];

@@ -44,7 +44,7 @@ workspaces [Tenancy] SD
   persona enum(essentials,freelancer,business)   -- who it is for; `business` exactly when the type is (check). More with WP-601
   base_currency char(3) | country char(2) | timezone | locale
   budget_mode enum(none,category_limit,envelope,percentage)
-  settings jsonb   -- invoice prefix/next number, card due basis, percentages...
+  settings jsonb   -- card due basis, percentages... (invoices have their own table, H)
   purge_after?     -- the owner closed it; one that support closed has none
 
 workspace_members [Tenancy] T
@@ -294,21 +294,38 @@ projects [Projects] T SD
 project_milestones [Projects] T
   project_id fk | title | amount | due_on?
   status enum(planned,due,invoiced,paid) | due_id?
+  -- due_id: what the client owes for it by itself. It stays, cancelled, while
+  -- an invoice asks for the milestone, and is opened again with its void.
 
-invoices [Invoicing] T SD
-  contact_id fk | project_id? | number | issued_on | due_on?
+invoice_settings [Invoicing] T   unique(workspace_id)
+  business_name? | tagline? | address? | payment_details? | default_notes?
+  default_language enum(ar,en) | due_days smallint | logo_attachment_id?
+  prefix | next_number int | digits smallint
+  -- next_number moves under the lock of this row, when an invoice is issued.
+
+invoices [Invoicing] T
+  contact_id fk | project_id? | number? | issued_on? | due_on?
   currency | subtotal_amount | discount_amount | total_amount
   status enum(draft,sent,partial,paid,void) | language enum(ar,en)
-  notes? | pdf_attachment_id? | due_id? | sent_at?
+  notes? | due_id? | issued_at? | last_sent_at? | last_sent_to? | sent_count int
+  sender jsonb? | client jsonb?   -- names and addresses as they were when issued
   unique(workspace_id, number)
+  -- A draft is deleted for good, an issued one is only ever void. The PDF is
+  -- made when it is asked for and never stored.
 
 invoice_items [Invoicing] T
-  invoice_id fk | description | quantity numeric(12,2) | unit_amount | amount
-  milestone_id? | sort int
+  invoice_id fk | description | quantity numeric(11,2) | unit_amount | amount
+  position smallint
+
+invoice_work [Invoicing] T   -- what an item is for: one of the two
+  invoice_id fk | invoice_item_id fk | milestone_id? | time_entry_id?
+  released_at?   -- set when the invoice is void
+  unique(milestone_id) and unique(time_entry_id) where released_at is null
 
 time_entries [TimeTracking] T
   project_id fk | user_id fk | worked_on | minutes int | note?
-  billable bool | invoice_item_id?
+  is_billable bool
+  -- What is invoiced is in invoice_work.
 ```
 
 ## I. Cost centers and assets

@@ -90,6 +90,8 @@ export interface EntryLineInput {
   category_id?: string | null
   amount?: Money
   note?: string | null
+  /** Left out, it stays as it is. */
+  project_id?: string | null
 }
 
 /** The fields of createTransaction and createTransfer together; a request has those of its type. */

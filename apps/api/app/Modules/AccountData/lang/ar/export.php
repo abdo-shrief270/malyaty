@@ -19,5 +19,11 @@ return [
         'transaction_id' => 'معرّف المعاملة', 'transfer_id' => 'معرّف التحويل', 'text' => 'النص', 'type' => 'النوع', 'uploaded_at' => 'وقت الرفع', 'vendor' => 'مورّد',
         'void_reason' => 'سبب الإلغاء', 'frequency' => 'التكرار', 'interval' => 'كل', 'starts_on' => 'أول يوم', 'ends_on' => 'آخر يوم',
         'total_occurrences' => 'عدد المرات', 'next_on' => 'المرة القادمة', 'posting_mode' => 'طريقة التسجيل',
+        // Projects, invoices and time.
+        'address' => 'العنوان البريدي', 'billable' => 'يدفع العميل مقابلها', 'billing_type' => 'طريقة الحساب', 'budget' => 'الميزانية', 'business_name' => 'الاسم على الفواتير',
+        'contract_amount' => 'المبلغ المتفق عليه', 'discount' => 'الخصم', 'hourly_rate' => 'سعر الساعة', 'invoice_id' => 'معرّف الفاتورة',
+        'issued_on' => 'تاريخ الفاتورة', 'minutes' => 'الدقائق', 'number' => 'الرقم', 'paid' => 'المدفوع', 'payment_details' => 'طريقة الدفع',
+        'price' => 'السعر', 'project' => 'المشروع', 'quantity' => 'الكمية', 'subtotal' => 'المجموع',
+        'tagline' => 'السطر تحت الاسم', 'total' => 'الإجمالي', 'worked_by' => 'عمل عليها',
     ],
 ];

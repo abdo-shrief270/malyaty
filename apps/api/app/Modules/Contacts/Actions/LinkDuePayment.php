@@ -19,8 +19,9 @@ use Illuminate\Support\Str;
  * Pays a due with a transaction that is recorded already, which the acting member has to see. One can pay several dues, up
  * to its own amount together. In another currency than the due the two amounts cannot be compared, so it pays one due alone.
  *
- * It checks no permission, except for one thing it does on the way: a transaction without a contact gets that of the due
- * when the acting member may change it and nothing else stands against that. The rest is as in RecordDuePayment.
+ * It checks no permission, except for what it does on the way: a transaction without a contact gets that of the due, and its
+ * line the project of the due when it has only one line and no project, if the acting member may change it and nothing else
+ * stands against that. The rest is as in RecordDuePayment.
  */
 final class LinkDuePayment
 {
@@ -48,7 +49,7 @@ final class LinkDuePayment
                 $transaction = $this->book->lock([$transactionId])[$transactionId] ?? throw Invalid::field('transaction_id', 'transaction_unknown');
                 $this->ensureFits($due, $transaction);
                 $pays = $this->pays($due, $transaction, $most, isGiven: $amount !== null);
-                $this->giveContact($due, $transaction);
+                $this->complete($due, $transaction);
 
                 return $this->payments->add($due, $transaction, $pays);
             });
@@ -104,15 +105,24 @@ final class LinkDuePayment
         return $isTooMuch ? $left : $amount;
     }
 
-    private function giveContact(Due $due, Transaction $transaction): void
+    /** What the transaction does not say yet and the due does, each for itself: the contact, and the project of its one line. */
+    private function complete(Due $due, Transaction $transaction): void
     {
-        if ($transaction->contact_id !== null || Gate::denies('update', $transaction)) {
+        $line = $transaction->lines->count() === 1 ? $transaction->lines->first() : null;
+        $missing = array_filter([
+            $transaction->contact_id === null ? ['contact_id' => $due->contact_id] : [],
+            $due->project_id !== null && $line !== null && $line->project_id === null ? ['lines' => [['id' => $line->id, 'project_id' => $due->project_id]]] : [],
+        ]);
+        if ($missing === [] || Gate::denies('update', $transaction)) {
             return;
         }
-        try {
-            $this->update->handle($transaction, ['contact_id' => $due->contact_id]);
-        } catch (ApiException) {
-            // Another module holds it, an approval would be needed, or the contact is archived. It pays the due all the same.
+        foreach ($missing as $data) {
+            try {
+                $this->update->handle($transaction, $data);
+            } catch (ApiException) {
+                // Another module holds it, an approval would be needed, the contact is archived, or the project is gone or its
+                // module off. It pays the due all the same.
+            }
         }
     }
 }

@@ -13,8 +13,16 @@ use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Currency\Models\Currency;
+use App\Modules\Invoicing\Models\Invoice;
+use App\Modules\Invoicing\Models\InvoiceItem;
+use App\Modules\Invoicing\Models\InvoiceSettings;
+use App\Modules\Invoicing\Support\Parties;
+use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Projects\Models\Milestone;
+use App\Modules\Projects\Models\Project;
 use App\Modules\Scheduled\Models\ScheduledItem;
+use App\Modules\TimeTracking\Models\TimeEntry;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionLine;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -64,6 +72,15 @@ final class WorkspaceExport
         }
         if ($this->context->can('transactions.view')) {
             $this->transactions($user, $own, $folder);
+        }
+        if ($this->context->can('projects.view')) {
+            $this->projects($own, $folder);
+        }
+        if ($this->context->can('invoicing.view')) {
+            $this->invoices($own, $isOwner, $folder);
+        }
+        if ($this->context->can('time_tracking.view')) {
+            $this->time($own, $folder);
         }
         if ($this->context->can('attachments.view')) {
             $this->files($user, $own, $folder);
@@ -236,6 +253,72 @@ final class WorkspaceExport
     /**
      * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
      */
+    private function projects(\Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'projects', ['id', 'name', 'contact', 'status', 'billing_type', 'currency', 'contract_amount', 'hourly_rate', 'budget', 'starts_on', 'ends_on', 'notes']);
+        $milestones = $this->csv($folder, 'milestones', ['id', 'project', 'title', 'currency', 'amount', 'due_on', 'status']);
+        /** @var Project $project */
+        foreach ($own(Project::query()->with(['contact', 'milestones']))->lazyById(500) as $project) {
+            $csv->add([
+                $project->id, $project->name, $project->contact->name, $project->status, $project->billing_type, $project->currency,
+                $this->money($project->contract), $this->money($project->hourly_rate), $this->money($project->budget), $project->starts_on, $project->ends_on, $project->notes,
+            ]);
+            /** @var Milestone $milestone */
+            foreach ($project->milestones as $milestone) {
+                $milestones->add([$milestone->id, $project->name, $milestone->title, $milestone->currency, $this->money($milestone->amount), $milestone->due_on, $milestone->status]);
+            }
+        }
+        $csv->close();
+        $milestones->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function invoices(\Closure $own, bool $isOwner, string $folder): void
+    {
+        $csv = $this->csv($folder, 'invoices', ['id', 'number', 'status', 'contact', 'email', 'phone', 'project', 'currency', 'subtotal', 'discount', 'total', 'paid', 'issued_on', 'due_on', 'locale', 'notes']);
+        $items = $this->csv($folder, 'invoice_items', ['invoice_id', 'description', 'quantity', 'currency', 'price', 'total']);
+        /** @var Invoice $invoice */
+        foreach ($own(Invoice::query()->with(['contact', 'project', 'due', 'items']))->lazyById(500) as $invoice) {
+            $client = Parties::client($invoice);
+            $csv->add([
+                $invoice->id, $invoice->number, $invoice->status, $client['name'], $client['email'], $client['phone'], $invoice->project?->name, $invoice->currency,
+                $this->money($invoice->subtotal), $this->money($invoice->discount), $this->money($invoice->total), $this->money($invoice->due?->settled),
+                $invoice->issued_on, $invoice->due_on, $invoice->language, $invoice->notes,
+            ]);
+            /** @var InvoiceItem $item */
+            foreach ($invoice->items as $item) {
+                $items->add([$invoice->id, $item->description, $item->shortQuantity(), $invoice->currency, $this->amount($item->unit_amount, $invoice->currency), $this->amount($item->amount, $invoice->currency)]);
+            }
+        }
+        $csv->close();
+        $items->close();
+
+        if ($isOwner) {
+            $csv = $this->csv($folder, 'invoice_settings', ['business_name', 'tagline', 'address', 'payment_details', 'notes']);
+            $settings = InvoiceSettings::current();
+            $csv->add([$settings->business_name, $settings->tagline, $settings->address, $settings->payment_details, $settings->default_notes]);
+            $csv->close();
+        }
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function time(\Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'time', ['id', 'date', 'project', 'worked_by', 'minutes', 'billable', 'note']);
+        /** @var TimeEntry $entry */
+        foreach ($own(TimeEntry::query()->with(['project', 'user']), 'user_id')->lazyById(500) as $entry) {
+            $csv->add([$entry->id, $entry->worked_on, $entry->project->name, $entry->user->name, $entry->minutes, $entry->is_billable, $entry->note]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
     private function files(User $user, \Closure $own, string $folder): void
     {
         $csv = $this->csv($folder, 'files', ['file', 'kind', 'record', 'record_id', 'uploaded_at']);
@@ -279,6 +362,11 @@ final class WorkspaceExport
     private function csv(string $folder, string $name, array $columns): Csv
     {
         return new Csv("{$folder}/{$name}.csv", array_map(fn (string $column): string => (string) __("account_data::export.columns.{$column}"), $columns));
+    }
+
+    private function money(?Money $money): ?string
+    {
+        return $money === null ? null : $this->amount($money->amount, $money->currency);
     }
 
     private function amount(int $minor, string $currency): string

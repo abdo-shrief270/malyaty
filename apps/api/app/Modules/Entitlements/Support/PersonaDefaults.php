@@ -14,19 +14,19 @@ final class PersonaDefaults
     /** Modules that are switched on when the workspace is made. */
     private const array MODULES = [
         'essentials' => ['assistant', 'scheduled'],
-        'freelancer' => ['assistant', 'scheduled', 'multi_currency'],
+        'freelancer' => ['assistant', 'scheduled', 'multi_currency', 'projects', 'invoicing'],
         'business' => ['assistant', 'scheduled'],
     ];
 
     /** Navigation entries that come first. The phone app shows four of them. */
     private const array NAV = [
-        'freelancer' => ['dashboard', 'transactions', 'dues', 'accounts', 'contacts'],
+        'freelancer' => ['dashboard', 'transactions', 'invoices', 'projects', 'accounts', 'dues', 'contacts'],
     ];
 
     /** Quick actions that are left out until a member asks for them, so that there are three. */
     private const array QUICK_ACTIONS_ASIDE = [
         'essentials' => ['dues.receivable'],
-        'freelancer' => ['transaction.transfer'],
+        'freelancer' => ['transaction.transfer', 'time.create'],
         'business' => ['dues.receivable'],
     ];
 
@@ -48,7 +48,11 @@ final class PersonaDefaults
      */
     public static function quickActions(Workspace $workspace, array $actions): array
     {
-        $offered = array_diff($actions, self::QUICK_ACTIONS_ASIDE[$workspace->persona] ?? []);
+        $aside = self::QUICK_ACTIONS_ASIDE[$workspace->persona] ?? [];
+        if ($workspace->persona === 'freelancer' && in_array('invoice.create', $actions, true)) {
+            $aside[] = 'dues.receivable'; // Who can write invoices asks for money that way.
+        }
+        $offered = array_diff($actions, $aside);
         $money = array_filter($offered, fn (string $action) => str_starts_with($action, 'transaction.'));
 
         return [...$money, ...array_diff($offered, $money)];

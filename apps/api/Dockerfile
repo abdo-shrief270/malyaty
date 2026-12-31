@@ -10,6 +10,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends git unzip \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+# Makes the PDFs (Kernel\Pdf\PdfRenderer).
+COPY docker/install-typst.sh /tmp/
+RUN apt-get update && apt-get install -y --no-install-recommends curl xz-utils && rm -rf /var/lib/apt/lists/* && sh /tmp/install-typst.sh
 
 WORKDIR /app
 COPY docker/php.dev.ini /usr/local/etc/php/conf.d/zz-app.ini
@@ -23,6 +26,8 @@ RUN install-php-extensions pdo_pgsql intl zip pcntl bcmath redis opcache exif gd
  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY docker/php.prod.ini "$PHP_INI_DIR/conf.d/zz-malyaty.ini"
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY docker/install-typst.sh /tmp/
+RUN apt-get update && apt-get install -y --no-install-recommends curl xz-utils && rm -rf /var/lib/apt/lists/* && sh /tmp/install-typst.sh
 
 WORKDIR /app
 COPY composer.json composer.lock ./
