@@ -14,7 +14,7 @@ return [
         'notes' => 'Notes', 'opening_balance' => 'Opening balance', 'opening_on' => 'Opened on', 'owner' => 'Yours', 'parent' => 'Under',
         'person' => 'Person', 'phone' => 'Phone', 'platform' => 'Platform', 'private' => 'Private', 'record' => 'Belongs to', 'record_id' => 'ID of the record',
         'recorded_at' => 'Recorded at', 'recorded_by' => 'Recorded by', 'registered_at' => 'Registered at', 'role' => 'Role', 'settled' => 'Settled',
-        'signed_out_at' => 'Signed out at', 'statement_balance' => 'Balance on the statement', 'status' => 'Status', 'tags' => 'Tags',
+        'signed_out_at' => 'Signed out at', 'statement_balance' => 'Balance on the statement', 'status' => 'Status', 'tags' => 'Tags', 'text' => 'Text',
         'terms_accepted_at' => 'Agreed to the terms at', 'terms_version' => 'Version of the terms', 'timezone' => 'Time zone', 'title' => 'Title',
         'transaction_id' => 'Transaction ID', 'transfer_id' => 'Transfer ID', 'type' => 'Type', 'uploaded_at' => 'Uploaded at', 'vendor' => 'Vendor',
         'void_reason' => 'Reason for voiding',

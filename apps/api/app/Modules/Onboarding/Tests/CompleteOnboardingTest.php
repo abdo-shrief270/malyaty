@@ -34,7 +34,7 @@ it('makes the workspace with its accounts and what is in them', function () {
         expect($kept)->path->toBe('ai')->persona->toBe('freelancer')
             ->and(json_encode($kept->answers))->not->toContain('60000')->not->toContain('Dollar account');
     });
-    Tenants::as($this, $this->user, $workspace)->getJson('/api/v1/me/capabilities')->assertOk()->assertJsonPath('data.modules.multi_currency.state', 'enabled');
+    Tenants::as($this, $this->user, $workspace)->getJson('/api/v1/me/capabilities')->assertOk()->assertJsonPath('modules.multi_currency.state', 'enabled');
 });
 
 it('switches on what an account calls for', function () {

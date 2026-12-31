@@ -4,6 +4,7 @@ use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Admin\Actions\CloseWorkspace;
 use App\Modules\Admin\Actions\SuspendUser;
+use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Models\Role;
@@ -102,6 +103,10 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     $shared = Accounts::make($joined);
     $lunch = Transactions::expense($joined, $shared, 4500, ['description' => 'Lunch for everybody'], as: $user);
     receiptOn($this, $joined, $user, $lunch);
+    $claude = FakeClaude::install($user);
+    $claude->says('Karim Unmistakable, you spent 45.');
+    Tenants::as($this, $user, $joined)->postJson('/api/v1/assistant/conversations', ['text' => 'I am Karim Unmistakable'])->assertCreated();
+    expect(mentions('Karim Unmistakable'))->toHaveKeys(['assistant_conversations', 'assistant_messages']);
     asSomebodyNew();
     signedInBrowser($user);
     fresh()->postJson('/api/v1/me/data-export')->assertStatus(202);
@@ -119,7 +124,8 @@ it('leaves nothing of a deleted account but the row its records point at', funct
         'name' => 'Deleted account', 'email' => "{$user->id}@deleted.invalid", 'phone' => null, 'two_factor_secret' => null, 'email_verified_at' => null, 'purge_after' => null,
     ])->and($row->purged_at)->not->toBeNull()->and($row->trashed())->toBeTrue()
         ->and(Storage::disk('local')->allFiles('exports'))->toBe([])
-        ->and(DB::table('user_devices')->where('user_id', $user->id)->exists())->toBeFalse();
+        ->and(DB::table('user_devices')->where('user_id', $user->id)->exists())->toBeFalse()
+        ->and(DB::table('ai_consents')->count() + DB::table('ai_jobs')->count())->toBe(0);
 
     // What they recorded for everybody is still there, by nobody in particular.
     Tenants::as($this, $joined->owner, $joined)->getJson("/api/v1/transactions/{$lunch->id}")->assertOk()
@@ -213,8 +219,10 @@ it('has decided for every table what happens to a person in it', function () {
         'activity_log.impersonated_by', 'activity_log.user_id', 'admin_audit_log.admin_id',
         // The record of support access: who, when and why, with no name in it.
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
+        // The chats of a person hang on `ai_consents`, not on `users`.
+        'ai_consents.user_id', 'ai_jobs.user_id',
         'attachments.uploaded_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'reconciliations.created_by', 'tags.created_by',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'onboarding_responses.user_id', 'reconciliations.created_by', 'tags.created_by',
         'transaction_templates.created_by', 'transaction_templates.user_id',
         'transactions.approved_by', 'transactions.created_by', 'transactions.owner_user_id',
         'user_devices.user_id', 'user_ui_prefs.user_id',

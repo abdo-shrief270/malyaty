@@ -1,10 +1,8 @@
 <?php
 
-use App\Modules\Ai\Events\AiConsentWithdrawn;
 use App\Modules\Ai\Models\AiConsent;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
-use Illuminate\Support\Facades\Event;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
@@ -39,12 +37,10 @@ it('takes no agreement to another text than the current one', function () {
     $this->actingAs($this->user)->getJson('/api/v1/me/ai')->assertJson(['data' => ['has_agreed' => false, 'agreed_at' => null, 'version' => 2]]);
 });
 
-it('takes it back and tells the modules that keep something', function () {
-    Event::fake([AiConsentWithdrawn::class]);
+it('takes it back', function () {
     $this->actingAs($this->user)->putJson('/api/v1/me/ai/consent', ['version' => 1])->assertOk();
 
     $this->actingAs($this->user)->deleteJson('/api/v1/me/ai/consent')->assertOk()->assertContract()->assertJsonPath('data.has_agreed', false);
 
-    Event::assertDispatched(fn (AiConsentWithdrawn $event) => $event->userId === $this->user->id);
     expect(AiConsent::query()->count())->toBe(0);
 });

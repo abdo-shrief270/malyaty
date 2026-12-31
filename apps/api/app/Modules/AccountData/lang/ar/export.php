@@ -16,7 +16,7 @@ return [
         'recorded_at' => 'وقت التسجيل', 'recorded_by' => 'سجّلها', 'registered_at' => 'وقت إنشاء الحساب', 'role' => 'الدور', 'settled' => 'المسدد',
         'signed_out_at' => 'وقت تسجيل الخروج', 'statement_balance' => 'الرصيد في الكشف', 'status' => 'الحالة', 'tags' => 'الوسوم',
         'terms_accepted_at' => 'وقت الموافقة على الشروط', 'terms_version' => 'نسخة الشروط', 'timezone' => 'المنطقة الزمنية', 'title' => 'العنوان',
-        'transaction_id' => 'معرّف المعاملة', 'transfer_id' => 'معرّف التحويل', 'type' => 'النوع', 'uploaded_at' => 'وقت الرفع', 'vendor' => 'مورّد',
+        'transaction_id' => 'معرّف المعاملة', 'transfer_id' => 'معرّف التحويل', 'text' => 'النص', 'type' => 'النوع', 'uploaded_at' => 'وقت الرفع', 'vendor' => 'مورّد',
         'void_reason' => 'سبب الإلغاء',
     ],
 ];

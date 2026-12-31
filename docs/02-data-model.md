@@ -104,7 +104,8 @@ user_ui_prefs [Entitlements] T
 
 onboarding_responses [Onboarding] T
   user_id fk | path enum(persona,ai,manual,skip) | persona?
-  answers jsonb | ai_input text? | resulting_modules jsonb | completed_at?
+  answers jsonb | resulting_modules jsonb | completed_at?
+  -- what was tapped or understood; never the typed text, names or amounts
 
 module_suggestions [Discovery] T
   user_id fk | module_key | reason
@@ -446,18 +447,26 @@ import_rows [Imports] T
   batch_id fk | row_no | raw jsonb | parsed jsonb | fingerprint
   status enum(new,duplicate,imported,skipped,error) | transaction_id?
 
-ai_jobs [Ai] T
+ai_jobs [Ai]   (workspace_id? null during onboarding, so not a tenant table)
   user_id fk | kind enum(receipt,text,voice,assistant,onboarding)
-  input_ref? | output jsonb? | status enum(queued,done,failed)
-  provider | model | input_tokens int | output_tokens int
-  cost_micros bigint | error?
+  status enum(done,failed) | model | input_tokens int | output_tokens int
+  cost_micros bigint? | error?
+  -- what it cost, never what was said
+
+ai_consents [Ai]
+  user_id fk unique | version int | agreed_at
 
 assistant_conversations [Assistant] T
-  user_id fk | title?
+  user_id fk ai_consents.user_id (cascade: no consent, no chats)
+  title | last_message_at
 
 assistant_messages [Assistant] T
-  conversation_id fk | role enum(user,assistant,tool) | content text
-  tool_calls jsonb?
+  conversation_id fk | role enum(user,assistant) | content text
+  figure jsonb? | suggestions jsonb? | status enum(thinking,done,failed) | error?
+
+assistant_actions [Assistant] T
+  message_id fk | tool | input jsonb | card jsonb
+  status enum(proposed,done,dismissed,failed) | error? | decided_at?
 
 webhook_endpoints [WebhooksOut] T SD
   url | secret (encrypted) | events jsonb | is_active bool

@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Modules\Assistant\Tools;
+
+use App\Modules\Assistant\Support\Card;
+use App\Modules\Assistant\Support\InnerApi;
+use App\Modules\Assistant\Support\Refusal;
+use App\Modules\Assistant\Support\ToolInput;
+
+final class ChangeTransaction extends WriteTool
+{
+    public function name(): string
+    {
+        return 'change_transaction';
+    }
+
+    public function description(): string
+    {
+        return 'Prepares a correction of a transaction that is saved already. Pass only what changes. To correct a card that is not saved yet, call the tool that made it again with `replaces`.';
+    }
+
+    protected function permissions(): array
+    {
+        return ['transactions.update'];
+    }
+
+    protected function fields(): array
+    {
+        return [
+            'transaction_id' => self::text('From `find_transactions`.'),
+            'amount' => self::amount('The new amount, in the currency of its account.'),
+            'description' => self::text('The new description. Empty to remove it.'),
+            'category_id' => self::text('The new category.'),
+            'contact_id' => self::text('The new contact. Empty to remove it.'),
+            'account_id' => self::text('The account it belongs to instead. Not for a transfer.'),
+            'date' => self::day('The new day.'),
+        ];
+    }
+
+    protected function required(): array
+    {
+        return ['transaction_id'];
+    }
+
+    public function perform(ToolInput $input, InnerApi $api): Card
+    {
+        $path = 'transactions/'.$input->id('transaction_id');
+        $before = $api->get($path)['data'];
+        $changes = $input->only('description', 'contact_id', 'account_id');
+        if ($input->has('date')) {
+            $changes['occurred_on'] = $input->text('date');
+        }
+        if ($input->has('amount')) {
+            $currency = $input->has('account_id') ? $api->get('accounts/'.$input->id('account_id'))['data']['currency'] : $before['amount']['currency'];
+            $changes['amount'] = $input->money('amount', $currency);
+        }
+        if ($input->has('category_id')) {
+            if (count($before['lines']) > 1) {
+                throw Refusal::input('It is split over several categories. The user can change that on its own page in the app.');
+            }
+            $changes['lines'] = [['id' => $before['lines'][0]['id'] ?? null, 'category_id' => $input->id('category_id'), 'amount' => $changes['amount'] ?? $before['amount']]];
+        }
+        $after = $api->ask('PATCH', $path, $changes)['data'];
+
+        $card = Card::of("change_{$after['type']}", 'pencil')->for(TransactionCards::summary($after))->amount($after['amount'], $after['type'] === 'income' ? 1 : 0)
+            ->change('amount', $before['amount'], $after['amount'], 'money')
+            ->change('for', $before['description'], $after['description'])
+            ->change('account', $before['account']['name'], $after['account']['name'])
+            ->change('category', TransactionCards::categories($before), TransactionCards::categories($after))
+            ->change('contact', $before['contact']['name'] ?? null, $after['contact']['name'] ?? null)
+            ->change('date', $before['occurred_on'], $after['occurred_on'], 'date')
+            ->links('transaction', $after['id']);
+
+        return $card->hasRows() ? $card : throw Refusal::input('Nothing would change: it is like that already.');
+    }
+}

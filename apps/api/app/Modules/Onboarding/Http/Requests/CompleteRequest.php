@@ -46,7 +46,7 @@ final class CompleteRequest extends FormRequest
                 $problem = match (true) {
                     $balance === null => null,
                     $balance['currency'] !== $account['currency'] => 'opening_balance_currency',
-                    ! AccountRules::fits((string) $balance['amount']) => 'opening_balance_too_large',
+                    ! AccountRules::fits((string) (int) $balance['amount']) => 'opening_balance_too_large',
                     $account['type'] === Account::CREDIT_CARD && $balance['amount'] > 0 => 'opening_balance_of_card',
                     default => null,
                 };

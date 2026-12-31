@@ -70,6 +70,6 @@ components:
       additionalProperties: false
       properties:
         is_available: { type: boolean, description: "False when the server has no key for Claude. Offer nothing that needs it then." }
-        has_agreed: { type: boolean, description: To the current text. }
+        has_agreed: { type: boolean, description: "To the current text." }
         agreed_at: { type: [string, "null"], format: date-time }
-        version: { type: integer, description: Of the current text. Send it back when the user agrees. }
+        version: { type: integer, description: "Of the current text. Send it back when the user agrees." }

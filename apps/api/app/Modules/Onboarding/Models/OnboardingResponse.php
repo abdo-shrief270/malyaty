@@ -2,8 +2,8 @@
 
 namespace App\Modules\Onboarding\Models;
 
-use App\Modules\Kernel\Concerns\HasUlid;
 use App\Modules\Kernel\Concerns\BelongsToWorkspace;
+use App\Modules\Kernel\Concerns\HasUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 

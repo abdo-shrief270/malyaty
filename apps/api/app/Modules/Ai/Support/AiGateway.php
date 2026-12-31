@@ -3,6 +3,8 @@
 namespace App\Modules\Ai\Support;
 
 use Anthropic\Beta\Messages\BetaMessage;
+use Anthropic\Beta\Messages\BetaTextBlock;
+use Anthropic\Beta\Messages\BetaToolUseBlock;
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\AnthropicException;
 use Anthropic\Core\Exceptions\APIStatusException;
@@ -66,16 +68,19 @@ final class AiGateway
 
         return $client->beta->messages->create(
             maxTokens: (int) config('ai.max_tokens'),
+            // @phpstan-ignore argument.type (plain arrays, checked by the API and the tests)
             messages: $request->messages,
             model: (string) config('ai.model'),
             // When the model declines, one that is made for that kind of question is asked, in the same call.
             fallbacks: 'default',
+            // @phpstan-ignore argument.type (plain arrays, checked by the API and the tests)
             outputConfig: [
                 'effort' => (string) config('ai.effort'),
                 ...($request->schema === null ? [] : ['format' => ['type' => 'json_schema', 'schema' => $request->schema]]),
             ],
             // The tools come before it and are kept in the cache with it.
             system: [['type' => 'text', 'text' => $request->system, 'cacheControl' => ['type' => 'ephemeral']]],
+            // @phpstan-ignore argument.type (plain arrays, checked by the API and the tests)
             tools: $request->tools === [] ? null : $request->tools,
             betas: ['server-side-fallback-2026-07-01'],
         );
@@ -86,15 +91,15 @@ final class AiGateway
         $text = [];
         $calls = [];
         foreach ($message->content as $block) {
-            if ($block->type === 'text') {
-                $text[] = trim((string) $block->text);
-            } elseif ($block->type === 'tool_use' && $message->stopReason === 'tool_use') {
+            if ($block instanceof BetaTextBlock) {
+                $text[] = trim($block->text);
+            } elseif ($block instanceof BetaToolUseBlock && $message->stopReason === 'tool_use') {
                 $input = json_decode((string) json_encode($block->input), true);
-                $calls[] = ['id' => (string) $block->id, 'name' => (string) $block->name, 'input' => is_array($input) ? $input : []];
+                $calls[] = ['id' => $block->id, 'name' => $block->name, 'input' => is_array($input) ? $input : []];
             }
         }
 
-        return new AiReply(implode("\n\n", array_filter($text, fn (string $part) => $part !== '')), array_values($message->content), $calls);
+        return new AiReply(implode("\n\n", array_filter($text, fn (string $part) => $part !== '')), $message->content, $calls);
     }
 
     private function note(AiRequest $request, ?BetaMessage $message, ?string $error): void

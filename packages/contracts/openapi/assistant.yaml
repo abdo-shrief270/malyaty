@@ -1,0 +1,268 @@
+# Claude in the app: a chat that answers from the user's data and prepares changes (docs/01-architecture.md §15).
+#
+# A chat belongs to one member. Nobody else can read it, the owner of the workspace included: for them it is `404`.
+#
+# How it goes. The member agrees once that Claude reads what they write (ai.yaml). They send a text, and the response has
+# their message and an empty one of Claude with `status: thinking`. Ask `GET /assistant/conversations/{id}` about every second
+# until it is `done` or `failed`; it takes some seconds, and a minute and a half at the very most. Show `content` as plain
+# text: it is written by Claude, so never as HTML or Markdown.
+#
+# Claude changes nothing. When something is to be saved, changed or removed, its message has `actions`, each with a card that
+# says exactly what would happen. It happens when the member approves the card with `POST /assistant/actions/{id}/confirm`,
+# with their own permissions, through the API of the module it belongs to. A card shows what our API answered when the
+# change was tried, not what Claude says about it.
+#
+# One message is one `ai_credits` of the workspace's plan (`limits` in the capabilities), given back when no answer comes.
+openapi: 3.1.0
+info:
+  title: Assistant
+  version: 1.0.0
+paths:
+  /assistant/conversations:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listAssistantConversations
+      summary: The member's own chats
+      description: Needs `assistant.view`. Cursor-paginated, the last used first, without their messages.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AssistantConversation" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: startAssistantConversation
+      summary: Start a chat with its first message
+      description: Needs `assistant.view`. As for sending a message.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody: { $ref: "#/components/requestBodies/AssistantText" }
+      responses:
+        "201": { $ref: "#/components/responses/AssistantConversation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/AiUnavailable" }
+  /assistant/conversations/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showAssistantConversation
+      summary: A chat with all its messages, the oldest first
+      description: Needs `assistant.view`. The words on the cards follow `Accept-Language`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      responses:
+        "200": { $ref: "#/components/responses/AssistantConversation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteAssistantConversation
+      summary: Delete a chat for good
+      description: Needs `assistant.view`. What was saved from it stays. `DELETE /me/ai/consent` deletes all of them.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: "Deleted." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /assistant/conversations/{id}/messages:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: sendAssistantMessage
+      summary: Write in a chat
+      description: >-
+        Needs `assistant.view`. Answers with the chat: the text, and the message of Claude that is being written. Refused with
+        `403 ai_consent_required` before the member agreed, `409 assistant_busy` while an answer is on its way,
+        `409 conversation_full` after 60 messages (start a new chat), `429 quota_exceeded` when the plan has none left this
+        month (`details.resets_on`), and `503 ai_unavailable` without a key. At most 20 a minute.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody: { $ref: "#/components/requestBodies/AssistantText" }
+      responses:
+        "200": { $ref: "#/components/responses/AssistantConversation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/AiUnavailable" }
+  /assistant/actions/{id}/confirm:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: confirmAssistantAction
+      summary: Approve a card, which does what it says
+      description: >-
+        Needs `assistant.view`, and what the change itself needs. Send it only for a tap of the member on the card they see.
+        A second one answers with the same and does nothing. `409 assistant_action_changed`: something changed meanwhile and
+        the card says something else now. Nothing happened; load the chat, show the new card, and let them decide again.
+        `409 assistant_action_failed`: the change is refused, `message` says why, and the card is closed.
+        `409 assistant_action_closed`: it was dismissed or refused before. `503 service_unavailable`: nothing happened, try again.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      responses:
+        "200": { $ref: "#/components/responses/AssistantAction" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/AiUnavailable" }
+  /assistant/actions/{id}/dismiss:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: dismissAssistantAction
+      summary: Close a card without doing it
+      description: Needs `assistant.view`. `409 assistant_action_closed` when it is done already.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/AssistantAction" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+components:
+  requestBodies:
+    AssistantText:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [text]
+            properties:
+              text: { type: string, maxLength: 2000 }
+  responses:
+    AssistantConversation:
+      description: ok
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                allOf:
+                  - { $ref: "#/components/schemas/AssistantConversation" }
+                  - { type: object, required: [messages] }
+    AssistantAction:
+      description: ok
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: "#/components/schemas/AssistantAction" }
+  schemas:
+    AssistantConversation:
+      type: object
+      required: [id, title, last_message_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        title: { type: string, description: "The beginning of the first message." }
+        last_message_at: { type: string, format: date-time }
+        messages: { type: array, items: { $ref: "#/components/schemas/AssistantMessage" }, description: "Not in a list of chats." }
+    AssistantMessage:
+      type: object
+      required: [id, role, content, figure, suggestions, status, error, actions, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string, description: "Plain text. Empty while Claude is thinking or when it failed." }
+        figure:
+          description: A figure to show under the text.
+          oneOf:
+            - { type: "null" }
+            - type: object
+              required: [title, amount, rows]
+              additionalProperties: false
+              properties:
+                title: { type: string }
+                amount: { oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+                rows:
+                  type: array
+                  items:
+                    type: object
+                    required: [label, detail, amount]
+                    additionalProperties: false
+                    properties:
+                      label: { type: string }
+                      detail: { type: [string, "null"] }
+                      amount: { $ref: "#/components/schemas/Money" }
+        suggestions: { type: array, items: { type: string }, description: "What the member may want to say next. A tap sends it." }
+        status: { type: string, enum: [thinking, done, failed] }
+        error: { type: [string, "null"], enum: [unavailable, refused, too_long, null], description: "Why it failed." }
+        actions: { type: array, items: { $ref: "#/components/schemas/AssistantAction" } }
+        created_at: { type: string, format: date-time }
+    AssistantAction:
+      type: object
+      required: [id, status, error, card]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        status: { type: string, enum: [proposed, done, dismissed, failed] }
+        error: { type: [string, "null"], description: "Why it could not be done, to show." }
+        card:
+          type: object
+          required: [title, icon, summary, amount, sign, is_danger, note, rows, link]
+          additionalProperties: false
+          properties:
+            title: { type: string }
+            icon: { type: string, description: "A Lucide name." }
+            summary: { type: [string, "null"], description: "What it is about in a few words, for the one line that stays when it is done." }
+            amount: { oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+            sign: { type: integer, enum: [0, 1], description: "1 for money that comes in." }
+            is_danger: { type: boolean, description: "It takes something away." }
+            note: { type: [string, "null"] }
+            rows:
+              type: array
+              items:
+                type: object
+                required: [label, type, value, was]
+                additionalProperties: false
+                properties:
+                  label: { type: string }
+                  type: { type: string, enum: [text, money, date, feature], description: "How to show `value` and `was`: money is a Money, date is Y-m-d, feature is the key of a module." }
+                  value: { description: "Null when something is emptied." }
+                  was: { description: "What it is until then, for a change. Null when there is nothing to compare." }
+            link:
+              description: What was made or changed, to open it. Only when it is done.
+              oneOf:
+                - { type: "null" }
+                - type: object
+                  required: [type, id]
+                  additionalProperties: false
+                  properties:
+                    type: { type: string, enum: [transaction, account, category, contact, due] }
+                    id: { $ref: "#/components/schemas/Ulid" }

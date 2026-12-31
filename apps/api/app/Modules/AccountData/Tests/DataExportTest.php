@@ -5,6 +5,7 @@ use App\Modules\AccountData\Models\DataExport;
 use App\Modules\AccountData\Notifications\DataExportReady;
 use App\Modules\AccountData\Support\Csv;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -117,12 +118,18 @@ it('gives a member what they recorded themselves in the workspace of somebody el
     $mine = privateAccount($workspace, $user, 'My own');
     Transactions::expense($workspace, $mine, 100, ['description' => 'Mine and private'], as: $user);
     Tenants::workspace(null, ['name' => 'Not theirs at all']);
+    $claude = FakeClaude::install($user, $workspace->owner);
+    foreach ([$user, $workspace->owner] as $member) {
+        $claude->says('Hello');
+        Tenants::as($this, $member, $workspace)->postJson('/api/v1/assistant/conversations', ['text' => "I am {$member->id}"])->assertCreated();
+    }
 
     $files = copyOf($user);
     $folder = collect(array_keys($files))->first(fn (string $name) => str_ends_with($name, '/transactions.csv'));
     $folder = dirname($folder);
     expect(array_column(rowsOf($files["{$folder}/transactions.csv"]), 'الوصف'))->toBe(['By me', 'Mine and private'])
         ->and(array_column(rowsOf($files["{$folder}/accounts.csv"]), 'الاسم'))->toBe(['My own'])
+        ->and(array_column(rowsOf($files["{$folder}/chats.csv"]), 'النص'))->toBe(["I am {$user->id}", 'Hello'])
         ->and(rowsOf($files['workspaces.csv']))->toHaveCount(1);
 
     expect(rowsOf(copyOf($viewer)["{$folder}/transactions.csv"] ?? ''))->toBe([]);

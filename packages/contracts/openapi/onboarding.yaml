@@ -28,7 +28,7 @@ paths:
               type: object
               required: [question, text]
               properties:
-                question: { type: string, enum: [purpose, name, accounts, currency, balances, review], description: The one on the screen. }
+                question: { type: string, enum: [purpose, name, accounts, currency, balances, review], description: "The one on the screen." }
                 text: { type: string, maxLength: 1000 }
                 answers: { $ref: "#/components/schemas/OnboardingAnswers" }
       responses:
@@ -72,7 +72,7 @@ paths:
               properties:
                 purpose: { type: string, enum: [personal, freelance, business] }
                 name: { type: [string, "null"], maxLength: 100, description: "Needed for `business`. Without one the others are called \"My money\" and \"My freelance work\", in the user's language." }
-                currency: { type: string, description: The base currency. It cannot be changed later. }
+                currency: { type: string, description: "The base currency. It cannot be changed later." }
                 accounts: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/OnboardingAccount" }, description: "May be empty. An account without a `balance` starts at zero." }
                 was_typed: { type: boolean, description: "Whether Claude read any of it. Only for our own numbers." }
       responses:
@@ -89,7 +89,7 @@ paths:
                     type: object
                     required: [modules_enabled]
                     properties:
-                      modules_enabled: { type: array, items: { type: string }, description: Switched on because of the accounts. }
+                      modules_enabled: { type: array, items: { type: string }, description: "Switched on because of the accounts." }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
@@ -101,8 +101,8 @@ components:
       description: The answers so far. Null is not answered yet.
       properties:
         purpose: { type: [string, "null"], enum: [personal, freelance, business, null] }
-        name: { type: [string, "null"], maxLength: 100, description: Of the company. }
-        currency: { type: [string, "null"], description: The main currency. }
+        name: { type: [string, "null"], maxLength: 100, description: "Of the company." }
+        currency: { type: [string, "null"], description: "The main currency." }
         accounts: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/OnboardingAccount" } }
     OnboardingAccount:
       type: object

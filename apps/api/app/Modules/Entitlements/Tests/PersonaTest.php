@@ -19,7 +19,7 @@ it('starts a freelancer with what clients owe and with more than one currency', 
         ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 4))->toBe(['dashboard', 'transactions', 'dues', 'accounts'])
         ->and(array_slice(array_column($answer->json('widgets'), 'key'), 0, 3))->toBe(['account_balances', 'dues_receivable', 'dues_payable'])
         ->and($answer->json('modules.multi_currency.state'))->toBe('enabled');
-    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->sole()->enabled_via)->toBe('onboarding'));
+    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->pluck('enabled_via', 'module_key')->all())->toEqual(['assistant' => 'onboarding', 'multi_currency' => 'onboarding']));
 });
 
 it('starts everybody else with the three things that move money', function (string $type) {

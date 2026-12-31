@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Modules\Assistant\Tools;
+
+use App\Modules\Assistant\Support\Card;
+use App\Modules\Assistant\Support\InnerApi;
+use App\Modules\Assistant\Support\ToolInput;
+
+final class RemoveTransaction extends WriteTool
+{
+    public function name(): string
+    {
+        return 'remove_transaction';
+    }
+
+    public function description(): string
+    {
+        return 'Prepares taking a saved transaction out of the balances. It stays in the list, marked as cancelled; a draft is deleted.';
+    }
+
+    protected function permissions(): array
+    {
+        return ['transactions.delete'];
+    }
+
+    protected function fields(): array
+    {
+        return ['transaction_id' => self::text('From `find_transactions`.'), 'reason' => self::text('Why, in a few words, in the language of the user. When they did not say, that it was entered by mistake. They see it before they approve.')];
+    }
+
+    protected function required(): array
+    {
+        return ['transaction_id', 'reason'];
+    }
+
+    public function perform(ToolInput $input, InnerApi $api): Card
+    {
+        $path = 'transactions/'.$input->id('transaction_id');
+        $transaction = $api->get($path)['data'];
+        $isDraft = $transaction['status'] === 'draft';
+        $isDraft ? $api->ask('DELETE', $path) : $api->ask('POST', $path.'/void', $input->only('reason'));
+
+        $card = Card::of("remove_{$transaction['type']}", 'x')->for(TransactionCards::summary($transaction))->amount($transaction['amount'])
+            ->danger($isDraft ? 'gone' : 'stays_cancelled')
+            ->row('what', $transaction['description'] ?? TransactionCards::categories($transaction));
+        if ($transaction['type'] === 'transfer') {
+            [$from, $to] = TransactionCards::ends($transaction);
+            $card->row('from', $from)->row('into', $to);
+        } else {
+            $card->row($transaction['type'] === 'income' ? 'into' : 'from', $transaction['account']['name']);
+        }
+
+        return $card->row('contact', $transaction['contact']['name'] ?? null)->row('date', $transaction['occurred_on'], 'date')
+            ->row('reason', $isDraft ? null : $input->text('reason'));
+    }
+}

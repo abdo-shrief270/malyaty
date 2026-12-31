@@ -123,7 +123,18 @@ the API returns `403 module_disabled`.
 
 ## 4. Onboarding flow
 
-All paths converge on the review screen.
+**What works today.** `/app/welcome` on the web asks one question at a time:
+what it is for (own money, freelance work, a company and its name), where the
+money is, the main currency, how much is in each place, and then shows
+everything once for approval. Buttons answer at once and need no AI. Whoever
+has agreed to it can type instead: Claude reads the text
+(`POST /onboarding/interpret`), fills every answer it finds in it, and the next
+question is the first one that is still open. Nothing is saved before
+`POST /onboarding/complete`, which makes the workspace, its accounts and its
+modules in one go. Typed text is not kept. It uses no `ai_credits`, because
+there is no workspace yet; it is limited for each user instead.
+
+**The plan for the rest.** All paths converge on the review screen.
 
 ```
 1. Entry        pick a persona            or   "describe it in your own words"
@@ -158,7 +169,7 @@ switch between `essentials` and `freelancer` in its settings.
 
 | | essentials | freelancer | business |
 |---|---|---|---|
-| Module switched on at the start | none | multi_currency | none |
+| Modules switched on at the start | assistant | assistant, multi_currency | assistant |
 | Starting categories | personal set | freelance set: work first, then their own spending | business set |
 | Navigation starts with | the order of the manifests | transactions, dues, accounts, contacts | the order of the manifests |
 | Home actions | Spent, Received, Moved | Spent, Received, Owed to you | Spent, Received, Moved |
@@ -166,11 +177,11 @@ switch between `essentials` and `freelancer` in its settings.
 The defaults are in `Entitlements\Support\PersonaDefaults` and
 `Categories\Support\DefaultCategories`. What a member arranged for themselves
 wins over them. A switch changes navigation and home actions; it leaves modules
-and categories as they are. On web, sign-up is two pages: who it is for
-(`/app/workspaces/new`), then the first accounts and balances
-(`/app/accounts/start`, which a layer names with `registerFirstStep`). The phone
-app has the same two screens; there a feature names the second one with
-`Feature.firstStep`.
+and categories as they are. On web, a new user is taken to `/app/welcome`
+(above); another workspace is made at `/app/workspaces/new`, followed by the
+first accounts (`/app/accounts/start`, which a layer names with
+`registerFirstStep`). The phone app still has these two screens for everybody;
+there a feature names the second one with `Feature.firstStep`.
 
 ### Situation questions
 
@@ -223,7 +234,7 @@ At launch there is one plan, `free`, containing every module, with limits:
 
 | Metric | Purpose |
 |---|---|
-| ai_credits | Receipt, text, voice, assistant and onboarding AI calls per month |
+| ai_credits | Receipt, text, voice and assistant messages per month |
 | storage_bytes | Attachments and exports |
 | webhook_events | Inbound events per month |
 | api_requests | Public API calls per day |
