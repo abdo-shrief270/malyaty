@@ -285,7 +285,8 @@ it('has decided for every table what happens to a person in it', function () {
         // The chats of a person hang on `ai_consents`, not on `users`.
         'ai_consents.user_id', 'ai_jobs.user_id',
         'attachments.uploaded_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'invoices.created_by', 'onboarding_responses.user_id',
+        'product_events.user_id', 'projects.created_by',
         'reconciliations.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
         'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'tags.created_by', 'time_entries.user_id',
