@@ -129,7 +129,7 @@ function onDeleted(id: string): void {
         </div>
       </div>
 
-      <div class="flex flex-1 flex-col justify-end gap-3.5 py-3" role="log" :aria-label="t('assistant.title')">
+      <div class="flex flex-1 flex-col gap-3.5 py-3" :class="{ 'justify-end': !(isEmpty && isPaused) }" role="log" :aria-label="t('assistant.title')">
         <template v-for="message in messages" :key="message.id">
           <ClaudeBubble v-if="message.role === 'user'" :text="message.content" />
           <template v-else>

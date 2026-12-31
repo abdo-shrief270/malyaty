@@ -34,7 +34,7 @@ const sections = (view: View) => view.get('settings-nav').findAll('[data-setting
 
 describe('settings navigation', () => {
   it('shows the sections the permissions allow', async () => {
-    expect(sections(await open('/en/app/settings/profile', new FakeApi()))).toEqual(['profile', 'security', 'devices', 'data', 'workspace', 'members', 'roles', 'features', 'usage', 'activity'])
+    expect(sections(await open('/en/app/settings/profile', new FakeApi()))).toEqual(['profile', 'security', 'devices', 'data', 'feedback', 'workspace', 'members', 'roles', 'features', 'usage', 'activity'])
   })
 
   it('leaves the activity log out for a viewer, and explains it on a direct visit', async () => {
