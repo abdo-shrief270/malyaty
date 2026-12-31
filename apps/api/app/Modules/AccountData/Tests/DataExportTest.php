@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -105,6 +106,18 @@ it('gives the owner everything they see in their workspace, and nobody\'s privat
 
     Notification::assertSentTo($user, DataExportReady::class, fn (DataExportReady $mail): bool => str_ends_with($mail->url, '/en/app/settings/data') && $mail->toMail($user)->subject !== '');
     expect(glob(sys_get_temp_dir().'/export-*'))->toBe([]);
+});
+
+it('has what repeats, without what others keep private', function () {
+    $this->travelTo('2026-03-15 10:00:00');
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['name' => 'Home']);
+    $member = Tenants::member($workspace);
+    repeatingItem($workspace, Accounts::make($workspace, ['name' => 'Cash box']));
+    repeatingItem($workspace, privateAccount($workspace, $member, 'Hidden'), ['title' => 'Secret'], by: $member);
+
+    $file = collect(copyOf($workspace->owner))->sole(fn (string $content, string $name) => str_ends_with($name, 'scheduled_items.csv'));
+    expect(rowsOf($file))->toHaveCount(1)
+        ->and(rowsOf($file)[0])->toMatchArray(['Title' => 'Rent', 'Account' => 'Cash box', 'Amount' => '5000.00', 'Repeats' => 'monthly', 'Next on' => '2026-04-01']);
 });
 
 it('gives a member what they recorded themselves in the workspace of somebody else', function () {

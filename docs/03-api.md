@@ -93,9 +93,9 @@ exchange-rates             GET /exchange-rates?on=, PUT|DELETE /exchange-rates/o
 ```
 scheduled-items            CRUD + POST /scheduled-items/{id}/pause | /resume
                            POST /scheduled-items/preview   (schedule before saving)
-                           POST /scheduled-items/{id}/early-settle
+                           POST /scheduled-items/{id}/early-settle   (later, with loans)
 scheduled-occurrences      GET (filter by range, status)
-                           POST /scheduled-occurrences/{id}/confirm | /skip
+                           POST /scheduled-occurrences/{id}/confirm | /skip | /reopen
 credit-cards               GET/PUT /accounts/{id}/card
 card-statements            GET /accounts/{id}/statements, GET /card-statements/{id}
 card-rewards               CRUD under /accounts/{id}/rewards
