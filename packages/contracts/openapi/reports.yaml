@@ -6,6 +6,11 @@
 # comparison, so two members can get different reports. Transfers between accounts are neither income nor expense; only the
 # cash flow shows them, and only when they leave the accounts it is about.
 #
+# Money that only changes hands is neither income nor an expense either: lent, borrowed, paid back, or paid for others. It is
+# what is recorded in a category with `is_counted: false` (GET /categories). By category, the trend and the widgets leave those
+# lines out, and keep the other lines of the same transaction. Asked for by `filter[category_id]`, such a category is shown.
+# The cash flow has them apart, in `loans_in` and `loans_out`. A loan recorded in any other category counts as that.
+#
 # Period. `from` and `to` are days, both included, and come together or not at all. Without them the period is the current
 # month, first to last day, in the workspace's timezone. At most five years.
 #
@@ -168,8 +173,8 @@ paths:
         `filter[account_id]`. The other filters answer `422`: a balance belongs to a whole account.
 
 
-        In each bucket and in `totals`: `start_balance` + `opening_balances` + `income` - `expense` + `moved_in` -
-        `moved_out` + `rate_difference` = `end_balance`, and each bucket starts with what the one before ended with. A
+        In each bucket and in `totals`: `start_balance` + `opening_balances` + `income` - `expense` + `loans_in` -
+        `loans_out` + `moved_in` - `moved_out` + `rate_difference` = `end_balance`, and each bucket starts with what the one before ended with. A
         transfer between two of these accounts is not shown. One to or from any other account is in `moved_out` or
         `moved_in`: with `filter[account_id]` any other account, and always a private account of another member.
 
@@ -239,6 +244,8 @@ paths:
                             - opening_balances
                             - income
                             - expense
+                            - loans_in
+                            - loans_out
                             - moved_in
                             - moved_out
                             - rate_difference
@@ -252,6 +259,8 @@ paths:
                             opening_balances: { $ref: "#/components/schemas/Money" }
                             income: { $ref: "#/components/schemas/Money" }
                             expense: { $ref: "#/components/schemas/Money" }
+                            loans_in: { $ref: "#/components/schemas/Money" }
+                            loans_out: { $ref: "#/components/schemas/Money" }
                             moved_in: { $ref: "#/components/schemas/Money" }
                             moved_out: { $ref: "#/components/schemas/Money" }
                             rate_difference: { $ref: "#/components/schemas/Money" }
@@ -364,7 +373,7 @@ components:
         net: { $ref: "#/components/schemas/Money", description: Income minus expense. }
     ReportCashFlow:
       type: object
-      required: [start_balance, opening_balances, income, expense, moved_in, moved_out, rate_difference, end_balance]
+      required: [start_balance, opening_balances, income, expense, loans_in, loans_out, moved_in, moved_out, rate_difference, end_balance]
       additionalProperties: false
       properties:
         start_balance:
@@ -377,6 +386,12 @@ components:
             the time.
         income: { $ref: "#/components/schemas/Money" }
         expense: { $ref: "#/components/schemas/Money", description: Zero or above. }
+        loans_in:
+          $ref: "#/components/schemas/Money"
+          description: Borrowed, or paid back to the workspace. Not in `income`. Zero or above.
+        loans_out:
+          $ref: "#/components/schemas/Money"
+          description: Lent, paid back, or paid for others. Not in `expense`. Zero or above.
         moved_in: { $ref: "#/components/schemas/Money", description: Transfers from accounts that are not in this report. Zero or above. }
         moved_out: { $ref: "#/components/schemas/Money", description: Transfers to accounts that are not in this report. Zero or above. }
         rate_difference:

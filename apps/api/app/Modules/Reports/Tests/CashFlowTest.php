@@ -16,12 +16,25 @@ beforeEach(function () {
     $this->owner = $this->workspace->owner;
     $this->account = fn (int $opening = 0, string $on = '2026-01-01', array $data = [], $as = null) => Accounts::make($this->workspace, ['opening_on' => $on, ...$data], $opening, $as);
     $this->report = fn (array $query = [], $user = null) => reportFor($this, $this->workspace, $user ?? $this->owner, 'cash-flow', $query);
-    $this->totals = fn (array $query = [], $user = null) => array_values(amountsOf(($this->report)($query, $user)['totals']));
+    $this->totals = fn (array $query = [], $user = null) => flowOf(($this->report)($query, $user)['totals']);
     $this->today = ['from' => '2026-03-01', 'to' => '2026-03-15'];
     // start, opened, income, expense, moved in, moved out, rate difference, end
 });
 
 afterEach(fn () => Transactions::assertBalanced($this->workspace));
+
+/**
+ * The numbers of a cash flow in their order, without the loans, of which these tests have none.
+ *
+ * @return list<int>
+ */
+function flowOf(array $numbers): array
+{
+    $amounts = amountsOf($numbers);
+    expect([$amounts['loans_in'], $amounts['loans_out']])->toBe([0, 0]);
+
+    return array_values(array_diff_key($amounts, ['loans_in' => 0, 'loans_out' => 0]));
+}
 
 it('goes from bucket to bucket without a gap', function () {
     [$cash, $bank] = [($this->account)(1000), ($this->account)(500, '2026-02-10')];
@@ -31,10 +44,10 @@ it('goes from bucket to bucket without a gap', function () {
     Transactions::transfer($this->workspace, $cash, $bank, 250, ['occurred_on' => '2026-02-20']);
 
     $report = ($this->report)(['from' => '2026-02-01', 'to' => '2026-03-15']);
-    expect(array_map(fn (array $bucket) => [$bucket['from'], $bucket['to'], $bucket['is_partial'], ...array_values(amountsOf($bucket))], $report['buckets']))->toBe([
+    expect(array_map(fn (array $bucket) => [$bucket['from'], $bucket['to'], $bucket['is_partial'], ...flowOf($bucket)], $report['buckets']))->toBe([
         ['2026-02-01', '2026-02-28', false, 1040, 500, 0, 7, 0, 0, 0, 1533],
         ['2026-03-01', '2026-03-15', true, 1533, -300, 0, 0, 0, 0, 0, 1233],
-    ])->and(array_values(amountsOf($report['totals'])))->toBe([1040, 200, 0, 7, 0, 0, 0, 1233])
+    ])->and(flowOf($report['totals']))->toBe([1040, 200, 0, 7, 0, 0, 0, 1233])
         ->and($report)->toMatchArray(['is_converted' => false, 'missing_currencies' => []]);
 });
 
@@ -81,7 +94,7 @@ it('counts entries in other currencies with the worth of their day, and balances
     // Bought at a rate of their own: both sides are worth the pounds.
     Transactions::transfer($this->workspace, $pounds, $dollars, 5500, ['received' => Money::of(100, 'USD')]);
     $report = ($this->report)($this->today);
-    expect(array_values(amountsOf($report['totals'])))->toBe([140000, 0, 0, 5000, 0, 0, 9500, 144500])->and($report['is_converted'])->toBeTrue()
+    expect(flowOf($report['totals']))->toBe([140000, 0, 0, 5000, 0, 0, 9500, 144500])->and($report['is_converted'])->toBeTrue()
         ->and(($this->totals)([...$this->today, 'filter' => ['account_id' => $dollars->id]]))->toBe([40000, 0, 0, 5000, 5500, 0, 9500, 50000])
         ->and(($this->report)([...$this->today, 'filter' => ['account_id' => $pounds->id]])['is_converted'])->toBeFalse();
     expect(Tenants::as($this, $this->owner, $this->workspace)->getJson('/api/v1/accounts')->json('meta.totals.net.amount'))->toBe(144500);
@@ -115,9 +128,9 @@ it('leaves nothing of an account in another currency that was emptied and archiv
     Tenants::as($this, $this->owner, $this->workspace)->postJson("/api/v1/accounts/{$dollars->id}/archive")->assertOk();
 
     $report = ($this->report)(['from' => '2026-01-01', 'to' => '2026-03-31']);
-    expect(array_map(fn (array $bucket) => array_values(amountsOf($bucket)), $report['buckets']))->toBe([
+    expect(array_map(fn (array $bucket) => flowOf($bucket), $report['buckets']))->toBe([
         [0, 40000, 0, 0, 0, 0, 0, 40000], [40000, 0, 0, 0, 0, 0, 10000, 50000], [50000, 0, 0, 0, 0, 0, 0, 50000],
-    ])->and(array_values(amountsOf($report['totals'])))->toBe([0, 40000, 0, 0, 0, 0, 10000, 50000])
+    ])->and(flowOf($report['totals']))->toBe([0, 40000, 0, 0, 0, 0, 10000, 50000])
         ->and(($this->totals)(['from' => '2026-01-01', 'to' => '2026-03-31', 'filter' => ['account_id' => $dollars->id]]))->toBe([0, 40000, 0, 0, 0, 50000, 10000, 0])
         ->and(Tenants::as($this, $this->owner, $this->workspace)->getJson('/api/v1/accounts')->json('meta.totals.net.amount'))->toBe(50000);
 });
@@ -127,7 +140,7 @@ it('values a balance at the end of its day, with the rate of the workspace too',
     ($this->account)(1000, '2026-01-10', ['currency' => 'USD']);
     // Only for this one day, which is the last of a bucket.
     Rates::override($this->workspace, '2026-01-31', 'USD', 'EGP', '45');
-    $ends = fn (array $period) => array_map(fn (array $bucket) => array_values(amountsOf($bucket)), ($this->report)($period)['buckets']);
+    $ends = fn (array $period) => array_map(fn (array $bucket) => flowOf($bucket), ($this->report)($period)['buckets']);
     expect($ends(['from' => '2026-01-01', 'to' => '2026-02-28']))->toBe([[0, 40000, 0, 0, 0, 0, 5000, 45000], [45000, 0, 0, 0, 0, 0, -5000, 40000]])
         ->and($ends(['from' => '2026-02-01', 'to' => '2026-02-01']))->toBe([[45000, 0, 0, 0, 0, 0, -5000, 40000]]);
 });
@@ -166,9 +179,9 @@ it('still adds up when a currency gets its first rate late', function () {
     $report = ($this->report)(['from' => '2026-01-01', 'to' => '2026-03-31']);
     // Left out until there is a rate: the opening balance, and what is there at the end of January. The income is known.
     expect($report['missing_currencies'])->toBe(['USD'])
-        ->and(array_map(fn (array $bucket) => array_values(amountsOf($bucket)), $report['buckets']))->toBe([
+        ->and(array_map(fn (array $bucket) => flowOf($bucket), $report['buckets']))->toBe([
             [0, 500, 3000, 0, 0, 0, -3000, 500], [500, 0, 0, 0, 0, 0, 44000, 44500], [44500, 0, 0, 0, 0, 0, 0, 44500],
-        ])->and(array_values(amountsOf($report['totals'])))->toBe([0, 500, 3000, 0, 0, 0, 41000, 44500]);
+        ])->and(flowOf($report['totals']))->toBe([0, 500, 3000, 0, 0, 0, 41000, 44500]);
     expect(($this->report)(['from' => '2026-03-01', 'to' => '2026-03-31']))->toMatchArray(['missing_currencies' => []]);
 });
 
@@ -189,4 +202,27 @@ it('names a currency without a rate, and only one the caller sees', function () 
     ($this->account)(AccountRules::MAX_AMOUNT, data: ['currency' => 'EUR']);
     ($this->account)(AccountRules::MAX_AMOUNT, data: ['currency' => 'EUR']);
     expect(($this->report)($this->today)['missing_currencies'])->toBe(['EUR'])->and(($this->totals)($this->today)[7])->toBe(36000);
+});
+
+it('keeps money that only changed hands apart, line by line', function () {
+    [$lent, $borrowed] = [handedOver($this->workspace), handedOver($this->workspace, 'test_borrowed')];
+    $account = ($this->account)(100000);
+    $food = categoryOf($this->workspace);
+    Transactions::expense($this->workspace, $account, 30000, ['occurred_on' => '2026-03-02', 'lines' => [['category_id' => $lent->id]]]);
+    Transactions::income($this->workspace, $account, 8000, ['occurred_on' => '2026-03-03', 'lines' => [['category_id' => $borrowed->id]]]);
+    // A dinner for three: a third of it is what it cost.
+    Transactions::expense($this->workspace, $account, 900, ['occurred_on' => '2026-03-04', 'lines' => [
+        ['category_id' => $food->id, 'amount' => Money::of(300, 'EGP')], ['category_id' => $lent->id, 'amount' => Money::of(600, 'EGP')],
+    ]]);
+    $march = ['from' => '2026-03-01', 'to' => '2026-03-31'];
+
+    expect(array_filter(amountsOf(($this->report)($march)['totals'])))
+        ->toBe(['start_balance' => 100000, 'expense' => 300, 'loans_in' => 8000, 'loans_out' => 30600, 'end_balance' => 77100]);
+    $of = fn (string $report, array $query = []) => reportFor($this, $this->workspace, $this->owner, $report, [...$march, ...$query]);
+    expect(namedEntries($of('by-category')['categories']))->toBe([$food->name => [300, 10000, 300, []]])
+        ->and($of('by-category', ['type' => 'income'])['categories'])->toBe([])
+        ->and(amountsOf($of('trend')['totals']))->toBe(['income' => 0, 'expense' => 300, 'net' => -300])
+        // Whoever asks for it by name is shown it.
+        ->and($of('by-category', ['filter' => ['category_id' => $lent->id]])['total']['amount'])->toBe(30600)
+        ->and(amountsOf($of('trend', ['filter' => ['category_id' => $borrowed->id]])['totals']))->toBe(['income' => 8000, 'expense' => 0, 'net' => 8000]);
 });

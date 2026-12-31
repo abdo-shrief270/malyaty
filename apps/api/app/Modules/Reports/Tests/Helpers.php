@@ -2,7 +2,10 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Auth\Models\User;
+use App\Modules\Categories\Actions\EnsureSystemCategory;
 use App\Modules\Categories\Models\Category;
+use App\Modules\Categories\Support\SystemCategories;
+use App\Modules\Categories\Support\SystemCategory;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Models\Transaction;
@@ -58,6 +61,20 @@ function amountsOf(array $numbers): array
     return array_map(fn (array $money): int => $money['amount'], array_filter($numbers, is_array(...)));
 }
 
+/** The keys the reports are tested with. No module of the core has a category that does not count. */
+const HANDED = ['test_lent', 'test_borrowed'];
+
+/** The category of a workspace for money that only changes hands. */
+function handedOver(Workspace $workspace, string $key = 'test_lent'): Category
+{
+    $system = app(SystemCategories::class);
+    if ($system->find($key) === null) {
+        $system->define(new SystemCategory($key, $key === 'test_lent' ? 'expense' : 'income', 'categories::defaults.taxes', 'receipt', '#525E76', isCounted: false));
+    }
+
+    return Tenants::within($workspace, fn () => app(EnsureSystemCategory::class)->handle($key));
+}
+
 /**
  * The reports counted again in PHP, from the rows as they are stored, one by one and without any code of the module. For the
  * property test only.
@@ -73,6 +90,9 @@ final class Recount
     /** @var array<string, Category> */
     private array $categories;
 
+    /** @var list<string> ids of the categories that do not count */
+    private array $handed;
+
     /** @param  Closure(string $currency, string $day, int $amount): int  $rate  what an amount is in the base currency */
     public function __construct(private readonly Workspace $workspace, private readonly User $user, private readonly Closure $rate)
     {
@@ -80,6 +100,7 @@ final class Recount
             $this->transactions = Transaction::query()->with(['lines', 'legs', 'tags'])->get()->all();
             $this->accounts = Account::query()->get()->all();
             $this->categories = Category::query()->get()->keyBy('id')->all();
+            $this->handed = array_keys(array_filter($this->categories, fn (Category $category) => in_array($category->system_key, HANDED, true)));
         });
     }
 
@@ -101,7 +122,7 @@ final class Recount
                 continue;
             }
             foreach ($row->lines as $line) {
-                if (! isset($filters['category_id']) || in_array($filters['category_id'], $of($line->category_id), true)) {
+                if (isset($filters['category_id']) ? in_array($filters['category_id'], $of($line->category_id), true) : ! in_array($line->category_id, $this->handed, true)) {
                     yield [$row, $line];
                 }
             }
@@ -160,7 +181,7 @@ final class Recount
     {
         $isIn = fn (string $id): bool => ($accountId === null || $accountId === $id)
             && array_any($this->accounts, fn (Account $account) => $account->id === $id && $this->sees($account));
-        $flow = array_fill_keys(['start_balance', 'opening_balances', 'income', 'expense', 'moved_in', 'moved_out', 'rate_difference', 'end_balance'], 0);
+        $flow = array_fill_keys(['start_balance', 'opening_balances', 'income', 'expense', 'loans_in', 'loans_out', 'moved_in', 'moved_out', 'rate_difference', 'end_balance'], 0);
         $flow['start_balance'] = $this->balances(Carbon::parse($from)->subDay()->toDateString(), $isIn);
         $flow['end_balance'] = $this->balances($to, $isIn);
         $flow['rate_difference'] = $flow['end_balance'] - $flow['start_balance'];
@@ -181,7 +202,10 @@ final class Recount
                 continue;
             }
             if ($row->type !== 'transfer') {
-                $count($row->occurred_on, $row->type, $row->base_amount, $row->type === 'income' ? 1 : -1);
+                [$loans, $sign] = $row->type === 'income' ? ['loans_in', 1] : ['loans_out', -1];
+                foreach ($row->lines as $line) {
+                    $count($row->occurred_on, in_array($line->category_id, $this->handed, true) ? $loans : $row->type, $line->base_amount, $sign);
+                }
 
                 continue;
             }
