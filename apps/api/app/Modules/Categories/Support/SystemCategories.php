@@ -75,7 +75,7 @@ final class SystemCategories
      */
     public function notCounted(): array
     {
-        return array_values(array_keys(array_filter($this->definitions, fn (SystemCategory $category) => ! $category->isCounted)));
+        return array_keys(array_filter($this->definitions, fn (SystemCategory $category) => ! $category->isCounted));
     }
 
     /** Whether what is recorded in the category is income or spending. */

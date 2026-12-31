@@ -326,7 +326,8 @@ paths:
 
 
         A due that a record of another module made (`origin` is not null) is changed where that record is
-        (`409 due_has_origin`).
+        (`409 due_has_origin`). A loan that has a transaction keeps its contact, direction and currency
+        (`409 loan_is_recorded`, people_ledger.yaml).
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -352,7 +353,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`due_has_payments`, or `due_has_origin` (`details.origin_type`)."
+          description: "`due_has_payments`, `due_has_origin` (`details.origin_type`) or `loan_is_recorded`."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/ValidationFailed" }
     delete:
