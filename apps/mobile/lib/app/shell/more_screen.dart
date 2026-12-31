@@ -74,7 +74,8 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     List<Widget> settings(SettingsGroup group, List<({int order, Widget value})> own) => inOrder([
       ...own,
       for (final section in features.settingsSections(group, can))
-        row(section.order, section.key, section.icon, context.t(section.labelKey), section.builder),
+        if (section.isShown?.call(ref) ?? true)
+          row(section.order, section.key, section.icon, context.t(section.labelKey), section.builder),
     ]);
 
     final workspaceRows = settings(SettingsGroup.workspace, [

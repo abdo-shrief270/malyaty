@@ -41,6 +41,7 @@ class SettingsSection {
     required this.labelKey,
     required this.builder,
     this.permission,
+    this.isShown,
     this.order = 100,
   });
 
@@ -56,6 +57,9 @@ class SettingsSection {
 
   /// Shown only to members who hold this permission key in the capabilities.
   final String? permission;
+
+  /// For a row that depends on something the capabilities do not say. Watch providers with `ref`.
+  final bool Function(WidgetRef ref)? isShown;
 
   /// The place inside the group. The shell's own rows use 10, 20, 30...
   final int order;
