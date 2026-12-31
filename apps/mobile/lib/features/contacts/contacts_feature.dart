@@ -13,7 +13,7 @@ export 'domain/due.dart' show DueDirection;
 export 'presentation/contact_extras.dart' show contactExtrasProvider;
 export 'presentation/contact_picker.dart';
 export 'presentation/contact_screen.dart' show openContact;
-export 'presentation/contacts_providers.dart' show ContactsChange, contactsChangesProvider;
+export 'presentation/contacts_providers.dart' show ContactsChange, contactsChangesProvider, isAloneProvider;
 export 'presentation/due_form_screen.dart' show addDue;
 export 'presentation/due_screen.dart' show openDue;
 
