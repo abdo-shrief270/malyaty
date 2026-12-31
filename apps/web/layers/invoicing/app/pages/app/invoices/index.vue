@@ -79,9 +79,9 @@ async function more(): Promise<void> {
       <UiSkeleton v-if="totals.pending.value" shape="tiles" class="mb-[18px]" />
       <template v-else-if="totals.data.value">
         <div class="mb-[18px] grid grid-cols-2 gap-[14px] lg:grid-cols-3" data-testid="invoice-totals">
-          <UiStatTile :label="t('invoices.waiting')" class="max-lg:col-span-2"><UiMoney v-bind="totals.data.value.open" /></UiStatTile>
+          <UiStatTile :label="t('invoices.waiting')"><UiMoney v-bind="totals.data.value.open" /></UiStatTile>
           <UiStatTile :label="t('invoices.late')"><UiMoney v-bind="totals.data.value.overdue" :class="{ 'text-attention': totals.data.value.overdue.amount }" /></UiStatTile>
-          <UiStatTile :label="t('invoices.paid_in', { month })"><UiMoney v-bind="totals.data.value.paid_this_month" plus /></UiStatTile>
+          <UiStatTile :label="t('invoices.paid_in', { month })" class="max-lg:col-span-2"><UiMoney v-bind="totals.data.value.paid_this_month" plus /></UiStatTile>
         </div>
         <DueConversionNote :conversion="totals.data.value" class="mb-[18px]" />
       </template>

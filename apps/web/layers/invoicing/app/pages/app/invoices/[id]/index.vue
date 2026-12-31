@@ -185,7 +185,7 @@ async function remove(): Promise<void> {
             <component :is="can('projects.view') ? link : 'div'" :to="can('projects.view') ? localePath(`/app/projects/${shown.project.id}`) : undefined" class="flex min-h-11 items-center gap-4 text-ink" :class="{ 'hover:text-primary': can('projects.view') }">
               <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-ground"><UiIcon name="briefcase" :size="20" /></span>
               <span class="min-w-0 flex-1">
-                <bdi class="block text-row break-words">{{ shown.project.name }}</bdi>
+                <span class="block text-row break-words"><bdi>{{ shown.project.name }}</bdi></span>
                 <span class="block text-caption text-muted">{{ t('invoices.one.project') }}</span>
               </span>
               <UiIcon v-if="can('projects.view')" name="chevron-right" :size="20" directional class="text-muted" />

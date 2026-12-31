@@ -117,6 +117,11 @@ describe('sending', () => {
     expect(bare(view.toasts())).toContain('INV-0013 is on its way to mona@example.com.')
   })
 
+  it('writes to the client in the language of the invoice', async () => {
+    const view = await openPage(`/app/invoices/${ids.draft}/send`, verified())
+    expect(view.field('message')).toBe('Hello,\nHere is the invoice for A small shop.\nThank you, Abdo')
+  })
+
   it('can be sent by hand: it takes its number, and the PDF is offered', async () => {
     const api = verified()
     const view = await openPage(send, api)

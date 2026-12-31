@@ -44,6 +44,7 @@ describe('a new invoice', () => {
     })
     await arrive(/\/en\/app\/invoices\/01jnew\d+$/)
     expect(view.toasts()).toContain('The draft was saved.')
+    expect(sheet(view)).toMatch(/Logo.*2,501\.25/)
   })
 
   it('says what is missing and goes there', async () => {
@@ -188,6 +189,11 @@ describe('for a project', () => {
     await view.press('invoice-hours')
     await arrive(`${start}&hours=all`)
     expect(valueOf(view, 0, 'quantity')).toBe('5')
+  })
+
+  it('names the hours in the language of the invoice', async () => {
+    const view = await openPage(`/app/invoices/new?project=${projectIds.website}&hours=all`, new InvoicingApi())
+    expect(valueOf(view, 0, 'description')).toBe('Work on Website redesign\n14 Dec 2026 to 22 Dec 2026')
   })
 
   it('takes the hours that are chosen', async () => {

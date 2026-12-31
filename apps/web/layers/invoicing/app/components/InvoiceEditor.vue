@@ -127,7 +127,7 @@ watch(
 onMounted(async () => {
   const wanted = props.invoice?.project?.id ?? props.start.project
   if (!wanted) return
-  await work.load(wanted)
+  await Promise.all([work.load(wanted), ready()])
   const found = work.project.value
   if (props.invoice || !found || !stillHere() || draft.project || draft.contact) return
   projectClient = found.contact.id
@@ -152,7 +152,11 @@ const stagesOpen = ref(false)
 const hoursOpen = ref(false)
 const addStage = (stage: Milestone): void => void put([newInvoiceLine({ description: stage.title, price: stage.amount.amount, milestone: stage.id })])
 
-const { word } = useSheetText(() => draft.language)
+const { word, ready } = useSheetText(() => draft.language)
+async function onHours(entries: readonly TimeEntry[]): Promise<void> {
+  await ready()
+  addTime(entries)
+}
 /** One line for hours, or more when there are more than one can hold. */
 function addTime(entries: readonly TimeEntry[], focus = true): void {
   const lines: InvoiceDraftLine[] = []
@@ -356,7 +360,7 @@ const cardTotal = computed(() => ({ amount: total.value, currency: currency.valu
                 <p class="text-body font-semibold text-ink">{{ t('invoices.form.ready', { time: duration(work.readyMinutes.value) }) }}</p>
                 <p class="text-caption break-words text-ink">{{ readyText }}</p>
               </div>
-              <UiButton size="sm" data-testid="add-ready" @click="addTime(work.hours.value)">{{ t('invoices.form.add_ready') }}</UiButton>
+              <UiButton size="sm" data-testid="add-ready" @click="onHours(work.hours.value)">{{ t('invoices.form.add_ready') }}</UiButton>
             </div>
             <UiNotice v-if="work.error.value" kind="attention" data-testid="work-failed">
               {{ t('invoices.form.work_failed') }}
@@ -381,7 +385,7 @@ const cardTotal = computed(() => ({ amount: total.value, currency: currency.valu
         </UiCard>
 
         <InvoiceStages v-model:open="stagesOpen" :stages="work.stages.value" @choose="addStage" />
-        <InvoiceHours v-model:open="hoursOpen" :entries="work.hours.value" @choose="addTime($event)" />
+        <InvoiceHours v-model:open="hoursOpen" :entries="work.hours.value" @choose="onHours($event)" />
       </form>
 
       <UiCard as="aside" :title="t('invoices.form.preview')" class="lg:sticky lg:top-6 max-lg:[&>header]:hidden">

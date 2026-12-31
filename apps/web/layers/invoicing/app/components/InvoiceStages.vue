@@ -20,7 +20,7 @@ function choose(stage: Milestone): void {
       <li v-for="stage in stages" :key="stage.id">
         <button type="button" class="flex min-h-14 w-full items-center justify-between gap-4 py-2 text-start text-row text-ink hover:text-primary" :data-stage="stage.id" @click="choose(stage)">
           <span class="min-w-0">
-            <bdi class="block break-words">{{ stage.title }}</bdi>
+            <span class="block break-words"><bdi>{{ stage.title }}</bdi></span>
             <span v-if="stage.due_on" class="block text-caption font-normal text-muted">{{ formatDate(stage.due_on, locale) }}</span>
           </span>
           <UiMoney v-bind="stage.amount" class="text-amount" />

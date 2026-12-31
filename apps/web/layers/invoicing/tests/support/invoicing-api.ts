@@ -128,9 +128,10 @@ export class InvoicingApi extends TimeApi {
     }
     const { project_id: _project, contact_id: _contact, items: _items, discount, ...fields } = input
     const own = contact as { id: string; name: string; email?: string | null }
-    const now = data.invoice(before.id, input.items ? items : before.items, {
+    const now = data.invoice(before.id, [], {
       ...before,
       ...fields,
+      items: input.items ? items : before.items,
       discount: discount === undefined ? before.discount : (discount ?? egp(0)),
       contact: { id: own.id, name: own.name },
       project: project ? { id: project.id, name: project.name } : null,
