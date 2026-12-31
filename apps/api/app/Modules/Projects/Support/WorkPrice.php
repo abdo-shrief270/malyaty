@@ -8,7 +8,11 @@ use App\Modules\Kernel\Money\Money;
 /** What a quantity of work costs. A quantity is a decimal string of up to two decimals, and nothing here is a float. */
 final class WorkPrice
 {
-    /** Minutes as hours, half a hundredth rounded up: 50 minutes are "0.83". */
+    /**
+     * Minutes as hours, half a hundredth rounded up: 50 minutes are "0.83".
+     *
+     * @return numeric-string
+     */
     public static function hours(int $minutes): string
     {
         // Hundredths of an hour are minutes times 5 over 3, and the half is added before the division.
