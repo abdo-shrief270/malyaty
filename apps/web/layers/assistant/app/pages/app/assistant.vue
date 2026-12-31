@@ -60,8 +60,6 @@ async function send(words: string, picture: File | null = null): Promise<void> {
     return
   }
   held.value = null
-  text.value = ''
-  photo.value = null
   const isSent = await talk.send(words, picture)
   if (isSent) {
     // The address of the chat, for the way back from "Open".
@@ -72,6 +70,12 @@ async function send(words: string, picture: File | null = null): Promise<void> {
     text.value = words
     photo.value = picture
   }
+}
+/** What is in the box. A suggestion leaves it there. */
+function sendBox(words: string, picture: File | null): Promise<void> {
+  text.value = ''
+  photo.value = null
+  return send(words, picture)
 }
 // Not an event of the card that asks: it is gone by then.
 watch(claude.hasAgreed, async (agreed) => {
@@ -155,7 +159,7 @@ function onDeleted(id: string): void {
               :key="action.id"
               :action="action"
               :pending="talk.deciding.value === action.id"
-              :disabled="talk.deciding.value !== null || isThinking"
+              :disabled="talk.deciding.value !== null || isThinking || talk.isLost.value"
               :note="talk.cardNotes.value[action.id]"
               @confirm="talk.confirm(action)"
               @dismiss="talk.dismiss(action)"
@@ -189,7 +193,7 @@ function onDeleted(id: string): void {
           {{ talk.failure.value }}
           <template v-if="talk.isFull.value" #action><UiButton variant="secondary" size="sm" @click="startNew">{{ t('assistant.new') }}</UiButton></template>
         </UiNotice>
-        <ClaudeBox ref="box" v-model="text" v-model:photo="photo" photos :placeholder="placeholder" :label="t('assistant.placeholder')" :pending="isThinking" @send="send" />
+        <ClaudeBox ref="box" v-model="text" v-model:photo="photo" photos :placeholder="placeholder" :label="t('assistant.placeholder')" :pending="isThinking" @send="sendBox" />
         <p class="text-center text-caption text-muted">{{ t('assistant.note') }}</p>
       </div>
       <div ref="end" />

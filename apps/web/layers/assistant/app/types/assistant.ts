@@ -20,6 +20,9 @@ export interface ActionCard {
   amount: Money | null
   sign: 0 | 1
   is_danger: boolean
+  /** On the button that approves it ("Send"), and of the line that stays ("Sent"). */
+  button: string
+  done: string
   note: string | null
   rows: CardRow[]
   link: { type: LinkType; id: string } | null
@@ -28,6 +31,8 @@ export interface ActionCard {
 export interface AssistantAction {
   id: string
   status: 'proposed' | 'done' | 'dismissed' | 'failed'
+  /** Goes up when the card says something else: an approval is for the one that was seen. */
+  revision: number
   error: string | null
   card: ActionCard
 }

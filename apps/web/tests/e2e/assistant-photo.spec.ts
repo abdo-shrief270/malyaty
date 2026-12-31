@@ -71,8 +71,22 @@ for (const { name, prefix, width } of [
     expect(sent).toEqual([{ width: 1000, height: 2000, type: 'image/jpeg', hasExif: false }])
     expect(await overflow()).toBe(0)
     expect(api.requests.some((request) => request.path.endsWith('/confirm'))).toBe(false)
+    // Chosen for the next message meanwhile.
+    await page.getByTestId('claude-photo-input').setInputFiles({ name: 'IMG_2.jpg', mimeType: 'image/jpeg', buffer: photo })
+    await expect(page.getByTestId('claude-photo-preview')).toBeVisible()
     await page.getByTestId('card-confirm').click()
     await expect(page.getByTestId('card-done')).toBeVisible()
+
+    // Saving takes neither photo off the page, and the chat goes on.
+    const isDrawn = (testId: string) => page.getByTestId(testId).first().evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalHeight))
+    expect(await isDrawn('photo')).toBe(2000)
+    expect(await isDrawn('claude-photo-preview')).toBe(2000)
+    await page.getByTestId('claude-photo-remove').click()
+    await page.getByTestId('claude-text').fill('How much for food?')
+    await page.getByTestId('claude-send').click()
+    await expect(page.getByTestId('figure')).toBeVisible()
+    await expect(page.getByTestId('photo')).toHaveCount(1)
+    expect(await isDrawn('photo')).toBe(2000)
 
     // Opened again, the photo comes from the API.
     await page.reload()
