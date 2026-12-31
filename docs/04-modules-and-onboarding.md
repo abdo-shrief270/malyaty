@@ -158,10 +158,10 @@ switch between `essentials` and `freelancer` in its settings.
 
 | | essentials | freelancer | business |
 |---|---|---|---|
-| Module switched on at the start | none | multi_currency | none |
+| Modules switched on at the start | none | multi_currency, projects, invoicing | none |
 | Starting categories | personal set | freelance set: work first, then their own spending | business set |
-| Navigation starts with | the order of the manifests | transactions, dues, accounts, contacts | the order of the manifests |
-| Home actions | Spent, Received, Moved | Spent, Received, Owed to you | Spent, Received, Moved |
+| Navigation starts with | the order of the manifests | transactions, invoices, projects, accounts, dues, contacts | the order of the manifests |
+| Home actions | Spent, Received, Moved | Spent, Received, New invoice (Owed to you while `invoicing` is off) | Spent, Received, Moved |
 
 The defaults are in `Entitlements\Support\PersonaDefaults` and
 `Categories\Support\DefaultCategories`. What a member arranged for themselves
