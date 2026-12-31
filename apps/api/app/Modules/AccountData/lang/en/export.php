@@ -18,5 +18,11 @@ return [
         'terms_accepted_at' => 'Agreed to the terms at', 'terms_version' => 'Version of the terms', 'timezone' => 'Time zone', 'title' => 'Title',
         'transaction_id' => 'Transaction ID', 'transfer_id' => 'Transfer ID', 'type' => 'Type', 'uploaded_at' => 'Uploaded at', 'vendor' => 'Vendor',
         'void_reason' => 'Reason for voiding',
+        // Projects, invoices and time.
+        'address' => 'Address', 'billable' => 'Billable', 'billing_type' => 'Billing', 'budget' => 'Budget', 'business_name' => 'Name on invoices',
+        'contract_amount' => 'Agreed amount', 'discount' => 'Discount', 'ends_on' => 'Ends on', 'hourly_rate' => 'Hourly rate', 'invoice_id' => 'Invoice ID',
+        'issued_on' => 'Date of the invoice', 'minutes' => 'Minutes', 'number' => 'Number', 'paid' => 'Paid', 'payment_details' => 'How to pay',
+        'price' => 'Price', 'project' => 'Project', 'quantity' => 'Quantity', 'starts_on' => 'Starts on', 'subtotal' => 'Subtotal',
+        'tagline' => 'Line under the name', 'total' => 'Total', 'worked_by' => 'Worked by',
     ],
 ];
