@@ -30,7 +30,7 @@ final class SeedDefaultCategories
             $workspace = $this->tree->workspace();
             $seeded = CategorySeed::query()->exists();
             $everything = ! $seeded && Category::query()->whereNull('system_key')->doesntExist();
-            $rows = $this->missing($workspace->type, $workspace->locale, $everything);
+            $rows = $this->missing($workspace->type, $workspace->persona, $workspace->locale, $everything);
             if (! $seeded) {
                 CategorySeed::query()->create();
             }
@@ -51,13 +51,13 @@ final class SeedDefaultCategories
      * @param  bool  $everything  false for the system categories alone
      * @return list<Category> unsaved, each parent before its children
      */
-    private function missing(string $workspaceType, string $locale, bool $everything): array
+    private function missing(string $workspaceType, string $persona, string $locale, bool $everything): array
     {
         $systemIds = Category::query()->whereNotNull('system_key')->pluck('id', 'system_key')->all();
         $lastSort = (int) Category::query()->max('sort');
 
         $rows = [];
-        foreach (DefaultCategories::for($workspaceType) as $kind => $parents) {
+        foreach (DefaultCategories::for($workspaceType, $persona) as $kind => $parents) {
             foreach (array_keys($parents) as $position => $key) {
                 $parentId = $systemIds[$key] ?? null;
                 if ($parentId === null) {

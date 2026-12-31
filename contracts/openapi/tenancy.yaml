@@ -44,6 +44,12 @@ paths:
               required: [type, name]
               properties:
                 type: { type: string, enum: [personal, business] }
+                persona:
+                  type: [string, "null"]
+                  enum: [essentials, freelancer, business, null]
+                  description: >-
+                    Who it is for: `essentials` or `freelancer` with the type `personal`, `business` with `business`. Defaults to
+                    the first of the type. It decides what the workspace starts with (categories, features, home page).
                 name: { type: string, maxLength: 100 }
                 base_currency: { type: [string, "null"], description: "ISO 4217. Defaults to the user's display currency. Fixed once the workspace exists." }
                 country: { type: [string, "null"], description: "ISO 3166-1 alpha-2. Defaults to EG." }
@@ -89,6 +95,12 @@ paths:
             schema:
               type: object
               properties:
+                persona:
+                  type: string
+                  enum: [essentials, freelancer, business]
+                  description: >-
+                    One of the workspace's type. The home page follows for who did not arrange their own; categories and
+                    features stay as they are.
                 name: { type: string, maxLength: 100 }
                 country: { type: string, description: ISO 3166-1 alpha-2. }
                 timezone: { type: string, description: IANA name. }
@@ -481,11 +493,12 @@ components:
         data: { $ref: "#/components/schemas/Role" }
     Workspace:
       type: object
-      required: [id, type, name, owner_id, base_currency, country, timezone, locale, budget_mode, settings, role, created_at]
+      required: [id, type, persona, name, owner_id, base_currency, country, timezone, locale, budget_mode, settings, role, created_at]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
         type: { type: string, enum: [personal, business] }
+        persona: { type: string, enum: [essentials, freelancer, business], description: Who it is for. }
         name: { type: string }
         owner_id: { $ref: "#/components/schemas/Ulid" }
         base_currency: { type: string, description: ISO 4217. Reports of the workspace are in it. }

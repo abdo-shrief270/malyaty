@@ -64,6 +64,7 @@ return [
     'freelance_costs' => 'مصاريف العمل الحر',
     'work_tools' => 'أدوات وبرامج',
     'platform_fees' => 'عمولات منصات العمل',
+    'work_space' => 'مكتب وإنترنت',
     'official' => 'ضرائب وأوراق رسمية',
     'other_expense' => 'مصروفات أخرى',
 

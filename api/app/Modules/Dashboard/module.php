@@ -7,7 +7,7 @@ use App\Modules\Dashboard\DashboardServiceProvider;
 return [
     'key' => 'dashboard',
     'core' => true,
-    'requires' => ['tenancy', 'entitlements', 'accounts', 'transactions'],
+    'requires' => ['tenancy', 'entitlements', 'accounts', 'contacts', 'transactions'],
     'nav' => [
         // Both apps have a home of their own as well, and show it once.
         ['key' => 'dashboard', 'route' => '/app', 'icon' => 'home', 'order' => 10, 'permission' => null],

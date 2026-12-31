@@ -23,6 +23,7 @@ final class WorkspaceResource extends JsonResource
         return [
             'id' => $workspace->id,
             'type' => $workspace->type,
+            'persona' => $workspace->persona,
             'name' => $workspace->name,
             'owner_id' => $workspace->owner_id,
             'base_currency' => $workspace->base_currency,

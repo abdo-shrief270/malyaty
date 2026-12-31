@@ -6,6 +6,8 @@
 # Each widget is made by the module that owns it, and the shape of its `data` is a schema in the contract of that module:
 #
 #   account_balances      DashboardAccountBalances      (here)
+#   dues_receivable       DashboardOpenDues             (here)
+#   dues_payable          DashboardOpenDues             (here)
 #   recent_transactions   DashboardRecentTransactions   (here)
 #   month_summary         MonthSummaryWidget            (reports.yaml)
 #   top_categories        TopCategoriesWidget           (reports.yaml)
@@ -80,6 +82,19 @@ components:
           properties:
             next_cursor: { type: [string, "null"] }
             totals: { $ref: "#/components/schemas/AccountTotals" }
+    DashboardOpenDues:
+      type: object
+      description: >-
+        What is still owed in one direction: to the workspace (`dues_receivable`) or by it (`dues_payable`), in its base
+        currency at today's rates.
+      required: [remaining, late, late_count, is_converted, unconverted_currencies]
+      additionalProperties: false
+      properties:
+        remaining: { $ref: "#/components/schemas/Money" }
+        late: { $ref: "#/components/schemas/Money", description: The part of it whose day has passed }
+        late_count: { type: integer, description: "How many amounts are late, also those in a currency without a rate." }
+        is_converted: { type: boolean, description: Amounts of other currencies are in it. }
+        unconverted_currencies: { type: array, items: { type: string }, description: Currencies without a rate. They are in neither amount. }
     DashboardRecentTransactions:
       type: object
       description: >-

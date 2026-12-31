@@ -34,12 +34,13 @@ final class CapabilitiesBuilder
         $permissions = $this->context->permissions();
         sort($permissions);
         $plan = $this->entitlements->plan();
+        $tenant = $workspace instanceof Workspace ? $workspace : null;
         $ui = $this->cache->remember(
             $workspace->workspaceId(),
             $userId,
             // Of the plan only its modules shape this part; its limits are read fresh below.
-            [implode(',', $permissions), $plan->id, implode(',', $plan->modules), $this->modules->fingerprint()],
-            fn () => $this->ui(UserUiPrefs::of($userId)),
+            [implode(',', $permissions), $plan->id, implode(',', $plan->modules), $this->modules->fingerprint(), (string) $tenant?->persona],
+            fn () => $this->ui(UserUiPrefs::of($userId), $tenant),
         );
 
         $limits = [];
@@ -52,7 +53,7 @@ final class CapabilitiesBuilder
                 'id' => $workspace->workspaceId(),
                 'type' => $workspace->workspaceType(),
                 'base_currency' => $workspace->baseCurrency(),
-                'budget_mode' => $workspace instanceof Workspace ? $workspace->budget_mode : 'none',
+                'budget_mode' => $tenant->budget_mode ?? 'none',
             ],
             'role' => $this->context->role(),
             'permissions' => $this->context->permissions(),
@@ -63,11 +64,11 @@ final class CapabilitiesBuilder
     }
 
     /**
-     * The part that only changes with the modules, the plan, the role or the member's preferences.
+     * The part that only changes with the modules, the plan, the persona, the role or the member's preferences.
      *
      * @return array<string, mixed>
      */
-    private function ui(UserUiPrefs $prefs): array
+    private function ui(UserUiPrefs $prefs, ?Workspace $workspace): array
     {
         $states = $this->states->all($prefs->hidden_modules);
         $in = fn (string $state) => array_filter($this->modules->features(), fn (Manifest $manifest) => $states[$manifest->key]['state'] === $state);
@@ -82,7 +83,7 @@ final class CapabilitiesBuilder
             }
         }
         usort($nav, fn (array $a, array $b) => [$a['order'], $a['key']] <=> [$b['order'], $b['key']]);
-        $nav = $this->arrange($nav, $prefs->nav_order);
+        $nav = $this->arrange($nav, $prefs->nav_order !== [] || $workspace === null ? $prefs->nav_order : PersonaDefaults::nav($workspace));
 
         $navMore = [];
         foreach ($in(ModuleStates::AVAILABLE) as $manifest) {
@@ -101,9 +102,12 @@ final class CapabilitiesBuilder
                 }
             }
             // Quick actions add something, so a member who cannot create in the module does not get them.
-            $create = $manifest->key.'.create';
-            if (! in_array($create, $manifest->permissions, true) || $this->context->can($create)) {
-                array_push($quickActions, ...$manifest->quickActions);
+            // A module with several kinds of records names the kind first (`dues.receivable`) when that has a key of its own.
+            foreach ($manifest->quickActions as $action) {
+                $needed = array_intersect([$manifest->key.'.create', strstr($action, '.', true).'.create'], $manifest->permissions);
+                if (array_filter($needed, fn (string $permission) => ! $this->context->can($permission)) === []) {
+                    $quickActions[] = $action;
+                }
             }
         }
         $layout = $prefs->dashboard_layout;
@@ -113,6 +117,8 @@ final class CapabilitiesBuilder
         // A member who picked their quick actions gets those, as far as they are still allowed.
         if ($prefs->quick_actions !== []) {
             $quickActions = array_values(array_intersect($prefs->quick_actions, $quickActions));
+        } elseif ($workspace !== null) {
+            $quickActions = PersonaDefaults::quickActions($workspace, array_values(array_unique($quickActions)));
         }
 
         $fields = [];

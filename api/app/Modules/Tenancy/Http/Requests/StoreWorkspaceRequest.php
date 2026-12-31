@@ -15,8 +15,12 @@ final class StoreWorkspaceRequest extends FormRequest
      */
     public function rules(): array
     {
+        $type = $this->input('type');
+
         return [
             'type' => ['required', Rule::in(Workspace::TYPES)],
+            // Of its type. Without one the workspace gets the first of the type.
+            'persona' => ['sometimes', 'nullable', Rule::in(is_string($type) ? Workspace::PERSONAS[$type] ?? [] : [])],
             'name' => ['required', 'string', 'max:100'],
             // Real codes only: the base currency cannot be changed later.
             'base_currency' => ['sometimes', 'nullable', 'string', self::currency(...)],

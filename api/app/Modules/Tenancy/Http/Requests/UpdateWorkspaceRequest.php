@@ -2,6 +2,8 @@
 
 namespace App\Modules\Tenancy\Http\Requests;
 
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Tenancy\Models\Workspace;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,6 +15,8 @@ final class UpdateWorkspaceRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // The type is fixed, so only among those of the type.
+            'persona' => ['sometimes', Rule::in(Workspace::PERSONAS[app(WorkspaceContext::class)->requireWorkspace()->workspaceType()])],
             'name' => ['sometimes', 'string', 'max:100'],
             'country' => ['sometimes', 'string', StoreWorkspaceRequest::country(...)],
             'timezone' => ['sometimes', 'timezone:all'],
