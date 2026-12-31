@@ -145,9 +145,10 @@ A contact's balance is the sum of open dues by direction. Dues with a
 direction. `scheduled_occurrences` are the concrete dated instances.
 
 - Occurrences are generated ahead for 18 months or until the item ends.
-- A daily job marks occurrences `due`, sends reminders, and for
+- Whether an open occurrence is upcoming, due or overdue follows from its day
+  and is not stored. A daily job announces what is due, and for
   `posting_mode = auto` creates a posted transaction. For `confirm` it creates
-  a pending transaction and notifies.
+  a pending transaction. Reminders before the day come with notifications.
 - Variable bills carry an estimate; confirming lets the user enter the actual
   amount.
 - Loans: the schedule is computed at creation (`flat` or `reducing`).

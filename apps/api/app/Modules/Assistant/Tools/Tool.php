@@ -2,6 +2,7 @@
 
 namespace App\Modules\Assistant\Tools;
 
+use App\Modules\Entitlements\Support\WorkspaceEntitlements;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 
 /** Something Claude can ask for. Its texts are for Claude, in English. */
@@ -23,9 +24,15 @@ abstract class Tool
         return [];
     }
 
-    public function isOffered(WorkspaceContext $context): bool
+    /** The feature it belongs to, when that can be off. */
+    protected function module(): ?string
     {
-        return array_filter($this->permissions(), $context->can(...)) !== [];
+        return null;
+    }
+
+    public function isOffered(WorkspaceContext $context, WorkspaceEntitlements $entitlements): bool
+    {
+        return ($this->module() === null || $entitlements->enabled($this->module())) && array_filter($this->permissions(), $context->can(...)) !== [];
     }
 
     /** @return array{name: string, description: string, inputSchema: array<string, mixed>} */

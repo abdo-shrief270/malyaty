@@ -169,7 +169,7 @@ switch between `essentials` and `freelancer` in its settings.
 
 | | essentials | freelancer | business |
 |---|---|---|---|
-| Modules switched on at the start | assistant | assistant, multi_currency | assistant |
+| Modules switched on at the start | assistant, scheduled | assistant, scheduled, multi_currency | assistant, scheduled |
 | Starting categories | personal set | freelance set: work first, then their own spending | business set |
 | Navigation starts with | the order of the manifests | transactions, dues, accounts, contacts | the order of the manifests |
 | Home actions | Spent, Received, Moved | Spent, Received, Owed to you | Spent, Received, Moved |

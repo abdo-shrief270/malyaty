@@ -70,6 +70,8 @@ it('runs every tool that finds something', function (string $tool, array $input)
     ['list_contacts', ['search' => 'Delta', 'role' => 'client']],
     ['list_dues', ['direction' => 'receivable', 'only_overdue' => true]],
     ['list_dues', ['include_closed' => true]],
+    ['list_scheduled', ['direction' => 'outflow']],
+    ['list_scheduled', ['days' => true, 'from' => '2026-12-01', 'to' => '2027-01-31']],
     ['list_features', []],
     ['find_transactions', []],
 ]);
@@ -94,7 +96,7 @@ it('offers a viewer only what they may do', function () {
 
     $message = say($this, 'I paid 5', $viewer);
 
-    expect(array_column($this->claude->requests[0]['tools'], 'name'))->toBe(['find_transactions', 'money_report', 'list_contacts', 'list_dues', 'list_features', 'show_answer'])
+    expect(array_column($this->claude->requests[0]['tools'], 'name'))->toBe(['find_transactions', 'money_report', 'list_contacts', 'list_dues', 'list_scheduled', 'list_features', 'show_answer'])
         ->and($this->claude->toolResult(1))->toMatchArray(['code' => 'forbidden'])
         ->and($message['actions'])->toBe([]);
 });

@@ -19,15 +19,16 @@ it('starts a freelancer with what clients owe and with more than one currency', 
         ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 4))->toBe(['dashboard', 'transactions', 'dues', 'accounts'])
         ->and(array_slice(array_column($answer->json('widgets'), 'key'), 0, 3))->toBe(['account_balances', 'dues_receivable', 'dues_payable'])
         ->and($answer->json('modules.multi_currency.state'))->toBe('enabled');
-    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->pluck('enabled_via', 'module_key')->all())->toEqual(['assistant' => 'onboarding', 'multi_currency' => 'onboarding']));
+    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->orderBy('module_key')->pluck('enabled_via', 'module_key')->all())->toBe(['assistant' => 'onboarding', 'multi_currency' => 'onboarding', 'scheduled' => 'onboarding']));
 });
 
 it('starts everybody else with the three things that move money', function (string $type) {
     $answer = ($this->capabilities)(Tenants::workspace(null, ['type' => $type]));
 
     expect($answer->json('quick_actions'))->toBe(['transaction.expense', 'transaction.income', 'transaction.transfer'])
-        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 4))->toBe(['dashboard', 'transactions', 'accounts', 'contacts'])
+        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 5))->toBe(['dashboard', 'transactions', 'scheduled', 'accounts', 'contacts'])
         ->and(array_column($answer->json('widgets'), 'key'))->toContain('dues_receivable', 'dues_payable')
+        ->and($answer->json('modules.scheduled.state'))->toBe('enabled')
         ->and($answer->json('modules.multi_currency.state'))->toBe('available');
 })->with(['personal', 'business']);
 

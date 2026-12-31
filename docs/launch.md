@@ -38,6 +38,6 @@ Merge `develop` into `main`, wait for its checks, then press **Release** (Action
 
 ## Not in this release
 
-Scheduled items, budgets, invoicing, credit cards, notifications, onboarding, imports, AI, the public API and the phone apps.
+Loans, gam'eya and reminders, budgets, invoicing, credit cards, notifications, onboarding, imports, AI, the public API and the phone apps.
 The public pages say so. Before the apps go to the stores, `apps/mobile/store` and the listing texts need another look: they
 describe the full product (`docs/store-release.md`).

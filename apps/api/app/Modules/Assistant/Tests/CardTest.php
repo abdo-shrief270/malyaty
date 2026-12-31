@@ -7,6 +7,7 @@ use App\Modules\Categories\Models\Category;
 use App\Modules\Contacts\Actions\SaveContact;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
+use App\Modules\Entitlements\Actions\SwitchModule;
 use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -286,4 +287,49 @@ it('leaves a private transaction private', function () {
 
     $member = Tenants::member($this->workspace);
     api($this, $member)->getJson('/api/v1/transactions')->assertJsonPath('data', []);
+});
+
+it('keeps what repeats: adds it, records a day, pauses and stops it', function () {
+    $category = ($this->category)();
+    $rent = proposed($this, 'save_scheduled', ['kind' => 'recurring_expense', 'title' => 'Rent', 'amount' => '300', 'account_id' => $this->cash->id, 'category_id' => $category->id, 'frequency' => 'monthly', 'starts_on' => '2027-01-01']);
+    expect($rent['card'])->toMatchArray(['title' => 'Repeats', 'summary' => 'Rent', 'amount' => ['amount' => 30000, 'currency' => 'EGP']])
+        ->and(rows($rent['card']))->toBe(['For' => 'Rent', 'How often' => 'Every month', 'First time' => '2027-01-01', 'From' => 'Cash', 'Category' => $category->name, 'On the day' => 'Asks you first']);
+    $item = confirm($this, $rent['id'])->assertOk()->assertContract()->json('data.card.link');
+    expect($item['type'])->toBe('scheduled');
+    $day = fn () => api($this)->getJson("/api/v1/scheduled-occurrences?filter[scheduled_item_id]={$item['id']}&filter[status]=open&limit=1")->json('data.0');
+
+    $change = proposed($this, 'save_scheduled', ['scheduled_id' => $item['id'], 'amount' => '350', 'interval' => 2]);
+    expect(rows($change['card']))->toMatchArray(['Amount' => [['amount' => 30000, 'currency' => 'EGP'], ['amount' => 35000, 'currency' => 'EGP']], 'How often' => ['Every month', 'Every 2 months']]);
+    confirm($this, $change['id'])->assertOk();
+
+    // Paid ahead, and a little more.
+    $paid = proposed($this, 'settle_scheduled', ['day_id' => $day()['id'], 'amount' => '360']);
+    expect($paid['card'])->toMatchArray(['title' => 'Paid', 'amount' => ['amount' => 36000, 'currency' => 'EGP']])
+        ->and(rows($paid['card']))->toBe(['For' => 'Rent', 'From' => 'Cash', 'Date' => '2026-12-31'])
+        ->and(($this->balance)())->toBe(100000);
+    confirm($this, $paid['id'])->assertOk()->assertJsonPath('data.card.link.type', 'transaction');
+    expect(($this->balance)())->toBe(64000);
+
+    $next = $day();
+    $skip = proposed($this, 'settle_scheduled', ['day_id' => $next['id'], 'skip' => true]);
+    expect(rows($skip['card']))->toBe(['For' => 'Rent', 'Date' => $next['due_on']]);
+    confirm($this, $skip['id'])->assertOk();
+    expect($day()['id'])->not->toBe($next['id']);
+
+    $pause = proposed($this, 'save_scheduled', ['scheduled_id' => $item['id'], 'is_paused' => true]);
+    expect(rows($pause['card']))->toBe(['For' => 'Rent', 'Now' => ['Active', 'Paused']]);
+    confirm($this, $pause['id'])->assertOk();
+
+    $stop = proposed($this, 'delete_record', ['type' => 'scheduled', 'id' => $item['id']]);
+    expect($stop['card'])->toMatchArray(['is_danger' => true, 'note' => 'What was recorded until now stays.']);
+    confirm($this, $stop['id'])->assertOk();
+    expect(api($this)->getJson('/api/v1/scheduled-items')->json('data'))->toBe([])->and(($this->balance)())->toBe(64000);
+});
+
+it('does not know what repeats when that is switched off', function () {
+    Tenants::within($this->workspace, fn () => app(SwitchModule::class)->disable('scheduled'), $this->owner);
+    $this->claude->says('Shall I switch it on?');
+    say($this, 'My rent is 300 every month');
+
+    expect(array_column($this->claude->requests[0]['tools'], 'name'))->not->toContain('save_scheduled', 'settle_scheduled', 'list_scheduled')->toContain('switch_feature');
 });

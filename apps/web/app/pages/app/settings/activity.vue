@@ -24,7 +24,7 @@ const columns = computed(() => [
 const when = (entry: Activity): string => formatDateTime(entry.created_at, locale.value, workspaces.current.value?.timezone)
 // Nobody is named either when a member paid an amount owed from a private account.
 const who = (entry: Activity): string =>
-  entry.user ? (entry.user.name ?? t('activity.someone')) : t(entry.action.startsWith('due.') ? 'activity.unnamed' : 'activity.system')
+  entry.user ? (entry.user.name ?? t('activity.someone')) : t(/^(due|scheduled_item)\./.test(entry.action) ? 'activity.unnamed' : 'activity.system')
 </script>
 
 <template>

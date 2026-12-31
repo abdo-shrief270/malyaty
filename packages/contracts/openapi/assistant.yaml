@@ -264,5 +264,5 @@ components:
                   required: [type, id]
                   additionalProperties: false
                   properties:
-                    type: { type: string, enum: [transaction, account, category, contact, due] }
+                    type: { type: string, enum: [transaction, account, category, contact, due, scheduled] }
                     id: { $ref: "#/components/schemas/Ulid" }

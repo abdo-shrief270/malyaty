@@ -246,7 +246,7 @@ it('switches a module on for a workspace, with what it requires, and says honest
     expect($modules['fx_projects'])->toMatchArray(['state' => 'enabled', 'switched_on' => true, 'enabled_via' => 'manual', 'enabled_by' => $admin->id])
         ->and($modules['fx_ledger'])->toMatchArray(['state' => 'enabled', 'enabled_via' => 'manual', 'enabled_by' => $admin->id, 'required_by' => ['fx_projects']]);
 
-    $rows = Tenants::within($workspace, fn () => WorkspaceModule::query()->where('enabled_via', 'manual')->orderBy('module_key')->get());
+    $rows = Tenants::within($workspace, fn () => WorkspaceModule::query()->where('enabled', true)->where('enabled_via', '!=', 'onboarding')->orderBy('module_key')->get());
     expect($rows->pluck('module_key')->all())->toBe(['fx_ledger', 'fx_projects'])
         ->and($rows->pluck('enabled_via')->unique()->all())->toBe(['manual'])
         ->and($rows->pluck('enabled_by')->unique()->all())->toBe([$admin->id]);
@@ -311,7 +311,7 @@ it('passes the module rules through as they are', function () {
     panel()->patchJson("/api/v1/admin/workspaces/{$personal->id}/modules/fx_ledger", ['enabled' => 'sometimes'])->assertValidationFailed(['enabled']);
 
     expect(AdminAuditLog::query()->where('action', 'like', 'workspace.%')->count())->toBe(0)
-        ->and(Tenants::within($personal, fn () => WorkspaceModule::query()->where('enabled_via', 'manual')->count()))->toBe(0);
+        ->and(Tenants::within($personal, fn () => WorkspaceModule::query()->where('enabled_via', '!=', 'onboarding')->count()))->toBe(0);
 });
 
 it('closes a workspace for a reason and restores it with everything it had', function () {
