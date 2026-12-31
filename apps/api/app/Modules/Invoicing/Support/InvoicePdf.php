@@ -8,6 +8,7 @@ use App\Modules\Invoicing\Models\InvoiceSettings;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Pdf\PdfRenderer;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /** The PDF of an invoice as it is now. None is kept: an issued one does not change but for what is paid of it. */
@@ -71,14 +72,15 @@ final class InvoicePdf
             },
             'is_void' => $invoice->status === Invoice::VOID,
             'initial' => mb_strtoupper(mb_substr(trim($sender['name']), 0, 1)),
-            'sender' => ['name' => Display::lines($sender['name'])[0] ?? '', 'lines' => [...Display::lines($sender['tagline']), ...Display::lines($sender['address'])]],
-            'client' => ['name' => Display::lines($client['name'])[0] ?? '', 'lines' => [...Display::lines($client['email']), ...Display::lines($client['phone'])]],
+            'sender' => ['name' => Display::lines($sender['name']), 'lines' => [...Display::lines($sender['tagline']), ...Display::lines($sender['address'])]],
+            'client' => ['name' => Display::lines($client['name']), 'lines' => [...Display::lines($client['email']), ...Display::lines($client['phone'])]],
             'dates' => array_values(array_filter([
                 $invoice->issued_on === null ? null : [$label('date'), Display::day($invoice->issued_on, $language)],
                 $invoice->due_on === null ? null : [$label('pay_by'), Display::day($invoice->due_on, $language)],
             ])),
             'items' => array_values($invoice->items->map(fn (InvoiceItem $item): array => [
-                'lines' => Display::lines($item->description),
+                'title' => Display::lines(Str::before($item->description, "\n")),
+                'lines' => Display::lines(Str::after("{$item->description}\n", "\n")),
                 'quantity' => $item->shortQuantity(),
                 'price' => Display::number($item->unit_amount, $invoice->currency),
                 'amount' => Display::number($item->amount, $invoice->currency),

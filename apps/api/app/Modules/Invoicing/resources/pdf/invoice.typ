@@ -1,5 +1,5 @@
-// An invoice, A4, in Arabic or English. The data is made by Support\InvoicePdf; typed text comes in lines that carry their own
-// direction, so nothing here has to think about it. Sizes and colours are those of the design system.
+// An invoice, A4, in Arabic or English. The data is made by Support\InvoicePdf; typed text comes as Support\Display::lines().
+// Sizes and colours are those of the design system.
 #let data = json("data.json")
 #let is-rtl = data.language == "ar"
 #let ink = rgb("#0F172A")
@@ -28,7 +28,22 @@
 
 // A number, whatever stands around it.
 #let ltr-box(body) = box(text(dir: ltr, body))
-#let many(lines) = lines.map(line => text(line)).join(linebreak())
+
+// Every second run of a typed line is from left to right. One without a space stays in one piece, or it could end up on two
+// lines at a "-" and be copied like that.
+#let runs(line) = for (index, run) in line.runs.enumerate() {
+  if calc.even(index) { run } else if run.contains(" ") { text(dir: ltr, run) } else { box(text(dir: ltr, run)) }
+}
+#let direction(line) = if line.dir == "rtl" { rtl } else { ltr }
+
+// A typed line alone in the direction it has, and as much smaller as its longest word needs. Nothing marks a break inside of a
+// word: that mark would be in what somebody copies.
+#let typed(lines) = lines.map(line => layout(size => {
+  set text(dir: direction(line))
+  let widest = calc.max(1pt, ..line.runs.map(run => run.split(regex("\s"))).flatten().map(word => measure(text(word)).width))
+  set text(size: calc.min(1, size.width / widest) * 1em)
+  align(if is-rtl { right } else { left }, runs(line))
+})).join()
 
 #grid(
   columns: (auto, 1fr, auto),
@@ -40,18 +55,18 @@
     box(width: 42pt, height: 42pt, radius: 11pt, fill: ink, align(center + horizon, text(size: 17pt, weight: "bold", fill: white, data.initial)))
   },
   {
-    text(size: 13pt, weight: "bold", data.sender.name)
-    if data.sender.lines.len() > 0 {
-      linebreak()
-      text(fill: soft, many(data.sender.lines))
-    }
+    text(size: 13pt, weight: "bold", typed(data.sender.name))
+    text(fill: soft, typed(data.sender.lines))
   },
   {
     set par(leading: 1.05em)
     text(size: 22pt, weight: "bold", data.title)
     if data.number != none {
       linebreak()
-      text(size: 11pt, fill: soft, data.number)
+      text(size: 11pt, fill: soft, box({
+        set text(dir: direction(data.number))
+        runs(data.number)
+      }))
     }
     if data.stamp != none {
       linebreak()
@@ -66,12 +81,8 @@
   column-gutter: 24pt,
   {
     text(size: 9.5pt, fill: soft, data.labels.to)
-    linebreak()
-    text(size: 12pt, weight: "bold", data.client.name)
-    if data.client.lines.len() > 0 {
-      linebreak()
-      text(fill: soft, many(data.client.lines))
-    }
+    text(size: 12pt, weight: "bold", typed(data.client.name))
+    text(fill: soft, typed(data.client.lines))
   },
   grid(
     columns: 2,
@@ -99,11 +110,8 @@
       table.cell(
         breakable: false,
         {
-          text(weight: "semibold", item.lines.at(0, default: ""))
-          if item.lines.len() > 1 {
-            linebreak()
-            text(size: 9.5pt, fill: soft, many(item.lines.slice(1)))
-          }
+          text(weight: "semibold", typed(item.title))
+          text(size: 9.5pt, fill: soft, typed(item.lines))
         },
       ),
       ltr-box(item.quantity),
@@ -129,7 +137,7 @@
   block(fill: tint, radius: 12pt, inset: (x: 16pt, y: 18pt), {
     set align(horizon)
     let amount = text(size: 21pt, weight: "bold", ltr-box(data.to_pay.number))
-    let currency = text(size: 15pt, fill: soft, data.to_pay.currency)
+    let currency = text(size: 15pt, fill: soft, ltr-box(data.to_pay.currency))
     grid(
       columns: 2,
       column-gutter: 24pt,
@@ -150,8 +158,7 @@
       .filter(((label, lines)) => lines.len() > 0)
       .map(((label, lines)) => {
         text(size: 9.5pt, fill: soft, label)
-        linebreak()
-        many(lines)
+        typed(lines)
       })
   ))
 }
