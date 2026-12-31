@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_strings.dart';
@@ -8,6 +10,7 @@ import '../../../core/money/money.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/session/workspace_api.dart';
+import '../../accounts/accounts_feature.dart' show AccountType;
 import '../data/onboarding_api.dart';
 import '../domain/draft.dart';
 
@@ -103,6 +106,64 @@ class OnboardingController extends Notifier<Draft> {
   }
 
   // ---------------------------------------------------------------------------------------------------------------
+  // What was typed
+
+  Json _answers(AppStrings strings) => {
+    'purpose': state.purpose?.name,
+    'name': state.name.trim().isEmpty ? null : state.name.trim(),
+    'currency': state.currency,
+    'accounts': [for (final account in state.accounts) _toApi(strings, account)],
+  };
+
+  /// Claude reads [text]. Nothing changes before its answer goes to [fill].
+  Future<Json> interpret(AppStrings strings, OnboardingStep question, String text) =>
+      ref.read(onboardingApiProvider).interpret(question: question.name, text: text, answers: _answers(strings));
+
+  /// Takes over the answer of [interpret], which holds the earlier answers too. False when it says nothing new.
+  bool fill(AppStrings strings, Json answers) {
+    final known = jsonEncode(_answers(strings));
+    final before = state;
+    final currency = asStringOrNull(answers['currency']);
+    final next = Draft(
+      usual: before.usual,
+      purpose: Purpose.values.where((purpose) => purpose.name == answers['purpose']).firstOrNull,
+      name: asString(answers['name']),
+      currency: currency,
+      accountsAsked: before.accountsAsked,
+      wasTyped: true,
+    );
+    final asked = {
+      for (final account in before.accounts)
+        if (account.isAsked) accountNameIn(strings, before, account),
+    };
+    state = next.copyWith(
+      accounts: [for (final json in asJsonList(answers['accounts'])) _read(strings, next, json, asked: asked)],
+    );
+    return jsonEncode(_answers(strings)) != known;
+  }
+
+  DraftAccount _read(AppStrings strings, Draft draft, Json json, {required Set<String> asked}) {
+    final type = AccountType.of(json['type']);
+    final given = asString(json['name']);
+    final currency = asString(json['currency'], draft.main);
+    final balance = json['balance'] == null ? null : Money.fromJson(asJson(json['balance'])).amount;
+    DraftAccount account(String? name) => DraftAccount(
+      id: _lastId,
+      type: type,
+      name: name,
+      isForeign: currency != draft.main,
+      currency: currency == draft.main ? null : currency,
+      amount: balance?.abs(),
+      belowZero: type != AccountType.creditCard && (balance ?? 0) < 0 ? true : null,
+      isAsked: asked.contains(given),
+    );
+    _lastId++;
+    // Names of ours stay names of ours, so that they follow the language and the currency.
+    final ours = account(null);
+    return given == accountNameIn(strings, draft, ours) ? ours : account(given);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
   // The end
 
   /// Makes the workspace with its accounts and opens it: the root of the app then shows its home page.
@@ -125,7 +186,12 @@ class OnboardingController extends Notifier<Draft> {
         'was_typed': draft.wasTyped,
       }, _once);
     } on ApiFailure catch (failure) {
-      if (!ref.mounted || !_mayHaveWorked(failure)) rethrow;
+      if (!ref.mounted) rethrow;
+      if (!_mayHaveWorked(failure)) {
+        // Refused, and there was no workspace a moment ago.
+        _unsureSince = null;
+        rethrow;
+      }
       _unsureSince ??= sentAt;
       if (!await _look(failure)) rethrow;
       return;

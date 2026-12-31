@@ -10,6 +10,7 @@ import '../../../core/api/api_failure.dart';
 import '../../../core/privacy/balance_visibility.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../ai/ai_feature.dart';
 import '../domain/draft.dart';
 import 'onboarding_controller.dart';
 import 'parts.dart';
@@ -36,11 +37,31 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   bool _checked = false;
   Object? _error;
 
+  final _words = TextEditingController();
+  final _boxKey = GlobalKey();
+
+  /// What was typed and is being read by Claude, or waits for the agreement to that.
+  String? _sent;
+  bool _reading = false;
+
+  /// A failure, or the key of what to say about the answer.
+  Object? _wordsError;
+
+  /// Counts what was sent, so that an answer nobody waits for any more is left alone.
+  int _readings = 0;
+
   /// The accounts whose field holds text that is no amount. It goes with the field.
   final _unreadable = <int>{};
 
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
   void _show(OnboardingStep step) => setState(() {
     _wanted = step;
+    _wordsError = null;
     _unreadable.clear();
     _checked = false;
     _error = null;
@@ -51,12 +72,72 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   void _goBack() {
     // What was sent cannot be taken back.
     if (_busy) return;
+    if (_sent != null) return _takeBack();
     final draft = ref.read(onboardingProvider);
     if (draft.before(_shown(draft)) case final before?) _show(before);
   }
 
   /// The question on the screen: an answer that was changed can put another one before it.
   OnboardingStep _shown(Draft draft) => draft.canShow(_wanted) ? _wanted : draft.open;
+
+  /// The words go to Claude, once the user has agreed to that.
+  void _send(String words) {
+    setState(() {
+      _sent = words;
+      _wordsError = null;
+    });
+    _words.clear();
+    if (ref.read(claudeProvider).value?.hasAgreed ?? false) unawaited(_read());
+  }
+
+  /// The words are in their box again, and what Claude makes of them does not count any more.
+  void _takeBack([Object? error]) {
+    _words.text = _sent ?? _words.text;
+    setState(() {
+      _readings++;
+      _sent = null;
+      _reading = false;
+      _wordsError = error;
+    });
+    _showBox();
+  }
+
+  /// The box is far down on a small phone, and what went wrong stands under it.
+  void _showBox() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final box = _boxKey.currentContext;
+    if (box != null) unawaited(Scrollable.ensureVisible(box, alignment: 0.5));
+  });
+
+  Future<void> _read() async {
+    final answers = ref.read(onboardingProvider.notifier);
+    final strings = context.strings;
+    final question = _shown(ref.read(onboardingProvider));
+    final reading = ++_readings;
+    bool isWanted() => mounted && reading == _readings;
+    setState(() => _reading = true);
+    try {
+      final found = await answers.interpret(strings, question, _sent!);
+      if (!isWanted()) return;
+      final isNew = answers.fill(strings, found);
+      final isOpen = ref.read(onboardingProvider).open == question;
+      if (isOpen && !isNew) return _takeBack('onboarding.nothing_found');
+      setState(() {
+        _sent = null;
+        _reading = false;
+      });
+      _goOn();
+      // Something was said, but about other questions.
+      if (isOpen) {
+        setState(() => _wordsError = 'onboarding.still_open');
+        _showBox();
+      }
+    } on ApiFailure catch (failure) {
+      if (!isWanted()) return;
+      if (failure.code != 'ai_consent_required') return _takeBack(failure);
+      ref.read(claudeLoaderProvider.notifier).forget();
+      setState(() => _reading = false);
+    }
+  }
 
   Future<void> _start() async {
     setState(() {
@@ -93,7 +174,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final at = draft.steps.indexOf(step);
     final other = context.strings.languageCode == 'ar' ? 'en' : 'ar';
 
+    final canType =
+        (step == OnboardingStep.purpose || step == OnboardingStep.accounts) && ref.watch(claudeAvailableProvider);
+
     final (Widget question, List<Widget> bottom) = switch (step) {
+      _ when _sent != null => (_reads(context), const <Widget>[]),
       OnboardingStep.purpose => (
         PurposeQuestion(
           onPicked: (purpose) {
@@ -156,7 +241,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     };
 
     return PopScope(
-      canPop: at == 0,
+      canPop: at == 0 && _sent == null,
       onPopInvokedWithResult: (didPop, _) => didPop ? null : _goBack(),
       child: Scaffold(
         body: SafeArea(
@@ -166,7 +251,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.sm, 0),
                 child: Row(
                   children: [
-                    if (at == 0) const AppMark() else BackButton(onPressed: _goBack),
+                    if (at == 0 && _sent == null)
+                      const AppMark(size: AppSpacing.touch)
+                    else
+                      BackButton(onPressed: _goBack),
                     const Spacer(),
                     if (step == OnboardingStep.review && ref.watch(balanceHiddenProvider)) const BalanceToggleButton(),
                     // Each language is named in its own words, so it is found by someone who cannot read the other.
@@ -183,7 +271,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               Expanded(
                 // Not a lazy list: a field that scrolls out of sight keeps what is typed in it.
                 child: SingleChildScrollView(
-                  key: ValueKey('welcome-${step.name}'),
+                  key: ValueKey('welcome-${_sent == null ? step.name : 'words'}'),
                   padding: const EdgeInsetsDirectional.fromSTEB(
                     AppSpacing.gutter,
                     AppSpacing.md,
@@ -206,12 +294,17 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         child: Text(context.t('onboarding.${step.name}.title'), style: AppText.pageTitle),
                       ),
                       Text(
-                        context.t('onboarding.${step.name}.text'),
+                        context.t(
+                          step == OnboardingStep.review && draft.wasTyped
+                              ? 'onboarding.review.typed'
+                              : 'onboarding.${step.name}.text',
+                        ),
                         style: AppText.body.copyWith(color: AppColors.muted),
                       ),
                       const SectionGap(),
                       question,
-                      if (at == 0) ...[
+                      if (canType && _sent == null) ..._box(context, step),
+                      if (at == 0 && _sent == null) ...[
                         const SectionGap(),
                         AppButton(
                           key: const Key('welcome-invitation'),
@@ -246,6 +339,46 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       ),
     );
   }
+
+  List<Widget> _box(BuildContext context, OnboardingStep step) => [
+    const SectionGap(),
+    if (step == OnboardingStep.purpose) ...[
+      Text(context.t('onboarding.or'), style: AppText.caption),
+      const SizedBox(height: AppSpacing.sm),
+    ],
+    ClaudeBox(
+      key: _boxKey,
+      controller: _words,
+      placeholder: context.t('onboarding.${step.name}.placeholder'),
+      label: context.t('onboarding.or'),
+      maxLength: 1000,
+      onSend: _send,
+    ),
+    if (_wordsError case final String said)
+      Padding(
+        padding: const EdgeInsetsDirectional.only(top: AppSpacing.md),
+        child: Semantics(liveRegion: true, child: StatusText(context.t(said), key: const Key('welcome-said'))),
+      )
+    else
+      FormError(_wordsError),
+  ];
+
+  Widget _reads(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ClaudeBubble(text: _sent!),
+      const SizedBox(height: AppSpacing.lg),
+      if (_reading)
+        ClaudeThinking(text: context.t('onboarding.reading'))
+      else
+        ClaudeConsentCard(
+          agreeLabel: context.t('onboarding.agree'),
+          refuseLabel: context.t('onboarding.use_buttons'),
+          onAgreed: _read,
+          onRefused: _takeBack,
+        ),
+    ],
+  );
 
   Widget _next(VoidCallback onPressed) =>
       AppButton(key: const Key('welcome-next'), label: context.t('onboarding.next'), onPressed: onPressed);

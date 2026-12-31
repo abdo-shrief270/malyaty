@@ -58,7 +58,7 @@ class _NameQuestionState extends ConsumerState<NameQuestion> {
 
   @override
   Widget build(BuildContext context) => AppTextField(
-    key: const Key('welcome-name'),
+    key: const Key('company-name'),
     controller: _name,
     label: context.t('onboarding.name.label'),
     error: widget.checked && ref.watch(onboardingProvider).name.trim().isEmpty

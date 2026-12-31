@@ -35,7 +35,6 @@ class _ReviewState extends ConsumerState<Review> {
       final change = widget.onChange;
       final onTap = _isChanging && step != null && change != null ? () => change(step) : null;
       final content = ConstrainedBox(
-        key: ValueKey('review-$key'),
         constraints: const BoxConstraints(minHeight: 54),
         child: Padding(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding, vertical: AppSpacing.sm),
@@ -51,7 +50,9 @@ class _ReviewState extends ConsumerState<Review> {
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
-              Flexible(child: value),
+              Expanded(
+                child: Align(alignment: AlignmentDirectional.centerEnd, child: value),
+              ),
               if (_isChanging && step != null)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: AppSpacing.md),
@@ -67,6 +68,7 @@ class _ReviewState extends ConsumerState<Review> {
         ),
       );
       return MergeSemantics(
+        key: ValueKey('review-$key'),
         child: onTap == null ? content : InkWell(onTap: onTap, child: content),
       );
     }

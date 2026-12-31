@@ -11,6 +11,20 @@ class OnboardingApi {
 
   final ApiClient _api;
 
+  /// The API itself waits 40 seconds for Claude.
+  static const _readingTime = Duration(seconds: 50);
+
+  /// What Claude finds in [text] beside the [answers] so far. [question] is the one on the screen. Stores nothing.
+  Future<Json> interpret({required String question, required String text, required Json answers}) async {
+    final json = await _api.post(
+      '/onboarding/interpret',
+      body: {'question': question, 'text': text, 'answers': answers},
+      workspace: false,
+      timeout: _readingTime,
+    );
+    return asJson(json['data']);
+  }
+
   /// Makes the workspace with its accounts, all of it or nothing. The same [once] and body answer with the same one.
   Future<Workspace> complete(Json answers, IdempotencyKey once) async {
     final json = await _api.post('/onboarding/complete', body: answers, workspace: false, idempotency: once);
