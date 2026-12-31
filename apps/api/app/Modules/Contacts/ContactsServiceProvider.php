@@ -9,6 +9,7 @@ use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Support\ContactUsage;
 use App\Modules\Contacts\Support\PaymentCategories;
+use App\Modules\Contacts\Support\PrivateMoney;
 use App\Modules\Transactions\Events\TransactionEffectChanged;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\TransactionHolds;
@@ -23,6 +24,7 @@ final class ContactsServiceProvider extends ServiceProvider
         // Other modules add their checks from their own providers.
         $this->app->singleton(ContactUsage::class);
         $this->app->singleton(PaymentCategories::class);
+        $this->app->singleton(PrivateMoney::class);
     }
 
     public function boot(): void

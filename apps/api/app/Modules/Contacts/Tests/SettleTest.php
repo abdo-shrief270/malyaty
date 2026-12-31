@@ -575,3 +575,49 @@ it('gives a payment the category of its kind when nobody chose one', function ()
     };
     expect($linked(1000))->toBe('test_given_back')->and($linked(1500))->toBeNull()->and($linked(1000, [['category_id' => $own->id]]))->toBeNull();
 });
+
+it('takes back the category that linking gave, and only that', function () {
+    app(SystemCategories::class)->define(new SystemCategory('test_given_back', 'income', 'categories::defaults.taxes', 'receipt', '#525E76', isCounted: false));
+    app(PaymentCategories::class)->register(Due::MILESTONE, Due::RECEIVABLE, 'test_given_back');
+    $make = fn (): string => Tenants::within($this->workspace, fn () => app(CreateModuleDue::class)->handle(Due::MILESTONE, $this->contact, $this->contact->id, Due::RECEIVABLE, 'x', Money::of(1000, 'EGP')), as: $this->owner)->id;
+    $of = fn (string $transactionId) => Tenants::within($this->workspace, fn () => stored($this->workspace, $transactionId)->lines->sole()->category?->only(['id', 'system_key']));
+    $off = fn (string $due, string $payment, $user = null) => ($this->client)($user)->deleteJson("/api/v1/dues/{$due}/payments/{$payment}")->assertNoContent();
+    $given = $of(($this->pay)($recorded = $make())->json('data.payments.0.transaction_id'));
+    expect($given['system_key'])->toBe('test_given_back');
+
+    // Given by the link, on one that counts and on a draft.
+    foreach (['posted', 'draft'] as $status) {
+        $transaction = Transactions::income($this->workspace, $this->account, 1000, ['status' => $status]);
+        $payment = ($this->link)($due = $make(), $transaction->id, 1000)->assertCreated()->json('meta.payment_id');
+        expect($of($transaction->id))->toBe($given);
+        $off($due, $payment);
+        expect($of($transaction->id))->toBeNull()->and(($this->state)($due))->toBe(['open', 0, 0, 1000]);
+    }
+
+    // Not what somebody chose: before the link, after it, or with the payment that was recorded.
+    $own = categoryOf($this->workspace, 'Odds', 'income');
+    $chosen = Transactions::income($this->workspace, $this->account, 1000, ['lines' => [['category_id' => $given['id']]]]);
+    $payment = ($this->link)($due = $make(), $chosen->id, 1000)->json('meta.payment_id');
+    $off($due, $payment);
+    expect($of($chosen->id))->toBe($given);
+    $later = Transactions::income($this->workspace, $this->account, 1000);
+    $payment = ($this->link)($due = $make(), $later->id, 1000)->json('meta.payment_id');
+    ($this->client)()->patchJson("/api/v1/transactions/{$later->id}", ['lines' => [['category_id' => $own->id]]])->assertOk();
+    $off($due, $payment);
+    expect($of($later->id)['id'])->toBe($own->id);
+    $payment = ($this->show)($recorded)->json('data.payments.0');
+    $off($recorded, $payment['id']);
+    expect($of($payment['transaction_id']))->toBe($given);
+
+    // A void one stays as it was, and so does one the acting member does not see.
+    $void = Transactions::income($this->workspace, $this->account, 1000);
+    $payment = ($this->link)($due = $make(), $void->id, 1000)->json('meta.payment_id');
+    ($this->void)($void->id)->assertOk();
+    $off($due, $payment);
+    expect($of($void->id))->toBe($given);
+    $member = Tenants::member($this->workspace, 'admin');
+    $hidden = Transactions::income($this->workspace, Accounts::make($this->workspace, ['visibility' => 'private'], 0, $member), 1000, as: $member);
+    $payment = ($this->link)($due = $make(), $hidden->id, 1000, user: $member)->assertCreated()->json('meta.payment_id');
+    $off($due, $payment);
+    expect($of($hidden->id))->toBe($given);
+});

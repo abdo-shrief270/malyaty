@@ -327,7 +327,8 @@ paths:
 
         A due that a record of another module made (`origin` is not null) is changed where that record is
         (`409 due_has_origin`). A loan that has a transaction keeps its contact, direction and currency
-        (`409 loan_is_recorded`, people_ledger.yaml).
+        (`409 loan_is_recorded`, people_ledger.yaml), and one whose transaction is void stays cancelled
+        (`409 loan_is_taken_back`).
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -353,7 +354,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`due_has_payments`, `due_has_origin` (`details.origin_type`) or `loan_is_recorded`."
+          description: "`due_has_payments`, `due_has_origin` (`details.origin_type`), `loan_is_recorded` or `loan_is_taken_back`."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/ValidationFailed" }
     delete:
@@ -440,7 +441,8 @@ paths:
             zero when nothing is. `due_cancelled`. `due_changed`: somebody changed the due at this very moment, load it
             again. `contact_is_archived`. `transaction_over_used`: more than what is left of the transaction,
             `details.remaining` in the currency of the transaction. `transaction_already_linked`: it pays this due
-            already; take that payment off first. `idempotency_in_progress`: the first request with this key is still running.
+            already; take that payment off first. `transaction_in_use` (`details.module`): it is the money of a loan or an expense
+            that is split, and does not count for a second debt. `idempotency_in_progress`: the first request with this key is still running.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422":
           description: >-
@@ -462,7 +464,9 @@ paths:
         For whoever may change the due (`dues.update` on a due the caller made, or `dues.manage`), also when they do not see
         the transaction, and for whoever may change the transaction: it is fixed while it pays the due, and somebody else may
         have tied the two. `can.remove` of the payment says so. For a payment that was tied to the wrong due. What it had
-        settled is owed again. The transaction stays as it is, in the balance too: void it if the money never moved.
+        settled is owed again. The transaction stays as it is, in the balance too: void it if the money never moved. Only the
+        category it was given when it was tied to the due goes again, unless somebody chose another one meanwhile or the caller
+        does not see the transaction.
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Taken off. }

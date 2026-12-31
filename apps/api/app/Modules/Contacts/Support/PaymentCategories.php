@@ -30,8 +30,14 @@ final class PaymentCategories
      */
     public function idFor(Due $due): ?string
     {
-        $key = $this->keys["{$due->kind}.{$due->direction}"] ?? null;
+        $key = $this->keyFor($due);
 
         return $key === null ? null : $this->systemCategory->handle($key)->id;
+    }
+
+    /** The key of that system category. It asks nothing and makes nothing. */
+    public function keyFor(Due $due): ?string
+    {
+        return $this->keys["{$due->kind}.{$due->direction}"] ?? null;
     }
 }

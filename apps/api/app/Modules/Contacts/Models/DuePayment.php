@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string $transaction_id
  * @property Money $amount what it pays, in the currency of the due
  * @property string $currency
+ * @property bool $gave_category linking it gave the transaction its category (PaymentCategories), and taking it off takes that back
  * @property string|null $created_by
  * @property Carbon $created_at
  * @property-read Transaction $transaction whoever may see it: ask before you show more than its day and status
@@ -38,14 +39,14 @@ class DuePayment extends Model
     /** The statuses of a transaction that will count later, or never. */
     public const array WAITING = [Transaction::DRAFT, Transaction::PENDING];
 
-    protected $fillable = ['id', 'due_id', 'transaction_id', 'amount', 'created_by'];
+    protected $fillable = ['id', 'due_id', 'transaction_id', 'amount', 'gave_category', 'created_by'];
 
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
-        return ['amount' => MoneyCast::class.':amount'];
+        return ['amount' => MoneyCast::class.':amount', 'gave_category' => 'boolean'];
     }
 
     /**

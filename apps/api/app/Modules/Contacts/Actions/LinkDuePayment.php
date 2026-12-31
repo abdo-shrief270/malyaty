@@ -52,9 +52,9 @@ final class LinkDuePayment
                 $transaction = $this->book->lock([$transactionId])[$transactionId] ?? throw Invalid::field('transaction_id', 'transaction_unknown');
                 $this->ensureFits($due, $transaction);
                 $pays = $this->pays($due, $transaction, $most, isGiven: $amount !== null);
-                $this->complete($due, $transaction, $pays->currency !== $transaction->currency || $pays->equals($transaction->amount) ? $category : null);
+                $gaveCategory = $this->complete($due, $transaction, $pays->currency !== $transaction->currency || $pays->equals($transaction->amount) ? $category : null);
 
-                return $this->payments->add($due, $transaction, $pays);
+                return $this->payments->add($due, $transaction, $pays, gaveCategory: $gaveCategory);
             });
             // A posted one counts now; nothing about the transaction itself says so.
             $this->payments->confirm($due, $payment, isRest: $amount === null && $payment->amount->equals($most));
@@ -108,25 +108,34 @@ final class LinkDuePayment
         return $isTooMuch ? $left : $amount;
     }
 
-    /** What the transaction does not say yet and the due does, each for itself: the contact, and the project and the category of its one line. */
-    private function complete(Due $due, Transaction $transaction, ?string $category): void
+    /**
+     * What the transaction does not say yet and the due does, each for itself: the contact, and the project and the category
+     * of its one line.
+     *
+     * @return bool whether it got the category
+     */
+    private function complete(Due $due, Transaction $transaction, ?string $category): bool
     {
         $line = $transaction->lines->count() === 1 ? $transaction->lines->first() : null;
         $missing = array_filter([
-            $transaction->contact_id === null ? ['contact_id' => $due->contact_id] : [],
-            $due->project_id !== null && $line !== null && $line->project_id === null ? ['lines' => [['id' => $line->id, 'project_id' => $due->project_id]]] : [],
-            $category !== null && $line !== null && $line->category_id === null ? ['lines' => [['id' => $line->id, 'category_id' => $category]]] : [],
+            'contact' => $transaction->contact_id === null ? ['contact_id' => $due->contact_id] : [],
+            'project' => $due->project_id !== null && $line !== null && $line->project_id === null ? ['lines' => [['id' => $line->id, 'project_id' => $due->project_id]]] : [],
+            'category' => $category !== null && $line !== null && $line->category_id === null ? ['lines' => [['id' => $line->id, 'category_id' => $category]]] : [],
         ]);
         if ($missing === [] || Gate::denies('update', $transaction)) {
-            return;
+            return false;
         }
-        foreach ($missing as $data) {
+        $gaveCategory = false;
+        foreach ($missing as $what => $data) {
             try {
                 $this->update->handle($transaction, $data);
+                $gaveCategory = $what === 'category';
             } catch (ApiException) {
                 // Another module holds it, an approval would be needed, the contact is archived, or the project is gone or its
                 // module off. It pays the due all the same.
             }
         }
+
+        return $gaveCategory;
     }
 }

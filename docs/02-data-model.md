@@ -210,7 +210,7 @@ dues [Contacts] T SD
   -- The transaction of a loan has `source_ref` loan:<due id>
 
 due_payments [Contacts] T
-  due_id fk | transaction_id fk | amount | currency | created_by? fk users
+  due_id fk | transaction_id fk | amount | currency | gave_category | created_by? fk users
   -- dues.settled_amount is the sum of those whose transaction is posted
 ```
 

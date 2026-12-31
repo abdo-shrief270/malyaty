@@ -27,6 +27,7 @@ final class DueBook
         private readonly Currencies $currencies,
         private readonly ActivityLogger $activity,
         private readonly WorkspaceContext $context,
+        private readonly PrivateMoney $privateMoney,
     ) {}
 
     /**
@@ -66,7 +67,7 @@ final class DueBook
      * same time, and two payments at once do not wait for each other in a circle.
      *
      * @param  Closure(Due): mixed  $change  gets the locked due; sets attributes and does not save
-     * @param  bool  $withoutActor  the activity log does not say who did it, see DuePayments
+     * @param  bool  $withoutActor  the activity log does not say who did it, see DuePayments. It never does for PrivateMoney
      */
     public function change(string $dueId, Closure $change, bool $withoutActor = false): Due
     {
@@ -90,7 +91,7 @@ final class DueBook
                 $changes['also_changed'] = ['notes'];
             }
             PrivateQuery::run(fn () => $due->unsetRelation('contact')->save());
-            $this->activity->record('due.updated', $due, $changes, withoutActor: $withoutActor);
+            $this->activity->record('due.updated', $due, $changes, withoutActor: $withoutActor || $this->privateMoney->isBehind($due));
             if ($due->settled->amount !== $before['settled']) {
                 event(new DueSettledAmountChanged($due));
             }
@@ -131,7 +132,7 @@ final class DueBook
             $this->activity->record('due.deleted', $due, [
                 'contact_id' => $due->contact_id, 'direction' => $due->direction, 'kind' => $due->kind, 'title' => $due->title,
                 'amount' => $due->amount->amount, 'currency' => $due->currency,
-            ]);
+            ], withoutActor: $this->privateMoney->isBehind($due));
             $due->delete();
         });
     }
