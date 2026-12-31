@@ -24,7 +24,7 @@ abstract class Tool
         return [];
     }
 
-    /** The feature it belongs to, when that can be off. */
+    /** The feature it belongs to, when that can be off or paused. */
     protected function module(): ?string
     {
         return null;
@@ -32,7 +32,9 @@ abstract class Tool
 
     public function isOffered(WorkspaceContext $context, WorkspaceEntitlements $entitlements): bool
     {
-        return ($this->module() === null || $entitlements->enabled($this->module())) && array_filter($this->permissions(), $context->can(...)) !== [];
+        $module = $this->module();
+
+        return ($module === null || ($entitlements->enabled($module) && $entitlements->pausedMessage($module) === null)) && array_filter($this->permissions(), $context->can(...)) !== [];
     }
 
     /** @return array{name: string, description: string, inputSchema: array<string, mixed>} */

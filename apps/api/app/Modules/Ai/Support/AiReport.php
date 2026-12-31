@@ -9,6 +9,7 @@ use App\Modules\Admin\Support\Platform;
 use App\Modules\Ai\Models\AiJob;
 use App\Modules\Entitlements\Models\UsageCounter;
 use App\Modules\Entitlements\Models\WorkspaceSubscription;
+use App\Modules\Entitlements\Support\WorkspaceEntitlements;
 use App\Modules\Tenancy\Models\Workspace;
 
 /**
@@ -29,7 +30,7 @@ final class AiReport
 
     private const string COST = 'coalesce(sum(cost_micros), 0) as cost_micros, count(*) as calls';
 
-    public function __construct(private readonly Platform $platform, private readonly PlanDirectory $plans) {}
+    public function __construct(private readonly Platform $platform, private readonly PlanDirectory $plans, private readonly WorkspaceEntitlements $entitlements) {}
 
     /** @return array<string, mixed> */
     public function month(AiMonth $month): array
@@ -121,7 +122,8 @@ final class AiReport
                 'plan' => $plan === null ? null : PlanRef::of($plan),
                 ...self::cost($row),
                 'used' => (int) $used->get($workspace->id),
-                'limit' => $plan?->limit(self::CREDITS),
+                // Ten workspaces at most, so each says itself what it may use, with what was given on top of the plan.
+                'limit' => $this->platform->within($workspace, null, fn (): ?int => $this->entitlements->limit(self::CREDITS)),
             ];
         }
 

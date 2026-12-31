@@ -43,6 +43,11 @@ it('answers 403 module_disabled on every route of a module the workspace switche
         {
             return $moduleKey !== 'kernel_notes';
         }
+
+        public function pausedMessage(string $moduleKey): ?string
+        {
+            return null;
+        }
     });
     app(WorkspaceContext::class)->bindId(strtolower((string) Str::ulid()));
 
@@ -57,6 +62,11 @@ it('leaves a switched-off module\'s routes without a workspace to the module its
         public function enabled(string $moduleKey): bool
         {
             return false;
+        }
+
+        public function pausedMessage(string $moduleKey): ?string
+        {
+            return null;
         }
     });
 

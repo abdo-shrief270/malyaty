@@ -115,6 +115,13 @@ components:
         `403` with a code: `forbidden` (the role lacks the permission), `workspace_forbidden` (no X-Workspace-Id, or
         not an active member), `module_disabled` (the module is off for this workspace).
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    ModulePaused:
+      description: >-
+        `503 module_paused`: the feature is on here, and we stopped it for everybody because something in it is wrong.
+        `details.module` is its key and `details.message` what to show, in the request language (`message` is the same). Nothing
+        is deleted and it comes back by itself. Every route of a module that can be switched off may answer this; load the
+        capabilities again when it does.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     NotFound:
       description: "`404 not_found`."
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }

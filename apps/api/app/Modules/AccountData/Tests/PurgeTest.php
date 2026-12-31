@@ -317,6 +317,8 @@ it('has decided for every table what happens to a person in it', function () {
         'activity_log.impersonated_by', 'activity_log.user_id', 'admin_audit_log.admin_id',
         // The record of support access: who, when and why, with no name in it.
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
+        // What support noted about a person goes with them. Who noted it about somebody else stays, by "Deleted account".
+        'admin_user_notes.updated_by', 'admin_user_notes.user_id',
         // The chats of a person hang on `ai_consents`, not on `users`.
         'ai_consents.user_id', 'ai_jobs.user_id',
         // Who last changed the limits of Claude. It stays, by "Deleted account".
@@ -325,7 +327,10 @@ it('has decided for every table what happens to a person in it', function () {
         'data_exports.user_id', 'due_payments.created_by', 'dues.created_by',
         // Messages to us go, a public idea stays without them. Votes go.
         'feedback_items.user_id', 'feedback_votes.user_id',
-        'invoices.created_by', 'onboarding_responses.user_id',
+        'invoices.created_by',
+        // Which super-admin stopped a feature. It stays.
+        'module_pauses.paused_by',
+        'onboarding_responses.user_id',
         'product_events.user_id', 'projects.created_by',
         'reconciliations.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
@@ -333,6 +338,8 @@ it('has decided for every table what happens to a person in it', function () {
         'transaction_templates.created_by', 'transaction_templates.user_id',
         'transactions.approved_by', 'transactions.created_by', 'transactions.owner_user_id',
         'user_devices.user_id', 'user_ui_prefs.user_id',
+        // Which super-admin gave a workspace more. It stays.
+        'workspace_allowances.given_by',
         'workspace_members.invited_by', 'workspace_members.user_id', 'workspace_modules.enabled_by', 'workspaces.owner_id',
     ]);
 });

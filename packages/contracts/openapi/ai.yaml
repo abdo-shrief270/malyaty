@@ -238,7 +238,7 @@ components:
               calls: { type: integer }
               cost_micros: { type: integer }
               used: { type: integer, description: "`ai_credits` of that month: the messages of its members that Claude answered." }
-              limit: { type: [integer, "null"], description: "`ai_credits` of a month in the plan. Null is no limit." }
+              limit: { type: [integer, "null"], description: "`ai_credits` it may use in a month as of today: its plan and what was given on top (PUT /admin/workspaces/{id}/allowances/ai_credits). Null is no limit." }
     AdminUserAi:
       type: object
       required: [month, calls, cost_micros, has_agreed]

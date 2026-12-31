@@ -46,6 +46,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     post:
       operationId: createScheduledItem
       summary: Add something that repeats
@@ -77,6 +78,7 @@ paths:
           description: >-
             `validation_failed`. `idempotency_key_reused`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /scheduled-items/preview:
     parameters:
@@ -109,6 +111,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /scheduled-items/{id}:
     parameters:
@@ -126,6 +129,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     patch:
       operationId: updateScheduledItem
       summary: Change what has not been recorded yet
@@ -158,6 +162,7 @@ paths:
             `scheduled_item_changed`: somebody changed it at this very moment, load it again.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     delete:
       operationId: deleteScheduledItem
       summary: Stop it for good
@@ -173,6 +178,7 @@ paths:
           description: >-
             `scheduled_item_changed`: something was recorded at this very moment, try again. `transaction_in_use`: another module needs the transaction that waits.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /scheduled-items/{id}/pause:
     parameters:
@@ -194,6 +200,7 @@ paths:
           description: >-
             `scheduled_item_not_active`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /scheduled-items/{id}/resume:
     parameters:
@@ -215,6 +222,7 @@ paths:
           description: >-
             `scheduled_item_not_paused`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /scheduled-occurrences:
     parameters:
@@ -253,6 +261,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /scheduled-occurrences/{id}/confirm:
     parameters:
@@ -294,6 +303,7 @@ paths:
           description: >-
             `validation_failed`, also on `lines` and `lines.0.category_id` when the split or the category of the item does not fit any more. `exchange_rate_missing` (`details.base`, `details.quote`, `details.on`). `balance_out_of_range` and `amount_out_of_range`. `idempotency_key_reused`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /scheduled-occurrences/{id}/skip:
     parameters:
@@ -315,6 +325,7 @@ paths:
           description: >-
             `occurrence_not_open`, `occurrence_changed`, `transaction_in_use`, `transaction_is_void`: as for confirming.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /scheduled-occurrences/{id}/reopen:
     parameters:
@@ -336,6 +347,7 @@ paths:
           description: >-
             `occurrence_not_skipped`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
 components:
   schemas:

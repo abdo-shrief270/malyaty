@@ -17,8 +17,10 @@ final class WorkspaceList
 {
     public const array SORTS = ['created_at', 'name'];
 
+    public function __construct(private readonly NearLimit $nearLimit) {}
+
     /**
-     * @param  array{search?: string|null, type?: string|null, closed?: bool|null, plan_id?: string|null, owner_id?: string|null, member_id?: string|null, sort?: array{0: string, 1: 'asc'|'desc'}|null}  $filters
+     * @param  array{search?: string|null, type?: string|null, closed?: bool|null, plan_id?: string|null, owner_id?: string|null, member_id?: string|null, near_limit?: bool|null, sort?: array{0: string, 1: 'asc'|'desc'}|null}  $filters
      * @return Builder<Workspace>
      */
     public function query(array $filters): Builder
@@ -59,6 +61,9 @@ final class WorkspaceList
         }
         if (($filters['member_id'] ?? null) !== null) {
             $query->whereIn('workspaces.id', WorkspaceMember::query()->select('workspace_id')->where('user_id', $filters['member_id']));
+        }
+        if (($filters['near_limit'] ?? null) !== null) {
+            $query->whereIn('workspaces.id', $this->nearLimit->query()->select('workspace_id'), not: ! $filters['near_limit']);
         }
 
         [$column, $direction] = $filters['sort'] ?? ['created_at', 'desc'];
