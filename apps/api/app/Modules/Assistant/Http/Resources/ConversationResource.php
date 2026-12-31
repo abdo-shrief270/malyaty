@@ -30,6 +30,7 @@ final class ConversationResource extends JsonResource
                 'id' => $message->id,
                 'role' => $message->role,
                 'content' => $message->content,
+                'has_photo' => false,
                 'figure' => $message->figure,
                 'suggestions' => $message->suggestions ?? [],
                 'status' => $message->isLost() ? Message::FAILED : $message->status,
