@@ -461,7 +461,7 @@ import_rows [Imports] T
   status enum(new,duplicate,imported,skipped,error) | transaction_id?
 
 ai_jobs [Ai]   (workspace_id? null during onboarding, so not a tenant table)
-  user_id fk | kind enum(receipt,text,voice,assistant,onboarding)
+  user_id fk | kind enum(receipt,text,voice,assistant,onboarding,insight)
   status enum(done,failed) | model | input_tokens int | output_tokens int
   cost_micros bigint? | error?
   -- what it cost, never what was said
@@ -485,6 +485,12 @@ assistant_photos [Assistant] T
 assistant_actions [Assistant] T
   message_id fk | tool | input jsonb | card jsonb
   status enum(proposed,done,dismissed,failed) | error? | decided_at?
+
+assistant_insights [Assistant] T
+  user_id fk ai_consents.user_id (cascade) | month char(7) (Y-m)
+  ask_id unique (new each time it is asked for) | status enum(thinking,done,failed)
+  error? | headline? | points jsonb? | asked_at | written_at?
+  unique(workspace_id, user_id, month) -- never shown to another member
 
 webhook_endpoints [WebhooksOut] T SD
   url | secret (encrypted) | events jsonb | is_active bool

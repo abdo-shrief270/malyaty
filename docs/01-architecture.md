@@ -288,6 +288,7 @@ One interface with provider-agnostic methods:
 | parseText | text | IngestCandidate |
 | transcribe | audio | text, then parseText |
 | assist | question + conversation | answer, from tools that read, and proposals from tools that write |
+| insight | a month | a line and a few points about it, from figures our reports made |
 | suggestModules | free-text description | module list for onboarding |
 
 - Every call records an `ai_jobs` row and consumes `ai_credits` from
@@ -308,6 +309,8 @@ One interface with provider-agnostic methods:
   answered becomes a card; the change is made only when the user approves the
   card, and is tried again then: if it would say something else by now, the
   user is asked again.
+- In a monthly insight every number is looked up among the figures that were
+  sent. A point with any other number is left out.
 - Model ids come from configuration, the key only from the server's
   environment (`ANTHROPIC_API_KEY`). Without a key the features are hidden.
 
