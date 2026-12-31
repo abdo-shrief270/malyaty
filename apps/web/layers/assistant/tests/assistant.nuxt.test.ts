@@ -4,6 +4,7 @@ import { type FakeApi, fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as data from './fixtures/assistant'
 import { AssistantApi } from './support/assistant-api'
+import { resolveIcon, useRouter } from '#imports'
 
 isolateTests()
 
@@ -78,7 +79,7 @@ describe('the chat', () => {
 
     await view.get('card-confirm').trigger('click')
     await settle()
-    expect(writes(api).at(-1)).toBe(`POST /assistant/actions/${data.ids.expense}/confirm`)
+    expect(api.requests.findLast((request) => request.method === 'POST')).toMatchObject({ path: `/assistant/actions/${data.ids.expense}/confirm`, body: { revision: 1 } })
     expect(view.find('card').exists()).toBe(false)
     expect(flat(view.get('card-done').text())).toMatch(/^Saved · Internet/)
     expect(view.get('card-open').attributes('href')).toBe(`/en/app/transactions/${data.ids.transaction}`)
@@ -135,6 +136,8 @@ describe('the chat', () => {
     expect(view.get('card-note').text()).toBe('This changed. Look at it again.')
     expect(flat(view.get('card-amount').text())).toBe('EGP700')
 
+    // Approved is the card that is seen now.
+    const [first, second] = [1, 2].map((revision) => ({ revision }))
     api.on('POST', '/assistant/actions/*/confirm', () => {
       api.decide(data.ids.expense, 'failed', {}, 'The account is closed.')
       return fail(409, 'assistant_action_failed', {}, 'The account is closed.')
@@ -142,6 +145,85 @@ describe('the chat', () => {
     await view.get('card-confirm').trigger('click')
     await settle()
     expect(view.get('card-failed').text()).toContain('The account is closed.')
+    expect(api.requests.filter((request) => request.path.endsWith('/confirm')).map((request) => request.body)).toEqual([first, second])
+  })
+
+  it('does not let anybody approve a card that changed and could not be loaded', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    await say(view, 'I paid 500')
+    await appears(view, 'card')
+    api.decide(data.ids.expense, 'proposed', { amount: data.egp(70_000) })
+    const works = api.handle.bind(api)
+    api.handle = (method, ...rest) => (method === 'GET' ? { status: 503, body: { error: { code: 'service_unavailable', message: 'Not now.', details: {} } }, headers: {} } : works(method, ...rest))
+    await view.get('card-confirm').trigger('click')
+    await settle()
+    expect(flat(view.get('card-amount').text())).toBe('EGP500')
+    expect(view.get('card-confirm').attributes('disabled')).toBeDefined()
+
+    api.handle = works
+    await view.get('answer-lost').get('button').trigger('click')
+    await settle()
+    expect(flat(view.get('card-amount').text())).toBe('EGP700')
+    await view.get('card-confirm').trigger('click')
+    await settle()
+    expect(view.find('card-done').exists()).toBe(true)
+  })
+
+  it('says on the button and afterwards what the card does', async () => {
+    const view = await open(path, new AssistantApi())
+    await say(view, 'email it')
+    await appears(view, 'card')
+    expect(view.get('card-confirm').text()).toBe('Send')
+    await view.get('card-confirm').trigger('click')
+    await settle()
+    expect(flat(view.get('card-done').text())).toMatch(/^Sent · INV-7/)
+  })
+
+  it('keeps what is in the box when a suggestion is tapped', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    await say(view, 'How much for food?')
+    await appears(view, 'suggestions')
+    await view.get('claude-text').setValue('and I also paid')
+    await choose(view)
+    await view.get('suggestions').get('button').trigger('click')
+    await settle()
+    expect(api.requests.findLast((request) => request.method === 'POST')!.body).toEqual({ text: 'Show the restaurants' })
+    expect((view.get('claude-text').element as HTMLTextAreaElement).value).toBe('and I also paid')
+    expect(view.find('claude-photo-preview').exists()).toBe(true)
+  })
+
+  it('has the accounts asked for again after a card, also when the member went on to another page before it was saved', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    // The list is there from another page.
+    await useRouter().push('/en/app/transactions/new')
+    await settle()
+    await useRouter().push(path)
+    await settle()
+    await say(view, 'I paid 500')
+    await appears(view, 'card')
+    // The answer to the tap is on its way for a while.
+    const answers = globalThis.fetch
+    let arrive = (): void => undefined
+    const travels = new Promise<void>((resolve) => (arrive = resolve))
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const answer = await answers(input, init)
+      if (String(input).endsWith('/confirm')) await travels
+      return answer
+    })
+    await view.get('card-confirm').trigger('click')
+    await useRouter().push('/en/app/transactions/new')
+    await settle()
+    const asked = () => ['/accounts', '/categories', '/me/capabilities'].map((of) => api.calls('GET', of).length)
+    const before = asked()
+    arrive()
+    await settle()
+    for (const [index, count] of asked().entries()) expect(count).toBeGreaterThan(before[index]!)
+    // Behind what is on the page, which does not go away.
+    expect(view.path()).toBe('/en/app/transactions/new')
+    expect(view.wrapper.find('form').exists()).toBe(true)
   })
 
   it('says so when the month is used up, and leads to the form', async () => {
@@ -187,6 +269,20 @@ describe('a photo', () => {
     await appears(view, 'card')
     expect(view.get('claude-bubble').find('img').exists()).toBe(true)
     expect(api.requests.some((request) => request.path.endsWith('/photo'))).toBe(false)
+  })
+
+  it('stays on the page when a card is saved, like the one chosen for the next message', async () => {
+    const view = await open(path, new AssistantApi())
+    await choose(view)
+    await say(view, 'photo of the shop')
+    await appears(view, 'card')
+    await choose(view)
+    await view.get('card-confirm').trigger('click')
+    await settle()
+    expect(view.find('card-done').exists()).toBe(true)
+    expect(view.get('claude-bubble').find('img').exists()).toBe(true)
+    expect(view.find('claude-photo-preview').exists()).toBe(true)
+    expect(view.find('claude-photo-remove').exists()).toBe(true)
   })
 
   it('needs no words, and can be taken out again', async () => {
@@ -323,6 +419,11 @@ describe('the month', () => {
 })
 
 describe('a card of a newer API', () => {
+  it('has an icon for every one the cards of today name', () => {
+    const names = 'arrow-down-left arrow-left-right arrow-up-right briefcase calendar-clock clock file-text flag hand-coins layout-grid mail pencil plus scale send settings skip-forward trash-2 user-plus wallet x'
+    expect(names.split(' ').filter((name) => !resolveIcon(name))).toEqual([])
+  })
+
   it('links to what this app has a page for, and never breaks the chat', async () => {
     const day = { label: 'Date', type: 'date' as const, value: '2026-12-02', was: null }
     const strange = { label: 'Mood', type: 'mood', value: 7, was: { happy: true } } as unknown as typeof day

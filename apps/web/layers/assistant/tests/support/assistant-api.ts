@@ -57,7 +57,11 @@ export class AssistantApi extends TransactionsApi {
       return ok({ data: now })
     })
     this.on('POST', '/assistant/insights', ({ body }) => ok({ data: (this.insight = { ...data.noInsight, month: String(body?.month), status: 'thinking' }) }))
-    this.on('POST', '/assistant/actions/*/confirm', (_request, [id]) => ok({ data: this.decide(id!, 'done', { link: { type: 'transaction', id: data.ids.transaction } }) }))
+    this.on('POST', '/assistant/actions/*/confirm', ({ body }, [id]) => {
+      const shown = this.chats.flatMap((chat) => chat.messages.flatMap((message) => message.actions)).find((action) => action.id === id)
+      if (body?.revision !== shown?.revision) return fail(409, 'assistant_action_changed')
+      return ok({ data: this.decide(id!, 'done', { link: { type: 'transaction', id: data.ids.transaction } }) })
+    })
     this.on('POST', '/assistant/actions/*/dismiss', (_request, [id]) => ok({ data: this.decide(id!, 'dismissed') }))
   }
 
@@ -72,14 +76,14 @@ export class AssistantApi extends TransactionsApi {
     return super.handle(method, url, headers, body)
   }
 
-  /** Changes a card in whatever chat it is. */
+  /** Changes a card in whatever chat it is. One that still waits and says something else is a new one to look at. */
   decide(id: string, status: AssistantAction['status'], card: Partial<ActionCard> = {}, error: string | null = null): AssistantAction | undefined {
     let changed: AssistantAction | undefined
     this.chats = this.chats.map((chat) => ({
       ...chat,
       messages: chat.messages.map((message) => ({
         ...message,
-        actions: message.actions.map((action) => (action.id === id ? (changed = { ...action, status, error, card: { ...action.card, ...card } }) : action)),
+        actions: message.actions.map((action) => (action.id === id ? (changed = { ...action, status, revision: action.revision + (status === 'proposed' ? 1 : 0), error, card: { ...action.card, ...card } }) : action)),
       })),
     }))
     return changed

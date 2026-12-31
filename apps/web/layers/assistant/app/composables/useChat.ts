@@ -10,6 +10,8 @@ export function useChat() {
   const photoCalls = usePhotoCalls()
   const claude = useClaude()
   const capabilities = useCapabilities()
+  const accounts = useAccounts()
+  const categories = useCategories()
   const isHere = useStillHere()
   const describe = useApiErrorMessage()
   const once = createOnceKey()
@@ -171,16 +173,18 @@ export function useChat() {
   async function decide(action: AssistantAction, answer: 'confirm' | 'dismiss'): Promise<void> {
     if (deciding.value) return
     const asOf = opened
+    const isSameWorkspace = accounts.here()
     deciding.value = action.id
     const { [action.id]: _before, ...others } = cardNotes.value
     cardNotes.value = others
     try {
-      const { data } = await api.post<ApiData<AssistantAction>>(`/assistant/actions/${action.id}/${answer}`)
-      if (!isHere()) return
+      const { data } = await api.post<ApiData<AssistantAction>>(`/assistant/actions/${action.id}/${answer}`, answer === 'confirm' ? { revision: action.revision } : undefined)
       if (asOf === opened) put(data)
-      if (answer === 'confirm') {
-        // The lists the other pages share are of before.
-        resetLayerState('workspace')
+      // The lists the pages share are of before, also for a member who went on to another page meanwhile. They are asked for
+      // again and not emptied: a page that shows one would wait for it for ever, and lose its photos.
+      if (answer === 'confirm' && isSameWorkspace()) {
+        void accounts.balancesChanged()
+        void categories.changedElsewhere()
         void capabilities.refresh({ fresh: true })
       }
     } catch (cause) {

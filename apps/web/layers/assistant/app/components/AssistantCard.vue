@@ -15,7 +15,7 @@ const place = computed(() => placeOf(card.value))
 // The API may name an icon this app does not have yet.
 const icon = computed(() => (resolveIcon(card.value.icon) ? card.value.icon : 'message-circle'))
 const result = computed(() => {
-  if (props.action.status === 'done') return { icon: 'circle-check', tone: 'text-positive', text: t(card.value.is_danger ? 'assistant.card.done' : 'assistant.card.saved') }
+  if (props.action.status === 'done') return { icon: 'circle-check', tone: 'text-positive', text: card.value.done }
   if (props.action.status === 'dismissed') return { icon: 'x', tone: 'text-muted', text: t(card.value.is_danger ? 'assistant.card.kept' : 'assistant.card.dismissed') }
   return { icon: 'circle-alert', tone: 'text-danger', text: t('assistant.card.failed') }
 })
@@ -55,7 +55,7 @@ const result = computed(() => {
     <p v-if="card.note" class="text-caption text-muted">{{ card.note }}</p>
     <UiNotice v-if="note" kind="attention" data-testid="card-note">{{ note }}</UiNotice>
     <div class="flex gap-2">
-      <UiButton class="flex-1" :variant="card.is_danger ? 'danger' : 'primary'" :icon="card.is_danger ? undefined : 'check'" :loading="pending" :disabled="disabled" data-testid="card-confirm" @click="emit('confirm')">{{ t(card.is_danger ? 'assistant.card.remove' : 'assistant.card.save') }}</UiButton>
+      <UiButton class="flex-1" :variant="card.is_danger ? 'danger' : 'primary'" :icon="card.is_danger ? undefined : 'check'" :loading="pending" :disabled="disabled" data-testid="card-confirm" @click="emit('confirm')">{{ card.button }}</UiButton>
       <UiButton variant="secondary" :disabled="disabled || pending" data-testid="card-dismiss" @click="emit('dismiss')">{{ t(card.is_danger ? 'assistant.card.keep' : 'common.cancel') }}</UiButton>
     </div>
   </section>
