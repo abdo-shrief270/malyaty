@@ -22,13 +22,18 @@ String accountNameIn(AppStrings strings, Draft draft, DraftAccount account) {
   return strings.t('onboarding.accounts.foreign_name', {'currency': strings.maybe('currency.$code') ?? code});
 }
 
+/// Other answers than those of an attempt that may still be running. Sent now, they could make a second workspace.
+class TooSoonToChange implements Exception {
+  const TooSoonToChange();
+}
+
 /// The answers of somebody who starts, held here until they approve them. Another user starts again.
 class OnboardingController extends Notifier<Draft> {
   final _once = IdempotencyKey();
   int _lastId = 0;
 
-  /// When an attempt was sent whose answer never came: it may have made the workspace.
-  DateTime? _unsureSince;
+  /// What was sent when no answer came, and when that was: it may have made the workspace, or may still.
+  ({String answers, DateTime at})? _unsure;
 
   /// No request of ours runs on the API for as long as this.
   static const _longestRequest = Duration(minutes: 2);
@@ -39,7 +44,7 @@ class OnboardingController extends Notifier<Draft> {
     return Draft(usual: ref.read(currentUserProvider)?.displayCurrency ?? 'EGP');
   }
 
-  bool get isUnsure => _unsureSince != null;
+  bool get isUnsure => _unsure != null;
 
   void choosePurpose(Purpose purpose) => state = state.copyWith(purpose: purpose);
 
@@ -168,35 +173,53 @@ class OnboardingController extends Notifier<Draft> {
 
   /// Makes the workspace with its accounts and opens it: the root of the app then shows its home page.
   ///
-  /// When no answer comes, the workspace may be there all the same. The same answers can be sent again without harm, as
-  /// they carry the same key. But they may be changed by then, or made on another device, so the list of workspaces is
-  /// asked every time before anything is sent: nobody gets two.
+  /// When no answer comes, the workspace may be there all the same, so the list of workspaces is asked every time before
+  /// anything is sent. It may also be made a moment later: until that attempt must be over, only the same answers go out,
+  /// which carry the same key, and others end with [TooSoonToChange]. Nobody gets two.
   Future<void> complete(AppStrings strings) async {
+    final clock = ref.read(clockProvider);
+    final now = clock();
     if (await _openIfMade()) return;
     if (!ref.mounted) return;
     final draft = state;
-    final sentAt = ref.read(clockProvider)();
+    final body = {
+      'purpose': draft.purpose!.name,
+      'name': draft.purpose == Purpose.business ? draft.name.trim() : null,
+      'currency': draft.main,
+      'accounts': [for (final account in draft.accounts) _toApi(strings, account)],
+      'was_typed': draft.wasTyped,
+    };
+    final answers = jsonEncode(body);
+    if (_unsure case final unsure?) {
+      if (now.difference(unsure.at) >= _longestRequest) {
+        _isOver();
+      } else if (unsure.answers != answers) {
+        throw const TooSoonToChange();
+      }
+    }
     final Workspace workspace;
     try {
-      workspace = await ref.read(onboardingApiProvider).complete({
-        'purpose': draft.purpose!.name,
-        'name': draft.purpose == Purpose.business ? draft.name.trim() : null,
-        'currency': draft.main,
-        'accounts': [for (final account in draft.accounts) _toApi(strings, account)],
-        'was_typed': draft.wasTyped,
-      }, _once);
+      workspace = await ref.read(onboardingApiProvider).complete(body, _once);
     } on ApiFailure catch (failure) {
       if (!ref.mounted) rethrow;
       if (!_mayHaveWorked(failure)) {
-        // Refused, and there was no workspace a moment ago.
-        _unsureSince = null;
+        // These answers are refused, so they made nothing before either. Another refusal says nothing about that.
+        if (failure is ValidationFailure) _unsure = null;
         rethrow;
       }
-      _unsureSince ??= sentAt;
+      // The one that is still running is the one before.
+      if (_unsure == null || failure.code != 'idempotency_in_progress') _unsure = (answers: answers, at: clock());
       if (!await _look(failure)) rethrow;
       return;
     }
     if (ref.mounted) _open([workspace]);
+  }
+
+  /// The last attempt made nothing and never will. The API repeats its first answer to the same key for a day, so the next
+  /// one needs a new key.
+  void _isOver() {
+    _once.renew();
+    _unsure = null;
   }
 
   static bool _mayHaveWorked(ApiFailure failure) =>
@@ -209,17 +232,9 @@ class OnboardingController extends Notifier<Draft> {
     } on ApiFailure {
       return false;
     }
-    if (!ref.mounted) return false;
-    // There is none. The API repeats its first answer to the same key for a day, so once the attempt is over the next
-    // one needs a new key: when the API itself answered (anything between it and the phone answers with other numbers),
-    // or after some time.
-    final isOver =
-        (failure is ServerFailure && (failure.status == 500 || failure.status == 503)) ||
-        ref.read(clockProvider)().difference(_unsureSince!) >= _longestRequest;
-    if (isOver) {
-      _once.renew();
-      _unsureSince = null;
-    }
+    // There is none. When the API itself answered, it is over (anything between it and the phone answers with other
+    // numbers).
+    if (ref.mounted && failure is ServerFailure && (failure.status == 500 || failure.status == 503)) _isOver();
     return false;
   }
 

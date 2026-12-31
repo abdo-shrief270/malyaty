@@ -35,12 +35,19 @@ Finder _key(String key) =>
 Finder _step(String step) => _key('welcome-$step');
 
 /// Somebody without a workspace. The API makes one when it is asked to.
-Harness newcomer({String language = 'ar', bool claude = false, bool agreed = false, Map<String, dynamic>? user}) {
-  final h = Harness(
+Harness newcomer({
+  String language = 'ar',
+  bool claude = false,
+  bool agreed = false,
+  Map<String, dynamic>? user,
+  FakeSpeech? speech,
+}) {
+  final h = AiHarness(
     language: language,
-    user: user,
+    speech: speech,
     features: [currencyFeature, accountsFeature, aiFeature, onboardingFeature],
   );
+  if (user != null) h.api.json('GET /me', {'data': user});
   FakeClaude(h.api, available: claude, agreed: agreed);
   h.api
     ..json('GET /me/workspaces', {'data': <Object>[]})
@@ -396,12 +403,11 @@ void main() {
       expect(h.api.sent(_complete), hasLength(1));
     });
 
-    testWidgets('the same answers go out with the same key until it is known how the first try ended', (tester) async {
+    testWidgets('the same answers go out with the same key until the first try must be over', (tester) async {
       final h = lossy((_, attempt) {
         return switch (attempt) {
           1 => throw http.ClientException('the connection is gone'),
           2 => FakeApi.error(409, 'idempotency_in_progress', 'Still running.'),
-          3 => FakeApi.error(409, 'idempotency_in_progress', 'Still running.'),
           _ => ok,
         };
       });
@@ -409,17 +415,59 @@ void main() {
       await toReview(tester);
       await tapKey(tester, 'welcome-start');
       expect(find.text(o('review.uncertain')), findsOneWidget);
+      h.now = h.now.add(const Duration(minutes: 1));
       await tapKey(tester, 'welcome-start');
       expect(find.text('Still running.'), findsOneWidget);
-      // It never ended: after a while a new key is needed, or nobody would get any further.
-      h.now = h.now.add(const Duration(minutes: 3));
-      await tapKey(tester, 'welcome-start');
-      expect(find.text(o('review.uncertain')), findsNothing);
+      // It never ended: a new key is needed now, or nobody would get any further.
+      h.now = h.now.add(const Duration(minutes: 1));
       await tapKey(tester, 'welcome-start');
       expect(find.byType(ShellScreen), findsOneWidget);
-      final [first, second, third, last] = keys(h);
-      expect([second, third], [first, first]);
+      final [first, second, last] = keys(h);
+      expect(second, first);
       expect(last, isNot(first));
+    });
+
+    testWidgets('while a try may still be running, other answers wait: nobody gets two', (tester) async {
+      final h = lossy((_, attempt) => attempt == 1 ? throw http.ClientException('the connection is gone') : ok);
+      await h.pump(tester, small: true);
+      await toReview(tester);
+      await tapKey(tester, 'welcome-start');
+      // The names of the accounts are other ones in another language.
+      await tester.tap(find.byKey(const Key('language-switch')));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'welcome-start');
+      expect(h.api.sent(_complete), hasLength(1));
+      expect(find.text(o('review.wait', language: 'en')), findsOneWidget);
+      expect(find.text(o('review.uncertain', language: 'en')), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // The first answers again can go at once.
+      await tester.tap(find.byKey(const Key('language-switch')));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'welcome-start');
+      expect(find.byType(ShellScreen), findsOneWidget);
+      expect(keys(h).toSet(), hasLength(1));
+    });
+
+    testWidgets('other answers go once the try must be over, and the last try counts', (tester) async {
+      final h = lossy((_, attempt) => attempt < 3 ? throw http.ClientException('the connection is gone') : ok);
+      await h.pump(tester);
+      await toReview(tester);
+      await tapKey(tester, 'welcome-start');
+      h.now = h.now.add(const Duration(seconds: 100));
+      await tapKey(tester, 'welcome-start');
+      await tapKey(tester, 'review-change');
+      await tapKey(tester, 'review-purpose');
+      await tapKey(tester, 'purpose-freelance');
+      h.now = h.now.add(const Duration(seconds: 100));
+      await tapKey(tester, 'welcome-start');
+      expect(find.text(o('review.wait')), findsOneWidget);
+      expect(h.api.sent(_complete), hasLength(2));
+      h.now = h.now.add(const Duration(seconds: 20));
+      await tapKey(tester, 'welcome-start');
+      expect(find.byType(ShellScreen), findsOneWidget);
+      expect(h.api.lastBody(_complete)['purpose'], 'freelance');
+      expect(keys(h).toSet(), hasLength(2));
     });
 
     testWidgets('an error of the API made nothing, and is repeated for its key: the next try has another', (
@@ -539,6 +587,22 @@ void main() {
       expect((h.api.lastBody(_interpret)['answers'] as Map)['accounts'], [
         {'type': 'bank', 'name': 'CIB', 'currency': 'EGP'},
       ]);
+    });
+
+    testWidgets('can be spoken, and the microphone closes with its question', (tester) async {
+      final speech = FakeSpeech();
+      final h = newcomer(claude: true, speech: speech);
+      h.prefs.values['claude.voice_told'] = '1';
+      await h.pump(tester, small: true);
+      await tapKey(tester, 'claude-voice');
+      speech.hear('My salary');
+      await tester.pumpAndSettle();
+      expect(inTheBox(tester), 'My salary');
+      expect(tester.takeException(), isNull);
+      await tapKey(tester, 'purpose-personal');
+      expect(_step('accounts'), findsOneWidget);
+      expect(speech.isOpen, isFalse);
+      expect(_key('claude-voice'), findsOneWidget);
     });
 
     testWidgets('whoever would rather tap has the words back', (tester) async {
