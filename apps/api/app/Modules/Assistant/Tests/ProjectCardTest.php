@@ -138,7 +138,7 @@ it('deletes a project nothing is on', function () {
 
 it('offers work only to who may do it, and only while it is on', function () {
     $reads = ['list_projects', 'list_invoices', 'list_time'];
-    $writes = ['save_project', 'save_stages', 'save_time', 'save_invoice', 'pay_invoice', 'cancel_invoice'];
+    $writes = ['save_project', 'save_stages', 'save_time', 'save_invoice', 'send_invoice', 'pay_invoice', 'cancel_invoice'];
     expect(toolsFor($this))->toContain(...$reads)->toContain(...$writes)
         ->and(toolsFor($this, Role::VIEWER))->toContain(...$reads)->and(array_intersect(toolsFor($this, Role::VIEWER), [...$writes, 'delete_record']))->toBe([]);
 

@@ -1,12 +1,41 @@
 <?php
 
 use App\Modules\Assistant\Jobs\AnswerMessageJob;
+use App\Modules\Invoicing\Jobs\SendInvoiceMail;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Process\PendingProcess;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\Mailer\SentMessage;
 
 require_once __DIR__.'/WorkHelpers.php';
+
+/**
+ * Counts what is mailed and queued, with a PDF that needs no Typst.
+ *
+ * @return array{Closure(): array{int, int}, Closure(): list<string>} what counts for the limits of the member and of the workspace, and whom mails went to
+ */
+function mailbox(object $test): array
+{
+    Process::fake(function (PendingProcess $process) {
+        file_put_contents("{$process->path}/out.pdf", '%PDF-1.7');
+
+        return Process::result();
+    });
+    $test->mailJobs = 0;
+    Queue::before(function (JobProcessing $event) use ($test): void {
+        $test->mailJobs += $event->job->resolveName() === SendInvoiceMail::class ? 1 : 0;
+    });
+
+    return [
+        fn (): array => array_map(fn (string $key): int => (int) RateLimiter::attempts("invoice-mails:{$key}"), ["user:{$test->owner->id}", "workspace:{$test->workspace->id}"]),
+        fn (): array => Mail::mailer()->getSymfonyTransport()->messages()->map(fn (SentMessage $message): string => $message->getOriginalMessage()->getTo()[0]->getAddress())->all(),
+    ];
+}
 
 beforeEach(function () {
     $this->travelTo('2026-12-31 12:00:00');
@@ -126,12 +155,62 @@ it('issues an invoice on the tap, without a gap in the numbers and without a mai
     Mail::assertNothingOutgoing();
 });
 
-it('has no way to email an invoice', function () {
-    $this->claude->says('Hello');
-    say($this, 'Hi');
-    $text = json_encode($this->claude->requests[0]['tools']);
-    expect($text)->toContain('It cannot email an invoice')->and(array_filter(array_column($this->claude->requests[0]['tools'], 'name'), fn (string $name) => str_contains($name, 'send') || str_contains($name, 'mail')))->toBe([])
-        ->and($this->claude->requests[0]['system'][0]['text'])->toContain('You cannot email an invoice');
+it('emails an issued invoice on the tap, once, and nothing before it', function () {
+    [$count, $sent] = mailbox($this);
+    config(['invoicing.mails_per_hour' => 1]);
+    $invoice = ($this->issued)();
+    $input = ['invoice_id' => $invoice['id']];
+
+    // As often as they like: a card costs none of the mails of the hour.
+    proposed($this, 'send_invoice', $input);
+    $action = proposed($this, 'send_invoice', [...$input, 'to' => 'boss@delta.example', 'message' => 'As agreed.']);
+    expect($action['card'])->toMatchArray(['title' => 'Email this invoice', 'summary' => 'INV-0001', 'amount' => egp(100000), 'is_danger' => false, 'note' => 'An email cannot be taken back.'])
+        ->and(rows($action['card']))->toBe(['Emailed to' => 'boss@delta.example', 'Message' => 'As agreed.', 'Invoice' => 'INV-0001', 'With' => 'Delta', 'Date' => '2026-12-31', 'Due on' => '2027-01-14'])
+        ->and($sent())->toBe([])->and($this->mailJobs)->toBe(0)->and($count())->toBe([0, 0])
+        ->and(read($this, "invoices/{$invoice['id']}"))->toMatchArray(['last_sent_at' => null, 'sent_count' => 0]);
+
+    confirm($this, $action['id'])->assertOk()->assertContract()->assertJsonPath('data.card.link', ['type' => 'invoice', 'id' => $invoice['id']]);
+    confirm($this, $action['id'])->assertOk();
+    expect($sent())->toBe(['boss@delta.example'])->and($this->mailJobs)->toBe(1)->and($count())->toBe([1, 1])
+        ->and(read($this, "invoices/{$invoice['id']}"))->toMatchArray(['last_sent_to' => 'boss@delta.example', 'sent_count' => 1]);
+
+    // The limit is that of the API.
+    expect(toldClaude($this, 'send_invoice', $input)['code'])->toBe('rate_limited')->and($count())->toBe([1, 1]);
+});
+
+it('issues a draft by emailing it, and asks again when its number is another one', function () {
+    [$count, $sent] = mailbox($this);
+    $draft = ($this->draft)();
+    $action = proposed($this, 'send_invoice', ['invoice_id' => $draft['id']]);
+    expect($action['card'])->toMatchArray(['summary' => 'INV-0001', 'amount' => egp(100000), 'note' => 'This also issues the invoice: the client owes you this from now on, and it can be cancelled, but not changed. An email cannot be taken back.'])
+        ->and(rows($action['card']))->toBe(['Emailed to' => 'pay@delta.example', 'Invoice' => 'INV-0001', 'With' => 'Delta', 'Line' => 'Logo', 'Amount' => egp(100000), 'Date' => '2026-12-31', 'Due on' => '2027-01-14', 'Language of the invoice' => 'English'])
+        ->and(read($this, "invoices/{$draft['id']}")['status'])->toBe('draft')->and(read($this, 'dues'))->toBe([])->and(($this->nextNumber)())->toBe(1);
+
+    ($this->issued)();
+    confirm($this, $action['id'])->assertApiError(409, 'assistant_action_changed');
+    expect($sent())->toBe([])->and($this->mailJobs)->toBe(0)->and($count())->toBe([0, 0])->and(($this->nextNumber)())->toBe(2);
+
+    // Somebody else used up the mails meanwhile: the card stays for later.
+    config(['invoicing.mails_per_day' => 0]);
+    confirm($this, $action['id'])->assertApiError(503, 'service_unavailable');
+    expect(actionStatus($this, $action['id']))->toBe('proposed')->and($count())->toBe([0, 0]);
+    config(['invoicing.mails_per_day' => 30]);
+
+    confirm($this, $action['id'])->assertOk()->assertJsonPath('data.card.summary', 'INV-0002');
+    expect($sent())->toBe(['pay@delta.example'])->and($this->mailJobs)->toBe(1)->and($count())->toBe([1, 1])
+        ->and(read($this, "invoices/{$draft['id']}"))->toMatchArray(['status' => 'sent', 'number' => 'INV-0002', 'sent_count' => 1]);
+});
+
+it('emails nothing that the API refuses', function () {
+    [$count, $sent] = mailbox($this);
+    $nowhere = ($this->draft)(['contact_id' => made($this, 'contacts', ['name' => 'No mail', 'is_client' => true])['id']]);
+    $cancelled = ($this->issued)();
+    made($this, "invoices/{$cancelled['id']}/void", []);
+    expect(toldClaude($this, 'send_invoice', ['invoice_id' => $nowhere['id']])['details']['fields'])->toHaveKey('to')
+        ->and(toldClaude($this, 'send_invoice', ['invoice_id' => $cancelled['id']])['code'])->toBe('invoice_is_void');
+    $this->owner->forceFill(['email_verified_at' => null])->save();
+    expect(toldClaude($this, 'send_invoice', ['invoice_id' => $nowhere['id'], 'to' => 'a@b.example'])['code'])->toBe('email_not_verified')
+        ->and($sent())->toBe([])->and($count())->toBe([0, 0]);
 });
 
 it('notes that an invoice was paid, and says that it is an income', function () {

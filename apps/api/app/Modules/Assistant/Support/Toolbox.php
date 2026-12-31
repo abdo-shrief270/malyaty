@@ -19,7 +19,7 @@ final class Toolbox
         Tools\RecordTransaction::class, Tools\RecordTransfer::class, Tools\ChangeTransaction::class, Tools\RemoveTransaction::class,
         Tools\CreateAccount::class, Tools\ChangeAccount::class, Tools\CorrectBalance::class,
         Tools\SaveCategory::class, Tools\SaveContact::class, Tools\SaveDue::class, Tools\SettleDue::class, Tools\SaveScheduled::class, Tools\SettleScheduled::class,
-        Tools\SaveProject::class, Tools\SaveStages::class, Tools\SaveTime::class, Tools\SaveInvoice::class, Tools\PayInvoice::class, Tools\CancelInvoice::class, Tools\DeleteRecord::class,
+        Tools\SaveProject::class, Tools\SaveStages::class, Tools\SaveTime::class, Tools\SaveInvoice::class, Tools\SendInvoice::class, Tools\PayInvoice::class, Tools\CancelInvoice::class, Tools\DeleteRecord::class,
         Tools\SwitchFeature::class, Tools\ChangeSettings::class,
         Tools\ShowAnswer::class,
     ];

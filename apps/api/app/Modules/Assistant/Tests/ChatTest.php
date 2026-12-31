@@ -101,6 +101,30 @@ it('offers a viewer only what they may do', function () {
         ->and($message['actions'])->toBe([]);
 });
 
+it('answers a role that may not look at the workspace', function () {
+    $role = Tenants::role($this->workspace, 'Helper', ['assistant.view', 'accounts.view']);
+    $helper = Tenants::member($this->workspace, $role);
+    AiConsent::query()->create(['user_id' => $helper->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
+    api($this, $helper)->getJson("/api/v1/workspaces/{$this->workspace->id}")->assertApiError(403, 'forbidden');
+    $this->claude->says('Hello');
+
+    expect(say($this, 'Hi', $helper))->toMatchArray(['status' => 'done', 'content' => 'Hello'])
+        ->and($this->claude->requests[0]['messages'][0]['content'][0]['text'])
+        ->toContain('"workspace":{"name":"Test workspace","persona":"essentials","base_currency":"EGP","country":"EG","timezone":"Africa/Cairo"}')
+        ->toContain($this->cash->id)->not->toContain('"categories"');
+});
+
+it('changes the settings for a role that may do that and not look at them', function () {
+    $keeper = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Keeper', ['assistant.view', 'tenancy.manage']));
+    AiConsent::query()->create(['user_id' => $keeper->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
+    $this->claude->calls('change_settings', ['name' => 'Studio']);
+
+    [$action] = say($this, 'Call it Studio', $keeper)['actions'];
+    expect(rows($action['card']))->toBe(['Name' => ['Test workspace', 'Studio']])->and($this->workspace->refresh()->name)->toBe('Test workspace');
+    confirm($this, $action['id'], $keeper)->assertOk();
+    expect($this->workspace->refresh()->name)->toBe('Studio');
+});
+
 it('goes on in the same chat, with what was said before', function () {
     $this->claude->says('Hello')->says('Still here');
     $id = api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->json('data.id');

@@ -7,10 +7,7 @@ use App\Modules\Assistant\Support\InnerApi;
 use App\Modules\Assistant\Support\Refusal;
 use App\Modules\Assistant\Support\ToolInput;
 
-/**
- * Drafts, and issuing them. Not emailing: that counts the mail towards a limit, outside the database, and a rollback does not
- * give it back, so every card would cost one of the ten an hour.
- */
+/** Drafts, and issuing them. Emailing is SendInvoice. */
 final class SaveInvoice extends WriteTool
 {
     /** As many entries of time as one invoice takes. */
@@ -23,7 +20,7 @@ final class SaveInvoice extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares an invoice to a client, or a change of a draft when `invoice_id` is passed. It stays a draft, which asks for nothing, unless `issue` is true. A new one needs `lines` and either a project or a client. It cannot email an invoice: the user does that on its page.';
+        return 'Prepares an invoice to a client, or a change of a draft when `invoice_id` is passed. It stays a draft, which asks for nothing, unless `issue` is true. A new one needs `lines` and either a project or a client. It emails nothing: that is `send_invoice`.';
     }
 
     protected function module(): string

@@ -25,7 +25,7 @@ final class Instructions
         - Money from a client or to a vendor may pay something that is owed: look at `list_dues` first, and at `list_invoices` for a client.
         - What happens every month or week is `save_scheduled`, not one transaction.
         - Work for a client that is paid later is not an income yet. It is a project, a stage of one, time worked or an invoice, and becomes an income when the money arrives: `pay_invoice` for an invoice, `settle_due` for a stage that is owed.
-        - You cannot email an invoice. The user does that on its page, for a draft too, which that issues. So leave it a draft when they want to email it, and tell them where to go.
+        - `send_invoice` emails an invoice to the client, and issues a draft by that. It needs an invoice that is saved: when the user wants a new one emailed, prepare it as a draft, without `issue`, and offer to email it once its card is done.
         - When you do not have the tools for something, its feature may be off: `scheduled` for what repeats, `projects`, `time_tracking`, `invoicing`. Offer to switch it on.
         - Figures come from tools only. Never add up, convert or guess an amount yourself.
         - When a tool answers with an error, correct your input and try again, or tell the user in plain words what is in the way. Never show them ids, field names or error codes.
@@ -50,19 +50,20 @@ final class Instructions
     /** How many of the newest cards it is told about. */
     private const int CARDS = 12;
 
-    public function __construct(private readonly WorkspaceContext $context, private readonly ExchangeRates $rates, private readonly ModelView $view) {}
+    public function __construct(private readonly WorkspaceContext $context, private readonly ExchangeRates $rates, private readonly ModelView $view, private readonly Members $members) {}
 
     /** What is true now, put before the user's last message. */
     public function context(Conversation $conversation, InnerApi $api): string
     {
-        $workspace = $api->get('workspaces/'.$this->context->requireId())['data'];
+        // Not from the API: a role can chat without the right to look at the workspace.
+        $workspace = $this->members->workspace();
         $today = $this->rates->today();
 
         $facts = [
             'today' => $today,
             'weekday' => date('l', (int) strtotime($today)),
             'app_language' => app()->getLocale(),
-            'workspace' => ['name' => $workspace['name'], 'persona' => $workspace['persona'], 'base_currency' => $workspace['base_currency'], 'country' => $workspace['country'], 'timezone' => $workspace['timezone']],
+            'workspace' => $workspace->only(['name', 'persona', 'base_currency', 'country', 'timezone']),
         ];
         if ($this->context->can('accounts.view')) {
             $facts['accounts'] = array_map(fn (array $account) => [

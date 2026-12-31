@@ -50,7 +50,8 @@ else does not exist for it.
   again. Claude has no way to confirm.
 
 To add one: a class in `Tools/`, a line in `Support\Toolbox`, words in `lang/*/cards.php`, a test in `Tests/CardTest.php`.
-Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit. A file only
+Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
+Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only
 through `POST /attachments`: `AddAttachment` deletes it again when the transaction is rolled back.
 
 What an account, a contact or a note is called may be written by somebody else. The instructions tell Claude that such text is

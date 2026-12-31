@@ -38,7 +38,8 @@ final class ChangeSettings extends WriteTool
     public function perform(ToolInput $input, InnerApi $api): Card
     {
         $path = 'workspaces/'.$api->get('me/capabilities')['workspace']['id'];
-        $before = $api->get($path)['data'];
+        // A change of nothing answers with what is there. To look at it takes another right, which not everybody has who may change it.
+        $before = $api->ask('PATCH', $path)['data'];
         $after = $api->ask('PATCH', $path, $input->only('name', 'persona', 'country', 'timezone', 'locale'))['data'];
         $card = Card::of('settings', 'settings')->for($after['name'])
             ->change('name', $before['name'], $after['name'])
