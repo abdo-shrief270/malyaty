@@ -12,6 +12,7 @@ use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Transactions\Actions\CreateTransaction;
 use App\Modules\Transactions\Models\Transaction;
+use App\Modules\Transactions\Support\Dimensions;
 use App\Modules\Transactions\Support\TransactionBook;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -36,6 +37,7 @@ final class RecordDuePayment
         private readonly CreateTransaction $create,
         private readonly TransactionBook $book,
         private readonly DuePayments $payments,
+        private readonly Dimensions $dimensions,
     ) {}
 
     /**
@@ -56,6 +58,7 @@ final class RecordDuePayment
                 $account = $this->accounts->one($data['account_id']);
                 // Here and not only with the line it goes to, so an error names the field the client sent.
                 $category = isset($data['category_id']) ? $this->categories->one($data['category_id'], $type) : null;
+                $line = array_filter(['category_id' => $category?->id, 'project_id' => $this->project($due)]);
                 $id = Str::lower((string) Str::ulid());
 
                 $transaction = $this->create->handle([
@@ -69,7 +72,7 @@ final class RecordDuePayment
                     'source_ref' => self::reference($id),
                     ...(isset($data['occurred_on']) ? ['occurred_on' => $data['occurred_on']] : []),
                     ...(isset($data['fx_typed']) ? ['fx_typed' => $data['fx_typed']] : []),
-                    ...($category === null ? [] : ['lines' => [['category_id' => $category->id]]]),
+                    ...($line === [] ? [] : ['lines' => [$line]]),
                 ]);
 
                 // Before together() ends: the transaction counts there, and so does what it pays.
@@ -85,6 +88,18 @@ final class RecordDuePayment
     public static function reference(string $paymentId): string
     {
         return "due_payment:{$paymentId}";
+    }
+
+    /** What the money is for goes with it. A project that is deleted, or whose module is off, must not keep anybody from paying. */
+    private function project(Due $due): ?string
+    {
+        try {
+            $this->dimensions->hold('project_id', array_filter(['project_id' => $due->project_id]), []);
+        } catch (ApiException) {
+            return null;
+        }
+
+        return $due->project_id;
     }
 
     /** What moves in the account. */

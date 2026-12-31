@@ -73,3 +73,18 @@ it('answers quickly over 50,000 transactions, also right after an import', funct
     ($this->client)()->getJson('/api/v1/projects')->assertOk();
     expect(microtime(true) - $started)->toBeLessThan(5);
 });
+
+it('counts a payment for its project, whoever makes it and however', function () {
+    $milestone = milestoneOf($this->workspace, $this->project, 4000, isDue: true);
+    $account = Accounts::make($this->workspace);
+    ($this->client)()->postJson("/api/v1/dues/{$milestone->due_id}/settle", ['account_id' => $account->id, 'amount' => money(1000)])->assertCreated();
+    expect(($this->numbers)("{$this->project->id}/profitability"))->toMatchArray(['income' => money(1000), 'open' => money(3000)]);
+});
+
+it('takes a payment for a project that is gone', function (bool $isOff) {
+    $milestone = milestoneOf($this->workspace, $this->project, 4000, isDue: true);
+    // Not by the API, which refuses to delete it.
+    $isOff ? Features::disable($this->workspace, 'projects') : Tenants::within($this->workspace, fn () => $this->project->delete());
+    $payment = ($this->client)()->postJson("/api/v1/dues/{$milestone->due_id}/settle", ['account_id' => Accounts::make($this->workspace)->id])->assertCreated()->assertContract();
+    expect(stored($this->workspace, $payment->json('data.payments.0.transaction_id'))->lines->sole()->project_id)->toBeNull();
+})->with(['deleted' => false, 'switched off' => true]);
