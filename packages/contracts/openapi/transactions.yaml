@@ -78,6 +78,11 @@ paths:
           in: query
           required: false
           schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[project_id]"
+          in: query
+          required: false
+          description: Transactions with a line for this project.
+          schema: { $ref: "#/components/schemas/Ulid" }
         - name: "filter[source]"
           in: query
           required: false
