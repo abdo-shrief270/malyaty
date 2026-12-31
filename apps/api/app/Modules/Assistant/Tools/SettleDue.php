@@ -32,6 +32,7 @@ final class SettleDue extends WriteTool
             'paid' => self::amount('What arrived in or left the account, in its currency. Only when that is another currency and the user says it.'),
             'category_id' => self::text('The category that fits, of the kind `income` for a receivable and `expense` for a payable.'),
             'date' => self::day('The day it was paid. Today when left out.'),
+            'attach_photo' => ReceiptPhoto::field(),
         ];
     }
 
@@ -64,7 +65,7 @@ final class SettleDue extends WriteTool
         $isIn = $before['direction'] === 'receivable';
         $rest = $after['remaining'];
 
-        return Card::of($isIn ? 'payment_received' : 'payment_made', $isIn ? 'arrow-down-left' : 'arrow-up-right')->for($after['title'])->amount($transaction['amount'], $isIn ? 1 : 0)
+        $card = Card::of($isIn ? 'payment_received' : 'payment_made', $isIn ? 'arrow-down-left' : 'arrow-up-right')->for($after['title'])->amount($transaction['amount'], $isIn ? 1 : 0)
             ->row($isIn ? 'from' : 'to', $after['contact']['name'])
             ->row('for', $after['title'])
             ->row($isIn ? 'into' : 'from', $account['name'])
@@ -73,5 +74,7 @@ final class SettleDue extends WriteTool
             ->row('still_owed', $rest['amount'] === 0 ? null : $rest, 'money')
             ->row('status', $transaction['status'] === 'posted' ? null : $transaction['status'], 'choice')
             ->links('due', $after['id']);
+
+        return ReceiptPhoto::attach($card, $input, $api, $transaction['id']);
     }
 }

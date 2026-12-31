@@ -478,6 +478,10 @@ assistant_messages [Assistant] T
   figure jsonb? | suggestions jsonb? | status enum(thinking,done,failed) | error?
   idempotency_key? (hashed, unique per workspace)
 
+assistant_photos [Assistant] T
+  message_id pk fk (cascade) | mime | bytes bytea | source_hash
+  -- without metadata; deleted after 30 days
+
 assistant_actions [Assistant] T
   message_id fk | tool | input jsonb | card jsonb
   status enum(proposed,done,dismissed,failed) | error? | decided_at?

@@ -182,6 +182,7 @@ imports                    POST /imports (upload), PUT /imports/{id}/mapping,
 POST /ai/receipt | /ai/text | /ai/voice      each returns a draft transaction
 assistant                  GET|POST /assistant/conversations, GET|DELETE /assistant/conversations/{id},
                            POST /assistant/conversations/{id}/messages,
+                           GET /assistant/messages/{id}/photo,
                            POST /assistant/actions/{id}/confirm|dismiss
 GET  /assistant/insights?month=
 webhook-endpoints          CRUD + GET /webhook-endpoints/{id}/deliveries,

@@ -8,7 +8,7 @@ use App\Modules\Assistant\AssistantServiceProvider;
 // may be off; a tool of a module that is off is answered by it. A feature: a company can switch it off for everybody.
 return [
     'key' => 'assistant',
-    'requires' => ['ai', 'tenancy', 'entitlements', 'accounts', 'categories', 'contacts', 'transactions', 'reports'],
+    'requires' => ['ai', 'tenancy', 'entitlements', 'accounts', 'categories', 'contacts', 'transactions', 'reports', 'attachments'],
     'permissions' => [
         // Chatting. What Claude may read and prepare is what the member may do.
         'assistant.view',

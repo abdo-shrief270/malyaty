@@ -25,6 +25,7 @@ return [
         'direction' => 'Who owes', 'cancelled' => 'Cancelled', 'visibility' => 'Who sees it', 'status' => 'Status', 'feature' => 'Feature',
         'often' => 'How often', 'starts_on' => 'First time', 'last_on' => 'Last time', 'mode' => 'On the day', 'state' => 'Now',
         'persona' => 'Used for', 'country' => 'Country', 'timezone' => 'Time zone', 'locale' => 'Language',
+        'photo' => 'Photo',
     ],
     'notes' => [
         'stays_cancelled' => 'It stays in your list, marked as cancelled.',
@@ -49,5 +50,6 @@ return [
         'state' => ['active' => 'Active', 'paused' => 'Paused', 'completed' => 'Ended'],
         'persona' => ['essentials' => 'My own money', 'freelancer' => 'Freelance work', 'business' => 'My company'],
         'locale' => ['ar' => 'Arabic', 'en' => 'English'],
+        'photo' => ['attached' => 'Attached', 'gone' => 'Not attached, it is not kept any more', 'no_room' => 'Not attached, your storage is full', 'not_allowed' => 'Not attached, you may not add files here'],
     ],
 ];

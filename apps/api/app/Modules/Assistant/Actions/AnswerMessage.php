@@ -8,6 +8,7 @@ use App\Modules\Ai\Support\AiReply;
 use App\Modules\Ai\Support\AiRequest;
 use App\Modules\Ai\Support\SpokenMoney;
 use App\Modules\Assistant\Models\Message;
+use App\Modules\Assistant\Models\Photo;
 use App\Modules\Assistant\Models\ProposedAction;
 use App\Modules\Assistant\Support\Card;
 use App\Modules\Assistant\Support\InnerApi;
@@ -17,6 +18,7 @@ use App\Modules\Assistant\Support\ModelView;
 use App\Modules\Assistant\Support\Refusal;
 use App\Modules\Assistant\Support\Toolbox;
 use App\Modules\Assistant\Support\ToolInput;
+use App\Modules\Assistant\Tools\ReceiptPhoto;
 use App\Modules\Assistant\Tools\ShowAnswer;
 use App\Modules\Currency\Support\ExchangeRates;
 use Illuminate\Support\Facades\DB;
@@ -38,11 +40,19 @@ final class AnswerMessage
     /** How much of the chat it reads again. */
     private const int HISTORY = 20;
 
+    private const string PHOTO_NOT_SHOWN = '[The user sent a photo here. It is not shown to you again.]';
+
     /** @var array<string, array{tool: string, input: array<string, mixed>, card: Card}> */
     private array $cards = [];
 
     /** @var list<string> cards of earlier answers that a new one takes the place of */
     private array $replaced = [];
+
+    /** The message with the photo that Claude sees: the newest there is in what it reads again. */
+    private ?string $photo = null;
+
+    /** Whether that photo came with the message that is answered now. */
+    private bool $isPhotoNew = false;
 
     public function __construct(
         private readonly AiGateway $claude,
@@ -97,7 +107,7 @@ final class AnswerMessage
                 return;
             }
 
-            [$results, $end] = $this->run($reply, $api);
+            [$results, $end] = $this->run($message, $reply, $api);
             if ($end !== null) {
                 $this->finish($message, $end);
 
@@ -122,7 +132,7 @@ final class AnswerMessage
     /**
      * @return array{list<array<string, mixed>>, array<string, mixed>|null} the results for Claude, and the answer when this was the end of it
      */
-    private function run(AiReply $reply, InnerApi $api): array
+    private function run(Message $message, AiReply $reply, InnerApi $api): array
     {
         $results = [];
         $isEnd = true;
@@ -137,7 +147,7 @@ final class AnswerMessage
                     $isEnd = false;
                     $result = $this->view->json($tool->read(new ToolInput($call['input']), $api));
                 } else {
-                    $say = $this->propose($call['name'], $call['input'], $api);
+                    $say = $this->propose($message, $call['name'], $call['input'], $api);
                     $answer = $say === null ? $answer : ['content' => $say, ...array_diff_key($answer, ['content' => true])];
                     $isEnd = $isEnd && ($call['input']['more_to_do'] ?? false) !== true;
                     $result = 'The card is shown to the user. Nothing is saved until they tap it.';
@@ -157,7 +167,7 @@ final class AnswerMessage
      *
      * @throws Refusal
      */
-    private function propose(string $name, array $input, InnerApi $api): ?string
+    private function propose(Message $message, string $name, array $input, InnerApi $api): ?string
     {
         $tool = $this->tools->writer($name) ?? throw Refusal::input('There is no such tool.');
         if (count($this->cards) >= self::MAX_CARDS) {
@@ -166,7 +176,10 @@ final class AnswerMessage
         $fields = new ToolInput($input);
         $say = $fields->text('say');
         $replaces = $fields->optionalId('replaces');
-        $input = $tool->settle(array_diff_key($input, ['say' => true, 'replaces' => true, 'more_to_do' => true]), $this->rates->today());
+        $input = $tool->settle(array_diff_key($input, ['say' => true, 'replaces' => true, 'more_to_do' => true, ReceiptPhoto::MESSAGE => true]), $this->rates->today());
+        if ($fields->flag('attach_photo') === true) {
+            $input[ReceiptPhoto::MESSAGE] = $this->photoFor($message, $replaces) ?? throw Refusal::input('There is no photo to attach. Leave `attach_photo` out.');
+        }
 
         $card = $this->prepare->handle($tool, $input, $api);
         // The same twice is a slip, not a wish.
@@ -176,6 +189,15 @@ final class AnswerMessage
         }
 
         return $say;
+    }
+
+    /** A card that is corrected keeps the photo it was made from, unless a new one came with the correction. */
+    private function photoFor(Message $message, ?string $replaces): ?string
+    {
+        $old = $replaces === null || $this->isPhotoNew ? null
+            : ProposedAction::query()->whereKey($replaces)->whereIn('message_id', $message->conversation->messages()->select('id'))->first();
+
+        return $old->input[ReceiptPhoto::MESSAGE] ?? $this->photo;
     }
 
     /**
@@ -230,21 +252,40 @@ final class AnswerMessage
     }
 
     /**
-     * The chat as plain text, with what is true now before the last message.
+     * The chat as plain text, with what is true now before the last message. A photo costs as much as many messages, so only
+     * the newest is sent again.
      *
      * @return list<array<string, mixed>>
      */
     private function history(Message $message, string $context): array
     {
         $earlier = Message::query()->where('conversation_id', $message->conversation_id)->where('id', '<', $message->id)->where('status', Message::DONE)
-            ->orderByDesc('id')->limit(self::HISTORY)->get()->reverse()->values();
+            ->withExists('photo')->orderByDesc('id')->limit(self::HISTORY)->get()->reverse()->values();
         // The API wants a user first.
         $earlier = $earlier->skipUntil(fn (Message $one) => $one->role === Message::USER)->values();
-        $last = $earlier->pop();
+        $last = $earlier->last();
+        $newest = $earlier->last(fn (Message $one) => $one->photo_exists === true);
+        $photo = $newest === null ? null : Photo::query()->find($newest->id);
+        $this->photo = $photo?->message_id;
+        $this->isPhotoNew = $photo !== null && $photo->message_id === $last?->id;
 
-        return [
-            ...$earlier->map(fn (Message $one): array => ['role' => $one->role, 'content' => $one->content])->all(),
-            ['role' => 'user', 'content' => [['type' => 'text', 'text' => $context], ['type' => 'text', 'text' => $last->content ?? '']]],
-        ];
+        $messages = $earlier->map(fn (Message $one): array => ['role' => $one->role, 'content' => self::said($one, $photo)])->all();
+        $said = array_pop($messages)['content'] ?? '';
+
+        return [...$messages, ['role' => 'user', 'content' => [['type' => 'text', 'text' => $context], ...(is_array($said) ? $said : [['type' => 'text', 'text' => $said]])]]];
+    }
+
+    /** @return string|list<array<string, mixed>> */
+    private static function said(Message $message, ?Photo $photo): string|array
+    {
+        if ($photo !== null && $photo->message_id === $message->id) {
+            return [
+                ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => $photo->mime, 'data' => base64_encode($photo->bytes)]],
+                ...($message->content === '' ? [] : [['type' => 'text', 'text' => $message->content]]),
+            ];
+        }
+
+        // Without words and without a photo it had one, which is not kept any more. The API takes no empty text.
+        return $message->photo_exists === true || $message->content === '' ? trim(self::PHOTO_NOT_SHOWN."\n".$message->content) : $message->content;
     }
 }

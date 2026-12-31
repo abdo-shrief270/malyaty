@@ -34,6 +34,7 @@ final class RecordTransaction extends WriteTool
             'contact_id' => self::text('Whom it was paid to or came from, when they are a contact.'),
             'date' => self::day('The day it happened. Today when left out.'),
             'is_private' => self::flag('Only when the user asks to hide it from the other members, and only in a private account.'),
+            'attach_photo' => ReceiptPhoto::field(),
         ];
     }
 
@@ -61,6 +62,6 @@ final class RecordTransaction extends WriteTool
             ...($input->flag('is_private') === true ? ['visibility' => 'private'] : []),
         ])['data'];
 
-        return TransactionCards::new($made);
+        return ReceiptPhoto::attach(TransactionCards::new($made), $input, $api, $made['id']);
     }
 }

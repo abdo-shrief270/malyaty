@@ -14,7 +14,7 @@ final class ConversationResource extends JsonResource
     /** With its messages, the oldest first. */
     public static function whole(Conversation $conversation): self
     {
-        return new self($conversation->load(['messages' => fn ($messages) => $messages->orderBy('id')->with('actions')]));
+        return new self($conversation->load(['messages' => fn ($messages) => $messages->orderBy('id')->with('actions')->withExists('photo')]));
     }
 
     /**
@@ -30,7 +30,7 @@ final class ConversationResource extends JsonResource
                 'id' => $message->id,
                 'role' => $message->role,
                 'content' => $message->content,
-                'has_photo' => false,
+                'has_photo' => (bool) $message->photo_exists,
                 'figure' => $message->figure,
                 'suggestions' => $message->suggestions ?? [],
                 'status' => $message->isLost() ? Message::FAILED : $message->status,

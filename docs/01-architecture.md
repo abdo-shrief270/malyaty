@@ -296,6 +296,8 @@ One interface with provider-agnostic methods:
 - Built so far: `Ai` (the gateway to the Claude API, consent, `ai_jobs`),
   `Onboarding` (reads typed answers) and `Assistant` (the chat). Each has a
   README.
+- A photo in the chat is stripped of its metadata, kept for 30 days at most, and
+  attached to the transaction that is saved from it.
 - A user agrees once that what they type and the money data it needs go to
   Anthropic (`ai_consents`). Without it nothing is sent. Taking it back
   deletes their chats.

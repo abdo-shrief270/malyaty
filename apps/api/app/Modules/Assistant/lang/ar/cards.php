@@ -24,6 +24,7 @@ return [
         'direction' => 'على من', 'cancelled' => 'ملغى', 'visibility' => 'من يراه', 'status' => 'الحالة', 'feature' => 'الميزة',
         'often' => 'كل متى', 'starts_on' => 'أول مرة', 'last_on' => 'آخر مرة', 'mode' => 'في يومه', 'state' => 'الآن',
         'persona' => 'الاستخدام', 'country' => 'البلد', 'timezone' => 'المنطقة الزمنية', 'locale' => 'اللغة',
+        'photo' => 'الصورة',
     ],
     'notes' => [
         'stays_cancelled' => 'يبقى في قائمتك، وعليه علامة ملغى.',
@@ -52,5 +53,6 @@ return [
         'state' => ['active' => 'نشط', 'paused' => 'متوقف مؤقتًا', 'completed' => 'انتهى'],
         'persona' => ['essentials' => 'أموالي الشخصية', 'freelancer' => 'عمل حر', 'business' => 'شركتي'],
         'locale' => ['ar' => 'العربية', 'en' => 'الإنجليزية'],
+        'photo' => ['attached' => 'مرفقة', 'gone' => 'لن تُرفق، لم تعد محفوظة', 'no_room' => 'لن تُرفق، مساحة التخزين ممتلئة', 'not_allowed' => 'لن تُرفق، لا يمكنك إضافة ملفات هنا'],
     ],
 ];

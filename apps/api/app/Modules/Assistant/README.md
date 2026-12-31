@@ -13,6 +13,18 @@ A chat belongs to its member alone. Support that acts as a user is refused every
 is deleted, or whose member takes the agreement back, is gone at once: an answer on its way stops before the next request to
 Claude, and no copy of a response is kept, which is why these routes do without the `idempotent` middleware.
 
+## Photos
+
+A message can come with one photo, such as of a receipt. `Support\PhotoFile` draws it anew as a JPEG of at most 2,000 pixels, so
+the place and the phone it was taken with are never kept and never sent on. It lies in the database (`assistant_photos`), where it
+goes with its message, its chat, the agreement and the account, and after 30 days in any case (`assistant:prune-photos`, every
+night). Do not load it with the messages: `withExists('photo')` says whether there is one.
+
+Claude gets the newest photo of what it reads again, and a line in the place of older ones. A tool with `attach_photo` puts it on
+the transaction it makes, through `POST /attachments` like any other file (`Tools\ReceiptPhoto`). Which photo that is, our code
+writes into the input when the card is made. When the photo is gone or the storage is full, the card says so and the rest is
+saved all the same.
+
 ## Tools
 
 A tool (`Tools/`) never touches a model or an Action of another module. It calls the routes of our own API through
@@ -26,7 +38,8 @@ else does not exist for it.
   again. Claude has no way to confirm.
 
 To add one: a class in `Tools/`, a line in `Support\Toolbox`, words in `lang/*/cards.php`, a test in `Tests/CardTest.php`.
-Everything it does has to be undone by a rollback, so no email, file or outside call that does not wait for the commit.
+Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit. A file only
+through `POST /attachments`: `AddAttachment` deletes it again when the transaction is rolled back.
 
 What an account, a contact or a note is called may be written by somebody else. The instructions tell Claude that such text is
 data. That is not what protects the user: the card is.
