@@ -1,0 +1,46 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../app/feature.dart';
+import '../contacts/contacts_feature.dart' show dueOriginsProvider;
+import 'l10n/strings_ar.dart';
+import 'l10n/strings_en.dart';
+import 'presentation/lend_screen.dart';
+import 'presentation/loan_screen.dart';
+import 'presentation/people_screen.dart';
+import 'presentation/people_widget.dart';
+
+export 'domain/people.dart' show AccountName, accountNameOf;
+export 'presentation/lend_screen.dart' show lendMoney;
+export 'presentation/loan_screen.dart' show openLoan;
+export 'presentation/money_from.dart' show MoneyFrom;
+export 'presentation/parts.dart';
+export 'presentation/people_providers.dart' show peopleMoneyMoved;
+export 'presentation/people_screen.dart' show openPeople;
+
+/// Money between people (WP-203): the `people` entry of the navigation, the `people_balances` widget and the quick action
+/// `loan.create`. What is owed is kept as dues, so a payment and everything else about one person are in `contacts`, and a
+/// loan among the dues leads here. Other features import this file for [openPeople], [openLoan] and [lendMoney]. The
+/// lists follow the dues and the transactions, so nobody has to tell them about a change.
+final peopleLedgerFeature = Feature(
+  key: 'people_ledger',
+  strings: const {'ar': peopleAr, 'en': peopleEn},
+  screens: {'people': (_) => const PeopleScreen()},
+  homeWidgets: {'people_balances': (_, _) => const PeopleWidget()},
+  quickActions: {
+    'loan.create': QuickAction(
+      icon: LucideIcons.handshake,
+      labelKey: 'people.lend.open',
+      onSelected: (context, _) => unawaited(lendMoney(context)),
+    ),
+  },
+  onStart: _addLinks,
+);
+
+void _addLinks(WidgetRef ref) => ref.read(dueOriginsProvider.notifier).add('loan', (
+  labelKey: 'people.loan.open',
+  permission: 'people_ledger.view',
+  open: (context, id) => unawaited(openLoan(context, id)),
+));
