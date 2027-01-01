@@ -126,7 +126,14 @@
       "announce_reminders": "Remind people of a service or a date of a car",
       "close_card_statements": "Close the statements of credit cards",
       "remember_paid": "Mark card statements as paid",
-      "fetch_metal_prices": "Fetch the prices of gold and silver"
+      "fetch_metal_prices": "Fetch the prices of gold and silver",
+      "tell_members": "Put a notification in the lists of members",
+      "deliver_notification": "Hand a notification to somebody's devices",
+      "send_push": "Send a notification to a device",
+      "send_test_push": "Send a test notification to a device",
+      "send_summary": "Send reminders or a summary by email",
+      "make_workspace_reminders": "Find what is due, for the notifications",
+      "queue_workspace_mails": "Prepare the reminders and summaries by email"
     },
     "emails": {
       "some": "Send an email",
@@ -157,7 +164,8 @@
       "auth_clear_resets": "Clear old links for a new password",
       "queue_prune_failed": "Clear old failed tasks",
       "model_prune": "Clear old request keys",
-      "attachments_remind_expiring": "Reminders of warranties and contracts that end"
+      "attachments_remind_expiring": "Reminders of warranties and contracts that end",
+      "notifications_run": "Notifications and summaries"
     },
     "every": {
       "five_minutes": "every five minutes",

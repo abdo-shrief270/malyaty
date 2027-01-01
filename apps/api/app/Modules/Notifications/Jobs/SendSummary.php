@@ -4,6 +4,7 @@ namespace App\Modules\Notifications\Jobs;
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Concerns\WorkspaceAware;
+use App\Modules\Kernel\Queue\GoesStale;
 use App\Modules\Notifications\Mail\SummaryMail;
 use App\Modules\Notifications\Support\Days;
 use App\Modules\Notifications\Support\MailQuota;
@@ -19,7 +20,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mime\Exception\RfcComplianceException;
 
 /** One email to one member: what came since the last morning, or their week or month. Made when it is sent, with the rights of then. */
-final class SendSummary implements ShouldQueue
+final class SendSummary implements GoesStale, ShouldQueue
 {
     use Localizable, Queueable, WorkspaceAware;
 
@@ -35,6 +36,12 @@ final class SendSummary implements ShouldQueue
     public function __construct(public readonly string $userId, public readonly string $kind, public readonly string $day)
     {
         $this->captureWorkspace();
+    }
+
+    /** It speaks of one day, and the next has an email of its own. */
+    public static function freshFor(): int
+    {
+        return 24 * 60;
     }
 
     public function handle(Members $members, Summary $summary): void
