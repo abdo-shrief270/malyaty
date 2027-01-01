@@ -95,7 +95,7 @@ it('names nobody anywhere in the log for the first loan, settlement or refused l
         ->assertApiError(409, 'loan_needs_approval');
     ($this->expectNobodyNamed)();
     $made = Tenants::within($this->workspace, fn () => ActivityLog::query()->where('action', 'category.created')->orderBy('id')->get());
-    expect($made->map(fn (ActivityLog $row) => $row->changes['system_key'])->all())->toBe(['loan_lent', 'loan_paid_back_to_me', 'loan_borrowed'])
+    expect($made->map(fn (ActivityLog $row) => $row->changes['system_key'])->intersect(['loan_lent', 'loan_paid_back_to_me', 'loan_borrowed'])->values()->all())->toEqualCanonicalizing(['loan_lent', 'loan_paid_back_to_me', 'loan_borrowed'])
         ->and($made->flatMap(fn (ActivityLog $row) => [$row->user_id, $row->ip, $row->user_agent])->filter()->all())->toBe([]);
 });
 

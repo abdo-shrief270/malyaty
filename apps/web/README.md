@@ -53,7 +53,7 @@ the browser's own question where there is one, else the steps to do it by hand (
 The service worker stores nothing on the device. It answers with an offline page when a page cannot be loaded, and shows what
 comes by push (`layers/notifications` turns that on; a tap opens `/app/notifications/open`, never an address out of the push).
 Keep it that way: what it stored of somebody's money would stay on the phone after they sign out. It is not registered under
-`pnpm dev`, and browser tests run without it except `install.spec.ts` and a part of `notifications.spec.ts`.
+`pnpm dev`, and browser tests run without it except `install.spec.ts` and `push.spec.ts`.
 
 ## Claude
 
@@ -115,6 +115,9 @@ export default defineNuxtPlugin(() => {
   under "More" (`nav_more`).
 - A widget gets the props `widgetKey` and `size` (`sm`, `md`, `lg` or `full` on the grid) and loads its own data. Name it
   with the message `dashboard.widgets.<key>` in both languages: that is what the member sees when they arrange the home page.
+- `registerWidgetLooks({ key: { hero: true } })` makes a widget the one number the home page opens with, without a card around
+  it (`safe_to_spend`). `tile` is a stat tile that goes with it, `place` how far up a card stands while the member has no order
+  of their own. Without a hero on the page none of it does anything.
 - A quick action has `to`, or `run()` to open something. The first one is the primary tile.
 - `registerFirstStep('/app/accounts/start')` says where a new workspace opens. One layer has it: Accounts.
 - A header action is a small round control beside the logo, on every page: a component on its own, such as `<UiIconButton :to>`.

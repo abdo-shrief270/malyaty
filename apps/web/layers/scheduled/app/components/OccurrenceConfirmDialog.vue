@@ -15,7 +15,7 @@ const stillHere = useStillHere()
 // The day itself refuses to be recorded twice.
 const sender = useOncePost({ statusSaysIt: true })
 
-const direction = computed(() => props.occurrence.item.direction)
+const direction = computed(() => props.occurrence.direction)
 const start = computed(() => startOf(props.occurrence, today.value))
 const draft = reactive({ amount: null as number | null, account: null as string | null, day: '' })
 const amountInvalid = ref(false)
@@ -44,9 +44,17 @@ watch(currency, (now, before) => {
 /** The item is private, and what goes into a shared account everybody sees, by its name too. */
 const becomesShared = computed(() => account.value?.visibility === 'workspace' && accounts.find(props.occurrence.item.account.id)?.visibility === 'private')
 
+const fixedPart = computed(() => fixedPartOf(props.occurrence))
+const hint = computed(() => {
+  const { kind, amount_is_estimate: isEstimate } = props.occurrence.item
+  if (isEstimate) return t('scheduled.confirm.estimate')
+  return kind === 'loan' ? t('scheduled.confirm.loan') : kind === 'card_installment' ? t(props.occurrence.interest ? 'scheduled.confirm.fee' : 'scheduled.confirm.card') : undefined
+})
+const { money } = usePlanText()
+
 const problems = computed(() => ({
-  amount: amountInvalid.value ? t('currency.money.number') : draft.amount === null ? t('transactions.form.missing.amount') : draft.amount <= 0 ? t('transactions.form.missing.zero') : draft.amount > MAX_ENTRY_AMOUNT ? t('currency.money.large') : null,
-  account: draft.account ? null : t('transactions.form.missing.account'),
+  amount: amountInvalid.value ? t('currency.money.number') : draft.amount === null ? t('transactions.form.missing.amount') : draft.amount <= 0 ? t('transactions.form.missing.zero') : draft.amount > MAX_ENTRY_AMOUNT ? t('currency.money.large') : fixedPart.value && currency.value === fixedPart.value.currency && draft.amount < fixedPart.value.amount ? t('scheduled.confirm.less', { amount: money(fixedPart.value) }) : null,
+  account: !draft.account ? t('transactions.form.missing.account') : fixedPart.value && currency.value !== fixedPart.value.currency ? t('scheduled.plan.missing.currency', { currency: currencyInText(fixedPart.value.currency, locale.value) }) : null,
   day: dayIncomplete.value || !isEntryDay(draft.day) ? t('transactions.form.missing.day') : draft.day > today.value ? t('scheduled.confirm.not_ahead') : null,
 }))
 const problem = (field: keyof typeof problems.value, ...names: string[]): string | undefined => (checked.value ? problems.value[field] : null) ?? names.map((name) => form.fieldError(name)).find(Boolean)
@@ -97,7 +105,7 @@ async function save(): Promise<void> {
         v-model:invalid="amountInvalid"
         :currency="currency"
         :label="t('transactions.form.amount')"
-        :hint="occurrence.item.amount_is_estimate ? t('scheduled.confirm.estimate') : undefined"
+        :hint="hint"
         name="amount"
         required
         :error="problem('amount', 'amount', 'amount.amount', 'amount.currency')"

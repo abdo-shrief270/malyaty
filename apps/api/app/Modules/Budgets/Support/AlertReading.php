@@ -5,10 +5,8 @@ namespace App\Modules\Budgets\Support;
 /** What an alert is about, as one member sees it now. */
 final readonly class AlertReading
 {
-    /** A limit of a category, or of a project. */
+    /** A limit of a category, a project or a cost center. */
     public const string LIMIT = 'limit';
-
-    public const string COST_CENTER = 'cost_center';
 
     public const string ENVELOPE = 'envelope';
 

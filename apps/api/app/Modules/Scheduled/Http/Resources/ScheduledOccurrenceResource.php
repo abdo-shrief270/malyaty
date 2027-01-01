@@ -33,8 +33,12 @@ final class ScheduledOccurrenceResource extends JsonResource
                 'account' => ['id' => $this->item->account->id, 'name' => $this->item->account->name, 'type' => $this->item->account->type],
             ],
             'due_on' => $this->due_on,
+            'direction' => $this->direction,
             'amount' => $this->amount,
+            'principal' => $this->principal,
+            'interest' => $this->interest,
             'status' => $this->stateOn(app(ExchangeRates::class)->today()),
+            'settled_early' => $this->settled_with_id !== null,
             'problem' => $this->problem,
             'transaction' => $this->transaction === null || $isHidden ? null : [
                 ...$this->transaction->only(['id', 'status', 'account_id', 'amount', 'occurred_on']),
@@ -43,7 +47,7 @@ final class ScheduledOccurrenceResource extends JsonResource
             'can' => [
                 'confirm' => $this->isOpen() && ! $isHidden && Gate::allows('confirm', $this->resource),
                 'skip' => $this->isOpen() && ! $isHidden && Gate::allows('skip', $this->resource),
-                'reopen' => $this->status === ScheduledOccurrence::SKIPPED && Gate::allows('reopen', $this->resource),
+                'reopen' => $this->status === ScheduledOccurrence::SKIPPED && $this->settled_with_id === null && Gate::allows('reopen', $this->resource),
             ],
         ];
     }

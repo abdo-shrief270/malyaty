@@ -74,6 +74,8 @@ None of them checks a permission. Look at the `status` of the transaction afterw
   whoever does it: the module of its kind says which with `Support\PrivateMoney::register(Due::LOAN, fn (Due $due) => ...)`
   in `boot()`. Your own module says so when it makes, changes or cancels a due because of a private transaction:
   `withoutActor: true`.
+- **A due is owed from the day it was written down**, unless the module of its kind says another with `Support\DueStarts`: a loan from the day
+  its money moved, for those who see that money. The net worth asks it.
 
 ### Lock order
 

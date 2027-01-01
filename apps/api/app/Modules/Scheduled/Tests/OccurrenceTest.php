@@ -341,17 +341,23 @@ it('holds together whatever people and days do', function (int $seed) {
         if ($items === [] || $random->getInt(0, 9) === 0) {
             $items[] = repeatingItem($this->workspace, $this->account, ['kind' => $pick(['salary', 'subscription']), 'posting_mode' => $pick(['auto', 'confirm']), 'schedule' => $schedule()]);
         }
+        if ($random->getInt(0, 11) === 0) {
+            $parts = ['posting_mode' => $pick(['auto', 'confirm']), 'schedule' => ['frequency' => $pick(['weekly', 'custom']), 'interval' => $random->getInt(1, 4), 'starts_on' => $day->copy()->addDays($random->getInt(0, 6))->toDateString(), 'total_occurrences' => $random->getInt(2, 7)]];
+            $made = ($this->client)()->postJson('/api/v1/scheduled-items', $pick([borrowed($this->account, $parts), repeating($this->account, ['kind' => 'installment', ...$parts]), repeating($this->account, ['kind' => 'gameya', 'turn' => 2, ...$parts])]))->assertCreated();
+            $items[] = Tenants::within($this->workspace, fn () => ScheduledItem::query()->findOrFail($made->json('data.id')));
+        }
         $item = $pick($items);
         $one = Tenants::within($this->workspace, fn () => ScheduledOccurrence::query()->where('scheduled_item_id', $item->id)->where('due_on', '<=', $day->copy()->addDays(20)->toDateString())->inRandomOrder($step)->first());
         $path = "/api/v1/scheduled-occurrences/{$one?->id}";
-        $answer = match ($random->getInt(0, 10)) {
+        $answer = match ($random->getInt(0, 11)) {
             0, 1, 2, 3 => ($this->day)($day->addDays($random->getInt(1, 9))->toDateString()),
             4 => ($this->client)()->postJson("{$path}/confirm", $pick([[], ['amount' => money($random->getInt(1, 900000))]])),
             5 => ($this->client)()->postJson("{$path}/skip"),
             6 => ($this->client)()->postJson("{$path}/reopen"),
             7 => ($this->client)()->postJson("/api/v1/transactions/{$one?->transaction_id}/".$pick(['void', 'post']), ['reason' => 'x']),
             8 => ($this->client)()->postJson("/api/v1/scheduled-items/{$item->id}/".$pick(['pause', 'resume'])),
-            9 => ($this->client)()->patchJson("/api/v1/scheduled-items/{$item->id}", $pick([['amount' => money($random->getInt(1, 900000))], ['schedule' => $schedule()]])),
+            9 => ($this->client)()->patchJson("/api/v1/scheduled-items/{$item->id}", $pick([['amount' => money($random->getInt(1, 900000))], ['schedule' => $schedule()], ['paid_before' => $random->getInt(0, 3)]])),
+            11 => ($this->client)()->postJson("/api/v1/scheduled-items/{$item->id}/early-settle", $pick([[], ['amount' => money($random->getInt(1, 900000))]])),
             10 => $random->getInt(0, 3) === 0 ? ($this->client)()->deleteJson("/api/v1/scheduled-items/{$item->id}") : null,
         };
         expect($answer?->status() ?? 200)->toBeLessThan(500);

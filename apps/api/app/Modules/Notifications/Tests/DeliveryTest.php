@@ -144,7 +144,7 @@ it('asks for the right of the moment it sends', function (Closure $lose) {
     'another role' => fn ($member) => Tenants::within($this->workspace, fn () => WorkspaceMember::query()->where('user_id', $member->id)->update(['role_id' => Role::system(Role::VIEWER)->id])),
     'left' => fn ($member) => Tenants::within($this->workspace, fn () => WorkspaceMember::query()->where('user_id', $member->id)->delete()),
     'suspended by an admin' => fn ($member) => $member->delete(),
-    'the module is off' => fn () => Features::disable($this->workspace, 'scheduled'),
+    'the module is off' => fn () => Features::disable($this->workspace, 'calendar', 'planning', 'forecast', 'scheduled'),
 ]);
 
 it('ends with the session or the token', function (Closure $end) {

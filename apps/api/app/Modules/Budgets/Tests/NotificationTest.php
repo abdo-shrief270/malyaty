@@ -273,11 +273,17 @@ it('names a project only to who sees projects, and leads to the month it was rea
     expect(listFor($this->owner, $this->workspace)[0]['is_available'])->toBeFalse();
 });
 
-it('has no name for a cost center', function () {
-    ($this->limit)(['scope_type' => 'cost_center', 'scope_id' => $center = costCenter()]);
-    ($this->spend)(1300, ['lines' => [['category_id' => $this->food->id, 'cost_center_id' => $center]]]);
-    expect(($this->says)())->toBe(['The limit for a cost center is all used'])
-        ->and(($this->says)(language: 'ar'))->toBe(['استُخدم حد مركز تكلفة كله']);
+it('names a cost center only to who sees them, and while they are switched on', function () {
+    Features::enable($this->workspace, 'cost_centers');
+    $blind = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Planner', ['budgets.view', 'transactions.view', 'accounts.view']));
+    $center = carOf($this->workspace);
+    ($this->limit)(['scope_type' => 'cost_center', 'scope_id' => $center->id]);
+    ($this->spend)(1300, ['lines' => [['category_id' => $this->food->id, 'cost_center_id' => $center->id]]]);
+    expect(($this->plain)(listFor($this->owner, $this->workspace)[0]['title']))->toBe("The limit for {$center->name} is all used")
+        ->and(toldTo($this->workspace, $blind))->toBe([]);
+
+    Features::disable($this->workspace, 'cost_centers');
+    expect(listFor($this->owner, $this->workspace)[0]['is_available'])->toBeFalse();
 });
 
 it('tells about last month, but not about what is long over', function () {

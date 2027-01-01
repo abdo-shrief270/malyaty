@@ -5,7 +5,6 @@ return [
     'groups' => ['budgets' => ['name' => 'Budgets', 'description' => 'When a limit is nearly or all used']],
     // `part` has the percent that was reached, `all` is for 100.
     'limit' => ['part' => ':percent% of the limit for :name is used', 'all' => 'The limit for :name is all used'],
-    'cost_center' => ['part' => ':percent% of the limit for a cost center is used', 'all' => 'The limit for a cost center is all used', 'name' => 'Cost center'],
     'envelope' => ['part' => ':percent% of the envelope :name is used', 'all' => 'The envelope :name is all used'],
     'needs' => ['part' => ':percent% of the part for needs is used', 'all' => 'The part for needs is all used', 'name' => 'Needs'],
     'wants' => ['part' => ':percent% of the part for wants is used', 'all' => 'The part for wants is all used', 'name' => 'Wants'],

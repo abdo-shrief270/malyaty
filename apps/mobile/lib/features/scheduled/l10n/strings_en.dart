@@ -94,6 +94,10 @@ const Map<String, String> scheduledEn = {
   'scheduled.kinds.variable_bill': 'Bill that changes',
   'scheduled.kinds.salary': 'Salary',
   'scheduled.kinds.recurring_income': 'Other income',
+  'scheduled.kinds.loan': 'Loan',
+  'scheduled.kinds.installment': 'Paid in parts',
+  'scheduled.kinds.card_installment': 'Instalments on a card',
+  'scheduled.kinds.gameya': "Gam'eya",
   'scheduled.each_time.outflow': 'You pay each time',
   'scheduled.each_time.inflow': 'You get each time',
   'scheduled.statuses.paused': 'Paused',
@@ -191,4 +195,5 @@ const Map<String, String> scheduledEn = {
   'activity.action.scheduled_item.visibility_changed': 'Changed who sees something that repeats',
   'activity.action.scheduled_item.occurrence_skipped': 'Skipped a day of something that repeats',
   'activity.action.scheduled_item.occurrence_reopened': 'Brought back a day of something that repeats',
+  'activity.action.scheduled_item.settled_early': 'Paid all that was left at once',
 };

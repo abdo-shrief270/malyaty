@@ -116,7 +116,11 @@
       "currency_changed": "The currency changed, so write the amount again.",
       "project": "Project",
       "projects_mixed": "Its parts are for different projects. Choosing one here is for all of them.",
-      "more_project": "More: contact, project, tags, files"
+      "more_project": "More: contact, project, tags, files",
+      "cost_center": "Car or other thing",
+      "cost_centers_mixed": "Its parts are for different things. Choosing one here is for all of them.",
+      "more_cost_center": "More: contact, car, tags, files",
+      "more_project_cost_center": "More: contact, project, car, tags, files"
     },
     "split": {
       "action": "Split",

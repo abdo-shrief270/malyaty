@@ -138,6 +138,9 @@ In the `app` container:
 
 - The logs leave out what people recorded: the app removes the values from database errors, and Postgres runs with
   `log_error_verbosity=terse`.
+- The address of a calendar feed (`/api/v1/ics/<token>`) opens it for whoever has it. Nothing here keeps an access log, and both
+  Caddys (the entry, and FrankenPHP in the app) take the token out of the errors they log. **The server's front door must do
+  the same**: no access log for `API_HOST`, or one without the part after `/ics/`. So must a CDN that is put before it.
 - No container has a port on the server. The entry is reached by the front door only; Postgres, Redis and the app only inside
   Malyaty's own network.
 - Laravel trusts `X-Forwarded-For` from that network and from the one the entry shares with the front door

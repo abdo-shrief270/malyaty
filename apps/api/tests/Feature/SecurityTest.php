@@ -36,7 +36,7 @@ it('answers a guest on the public routes only', function () {
     $public = [
         'POST /api/v1/auth/register', 'POST /api/v1/auth/login', 'POST /api/v1/auth/token', 'POST /api/v1/auth/2fa/challenge',
         'POST /api/v1/auth/password/forgot', 'POST /api/v1/auth/password/reset', 'POST /api/v1/auth/email/verify',
-        'GET /api/v1/invites/01jaaaaaaaaaaaaaaaaaaaaaaa',
+        'GET /api/v1/invites/01jaaaaaaaaaaaaaaaaaaaaaaa', 'GET /api/v1/ics/01jaaaaaaaaaaaaaaaaaaaaaaa',
         'GET /api/v1/attachments/01jaaaaaaaaaaaaaaaaaaaaaaa/download', 'GET /api/v1/data-exports/01jaaaaaaaaaaaaaaaaaaaaaaa/download',
     ];
 

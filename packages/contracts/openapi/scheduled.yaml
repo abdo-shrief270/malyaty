@@ -1,4 +1,5 @@
-# Repeating income and expenses (WP-201): a salary, the rent, subscriptions and bills.
+# Repeating income and expenses (WP-201): a salary, the rent, subscriptions and bills, and what is paid in parts: loans,
+# instalments and a gam'eya.
 #
 # A scheduled item says what repeats, on which account, and on which days. Each of its days is an occurrence, written 18 months
 # ahead. On the day the app records it: `posting_mode: auto` posts a transaction, `confirm` makes a pending one, and a person
@@ -13,7 +14,18 @@
 # and changing need `transactions.create` as well. Skipping and deleting cancel a transaction that waits, and take the right to
 # do that. Each item and occurrence says in `can` what the caller may do with it now.
 #
-# Later, from the same package: loans with interest, gam'eya, card installments and settling early.
+# What is paid in parts (`plan`) has an end, at most 600 payments, and all of its days are written at once:
+#
+#   loan              borrowed (`direction: outflow`) or lent (`inflow`), with interest. The transaction of a payment has two lines.
+#                     The principal is money that changes hands: it is in a system category that is neither income nor spending
+#                     (`is_counted: false`). The interest is in the system category for it, and counts.
+#   installment       something bought and paid in parts, without interest, from any account. Each payment is spending in the category of the item.
+#   card_installment  the same on a credit card. What is still to come keeps a part of the limit (credit_cards.yaml). The bank's fee comes with the
+#                     first payment, as a line of its own in the bank fees.
+#   gameya            one payment in each period, and in the period of the caller's turn the whole pot comes in. Both are saving: neither
+#                     spending nor income, each in a system category of its own that is not counted.
+#
+# What is still owed is what is still open. A payment that is skipped is not owed here any more: open it again if it is.
 openapi: 3.1.0
 info:
   title: Scheduled items
@@ -32,6 +44,8 @@ paths:
         - { $ref: "#/components/parameters/Limit" }
         - { name: "filter[direction]", in: query, required: false, schema: { $ref: "#/components/schemas/ScheduledDirection" } }
         - { name: "filter[status]", in: query, required: false, schema: { $ref: "#/components/schemas/ScheduledItemStatus" } }
+        - { name: "filter[kind]", in: query, required: false, schema: { $ref: "#/components/schemas/ScheduledKind" } }
+        - { name: "filter[account_id]", in: query, required: false, schema: { $ref: "#/components/schemas/Ulid" } }
       responses:
         "200":
           description: ok
@@ -52,6 +66,14 @@ paths:
       description: >-
         Needs `scheduled.create` and `transactions.create`. The first day is today or later: what was paid before is an ordinary transaction. One that is due
         today is recorded right after the answer.
+
+
+        Payments made before the app was used are only a number, `paid_before`, and `schedule` has the ones that are still to come: the fourth of
+        twelve is `paid_before: 3` with `total_occurrences: 9` from its day on.
+
+
+        With `purchase_id` a purchase that is on the card already is paid in instalments instead: that transaction is voided, its amount
+        is divided over the payments, and the last one takes the rest. That takes the right to void it. Deleting the item later removes the debt with it: the purchase stays voided.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -62,7 +84,10 @@ paths:
             schema:
               allOf:
                 - { $ref: "#/components/schemas/ScheduledItemInput" }
-                - { type: object, required: [kind, title, amount, account_id, schedule] }
+                - type: object
+                  required: [kind, title, account_id, schedule]
+                  properties:
+                    purchase_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Only for a `card_installment`, in place of `amount`: a posted expense on that card. Its category and contact are taken over when none are sent. Refused are one with a project, a cost center or a department, and one that is split over categories when no `category_id` is sent." }
       responses:
         "201":
           description: Added.
@@ -71,7 +96,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
           description: >-
-            `scheduled_limit_reached`: the caller made 500 items that are not completed. `idempotency_in_progress`.
+            `scheduled_limit_reached`: the caller made 500 items that are not completed. `transaction_in_use`: another module needs the purchase as it is. `idempotency_in_progress`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422":
           description: >-
@@ -84,11 +109,27 @@ paths:
     post:
       operationId: previewSchedule
       summary: The days of a schedule before it is saved
-      description: Needs `scheduled.create` and `transactions.create`. Stores nothing. Saving the same schedule gives the same days. Of one that began in the past it shows what comes from today on.
+      description: >-
+        Needs `scheduled.create` and `transactions.create`. Stores nothing. Saving the same schedule gives the same days. Of one that began in the past it shows what comes from today on.
+        With the `kind` of something that is paid in parts and its terms the answer has every payment in `plan`, exactly as they would be saved.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/ScheduleInput" } } }
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/ScheduleInput" }
+                - type: object
+                  properties:
+                    kind: { type: string, enum: [loan, installment, card_installment, gameya] }
+                    amount: { $ref: "#/components/schemas/Money" }
+                    direction: { $ref: "#/components/schemas/ScheduledDirection" }
+                    loan: { $ref: "#/components/schemas/LoanInput" }
+                    paid_before: { type: integer, minimum: 0, maximum: 599 }
+                    turn: { type: integer, minimum: 1, maximum: 600 }
+                    fee: { $ref: "#/components/schemas/Money" }
+                    purchase_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "As in `POST /scheduled-items`, in place of `amount`. Nothing is voided." }
       responses:
         "200":
           description: ok
@@ -100,12 +141,17 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [days, count, last_on]
+                    required: [days, count, last_on, plan]
                     additionalProperties: false
                     properties:
                       days: { type: array, maxItems: 6, items: { type: string, format: date }, description: The first days. }
                       count: { type: [integer, "null"], description: How many there are in all. Null when it goes on. }
                       last_on: { type: [string, "null"], format: date, description: The last one. Null when it goes on. }
+                      plan:
+                        description: Null without `kind`.
+                        anyOf:
+                          - { $ref: "#/components/schemas/SchedulePlanPreview" }
+                          - { type: "null" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
@@ -142,6 +188,11 @@ paths:
 
 
         Moving a private item to a shared account shares what comes. What was recorded or skipped until then stays with its owner.
+
+
+        Of what is paid in parts the terms (`amount`, `loan`, `turn`, `fee`, `paid_before`, `direction`, `schedule`) can change only while nothing was
+        recorded or skipped (`plan.is_fixed`), and the days are then made anew. Its `kind` never changes. For other terms, delete it and add one with
+        `paid_before`.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -155,7 +206,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
-            `scheduled_item_changed`: somebody changed it at this very moment, load it again.
+            `scheduled_item_changed`: somebody changed it at this very moment, load it again. `terms_are_fixed`: a payment was recorded, waits or was skipped.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/ValidationFailed" }
     delete:
@@ -202,7 +253,7 @@ paths:
     post:
       operationId: resumeScheduledItem
       summary: Go on with the next day
-      description: See `can.resume`. The days that passed while it was paused are skipped.
+      description: See `can.resume`. The days that passed while it was paused are skipped. Of what is paid in parts they are overdue instead, because they are still owed.
       security: [{ session: [] }, { token: [] }]
       responses:
         "200":
@@ -216,6 +267,47 @@ paths:
             `scheduled_item_not_paused`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
+  /scheduled-items/{id}/early-settle:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: settleScheduledItemEarly
+      summary: Pay all that is left of a loan or of instalments at once
+      description: >-
+        See `can.settle_early`. Records one transaction. The next open payment takes it, the others are skipped as `settled_early`, and the item is
+        completed. Payments that wait to be confirmed are voided. Everything up to `plan.left` is principal, also when less
+        was paid, and what is above it is interest, or the fee of the bank. Voiding the transaction opens all of them again.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What was paid, in the currency of the item. `plan.to_settle` when it is not sent." }
+                occurred_on: { type: string, format: date, description: "Not after today, which it is when it is not sent." }
+                account_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Another account, in the same currency." }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScheduledItemResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `nothing_to_settle`: nothing is open, or it is not something that can be paid early. `occurrence_changed`: a payment was recorded, skipped or changed at
+            this very moment. `settlement_needs_approval`: a rule of the workspace holds the transaction back. `transaction_in_use`, `transaction_is_void`, `transaction_wrong_status`: as for confirming. `idempotency_in_progress`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`. `exchange_rate_missing` (`details.base`, `details.quote`, `details.on`). `balance_out_of_range` and `amount_out_of_range`. `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
   /scheduled-occurrences:
     parameters:
       - { $ref: "#/components/parameters/WorkspaceId" }
@@ -224,7 +316,7 @@ paths:
       summary: The days of the items
       description: >-
         Needs `scheduled.view`. Cursor-paginated, by day. Those of a paused item that have no transaction are left out, unless
-        `filter[scheduled_item_id]` asks for it. Written 18 months ahead, and always at least the next one.
+        `filter[scheduled_item_id]` asks for it. Written 18 months ahead, and always at least the next one. Of what is paid in parts all are there.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/Cursor" }
@@ -266,6 +358,10 @@ paths:
         what was different: without `amount` it is that of the transaction that waits, else the planned one; without
         `occurred_on` its day, or today when that has not come. A rule of the workspace can hold the transaction back: the
         occurrence stays open then, with a pending `transaction`.
+
+
+        A payment of a loan or of instalments keeps its `principal`: another `amount` changes the interest or the fee only (a late fee), less than the principal is refused, and
+        the account is in the same currency.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -334,15 +430,15 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
-            `occurrence_not_skipped`.
+            `occurrence_not_skipped`. `settled_early`: void the transaction that settled the item instead.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
 components:
   schemas:
     ScheduledKind:
       type: string
-      enum: [salary, recurring_income, recurring_expense, subscription, variable_bill]
-      description: "Money in: `salary`, `recurring_income`. Money out: the others. The amount of a `variable_bill` is an estimate."
+      enum: [salary, recurring_income, recurring_expense, subscription, variable_bill, loan, installment, card_installment, gameya]
+      description: "Money in: `salary`, `recurring_income`. Money out: the others, and a `loan` is either. The amount of a `variable_bill` is an estimate. The last four are paid in parts and have a `plan`."
     ScheduledDirection: { type: string, enum: [inflow, outflow] }
     ScheduledItemStatus:
       type: string
@@ -369,14 +465,31 @@ components:
           description: The first day, from today to ten years ahead, or that of the item as it is. It gives the day of the month too; a shorter month has it on its last day.
         ends_on: { type: [string, "null"], format: date, description: No day after this one. Not together with `total_occurrences`. }
         total_occurrences: { type: [integer, "null"], minimum: 1, maximum: 1200, description: "How many days there are, from the first one on." }
+    LoanInput:
+      type: object
+      required: [principal, annual_rate, method]
+      additionalProperties: false
+      properties:
+        principal: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "The whole loan, as it was at the beginning. At least one minor unit for each payment." }
+        annual_rate: { type: string, pattern: '^\d{1,3}(\.\d{1,4})?$', description: "Percent a year, such as `18.5`. `0` for none. For one period it is the part of the year that the period is: 12 months, 52 weeks, 365 days." }
+        method:
+          type: string
+          enum: [flat, reducing]
+          description: "`flat`: interest on the whole principal for the whole time, spread evenly. `reducing`: equal payments, with interest on what is left. The last payment takes what rounding leaves over."
     ScheduledItemInput:
       type: object
+      description: "`amount` is needed for every kind but a `loan`, whose payment is worked out."
       properties:
         kind: { $ref: "#/components/schemas/ScheduledKind" }
         title: { type: string, maxLength: 150, description: Also the description of its transactions. }
-        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "For each time, more than zero, in the currency of the account." }
-        account_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: An account the caller sees that is not archived. }
-        category_id: { type: [string, "null"], description: "Of the kind `income` for money in, `expense` for money out." }
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "For each time, more than zero, in the currency of the account. Not for a `loan`." }
+        direction: { allOf: [{ $ref: "#/components/schemas/ScheduledDirection" }], description: "Only a `loan` has a choice: `outflow` pays back what was borrowed, and is meant when it is not sent, `inflow` gets back what was lent." }
+        loan: { allOf: [{ $ref: "#/components/schemas/LoanInput" }], description: Needed for a `loan` and only for one. Replaced as a whole. }
+        paid_before: { type: integer, minimum: 0, maximum: 599, default: 0, description: "Only with a `plan`: how many were paid before the app was used. No transactions are made for them. Together with those of `schedule` at most 600." }
+        turn: { type: integer, minimum: 1, maximum: 600, description: "Needed for a `gameya` and only for one: in which of all its periods, those of `paid_before` included, the pot comes to the caller. One that has passed already brings nothing in." }
+        fee: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Only for a `card_installment` without `paid_before`: what the bank takes once for it, with the first payment." }
+        account_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "An account the caller sees that is not archived. A credit card for a `card_installment`." }
+        category_id: { type: [string, "null"], description: "Of the kind `income` for money in, `expense` for money out. Not for a `loan` and a `gameya`, which have system categories." }
         contact_id: { type: [string, "null"] }
         posting_mode: { allOf: [{ $ref: "#/components/schemas/ScheduledPostingMode" }], default: confirm }
         schedule: { $ref: "#/components/schemas/ScheduleInput" }
@@ -388,17 +501,71 @@ components:
         id: { $ref: "#/components/schemas/Ulid" }
         name: { type: string }
         type: { type: string }
+    SchedulePlan:
+      type: object
+      required: [count, paid, paid_before, total, left, to_settle, is_fixed, loan, fee, gameya]
+      additionalProperties: false
+      description: What is paid in parts and how far it is.
+      properties:
+        count: { type: integer, description: "How many payments there are, those of `paid_before` included." }
+        paid: { type: integer, description: "How many are paid, those of `paid_before` included, and those that were settled early." }
+        paid_before: { type: integer }
+        total: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "All of it without interest and fee: the principal of a loan, else all payments together." }
+        left: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What is still open of `total`." }
+        to_settle: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "What all of it costs today: `left`, with the interest of payments whose day has come and the fee of the bank while that is open. Null for a gam'eya, which cannot be settled early." }
+        is_fixed: { type: boolean, description: "Its terms cannot change any more, because a payment was recorded, waits or was skipped." }
+        loan: { anyOf: [{ $ref: "#/components/schemas/LoanInput" }, { type: "null" }] }
+        fee: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+        gameya:
+          anyOf:
+            - type: object
+              required: [turn, turn_on, payout]
+              additionalProperties: false
+              properties:
+                turn: { type: integer }
+                turn_on: { type: [string, "null"], format: date, description: Null when it had come before the app was used. }
+                payout: { $ref: "#/components/schemas/Money" }
+            - { type: "null" }
+    SchedulePlanPreview:
+      type: object
+      required: [amount, total, total_interest, payout, payments]
+      additionalProperties: false
+      properties:
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "The regular payment. The first and the last one can differ." }
+        total: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Everything that is still to be paid, with interest and fee." }
+        total_interest: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "The interest or the fee in it." }
+        payout: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: The pot of a `gameya` whose turn is still to come. }
+        payments:
+          type: array
+          maxItems: 60
+          description: The first ones, by day. `count` says how many there are.
+          items:
+            type: object
+            required: [number, due_on, direction, amount, principal, interest]
+            additionalProperties: false
+            properties:
+              number: { type: integer, description: "Those of `paid_before` have the first numbers." }
+              due_on: { type: string, format: date }
+              direction: { $ref: "#/components/schemas/ScheduledDirection" }
+              amount: { $ref: "#/components/schemas/Money" }
+              principal: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+              interest: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
     ScheduledItem:
       type: object
-      required: [id, kind, direction, title, amount, amount_is_estimate, account, category, contact, schedule, next_on, posting_mode, status, visibility, can, created_at]
+      required: [id, kind, direction, title, amount, amount_is_estimate, plan, account, category, contact, schedule, next_on, posting_mode, status, visibility, can, created_at]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
         kind: { $ref: "#/components/schemas/ScheduledKind" }
         direction: { $ref: "#/components/schemas/ScheduledDirection" }
         title: { type: string }
-        amount: { $ref: "#/components/schemas/Money" }
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "For each time. With a `plan` the regular payment, of which the first and the last one can differ." }
         amount_is_estimate: { type: boolean }
+        plan:
+          description: Null for what simply repeats.
+          anyOf:
+            - { $ref: "#/components/schemas/SchedulePlan" }
+            - { type: "null" }
         account: { $ref: "#/components/schemas/ScheduledAccount" }
         category:
           anyOf:
@@ -438,12 +605,13 @@ components:
         visibility: { type: string, enum: [workspace, private], description: That of its account. }
         can:
           type: object
-          required: [update, pause, resume, delete]
+          required: [update, pause, resume, settle_early, delete]
           additionalProperties: false
           properties:
             update: { type: boolean }
             pause: { type: boolean }
             resume: { type: boolean }
+            settle_early: { type: boolean }
             delete: { type: boolean }
         created_at: { type: string, format: date-time }
     ScheduledItemResponse:
@@ -453,7 +621,7 @@ components:
         data: { $ref: "#/components/schemas/ScheduledItem" }
     ScheduledOccurrence:
       type: object
-      required: [id, item, due_on, amount, status, problem, transaction, transaction_is_hidden, can]
+      required: [id, item, due_on, direction, amount, principal, interest, status, settled_early, problem, transaction, transaction_is_hidden, can]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
@@ -470,11 +638,15 @@ components:
             amount_is_estimate: { type: boolean }
             account: { $ref: "#/components/schemas/ScheduledAccount" }
         due_on: { type: string, format: date }
+        direction: { allOf: [{ $ref: "#/components/schemas/ScheduledDirection" }], description: "Go by this one and not by that of the item: a `gameya` pays out, and its turn comes in." }
+        principal: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "What it takes off a `plan`. Null for the turn of a `gameya` and for what simply repeats." }
+        interest: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "The interest of a loan, or the fee with the first payment on a card. `amount` is both together." }
         amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What was planned. What really moved is in `transaction`. }
         status:
           type: string
           enum: [upcoming, due, overdue, posted, skipped]
           description: "`due` is today. The first three are open: nothing counts in a balance yet."
+        settled_early: { type: boolean, description: "It is `skipped` because all that was left was paid at once." }
         problem:
           type: [string, "null"]
           enum: [rate_missing, account_archived, category_archived, contact_archived, member_left, other, null]

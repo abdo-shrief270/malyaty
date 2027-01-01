@@ -56,6 +56,9 @@ final class ScheduledBook
      */
     public function bringUpToDate(ScheduledItem $item): void
     {
+        if ($item->isPaidInParts()) {
+            $this->writePlan($item);
+        }
         $schedule = $item->schedule();
         $horizon = $this->horizon();
         $days = $schedule->between($item->generated_until, $horizon);
@@ -96,7 +99,34 @@ final class ScheduledBook
             throw Refused::changed();
         }
         $occurrence->transaction_id = $transaction->id;
-        $this->settle($occurrence, $transaction->status);
+        $this->store($occurrence, $transaction->status);
+    }
+
+    /**
+     * Ties a transaction that paid all that was left: the first open occurrence takes it and the others are skipped because of it.
+     * They were read without the turn, as for tie().
+     *
+     * @param  non-empty-list<ScheduledOccurrence>  $open  all that was open, by day. The transactions that waited for them are void by now
+     */
+    public function settle(ScheduledItem $asRead, array $open, Transaction $transaction): void
+    {
+        $item = $this->item($asRead->id);
+        $ids = array_column($open, 'id');
+        // One whose transaction waited was skipped when that was voided.
+        $voided = array_column(array_filter($open, fn (ScheduledOccurrence $one) => $one->transaction_id !== null), 'id');
+        $now = $item->occurrences()->where(fn (Builder $any) => $any->where('status', ScheduledOccurrence::OPEN)->orWhereIn('id', $voided))->whereNull('transaction_id')->pluck('id')->all();
+        // Not the status: when all of them waited, the last one that was voided completed the item.
+        $terms = array_values(array_diff(self::RECORDED, ['status']));
+        $still = $item->occurrences()->recorded()->where('status', ScheduledOccurrence::OPEN)->exists();
+        if ($still || array_diff($ids, $now) !== [] || array_diff($now, $ids) !== [] || $item->only($terms) !== $asRead->only($terms)) {
+            throw Refused::changed();
+        }
+        $first = ScheduledOccurrence::query()->whereKey($ids[0])->firstOrFail();
+        ScheduledOccurrence::query()->whereKey(array_slice($ids, 1))->update([
+            'status' => ScheduledOccurrence::SKIPPED, 'settled_with_id' => $first->id, 'problem' => null, 'needs_person' => false,
+        ]);
+        $first->transaction_id = $transaction->id;
+        $this->store($first, $transaction->status);
     }
 
     /**
@@ -111,20 +141,24 @@ final class ScheduledBook
             return;
         }
         if ($transaction->status === Transaction::VOID) {
+            // Had it paid all that was left, all of that is open again.
+            foreach (ScheduledOccurrence::query()->where('settled_with_id', $occurrence->id)->get() as $settled) {
+                $settled->fill(['status' => ScheduledOccurrence::OPEN, 'settled_with_id' => null, 'needs_person' => $settled->due_on <= $this->rates->today()])->save();
+            }
             $occurrence->transaction_id = null;
             $occurrence->status = $statusBefore === Transaction::POSTED ? ScheduledOccurrence::OPEN : ScheduledOccurrence::SKIPPED;
             $this->release($occurrence);
 
             return;
         }
-        $this->settle($occurrence, $transaction->status);
+        $this->store($occurrence, $transaction->status);
     }
 
     /** Stores an occurrence without a transaction that was opened again or skipped. What is due by now waits for a person from here on. */
     public function release(ScheduledOccurrence $occurrence): void
     {
         $item = ScheduledItem::query()->find($occurrence->scheduled_item_id);
-        if ($occurrence->isOpen() && $item !== null) {
+        if ($occurrence->isOpen() && $item !== null && ! $item->isPaidInParts()) {
             // The price or the account can be another one since.
             $occurrence->amount = $item->amount;
         }
@@ -132,7 +166,7 @@ final class ScheduledBook
         $this->itemOf($occurrence);
     }
 
-    private function settle(ScheduledOccurrence $occurrence, string $status): void
+    private function store(ScheduledOccurrence $occurrence, string $status): void
     {
         $isPosted = $status === Transaction::POSTED;
         $occurrence->fill(['status' => $isPosted ? ScheduledOccurrence::POSTED : ScheduledOccurrence::OPEN, 'problem' => null])->save();
@@ -151,15 +185,36 @@ final class ScheduledBook
         }
     }
 
+    /** All of its days at once. Its terms do not change while one of them was touched, so it is the same plan each time. */
+    private function writePlan(ScheduledItem $item): void
+    {
+        $last = (string) $item->schedule()->last();
+        if ($item->generated_until >= $last) {
+            return;
+        }
+        $this->insert($item, array_map(fn (array $one): array => [
+            'due_on' => $one['due_on'], 'direction' => $one['direction'], 'amount' => $one['amount'], 'principal_amount' => $one['principal'], 'interest_amount' => $one['interest'],
+        ], Plan::payments($item)));
+        $item->generated_until = $last;
+    }
+
     /**
      * @param  list<string>  $days
      */
     private function write(ScheduledItem $item, array $days): void
     {
+        $this->insert($item, array_map(fn (string $day): array => ['due_on' => $day, 'direction' => $item->direction, 'amount' => $item->amount->amount], $days));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function insert(ScheduledItem $item, array $rows): void
+    {
         $now = now();
-        ScheduledOccurrence::query()->insert(array_map(fn (string $day): array => [
+        ScheduledOccurrence::query()->insert(array_map(fn (array $row): array => [
             'id' => Str::lower((string) Str::ulid()), 'workspace_id' => $item->workspace_id, 'scheduled_item_id' => $item->id,
-            'due_on' => $day, 'amount' => $item->amount->amount, 'currency' => $item->currency, 'created_at' => $now, 'updated_at' => $now,
-        ], $days));
+            'currency' => $item->currency, 'created_at' => $now, 'updated_at' => $now, ...$row,
+        ], $rows));
     }
 }

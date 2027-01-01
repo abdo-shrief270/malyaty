@@ -150,7 +150,7 @@ export class TransactionsApi extends AccountsApi {
     const parts = (input.lines ?? found?.lines.map((item): EntryLineInput => ({ id: item.id, category_id: item.category?.id ?? null, note: item.note, amount: item.amount })) ?? [{}]) as EntryLineInput[]
     const lines = parts.map((part) => {
       const own = part.id ? found?.lines.find((item) => item.id === part.id) : null
-      return data.line(own?.id ?? this.makeId(), part.category_id === undefined ? (own?.category?.id ?? null) : part.category_id, parts.length === 1 ? amount : part.amount!, { base_amount: this.inBase(parts.length === 1 ? amount : part.amount!), note: part.note === undefined ? (own?.note ?? null) : part.note, project_id: part.project_id === undefined ? (own?.project_id ?? null) : part.project_id })
+      return data.line(own?.id ?? this.makeId(), part.category_id === undefined ? (own?.category?.id ?? null) : part.category_id, parts.length === 1 ? amount : part.amount!, { base_amount: this.inBase(parts.length === 1 ? amount : part.amount!), note: part.note === undefined ? (own?.note ?? null) : part.note, project_id: part.project_id === undefined ? (own?.project_id ?? null) : part.project_id, cost_center_id: part.cost_center_id === undefined ? (own?.cost_center_id ?? null) : part.cost_center_id })
     })
     const type = input.type ?? found?.type ?? 'expense'
     return {
@@ -226,11 +226,13 @@ export class TransactionsApi extends AccountsApi {
     const tests: [string | null, (item: Transaction, value: string) => boolean][] = [
       [get('account_id'), (item, value) => item.account.id === value],
       [get('type'), (item, value) => item.type === value],
+      [get('direction'), (item, value) => item.direction === value],
       [get('category_id'), (item, value) => item.lines.some((line) => line.category && inside(value).includes(line.category.id))],
       [get('uncategorised'), (item, value) => value !== 'true' || item.lines.some((line) => !line.category)],
       [get('tag_id'), (item, value) => item.tags.some((tag) => tag.id === value)],
       [get('contact_id'), (item, value) => item.contact?.id === value],
       [get('project_id'), (item, value) => item.lines.some((line) => line.project_id === value)],
+      [get('cost_center_id'), (item, value) => item.lines.some((line) => line.cost_center_id === value)],
       [query.get('filter[occurred_on][from]'), (item, value) => item.occurred_on >= value],
       [query.get('filter[occurred_on][to]'), (item, value) => item.occurred_on <= value],
       [query.get('filter[amount][currency]'), (item, value) => item.amount.currency === value],

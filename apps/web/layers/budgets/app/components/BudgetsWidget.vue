@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { BudgetScope } from '../composables/useScopeNames'
 import type { BudgetGroupKey, BudgetsWidgetData } from '../types/budgets'
 
 // The dashboard widget `budgets`: what may still be spent this month, and the parts of the plan that are closest to their end.
@@ -17,19 +18,20 @@ const widget = useRecord(async () => {
   return data
 })
 const data = computed(() => widget.data.value)
-const names = useProjectNames(() => (data.value?.rows ?? []).filter((row) => row.type === 'project').map((row) => row.id))
+const idsOf = (scope: BudgetScope) => () => (data.value?.rows ?? []).filter((row) => row.type === scope).map((row) => row.id)
+const projects = useScopeNames('project', idsOf('project'))
+const costCenters = useScopeNames('cost_center', idsOf('cost_center'))
 
 const rows = computed(() =>
   (data.value?.rows ?? []).flatMap((row) => {
-    // Cost centers have no page yet that says what they are called.
-    if (row.type === 'cost_center') return []
-    // Nor has a project for who may not see projects, or while they are off.
+    // Who may not see projects or cost centers, or has them switched off, gets no row without a name.
     if (row.type === 'project' && !can('projects.view')) return []
-    const name = row.category?.name ?? (row.type === 'budget_group' ? t(`budgets.groups.${row.id as BudgetGroupKey}`) : (names.nameOf(row.id) ?? t('budgets.projects.unnamed')))
+    if (row.type === 'cost_center' && !can('cost_centers.view')) return []
+    const name = row.category?.name ?? (row.type === 'budget_group' ? t(`budgets.groups.${row.id as BudgetGroupKey}`) : row.type === 'cost_center' ? (costCenters.nameOf(row.id) ?? t('budgets.cost_centers.unnamed')) : (projects.nameOf(row.id) ?? t('budgets.projects.unnamed')))
     const isSavings = row.type === 'budget_group' && row.id === 'savings'
     const standing = isSavings ? 'fine' : standingOf(row, row.thresholds_passed)
     const left = isSavings ? (row.left.amount > 0 ? t('budgets.percent.to_go', { amount: money(row.left) }) : t('budgets.percent.saved')) : leftText(row, standing)
-    return [{ key: `${row.type}-${row.id}`, name, left, part: usedPart(row), isMarked: ['over', 'near'].includes(standing) }]
+    return { key: `${row.type}-${row.id}`, name, left, part: usedPart(row), isMarked: ['over', 'near'].includes(standing) }
   }),
 )
 const about = computed(() => {
