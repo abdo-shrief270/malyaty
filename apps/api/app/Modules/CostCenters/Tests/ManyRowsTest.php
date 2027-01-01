@@ -61,7 +61,7 @@ it('answers quickly over 50,000 transactions, also right after an import', funct
     $from = now()->subYears(5)->toDateString();
     $to = now('Africa/Cairo')->toDateString();
     $all = fn (string $when) => array_map(fn (string $url) => $get($when, $url), [
-        "cost-centers/{$car->id}/summary", "cost-centers/{$car->id}/summary?from={$from}&to={$to}", "cost-centers/{$car->id}/logs?limit=100", 'cost-centers', 'dashboard?keys=asset_reminders',
+        "cost-centers/{$car->id}/summary", "cost-centers/{$car->id}/summary?from={$from}&to={$to}", "cost-centers/{$car->id}/logs?limit=100", 'cost-centers', 'dashboard?keys=asset_reminders', "transactions?filter[cost_center_id]={$car->id}",
     ]);
     RestrictedDatabaseRole::assume();
     $get('first', 'me/capabilities');
@@ -72,8 +72,6 @@ it('answers quickly over 50,000 transactions, also right after an import', funct
     }
     RestrictedDatabaseRole::assume();
     expect($all('with statistics'))->toBe($before);
-    // Only now, as in ManyRowsTest of Transactions: with the worst statistics this list is slow with every filter over lines.
-    $get('with statistics', "transactions?filter[cost_center_id]={$car->id}");
     $five = $before[1]['data'];
     // 3 litres every 40 km.
     expect($five['fuel'])->toMatchArray(['distance' => 2499 * 40, 'per_100_km' => '7.5'])->and($five['fuel']['cost_per_km']['amount'])->toBeGreaterThan(0)->and($five['categories'])->toHaveCount(10);
