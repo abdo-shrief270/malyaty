@@ -6,11 +6,15 @@ use App\Modules\Attachments\Support\AttachableTypes;
 use App\Modules\Contacts\Events\DueSettledAmountChanged;
 use App\Modules\Contacts\Support\ContactUsage;
 use App\Modules\Dashboard\Support\WidgetSources;
+use App\Modules\Invoicing\Events\InvoicePaid;
 use App\Modules\Invoicing\Listeners\FollowInvoiceDue;
+use App\Modules\Invoicing\Listeners\TellAboutPaidInvoice;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Invoicing\Models\InvoiceSettings;
+use App\Modules\Invoicing\Support\InvoiceNotifications;
 use App\Modules\Invoicing\Support\WorkOnInvoices;
 use App\Modules\Invoicing\Widgets\UnpaidInvoices;
+use App\Modules\Notifications\Support\NotificationTypes;
 use App\Modules\Projects\Support\BillableWork;
 use App\Modules\Projects\Support\ProjectUsage;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -35,5 +39,8 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->make(BillableWork::class)->useInvoices(WorkOnInvoices::class);
         Event::listen(DueSettledAmountChanged::class, FollowInvoiceDue::class);
         $this->app->make(WidgetSources::class)->register('invoices_unpaid', UnpaidInvoices::class);
+
+        $this->app->make(NotificationTypes::class)->register(...InvoiceNotifications::types());
+        Event::listen(InvoicePaid::class, TellAboutPaidInvoice::class);
     }
 }

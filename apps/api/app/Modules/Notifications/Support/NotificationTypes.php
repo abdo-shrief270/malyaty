@@ -44,6 +44,14 @@ final class NotificationTypes
         return $this->types[$key] ?? throw new InvalidArgumentException("There is no notification type [{$key}].");
     }
 
+    /**
+     * @return list<NotificationType<*>>
+     */
+    public function all(): array
+    {
+        return array_values($this->types);
+    }
+
     /** Whether there is such a row in the settings, for this member or for others. */
     public function hasGroup(string $group): bool
     {
@@ -68,9 +76,20 @@ final class NotificationTypes
     public function told(): array
     {
         $context = $this->app->make(WorkspaceContext::class);
-        $told = array_filter($this->types, fn (NotificationType $type): bool => $this->isShown($type) && array_all($type->alsoNeeds, $context->can(...)));
-        usort($told, fn (NotificationType $one, NotificationType $other): int => $one->order <=> $other->order);
 
-        return $told;
+        return array_values(array_filter($this->shown(), fn (NotificationType $type): bool => array_all($type->alsoNeeds, $context->can(...))));
+    }
+
+    /**
+     * Those whose subjects the acting member could see.
+     *
+     * @return list<NotificationType<*>>
+     */
+    public function shown(): array
+    {
+        $shown = array_filter($this->types, $this->isShown(...));
+        usort($shown, fn (NotificationType $one, NotificationType $other): int => $one->order <=> $other->order);
+
+        return $shown;
     }
 }

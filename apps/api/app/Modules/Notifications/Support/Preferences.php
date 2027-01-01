@@ -36,9 +36,7 @@ final readonly class Preferences
         return $this->channel($type->group, 'email') ?? false;
     }
 
-    /**
-     * @param  NotificationPreference::WEEKLY|NotificationPreference::MONTHLY  $key
-     */
+    /** @param  string  $key  NotificationPreference::WEEKLY or ::MONTHLY */
     public function digest(string $key): bool
     {
         return $this->channel($key, 'email') ?? false;

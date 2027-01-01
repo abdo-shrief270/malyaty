@@ -4,7 +4,10 @@ namespace App\Modules\Notifications\Models;
 
 use App\Modules\Kernel\Concerns\BelongsToWorkspace;
 use App\Modules\Kernel\Concerns\HasUlid;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * What one member chose in one workspace, a row for each thing they ever changed. Read it through Support\Preferences.
@@ -41,5 +44,24 @@ class NotificationPreference extends Model
     protected function casts(): array
     {
         return ['channels' => 'array', 'days_before' => 'integer'];
+    }
+
+    /**
+     * The one row of a member for a key, which is there from now on. Two requests at once make one.
+     *
+     * @return Builder<self>
+     */
+    public static function row(string $userId, string $key): Builder
+    {
+        self::query()->insertOrIgnore([
+            'id' => Str::lower((string) Str::ulid()),
+            'workspace_id' => app(WorkspaceContext::class)->requireId(),
+            'user_id' => $userId,
+            'event_key' => $key,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return self::query()->where('user_id', $userId)->where('event_key', $key);
     }
 }

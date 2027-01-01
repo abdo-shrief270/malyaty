@@ -139,15 +139,9 @@ it('queues each workspace in its own morning', function () {
 
 });
 
-it('runs every hour once somebody listens, and not before', function () {
-    $scheduled = function (): ?string {
-        app()->forgetInstance(Schedule::class);
+it('runs every hour', function () {
+    app()->forgetInstance(Schedule::class);
+    $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'attachments:remind-expiring'));
 
-        return collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'attachments:remind-expiring'))?->expression;
-    };
-
-    // It marks every file it raised, so running without a listener would lose the reminder for good.
-    expect($scheduled())->toBeNull();
-    Event::listen(AttachmentExpiring::class, fn () => null);
-    expect($scheduled())->toBe('0 * * * *');
+    expect($event?->expression)->toBe('0 * * * *');
 });

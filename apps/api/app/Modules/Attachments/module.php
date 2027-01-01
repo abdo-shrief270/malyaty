@@ -6,7 +6,7 @@ use App\Modules\Attachments\AttachmentsServiceProvider;
 return [
     'key' => 'attachments',
     'core' => true,
-    'requires' => ['tenancy'],
+    'requires' => ['tenancy', 'notifications'],
     'permissions' => [
         // Open the files of the records one may see.
         'attachments.view',
