@@ -101,7 +101,7 @@
             "people": "People you add as contacts: a name, and a phone number, email address or notes if you write them. Add only what you need, and only what you may share.",
             "files": "Files you attach, such as receipts. A photo can hold the place where it was taken. Remove that first if you do not want us to keep it.",
             "chats": "Your chats with Claude, if you use it: what you write, the photos you send, what it prepared for you, and what it wrote about your month. Only you can read them. We remove the place and other hidden details from a photo before we keep it. If you speak instead of typing, your browser or phone turns the sound into text, and its maker may process the sound for that. We never get the sound.",
-            "technical": "Sign-ins and changes: the kind of device or browser, the IP address, the time, and what was changed. This protects your account and shows the members of a workspace who did what."
+            "technical": "Sign-ins and changes: the kind of device or browser, the IP address, the time, and what was changed. If you turn reminders on, also the address they reach on that device. This protects your account and shows the members of a workspace who did what."
           },
           "after": "We never ask for a full card number or for the password of your bank. Please do not write them in notes either."
         },
@@ -110,7 +110,7 @@
           "items": {
             "service": "To run the service you asked for: record, add up, show and share with the members you choose.",
             "security": "To protect your account, find misuse and repair faults.",
-            "email": "To send the emails the service needs: confirming your address, a new password, invitations, and important notices about your account."
+            "email": "To send the emails the service needs: confirming your address, a new password, invitations, important notices about your account, and the reminders and summaries you turn on."
           },
           "after": "Records about money are sensitive data. We use them only with your consent, which you give when you create your account, and only for this. We do not sell your data, show ads, or use it to judge your credit."
         },
@@ -121,6 +121,7 @@
             "support": "Our support team, only when it is needed to help you or to protect the service. Opening your account needs a written reason, lasts a limited time and is recorded.",
             "providers": "The companies that host our servers, keep our backups and deliver our emails. They work for us and may not use the data for themselves. Some of them may be outside your country.",
             "claude": "Anthropic, the company that makes Claude, only if you agree to it in the app. What you write to Claude and the photos you send it go there, with the money data needed to answer, or to write about your month when you ask for it. That can be accounts, amounts, categories, descriptions and notes, the titles of what is owed and of what repeats, contacts with their phone number and email address, and your projects, invoices and recorded time with their notes if you use those. Anthropic is outside your country. It deletes this within 30 days, and keeps it longer only where the law or its rules against misuse need it.",
+            "push": "The companies that carry reminders to your devices, only if you turn reminders on there. The text goes through the push service of your browser's maker, such as Google, Apple, Mozilla or Microsoft, encrypted so that only your browser can read it. To our phone app it goes through Google's Firebase, which could read it. It can hold a name, such as a bill or a person who owes you, and never an amount.",
             "authorities": "Authorities, only where the law obliges us."
           },
           "after": "Daily exchange rates come from a public source. We send it nothing about you."
