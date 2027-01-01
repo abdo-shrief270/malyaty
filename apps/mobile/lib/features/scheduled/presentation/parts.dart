@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
 import '../../../core/api/api_failure.dart';
+import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../categories/categories_feature.dart' show CategoryIcon;
 import '../../transactions/transactions_feature.dart' show Feed, PrivateNote, RecordRow, RoundIcon, isLost;
 import '../domain/scheduled_item.dart';
+import 'plan_parts.dart';
 
 /// [text] as one piece with its own direction: a name in Latin letters would otherwise break an Arabic sentence.
 String isolated(String text) => '\u2068$text\u2069';
@@ -19,9 +21,14 @@ String rhythmWords(AppStrings strings, Rhythm rhythm) => strings.t(
   {'count': rhythm.interval},
 );
 
-/// "Every month · next on 1 January 2027".
-String planWords(AppStrings strings, ScheduledItem item) => [
-  rhythmWords(strings, item.schedule.rhythm),
+/// "Every month · next on 1 January 2027". Of what is paid in parts how far it is stands for how often it comes.
+String planWords(AppStrings strings, MoneyFormatter formatter, ScheduledItem item) => [
+  if (item.plan case final plan?) ...[
+    progressWords(strings, item),
+    if (plan.left.amount > 0) leftWords(strings, formatter, plan),
+    ?turnWords(strings, plan),
+  ] else
+    rhythmWords(strings, item.schedule.rhythm),
   if (item.isActive && item.nextOn != null) strings.t('scheduled.next', {'date': formatIsoDay(strings, item.nextOn!)}),
 ].join(' · ');
 
@@ -133,14 +140,14 @@ class PlannedFigure extends StatelessWidget {
 }
 
 /// One thing that repeats, in the list: what, how often, when it comes next, and the amount of each time.
-class ScheduledRow extends StatelessWidget {
+class ScheduledRow extends ConsumerWidget {
   const ScheduledRow({super.key, required this.item, required this.onTap});
 
   final ScheduledItem item;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => RecordRow(
+  Widget build(BuildContext context, WidgetRef ref) => RecordRow(
     leading: switch (item.category) {
       final category? => CategoryIcon(icon: category.icon, color: category.color, faded: !item.isActive),
       null => const RoundIcon(LucideIcons.calendarClock, color: AppColors.muted),
@@ -150,7 +157,10 @@ class ScheduledRow extends StatelessWidget {
     onTap: onTap,
     amount: PlannedFigure(item.amount, direction: item.direction, isGuess: item.isEstimate, faded: !item.isActive),
     lines: [
-      Text('${planWords(context.strings, item)} · ${isolated(item.account.name)}', style: AppText.caption),
+      Text(
+        '${planWords(context.strings, ref.watch(moneyFormatterProvider), item)} · ${isolated(item.account.name)}',
+        style: AppText.caption,
+      ),
       if (!item.isActive)
         StatusText(
           context.t('scheduled.statuses.${item.status.name}'),

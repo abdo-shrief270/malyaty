@@ -72,6 +72,15 @@ void main() {
           'facts.account_*',
           'form.account.*',
           'form.title_hint.*',
+          'plan.progress.*',
+          'plan.ways.*',
+          'plan.principal.*',
+          'plan.principal_hint.*',
+          'settle.action.*',
+          'settle.title.*',
+          'settle.text_loan.*',
+          'settle.amount.*',
+          'settle.done.*',
         ])
           'scheduled.${key.replaceFirst('*', direction.name)}',
       for (final frequency in Frequency.values) ...[
@@ -89,6 +98,19 @@ void main() {
         'scheduled.statuses.${status.name}',
         'scheduled.status_text.${status.name}',
       ],
+      for (final method in LoanMethod.values) ...[
+        'scheduled.plan.methods.${method.name}.title',
+        'scheduled.plan.methods.${method.name}.hint',
+      ],
+      for (final sort in ['loan_out', 'loan_in', 'parts', 'gameya']) ...[
+        'scheduled.plan.still.$sort',
+        'scheduled.plan.facts.total_$sort',
+      ],
+      for (final fact in ['each', 'count', 'rate', 'fee', 'turn', 'payout']) 'scheduled.plan.facts.$fact',
+      for (final sum in ['total_outflow', 'total_inflow', 'total_gameya', 'interest', 'fee', 'above', 'payout'])
+        'scheduled.plan.preview.$sum',
+      'scheduled.form.title_hint.loan',
+      'scheduled.form.title_hint.gameya',
       for (final what in ['skip', 'reopen', 'pause', 'resume', 'remove']) 'scheduled.$what.done',
     ];
     expect(scheduledAr.keys, containsAll(made));
@@ -101,8 +123,8 @@ void main() {
   });
 
   test('the words are those of the web', () {
-    // The phone has no second page to open, and a loan or a gam'eya is added on the web.
-    const own = {'scheduled.unsure.look', 'scheduled.empty'};
+    // The phone has no second page to open.
+    const own = {'scheduled.unsure.look'};
     for (final (language, words) in [('ar', scheduledAr), ('en', scheduledEn)]) {
       final web = <String, String>{};
       void flatten(Map<String, dynamic> json, String before) => json.forEach(
@@ -142,6 +164,7 @@ void main() {
     expect(part('ScheduledOccurrence'), lists(OccurrenceProblem.values.map((problem) => problem.api)));
     expect(contract, contains('maximum: $maxInterval'));
     expect(contract, contains('maximum: $maxTimes'));
+    expect({for (final method in LoanMethod.values) method.name}, values('LoanInput'));
     expect(contract, contains('maxLength: $maxTitle'));
   });
 

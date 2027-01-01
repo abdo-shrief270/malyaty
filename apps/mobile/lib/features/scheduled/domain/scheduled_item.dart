@@ -4,6 +4,9 @@ import '../../accounts/accounts_feature.dart' show AccountType;
 import '../../categories/categories_feature.dart' show CategoryKind;
 import '../../contacts/contacts_feature.dart' show ContactSummary;
 import '../../transactions/transactions_feature.dart' show TransactionStatus;
+import 'plan.dart';
+
+export 'plan.dart';
 
 /// The most the API takes for a schedule.
 const maxInterval = 366;
@@ -33,8 +36,7 @@ enum ScheduledKind {
   salary('salary', FlowDirection.inflow),
   income('recurring_income', FlowDirection.inflow),
 
-  // Paid in parts. The phone shows them and records their days; they are made and changed on the web.
-  // A loan goes either way, which its item says.
+  // Paid in parts. A loan goes either way, which its item says.
   loan('loan', FlowDirection.outflow),
   installment('installment', FlowDirection.outflow),
   cardInstallment('card_installment', FlowDirection.outflow),
@@ -49,11 +51,17 @@ enum ScheduledKind {
   final String api;
   final FlowDirection direction;
 
-  /// The ones the form knows.
-  static Iterable<ScheduledKind> get simple => values.where((kind) => !kind.isInParts);
+  /// What somebody chooses in the form. On a credit card instalments are a kind of their own, which the account says.
+  static Iterable<ScheduledKind> get choices => values.where((kind) => kind != cardInstallment);
 
-  /// It has terms of its own, such as interest or a turn, and the form has no fields for them.
+  /// It has terms of its own, such as interest or a turn, and so many payments.
   bool get isInParts => index >= loan.index;
+
+  /// Instalments, on a credit card or not.
+  bool get isInstalments => this == installment || this == cardInstallment;
+
+  /// It is recorded in categories of its own, so there is none to choose.
+  bool get hasOwnCategories => this == loan || this == gameya;
 
   /// Its amount is another one each time, so it is always asked for.
   bool get isEstimate => this == bill;
@@ -197,12 +205,14 @@ class ScheduledItem {
     required this.status,
     this.category,
     this.contact,
+    this.plan,
     this.nextOn,
     this.isPrivate = false,
     this.canUpdate = false,
     this.canPause = false,
     this.canResume = false,
     this.canDelete = false,
+    this.canSettle = false,
   });
 
   factory ScheduledItem.fromJson(Json json) {
@@ -227,6 +237,7 @@ class ScheduledItem {
               color: asStringOrNull(category['color']),
             ),
       contact: contact.isEmpty ? null : ContactSummary.fromJson(contact),
+      plan: ItemPlan.fromJson(json['plan']),
       schedule: Schedule.fromJson(asJson(json['schedule'])),
       nextOn: asStringOrNull(json['next_on']),
       mode: PostingMode.parse(json['posting_mode']),
@@ -236,6 +247,7 @@ class ScheduledItem {
       canPause: asBool(can['pause']),
       canResume: asBool(can['resume']),
       canDelete: asBool(can['delete']),
+      canSettle: asBool(can['settle_early']),
     );
   }
 
@@ -249,6 +261,8 @@ class ScheduledItem {
   final ScheduledKind kind;
   final FlowDirection direction;
   final String title;
+
+  /// Of each time. Of a [plan] the regular payment: the first and the last one can be others.
   final Money amount;
 
   /// [amount] is only the usual one.
@@ -256,6 +270,9 @@ class ScheduledItem {
   final ScheduledAccount account;
   final ScheduledCategory? category;
   final ContactSummary? contact;
+
+  /// How far what is paid in parts is. Null for what simply repeats.
+  final ItemPlan? plan;
   final Schedule schedule;
 
   /// Null when no day is left.
@@ -269,6 +286,9 @@ class ScheduledItem {
   final bool canPause;
   final bool canResume;
   final bool canDelete;
+
+  /// All that is left of it can be paid at once.
+  final bool canSettle;
 
   bool get isActive => status == ScheduledStatus.active;
 }
@@ -302,13 +322,7 @@ enum OccurrenceProblem {
   final String api;
 }
 
-typedef OccurrenceItem = ({
-  String id,
-  FlowDirection direction,
-  String title,
-  bool isEstimate,
-  ScheduledAccount account,
-});
+typedef OccurrenceItem = ({String id, ScheduledKind kind, String title, bool isEstimate, ScheduledAccount account});
 
 /// The transaction of a day: recorded, or waiting for approval.
 typedef OccurrenceEntry = ({String id, TransactionStatus status, String accountId, Money amount, String occurredOn});
@@ -318,11 +332,15 @@ class Occurrence {
   const Occurrence({
     required this.id,
     required this.item,
+    required this.direction,
     required this.dueOn,
     required this.amount,
     required this.status,
     this.problem,
     this.entry,
+    this.principal,
+    this.interest,
+    this.isSettled = false,
     this.isHidden = false,
     this.canConfirm = false,
     this.canSkip = false,
@@ -333,15 +351,19 @@ class Occurrence {
     final item = asJson(json['item']);
     final entry = asJson(json['transaction']);
     final can = asJson(json['can']);
+    final ways = FlowDirection.values.asNameMap();
+    final ofItem = ways[item['direction']] ?? FlowDirection.outflow;
+    Money? part(String name) => json[name] is Json ? Money.fromJson(asJson(json[name])) : null;
     return Occurrence(
       id: asString(json['id']),
       item: (
         id: asString(item['id']),
-        direction: FlowDirection.values.asNameMap()[item['direction']] ?? FlowDirection.outflow,
+        kind: ScheduledKind.parse(item['kind'], ofItem),
         title: asString(item['title']),
         isEstimate: asBool(item['amount_is_estimate']),
         account: _account(item['account']),
       ),
+      direction: ways[json['direction']] ?? ofItem,
       dueOn: asString(json['due_on']),
       amount: Money.fromJson(asJson(json['amount'])),
       status: OccurrenceStatus.parse(json['status']),
@@ -355,6 +377,9 @@ class Occurrence {
               amount: Money.fromJson(asJson(entry['amount'])),
               occurredOn: asString(entry['occurred_on']),
             ),
+      principal: part('principal'),
+      interest: part('interest'),
+      isSettled: asBool(json['settled_early']),
       isHidden: asBool(json['transaction_is_hidden']),
       canConfirm: asBool(can['confirm']),
       canSkip: asBool(can['skip']),
@@ -371,6 +396,9 @@ class Occurrence {
   final String id;
   final OccurrenceItem item;
 
+  /// Which way the money of this day goes: on the turn of a gam'eya it comes in, though its item pays.
+  final FlowDirection direction;
+
   /// `YYYY-MM-DD`.
   final String dueOn;
 
@@ -379,6 +407,13 @@ class Occurrence {
   final OccurrenceStatus status;
   final OccurrenceProblem? problem;
   final OccurrenceEntry? entry;
+
+  /// What of [amount] is taken off a debt, and the interest or the fee in it. Null where there is no such thing.
+  final Money? principal;
+  final Money? interest;
+
+  /// It was paid with the rest at once, before its day.
+  final bool isSettled;
 
   /// It was recorded in an account the user does not see.
   final bool isHidden;
@@ -395,21 +430,28 @@ class Occurrence {
   /// What really moved, or the plan.
   Money get moved => entry?.amount ?? amount;
 
+  /// The day of a gam'eya on which the whole amount comes to the member.
+  bool get isTurn => item.kind == ScheduledKind.gameya && direction.isIncoming;
+
   /// [moved] is only the usual amount.
   bool get isGuess => item.isEstimate && !isHidden && status != OccurrenceStatus.posted;
 }
 
 /// The next days of a plan, before it is saved.
 class SchedulePreview {
-  const SchedulePreview({required this.days, this.count, this.lastOn});
+  const SchedulePreview({required this.days, this.count, this.lastOn, this.plan});
 
   factory SchedulePreview.fromJson(Json json) => SchedulePreview(
     days: asStringList(json['days']),
     count: asIntOrNull(json['count']),
     lastOn: asStringOrNull(json['last_on']),
+    plan: PlanPreview.fromJson(json),
   );
 
   final List<String> days;
+
+  /// Of what is paid in parts.
+  final PlanPreview? plan;
 
   /// How many there are in all, when it ends; in [restOf] how many are still to come.
   final int? count;
