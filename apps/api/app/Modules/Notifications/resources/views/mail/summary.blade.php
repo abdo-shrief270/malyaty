@@ -22,8 +22,12 @@
                                 @endif
                                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0;background:#F2F5FA;border-radius:12px;">
                                     <tr>
-                                        <td width="50%" style="padding:12px 16px;font-size:14px;color:#475569;text-align:start;">{{ $in }}<br><bdi style="font-size:18px;font-weight:700;color:#0B7A4B;">{{ $money['in'] }}</bdi></td>
-                                        <td width="50%" style="padding:12px 16px;font-size:14px;color:#475569;text-align:start;">{{ $out }}<br><bdi style="font-size:18px;font-weight:700;color:#0F172A;">{{ $money['out'] }}</bdi></td>
+                                        {{-- Beside each other where both fit, or else one under the other: an amount never breaks. --}}
+                                        <td style="padding:6px;font-size:14px;color:#475569;text-align:start;">
+                                            @foreach ([[$in, $money['in'], '#0B7A4B'], [$out, $money['out'], '#0F172A']] as [$label, $amount, $color])
+                                                <div style="display:inline-block;box-sizing:border-box;min-width:48%;padding:6px 10px;vertical-align:top;white-space:nowrap;">{{ $label }}<br><bdi style="font-size:18px;font-weight:700;color:{{ $color }};">{{ $amount }}</bdi></div>
+                                            @endforeach
+                                        </td>
                                     </tr>
                                 </table>
                                 @include('notifications::mail.rows', ['rows' => $money['rows'], 'more' => null])

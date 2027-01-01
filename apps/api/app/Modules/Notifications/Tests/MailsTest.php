@@ -108,6 +108,8 @@ it('sums up the week on its first day, beside the week before', function () {
         $mail->assertSeeInOrderInHtml(['Last week', 'EGP 1,200 less than the week before', 'Came in', 'EGP +27,000', 'Went out', 'EGP 9,850', 'Home', 'EGP 2,400 less than the week before', 'EGP 8,650',
             'Without a category', 'EGP 1,200', 'Coming up', 'Internet', 'Tomorrow', 'EGP 5,000', 'Late', 'Mona', 'January 19', 'EGP 1,500.50']);
         $mail->assertDontSeeInHtml('Far away');
+        // On a phone an amount goes under the other one. It never breaks after "EGP".
+        expect(preg_match_all('~white-space:nowrap;[^<]*">(?:Came in<br>|Went out<br>)?<bdi[^>]*>EGP ~', $mail->render()))->toBe(preg_match_all('~<bdi[^>]*>EGP ~', $mail->render()));
 
         return true;
     });
