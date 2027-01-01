@@ -249,8 +249,14 @@ export const summaries: Record<string, { ar: string; en: string }> = {
   'impersonation.stopped': { ar: 'إنهاء الدخول بصفة مستخدم', en: 'Stopped acting as a user' },
   'impersonation.started': { ar: 'بدء الدخول بصفة مستخدم', en: 'Started acting as a user' },
   'workspace.plan_changed': { ar: 'تغيير الباقة', en: 'Plan changed' },
-  'workspace.module_enabled': { ar: 'تشغيل وحدة', en: 'Module switched on' },
-  'plan.updated': { ar: 'تعديل باقة', en: 'Plan changed' },
+  'workspace.module_enabled': { ar: 'تفعيل ميزة', en: 'Feature switched on' },
+  'plan.updated': { ar: 'تعديل باقة', en: 'Plan edited' },
+  'module.paused': { ar: 'أُوقفت ميزة عند الجميع', en: 'Feature paused for everyone' },
+  'workspace.allowance_given': { ar: 'أُعطيت مساحة العمل أكثر من باقتها', en: 'Workspace given more than its plan' },
+  'user.note_changed': { ar: 'تغيّرت ملاحظة الدعم', en: 'Support note changed' },
+  'system.task_retried': { ar: 'أُعيدت محاولة مهمة فاشلة', en: 'Failed task tried again' },
+  'announcement.updated': { ar: 'تغيّر إعلان', en: 'Announcement changed' },
+  'feedback.updated': { ar: 'تغيّرت رسالة من مستخدم', en: 'Message from a user changed' },
   'plan.deleted': { ar: 'حذف باقة', en: 'Plan deleted' },
   'user.suspended': { ar: 'إيقاف مستخدم', en: 'User suspended' },
   'super_admin.granted': { ar: 'منح صفة المشرف العام', en: 'Super-admin granted' },
@@ -285,6 +291,19 @@ export const audit: AdminAuditEntry[] = [
     created_at: '2026-12-20T12:00:00Z',
   }),
   entry(8, 'super_admin.granted', english('super_admin.granted'), { admin: null, subject: { type: 'user', id: me.id, label: me.email }, ip: null, user_agent: null, created_at: '2026-12-01T08:30:00Z' }),
+]
+
+/** What can be changed for everybody, for one workspace and for one user since the panel was first made. */
+export const laterAudit: AdminAuditEntry[] = [
+  entry(20, 'module.paused', english('module.paused'), { subject: { type: 'module', id: 'time_tracking', label: 'time_tracking' }, changes: { message: { en: 'We are fixing the timer.' } } }),
+  entry(21, 'workspace.allowance_given', english('workspace.allowance_given'), { changes: { metric: 'storage_bytes', amount: 1610612736, until: null, reason: 'Scans' } }),
+  entry(22, 'user.note_changed', english('user.note_changed'), { subject: { type: 'user', id: ids.sara, label: sara.email }, changes: { removed: true } }),
+  entry(23, 'system.task_retried', english('system.task_retried'), { subject: null, changes: { count: 4 } }),
+  entry(24, 'announcement.updated', english('announcement.updated'), {
+    subject: { type: 'announcement', id: id(220), label: 'Invoices are here' },
+    changes: { audience: { old: 'all', new: 'freelance' }, text_ar: { old: null, new: 'الفواتير وصلت' }, ends_at: { old: '2026-12-31T22:00:00Z', new: null }, is_published: { old: false, new: true } },
+  }),
+  entry(25, 'feedback.updated', english('feedback.updated'), { subject: { type: 'feedback', id: id(200), label: 'The invoice PDF does not open' }, changes: { status: { old: 'new', new: 'planned' } } }),
 ]
 
 export const startedImpersonation: StartedImpersonation = {

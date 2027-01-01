@@ -1,6 +1,6 @@
-import { MessageSquare, Sparkles } from '@lucide/vue'
+import { Activity, Gauge, MessageSquare, Sparkles } from '@lucide/vue'
 import type { Component } from 'vue'
-import type { ClaudeNow, FeedbackSummary } from '#layers/admin/app/types/overview'
+import type { ClaudeNow, FailedTasks, FeedbackSummary, NearLimit } from '#layers/admin/app/types/overview'
 import type { useLoad } from '~/composables/useLoad'
 
 /** One line of "Needs you" on the overview. */
@@ -30,11 +30,12 @@ const CLAUDE_NEAR_LIMIT = 0.8
 /**
  * The sources of "Needs you". Each turns one answer into lines and stands for itself, so one that fails takes no other
  * with it. To add one: a function here, its texts under `admin.attention`, and one entry in `attention` of the overview
- * page (failed background tasks and workspaces close to a limit are to come).
+ * page.
  */
 export function useAttention() {
   const { t } = useI18n()
   const labels = useAdminLabels()
+  const localePath = useLocalePath()
   const { linkTo } = useAdminSections()
 
   function messages(load: Loaded<FeedbackSummary>): AttentionSource {
@@ -70,5 +71,34 @@ export function useAttention() {
     }
   }
 
-  return { messages, claude }
+  function tasks(load: Loaded<FailedTasks>): AttentionSource {
+    return {
+      key: 'system',
+      name: t('admin.attention.tasks_name'),
+      load,
+      items: () => {
+        const { data = [], meta } = load.data.value ?? {}
+        if (!meta?.total) return []
+        const caption = data[0] ? t('admin.attention.tasks_newest', { when: labels.recent(data[0].failed_at) }) : undefined
+        return [{ key: 'system', icon: Activity, title: labels.plural('admin.attention.tasks', meta.total), caption, to: linkTo('system') }]
+      },
+    }
+  }
+
+  function limits(load: Loaded<NearLimit>): AttentionSource {
+    return {
+      key: 'limits',
+      name: t('admin.attention.limits_name'),
+      load,
+      items: () => {
+        const { workspaces = 0, metrics = [] } = load.data.value ?? {}
+        if (!workspaces) return []
+        // Of what: `Messages to Claude: 3 · Storage: 1`. One workspace can be close to more than one.
+        const caption = metrics.map((row) => t('admin.audit.value', { name: labels.metricName(row.metric), value: labels.count(row.workspaces) })).join(' · ')
+        return [{ key: 'limits', icon: Gauge, title: labels.plural('admin.attention.limits', workspaces), caption, to: linkTo('workspaces') && localePath({ path: ADMIN_SECTION_PATHS.workspaces, query: { near_limit: 'true' } }) }]
+      },
+    }
+  }
+
+  return { messages, claude, tasks, limits }
 }

@@ -77,7 +77,24 @@
       "claude_limit": "وصل Claude إلى حده",
       "claude_limit_text": "لا يرد على أحد حتى ترفع الحد أو ينتهي الشهر",
       "claude_near": "استهلك Claude نسبة {percent} من حده",
-      "claude_near_text": "يتوقف عند الجميع عندما يصل إلى الحد"
+      "claude_near_text": "يتوقف عند الجميع عندما يصل إلى الحد",
+      "tasks_name": "المهام في الخلفية",
+      "tasks_newest": "أحدثها: {when}",
+      "tasks": {
+        "one": "فشلت مهمة في الخلفية",
+        "two": "فشلت مهمتان في الخلفية",
+        "few": "فشلت {count} مهام في الخلفية",
+        "many": "فشلت {count} مهمة في الخلفية",
+        "other": "فشلت {count} مهمة في الخلفية"
+      },
+      "limits_name": "مساحات العمل التي تقترب من حدها",
+      "limits": {
+        "one": "مساحة عمل تقترب من حدها",
+        "two": "مساحتا عمل تقتربان من حدهما",
+        "few": "{count} مساحات عمل تقترب من حدها",
+        "many": "{count} مساحة عمل تقترب من حدها",
+        "other": "{count} مساحة عمل تقترب من حدها"
+      }
     },
     "filters": {
       "all": "الكل",
@@ -529,7 +546,23 @@
         "admin_note": "الملاحظة",
         "emailed": "أُرسل بالبريد",
         "is_enabled": "Claude يعمل",
-        "monthly_limit_micros": "الحد في الشهر"
+        "monthly_limit_micros": "الحد في الشهر",
+        "message_ar": "الرسالة بالعربية",
+        "message_en": "الرسالة بالإنجليزية",
+        "paused_at": "متوقفة منذ",
+        "metric": "ماذا",
+        "amount": "كم إضافية",
+        "until": "حتى",
+        "removed": "حُذفت",
+        "task": "المهمة",
+        "count": "العدد",
+        "text_ar": "بالعربية",
+        "text_en": "بالإنجليزية",
+        "audience": "من يراه",
+        "opens": "يفتح",
+        "starts_at": "من",
+        "ends_at": "حتى",
+        "is_published": "منشور"
       },
       "ended": {
         "stopped": "أنهاها المشرف العام",
@@ -542,6 +575,14 @@
         "planned": "مخطط لها",
         "done": "تمت",
         "declined": "ليس الآن"
+      },
+      "no_end": "السحب",
+      "standard_message": "يقرأ الناس الرسالة المعتادة",
+      "audiences": {
+        "all": "الجميع",
+        "personal": "الشخصية",
+        "freelance": "العمل الحر",
+        "company": "الشركات"
       }
     },
     "errors": {

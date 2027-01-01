@@ -16,7 +16,7 @@ describe('admin fixtures follow the contract', () => {
     ['AdminPlan', admin.plans],
     ['AdminPlanOptions', [admin.planOptions]],
     ['AdminModule', admin.modules],
-    ['AdminAuditEntry', admin.audit],
+    ['AdminAuditEntry', [...admin.audit, ...admin.laterAudit]],
     ['AdminAi', [admin.claude]],
     ['AdminUserAi', [admin.userClaude]],
     ['FailedTask', admin.failedTasks.data],

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AdminAuditEntry, AdminSection, AdminUser } from '#layers/admin/app/types/admin'
-import type { ClaudeNow } from '#layers/admin/app/types/overview'
+import type { ClaudeNow, FailedTasks, NearLimit } from '#layers/admin/app/types/overview'
 import type { Growth } from '#layers/analytics/app/types/analytics'
 import type { ApiData, ApiPage } from '~/types/api'
 
@@ -22,6 +22,8 @@ function only<T>(section: AdminSection, load: () => Promise<T>, watch: Ref[] = [
 const growth = only('growth', async () => (await api.get<ApiData<Growth>>('/growth', { query: { days: range.days.value } })).data, [range.days])
 const claude = only('ai', async () => (await api.get<ApiData<ClaudeNow>>('/ai')).data)
 const feedback = only('feedback', useFeedbackSummary().load)
+const tasks = only('system', () => api.get<FailedTasks>('/system/failed-tasks', { query: { limit: 1 } }))
+const limits = only('workspaces', async () => (await api.get<ApiData<NearLimit>>('/workspaces/near-limit')).data)
 const users = only('users', async () => (await api.get<ApiPage<AdminUser>>('/users', { query: { limit: 3 } })).data)
 const entries = only('audit_log', async () => (await api.get<ApiPage<AdminAuditEntry>>('/audit-log', { query: { limit: 3 } })).data)
 
@@ -43,9 +45,14 @@ const people = computed(() => {
 
 const limit = computed(() => claude.data.value?.settings.monthly_limit_micros ?? null)
 
-const { messages, claude: claudeAttention } = useAttention()
+const sources = useAttention()
 // What may need the admin. A later source is one more entry here (useAttention()).
-const attention = computed(() => [...(has('feedback') ? [messages(feedback)] : []), ...(has('ai') ? [claudeAttention(claude)] : [])])
+const attention = computed(() => [
+  ...(has('feedback') ? [sources.messages(feedback)] : []),
+  ...(has('system') ? [sources.tasks(tasks)] : []),
+  ...(has('ai') ? [sources.claude(claude)] : []),
+  ...(has('workspaces') ? [sources.limits(limits)] : []),
+])
 </script>
 
 <template>

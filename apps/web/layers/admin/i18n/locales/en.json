@@ -77,7 +77,24 @@
       "claude_limit": "Claude reached its limit",
       "claude_limit_text": "It answers nobody until the limit is raised or the month ends",
       "claude_near": "Claude used {percent} of its limit",
-      "claude_near_text": "It stops for everybody when it reaches the limit"
+      "claude_near_text": "It stops for everybody when it reaches the limit",
+      "tasks_name": "Background tasks",
+      "tasks_newest": "The newest: {when}",
+      "tasks": {
+        "one": "{count} background task failed",
+        "two": "{count} background tasks failed",
+        "few": "{count} background tasks failed",
+        "many": "{count} background tasks failed",
+        "other": "{count} background tasks failed"
+      },
+      "limits_name": "Workspaces close to a limit",
+      "limits": {
+        "one": "{count} workspace is close to a limit",
+        "two": "{count} workspaces are close to a limit",
+        "few": "{count} workspaces are close to a limit",
+        "many": "{count} workspaces are close to a limit",
+        "other": "{count} workspaces are close to a limit"
+      }
     },
     "filters": {
       "all": "All",
@@ -529,7 +546,23 @@
         "admin_note": "Note",
         "emailed": "Sent by email",
         "is_enabled": "Claude is on",
-        "monthly_limit_micros": "Limit for a month"
+        "monthly_limit_micros": "Limit for a month",
+        "message_ar": "Message in Arabic",
+        "message_en": "Message in English",
+        "paused_at": "Paused since",
+        "metric": "What",
+        "amount": "How much more",
+        "until": "Until",
+        "removed": "Removed",
+        "task": "Task",
+        "count": "How many",
+        "text_ar": "In Arabic",
+        "text_en": "In English",
+        "audience": "Who sees it",
+        "opens": "Opens",
+        "starts_at": "From",
+        "ends_at": "Until",
+        "is_published": "Published"
       },
       "ended": {
         "stopped": "ended by the super-admin",
@@ -542,6 +575,14 @@
         "planned": "Planned",
         "done": "Done",
         "declined": "Not now"
+      },
+      "no_end": "taken back",
+      "standard_message": "People read the standard message",
+      "audiences": {
+        "all": "Everybody",
+        "personal": "Personal",
+        "freelance": "Freelance work",
+        "company": "Companies"
       }
     },
     "errors": {
