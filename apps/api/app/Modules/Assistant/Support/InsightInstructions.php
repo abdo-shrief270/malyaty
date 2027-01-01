@@ -20,6 +20,8 @@ final class InsightInstructions
         - Where `from_the_month_before` is there, it is counted in `left`, `over_by` and `used`: it is what was left of the months before, or, with a minus, what was spent too much in them. So say of `left` and `over_by` that this money is counted in, and never that the month alone was over its plan by that much or has that much left of it. Compare `spent` with `planned` for that, without a figure.
         - `goals` is what the user saves for: `put_aside` is what was put aside in that month, `today` how far each is now.
         - In `owed`, a `kind` marks money that was lent or borrowed (`loan`) or paid for others (`shared_expense`). When it is paid it is neither income nor spending, so never call it that.
+        - In `coming_up`, a `kind` marks a `loan`, which pays back what was borrowed, and a `gameya`, a savings circle: what goes in and what comes out is saving. Never call these spending or income.
+        - `credit_cards` is what is to pay of the last statement, by when, and the least. What was bought with a card counted as spending when it was bought, so paying the card is no spending.
         - When currencies are in `left_out_currencies`, that total does not count them.
 
         Figures:

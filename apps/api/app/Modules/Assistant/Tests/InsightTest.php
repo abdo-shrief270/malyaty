@@ -122,6 +122,22 @@ it('shows Claude what is late, what comes up and the projects, with a month of n
     expect(sent($this, 1))->toHaveKey('spending')->not->toHaveKeys(['owed', 'coming_up', 'projects']);
 });
 
+it('says which way the money of a day goes, what is no spending, and which cards are to pay', function () {
+    Features::enable($this->workspace, 'scheduled', 'credit_cards');
+    Transactions::expense($this->workspace, $this->cash, 1000, ['occurred_on' => '2026-03-02']);
+    repeatingItem($this->workspace, $this->cash, ['kind' => 'gameya', 'title' => 'Family', 'amount' => ['amount' => 1000, 'currency' => 'EGP'], 'turn' => 1, 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-04-01', 'total_occurrences' => 3]]);
+    $card = Accounts::make($this->workspace, ['type' => 'credit_card', 'name' => 'Visa', 'currency' => 'EGP', 'opening_on' => '2026-01-01'], -200000);
+    api($this)->putJson("/api/v1/accounts/{$card->id}/card", ['limit' => ['amount' => 5000000, 'currency' => 'EGP'], 'statement_day' => 5, 'due_day' => 15])->assertOk();
+    $this->claude->gives(month());
+
+    askInsight($this, '2026-03')->assertJsonPath('data.status', 'done');
+    $data = sent($this);
+    expect($data['coming_up'])->toEqualCanonicalizing([
+        ['title' => 'Family', 'direction' => 'outflow', 'amount' => '10.00 EGP', 'due_on' => '2026-04-01', 'kind' => 'gameya'],
+        ['title' => 'Family', 'direction' => 'inflow', 'amount' => '30.00 EGP', 'due_on' => '2026-04-01', 'kind' => 'gameya'],
+    ])->and($data['credit_cards'])->toBe([['name' => 'Visa', 'to_pay' => '2000.00 EGP', 'due_on' => '2026-03-15', 'least' => '100.00 EGP', 'is_late' => true]]);
+});
+
 it('drops every number that is not ours', function () {
     Transactions::expense($this->workspace, $this->cash, 150050, ['occurred_on' => '2026-03-04']);
     $this->claude->gives([...month(

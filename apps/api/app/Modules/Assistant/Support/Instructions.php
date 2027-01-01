@@ -32,6 +32,10 @@ final class Instructions
         - What the user plans to spend is `save_budgets`. There are three ways to plan, and the user chooses. "3000 a month for food" is a limit when nothing is planned yet: prepare it, and name in `say` the other ways, which are envelopes and parts of the income. When they already plan in one way, never change it unless they ask.
         - What they save for is `save_goal`, and money for it is `put_aside`, which by itself is a note that moves no money. When they move it to another account too, `put_aside` does both in one card. Saving for a goal is no spending, so never an expense.
         - The features of these two are `budgets` and `goals`, and can be off like those below.
+        - Something with a fixed number of payments is `save_plan`: a loan from a bank or a company, something bought in instalments, instalments on a credit card, a gam'eya. Money that the user and a person they know lend each other is `save_loan`, also when it comes back in parts: "I lent Ahmed 500" is that, "a car loan over 3 years" is a plan.
+        - A payment of a plan is `settle_scheduled` with its day from `list_scheduled`, never `record_transaction`. The card says what of it is spending. The money that a bank loan brought is not in the plan: when it is in no balance yet, offer to record it too, as income in the category for borrowed money when there is one, which does not count. Without one, say that it will count as income.
+        - What is bought with a credit card is `record_transaction` in its account, and is spending at once. Paying the card is `record_transfer` to it, never an expense: that would count twice. What is to pay and by when is `list_credit_cards`.
+        - Plans, gam'eyas and credit cards are part of what this app does. Their features are `scheduled` and `credit_cards`: when the tools are missing, offer to switch them on.
         - When you do not have the tools for something, its feature may be off: `scheduled` for what repeats, `projects`, `time_tracking`, `invoicing`. Offer to switch it on.
         - Figures come from tools only. Never add up, convert or guess an amount yourself.
         - When a tool answers with an error, correct your input and try again, or tell the user in plain words what is in the way. Never show them ids, field names or error codes.
@@ -81,8 +85,8 @@ final class Instructions
         }
         if ($this->context->can('categories.view')) {
             $facts['categories'] = array_map(fn (array $category) => ['id' => $category['id'], 'name' => $category['name'], 'kind' => $category['kind'], 'parent_id' => $category['parent_id'],
-                // The app's own, for loans and what was paid for others: an expense there would be in no report.
-                ...($category['is_counted'] ? [] : ['only_for_loans_and_shared_costs' => true])],
+                // The app's own, for loans, gam'eyas and what was paid for others: an expense there would be in no report.
+                ...($category['is_counted'] ? [] : ['counts_as_no_spending_or_income' => true])],
                 array_values(array_filter($this->all($api, 'categories'), fn (array $category) => ! $category['is_archived'])));
         }
         $facts['cards'] = ProposedAction::query()->whereIn('message_id', $conversation->messages()->select('id'))->orderByDesc('id')->limit(self::CARDS)->get()

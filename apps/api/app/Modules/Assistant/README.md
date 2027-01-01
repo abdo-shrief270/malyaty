@@ -76,6 +76,12 @@ divide: the share it leaves open gets the rest in `SplitExpense`, which takes th
 What is owed is seen by everybody, also when the money is in a private account; then the card tells what the others see, and a recorded expense is not split without a title, because its description would be shown. These
 tools switch no module on, so they leave the workspace's row alone and take the order of locks of their module.
 
+What is paid in parts (`SavePlan`) is a scheduled item, and the app works out its payments: a tool only divides a price by their number, and what a loan costs in all comes from the preview.
+`SaveScheduled` refuses the terms of one. `SettleScheduled` goes by the direction of the day, not of the item: the turn of a gam'eya comes in. What of a payment is spending or income, how far the plan is and what others
+see is said by `PlanCards::recorded()`. Something paid all at once is one transaction on the first open day, and that is how its card finds it.
+A credit card of the bank is named by its account everywhere, also in `link`. `BankCards` says what becomes of what is to pay and of the limit; paying one is a transfer. Its settings are written as a whole, so `SaveCreditCard` holds
+the account before it reads them (`WriteTool::holdAccount()`).
+
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only
 through `POST /attachments`: while a card is prepared nothing is written to the disk (`FileStore::withoutWriting`), and after the tap

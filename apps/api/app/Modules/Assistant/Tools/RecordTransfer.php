@@ -15,7 +15,7 @@ final class RecordTransfer extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares money moved between two of the user\'s own accounts, such as cash taken from the bank or a credit card paid off. It is neither income nor spending.';
+        return 'Prepares money moved between two of the user\'s own accounts, such as cash taken from the bank or a credit card paid off: `to_account_id` is the card then, and `list_credit_cards` says what is to pay. It is neither income nor spending.';
     }
 
     protected function permissions(): array
@@ -50,7 +50,9 @@ final class RecordTransfer extends WriteTool
         $from = $api->get('accounts/'.$input->id('from_account_id'))['data'];
         $to = $api->get('accounts/'.$input->id('to_account_id'))['data'];
 
-        return TransactionCards::new($api->ask('POST', 'transactions/transfer', [
+        $bankCard = $to['type'] === 'credit_card' ? BankCards::one($api, $to['id']) : null;
+
+        $card = TransactionCards::new($api->ask('POST', 'transactions/transfer', [
             'from_account_id' => $from['id'],
             'to_account_id' => $to['id'],
             'amount' => $input->money('amount', $from['currency']),
@@ -58,5 +60,7 @@ final class RecordTransfer extends WriteTool
             'occurred_on' => $input->text('date'),
             ...$input->only('description'),
         ])['data']);
+
+        return $bankCard === null ? $card : BankCards::changed($card, $bankCard, BankCards::one($api, $to['id']));
     }
 }
