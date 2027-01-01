@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/features/shared_expenses/domain/division.dart';
+import 'package:material_ui/material_ui.dart' show RichText, SizedBox;
 
 import '../../support/fakes.dart';
 import '../contacts/support.dart' show dueJson, inBaseJson, totalsJson;
@@ -575,6 +577,7 @@ class PeopleHarness extends EntriesHarness {
     'occurred_on': today,
     'status': 'posted',
     'transaction_id': 'e2',
+    'can': {'remove': true},
     'created_by': {'id': '01USER', 'name': 'Sara Adel'},
     'created_at': '2026-12-22T10:00:00Z',
   };
@@ -699,3 +702,14 @@ class PeopleHarness extends EntriesHarness {
     throw http.ClientException('lost');
   });
 }
+
+/// Everything that is written in what has [key], without the marks that keep names and numbers in their direction.
+String words(String key) => find
+    .descendant(of: byKey(key), matching: find.byType(RichText), matchRoot: true)
+    .evaluate()
+    .map((element) => (element.widget as RichText).text.toPlainText())
+    .join('\n')
+    .replaceAll(RegExp('[\u2066-\u2069]'), '');
+
+/// The app goes away and comes back later.
+Future<void> leave(WidgetTester tester) => tester.pumpWidget(const SizedBox());

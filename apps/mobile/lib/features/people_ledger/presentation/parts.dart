@@ -145,13 +145,13 @@ class FactRow extends StatelessWidget {
   final bool strong;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpacing.touch, minWidth: double.infinity),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding, vertical: AppSpacing.md),
-        child: MergeSemantics(
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.touch, minWidth: double.infinity),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding, vertical: AppSpacing.md),
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
