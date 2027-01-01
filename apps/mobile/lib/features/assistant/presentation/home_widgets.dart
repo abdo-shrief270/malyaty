@@ -182,10 +182,12 @@ class _MonthInsightState extends ConsumerState<_MonthInsight> with InFront {
         InsightStatus.failed => [
           NoticeCard(
             key: const Key('insight-failed'),
-            message: context.t(
+            message: context.t(switch (insight.problem) {
+              AnswerProblem.refused => 'assistant.insight.refused',
+              AnswerProblem.paused => 'assistant.failed.paused',
               // It is no chat that could be shortened.
-              insight.problem == AnswerProblem.refused ? 'assistant.insight.refused' : 'assistant.failed.unavailable',
-            ),
+              _ => 'assistant.failed.unavailable',
+            }),
           ),
         ],
         InsightStatus.thinking when _isLost => [

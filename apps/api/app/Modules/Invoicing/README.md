@@ -32,7 +32,9 @@ When a draft then gives such a number up (deleted, or another one or none typed)
 
 `Actions\SendInvoice` counts the mail towards both limits (`config/invoicing.php`), issues a draft, notes who it went to, and queues
 `Jobs\SendInvoiceMail` for after the commit. The count is in Redis: it is given back when the transaction is rolled back, also one
-around the Action, so the chat can try a send. The job is encrypted. It makes the PDF, and what it throws never repeats an address:
+around the Action, so the chat can try a send. The job is encrypted. It sends nothing when the invoice was cancelled, when the
+sender may not send it any more, or when it was sent to the same address again since (`mailed_to`): a mail that failed can be
+tried again days later. It makes the PDF, and what it throws never repeats an address:
 that would end in the log. An address the mailer would refuse is refused before the invoice is issued, that of the client
 too. What somebody typed is escaped and never becomes a link. Neither the activity log nor any event
 says where it went.

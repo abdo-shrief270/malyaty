@@ -117,6 +117,7 @@ export default defineNuxtPlugin(() => {
   it (`safe_to_spend`). `tile` is a stat tile that goes with it, `place` how far up a card stands while the member has no order
   of their own. Without a hero on the page none of it does anything.
 - A quick action has `to`, or `run()` to open something. The first one is the primary tile.
+- `registerTopLine(component)` puts one line over every page under `/app`. One layer has it: Announcements.
 - `registerFirstStep('/app/accounts/start')` says where a new workspace opens. One layer has it: Accounts.
 - Name the module with the messages `modules.<key>.name` and `.description` (features page, permissions).
 - Paths in a registration have no language prefix. In templates use `localePath('/app/...')`.

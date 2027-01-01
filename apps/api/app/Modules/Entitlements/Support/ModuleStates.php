@@ -12,7 +12,8 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
  *   enabled      plan, workspace and role all allow it
  *   available    off, and could be switched on by someone with rights
  *   hidden       on, but this member hid it for themself
- *   unavailable  the plan, the type of workspace or the member's role forbids it (`reason` says which)
+ *   unavailable  the plan, the type of workspace or the member's role forbids it (`reason` says which),
+ *                or it would be on and is stopped for everybody for now (`paused`, with a `message` for people)
  */
 final class ModuleStates
 {
@@ -26,6 +27,8 @@ final class ModuleStates
 
     public const string REASON_ROLE = 'role';
 
+    public const string REASON_PAUSED = 'paused';
+
     public function __construct(
         private readonly ModuleRegistry $modules,
         private readonly WorkspaceEntitlements $entitlements,
@@ -34,7 +37,7 @@ final class ModuleStates
 
     /**
      * @param  list<string>  $hiddenModules  the member's own `hidden_modules`
-     * @return array<string, array{state: string, reason?: string}>
+     * @return array<string, array{state: string, reason?: string, message?: string}>
      */
     public function all(array $hiddenModules): array
     {
@@ -48,7 +51,7 @@ final class ModuleStates
 
     /**
      * @param  list<string>  $hiddenModules
-     * @return array{state: string, reason?: string}
+     * @return array{state: string, reason?: string, message?: string}
      */
     public function of(Manifest $manifest, array $hiddenModules): array
     {
@@ -59,6 +62,11 @@ final class ModuleStates
 
         if (! $manifest->alwaysOn() && ! $this->entitlements->switchedOn($manifest->key)) {
             return ['state' => self::AVAILABLE];
+        }
+
+        $paused = $this->entitlements->pausedMessage($manifest->key);
+        if ($paused !== null) {
+            return ['state' => self::UNAVAILABLE, 'reason' => self::REASON_PAUSED, 'message' => $paused];
         }
 
         // Core modules cannot be hidden: the app has no home without them.

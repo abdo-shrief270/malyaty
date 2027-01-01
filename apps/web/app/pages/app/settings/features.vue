@@ -24,7 +24,7 @@ const canManage = computed(() => can('entitlements.manage'))
 
 function fromCapabilities(): Module[] {
   return Object.entries(capabilities.value?.modules ?? {})
-    .filter(([, module]) => module.state !== 'unavailable')
+    .filter(([, module]) => module.state !== 'unavailable' || module.reason === 'paused')
     .map(([key, module]) => ({
       key,
       core: false,
@@ -32,7 +32,8 @@ function fromCapabilities(): Module[] {
       required_by: [],
       workspace_types: [],
       state: module.state,
-      reason: null,
+      reason: module.reason ?? null,
+      message: module.message ?? null,
       enabled: module.state !== 'available',
       enabled_via: null,
       hidden: module.state === 'hidden',
@@ -63,6 +64,9 @@ function stateOf(module: Module): { kind: 'positive' | 'neutral' | 'attention'; 
   if (module.state === 'hidden') return { kind: 'neutral', text: t('features.state.hidden') }
   return module.enabled ? { kind: 'positive', text: t('features.state.enabled') } : { kind: 'neutral', text: t('features.state.available') }
 }
+
+/** The features it needs. What else it needs is there for everybody. */
+const needs = (module: Module): string[] => module.requires.filter((key) => modules.data.value?.some((other) => other.key === key))
 
 const switchable = (module: Module): boolean => canManage.value && !module.core && module.state !== 'unavailable'
 const hideable = (module: Module): boolean => !module.core && module.enabled && module.state !== 'unavailable'
@@ -121,7 +125,8 @@ async function hideModule(module: Module, hidden: boolean): Promise<void> {
               <p class="text-row text-ink">{{ labels.moduleName(module.key) }}</p>
               <p v-if="labels.moduleDescription(module.key)" class="text-caption text-muted">{{ labels.moduleDescription(module.key) }}</p>
               <p class="mt-1"><UiStatus :kind="stateOf(module).kind" :data-testid="`module-state-${module.key}`">{{ stateOf(module).text }}</UiStatus></p>
-              <p v-if="module.requires.length" class="text-caption text-muted">{{ t('features.requires', { modules: labels.list(module.requires.map(labels.moduleName)) }) }}</p>
+              <p v-if="module.reason === 'paused' && module.message" class="text-caption text-ink" dir="auto">{{ module.message }}</p>
+              <p v-if="needs(module).length" class="text-caption text-muted">{{ t('features.requires', { modules: labels.list(needs(module).map(labels.moduleName)) }) }}</p>
               <p v-if="module.required_by.length" class="text-caption text-muted">{{ t('features.required_by', { modules: labels.list(module.required_by.map(labels.moduleName)) }) }}</p>
             </div>
             <div class="flex flex-col items-start gap-1">

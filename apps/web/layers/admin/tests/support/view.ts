@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { settle, type open } from '../../../../tests/support/nuxt'
 
 export type View = Awaited<ReturnType<typeof open>>
@@ -15,5 +16,24 @@ export async function confirm(view: View): Promise<void> {
   await settle()
 }
 
-/** Text without the invisible isolate marks around names (utils/isolate.ts). */
-export const plain = (text: string): string => text.replace(/[\u2068\u2069]/g, '')
+/** Text without the invisible isolate marks around names and amounts (utils/isolate.ts). */
+export const plain = (text: string): string => text.replace(/[\u2066-\u2069]/g, '')
+
+/**
+ * From now on the answers to these calls are made as before and wait until they are let through: what happens while
+ * somebody waits. `path` is that of the API, with its query.
+ */
+export function holdBack(method: string, path: string): () => Promise<void> {
+  const answer = globalThis.fetch
+  let letThrough = (): void => undefined
+  const held = new Promise<void>((resolve) => (letThrough = resolve))
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const response = await answer(input, init)
+    if ((init?.method ?? 'GET') === method && String(input).endsWith(`/api/v1${path}`)) await held
+    return response
+  })
+  return async () => {
+    letThrough()
+    await settle()
+  }
+}

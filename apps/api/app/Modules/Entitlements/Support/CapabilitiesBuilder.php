@@ -39,7 +39,7 @@ final class CapabilitiesBuilder
             $workspace->workspaceId(),
             $userId,
             // Of the plan only its modules shape this part; its limits are read fresh below.
-            [implode(',', $permissions), $plan->id, implode(',', $plan->modules), $this->modules->fingerprint(), (string) $tenant?->persona],
+            [implode(',', $permissions), $plan->id, implode(',', $plan->modules), $this->modules->fingerprint(), (string) $tenant?->persona, $this->entitlements->pausesFingerprint()],
             fn () => $this->ui(UserUiPrefs::of($userId), $tenant),
         );
 

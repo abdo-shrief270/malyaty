@@ -16,6 +16,7 @@ return [
     'server_error' => 'Something went wrong on our side. Try again shortly.',
     'workspace_forbidden' => 'You do not have access to this workspace.',
     'module_disabled' => 'This feature is switched off for this workspace.',
+    'module_paused' => 'This feature is resting while we fix something. What you recorded is safe.',
     'quota_exceeded' => 'You have reached the limit of your plan for this feature.',
     'idempotency_in_progress' => 'The same request is still being processed.',
     'idempotency_key_reused' => 'This Idempotency-Key was already used for a different request.',

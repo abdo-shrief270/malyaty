@@ -85,6 +85,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /exchange-rates/override:
     parameters:
@@ -115,6 +116,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     delete:
       operationId: removeExchangeRateOverride
       summary: Remove the workspace's own rate for a pair on a day
@@ -134,6 +136,7 @@ paths:
           description: "`not_found`: the workspace has no override for this pair on this day."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
 components:
   schemas:

@@ -3,6 +3,8 @@
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Ai\Models\AiConsent;
 use App\Modules\Ai\Models\AiJob;
+use App\Modules\Ai\Models\AiSettings;
+use App\Modules\Ai\Support\AiBudget;
 use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Ai\Support\SpokenMoney;
 use App\Modules\Assistant\Jobs\WriteInsightJob;
@@ -11,6 +13,8 @@ use App\Modules\Assistant\Support\CurrencyWords;
 use App\Modules\Assistant\Support\Figures;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Actions\SwitchModule;
+use App\Modules\Entitlements\Models\ModulePause;
+use App\Modules\Entitlements\Support\WorkspaceEntitlements;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -252,6 +256,56 @@ it('needs the agreement, a key and a credit', function () {
     config(['services.anthropic.key' => null]);
     askInsight($this)->assertApiError(503, 'ai_unavailable')->assertContract();
     expect($this->claude->requests)->toBe([]);
+});
+
+it('asks nothing and takes no credit while Claude is stopped, and can still be read', function () {
+    Transactions::expense($this->workspace, $this->cash, 1000);
+    $this->claude->gives([...month(), 'headline' => 'First']);
+    askInsight($this)->assertJsonPath('data.status', 'done');
+    AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);
+
+    askInsight($this)->assertApiError(503, 'ai_paused')->assertContract();
+    insight($this)->assertOk()->assertContract()->assertJsonPath('data.headline', 'First');
+    expect($this->claude->requests)->toHaveCount(1)->and(messagesCounted($this))->toBe(1);
+});
+
+it('gives the credit back when Claude is stopped before it is asked', function () {
+    Transactions::expense($this->workspace, $this->cash, 1000);
+    Queue::fake();
+    askInsight($this)->assertJsonPath('data.status', 'thinking');
+    AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);
+    Tenants::within($this->workspace, fn () => Queue::pushed(WriteInsightJob::class)->sole()->handle());
+
+    insight($this)->assertOk()->assertContract()->assertJsonPath('data.status', 'failed')->assertJsonPath('data.error', 'paused');
+    expect($this->claude->requests)->toBe([])->and(AiJob::query()->count())->toBe(0)->and(messagesCounted($this))->toBe(0);
+});
+
+it('costs nothing towards the limit when it fails', function () {
+    Transactions::expense($this->workspace, $this->cash, 1000);
+    AiSettings::query()->create(['id' => 1, 'monthly_limit_micros' => 1_000_000]);
+    AiJob::query()->create(['user_id' => $this->owner->id, 'kind' => 'assistant', 'status' => 'done', 'model' => 'claude-opus-5-6', 'cost_micros' => 999_999]);
+    $this->claude->fails(529, 'overloaded_error')->fails(529, 'overloaded_error')->timesOut();
+
+    foreach ([1, 2] as $ignored) {
+        askInsight($this)->assertJsonPath('data.error', 'unavailable');
+        expect(app(AiBudget::class)->pausedBecause())->toBeNull();
+    }
+    expect(AiJob::query()->where('kind', 'insight')->pluck('status')->all())->toBe(['failed', 'failed'])->and(messagesCounted($this))->toBe(0);
+});
+
+it('leaves out a feature that is paused for everybody', function () {
+    Features::enable($this->workspace, 'projects');
+    repeatingItem($this->workspace, $this->cash, ['title' => 'Rent', 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-04-01']]);
+    projectOf($this->workspace, contactOf($this->workspace, 'Nile'), ['name' => 'Website']);
+    Transactions::expense($this->workspace, $this->cash, 1000);
+    foreach (['scheduled', 'projects'] as $module) {
+        ModulePause::query()->create(['module_key' => $module, 'paused_at' => now()]);
+    }
+    app(WorkspaceEntitlements::class)->forget();
+    $this->claude->gives(month());
+
+    askInsight($this)->assertOk()->assertJsonPath('data.status', 'done');
+    expect(sent($this))->toHaveKey('spending')->not->toHaveKeys(['coming_up', 'projects'])->and(json_encode(sent($this)))->not->toContain('Rent')->not->toContain('Website');
 });
 
 it('takes the place of the one before, which stays when it cannot be asked for', function () {

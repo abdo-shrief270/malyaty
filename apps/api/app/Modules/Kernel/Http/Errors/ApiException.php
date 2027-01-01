@@ -67,6 +67,12 @@ class ApiException extends RuntimeException
         return self::make(429, 'quota_exceeded', null, ['metric' => $metric, 'resets_on' => $resetsOn]);
     }
 
+    /** `503 module_paused` with what people read (ModuleGate::pausedMessage()). */
+    public static function modulePaused(string $module, string $message): self
+    {
+        return self::make(503, 'module_paused', $message, ['module' => $module, 'message' => $message]);
+    }
+
     /** The translated message for a code, from the calling module's or the kernel's `errors` file. */
     public static function defaultMessage(string $code): string
     {

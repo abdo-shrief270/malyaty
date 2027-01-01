@@ -67,8 +67,9 @@ activity_log [Tenancy] T   (no updated_at)
 
 admin_audit_log [Admin]   (global, no updated_at)
   admin_id? fk users (null = console) | action
-  subject_type? (user, workspace, plan) | subject_id? | subject_label?
+  subject_type? (user, workspace, plan, module, feedback, announcement) | subject_id? | subject_label?
   changes jsonb | ip? | user_agent?
+                    -- what was typed about a user or a workspace goes with them
 
 admin_impersonations [Admin]   (global, no created_at or updated_at)
   admin_id fk users | user_id fk users | reason text | ip? | user_agent?
@@ -76,6 +77,10 @@ admin_impersonations [Admin]   (global, no created_at or updated_at)
   admin_device_id? fk user_devices   -- and among the admin's, before it
   started_at | expires_at | ended_at?
   ended_reason? enum(stopped,expired,session_ended)
+
+admin_user_notes [Admin]   (global, no created_at)
+  user_id unique fk users | note text | updated_by? fk users
+                    -- for support only: in no answer a user can get
 ```
 
 ## B. Entitlements and adaptive UI
@@ -90,6 +95,17 @@ workspace_subscriptions [Entitlements] T
 usage_counters [Entitlements] T
   metric string | period char(7) 'YYYY-MM' | value bigint
   unique(workspace_id, metric, period)
+
+workspace_allowances [Entitlements] T
+  metric | amount bigint > 0 | until? date | reason | given_by? fk users
+  unique(workspace_id, metric)
+                    -- on top of the plan's limit; until is the last day, in
+                    -- the workspace's timezone. Only the panel shows it
+
+module_pauses [Entitlements]   (global, no created_at or updated_at)
+  module_key unique | message_ar? | message_en? (null = standard sentence)
+  paused_by? fk users | paused_at
+                    -- a row is a module stopped for everybody
 
 workspace_modules [Entitlements] T
   module_key | enabled bool
@@ -323,6 +339,7 @@ invoices [Invoicing] T
   currency | subtotal_amount | discount_amount | total_amount
   status enum(draft,sent,partial,paid,void) | language enum(ar,en)
   notes? | due_id? | issued_at? | last_sent_at? | last_sent_to? | sent_count int
+  mailed_to jsonb?   -- for each address, the sent_count of the last mail to it
   sender jsonb? | client jsonb?   -- names and addresses as they were when issued
   unique(workspace_id, number)
   -- A draft is deleted for good, an issued one is only ever void. The PDF is
@@ -506,10 +523,15 @@ import_rows [Imports] T
   status enum(new,duplicate,imported,skipped,error) | transaction_id?
 
 ai_jobs [Ai]   (workspace_id? null during onboarding, so not a tenant table)
-  user_id fk | kind enum(receipt,text,voice,assistant,onboarding,insight)
+  user_id? fk | kind enum(receipt,text,voice,assistant,onboarding,insight)
   status enum(done,failed) | model | input_tokens int | output_tokens int
-  cost_micros bigint? | error?
-  -- what it cost, never what was said
+  cost_micros bigint? (null: not known) | error?
+  -- what it cost, never what was said. Stays when the person or the workspace is
+  -- removed for good, with both null
+
+ai_settings [Ai]   (one row for the platform, none until the first change)
+  is_enabled bool | monthly_limit_micros bigint? | updated_by fk users?
+  warned_for char(7)? | stopped_for char(7)? (month of the last email)
 
 ai_consents [Ai]
   user_id fk unique | version int | agreed_at
@@ -565,15 +587,38 @@ notification_preferences [Notifications] T
   unique(workspace_id, user_id, event_key)
 
 product_events [Analytics]   (global, append-only, no updated_at)
-  user_id? | workspace_id? | name | props jsonb | occurred_at
-  index(name, occurred_at)
+  user_id? | workspace_id? | name | props jsonb | occurred_at | once_key? unique
+  index(name, occurred_at), index(user_id, name, occurred_at)
+  -- app.used and module.used { module }: once a day, for 400 days. occurred_at is
+  -- the start of that day in the default timezone, never the moment
+
+announcements [Announcements]   (global)
+  text_ar? | text_en? (both once it is published) | audience enum(all,personal,freelance,company)
+  opens? (a page of the app) | starts_at? | ends_at? | published_at? (null: a draft)
+  created_by? fk users | updated_by? fk users
+  -- draft, planned, showing or ended is worked out, never stored. ends_at is before
+  -- starts_at only for one that was ended while it was planned
+
+announcement_people [Announcements]   (global, no timestamps)
+  announcement_id fk | user_id fk | seen_at | closed_at? | unique(announcement_id, user_id)
 
 feedback_items [Feedback]   (global)
-  user_id fk | workspace_id? | kind enum(bug,idea,other) | title | body
-  status enum(new,planned,done,declined)
+  user_id? (null: the person is gone, their public idea stayed)
+  workspace_id? fk (null on delete; where they were when they wrote)
+  kind enum(bug,idea,other) | title | body?
+  status enum(new,planned,done,declined) | is_public bool (ideas only)
+  page? (the name of the page, no ids) | platform enum(web,android,ios)
+  locale | answer? | answered_at? | answer_emailed bool? (null: no answer) | admin_note?
 
-feedback_votes [Feedback]
+feedback_votes [Feedback]   (global, no updated_at)
   item_id fk | user_id fk | unique(item_id, user_id)
+
+mail_days [Operations]   (global, no id or timestamps)
+  day date pk (UTC) | sent int (one for each address) | last_at
+
+timed_tasks [Operations]   (global, no id or timestamps; the schedule, as the console last saw it)
+  key pk (the command or the job) | expression | timezone
+  last_run_at? | last_result? enum(ok,failed)
 
 referral_codes [Feedback]
   user_id fk unique | code unique

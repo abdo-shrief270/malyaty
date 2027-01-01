@@ -14,7 +14,7 @@ paths:
       description: >-
         The only source web and mobile build navigation, dashboard, quick actions and optional form fields from.
         Open to every active member. Fetch it again after switching workspace, after changing modules or UI
-        preferences, and when a call answers `403 module_disabled`. The answer is the object itself, without a
+        preferences, and when a call answers `403 module_disabled` or `503 module_paused`. The answer is the object itself, without a
         `data` envelope.
       security: [{ session: [] }, { token: [] }]
       responses:
@@ -129,7 +129,7 @@ paths:
       - { $ref: "#/components/parameters/WorkspaceId" }
     get:
       operationId: listUsage
-      summary: Usage against the limits of the plan
+      summary: Usage against the limits of the workspace
       description: Needs `entitlements.view`.
       security: [{ session: [] }, { token: [] }]
       responses:
@@ -150,7 +150,7 @@ paths:
                       properties:
                         metric: { type: string, description: "`ai_credits`, `storage_bytes`, `webhook_events`, `api_requests` or `members`." }
                         used: { type: integer }
-                        limit: { type: [integer, "null"], description: Null when the plan does not limit the metric. }
+                        limit: { type: [integer, "null"], description: "What the workspace may use: usually the limit of its plan, sometimes more. Null when there is no limit." }
                         period: { type: [string, "null"], description: "`YYYY-MM` or `YYYY-MM-DD`; null for a metric that does not reset." }
                         resets_on: { type: [string, "null"], format: date, description: The day the usage starts again from zero. }
                   meta:
@@ -170,7 +170,7 @@ components:
   schemas:
     Module:
       type: object
-      required: [key, core, requires, required_by, workspace_types, state, reason, enabled, enabled_via, hidden]
+      required: [key, core, requires, required_by, workspace_types, state, reason, message, enabled, enabled_via, hidden]
       additionalProperties: false
       properties:
         key: { type: string }
@@ -179,8 +179,9 @@ components:
         required_by: { type: array, items: { type: string }, description: Modules that are on and need this one. }
         workspace_types: { type: array, items: { type: string, enum: [personal, business] } }
         state: { type: string, enum: [enabled, available, hidden, unavailable] }
-        reason: { type: [string, "null"], enum: [plan, workspace_type, role, null] }
-        enabled: { type: boolean, description: On for the workspace. }
+        reason: { type: [string, "null"], enum: [plan, workspace_type, role, paused, null], description: "Only with `unavailable`. `paused`: it would be on for this member, and we stopped it for everybody for now." }
+        message: { type: [string, "null"], description: "Only with `paused`: what to tell people, in the request language." }
+        enabled: { type: boolean, description: "On for the workspace, also while it is paused." }
         enabled_via: { type: [string, "null"], enum: [onboarding, manual, auto, suggestion, null] }
         hidden: { type: boolean, description: This member hid it for themself. }
     UiPrefs:

@@ -2,7 +2,7 @@ import type { Locale, MemberStatus, RoleSummary, Workspace, WorkspaceType } from
 
 // Shapes of the super-admin endpoints, written from /packages/contracts/openapi/admin.yaml. Keep them in step with it.
 
-export type AdminSection = 'users' | 'workspaces' | 'plans' | 'modules' | 'audit_log'
+export type AdminSection = 'growth' | 'feedback' | 'users' | 'workspaces' | 'plans' | 'modules' | 'ai' | 'announcements' | 'system' | 'audit_log'
 
 export interface AdminUserRef {
   id: string
@@ -59,9 +59,17 @@ export interface AdminDevice {
   created_at: string
 }
 
+/** What admins keep about a user. The user never sees it. */
+export interface AdminSupportNote {
+  note: string
+  updated_by: AdminUserRef | null
+  updated_at: string
+}
+
 export interface AdminUserDetail extends AdminUser {
   workspaces: AdminUserWorkspace[]
   devices: AdminDevice[]
+  support_note: AdminSupportNote | null
 }
 
 export interface AdminPlanRef {
@@ -89,6 +97,12 @@ export interface AdminWorkspace {
   created_at: string
 }
 
+/** One of GET /admin/workspaces. */
+export interface AdminWorkspaceRow extends AdminWorkspace {
+  /** The metrics it is close to the limit of, or at it. Null unless the list was asked for those. */
+  near_limits: string[] | null
+}
+
 export interface AdminWorkspaceMember {
   id: string
   /** Null for an invitation nobody accepted yet. */
@@ -99,11 +113,23 @@ export interface AdminWorkspaceMember {
   joined_at: string | null
 }
 
+/** What a super-admin gave a workspace on top of its plan. */
+export interface AdminAllowance {
+  amount: number
+  /** The last day it counts, in the timezone of the workspace. Null: until it is taken back. */
+  until: string | null
+  reason: string
+  given_by: AdminUserRef | null
+  given_at: string
+}
+
 export interface AdminUsage {
   metric: string
   used: number
-  /** Null when the plan does not limit the metric. */
+  /** What may be used now: the plan and what was given. Null when the plan does not limit the metric. */
   limit: number | null
+  plan_limit: number | null
+  allowance: AdminAllowance | null
   period: string | null
   resets_on: string | null
 }
@@ -170,8 +196,10 @@ export interface AdminModule {
   workspace_types: WorkspaceType[]
   /** Keys of the plans that include it. */
   plans: string[]
-  /** Open workspaces that have it on. */
+  /** Open workspaces that have it on, also while it is paused. */
   workspaces_enabled: number
+  /** Stopped for everybody, with what people read, the standard sentence included. */
+  pause: { since: string; by: AdminUserRef | null; message: Record<Locale, string> } | null
 }
 
 export interface AdminModulesResult {
@@ -179,7 +207,7 @@ export interface AdminModulesResult {
   meta: { workspaces: number }
 }
 
-export type AuditSubjectType = 'user' | 'workspace' | 'plan'
+export type AuditSubjectType = 'user' | 'workspace' | 'plan' | 'module' | 'feedback' | 'announcement'
 
 export interface AdminAuditEntry {
   id: string

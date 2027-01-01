@@ -8,6 +8,6 @@ use App\Modules\AccountData\AccountDataServiceProvider;
 return [
     'key' => 'account_data',
     'system' => true,
-    'requires' => ['auth', 'admin', 'tenancy', 'entitlements'],
+    'requires' => ['auth', 'admin', 'tenancy', 'entitlements', 'feedback'],
     'providers' => [AccountDataServiceProvider::class],
 ];

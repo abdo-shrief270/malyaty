@@ -20,7 +20,7 @@ paths:
         Needs `attachments.create` and the right to change the record. A record that does not exist, is in another
         workspace, belongs to a module that is switched off, or that the caller may not see answers the same
         `422 validation_failed` on `attachable_id`; a record the caller sees but may not change answers
-        `403 forbidden`.
+        `403 forbidden`. While its module is paused the answer is `503 module_paused`, as from the module's own routes.
 
 
         Accepted: JPEG, PNG, WebP, HEIC and HEIF images, PDF, Word (.docx), Excel (.xlsx), CSV and plain text, up to
@@ -66,7 +66,7 @@ paths:
             than 30 uploads in a minute.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "503":
-          description: "`service_unavailable`: the file could not be stored. Nothing was kept; try again."
+          description: "`service_unavailable`: the file could not be stored. Nothing was kept; try again. Or `module_paused`, with the details of ModulePaused."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /attachments/{id}:
@@ -87,6 +87,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     delete:
       operationId: deleteAttachment
       summary: Delete a file for good
@@ -99,6 +100,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /attachments/{id}/download:
     parameters:
@@ -134,6 +136,7 @@ paths:
           description: "`forbidden`: the link was changed or has expired. Ask GET /attachments/{id} for a new one."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
 components:
   schemas:

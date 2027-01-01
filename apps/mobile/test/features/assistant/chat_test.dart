@@ -2,6 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:malyaty/core/api/json.dart';
 import 'package:malyaty/core/widgets/widgets.dart';
 import 'package:malyaty/features/ai/ai_feature.dart';
+import 'package:malyaty/features/invoicing/invoicing_feature.dart' show invoicesChangesProvider;
+import 'package:malyaty/features/projects/projects_feature.dart' show projectChangesProvider;
+import 'package:malyaty/features/scheduled/scheduled_feature.dart' show scheduledChangesProvider;
+import 'package:malyaty/features/time_tracking/time_tracking_feature.dart' show timeChangesProvider;
 import 'package:malyaty/features/transactions/transactions_feature.dart';
 
 import '../../support/fakes.dart';
@@ -202,29 +206,48 @@ void main() {
   testWidgets('after a card everything else loads again', (tester) async {
     final h = AssistantHarness();
     await h.openEarlier(tester, [_asked, _card()]);
-    final before = h.container.read(transactionChangesProvider);
+    final changes = [
+      transactionChangesProvider,
+      projectChangesProvider,
+      timeChangesProvider,
+      invoicesChangesProvider,
+      scheduledChangesProvider,
+    ];
+    final before = changes.map(h.container.read<Object?>).toList();
     final capabilities = h.api.sent('GET /me/capabilities').length;
     await tapVisible(tester, key('card-confirm'));
-    expect(h.container.read(transactionChangesProvider), isNot(same(before)));
+    for (final (index, provider) in changes.indexed) {
+      expect(h.container.read<Object?>(provider), isNot(same(before[index])));
+    }
     expect(h.api.sent('GET /me/capabilities').length, greaterThan(capabilities));
   });
 
-  testWidgets('opens what was made where this app has a screen for it', (tester) async {
+  for (final (type, request) in [
+    ('transaction', 'GET /transactions/X1'),
+    ('project', 'GET /projects/X1'),
+    ('invoice', 'GET /invoices/X1'),
+    ('scheduled', 'GET /scheduled-items/X1'),
+    ('time_entry', 'GET /time-entries'),
+  ]) {
+    testWidgets('opens what was made: $type', (tester) async {
+      final h = AssistantHarness();
+      await h.openEarlier(tester, [
+        _asked,
+        _card(actionJson(status: 'done', link: {'type': type, 'id': 'X1'})),
+      ]);
+      await tapVisible(tester, key('card-open'));
+      expect(h.api.sent(request), isNotEmpty);
+    });
+  }
+
+  testWidgets('offers nothing to open where this app has no screen for it', (tester) async {
     final h = AssistantHarness();
     await h.openEarlier(tester, [
       _asked,
-      messageJson(
-        'M2',
-        content: 'Saved.',
-        actions: [
-          actionJson(status: 'done', link: {'type': 'project', 'id': 'P1'}),
-          actionJson(id: 'A2', status: 'done', link: {'type': 'transaction', 'id': 'T1'}),
-        ],
-      ),
+      _card(actionJson(status: 'done', link: {'type': 'spaceship', 'id': 'X1'})),
     ]);
-    expect(key('card-open'), findsOneWidget);
-    await tapVisible(tester, key('card-open'));
-    expect(h.api.sent('GET /transactions/T1'), hasLength(1));
+    expect(key('card-done'), findsOneWidget);
+    expect(key('card-open'), findsNothing);
   });
 
   testWidgets('nobody approves an amount that is hidden', (tester) async {
@@ -314,6 +337,13 @@ void main() {
     expect(find.text(a('assistant.failed.unavailable')), findsOneWidget);
     await tapVisible(tester, find.text(text('common.try_again')));
     expect(h.api.lastBody('POST /assistant/conversations/C1/messages'), {'text': 'I paid 500 for internet'});
+  });
+
+  testWidgets('says that Claude was stopped for everybody', (tester) async {
+    final h = AssistantHarness();
+    await h.openEarlier(tester, [_asked, messageJson('M2', status: 'failed', error: 'paused')]);
+    expect(find.text(a('assistant.failed.paused')), findsOneWidget);
+    expect(find.text(a('assistant.failed.unavailable')), findsNothing);
   });
 
   testWidgets('what Claude refused is not asked again, and a chat that got too long is left', (tester) async {
