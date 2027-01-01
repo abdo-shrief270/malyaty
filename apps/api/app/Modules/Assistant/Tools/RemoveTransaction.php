@@ -40,6 +40,7 @@ final class RemoveTransaction extends WriteTool
         $isDraft = $transaction['status'] === 'draft';
         // Only from a posted one something can be put aside. It leaves the goal with it.
         $goals = $transaction['status'] === 'posted' ? GoalCards::all($api) : [];
+        $zakat = $transaction['type'] === 'expense' ? ZakatCards::years($api) : [];
         $isDraft ? $api->ask('DELETE', $path) : $api->ask('POST', $path.'/void', $input->only('reason'));
 
         $paysDue = ($transaction['in_use_by']['module'] ?? null) === 'contacts';
@@ -57,6 +58,6 @@ final class RemoveTransaction extends WriteTool
         $card->row('contact', $transaction['contact']['name'] ?? null)->row('date', $transaction['occurred_on'], 'date')
             ->row('reason', $isDraft ? null : $input->text('reason'));
 
-        return GoalCards::changed($card, $goals, $api);
+        return ZakatCards::changed(GoalCards::changed($card, $goals, $api), $zakat, $api);
     }
 }

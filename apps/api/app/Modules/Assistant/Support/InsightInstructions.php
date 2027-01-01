@@ -19,6 +19,7 @@ final class InsightInstructions
         - `budgets` is the plan: `planned` is what was set for that month, `over_by` how much more was spent than there was, `left` what is left of it.
         - Where `from_the_month_before` is there, it is counted in `left`, `over_by` and `used`: it is what was left of the months before, or, with a minus, what was spent too much in them. So say of `left` and `over_by` that this money is counted in, and never that the month alone was over its plan by that much or has that much left of it. Compare `spent` with `planned` for that, without a figure.
         - `goals` is what the user saves for: `put_aside` is what was put aside in that month, `today` how far each is now.
+        - `net_worth` is all the user owns, such as money, gold and a home, less what they owe. It also moves with prices and estimates, so never call its `difference` saved or earned.
         - In `owed`, a `kind` marks money that was lent or borrowed (`loan`) or paid for others (`shared_expense`). When it is paid it is neither income nor spending, so never call it that.
         - When currencies are in `left_out_currencies`, that total does not count them.
 

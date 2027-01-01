@@ -76,6 +76,12 @@ divide: the share it leaves open gets the rest in `SplitExpense`, which takes th
 What is owed is seen by everybody, also when the money is in a private account; then the card tells what the others see, and a recorded expense is not split without a title, because its description would be shown. These
 tools switch no module on, so they leave the workspace's row alone and take the order of locks of their module.
 
+What is owned (`SaveHolding`, `ShowWorth`): nothing of it is money in an account, and the card says so. `HoldingCards` reads what a certificate has planned in `scheduled` before and
+after, because somebody may have changed the plan on its own, and names the payouts that are cancelled while they wait.
+Zakat is its member's alone and about their faith. So Claude gets it only from `ShowZakat`, when they ask: never put it in `MonthFacts`, `Instructions::context()` or an answer of another tool. `MonthFacts` leaves out the
+line of its category too, and `ShowWorth` whether something counts for it. A card can name it (`ZakatCards`), because what stands on a card is not sent to Claude, only what it passed itself, in the same chat. The choices of what counts are written as a whole, so `SaveZakat` takes the turn of
+the member before it reads them; it locks nothing after that but their zakat. `PayZakat` keeps no zakat on the way, because that turn comes after the account.
+
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only
 through `POST /attachments`: while a card is prepared nothing is written to the disk (`FileStore::withoutWriting`), and after the tap
