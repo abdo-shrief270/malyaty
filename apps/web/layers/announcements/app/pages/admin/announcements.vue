@@ -4,9 +4,9 @@ import type { ApiData, ApiPage } from '~/types/api'
 
 // The line at the top of the app (GET /admin/announcements): write one, see it as people will, and what became of the others.
 // Times are typed and shown in the time zone of this browser.
-const { t, te, locale } = useI18n()
+const { t, locale } = useI18n()
 const localePath = useLocalePath()
-const router = useRouter()
+const pageName = useAnnouncementPageName()
 const api = useAdminApi()
 const toasts = useToasts()
 
@@ -238,9 +238,9 @@ const busy = computed(() => save.pending.value || end.pending.value || remove.pe
 // --- choices and the preview --------------------------------------------------------------------------------------------
 const audiences = computed(() => (['all', 'personal', 'freelance', 'company'] as const).map((value) => ({ value, label: t(`announcements.admin.audience.${value}`) })))
 const pages = computed(() => {
-  const known = ANNOUNCEMENT_PAGES.flatMap(({ key, path }) => {
-    const label = navDefinition(key)?.label ?? `nav.${key}`
-    return te(label) && router.resolve(path).matched.length ? [{ value: path, label: t(label) }] : []
+  const known = ANNOUNCEMENT_PAGES.flatMap(({ path }) => {
+    const label = pageName(path)
+    return label ? [{ value: path, label }] : []
   })
   // One that was stored by other means stays as it is.
   const stored = editing.value?.opens

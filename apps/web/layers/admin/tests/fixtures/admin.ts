@@ -255,6 +255,9 @@ export const summaries: Record<string, { ar: string; en: string }> = {
   'workspace.allowance_given': { ar: 'أُعطيت مساحة العمل أكثر من باقتها', en: 'Workspace given more than its plan' },
   'user.note_changed': { ar: 'تغيّرت ملاحظة الدعم', en: 'Support note changed' },
   'system.task_retried': { ar: 'أُعيدت محاولة مهمة فاشلة', en: 'Failed task tried again' },
+  'system.task_removed': { ar: 'حُذفت مهمة فاشلة', en: 'Failed task removed' },
+  'announcement.created': { ar: 'أُنشئ إعلان', en: 'Announcement created' },
+  'ai.settings_changed': { ar: 'تغيّرت إعدادات Claude', en: 'Claude settings changed' },
   'announcement.updated': { ar: 'تغيّر إعلان', en: 'Announcement changed' },
   'feedback.updated': { ar: 'تغيّرت رسالة من مستخدم', en: 'Message from a user changed' },
   'plan.deleted': { ar: 'حذف باقة', en: 'Plan deleted' },
@@ -303,6 +306,19 @@ export const laterAudit: AdminAuditEntry[] = [
     subject: { type: 'announcement', id: id(220), label: 'Invoices are here' },
     changes: { audience: { old: 'all', new: 'freelance' }, text_ar: { old: null, new: 'الفواتير وصلت' }, ends_at: { old: '2026-12-31T22:00:00Z', new: null }, is_published: { old: false, new: true } },
   }),
+  entry(26, 'system.task_removed', english('system.task_removed'), { subject: null, changes: { task: 'send_queued_notifications:VerifyEmailNotification' } }),
+  entry(27, 'announcement.created', english('announcement.created'), {
+    subject: { type: 'announcement', id: id(221), label: 'Invoices are here' },
+    changes: {
+      text_ar: { old: null, new: null },
+      text_en: { old: null, new: 'Invoices are here' },
+      audience: { old: null, new: 'company' },
+      opens: { old: null, new: '/app/invoices' },
+      starts_at: { old: null, new: '2026-12-31T22:00:00Z' },
+      ends_at: { old: null, new: null },
+    },
+  }),
+  entry(28, 'ai.settings_changed', english('ai.settings_changed'), { subject: null, changes: { monthly_limit_micros: { old: null, new: 62_500_000 }, is_enabled: { old: false, new: true } } }),
   entry(25, 'feedback.updated', english('feedback.updated'), { subject: { type: 'feedback', id: id(200), label: 'The invoice PDF does not open' }, changes: { status: { old: 'new', new: 'planned' } } }),
 ]
 
@@ -319,7 +335,7 @@ export const feedbackSummary = {
 }
 export const nearLimit = { workspaces: 4, metrics: [{ metric: 'ai_credits', workspaces: 3 }, { metric: 'storage_bytes', workspaces: 1 }] }
 export const failedTasks = {
-  data: [{ id: '019b4c1e-6a51-7c1e-9d2f-3b1f6f0c2a11', key: 'send_queued_notifications:VerifyEmailNotification', failed_at: '2026-12-22T08:30:00Z', attempts: 3, reason: 'mail', exception: 'TransportException' }],
+  data: [{ id: '019b4c1e-6a51-7c1e-9d2f-3b1f6f0c2a11', key: 'send_queued_notifications:VerifyEmailNotification', failed_at: '2026-12-22T08:30:00Z', attempts: 3, reason: 'mail', exception: 'TransportException', can_retry: true }],
   meta: { next_cursor: '1', total: 2 },
 }
 export const claude = {
