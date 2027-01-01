@@ -171,7 +171,7 @@ it('tells only who may act on it, and nobody while the module is off or after th
     $gone->delete();
     ($this->item)('2027-01-11');
     ($this->due)('2027-01-11');
-    Features::disable($this->workspace, 'scheduled');
+    Features::disable($this->workspace, 'calendar', 'planning', 'forecast', 'scheduled');
     remind($this->workspace);
     expect(toldTo($this->workspace, $this->owner))->toBe(['due.soon']);
     Features::enable($this->workspace, 'scheduled');
@@ -210,7 +210,7 @@ it('says nothing any more about what the reader lost sight of', function () {
     expect(listFor($member, $this->workspace)[0]['title'])->toBe('Gift for Omar is due tomorrow');
 
     // The same with a role that lost the right, and a module that is off.
-    Features::disable($this->workspace, 'scheduled');
+    Features::disable($this->workspace, 'calendar', 'planning', 'forecast', 'scheduled');
     expect(listFor($member, $this->workspace)[0]['is_available'])->toBeFalse();
 });
 

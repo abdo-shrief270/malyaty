@@ -129,7 +129,7 @@ it('offers what the member can be told about, with the defaults', function () {
 
     // A viewer may act on nothing, and sees the papers of what they see.
     expect(array_column($of(Tenants::member($this->workspace, Role::VIEWER))['groups'], 'key'))->toBe(['attachments']);
-    Features::disable($this->workspace, 'scheduled');
+    Features::disable($this->workspace, 'calendar', 'planning', 'forecast', 'scheduled');
     expect(array_column($of($this->owner)['groups'], 'key'))->toBe(['dues', 'invoices', 'attachments']);
     $this->owner->forceFill(['email_verified_at' => null])->save();
     expect($of($this->owner)['email'])->toBe(['is_verified' => false]);

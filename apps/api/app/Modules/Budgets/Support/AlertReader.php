@@ -5,10 +5,12 @@ namespace App\Modules\Budgets\Support;
 use App\Modules\Auth\Models\User;
 use App\Modules\Budgets\Models\Budget;
 use App\Modules\Budgets\Models\BudgetAlert;
+use App\Modules\CostCenters\Models\CostCenter;
 use App\Modules\Kernel\Entitlements\ModuleGate;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Notifications\Support\Days;
 use App\Modules\Projects\Models\Project;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /** Reads alerts for the acting member: only theirs and those for everybody, by the names and the numbers they see now. */
@@ -29,7 +31,7 @@ final class AlertReader
             return $alerts;
         }
         $budgets = Budget::query()->ofScopes()->whereKey($alerts->where('subject_type', BudgetAlert::BUDGET)->pluck('subject_key'))->with(Budget::SHOWN)->get()->keyBy('id');
-        $projects = $this->projects($budgets);
+        $names = $this->names($budgets, Budget::PROJECT, 'projects', Project::query()) + $this->names($budgets, Budget::COST_CENTER, 'cost_centers', CostCenter::query());
         $categories = ExpenseCategories::read();
 
         $usages = [];
@@ -39,9 +41,7 @@ final class AlertReader
                 $alert->subject_type === BudgetAlert::GROUP => [$alert->subject_key, ''],
                 $alert->subject_type === BudgetAlert::ENVELOPE => [AlertReading::ENVELOPE, $categories->data($alert->subject_key)['name'] ?? null],
                 $budget?->scope_type === Budget::CATEGORY => [AlertReading::LIMIT, $budget->category?->name],
-                $budget?->scope_type === Budget::PROJECT => [AlertReading::LIMIT, $projects[(string) $budget->scope_id] ?? null],
-                // Their module does not exist yet, so nobody can say which one it is.
-                $budget?->scope_type === Budget::COST_CENTER => [AlertReading::COST_CENTER, ''],
+                $budget !== null => [AlertReading::LIMIT, $names[(string) $budget->scope_id] ?? null],
                 default => [null, null],
             };
             if ($kind === null || $name === null) {
@@ -60,16 +60,17 @@ final class AlertReader
     }
 
     /**
-     * The names of the projects the member may see. Projects is not in `requires`: see README.md.
+     * The names of the projects or the cost centers the member may see. Neither is in `requires`: see README.md.
      *
      * @param  Collection<array-key, Budget>  $budgets
+     * @param  Builder<covariant Project|CostCenter>  $named
      * @return array<string, string>
      */
-    private function projects(Collection $budgets): array
+    private function names(Collection $budgets, string $scope, string $module, Builder $named): array
     {
-        $ids = $budgets->where('scope_type', Budget::PROJECT)->pluck('scope_id')->all();
+        $ids = $budgets->where('scope_type', $scope)->pluck('scope_id')->all();
 
-        return $ids !== [] && $this->context->can('projects.view') && $this->modules->enabled('projects')
-            ? Project::query()->whereKey($ids)->pluck('name', 'id')->all() : [];
+        return $ids !== [] && $this->context->can("{$module}.view") && $this->modules->enabled($module)
+            ? $named->whereKey($ids)->pluck('name', 'id')->all() : [];
     }
 }
