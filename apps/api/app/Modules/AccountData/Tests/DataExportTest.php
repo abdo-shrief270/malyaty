@@ -81,6 +81,17 @@ function rowsOf(string $csv): array
     return $rows;
 }
 
+it('writes cells that run nothing, wherever a spreadsheet splits the lines', function () {
+    $path = (string) tempnam(sys_get_temp_dir(), 'csv-');
+    $csv = new Csv($path, ['Name', 'Amount', 'Yours']);
+    $csv->add(["x;=cmd|'/Ccalc'!A0", '-10.50', true]);
+    $csv->add([' =1', "-5\n", 7]);
+    $csv->add(['a;b', null, "Milk\n+1"]);
+    $csv->close();
+    expect((string) file_get_contents($path))->toBe("\u{FEFF}Name,Amount,Yours\n\"x;'=cmd|'/Ccalc'!A0\",-10.50,yes\n\"' =1\",\"'-5\n\",7\n\"a;b\",,\"Milk\n'+1\"\n");
+    unlink($path);
+});
+
 it('gives the owner everything they see in their workspace, and nobody\'s private things', function () {
     $user = User::factory()->create(['name' => 'Nour', 'email' => 'nour@example.test', 'locale' => 'en']);
     $workspace = Tenants::workspace($user, ['name' => 'بيت/نور']);

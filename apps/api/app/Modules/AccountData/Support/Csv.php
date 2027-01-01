@@ -3,6 +3,7 @@
 namespace App\Modules\AccountData\Support;
 
 use App\Modules\Kernel\Money\Money;
+use App\Modules\Reports\Files\CsvLine;
 use RuntimeException;
 
 /**
@@ -33,9 +34,7 @@ final class Csv
      */
     public function add(array $cells): void
     {
-        if (fputcsv($this->handle, array_map(self::cell(...), $cells), ',', '"', '') === false) {
-            throw new RuntimeException('Could not write a file of the export.');
-        }
+        CsvLine::write($this->handle, array_map(self::cell(...), $cells));
     }
 
     public function close(): void
@@ -60,7 +59,7 @@ final class Csv
         }
         $text = (string) $value;
 
-        // A number may start with a minus. Anything else that starts like a formula gets an apostrophe in front.
-        return preg_match('/^[=+\-@\t\r]/', $text) === 1 && preg_match('/^-?\d+(\.\d+)?$/', $text) !== 1 ? "'".$text : $text;
+        // A number may start with a minus.
+        return preg_match('/^-?\d+(\.\d+)?\z/', $text) === 1 ? $text : CsvLine::text($text);
     }
 }
