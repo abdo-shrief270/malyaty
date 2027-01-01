@@ -35,7 +35,7 @@ const keyOf = (entry: CustomEntry): string => entry.id ?? entry.period?.from ?? 
         <UiMoney v-bind="report.total.amount" class="max-w-full flex-wrap text-section [&>.ltr-run]:break-all" data-testid="custom-total" />
       </template>
       <p v-if="isEmpty" class="text-body text-muted" data-testid="custom-empty">{{ t(`reports.make.empty.${report.show}`) }}</p>
-      <ul v-else class="mt-1 lg:mt-2.5" :class="isFlow ? 'flex flex-col gap-4' : 'custom-lines'">
+      <ul v-else class="pt-1 lg:pt-1.5" :class="isFlow ? 'flex flex-col gap-4' : 'custom-lines'">
         <li v-for="entry in report.entries" :key="keyOf(entry)" :class="{ 'custom-line': !isFlow }" :data-entry="keyOf(entry)">
           <div v-if="isFlow" class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
             <bdi class="min-w-0 break-words text-body text-ink">{{ entry.name }}</bdi>
