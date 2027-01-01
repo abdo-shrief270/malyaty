@@ -8,9 +8,9 @@
 #
 # HOW IT IS WORKED OUT, unless the profile says otherwise
 # - Counts: the money in cash, bank and wallet accounts, the holdings marked `is_zakatable` (gold, certificates and deposits from the start) at what they are worth today, and what others
-#   still owe the workspace (open receivable dues). Not the car and not the home.
-# - Less: what is owed now, which is cards and accounts below zero and the payable dues without a day or with one in the next twelve months. Not what other modules know of
-#   (instalments): those are paid over years.
+#   still owe (open receivable dues, and what is left of a loan that is paid back to them in parts). Not the car and not the home.
+# - Less: what is owed now, which is cards and accounts below zero, the payable dues without a day or with one in the next twelve months, and of loans and instalments with a plan the payments
+#   that are to pay by today, with their interest. Not the payments to come: those are paid over years.
 # - Nothing is due below the NISAB: the price of 85 g of 21 karat gold or of 595 g of silver today, by `GET /metal-prices` (the world price, or the workspace's own).
 # - Otherwise 2.5% of the whole for a hijri year (354 days) and 2.577% for a gregorian one, rounded half up.
 # - The hijri day is that of the Umm al-Qura calendar.
@@ -188,7 +188,7 @@ components:
   schemas:
     NisabBasis: { type: string, enum: [gold, silver], description: "`gold`: 85 g of 21 karat gold, the default. `silver`: 595 g of silver, which is far less." }
     ZakatCalendar: { type: string, enum: [hijri, gregorian], description: "`hijri` is the default." }
-    ZakatChoiceType: { type: string, enum: [account, holding, due] }
+    ZakatChoiceType: { type: string, enum: [account, holding, due, scheduled_item], description: "`scheduled_item`: a loan or something paid in instalments." }
     HijriDate:
       type: object
       required: [year, month, day, text]
@@ -217,7 +217,7 @@ components:
         kind:
           type: string
           enum: [accounts, certificate, deposit, gold, vehicle, property, equipment, other, receivables, owed_accounts, payables]
-          description: "`accounts`: money in accounts. The types of holdings. `receivables`: owed to the workspace. Below them what is taken off: `owed_accounts` for cards and accounts below zero, `payables` for dues."
+          description: "`accounts`: money in accounts. The types of holdings. `receivables`: owed to the workspace. Below them what is taken off: `owed_accounts` for cards and accounts below zero, `payables` for dues and for payments of loans and instalments."
         count: { type: integer }
         amount: { $ref: "#/components/schemas/Money", description: "Above zero, in the currency of the workspace. That of `owed_accounts` and `payables` is taken off." }
         items:
@@ -231,7 +231,7 @@ components:
               type: { $ref: "#/components/schemas/ZakatChoiceType" }
               id: { $ref: "#/components/schemas/Ulid" }
               name: { type: string }
-              person: { type: [string, "null"], description: Whom a due is with. }
+              person: { type: [string, "null"], description: Whom a due or a loan is with. }
               due_on: { type: [string, "null"], format: date }
               grams: { type: [string, "null"] }
               karat: { type: [integer, "null"] }
@@ -269,7 +269,7 @@ components:
         hawl_starts_on_hijri: { anyOf: [{ $ref: "#/components/schemas/HijriDate" }, { type: "null" }] }
         choices:
           type: array
-          description: Everything that can count or be taken off and is worth something, accounts first, then holdings, then dues.
+          description: Everything that can count or be taken off and is worth something, accounts first, then holdings, dues, and loans and instalments.
           items:
             type: object
             required: [type, id, name, kind, amount, is_deducted, counts, by_default]
@@ -278,7 +278,7 @@ components:
               type: { $ref: "#/components/schemas/ZakatChoiceType" }
               id: { $ref: "#/components/schemas/Ulid" }
               name: { type: string }
-              kind: { type: string, description: "The type of the account or the holding, or the direction of the due." }
+              kind: { type: string, description: "The type of the account or the holding, the direction of the due, or the kind of the scheduled item." }
               amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Above zero, in the currency of the workspace. Null without a rate or a price." }
               is_deducted: { type: boolean, description: True for what is owed. }
               counts: { type: boolean, description: Whether it is part of the estimate now. }

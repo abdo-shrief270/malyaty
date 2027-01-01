@@ -7,8 +7,11 @@ use App\Modules\Contacts\Models\Due;
 use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Holdings\Models\Holding;
 use App\Modules\Holdings\Support\HoldingWorth;
+use App\Modules\Kernel\Entitlements\ModuleGate;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Scheduled\Models\ScheduledItem;
+use App\Modules\Scheduled\Support\OpenDebt;
 use App\Modules\Zakat\Models\ZakatProfile;
 use Carbon\CarbonImmutable;
 
@@ -21,10 +24,16 @@ final class Wealth
     /** What is to pay within a year is owed now. */
     private const int MONTHS_AHEAD = 12;
 
-    public function __construct(private readonly WorkspaceContext $context, private readonly ExchangeRates $rates, private readonly HoldingWorth $worth) {}
+    public function __construct(
+        private readonly WorkspaceContext $context,
+        private readonly ExchangeRates $rates,
+        private readonly HoldingWorth $worth,
+        private readonly ModuleGate $modules,
+        private readonly OpenDebt $debts,
+    ) {}
 
     /**
-     * @return list<Item> accounts, holdings and dues, what is worth nothing left out
+     * @return list<Item> accounts, holdings, dues and what is paid in parts; what is worth nothing left out
      */
     public function of(ZakatProfile $profile): array
     {
@@ -35,9 +44,10 @@ final class Wealth
             ? Holding::query()->visibleTo($userId)->archived(false)->orderBy('name')->orderBy('id')->get()->all() : [];
         $this->worth->give($holdings);
         $dues = $this->context->can('dues.view') ? Due::query()->outstanding()->with('contact')->orderBy('id')->get()->all() : [];
+        $debts = $this->context->can('scheduled.view') && $this->modules->enabled('scheduled') ? $this->debts->of($userId) : [];
 
         $today = $this->rates->today();
-        $rates = $this->rates->against($this->context->requireWorkspace()->baseCurrency(), array_values(array_unique([...array_column($accounts, 'currency'), ...array_column($dues, 'currency')])), $today);
+        $rates = $this->rates->against($this->context->requireWorkspace()->baseCurrency(), array_values(array_unique([...array_column($accounts, 'currency'), ...array_column($dues, 'currency'), ...array_column(array_column($debts, 'item'), 'currency')])), $today);
         $inBase = fn (Money $amount): ?Money => HoldingWorth::converted($amount, $rates[$amount->currency] ?? null);
         $soon = CarbonImmutable::parse($today, 'UTC')->addMonthsNoOverflow(self::MONTHS_AHEAD)->format('Y-m-d');
         $counts = fn (string $type, string $id, bool $byDefault): bool => $profile->rules[$type][$id] ?? $byDefault;
@@ -69,6 +79,18 @@ final class Wealth
                 Item::DUE, $due->id, $due->title, $due->direction, $isOwed ? 'payables' : 'receivables', $due->currency,
                 $inBase($due->remaining()), $isOwed, $byDefault, $counts(Item::DUE, $due->id, $byDefault), person: $due->contact->name, dueOn: $due->due_on,
             );
+        }
+
+        foreach ($debts as ['item' => $item, 'left' => $left, 'due' => $due, 'next_on' => $nextOn]) {
+            // Of what they pay off, only what is to pay by today: the rest is paid over years. Of what others pay back to them, all that is left.
+            $isOwed = $item->direction === ScheduledItem::OUTFLOW;
+            $amount = $isOwed ? $due : $left;
+            if ($amount > 0) {
+                $items[] = new Item(
+                    Item::SCHEDULED, $item->id, $item->title, $item->kind, $isOwed ? 'payables' : 'receivables', $item->currency,
+                    $inBase(Money::of($amount, $item->currency)), $isOwed, true, $counts(Item::SCHEDULED, $item->id, true), person: $item->contact?->name, dueOn: $nextOn,
+                );
+            }
         }
 
         return $items;

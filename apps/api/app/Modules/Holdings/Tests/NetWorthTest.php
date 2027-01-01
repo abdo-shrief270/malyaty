@@ -10,11 +10,13 @@ use App\Modules\Holdings\Support\Liabilities;
 use App\Modules\Holdings\Support\Liability;
 use App\Modules\Holdings\Testing\Metals;
 use App\Modules\Kernel\Money\Money;
+use App\Modules\Scheduled\Actions\ConfirmOccurrence;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
 
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../Reports/Tests/Helpers.php';
+require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 
 beforeEach(function () {
     $this->travelTo('2026-10-15 09:00:00');
@@ -58,9 +60,51 @@ it('is the figures of the screen', function () {
     // What another module knows is asked only while it is on, and only for who may see it.
     $role = Tenants::role($this->workspace, 'Some', ['holdings.view']);
     $some = ($this->netWorth)(Tenants::member($this->workspace, $role));
-    expect($some['owes'])->toBe([])->and($some['leaves_out'])->toBe(['accounts', 'dues'])->and(array_column($some['owns'], 'kind'))->toBe(['vehicle', 'certificate', 'gold']);
+    expect($some['owes'])->toBe([])->and($some['leaves_out'])->toBe(['accounts', 'dues', 'scheduled'])->and(array_column($some['owns'], 'kind'))->toBe(['vehicle', 'certificate', 'gold']);
     Features::disable($this->workspace, 'goals');
     expect(array_column(($this->netWorth)()['owes'], 'kind'))->toBe(['account', 'due']);
+});
+
+it('owes what is on the card and what its instalments keep, each once, and says by when', function () {
+    Features::enable($this->workspace, 'credit_cards');
+    $bank = Accounts::make($this->workspace, openingBalance: 4625000);
+    // Of the 8,400 on the card, 6,900 are in the statement of September.
+    $card = cardOf($this->workspace, ['statement_day' => 30, 'due_day' => 25], 690000, ['name' => 'Nile Bank card']);
+    onCard($this->workspace, $card, -150000, '2026-10-05');
+    $fridge = repeatingItem($this->workspace, $card, ['kind' => 'card_installment', 'title' => 'Fridge', 'amount' => money(200000), 'paid_before' => 3, 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-10-20', 'total_occurrences' => 9]]);
+    $due = ($this->due)(['title' => 'Loan from Hany', 'due_on' => '2026-12-01']);
+    // Money that others owe is no part of it, and neither is a gam'eya, which is saving.
+    repeatingItem($this->workspace, $bank, ['kind' => 'loan', 'direction' => 'inflow', 'title' => 'Lent', 'loan' => ['principal' => money(70000), 'annual_rate' => '0', 'method' => 'flat'], 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-10-20', 'total_occurrences' => 2]]);
+    repeatingItem($this->workspace, $bank, ['kind' => 'gameya', 'turn' => 1, 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-10-20', 'total_occurrences' => 5]]);
+
+    $lines = fn ($user = null): array => array_map(fn (array $line) => [$line['kind'], $line['id'], $line['name'], $line['due_on'], $line['payments_left'], $line['amount']['amount']], ($this->netWorth)($user)['owes']);
+    expect($lines())->toBe([
+        ['scheduled', $fridge->id, 'Fridge', '2026-10-20', 9, 1800000], ['account', $card->id, 'Nile Bank card', '2026-10-25', null, 840000], ['due', $due->id, 'Loan from Hany', '2026-12-01', null, 500000],
+    ])->and(($this->netWorth)()['liabilities'])->toBe(money(3140000));
+
+    // A payment goes from the instalments to the card, and nothing is owed twice or not at all on any day.
+    $this->travelTo('2026-10-21 09:00:00');
+    Tenants::within($this->workspace, fn () => app(ConfirmOccurrence::class)->handle(occurrenceOf($this->workspace, $fridge, '2026-10-20')), as: $this->workspace->owner);
+    expect($lines()[0])->toBe(['scheduled', $fridge->id, 'Fridge', '2026-11-20', 8, 1600000])->and($lines()[1][5])->toBe(1040000)->and(($this->netWorth)()['liabilities'])->toBe(money(3140000));
+    Transactions::transfer($this->workspace, $bank, $card, 690000, ['occurred_on' => '2026-10-21']);
+    // The statement is paid, and nobody knows the day of the next one yet.
+    expect($lines()[1])->toBe(['due', $due->id, 'Loan from Hany', '2026-12-01', null, 500000])->and($lines()[2])->toBe(['account', $card->id, 'Nile Bank card', null, null, 350000]);
+
+    // Who may see less is told what is missing, and an item of a module that is off is not there.
+    $some = ($this->netWorth)(Tenants::member($this->workspace, Tenants::role($this->workspace, 'Some', ['holdings.view', 'accounts.view'])));
+    expect(array_column($some['owes'], 'kind'))->toBe(['account'])->and($some['leaves_out'])->toBe(['dues', 'scheduled']);
+    Features::disable($this->workspace, 'credit_cards');
+    Features::disable($this->workspace, 'planning', 'forecast', 'calendar', 'scheduled');
+    expect(array_column($lines(), 0))->toBe(['due', 'account'])->and(($this->netWorth)()['leaves_out'])->toBe([]);
+});
+
+it('tells nobody of a loan in a private account', function () {
+    $member = Tenants::member($this->workspace);
+    $mine = Accounts::make($this->workspace, ['visibility' => 'private'], 0, $member);
+    $before = [($this->netWorth)(), ($this->history)()];
+    $loan = repeatingItem($this->workspace, $mine, borrowed($mine, ['title' => 'Secret loan', 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-11-15', 'total_occurrences' => 3]]), $member);
+    expect([($this->netWorth)(), ($this->history)()])->toBe($before)
+        ->and(($this->netWorth)($member)['owes'])->toHaveCount(1)->and(($this->netWorth)($member)['owes'][0])->toMatchArray(['id' => $loan->id, 'amount' => money(100000), 'payments_left' => 3]);
 });
 
 it('is empty, and not broken, in an empty workspace', function () {

@@ -8,10 +8,10 @@ use Closure;
 use Illuminate\Contracts\Container\Container;
 
 /**
- * What is owed besides cards, accounts below zero and dues, from the modules that know it (instalment plans, loans of a bank). Registered
- * in their service provider:
+ * What is owed besides cards, accounts below zero and dues, from the modules that know it. Loans and instalments of Scheduled are registered here,
+ * in HoldingsServiceProvider. A module above this one does it in its own service provider:
  *
- *     $this->app->make(Liabilities::class)->register('installments', 'installments.view',
+ *     $this->app->make(Liabilities::class)->register('leases', 'leases.view',
  *         fn (string $userId, array $days): array => [new Liability($plan->id, $plan->title, [$day => $left], $next, 9)]);
  *
  * It is asked only while that module is on and the acting member holds the permission. The closure reads through `visibleTo($userId)`, and

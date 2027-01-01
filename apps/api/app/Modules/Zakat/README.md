@@ -7,7 +7,7 @@ An estimate of the zakat of one member in one workspace, what was calculated for
   (`Models\Concerns\OfOneMember`), and its entries in the activity log are private. A new table, error or widget must keep it so. A payment
   is an expense, and who sees the account sees that.
 - **`Support\Estimator`** works out what it would be today from `Support\Wealth`: what the member sees, and what of it counts by default or by
-  their choice. It stores nothing. `Actions\CalculateZakat` keeps the result for the day it is due, without names.
+  their choice. Loans and instalments come from `Scheduled\Support\OpenDebt` while that module is on: what is to pay by today, not what comes. It stores nothing. `Actions\CalculateZakat` keeps the result for the day it is due, without names.
 - **Days.** `Support\HijriDate` is the Umm al-Qura calendar of ICU, and `Support\Hawl` the day each year begins and ends. Changing from one
   calendar to the other keeps the day it began.
 - **What is paid** is what the transactions of `zakat_payments` say while they are posted. So cancelling or changing one is right at once.

@@ -3,9 +3,11 @@
 namespace App\Modules\Holdings\Support;
 
 use App\Modules\Contacts\Models\Due;
+use App\Modules\CreditCards\Support\Cards;
 use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Currency\Support\Rate;
 use App\Modules\Holdings\Models\Holding;
+use App\Modules\Kernel\Entitlements\ModuleGate;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Reports\Support\RatesOfDays;
@@ -33,6 +35,8 @@ final class NetWorth
         private readonly Balances $balances,
         private readonly OwedDues $dues,
         private readonly Liabilities $liabilities,
+        private readonly Cards $cards,
+        private readonly ModuleGate $modules,
         private readonly Sums $sums,
     ) {}
 
@@ -100,7 +104,26 @@ final class NetWorth
      */
     public function leavesOut(): array
     {
-        return array_values(array_filter(['accounts', 'dues'], fn (string $part): bool => ! $this->context->can($part.'.view')));
+        $parts = ['accounts', 'dues', ...($this->modules->enabled('scheduled') ? ['scheduled'] : [])];
+
+        return array_values(array_filter($parts, fn (string $part): bool => ! $this->context->can($part.'.view')));
+    }
+
+    /**
+     * The days to pay of the cards with something to pay, by account. Empty when the module for them is off or the member may not see them.
+     *
+     * @return array<string, string>
+     */
+    public function cardDays(): array
+    {
+        $days = [];
+        foreach ($this->modules->enabled('credit_cards') && $this->context->can('credit_cards.view') ? $this->cards->visibleTo((string) $this->context->userId()) : [] as $card) {
+            if (($toPay = $card->toPay()) !== null) {
+                $days[$card->account->id] = $toPay->statement->due_on;
+            }
+        }
+
+        return $days;
     }
 
     /**

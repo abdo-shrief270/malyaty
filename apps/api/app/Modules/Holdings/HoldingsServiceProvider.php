@@ -11,7 +11,10 @@ use App\Modules\Holdings\Jobs\FetchMetalPrices;
 use App\Modules\Holdings\Models\Holding;
 use App\Modules\Holdings\Models\MetalPrice;
 use App\Modules\Holdings\Support\Liabilities;
+use App\Modules\Holdings\Support\Liability;
 use App\Modules\Holdings\Widgets\NetWorthWidget;
+use App\Modules\Kernel\Money\Money;
+use App\Modules\Scheduled\Support\OpenDebt;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
@@ -31,6 +34,13 @@ final class HoldingsServiceProvider extends ServiceProvider
 
         // A deleted holding does not come back.
         $this->app->make(AccountUsage::class)->register('holdings', fn (string $id): bool => Holding::query()->where('payout_account_id', $id)->exists());
+        // Loans and instalments, also those of a card: what is still to come of them is not on the card yet. Scheduled is below this module, and works without it.
+        $this->app->make(Liabilities::class)->register('scheduled', 'scheduled.view', fn (string $userId, array $days): array => array_map(
+            fn (array $debt): Liability => new Liability(
+                $debt['item']->id, $debt['item']->title, array_map(fn (int $left): Money => Money::of($left, $debt['item']->currency), $debt['left']), $debt['next_on'], $debt['payments'],
+            ),
+            $this->app->make(OpenDebt::class)->owedOn($userId, $days),
+        ));
         $this->app->make(WidgetSources::class)->register('net_worth', NetWorthWidget::class);
 
         if ($this->app->runningInConsole()) {

@@ -4,8 +4,8 @@ use App\Modules\Holdings\HoldingsServiceProvider;
 
 // What people own besides money in accounts, and the net worth (WP-202). See README.md.
 //
-// Net worth reads balances, dues, rates and, when `scheduled` is on, plans the payouts of certificates. That module is not in
-// `requires`, which would switch it on for everybody who writes down their car.
+// Net worth reads balances, dues and rates and, while their modules are on, the loans and instalments of `scheduled` and the days to pay of `credit_cards`. Certificates
+// plan their payouts with `scheduled`. Neither is in `requires`, which would switch it on for everybody who writes down their car: a named exception to golden rule 5.
 return [
     'key' => 'holdings',
     'requires' => ['tenancy', 'accounts', 'contacts', 'transactions', 'reports', 'dashboard'],

@@ -8,6 +8,7 @@ use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Holdings\Models\Holding;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Zakat\Models\ZakatProfile;
 use App\Modules\Zakat\Support\Estimator;
 use App\Modules\Zakat\Support\Item;
@@ -63,6 +64,7 @@ final class SaveZakatProfile
             Item::ACCOUNT => $this->context->can('accounts.view') ? Account::query()->visibleTo($userId) : null,
             Item::HOLDING => $this->context->can('holdings.view') ? Holding::query()->visibleTo($userId) : null,
             Item::DUE => $this->context->can('dues.view') ? Due::query() : null,
+            Item::SCHEDULED => $this->context->can('scheduled.view') ? ScheduledItem::query()->visibleTo($userId)->whereIn('kind', ScheduledItem::DEBTS) : null,
         ];
         $rules = $unknown = [];
         foreach ($there as $type => $query) {

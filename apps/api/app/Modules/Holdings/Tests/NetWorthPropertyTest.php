@@ -8,6 +8,9 @@ use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Holdings\Support\MetalPrices;
 use App\Modules\Holdings\Testing\Metals;
 use App\Modules\Kernel\Money\Money;
+use App\Modules\Scheduled\Actions\ConfirmOccurrence;
+use App\Modules\Scheduled\Actions\SettleEarly;
+use App\Modules\Scheduled\Actions\SkipOccurrence;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Support\Facades\DB;
@@ -75,11 +78,34 @@ it('agrees with a slow recount for everybody', function (int $seed) {
         }
     }
 
+    // Loans and instalments: written down on any day, paid late, early or not at all, and one of them all at once.
+    foreach (range(1, 4) as $number) {
+        [$account, $user] = $pick(array_values(array_filter($accounts, fn (array $one) => $one[0]->opening_on <= '2026-06-01')) ?: $accounts);
+        $this->travelTo($written = $day(max('2026-01-01', $account->opening_on)).' 12:00:00');
+        $item = repeatingItem($workspace, $account, [
+            'title' => "Plan {$number}", 'schedule' => ['frequency' => 'monthly', 'starts_on' => substr($written, 0, 10), 'total_occurrences' => 6],
+            ...$pick([['kind' => 'installment', 'amount' => money($random->getInt(1, 9000), $account->currency)], ['kind' => 'loan', 'direction' => $pick(['outflow', 'outflow', 'inflow']), 'loan' => ['principal' => money($random->getInt(600, 90000), $account->currency), 'annual_rate' => '12', 'method' => 'flat']]]),
+        ], $user);
+        $this->travelTo('2026-10-15 09:00:00');
+        Tenants::within($workspace, function () use ($item, $random, $day, $written): void {
+            foreach ($item->occurrences()->orderBy('due_on')->limit($random->getInt(0, 4))->get() as $one) {
+                match ($random->getInt(0, 4)) {
+                    0 => app(SkipOccurrence::class)->handle($one),
+                    1 => null,
+                    default => app(ConfirmOccurrence::class)->handle($one, ['occurred_on' => $day($random->getInt(0, 3) === 0 ? date('Y-m-d', strtotime($written.' -20 days')) : substr($written, 0, 10))]),
+                };
+            }
+            if ($random->getInt(0, 1) === 0) {
+                app(SettleEarly::class)->handle($item, ['occurred_on' => $day(substr($written, 0, 10))]);
+            }
+        }, as: $user);
+    }
+
     $rows = fn (string $table) => Tenants::within($workspace, fn () => DB::table($table)->get());
-    [$allAccounts, $entries, $holdings, $valuations, $dues, $payments] = array_map($rows, ['accounts', 'transactions', 'holdings', 'holding_valuations', 'dues', 'due_payments']);
+    [$allAccounts, $entries, $holdings, $valuations, $dues, $payments, $items, $occurrences] = array_map($rows, ['accounts', 'transactions', 'holdings', 'holding_valuations', 'dues', 'due_payments', 'scheduled_items', 'scheduled_occurrences']);
     foreach ($users as $user) {
         $seen = fn (object $row): bool => $row->visibility === 'workspace' || $row->owner_user_id === $user->id;
-        $count = fn (string $on): array => Tenants::within($workspace, function () use ($on, $seen, $allAccounts, $entries, $holdings, $valuations, $dues, $payments): array {
+        $count = fn (string $on): array => Tenants::within($workspace, function () use ($on, $seen, $allAccounts, $entries, $holdings, $valuations, $dues, $payments, $items, $occurrences): array {
             $inBase = fn (int $amount, string $currency): int => app(ExchangeRates::class)->find($currency, 'EGP', $on)->convert(Money::of($amount, $currency))->amount;
             $assets = $liabilities = 0;
             $positive = [];
@@ -115,6 +141,18 @@ it('agrees with a slow recount for everybody', function (int $seed) {
                 if (min(substr($due->created_at, 0, 10), $paid->min(0) ?? '9999') <= $on) {
                     $liabilities += $inBase($due->amount - $paid->filter(fn (array $one) => $one[0] <= $on)->sum(1), $due->currency);
                 }
+            }
+
+            foreach ($items->filter($seen)->whereIn('kind', ['loan', 'installment'])->where('direction', 'outflow') as $item) {
+                $owed = 0;
+                $since = substr($item->created_at, 0, 10);
+                foreach ($occurrences->where('scheduled_item_id', $item->id) as $one) {
+                    $by = $one->settled_with_id === null ? $one : $occurrences->firstWhere('id', $one->settled_with_id);
+                    $paidOn = $by->status === 'posted' ? $entries->firstWhere('id', $by->transaction_id)->occurred_on : null;
+                    $since = min($since, $paidOn ?? $since);
+                    $owed += $one->status === 'open' || ($paidOn !== null && $paidOn > $on) ? $one->principal_amount : 0;
+                }
+                $liabilities += $since <= $on ? $inBase($owed, $item->currency) : 0;
             }
 
             return [$assets, $liabilities, $assets - $liabilities];

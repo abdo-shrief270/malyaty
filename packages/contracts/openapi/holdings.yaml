@@ -508,7 +508,7 @@ components:
         owes: { type: array, items: { $ref: "#/components/schemas/OwedLine" }, description: "The largest first, `more` last." }
         missing_currencies: { type: array, items: { type: string }, description: Currencies without a rate today. What is in them is in no line and no total. }
         without_price: { type: array, items: { type: object, required: [id, name], additionalProperties: false, properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } } }, description: Gold that is left out because no price is known. }
-        leaves_out: { type: array, items: { type: string, enum: [accounts, dues] }, description: "Parts the caller has no right to see (`accounts.view`, `dues.view`) and that are not counted." }
+        leaves_out: { type: array, items: { type: string, enum: [accounts, dues, scheduled] }, description: "Parts the caller has no right to see (`accounts.view`, `dues.view`, and `scheduled.view` for loans and instalments) and that are not counted." }
     OwnedLine:
       type: object
       required: [kind, count, amount, holding]
@@ -525,13 +525,13 @@ components:
       properties:
         kind:
           type: string
-          description: "`account`: a card or an account below zero. `due`: something to pay to a person or shop. `more`: the smaller dues together, from the twenty-first on. Another module says its own key, such as that of instalments."
+          description: "`account`: a card or an account below zero. `due`: something to pay to a person or shop. `more`: the smaller dues together, from the twenty-first on. `scheduled`: a loan or something paid in instalments, with what is left of it without the interest to come. Instalments of a card are their own line until each is paid, and then part of the card: never both. Ignore one you do not know."
         id: { type: [string, "null"], description: "Of the account, the due or the record of the other module. Null for `more`." }
         name: { type: [string, "null"], description: "The name of the account or what the due is for. Null for `more`." }
         person: { type: [string, "null"], description: "Whom the due is owed to, when it names somebody." }
         account_type: { type: [string, "null"], description: "For `account`, such as `credit_card`." }
-        due_on: { type: [string, "null"], format: date, description: The next day to pay by. }
-        payments_left: { type: [integer, "null"], description: How many payments are left of something paid in instalments. }
+        due_on: { type: [string, "null"], format: date, description: "The next day to pay by. Of a card that of its last statement, null when nothing of it is left to pay." }
+        payments_left: { type: [integer, "null"], description: How many payments are left of a loan or instalments. }
         count: { type: integer, description: "One, except for `more`." }
         amount: { $ref: "#/components/schemas/Money", description: "What is still owed, above zero, in the currency of the workspace." }
     NetWorthWidget:

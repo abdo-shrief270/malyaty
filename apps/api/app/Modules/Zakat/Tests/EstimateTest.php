@@ -42,6 +42,41 @@ it('is the figures of the screen', function () {
     expect(DB::table('zakat_calculations')->count())->toBe(0);
 });
 
+it('takes off what loans and instalments ask for by today, and counts what others pay back', function () {
+    Metals::own($this->workspace, '2027-01-10', 620000);
+    wealthOfTheScreen($this->workspace);
+    $bank = Accounts::make($this->workspace);
+    $card = Accounts::make($this->workspace, ['type' => 'credit_card']);
+    $loan = fn (array $data) => repeatingItem($this->workspace, $bank, ['kind' => 'loan', 'loan' => ['principal' => money(100000), 'annual_rate' => '12', 'method' => 'flat'], 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-01-20', 'total_occurrences' => 10], ...$data]);
+    // The fridge of the screens is paid off over the year, and nothing of it is to pay yet.
+    repeatingItem($this->workspace, $card, ['kind' => 'card_installment', 'title' => 'Fridge', 'amount' => money(200000), 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-01-20', 'total_occurrences' => 9]]);
+    $car = $loan(['title' => 'Car loan']);
+    expect(($this->zakat)()['zakatable'])->toBe(money(58475000));
+
+    // Two late payments of 100 and the interest, 10 each.
+    $this->travelTo('2027-02-20 09:00:00');
+    $with = ($this->zakat)();
+    expect($with['zakatable'])->toBe(money(58475000 - 2 * 200000 - 2 * 11000))
+        ->and(array_map(fn (array $item) => [$item['type'], $item['name'], $item['due_on'], $item['amount']['amount']], $with['deducted'][0]['items']))
+        ->toBe([['due', 'Loan from Hany', '2027-03-01', 500000], ['scheduled_item', 'Fridge', '2027-01-20', 400000], ['scheduled_item', 'Car loan', '2027-01-20', 22000]]);
+    $lent = $loan(['title' => 'Lent to Mona', 'direction' => 'inflow', 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-02-25', 'total_occurrences' => 10]]);
+    expect(($this->zakat)()['zakatable'])->toBe(money(58475000 - 2 * 200000 - 2 * 11000 + 100000));
+
+    $choices = [['type' => 'scheduled_item', 'id' => $car->id, 'counts' => false], ['type' => 'scheduled_item', 'id' => $lent->id, 'counts' => false]];
+    ($this->save)(['choices' => $choices])->assertOk()->assertContract();
+    expect(($this->zakat)()['zakatable'])->toBe(money(58475000 - 2 * 200000));
+    Features::disable($this->workspace, 'planning', 'forecast', 'calendar', 'scheduled');
+    expect(($this->zakat)()['zakatable'])->toBe(money(58475000));
+
+    // Somebody's private one is nobody else's, and cannot be chosen.
+    Features::enable($this->workspace, 'scheduled');
+    $member = Tenants::member($this->workspace);
+    $mine = Accounts::make($this->workspace, ['visibility' => 'private'], as: $member);
+    $secret = repeatingItem($this->workspace, $mine, ['kind' => 'installment', 'amount' => money(700), 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-02-20', 'total_occurrences' => 2]], $member);
+    expect(($this->zakat)()['zakatable'])->toBe(money(58475000 - 2 * 200000))->and(($this->zakat)($member)['zakatable'])->toBe(money(58475000 - 2 * 200000 - 2 * 11000 + 100000 - 700));
+    ($this->save)(['choices' => [['type' => 'scheduled_item', 'id' => $secret->id, 'counts' => false]]])->assertValidationFailed(['choices.0.id']);
+});
+
 it('is nothing below the nisab, and something from it on', function () {
     Metals::own($this->workspace, '2027-01-10', 620000);
     $account = Accounts::make($this->workspace, openingBalance: 52699999);

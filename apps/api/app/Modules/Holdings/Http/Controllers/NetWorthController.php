@@ -25,6 +25,7 @@ final class NetWorthController
         /** @var Position $today */
         $today = array_last($positions);
         $single = HoldingResource::load(Holding::query())->findMany(array_filter(array_map(fn (OwnedLine $line): ?string => $line->holding?->id, $today->owns)));
+        $cardDays = $this->netWorth->cardDays();
         $holdings = collect(HoldingResource::collection($single)->resolve($request))->keyBy('id');
 
         return new JsonResponse(['data' => [
@@ -33,7 +34,7 @@ final class NetWorthController
             'owns' => array_map(fn (OwnedLine $line): array => [
                 'kind' => $line->kind, 'count' => $line->count, 'amount' => $line->amount, 'holding' => $line->holding === null ? null : $holdings[$line->holding->id],
             ], $today->owns),
-            'owes' => array_map(fn (OwedLine $line): array => $line->toArray(), $today->owes),
+            'owes' => array_map(fn (OwedLine $line): array => [...$line->toArray(), 'due_on' => $line->dueOn ?? $cardDays[$line->id] ?? null], $today->owes),
             'missing_currencies' => $today->missing,
             'without_price' => array_map(fn (string $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($today->withoutPrice), $today->withoutPrice),
             'leaves_out' => $this->netWorth->leavesOut(),

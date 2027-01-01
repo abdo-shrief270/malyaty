@@ -106,7 +106,7 @@ it('is saved without a plan, and says why', function () {
     expect(($this->add)(['plan_payouts' => false])['payout'])->toMatchArray(['status' => 'not_planned', 'scheduled_item_id' => null])
         ->and(($this->add)(['payout_account_id' => null])['payout']['status'])->toBe('incomplete')
         ->and(($this->add)(['return_rate' => null])['payout']['status'])->toBe('incomplete');
-    Features::disable($this->workspace, 'scheduled');
+    Features::disable($this->workspace, 'planning', 'forecast', 'calendar', 'scheduled');
     $holding = ($this->add)(['plan_payouts' => true]);
     expect($holding['payout'])->toMatchArray(['status' => 'module_off', 'scheduled_item_id' => null, 'next_on' => '2026-10-20']);
     Features::enable($this->workspace, 'scheduled');
@@ -117,7 +117,7 @@ it('is saved without a plan, and says why', function () {
 it('keeps the plan right while the module is switched off', function () {
     $holding = ($this->add)();
     $id = $holding['payout']['scheduled_item_id'];
-    Features::disable($this->workspace, 'scheduled');
+    Features::disable($this->workspace, 'planning', 'forecast', 'calendar', 'scheduled');
     expect(($this->change)($holding['id'], ['return_rate' => '20'])['payout'])->toMatchArray(['status' => 'module_off', 'scheduled_item_id' => $id]);
     Features::enable($this->workspace, 'scheduled');
     expect(($this->item)($id)->amount->amount)->toBe(500000)->and(($this->client)()->getJson("/api/v1/holdings/{$holding['id']}")->json('data.payout.status'))->toBe('planned');

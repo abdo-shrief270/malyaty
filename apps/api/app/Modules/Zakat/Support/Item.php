@@ -13,10 +13,13 @@ final readonly class Item
 
     public const string DUE = 'due';
 
-    public const array TYPES = [self::ACCOUNT, self::HOLDING, self::DUE];
+    /** A loan or something paid in instalments. */
+    public const string SCHEDULED = 'scheduled_item';
+
+    public const array TYPES = [self::ACCOUNT, self::HOLDING, self::DUE, self::SCHEDULED];
 
     /**
-     * @param  string  $kind  the type of the account or the holding, or the direction of the due
+     * @param  string  $kind  the type of the account or the holding, the direction of the due, or the kind of the scheduled item
      * @param  string  $group  the line of the estimate it is in
      * @param  string  $currency  its own
      * @param  Money|null  $amount  above zero, in the currency of the workspace; null without a rate or a price
