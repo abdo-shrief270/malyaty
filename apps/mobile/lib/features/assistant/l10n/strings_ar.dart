@@ -19,6 +19,7 @@ const Map<String, String> assistantAr = {
   'assistant.starters.spent': 'دفعت 500 للإنترنت',
   'assistant.starters.food': 'كم صرفت على الطعام هذا الشهر؟',
   'assistant.starters.owed': 'من عليه مال لي؟',
+  'assistant.starters.left': 'كم أقدر أن أصرف حتى دخلي القادم؟',
   'assistant.starters.account': 'أضف حساب توفير فيه 10,000',
   'assistant.card.keep': 'إبقاء',
   'assistant.card.dismissed': 'لم يُحفظ',

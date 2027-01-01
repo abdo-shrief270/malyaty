@@ -2,6 +2,7 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Assistant\Support\InnerApi;
 use App\Modules\Assistant\Support\MonthFacts;
 use App\Modules\Budgets\Jobs\CheckBudgets;
@@ -181,7 +182,7 @@ it('keeps a split of a private account from the others, and says what they see',
     $transactionId = read($this, "shared-expenses/{$id}")['transaction']['id'];
 
     $member = Tenants::member($this->workspace, Role::ADMIN);
-    DB::table('ai_consents')->insert(['id' => strtolower((string) str()->ulid()), 'user_id' => $member->id, 'version' => 1, 'agreed_at' => now()]);
+    DB::table('ai_consents')->insert(['id' => strtolower((string) str()->ulid()), 'user_id' => $member->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
     $from = count($this->claude->requests);
     $this->claude->calls('list_shared_expenses')->calls('split_expense', ['shared_expense_id' => $id, 'title' => 'Mine'])->calls('split_expense', ['transaction_id' => $transactionId, 'shares' => [[], ['contact_id' => $this->mona]]])
         ->calls('delete_record', ['type' => 'shared_expense', 'id' => $id])->says('Nothing there.');

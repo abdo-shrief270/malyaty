@@ -2,6 +2,7 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Budgets\Jobs\CheckBudgets;
 use App\Modules\Categories\Models\Category;
 use App\Modules\Entitlements\Testing\Features;
@@ -190,7 +191,7 @@ it('shows what others see of a loan from a private account, and nothing of the a
     expect(rows(proposed($this, 'settle_due', ['due_id' => $id, 'account_id' => $box->id])['card']))->toMatchArray(['Who sees it' => 'Others here see the amount, the day and what is left, but not the account']);
 
     $member = Tenants::member($this->workspace, Role::ADMIN);
-    DB::table('ai_consents')->insert(['id' => strtolower((string) str()->ulid()), 'user_id' => $member->id, 'version' => 1, 'agreed_at' => now()]);
+    DB::table('ai_consents')->insert(['id' => strtolower((string) str()->ulid()), 'user_id' => $member->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
     $from = count($this->claude->requests);
     $this->claude->calls('list_loans')->says('One.');
     say($this, 'Loans?', $member);
@@ -215,7 +216,7 @@ it('tells Claude which categories are not for ordinary expenses', function () {
     $this->claude->says('Hello');
     say($this, 'Hi');
     preg_match('/<app_context>\n(.*)\n<\/app_context>/s', array_last($this->claude->requests)['messages'][0]['content'][0]['text'], $found);
-    $apart = array_filter(json_decode($found[1], true)['categories'], fn (array $one): bool => $one['only_for_loans_and_shared_costs'] ?? false);
+    $apart = array_filter(json_decode($found[1], true)['categories'], fn (array $one): bool => $one['counts_as_no_spending_or_income'] ?? false);
     expect(array_column($apart, 'name'))->toEqualCanonicalizing(['Money lent', 'Money paid back to me', 'Money I paid back', "Put into a gam'eya", "Received from a gam'eya"]);
 });
 

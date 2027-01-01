@@ -23,6 +23,15 @@ function fixturesOf(array $map, string $prefix = 'fx_'): array
     return array_filter($map, fn (string $key) => str_starts_with($key, $prefix), ARRAY_FILTER_USE_KEY);
 }
 
+it('answers the same from the cache', function () {
+    $workspace = Tenants::workspace();
+    $ask = fn () => Tenants::as($this, $workspace->owner, $workspace)->getJson('/api/v1/me/capabilities')->assertOk()->assertContract();
+
+    $built = $ask()->json();
+
+    expect($ask()->json())->toBe($built);
+});
+
 it('tells the owner of a new workspace what there is', function () {
     Carbon::setTestNow('2027-01-15 10:00:00');
     $workspace = Tenants::workspace(null, ['base_currency' => 'EGP']);

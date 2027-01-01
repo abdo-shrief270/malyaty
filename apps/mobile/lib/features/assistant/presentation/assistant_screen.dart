@@ -202,7 +202,11 @@ class _AssistantState extends ConsumerState<_Assistant> with InFront {
   List<Widget> _asking(BuildContext context) => _isRefused
       ? [
           EmptyState(
-            message: context.t('claude.settings.not_agreed'),
+            message: context.t(
+              (ref.watch(claudeProvider).value?.agreedBefore ?? false)
+                  ? 'claude.consent.again'
+                  : 'claude.settings.not_agreed',
+            ),
             actionLabel: context.t('assistant.agree_look'),
             actionIcon: LucideIcons.shieldCheck,
             onAction: () => setState(() => _isRefused = false),
@@ -361,15 +365,16 @@ class _AssistantState extends ConsumerState<_Assistant> with InFront {
 }
 
 /// Before the first message: what this is, and four things to start with.
-class _Starters extends StatelessWidget {
+class _Starters extends ConsumerWidget {
   const _Starters({required this.onChosen});
 
   final ValueChanged<String> onChosen;
 
-  static const _keys = ['spent', 'food', 'owed', 'account'];
+  // What can be spent is asked more often than an account is added.
+  static List<String> _keys({required bool looksAhead}) => ['spent', 'food', 'owed', looksAhead ? 'left' : 'account'];
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context, WidgetRef ref) => Column(
     key: const Key('assistant-empty'),
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -377,7 +382,7 @@ class _Starters extends StatelessWidget {
       const SizedBox(height: AppSpacing.xs),
       Text(context.t('assistant.empty.text'), style: AppText.body.copyWith(color: AppColors.muted)),
       const SectionGap(),
-      for (final key in _keys)
+      for (final key in _keys(looksAhead: ref.watch(canProvider('forecast.view'))))
         Padding(
           padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.sm),
           child: _Proposal(context.t('assistant.starters.$key'), key: ValueKey('starter-$key'), onChosen: onChosen),

@@ -97,7 +97,8 @@ it('offers a viewer only what they may do', function () {
 
     $message = say($this, 'I paid 5', $viewer);
 
-    expect(array_column($this->claude->requests[0]['tools'], 'name'))->toBe(['find_transactions', 'money_report', 'list_contacts', 'list_dues', 'list_scheduled', 'list_features', 'list_loans', 'list_shared_expenses', 'list_budgets', 'list_goals', 'show_answer'])
+    expect(array_column($this->claude->requests[0]['tools'], 'name'))->toBe(['find_transactions', 'money_report', 'list_contacts', 'list_dues', 'list_scheduled', 'list_features', 'list_loans', 'list_shared_expenses', 'list_budgets', 'list_goals',
+        'look_ahead', 'what_is_coming', 'what_if', 'show_answer'])
         ->and($this->claude->toolResult(1))->toMatchArray(['code' => 'forbidden'])
         ->and($message['actions'])->toBe([]);
 });

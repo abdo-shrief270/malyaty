@@ -61,6 +61,38 @@ void main() {
     });
   }
 
+  for (final looksAhead in [true, false]) {
+    testWidgets('begins with four things, what can be spent among them: $looksAhead', (tester) async {
+      final h = AssistantHarness(permissions: ['assistant.view', if (looksAhead) 'forecast.view']);
+      await h.open(tester);
+      expect(
+        [
+          for (final name in ['spent', 'food', 'owed', 'left', 'account'])
+            if (key('starter-$name').evaluate().isNotEmpty) name,
+        ],
+        ['spent', 'food', 'owed', looksAhead ? 'left' : 'account'],
+      );
+    });
+  }
+
+  testWidgets('has the chats of before once the newer text is agreed to', (tester) async {
+    final h = AssistantHarness(agreed: false);
+    h.claude.consent = consentJson(agreedBefore: true);
+    h.assistant.put([_asked, _card()]);
+    await h.open(tester);
+    expect(key('claude-again'), findsOneWidget);
+    await tapVisible(tester, key('claude-refuse'));
+    expect(find.text(c('claude.consent.again')), findsOneWidget);
+    await tester.tap(find.text(a('assistant.agree_look')));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, key('claude-agree'));
+    await tester.tap(key('earlier-chats'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('chat-C1'));
+    await tester.pumpAndSettle();
+    expect(key('card'), findsOneWidget);
+  });
+
   testWidgets('sends nothing before the member agreed', (tester) async {
     final h = AssistantHarness(agreed: false);
     await h.open(tester);

@@ -44,7 +44,7 @@ final class NetWorthController
     public function history(NetWorthHistoryRequest $request): JsonResponse
     {
         Gate::authorize('viewAny', Holding::class);
-        $positions = $this->netWorth->months($request->months());
+        $positions = $this->netWorth->months($request->months(), $request->until());
 
         return new JsonResponse([
             'data' => array_map(fn (Position $position): array => $position->point(), $positions),

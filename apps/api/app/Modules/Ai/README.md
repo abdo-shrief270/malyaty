@@ -49,5 +49,7 @@ A month here is one in the platform's timezone. A module whose calls take no `ai
 When the model declines to answer, the API lets another Claude model try in the same call (`fallbacks`). What the panel shows is an estimate from `config/ai.php`.
 The Claude Console has the real one, and a monthly spend limit.
 
-Raise `consent_version` when who gets the data or what is sent changes: everybody is asked again. Change the privacy
-policy (`apps/web/layers/site`) with it.
+Raise `consent_version` when who gets the data or what is sent changes: everybody is asked again. Change with it the words
+of the agreement and their version in both apps (`apps/web/layers/ai`, `apps/mobile/lib/features/ai`) and the privacy policy
+(`apps/web/layers/site`). Who agreed to an older text keeps their chats: `agreed_before` has the apps say that it changed, and
+agreeing again writes over the same row. An app with older words offers no way to agree.
