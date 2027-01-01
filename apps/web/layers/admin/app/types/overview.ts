@@ -4,6 +4,9 @@
 /** GET /admin/feedback/summary */
 export interface FeedbackSummary {
   counts: { new: number; planned: number; done: number; declined: number }
+  /** New and never answered: what waits for us. */
+  waiting: number
+  /** The newest of those. */
   newest_new: { id: string; title: string; kind: 'bug' | 'idea' | 'other' } | null
 }
 

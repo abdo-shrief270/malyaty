@@ -330,7 +330,9 @@ export const startedImpersonation: StartedImpersonation = {
 
 /** GET /admin/feedback/summary, GET /admin/ai and GET /admin/users/{id}/ai, whole: what the panel's own pages read of them is in types/overview.ts. */
 export const feedbackSummary = {
-  counts: { new: 3, planned: 7, done: 19, declined: 5 },
+  counts: { new: 4, planned: 7, done: 19, declined: 5 },
+  /** One of the new ones was answered. */
+  waiting: 3,
   newest_new: { id: id(200), title: 'The invoice PDF does not open on my phone', kind: 'bug' as const },
 }
 export const nearLimit = { workspaces: 4, metrics: [{ metric: 'ai_credits', workspaces: 3 }, { metric: 'storage_bytes', workspaces: 1 }] }

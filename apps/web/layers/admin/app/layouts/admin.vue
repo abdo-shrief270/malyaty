@@ -36,7 +36,7 @@ const outside = computed(() => {
   return section !== null && !has(section)
 })
 
-// How many messages are new, beside their entry. They change on their own pages, so it is asked again after leaving one;
+// How many messages wait for us, beside their entry. They change on their own pages, so it is asked again after leaving one;
 // without an answer there is just no number.
 const feedback = useFeedbackSummary()
 const countMessages = (): void => {
@@ -46,7 +46,7 @@ watch(() => access.status.value === 'ready', (ready) => ready && countMessages()
 watch(() => route.path, (_now, before) => adminSectionOf(before) === 'feedback' && countMessages())
 // One digit sits in a circle here, smaller than the pill of the app.
 const roundBadge = '[&>span:last-child]:h-5.5 [&>span:last-child]:min-w-5.5 [&>span:last-child]:px-1.5'
-const badge = (key: AdminSection): number | null => (key === 'feedback' ? (feedback.summary.value?.counts.new ?? null) : null)
+const badge = (key: AdminSection): number | null => (key === 'feedback' ? (feedback.summary.value?.waiting ?? null) : null)
 
 const signingOut = ref(false)
 async function signOut(): Promise<void> {

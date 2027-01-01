@@ -280,6 +280,7 @@
       },
       "last_used": "Last used",
       "near_limit": "Close to the limit",
+      "near_limits": "Close to its limit: {metrics}",
       "filters": {
         "near_limit": "Limits",
         "near_limit_true": "Close to a limit"
@@ -577,7 +578,7 @@
         "done": "Done",
         "declined": "Not now"
       },
-      "no_end": "taken back",
+      "no_end": "No end date",
       "standard_message": "People read the standard message",
       "audiences": {
         "all": "Everybody",

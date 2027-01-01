@@ -44,10 +44,10 @@ export function useAttention() {
       name: t('admin.nav.feedback'),
       load,
       items: () => {
-        const { counts, newest_new: newest } = load.data.value ?? {}
-        if (!counts?.new) return []
+        const { waiting, newest_new: newest } = load.data.value ?? {}
+        if (!waiting) return []
         const caption = newest ? t(`admin.attention.newest_${newest.kind}`, { title: isolate(newest.title) }) : undefined
-        return [{ key: 'feedback', icon: MessageSquare, title: labels.plural('admin.attention.messages', counts.new), caption, to: linkTo('feedback') }]
+        return [{ key: 'feedback', icon: MessageSquare, title: labels.plural('admin.attention.messages', waiting), caption, to: linkTo('feedback') }]
       },
     }
   }

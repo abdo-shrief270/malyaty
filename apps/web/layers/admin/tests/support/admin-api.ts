@@ -43,7 +43,7 @@ export class AdminApi extends FakeApi {
     this.read('/admin/workspaces', ({ query }) => {
       const plan = query.get('filter[plan_id]')
       const near = (row: AdminWorkspaceDetail) => !row.closed && row.usage.some(({ used, limit }) => limit && used >= limit * 0.85)
-      return list(this.adminWorkspaces.filter((row) => (!plan || row.plan.id === plan) && (query.get('filter[near_limit]') !== 'true' || near(row))).map((row) => bare(row, 'members', 'usage', 'modules')))
+      return list(this.adminWorkspaces.filter((row) => (!plan || row.plan.id === plan) && (query.get('filter[near_limit]') !== 'true' || near(row))).map((row) => ({ ...bare(row, 'members', 'usage', 'modules'), near_limits: query.get('filter[near_limit]') === 'true' ? row.usage.filter(({ used, limit }) => limit && used >= limit * 0.85).map(({ metric }) => metric) : null })))
     })
     this.read('/admin/workspaces/*', (_request, [id]) => this.one(this.adminWorkspaces, id))
     this.read('/admin/workspaces/near-limit', () => ok({ data: admin.nearLimit }))

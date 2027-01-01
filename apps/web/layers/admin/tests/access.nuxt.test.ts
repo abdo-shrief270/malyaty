@@ -114,7 +114,7 @@ describe('inside the panel', () => {
     const view = await open('/en/admin/plans', api)
     const entry = () => view.get('admin-nav').get('[data-nav-key="feedback"]').text()
     expect(entry()).toBe('Messages3')
-    api.read('/admin/feedback/summary', () => ok({ data: { ...admin.feedbackSummary, counts: { ...admin.feedbackSummary.counts, new: 0 } } }))
+    api.read('/admin/feedback/summary', () => ok({ data: { ...admin.feedbackSummary, waiting: 0 } }))
     for (const path of ['/en/admin/feedback', '/en/admin/plans']) {
       await useRouter().push(path)
       await settle()

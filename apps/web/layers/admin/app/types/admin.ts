@@ -97,6 +97,12 @@ export interface AdminWorkspace {
   created_at: string
 }
 
+/** One of GET /admin/workspaces. */
+export interface AdminWorkspaceRow extends AdminWorkspace {
+  /** The metrics it is close to the limit of, or at it. Null unless the list was asked for those. */
+  near_limits: string[] | null
+}
+
 export interface AdminWorkspaceMember {
   id: string
   /** Null for an invitation nobody accepted yet. */

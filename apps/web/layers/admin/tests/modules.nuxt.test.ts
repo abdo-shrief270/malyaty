@@ -56,6 +56,14 @@ describe('the features', () => {
     expect(budgets.get('[data-fact="enabled"]').text()).toBe('310 of 1,240')
   })
 
+  it('names what a feature needs, without what is there for everybody', async () => {
+    const api = start()
+    api.modules = [...admin.modules, { key: 'assistant', core: false, requires: ['ai', 'tenancy', 'transactions'], required_by: [], workspace_types: ['personal', 'business'], plans: ['free'], workspaces_enabled: 3, pause: null }, { key: 'reports', core: true, requires: ['tenancy'], required_by: [], workspace_types: ['personal', 'business'], plans: ['free'], workspaces_enabled: 3, pause: null }]
+    const view = await open(path, api)
+    expect(view.get('modules').get('[data-module="assistant"] [data-fact="requires"]').text()).toBe('Transactions')
+    expect(view.get('modules').find('[data-module="reports"] [data-fact="requires"]').exists()).toBe(false)
+  })
+
   it('has no number of people without the growth section, and says so when it could not be asked', async () => {
     const api = start().read('/admin/growth', () => fail(500, 'server_error'))
     let view = await open(path, api)
