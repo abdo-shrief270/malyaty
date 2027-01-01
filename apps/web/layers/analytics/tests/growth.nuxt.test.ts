@@ -46,6 +46,13 @@ describe('the growth page', () => {
     expect(asked()).toEqual({ days: '90', account_type: 'freelance' })
   })
 
+  it('names no step where most stop when two lose as many', async () => {
+    const api = new AdminApi().read('/admin/growth', () => ok({ data: { ...data.growth(), steps: data.growth().steps.map((step, index) => ({ ...step, count: [20, 15, 10, 8, 4][index]! })) } }))
+    const view = await open('/en/admin/growth', api)
+    expect(view.find('steps').exists()).toBe(true)
+    expect(view.wrapper.text()).not.toContain('Most stop')
+  })
+
   it('does not say that nobody came back before anybody could', async () => {
     const view = await open('/en/admin/growth?days=7', new AdminApi())
     expect(view.get('steps').get('[data-row="came_back"]').text()).toBe('Came back after a weeknot yet')

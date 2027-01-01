@@ -16,6 +16,8 @@ const looks = {
 } as const satisfies Record<ServiceState, unknown>
 
 function captions({ key, state, last_at: last }: SystemService): string[] {
+  // Rates that never came are not old ones. When they could not be asked for, nobody knows.
+  if (key === 'exchange_rates' && !last && state === 'warning') return [t('operations.services.never')]
   const why = `operations.services.why.${key}_${state}`
   return [
     ...(te(why) ? [t(why)] : []),

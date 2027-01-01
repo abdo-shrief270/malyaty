@@ -53,6 +53,7 @@
         "exchange_rates": "Updated {when}",
         "claude": "Last answer {when}"
       },
+      "never": "Never updated yet",
       "why": {
         "database_down": "It does not answer",
         "queue_warning": "Some tasks have nobody to work on them",
@@ -118,6 +119,7 @@
       "build_data_export_job": "Prepare a copy of somebody's data",
       "fetch_exchange_rates": "Fetch the exchange rates",
       "answer_message_job": "Answer a message to Claude",
+      "write_insight_job": "Write about a month with Claude",
       "process_scheduled": "Add repeating salary, rent and bills",
       "remind_of_expiring_attachments": "Remind people of warranties and contracts that end"
     },
@@ -142,6 +144,7 @@
       "fetch_exchange_rates": "Exchange rates",
       "transactions_check_balances": "Check the account balances",
       "analytics_prune": "Clear old usage counts",
+      "assistant_prune_photos": "Remove old photos from the chats with Claude",
       "admin_close_expired_impersonations": "End support sessions that ran out",
       "auth_clear_resets": "Clear old links for a new password",
       "queue_prune_failed": "Clear old failed tasks",
