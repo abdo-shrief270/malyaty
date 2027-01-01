@@ -2,6 +2,7 @@
 
 namespace App\Modules\Notifications\Jobs;
 
+use App\Modules\Kernel\Queue\GoesStale;
 use App\Modules\Notifications\Models\PushDevice;
 use App\Modules\Notifications\Push\PushMessage;
 use App\Modules\Notifications\Push\PushSender;
@@ -10,7 +11,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Str;
 
 /** The try a person asked for from the settings. */
-final class SendTestPush implements ShouldQueue
+final class SendTestPush implements GoesStale, ShouldQueue
 {
     use Queueable;
 
@@ -19,6 +20,12 @@ final class SendTestPush implements ShouldQueue
     public int $backoff = 5;
 
     public function __construct(public readonly string $deviceId) {}
+
+    /** Somebody is looking at their screen for it. */
+    public static function freshFor(): int
+    {
+        return 10;
+    }
 
     public function handle(PushSender $sender): void
     {

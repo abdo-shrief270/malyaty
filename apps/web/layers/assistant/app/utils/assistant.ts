@@ -24,7 +24,7 @@ const places: Record<LinkType, (id: string, card: ActionCard) => string> = {
 export const placeOf = (card: ActionCard): string | null => (card.link ? (places[card.link.type]?.(card.link.id, card) ?? null) : null)
 
 /** The words for why an answer did not come. A reason this app does not know yet is an ordinary failure. */
-export const failedKey = (error: string | null): string => `assistant.failed.${error === 'refused' || error === 'too_long' ? error : 'unavailable'}`
+export const failedKey = (error: string | null): string => `assistant.failed.${error === 'refused' || error === 'too_long' || error === 'paused' ? error : 'unavailable'}`
 
 /** How long to wait before asking again whether Claude is done: answers take some seconds, a few take a minute. */
 export const waitBeforeAsking = (asked: number): number => (asked < 15 ? 1000 : 2500)

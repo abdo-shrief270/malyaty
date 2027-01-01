@@ -3,6 +3,7 @@
 namespace App\Modules\Admin\Http\Requests\Concerns;
 
 use App\Modules\Admin\Support\PlanCatalog;
+use App\Modules\Entitlements\Models\Plan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -26,7 +27,7 @@ trait ValidatesPlan
             'modules.*' => ['string', 'distinct', Rule::in(app(PlanCatalog::class)->switchableModules())],
             'limits' => ['sometimes', 'array'],
             // Whole numbers only: the limit of a metric is a count, never a fraction.
-            'limits.*' => ['nullable', 'integer', 'min:0'],
+            'limits.*' => ['nullable', 'integer', 'min:0', 'max:'.Plan::HIGHEST_LIMIT],
         ];
     }
 

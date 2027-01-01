@@ -49,7 +49,7 @@ final class Toolbox
     {
         $definition = $tool->definition();
         foreach ($tool->fieldsOfModules() as $field => $module) {
-            if (! $this->entitlements->enabled($module) || ! $this->context->can("{$module}.view")) {
+            if (! $this->entitlements->enabled($module) || $this->entitlements->pausedMessage($module) !== null || ! $this->context->can("{$module}.view")) {
                 unset($definition['inputSchema']['properties'][$field]);
             }
         }

@@ -1,3 +1,9 @@
+// The forms that are open, for hasUnsavedWords().
+const openForms = shallowReactive(new Set<() => boolean>())
+
+/** Whether something typed in a form that is open is not saved yet. Read reactively. */
+export const hasUnsavedWords = (): boolean => [...openForms].some((isDirty) => isDirty())
+
 /**
  * Keeps what somebody typed from going away without a word: asks before the page is left or a dialog is closed, and
  * says so afterwards where nobody can be asked (another workspace was opened, or the form went away with the right to
@@ -42,10 +48,14 @@ export function useUnsavedGuard(isDirty: () => boolean) {
   function onUnload(event: BeforeUnloadEvent): void {
     if (!off && isDirty()) event.preventDefault()
   }
-  onMounted(() => window.addEventListener('beforeunload', onUnload))
+  onMounted(() => {
+    window.addEventListener('beforeunload', onUnload)
+    openForms.add(isDirty)
+  })
 
   onRelease(() => {
     window.removeEventListener('beforeunload', onUnload)
+    openForms.delete(isDirty)
     if (off) return
     if (isDirty()) toasts.push(t('unsaved.gone'), 'attention')
     off = true

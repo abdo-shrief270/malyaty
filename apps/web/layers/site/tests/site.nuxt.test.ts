@@ -34,6 +34,19 @@ describe('the public pages', () => {
     }
   })
 
+  it('tells in both languages what stays of the requests to Claude, and that support may write a note', async () => {
+    for (const [path, cost, note] of [
+      ['/en/privacy', /What each request to Claude cost us.+without you/, /A short note .+ not in the copy/],
+      ['/privacy', /تكلفة كل طلب إلى Claude.+بدونك/, /ملاحظة قصيرة .+ ليست في النسخة/],
+    ] as const) {
+      const { wrapper } = await open(path, new FakeApi(null))
+      const lines = wrapper.findAll('li').map((line) => line.text())
+      expect(lines.filter((line) => cost.test(line))).toHaveLength(1)
+      expect(lines.filter((line) => note.test(line))).toHaveLength(1)
+      wrapper.unmount()
+    }
+  })
+
   it('names every page in the sitemap', () => {
     const files = readdirSync(join(import.meta.dirname, '../app/pages')).map((name) => name.replace(/\.vue$/, '')).map((name) => (name === 'index' ? '/' : `/${name}`))
     const listed = readFileSync(join(import.meta.dirname, '../server/routes/sitemap.xml.ts'), 'utf8')

@@ -80,7 +80,7 @@ test('the app and the site load no code of the panel', async ({ page }) => {
   for (const call of ['/admin/session', '/plan-options', '/impersonations']) expect(scripts.filter((script) => script.includes(call))).toHaveLength(0)
 })
 
-for (const path of ['', '/users', `/users/${admin.ids.sara}`, '/workspaces', `/workspaces/${admin.ids.shop}`, '/plans', '/plans/new', '/modules', '/audit-log']) {
+for (const path of ['', '/growth', '/users', `/users/${admin.ids.sara}`, '/workspaces', `/workspaces/${admin.ids.shop}`, '/plans', '/plans/new', '/modules', '/audit-log']) {
   test(`nothing of /admin${path} is wider than a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const api = new AdminApi()

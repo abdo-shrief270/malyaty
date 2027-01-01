@@ -21,7 +21,7 @@ export function useClaudeReset(): (change: 'user' | 'workspace') => void {
 /**
  * Whether Claude can be used here, and whether this user agreed that it reads what they write (GET /me/ai). It belongs to
  * the user, not to a workspace. Nothing that needs Claude is shown before `isAvailable`, and nothing is sent to it before
- * `hasAgreed`; the API holds to both by itself.
+ * `hasAgreed`; the API holds to both by itself. While `isPaused` it answers nobody: show <ClaudePaused> in its place.
  *
  *   const claude = useClaude()
  *   onMounted(claude.load)
@@ -34,11 +34,15 @@ export function useClaude() {
 
   const isLoaded = computed(() => consent.value !== null)
   const isAvailable = computed(() => consent.value?.is_available === true)
+  const isPaused = computed(() => isAvailable.value && consent.value?.is_paused === true)
   const hasAgreed = computed(() => consent.value?.has_agreed === true)
 
-  /** Does not throw. Without an answer Claude counts as not available: everything has another way. */
+  /**
+   * Does not throw. Without an answer Claude counts as not available: everything has another way. A pause may be over, so
+   * that is asked again each time.
+   */
   function load(force = false): Promise<void> {
-    if (consent.value && !force) return Promise.resolve()
+    if (consent.value && !consent.value.is_paused && !force) return Promise.resolve()
     const asOf = users
     return (loading ??= api()
       .get<ApiData<AiConsent>>('/me/ai')
@@ -68,5 +72,10 @@ export function useClaude() {
     if (consent.value) consent.value = { ...consent.value, has_agreed: false }
   }
 
-  return { consent, isLoaded, isAvailable, hasAgreed, load, agree, withdraw, forget }
+  /** A question answered `ai_paused`. */
+  function pause(): void {
+    if (consent.value) consent.value = { ...consent.value, is_paused: true }
+  }
+
+  return { consent, isLoaded, isAvailable, isPaused, hasAgreed, load, agree, withdraw, forget, pause }
 }

@@ -27,6 +27,7 @@ final class AttachmentController
         $user = $this->user($request);
         $record = $this->types->visible($request->string('attachable_type')->toString(), $request->string('attachable_id')->toString(), $user)
             ?? throw AddAttachment::recordUnknown();
+        $this->types->ensureNotPaused($this->types->aliasOf($record));
         Gate::authorize('create', [Attachment::class, $record]);
 
         $file = $request->upload();
@@ -68,6 +69,7 @@ final class AttachmentController
         if ($attachment === null || $this->types->visibleRecordOf($attachment, $this->user($request)) === null) {
             throw ApiException::notFound();
         }
+        $this->types->ensureNotPaused($attachment->attachable_type);
 
         return $attachment;
     }

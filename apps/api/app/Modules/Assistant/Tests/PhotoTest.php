@@ -2,7 +2,10 @@
 
 use App\Modules\Ai\Models\AiConsent;
 use App\Modules\Ai\Models\AiJob;
+use App\Modules\Ai\Models\AiSettings;
+use App\Modules\Ai\Support\AiBudget;
 use App\Modules\Ai\Support\AiConsents;
+use App\Modules\Ai\Support\AiMonth;
 use App\Modules\Assistant\Models\Conversation;
 use App\Modules\Assistant\Models\Message;
 use App\Modules\Assistant\Models\Photo;
@@ -376,6 +379,18 @@ it('draws no photo of a message that is refused or was sent before', function ()
     send($this, ['photo' => $photo()])->assertApiError(429, 'quota_exceeded');
     AiConsent::query()->delete();
     send($this, ['photo' => $photo()])->assertApiError(403, 'ai_consent_required');
+});
+
+it('counts a photo that failed for nothing, neither as a message nor towards the limit of the month', function () {
+    AiSettings::query()->create(['id' => 1, 'monthly_limit_micros' => 1_000_000]);
+    AiJob::query()->create(['user_id' => $this->owner->id, 'kind' => 'assistant', 'status' => 'done', 'model' => 'claude-opus-5-6', 'cost_micros' => 999_999]);
+
+    send($this, ['photo' => photo('no photo')])->assertValidationFailed(['photo']);
+    expect(AiJob::query()->count())->toBe(1);
+    $this->claude->fails(529, 'overloaded_error')->fails(529, 'overloaded_error');
+    expect(send($this, ['photo' => photo()])->assertCreated()->json('data.messages.1'))->toMatchArray(['status' => 'failed', 'error' => 'unavailable'])
+        ->and(app(AiBudget::class)->pausedBecause())->toBeNull()->and(AiMonth::current()->spent()['counted'])->toBe(999_999)
+        ->and(api($this)->getJson('/api/v1/me/capabilities')->json('limits.ai_credits.used'))->toBe(0);
 });
 
 it('draws one photo at a time', function () {

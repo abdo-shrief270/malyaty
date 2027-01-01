@@ -48,6 +48,9 @@ enum MessageStatus { thinking, done, failed }
 /// Why no answer came.
 enum AnswerProblem {
   unavailable('unavailable'),
+
+  /// Claude was stopped for everybody before it could answer.
+  paused('paused'),
   refused('refused'),
   tooLong('too_long');
 

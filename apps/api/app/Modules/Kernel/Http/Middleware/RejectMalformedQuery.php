@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * On every API route: a query string that is not valid UTF-8, or has a NUL byte in it, is answered with
  * `422 validation_failed` on the parameter. PostgreSQL refuses such text, so a list filter would otherwise end in a
- * server error in every module. Request bodies are JSON, which cannot carry it.
+ * server error in every module. In a body the rules of each field say it (Support\TypedText).
  */
 final class RejectMalformedQuery
 {

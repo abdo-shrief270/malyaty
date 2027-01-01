@@ -18,6 +18,9 @@ final class AiFailed extends RuntimeException
     /** The question or the answer is longer than it can be. */
     public const string TOO_LONG = 'too_long';
 
+    /** A super-admin switched Claude off, or it reached the limit of the month (AiBudget). Nothing was asked. */
+    public const string PAUSED = 'paused';
+
     public function __construct(public readonly string $reason, string $message = '', ?Throwable $previous = null)
     {
         parent::__construct($message === '' ? $reason : $message, previous: $previous);
@@ -26,8 +29,8 @@ final class AiFailed extends RuntimeException
     /** For an endpoint whose answer is the model's. */
     public function toApi(): ApiException
     {
-        return $this->reason === self::UNAVAILABLE
-            ? ApiException::make(503, 'ai_unavailable', (string) __('ai::errors.ai_unavailable'))
-            : ApiException::unprocessable('ai_'.$this->reason, (string) __('ai::errors.ai_'.$this->reason));
+        $code = 'ai_'.$this->reason;
+
+        return ApiException::make(in_array($this->reason, [self::UNAVAILABLE, self::PAUSED], true) ? 503 : 422, $code, (string) __('ai::errors.'.$code));
     }
 }

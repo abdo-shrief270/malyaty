@@ -2,13 +2,16 @@
 
 namespace App\Modules\Admin\Http\Controllers;
 
+use App\Modules\Admin\Actions\ChangeUserNote;
 use App\Modules\Admin\Actions\RestoreUser;
 use App\Modules\Admin\Actions\RevokeUserDevice;
 use App\Modules\Admin\Actions\SignOutUserEverywhere;
 use App\Modules\Admin\Actions\SuspendUser;
+use App\Modules\Admin\Http\Requests\ChangeUserNoteRequest;
 use App\Modules\Admin\Http\Requests\ListUsersRequest;
 use App\Modules\Admin\Http\Requests\ReasonRequest;
 use App\Modules\Admin\Http\Resources\AdminUserResource;
+use App\Modules\Admin\Models\UserNote;
 use App\Modules\Admin\Support\UserList;
 use App\Modules\Admin\Support\WorkspaceFacts;
 use App\Modules\Auth\Models\User;
@@ -48,6 +51,14 @@ final class UserController
         return $this->detail($user);
     }
 
+    public function changeNote(ChangeUserNoteRequest $request, string $id, ChangeUserNote $change): AdminUserResource
+    {
+        $user = $this->user($id);
+        $change->handle($this->admin($request), $user, $request->note());
+
+        return $this->detail($user);
+    }
+
     public function signOut(Request $request, string $id, SignOutUserEverywhere $signOut): AdminUserResource
     {
         $user = $this->user($id);
@@ -74,6 +85,7 @@ final class UserController
         return (new AdminUserResource($user))->withDetails(
             $this->facts->membershipsOf($user),
             $user->devices()->whereNull('revoked_at')->orderByDesc('last_seen_at')->orderByDesc('id')->get(),
+            UserNote::query()->with('updatedBy')->where('user_id', $user->id)->first(),
         );
     }
 

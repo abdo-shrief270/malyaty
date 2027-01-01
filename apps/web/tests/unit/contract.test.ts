@@ -18,7 +18,7 @@ describe('fixtures follow the contract', () => {
     ['Device', data.devices],
     ['AccountDeletion', [data.accountDeletion]],
     ['DataExport', [data.dataExport]],
-    ['Module', data.modules],
+    ['Module', [...data.modules, data.pausedModule]],
     ['UiPrefs', [data.uiPrefs]],
     ['Impersonation', [data.impersonation]],
     ['Error', [fail(422, 'module_required', { dependants: ['goals'] }).body]],
@@ -31,6 +31,7 @@ describe('fixtures follow the contract', () => {
     ['empty', data.emptyCapabilities],
     ['full', data.fullCapabilities],
     ['viewer', data.viewerCapabilities],
+    ['with a paused module', data.pausedCapabilities],
   ])('capabilities: %s', (_name, value) => {
     capabilities(value)
     expect(capabilities.errors).toBeNull()

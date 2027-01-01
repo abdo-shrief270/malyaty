@@ -27,9 +27,14 @@ final class SendMessage
 
     public function handle(string $userId, ?Conversation $conversation, string $text, ?string $key = null, ?SplFileInfo $photo = null): Conversation
     {
-        $this->consents->ensure($userId);
         $key = $key === null ? null : hash('sha256', implode('|', [$userId, $conversation->id ?? 'new', $key]));
         $hash = $photo === null ? null : (string) hash_file('sha256', $photo->getPathname());
+        // First: what is saved already needs no Claude, which may have been stopped since.
+        $before = $this->sentBefore($key, $text, $hash);
+        if ($before !== null) {
+            return $before;
+        }
+        $this->consents->ensure($userId);
         if ($photo !== null) {
             // Drawing it takes a moment and much memory, so not for a message that is refused. And before the transaction.
             $before = $this->tryToAdmit($userId, $conversation, $text, $key, $hash);

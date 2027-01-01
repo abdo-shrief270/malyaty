@@ -63,6 +63,8 @@ it('reads a page with as many queries as one row takes', function () {
 
         return count(DB::getQueryLog());
     };
+    // The first request of a day notes that the app was used.
+    $count();
     $one = $count();
     ($this->notify)(6);
     expect($count())->toBe($one);

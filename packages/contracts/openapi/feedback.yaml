@@ -1,0 +1,366 @@
+# What people tell us from inside the app, and the part of the super-admin panel where it is read and answered (WP-605, in part).
+#
+# A message belongs to a person and not to a workspace: no X-Workspace-Id. Only its sender and the panel see it. An admin can
+# show an idea to everybody (`is_public`): then others see it and vote for it, without a name and without the answer.
+#
+# Who may use `/admin/*`, and the answers of a session that acts as a user (every change here is refused to it): the head of
+# admin.yaml.
+openapi: 3.1.0
+info:
+  title: Feedback
+  version: 1.0.0
+paths:
+  /feedback:
+    get:
+      operationId: listFeedback
+      summary: What the user sent, or the ideas everybody sees
+      description: "`mine`: their own messages, newest first. `ideas`: what an admin made public, most votes first."
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { name: scope, in: query, required: false, schema: { type: string, enum: [mine, ideas], default: mine } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: "`FeedbackItem` for `mine`, `FeedbackIdea` for `ideas`."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { oneOf: [{ $ref: "#/components/schemas/FeedbackItem" }, { $ref: "#/components/schemas/FeedbackIdea" }] }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: sendFeedback
+      summary: Send a problem, an idea or something else
+      description: >-
+        At most 10 in 24 hours for each person, then `429 rate_limited`. The API knows by itself which kind of device it came
+        from, and takes the language from `Accept-Language`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, title]
+              properties:
+                kind: { $ref: "#/components/schemas/FeedbackKind" }
+                title: { type: string, minLength: 3, maxLength: 120 }
+                body: { type: [string, "null"], maxLength: 2000 }
+                page:
+                  type: [string, "null"]
+                  maxLength: 2000
+                  description: >-
+                    The path of the page in the app, starting with a slash. The language, the query and everything that is not a
+                    plain word are taken out before it is kept: `/en/app/accounts/01j...?tab=1` becomes `/app/accounts/:id`.
+                workspace_id:
+                  type: [string, "null"]
+                  description: The workspace they are in. One they are not an active member of is a validation error, whether it exists or not.
+      responses:
+        "201":
+          description: Sent. Nobody else sees it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/FeedbackItem" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /feedback/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    delete:
+      operationId: deleteFeedback
+      summary: Take back a message of one's own
+      description: For good, with its answer and its votes, also when it is public.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Gone. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /feedback/{id}/vote:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: voteForFeedback
+      summary: Say that you want this idea too
+      description: Voting twice counts once. An idea that is not public is not found, one's own too.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/FeedbackIdea" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: takeBackFeedbackVote
+      summary: Take the vote back
+      description: Without a vote nothing changes.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/FeedbackIdea" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/feedback:
+    get:
+      operationId: adminListFeedback
+      summary: Every message
+      security: [{ session: [] }]
+      parameters:
+        - { name: search, in: query, required: false, description: "Part of the title or the message, or of the sender's name or email address.", schema: { type: string, maxLength: 100 } }
+        - { name: "filter[status]", in: query, required: false, schema: { $ref: "#/components/schemas/FeedbackStatus" } }
+        - { name: "filter[kind]", in: query, required: false, schema: { $ref: "#/components/schemas/FeedbackKind" } }
+        - { name: "filter[user_id]", in: query, required: false, description: "The messages this user sent. One that is not there has none.", schema: { $ref: "#/components/schemas/Ulid" } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [-created_at, created_at, -votes], default: -created_at } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AdminFeedback" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/feedback/summary:
+    get:
+      operationId: adminFeedbackSummary
+      summary: How many messages there are in each status, and what waits for an admin
+      security: [{ session: [] }]
+      parameters:
+        - { name: "filter[user_id]", in: query, required: false, description: "Only the messages this user sent. One that is not there has none.", schema: { $ref: "#/components/schemas/Ulid" } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [counts, waiting, newest_new]
+                    additionalProperties: false
+                    properties:
+                      counts:
+                        type: object
+                        required: [new, planned, done, declined]
+                        additionalProperties: false
+                        properties:
+                          new: { type: integer }
+                          planned: { type: integer }
+                          done: { type: integer }
+                          declined: { type: integer }
+                      waiting:
+                        type: integer
+                        description: >-
+                          Messages with the status `new` that were never answered: what an admin has to look at. An answer alone does not
+                          change the status, so this can be less than `counts.new`. The idea of somebody whose account is gone does not
+                          wait: there is nobody to answer.
+                      newest_new:
+                        description: The newest of those that wait. Null when none does.
+                        oneOf:
+                          - type: object
+                            required: [id, title, kind]
+                            additionalProperties: false
+                            properties:
+                              id: { $ref: "#/components/schemas/Ulid" }
+                              title: { type: string }
+                              kind: { $ref: "#/components/schemas/FeedbackKind" }
+                          - type: "null"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/feedback/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: adminShowFeedback
+      summary: One message, who sent it and from where
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/AdminFeedbackDetail" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: adminUpdateFeedback
+      summary: Sort a message
+      description: >-
+        Only what is sent changes, and nobody is written to. In the audit log as `feedback.updated`; of the note only that it
+        changed.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { $ref: "#/components/schemas/FeedbackStatus" }
+                is_public: { type: boolean, description: "Show the idea to everybody. Its votes stay while it is hidden. True is a validation error for anything but an idea." }
+                admin_note: { type: [string, "null"], maxLength: 2000, description: "Plain text, over several lines. No other control character. Only admins see it." }
+      responses:
+        "200": { $ref: "#/components/responses/AdminFeedbackDetail" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/feedback/{id}/answer:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: adminAnswerFeedback
+      summary: Answer the sender
+      description: >-
+        They read it in the app and get it by email, in their language, if they confirmed their address. Another answer takes the place of the last one and is
+        mailed too. The same text again is mailed now if it was not (`answer_emailed` false) and now can be; otherwise it changes nothing and nothing
+        is mailed twice. The status does not change by it. In the audit log as `feedback.answered`, without the text.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer]
+              properties:
+                answer: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "200":
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: "#/components/schemas/AdminFeedbackDetail" }
+                  meta:
+                    type: object
+                    required: [emailed]
+                    properties:
+                      emailed: { type: boolean, description: "As `data.answer_emailed`. False when nobody was written to: the sender is suspended or gone, or never confirmed their email address, which may not be theirs then. Except for who is gone, they still read it in the app." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  responses:
+    FeedbackIdea:
+      description: The idea with its votes now.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: "#/components/schemas/FeedbackIdea" }
+    AdminFeedbackDetail:
+      description: ok
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: "#/components/schemas/AdminFeedbackDetail" }
+
+  schemas:
+    FeedbackKind: { type: string, enum: [bug, idea, other] }
+    FeedbackStatus: { type: string, enum: [new, planned, done, declined], description: "`declined` is shown as \"Not now\"." }
+    FeedbackItem:
+      type: object
+      description: A message as its sender sees it.
+      required: [id, kind, title, body, status, is_public, votes, answer, answered_at, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        kind: { $ref: "#/components/schemas/FeedbackKind" }
+        title: { type: string }
+        body: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/FeedbackStatus" }
+        is_public: { type: boolean, description: "Others see it as an idea to vote for, without a name." }
+        votes: { type: integer }
+        answer: { type: [string, "null"], description: "Plain text, over several lines. Others do not see it." }
+        answered_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+    FeedbackIdea:
+      type: object
+      description: An idea as everybody sees it. Nothing says whose it is, but to the one who wrote it.
+      required: [id, kind, title, body, status, votes, has_voted, is_mine]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        kind: { type: string, enum: [idea] }
+        title: { type: string }
+        body: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/FeedbackStatus" }
+        votes: { type: integer }
+        has_voted: { type: boolean, description: The user did. }
+        is_mine: { type: boolean, description: The user wrote it. }
+    AdminFeedback:
+      type: object
+      required: [id, kind, title, status, is_public, votes, user, answered_at, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        kind: { $ref: "#/components/schemas/FeedbackKind" }
+        title: { type: string }
+        status: { $ref: "#/components/schemas/FeedbackStatus" }
+        is_public: { type: boolean }
+        votes: { type: integer }
+        user:
+          description: Null when the person deleted their account and their public idea stayed.
+          oneOf: [{ $ref: "#/components/schemas/AdminUserRef" }, { type: "null" }]
+        answered_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+    AdminFeedbackDetail:
+      allOf:
+        - $ref: "#/components/schemas/AdminFeedback"
+        - type: object
+          required: [body, workspace, page, platform, locale, answer, answer_emailed, admin_note]
+          properties:
+            body: { type: [string, "null"] }
+            workspace:
+              description: Where they were when they wrote. Null when the app did not say, or the workspace is gone.
+              oneOf:
+                - type: object
+                  required: [id, name]
+                  additionalProperties: false
+                  properties:
+                    id: { $ref: "#/components/schemas/Ulid" }
+                    name: { type: string }
+                - type: "null"
+            page: { type: [string, "null"], description: "Such as `/app/accounts/:id`." }
+            platform: { type: string, enum: [web, android, ios] }
+            locale: { type: string, enum: [ar, en], description: The language the app was in. }
+            answer: { type: [string, "null"] }
+            answer_emailed:
+              type: [boolean, "null"]
+              description: >-
+                Whether this answer was mailed to the sender. Null without an answer. When it is false, send the same text again once it can be
+                mailed. True says that the email went into the queue: one that failed there is among the failed tasks.
+            admin_note: { type: [string, "null"] }

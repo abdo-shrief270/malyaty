@@ -12,12 +12,15 @@ const { today } = useExchangeRates()
 const accounts = useAccounts()
 const form = useFormSubmit()
 const stillHere = useStillHere()
+const formId = useId()
 // The day itself refuses to be recorded twice.
 const sender = useOncePost({ statusSaysIt: true })
 
 const direction = computed(() => props.occurrence.direction)
 const start = computed(() => startOf(props.occurrence, today.value))
 const draft = reactive({ amount: null as number | null, account: null as string | null, day: '' })
+/** What the fields were filled with. */
+const filled = shallowRef({ ...draft })
 const amountInvalid = ref(false)
 const checked = ref(false)
 const dayIncomplete = ref(false)
@@ -26,7 +29,8 @@ watch(
   open,
   (isOpen) => {
     if (!isOpen) return
-    Object.assign(draft, { amount: start.value.amount.amount, account: start.value.account_id, day: start.value.occurred_on })
+    filled.value = { amount: start.value.amount.amount, account: start.value.account_id, day: start.value.occurred_on }
+    Object.assign(draft, filled.value)
     amountInvalid.value = checked.value = dayIncomplete.value = false
     form.clear()
     void accounts.load()
@@ -34,6 +38,9 @@ watch(
   { immediate: true },
 )
 watch(() => draft.day, () => (dayIncomplete.value = false))
+
+const isDirty = computed(() => open.value && (amountInvalid.value || Object.keys(changedFields({ ...draft }, filled.value)).length > 0))
+const guard = useUnsavedGuard(() => isDirty.value)
 
 const account = computed(() => accounts.find(draft.account))
 const currency = computed(() => account.value?.currency ?? start.value.amount.currency)
@@ -97,8 +104,8 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <UiDialog v-model:open="open" :title="t(`scheduled.confirm.${direction}.title`, { title: isolate(occurrence.item.title) })" :description="t('scheduled.confirm.text', { date: formatDate(occurrence.due_on, locale) })" :locked="form.pending.value">
-    <form v-if="open" ref="element" class="flex flex-col gap-4" novalidate autocomplete="off" data-testid="confirm-form" @submit.prevent="save">
+  <GuardedDialog v-model:open="open" :title="t(`scheduled.confirm.${direction}.title`, { title: isolate(occurrence.item.title) })" :description="t('scheduled.confirm.text', { date: formatDate(occurrence.due_on, locale) })" :guard="guard" :dirty="isDirty" :pending="form.pending.value">
+    <form v-if="open" :id="formId" ref="element" class="flex flex-col gap-4" novalidate autocomplete="off" data-testid="confirm-form" @submit.prevent="save">
       <MoneyInput
         :key="currency"
         v-model="draft.amount"
@@ -129,10 +136,10 @@ async function save(): Promise<void> {
       <UiNotice v-if="becomesShared" data-testid="becomes-shared">{{ t('scheduled.confirm.shared') }}</UiNotice>
       <UiNotice v-if="sender.unsure.value" kind="attention" data-testid="confirm-unsure">{{ t('scheduled.confirm.unsure') }}</UiNotice>
       <UiNotice v-else-if="otherError" kind="danger" data-testid="confirm-error">{{ otherError }}</UiNotice>
-      <div class="flex flex-wrap justify-end gap-3 pt-2">
-        <UiButton variant="secondary" size="sm" :disabled="form.pending.value" data-testid="cancel" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton type="submit" size="sm" :loading="form.pending.value" data-testid="confirm-save">{{ t('scheduled.confirm.save') }}</UiButton>
-      </div>
     </form>
-  </UiDialog>
+    <template #actions="{ close }">
+      <UiButton variant="secondary" size="sm" :disabled="form.pending.value" data-testid="cancel" @click="close">{{ t('common.cancel') }}</UiButton>
+      <UiButton type="submit" size="sm" :form="formId" :loading="form.pending.value" data-testid="confirm-save">{{ t('scheduled.confirm.save') }}</UiButton>
+    </template>
+  </GuardedDialog>
 </template>

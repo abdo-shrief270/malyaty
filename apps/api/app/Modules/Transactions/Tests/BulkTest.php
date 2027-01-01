@@ -130,6 +130,9 @@ it('asks the database little for each one', function (string $action, array $wit
     $expense = fn () => Transactions::expense($this->workspace, $this->account, 10, ['status' => 'draft']);
     $transfer = fn () => Transactions::transfer($this->workspace, $this->account, $this->bank, 10, ['status' => 'draft'])[0];
 
+    // What the first request reads once, such as the settings of the modules, says nothing about a row.
+    $count($expense, 1);
+
     expect(($count($expense, 12) - $count($expense, 2)) / 10)->toBeLessThanOrEqual($most)
         ->and(($count($transfer, 12) - $count($transfer, 2)) / 10)->toBeLessThanOrEqual($mostForTransfer);
 })->with([

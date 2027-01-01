@@ -25,6 +25,9 @@ class Plan extends Model
     /** In `modules`: the plan includes every module. */
     public const string ALL_MODULES = '*';
 
+    /** What a limit, or an allowance on top of it, can be at most: their sum still fits a whole number. A petabyte is enough. */
+    public const int HIGHEST_LIMIT = 10 ** 15;
+
     protected $fillable = ['key', 'name', 'is_default', 'modules', 'limits'];
 
     /**

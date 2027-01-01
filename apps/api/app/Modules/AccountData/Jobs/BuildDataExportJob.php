@@ -31,6 +31,10 @@ final class BuildDataExportJob implements ShouldQueue
 
     public function handle(BuildDataExport $build): void
     {
+        // Somebody tries it again after it failed: it begins anew, and is not stuck from the time it waited.
+        DataExport::query()->whereKey($this->exportId)->where('status', DataExport::FAILED)->update(['status' => DataExport::QUEUED, 'created_at' => now()]);
+
+        // The user may have asked for another one since. Then this one is gone.
         $export = DataExport::query()->find($this->exportId);
         if ($export !== null && $export->status === DataExport::QUEUED) {
             $build->handle($export);

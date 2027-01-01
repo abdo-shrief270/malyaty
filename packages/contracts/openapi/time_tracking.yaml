@@ -73,6 +73,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     post:
       operationId: createTimeEntry
       summary: Note time the caller worked
@@ -98,6 +99,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /time-entries/{id}:
     parameters:
@@ -115,6 +117,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     patch:
       operationId: updateTimeEntry
       summary: Change an entry
@@ -143,6 +146,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/TimeEntryInvoiced" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     delete:
       operationId: deleteTimeEntry
       summary: Delete an entry
@@ -154,6 +158,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/TimeEntryInvoiced" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
 components:
   responses:

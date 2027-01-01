@@ -12,6 +12,6 @@ final class ChangeWorkspacePlanRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['plan_id' => ['required', 'string', 'max:26', Rule::exists('plans', 'id')]];
+        return ['plan_id' => ['required', 'bail', 'string', 'ulid', Rule::exists('plans', 'id')]];
     }
 }

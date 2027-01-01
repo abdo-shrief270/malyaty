@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRouter } from '#imports'
 import { fail, ok } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
+import { noActivity } from '../../analytics/tests/fixtures/analytics'
 import * as admin from './fixtures/admin'
 import { AdminApi, RIGHT_CODE } from './support/admin-api'
-import { click, confirm, dialog, plain, type View } from './support/view'
+import { click, confirm, dialog, holdBack, plain, type View } from './support/view'
 
 const { hardNavigate } = vi.hoisted(() => ({ hardNavigate: vi.fn() }))
 mockNuxtImport('hardNavigate', () => hardNavigate)
@@ -69,6 +70,130 @@ describe('the list of users', () => {
     await view.get('error-state').get('button').trigger('click')
     await settle()
     expect(view.get('users').text()).toContain('sara@example.com')
+  })
+})
+
+describe('the support note', () => {
+  const field = (view: View) => view.get('support-note').get('textarea')
+  const save = async (view: View) => {
+    await view.get('support-note').get('form').trigger('submit')
+    await settle()
+  }
+
+  it('shows what admins keep, who wrote it and when, and saves another', async () => {
+    const api = new AdminApi()
+    const view = await open(saraPath, api)
+    expect((field(view).element as HTMLTextAreaElement).value).toBe('Asked for a logo on the invoice.')
+    expect(plain(view.get('note-by').text())).toContain(admin.session.user.name)
+    expect(view.get('save-note').attributes('disabled')).toBeDefined()
+    await field(view).setValue(' Mostly here for invoices. ')
+    await save(view)
+    expect(api.calls('PUT', `${saraApi}/note`)[0]?.body).toEqual({ note: 'Mostly here for invoices.' })
+    expect((field(view).element as HTMLTextAreaElement).value).toBe('Mostly here for invoices.')
+    expect(toasts(view)).toContain('Note saved.')
+  })
+
+  it('takes nothing away that was typed while it was saved', async () => {
+    const view = await open(saraPath, new AdminApi())
+    await field(view).setValue('Mostly here')
+    const letThrough = holdBack('PUT', `${saraApi}/note`)
+    await save(view)
+    // What was there before, typed again on purpose.
+    await field(view).setValue('Asked for a logo on the invoice.')
+    await letThrough()
+    expect((field(view).element as HTMLTextAreaElement).value).toBe('Asked for a logo on the invoice.')
+    expect(view.get('save-note').attributes('disabled')).toBeUndefined()
+  })
+
+  it('removes it when it is saved empty', async () => {
+    const api = new AdminApi()
+    const view = await open(saraPath, api)
+    await field(view).setValue('  ')
+    await save(view)
+    expect(api.calls('PUT', `${saraApi}/note`)[0]?.body).toEqual({ note: null })
+    expect(view.find('note-by').exists()).toBe(false)
+    expect(toasts(view)).toContain('Note removed.')
+  })
+
+  it('keeps what is typed when the answer got lost or another change came back', async () => {
+    const api = new AdminApi().write('PUT', `${saraApi}/note`, { status: 502 }).write('POST', `${saraApi}/sign-out`, () => ok({ data: { ...admin.sara, devices: [] }, meta: { devices: 2 } }))
+    const view = await open(saraPath, api)
+    await field(view).setValue('Half a sent')
+    await save(view)
+    expect(view.get('note-error').text()).toContain('may have been saved')
+    await click(view, 'sign-out-everywhere')
+    await confirm(view)
+    expect((field(view).element as HTMLTextAreaElement).value).toBe('Half a sent')
+    void useRouter().push('/en/admin/users')
+    await settle()
+    expect(dialog(view).text()).toContain('Leave without saving?')
+  })
+})
+
+describe('what a user does', () => {
+  it('counts what they wrote to us, and leads to it', async () => {
+    const api = new AdminApi().read('/admin/feedback/summary', ({ query }) => ok({ data: { counts: query.has('filter[user_id]') ? { new: 1, planned: 0, done: 1, declined: 0 } : admin.feedbackSummary.counts, newest_new: null } }))
+    const view = await open(saraPath, api)
+    expect(api.calls('GET', '/admin/feedback/summary').some((call) => call.query.get('filter[user_id]') === admin.ids.sara)).toBe(true)
+    expect(view.get('messages-tile').text()).toMatch(/2$/)
+    expect(view.get('messages-tile').get('a').attributes('href')).toBe(`/en/admin/feedback?user_id=${admin.ids.sara}`)
+  })
+
+  it('leads nowhere when they wrote nothing, and has no such figure without the section', async () => {
+    const none = new AdminApi().read('/admin/feedback/summary', () => ok({ data: { counts: { new: 0, planned: 0, done: 0, declined: 0 }, newest_new: null } }))
+    let view = await open(saraPath, none)
+    expect(view.get('messages-tile').text()).toMatch(/0$/)
+    expect(view.get('messages-tile').find('a').exists()).toBe(false)
+    view.wrapper.unmount()
+    view = await open(saraPath, new AdminApi().read('/admin/session', () => ok({ data: { ...admin.session, sections: ['users'] } })))
+    expect(view.find('messages-tile').exists()).toBe(false)
+  })
+
+  it('says when they were here, how far they got and how much they asked Claude', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T18:00:00Z'), toFake: ['Date'] })
+    const view = await open(saraPath, new AdminApi())
+    const figures = plain(view.get('figures').text())
+    expect(figures).toMatch(/^Last heretoday, /)
+    expect(figures).toContain('Claude this month212 requests')
+    expect(figures).toContain('$3.10')
+    expect(view.get('days-used').text()).toContain('Here on 23 of the last 30 days')
+    expect(view.get('days-used').findAll('[data-used="true"]')).toHaveLength(23)
+    expect(view.get('days-used').get('[role="img"]').attributes('aria-label')).toMatch(/^Used the app on: 2 Dec, 3 Dec, 5 Dec,.* and 31 Dec$/)
+    expect(view.get('first-steps').get('[data-step="signed_up"]').text()).toMatch(/^Signed up22 Nov, /)
+    expect(view.get('first-steps').get('[data-step="first_transaction"]').text()).toBe('First transactionNot yet')
+    expect(view.get('write').attributes('href')).toBe('mailto:sara@example.com')
+    expect(plain(view.get('write').text())).toBe('Write to Sara')
+  })
+
+  it('writes to the address as it is, whatever is in it', async () => {
+    const api = new AdminApi()
+    api.users = api.users.map((user) => (user.id === admin.ids.sara ? { ...user, email: 'sara?bcc=all&100%@example.com' } : user))
+    const view = await open(saraPath, api)
+    expect(view.get('write').attributes('href')).toBe('mailto:sara%3Fbcc%3Dall%26100%25@example.com')
+  })
+
+  it('has words for somebody who was never here', async () => {
+    const view = await open(saraPath, new AdminApi().read('/admin/users/*/activity', () => ok({ data: noActivity })))
+    expect(view.get('figures').text()).toContain('Last hereNot yet')
+    expect(view.get('days-used').get('[role="img"]').attributes('aria-label')).toBe('Did not use the app on any of these days')
+  })
+
+  it('stays whole when one of these cannot be asked, and asks again', async () => {
+    const api = new AdminApi().read('/admin/users/*/activity', () => fail(500, 'server_error'))
+    const view = await open(saraPath, api)
+    expect(view.get('facts').text()).toContain('sara@example.com')
+    expect(view.find('days-used').exists()).toBe(false)
+    api.read('/admin/users/*/activity', () => ok({ data: noActivity }))
+    await view.get('tile-error').get('button').trigger('click')
+    await settle()
+    expect(view.find('days-used').exists()).toBe(true)
+  })
+
+  it('asks only for the sections the panel has', async () => {
+    const api = new AdminApi().on('GET', '/admin/session', ok({ data: { ...admin.session, sections: ['users'] } }))
+    const view = await open(saraPath, api)
+    expect(plain(view.get('figures').text())).toBe('Joined1 Dec 2026')
+    expect(api.requests.map((request) => request.path).filter((path) => /activity|\/ai|feedback/.test(path))).toEqual([])
   })
 })
 

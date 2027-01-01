@@ -105,6 +105,33 @@ paths:
         "403": { $ref: "#/components/responses/AdminForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /admin/users/{id}/note:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    put:
+      operationId: adminChangeUserNote
+      summary: Write what support should know about the user
+      description: >-
+        Only super-admins see it, on the user itself (`support_note`). The audit log keeps who changed it, not what it says.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: [string, "null"], maxLength: 2000, description: "Plain text, over several lines. No other control character. Null or an empty text removes it." }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserDetailResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
   /admin/users/{id}/suspend:
     parameters:
       - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
@@ -205,6 +232,7 @@ paths:
         - { name: "filter[plan_id]", in: query, required: false, description: Workspaces on this plan., schema: { $ref: "#/components/schemas/Ulid" } }
         - { name: "filter[owner_id]", in: query, required: false, schema: { $ref: "#/components/schemas/Ulid" } }
         - { name: "filter[member_id]", in: query, required: false, description: Workspaces this user belongs to., schema: { $ref: "#/components/schemas/Ulid" } }
+        - { name: "filter[near_limit]", in: query, required: false, description: "True: open workspaces that used 85% or more of a limit in the running period, by their own timezone. False: all the others.", schema: { type: boolean } }
         - { name: sort, in: query, required: false, schema: { type: string, enum: [created_at, -created_at, name, -name], default: -created_at } }
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
@@ -217,11 +245,52 @@ paths:
                 type: object
                 required: [data, meta]
                 properties:
-                  data: { type: array, items: { $ref: "#/components/schemas/AdminWorkspace" } }
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/AdminWorkspace"
+                        - { type: object, required: [near_limits] }
                   meta: { $ref: "#/components/schemas/PageMeta" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdminForbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /admin/workspaces/near-limit:
+    get:
+      operationId: adminCountWorkspacesNearLimit
+      summary: How many workspaces are close to a limit
+      description: >-
+        Open workspaces that used 85% or more of what they may use, in the running month or day of their own timezone.
+        `filter[near_limit]=1` of GET /admin/workspaces names them.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [workspaces, metrics]
+                    additionalProperties: false
+                    properties:
+                      workspaces: { type: integer, description: One that is close to two limits counts once. }
+                      metrics:
+                        type: array
+                        description: Only those that a workspace is close to.
+                        items:
+                          type: object
+                          required: [metric, workspaces]
+                          additionalProperties: false
+                          properties:
+                            metric: { type: string }
+                            workspaces: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
 
   /admin/workspaces/{id}:
     parameters:
@@ -325,6 +394,51 @@ paths:
             `validation_failed`, `module_is_core` (always on), or `module_unavailable` with `details.module` and
             `details.reason` (`plan` or `workspace_type`).
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /admin/workspaces/{id}/allowances/{metric}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: metric, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: adminGiveAllowance
+      summary: Give the workspace more than its plan
+      description: >-
+        Only this workspace, and on top of its plan, whichever plan that is. There is one allowance for a metric: giving again
+        replaces it. It counts at once. Its members see the higher limit and nothing about why.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, until, reason]
+              properties:
+                amount: { type: integer, minimum: 1, maximum: 1000000000000000, description: "How much more, in the unit of the metric. For `ai_credits` that is each month." }
+                until: { type: [string, "null"], format: date, description: "The last day it counts, in the workspace's timezone, today at the earliest. Null: until it is taken back." }
+                reason: { type: string, maxLength: 200, description: One line. Only super-admins see it. }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminWorkspaceDetailResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: "`validation_failed`, or `metric_not_limited` with `details.metric`: the plan has no limit for it, or nothing checks that limit yet (only `ai_credits`, `storage_bytes` and `members` are)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: adminRemoveAllowance
+      summary: Take back what was given on top of the plan
+      description: The limit of the plan counts again at once. What is used stays used.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminWorkspaceDetailResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /admin/workspaces/{id}/close:
     parameters:
@@ -503,6 +617,55 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdminForbidden" }
 
+  /admin/modules/{key}/pause:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: adminPauseModule
+      summary: Stop a feature for everybody
+      description: >-
+        For when something in it breaks. In every workspace it leaves the navigation, the home page, the quick actions and the
+        forms at once, and its routes answer `503 module_paused` with the message, also to an admin who acts as a user. Its
+        background work goes on and nothing is deleted. Features that need this one stay on. Pausing one that is paused
+        changes the message.
+      security: [{ session: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: [object, "null"]
+                  description: "What people read, on one line. A language left out has the standard sentence."
+                  additionalProperties: false
+                  properties:
+                    ar: { type: [string, "null"], maxLength: 200 }
+                    en: { type: [string, "null"], maxLength: 200 }
+      responses:
+        "200":
+          description: Paused.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminModuleResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: "`validation_failed`, or `module_is_core`: the app does not work without it (core and platform modules)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: adminResumeModule
+      summary: Turn a paused feature back on
+      description: For everybody who had it, as it was. `404` when it is not paused.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Back on.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminModuleResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /admin/audit-log:
     get:
       operationId: adminListAuditLog
@@ -514,7 +677,7 @@ paths:
       parameters:
         - { name: "filter[admin_id]", in: query, required: false, schema: { $ref: "#/components/schemas/Ulid" } }
         - { name: "filter[action]", in: query, required: false, description: "An action key such as `workspace.plan_changed`, or a subject with a dot (`impersonation.`) for all of its actions.", schema: { type: string } }
-        - { name: "filter[subject_type]", in: query, required: false, schema: { type: string, enum: [user, workspace, plan] } }
+        - { name: "filter[subject_type]", in: query, required: false, schema: { type: string, enum: [user, workspace, plan, module, feedback, announcement] } }
         - { name: "filter[subject_id]", in: query, required: false, schema: { type: string } }
         - { name: "filter[created_at][from]", in: query, required: false, description: "A date (from the start of that day, UTC) or a timestamp.", schema: { type: string } }
         - { name: "filter[created_at][to]", in: query, required: false, description: "A date (to the end of that day, UTC) or a timestamp.", schema: { type: string } }
@@ -658,7 +821,7 @@ components:
         sections:
           type: array
           description: The parts of the panel this admin may open.
-          items: { type: string, enum: [users, workspaces, plans, modules, audit_log] }
+          items: { type: string, enum: [growth, feedback, users, workspaces, plans, modules, ai, announcements, system, audit_log] }
         impersonation:
           type: object
           required: [minutes, reason_min_length, reason_max_length]
@@ -727,11 +890,22 @@ components:
           type: array
           description: Only on one user, not in the list. The browser sessions and mobile devices that are signed in, latest seen first.
           items: { $ref: "#/components/schemas/AdminDevice" }
+        support_note:
+          description: Only on one user, not in the list. What super-admins noted for whoever helps this user next.
+          oneOf:
+            - type: object
+              required: [note, updated_by, updated_at]
+              additionalProperties: false
+              properties:
+                note: { type: string }
+                updated_by: { oneOf: [{ $ref: "#/components/schemas/AdminUserRef" }, { type: "null" }] }
+                updated_at: { type: string, format: date-time }
+            - type: "null"
     AdminUserDetail:
       allOf:
         - $ref: "#/components/schemas/AdminUser"
         - type: object
-          required: [workspaces, devices]
+          required: [workspaces, devices, support_note]
     AdminUserDetailResponse:
       type: object
       required: [data]
@@ -795,6 +969,11 @@ components:
             Set when the owner closed the workspace or deleted their account: from then on it is removed for good.
             Restoring it takes that back. Null for a workspace an admin closed.
         created_at: { type: string, format: date-time }
+        near_limits:
+          type: [array, "null"]
+          description: >-
+            Only in the list. With `filter[near_limit]` true the metrics it is close to the limit of, such as `ai_credits`; otherwise null.
+          items: { type: string }
         members:
           type: array
           description: Only on one workspace, not in the list. Members and open invitations, oldest first.
@@ -840,12 +1019,26 @@ components:
         joined_at: { type: [string, "null"], format: date-time }
     AdminUsage:
       type: object
-      required: [metric, used, limit, period, resets_on]
+      required: [metric, used, limit, plan_limit, allowance, period, resets_on]
       additionalProperties: false
       properties:
         metric: { type: string }
         used: { type: integer }
-        limit: { type: [integer, "null"], description: Null when the plan does not limit the metric. }
+        limit: { type: [integer, "null"], description: "What counts now: the plan and what was given on top. Null when the plan does not limit the metric." }
+        plan_limit: { type: [integer, "null"], description: The limit of the plan alone. }
+        allowance:
+          description: What a super-admin gave on top. Null when there is nothing, or its last day has passed.
+          oneOf:
+            - type: object
+              required: [amount, until, reason, given_by, given_at]
+              additionalProperties: false
+              properties:
+                amount: { type: integer }
+                until: { type: [string, "null"], format: date, description: "The last day it counts, in the workspace's timezone. Null: until it is taken back." }
+                reason: { type: string }
+                given_by: { oneOf: [{ $ref: "#/components/schemas/AdminUserRef" }, { type: "null" }] }
+                given_at: { type: string, format: date-time }
+            - type: "null"
         period: { type: [string, "null"], description: "`YYYY-MM` or `YYYY-MM-DD`; null for a metric that does not reset." }
         resets_on: { type: [string, "null"], format: date }
     AdminWorkspaceModule:
@@ -903,7 +1096,7 @@ components:
         limits:
           type: object
           description: The limit per metric of GET /admin/plan-options. A metric that is missing or null is not limited.
-          additionalProperties: { type: [integer, "null"], minimum: 0 }
+          additionalProperties: { type: [integer, "null"], minimum: 0, maximum: 1000000000000000 }
     AdminPlanOptions:
       type: object
       required: [metrics, modules]
@@ -936,7 +1129,7 @@ components:
 
     AdminModule:
       type: object
-      required: [key, core, requires, required_by, workspace_types, plans, workspaces_enabled]
+      required: [key, core, requires, required_by, workspace_types, plans, workspaces_enabled, pause]
       additionalProperties: false
       properties:
         key: { type: string }
@@ -945,7 +1138,30 @@ components:
         required_by: { type: array, items: { type: string }, description: Every module that needs this one. }
         workspace_types: { type: array, items: { type: string, enum: [personal, business] } }
         plans: { type: array, items: { type: string }, description: Keys of the plans that include it. }
-        workspaces_enabled: { type: integer, description: "Open workspaces that have it on. For a core module, every open workspace." }
+        workspaces_enabled: { type: integer, description: "Open workspaces that have it on. For a core module, every open workspace. The same while it is paused." }
+        pause:
+          description: Null when it is not stopped for everybody.
+          oneOf:
+            - type: object
+              required: [since, by, message]
+              additionalProperties: false
+              properties:
+                since: { type: string, format: date-time }
+                by: { oneOf: [{ $ref: "#/components/schemas/AdminUserRef" }, { type: "null" }] }
+                message:
+                  type: object
+                  description: What people read, the standard sentence included.
+                  required: [ar, en]
+                  additionalProperties: false
+                  properties:
+                    ar: { type: string }
+                    en: { type: string }
+            - type: "null"
+    AdminModuleResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/AdminModule" }
 
     AdminAuditEntry:
       type: object
@@ -959,8 +1175,9 @@ components:
         action:
           type: string
           description: >-
-            `super_admin.granted|revoked`, `user.suspended|restored|signed_out_everywhere|device_revoked`,
-            `workspace.plan_changed|module_enabled|module_disabled|closed|restored`, `plan.created|updated|deleted`,
+            `super_admin.granted|revoked`, `user.suspended|restored|signed_out_everywhere|device_revoked|note_changed`,
+            `workspace.plan_changed|module_enabled|module_disabled|closed|restored|allowance_given|allowance_removed`,
+            `module.paused|resumed`, `plan.created|updated|deleted`,
             `impersonation.started|stopped`.
         summary: { type: string, description: "The action in words, in the request language." }
         subject:
@@ -969,11 +1186,11 @@ components:
               required: [type, id, label]
               additionalProperties: false
               properties:
-                type: { type: string, enum: [user, workspace, plan] }
+                type: { type: string, enum: [user, workspace, plan, module, feedback, announcement] }
                 id: { type: string }
-                label: { type: [string, "null"], description: "What the subject was called at the time: an email address, a workspace name, a plan key." }
+                label: { type: [string, "null"], description: "What the subject was called at the time: an email address, a workspace name, the key of a plan or a module, the title of a message." }
             - type: "null"
-        changes: { type: object, description: "A summary of the change, never a secret. For an impersonation: `reason`, `expires_at`, and at the stop `ended` (`stopped`, `expired` or `session_ended`)." }
+        changes: { type: object, description: "A summary of the change, never a secret. For an impersonation: `reason`, `expires_at`, and at the stop `ended` (`stopped`, `expired` or `session_ended`). For an allowance: `metric`, `amount`, `until`, and `reason` when it was given. What was typed about a person or a workspace goes when they are removed for good." }
         ip: { type: [string, "null"] }
         user_agent: { type: [string, "null"] }
         created_at: { type: string, format: date-time }

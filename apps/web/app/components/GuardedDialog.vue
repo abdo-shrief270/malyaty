@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { UnsavedGuard } from '~/composables/useUnsavedGuard'
+import type { UnsavedGuard } from '../composables/useUnsavedGuard'
 
 // A dialog with a form in it: with something typed, Escape and a press beside it ask first (useUnsavedGuard()).
 const open = defineModel<boolean>('open', { default: false })
