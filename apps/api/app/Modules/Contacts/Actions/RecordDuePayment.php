@@ -8,6 +8,7 @@ use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Contacts\Support\DuePayments;
 use App\Modules\Contacts\Support\Invalid;
+use App\Modules\Contacts\Support\PaymentCategories;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Transactions\Actions\CreateTransaction;
@@ -38,14 +39,17 @@ final class RecordDuePayment
         private readonly TransactionBook $book,
         private readonly DuePayments $payments,
         private readonly Dimensions $dimensions,
+        private readonly PaymentCategories $defaults,
     ) {}
 
     /**
-     * @param  array{account_id: string, amount?: Money, paid?: Money, occurred_on?: string, category_id?: string|null, description?: string|null, tag_ids?: list<string>, fx_typed?: array{rate: string, per: string}|null, status?: string}  $data  `amount` is in the currency of the due, all that is left without it; `paid` what moved in an account of another currency
+     * @param  array{account_id: string, amount?: Money, paid?: Money, occurred_on?: string, category_id?: string|null, description?: string|null, tag_ids?: list<string>, fx_typed?: array{rate: string, per: string}|null, status?: string}  $data  `amount` is in the currency of the due, all that is left without it; `paid` what moved in an account of another currency; without a category that of the kind of the due (PaymentCategories)
      */
     public function handle(Due $due, array $data): DuePayment
     {
-        return DB::transaction(function () use ($due, $data): DuePayment {
+        $default = isset($data['category_id']) ? null : $this->defaults->idFor($due);
+
+        return DB::transaction(function () use ($due, $data, $default): DuePayment {
             // Without a lock: a due comes after accounts and transactions. confirm() looks again.
             $due = Due::query()->with('contact')->findOrFail($due->id);
             $amount = $this->payments->amountFor($due, $data['amount'] ?? null);
@@ -53,12 +57,12 @@ final class RecordDuePayment
                 throw ApiException::conflict('contact_is_archived', __('contacts::errors.due_of_archived_contact'));
             }
 
-            $payment = $this->book->together(function () use ($due, $data, $amount): DuePayment {
+            $payment = $this->book->together(function () use ($due, $data, $amount, $default): DuePayment {
                 $type = $due->direction === Due::RECEIVABLE ? Transaction::INCOME : Transaction::EXPENSE;
                 $account = $this->accounts->one($data['account_id']);
                 // Here and not only with the line it goes to, so an error names the field the client sent.
                 $category = isset($data['category_id']) ? $this->categories->one($data['category_id'], $type) : null;
-                $line = array_filter(['category_id' => $category?->id, 'project_id' => $this->project($due)]);
+                $line = array_filter(['category_id' => $category->id ?? $default, 'project_id' => $this->project($due)]);
                 $id = Str::lower((string) Str::ulid());
 
                 $transaction = $this->create->handle([

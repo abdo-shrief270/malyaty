@@ -11,6 +11,7 @@ return [
     'parent_is_child' => 'Categories have two levels. Choose a category that is not inside another one.',
     'parent_is_self' => 'A category cannot be inside itself.',
     'parent_is_archived' => 'This category is archived.',
+    'parent_is_not_counted' => 'What is recorded in this category does not count as income or spending, so nothing can go inside it.',
     'parent_of_children' => 'This category has categories inside it, so it cannot go inside another one.',
     'parent_of_other_kind' => 'An income category cannot go inside an expense category, nor the other way around.',
     'kind_of_parent' => 'A category has the same type as the one it is inside.',
@@ -21,5 +22,6 @@ return [
     'tag_name_invalid' => 'The name of a tag has 1 to :max characters, and at least one of them can be seen.',
     'category_unknown' => 'This category does not exist in this workspace.',
     'category_is_archived' => 'This category is archived. Choose another one.',
+    'category_is_not_counted' => 'Money lent or paid back does not count as spending. Choose another category.',
     'category_of_other_kind' => 'This category is of the other type. Choose an income category for income and an expense category for an expense.',
 ];

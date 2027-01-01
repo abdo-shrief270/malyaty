@@ -129,7 +129,7 @@ flags. Money owed in either direction is a row in `dues`:
 | kind | direction | Created by |
 |---|---|---|
 | loan | receivable or payable | People ledger |
-| shared_expense | receivable | Shared expense share |
+| shared_expense | receivable | Shared expense: one due for each other person's share |
 | milestone | receivable | Project milestone |
 | invoice | receivable | Invoice |
 | vendor_bill | payable | Vendors module |

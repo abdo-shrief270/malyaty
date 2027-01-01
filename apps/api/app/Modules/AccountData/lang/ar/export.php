@@ -26,5 +26,10 @@ return [
         'issued_on' => 'تاريخ الفاتورة', 'minutes' => 'الدقائق', 'month' => 'الشهر', 'number' => 'الرقم', 'paid' => 'المدفوع', 'payment_details' => 'طريقة الدفع',
         'price' => 'السعر', 'project' => 'المشروع', 'quantity' => 'الكمية', 'subtotal' => 'المجموع',
         'tagline' => 'السطر تحت الاسم', 'total' => 'الإجمالي', 'worked_by' => 'عمل عليها',
+        // Shared expenses.
+        'group_label' => 'المجموعة', 'own_part' => 'حصتك', 'shared_expense_id' => 'معرّف المصروف المشترك',
+        // Budgets and goals.
+        'counts_from' => 'يسري من', 'goal' => 'الهدف', 'percent' => 'النسبة من الدخل', 'period' => 'المدة', 'rollover' => 'يُرحّل المتبقي',
+        'saved' => 'المدخر', 'target' => 'المبلغ المستهدف', 'target_on' => 'التاريخ المستهدف',
     ],
 ];

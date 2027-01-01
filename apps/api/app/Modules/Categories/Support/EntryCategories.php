@@ -27,14 +27,16 @@ use LogicException;
  */
 final class EntryCategories
 {
+    public function __construct(private readonly SystemCategories $system) {}
+
     /**
      * @param  string  $kind  the kind the entry needs, Category::INCOME or Category::EXPENSE
      * @param  string  $field  where a `422 validation_failed` points
      * @param  string|null  $current  the category the row has already: it may stay although it is archived
      */
-    public function one(string $id, string $kind, string $field = 'category_id', ?string $current = null): Category
+    public function one(string $id, string $kind, string $field = 'category_id', ?string $current = null, bool $countedOnly = false): Category
     {
-        return $this->many([$field => $id], $kind, $current === null ? [] : [$current])[$field];
+        return $this->many([$field => $id], $kind, $current === null ? [] : [$current], $countedOnly)[$field];
     }
 
     /**
@@ -42,9 +44,10 @@ final class EntryCategories
      *
      * @param  array<string, string>  $ids  category ids by the field they came in, such as `lines.0.category_id`
      * @param  array<string>  $current  the categories the row has already
+     * @param  bool  $countedOnly  for a plan or a target: money that only changes hands is no spending, so nothing would ever reach it
      * @return array<string, Category> by the same fields
      */
-    public function many(array $ids, string $kind, array $current = []): array
+    public function many(array $ids, string $kind, array $current = [], bool $countedOnly = false): array
     {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Categories are held for a row only inside the transaction that writes it.');
@@ -62,6 +65,7 @@ final class EntryCategories
                 $category === null => 'category_unknown',
                 $category->kind !== $kind => 'category_of_other_kind',
                 $category->is_archived && ! in_array($id, $current, true) => 'category_is_archived',
+                $countedOnly && ! $this->system->counts($category) => 'category_is_not_counted',
                 default => null,
             };
             if ($problem !== null) {

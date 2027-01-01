@@ -10,6 +10,7 @@ final readonly class SystemCategory
      * @param  string  $kind  `income` or `expense`
      * @param  string  $name  a translation key; the category is named in the language of the workspace
      * @param  string|null  $parent  the key of another system category
+     * @param  bool  $isCounted  false for money that only changes hands, such as money lent: it is neither income nor spending in any report
      */
     public function __construct(
         public string $key,
@@ -19,5 +20,6 @@ final readonly class SystemCategory
         public string $color,
         public ?string $budgetGroup = null,
         public ?string $parent = null,
+        public bool $isCounted = true,
     ) {}
 }

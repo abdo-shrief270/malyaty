@@ -13,7 +13,9 @@ use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Support\ContactUsage;
 use App\Modules\Contacts\Support\DueMovement;
 use App\Modules\Contacts\Support\EntryContacts;
+use App\Modules\Contacts\Support\PrivateMoney;
 use App\Modules\Contacts\Support\UpcomingDues;
+use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
@@ -224,4 +226,16 @@ it('resolves the contacts of a row, several at once', function () {
         ->toThrow(fn (ApiException $e) => expect($e->details['fields'])->toBe([
             'b' => [__('contacts::errors.contact_is_archived')], 'c' => [__('contacts::errors.contact_unknown')], 'd' => [__('contacts::errors.contact_unknown')],
         ]));
+});
+
+it('names nobody in the log of a due whose money moved in a private account', function () {
+    $due = ($this->in)(fn () => app(CreateModuleDue::class)->handle(Due::LOAN, null, $this->contact->id, Due::RECEIVABLE, 'x', Money::of(100, 'EGP')));
+    $other = ($this->in)(fn () => app(CreateModuleDue::class)->handle(Due::LOAN, null, $this->contact->id, Due::RECEIVABLE, 'y', Money::of(100, 'EGP')));
+    app(PrivateMoney::class)->register(Due::LOAN, fn (Due $asked): bool => $asked->id === $due->id);
+    foreach ([$due, $other] as $one) {
+        ($this->client)()->patchJson("/api/v1/dues/{$one->id}", ['title' => 'z'])->assertOk();
+        ($this->client)()->deleteJson("/api/v1/dues/{$one->id}")->assertNoContent();
+    }
+    $of = fn (Due $one) => ($this->in)(fn () => ActivityLog::query()->where('subject_id', $one->id)->whereIn('action', ['due.updated', 'due.deleted'])->orderBy('id')->pluck('user_id')->all());
+    expect($of($due))->toBe([null, null])->and($of($other))->toBe([$this->workspace->owner_id, $this->workspace->owner_id]);
 });

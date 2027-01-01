@@ -1,0 +1,145 @@
+{
+  "goals": {
+    "title": "Goals",
+    "add": "New goal",
+    "added": "The goal was added.",
+    "empty": "There is no goal yet. Say what you are saving for, and see what it takes each month.",
+    "empty_viewer": "There is no goal yet.",
+    "gone": "This goal is not there any more. It may have been deleted.",
+    "no_change": "You cannot change this goal.",
+    "put_aside": "Put money aside",
+    "by": "by {date}",
+    "no_day": "no date",
+    "of": "of {amount}",
+    "saved_of": "{saved} of {amount}",
+    "reached": "You did it",
+    "saved": "You have saved",
+    "missing": "Still to save",
+    "each_month": "Each month",
+    "kept_in": "Kept in",
+    "hint": {
+      "monthly": "{amount} a month gets you there",
+      "this_month": "{amount} this month gets you there",
+      "missing": "{amount} to go",
+      "passed": "The day has passed, with {amount} to go"
+    },
+    "about": {
+      "months": {
+        "one": "of {amount}, with 1 month to go",
+        "two": "of {amount}, with {count} months to go",
+        "few": "of {amount}, with {count} months to go",
+        "many": "of {amount}, with {count} months to go",
+        "other": "of {amount}, with {count} months to go"
+      },
+      "this_month": "of {amount}, by {date}",
+      "passed": "of {amount}. Its day was {date}"
+    },
+    "archive": {
+      "title": "Archived goals",
+      "empty": "No goal is archived.",
+      "is": "This goal is archived. Bring it back to put money aside for it.",
+      "action": "Archive the goal",
+      "ask": "Archive \"{name}\"?",
+      "text": "It leaves your goals. What you put in stays, and you can bring it back at any time.",
+      "done": "The goal was archived.",
+      "restore": "Bring it back",
+      "restored": "The goal is back."
+    },
+    "remove": {
+      "action": "Delete the goal",
+      "ask": "Delete \"{name}\"?",
+      "text": "The goal goes, with every note of what was put in. No transaction and no balance changes. This cannot be undone.",
+      "done": "The goal was deleted."
+    },
+    "form": {
+      "edit_title": "Change the goal",
+      "add": "Add the goal",
+      "name": "Name",
+      "name_hint": "Such as: Trip to Aswan",
+      "missing_name": "Write a name for the goal.",
+      "target": "How much you need",
+      "currency": "Currency",
+      "currency_stays": "Money was put in, so its currency stays.",
+      "missing_currency": "Choose the currency.",
+      "day": "When you need it",
+      "day_hint": "Leave it empty if there is no date.",
+      "day_passed": "Choose today or a later day.",
+      "account": "Where you keep it",
+      "account_hint": "Only to remember. The balance of the account does not change.",
+      "private_account": "This account is private, and everybody in the workspace sees the goal. Choose a shared account.",
+      "unsure_new": "No answer came back, so the goal may have been added. Look in the list before you try again.",
+      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure.",
+      "look": "Open the list in a new tab"
+    },
+    "put": {
+      "title": "Put money aside: {name}",
+      "text": "This is a note for you. It moves no money between accounts.",
+      "goal": "Goal",
+      "choose": "Choose a goal",
+      "missing_goal": "Choose a goal.",
+      "amount": "Amount",
+      "day": "Day",
+      "day_to_come": "The day cannot be after today.",
+      "note": "Note",
+      "note_hint": "Such as: Eid gift",
+      "transaction": "Transaction",
+      "transaction_hint": "If you really moved the money, choose its transaction.",
+      "more_than_transaction": "This is more than the amount of the transaction, {amount}.",
+      "done": "The money was added to {name}.",
+      "reached": "You did it: {name}.",
+      "unsure": {
+        "lost": "No answer came back, so it may have been noted. Saving again as it is does not note it twice.",
+        "running": "It is still being saved. Wait a moment, then save again: that does not note it twice.",
+        "stuck": "We could not finish saving it. Look at what was put in first: if it is not there, save it as a new one.",
+        "look": "Look at what was put in",
+        "again": "Save as a new one"
+      }
+    },
+    "transaction": {
+      "placeholder": "Choose a transaction",
+      "clear": "Clear the choice",
+      "none_match": "No transaction matches \"{query}\".",
+      "empty": "No transaction is recorded in this currency in a shared account.",
+      "more": "There are more. Type a part of the description to find the one you want."
+    },
+    "put_in": {
+      "title": "What you put in",
+      "empty": "Nothing was put in yet.",
+      "by": "{date}, by {name}",
+      "transaction": "The transaction",
+      "not_counted": "Not counted, because the transaction was cancelled.",
+      "take_back": "Take it back",
+      "take_back_named": "Take back {amount} of {date}",
+      "take_back_title": "Take this back?",
+      "take_back_text": "{amount} leaves the goal. No balance changes.",
+      "take_back_text_transaction": "{amount} leaves the goal. The transaction stays as it is.",
+      "taken_back": "It was taken out of the goal."
+    },
+    "widget": {
+      "title": "Your goals",
+      "empty": "Say what you want to save for."
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "goals": "Your goals"
+    }
+  },
+  "errors": {
+    "codes": {
+      "goal_has_contributions": "Money was put in this goal already, so its currency stays as it is.",
+      "goal_is_archived": "This goal is archived. Bring it back first."
+    }
+  },
+  "activity": {
+    "actions": {
+      "goal": {
+        "created": "Added a goal",
+        "updated": "Changed a goal",
+        "deleted": "Deleted a goal",
+        "contribution_added": "Put money aside for a goal",
+        "contribution_removed": "Took money out of a goal"
+      }
+    }
+  }
+}

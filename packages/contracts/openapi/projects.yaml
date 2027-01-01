@@ -183,7 +183,7 @@ paths:
       summary: Delete a project nothing points at
       description: >-
         Needs `projects.delete`, on a project the caller made, or `projects.manage`. Not when a transaction, a due, an invoice, a
-        time entry or a milestone that is not `planned` belongs to it, also one the caller cannot see. Set its status to `done` or
+        budget, a time entry or a milestone that is not `planned` belongs to it, also one the caller cannot see. Set its status to `done` or
         `cancelled` instead.
       security: [{ session: [] }, { token: [] }]
       responses:

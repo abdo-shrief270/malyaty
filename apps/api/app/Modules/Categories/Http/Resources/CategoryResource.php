@@ -3,6 +3,7 @@
 namespace App\Modules\Categories\Http\Resources;
 
 use App\Modules\Categories\Models\Category;
+use App\Modules\Categories\Support\SystemCategories;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
@@ -26,6 +27,7 @@ final class CategoryResource extends JsonResource
             'color' => $this->color,
             'budget_group' => $this->budget_group,
             'system_key' => $this->system_key,
+            'is_counted' => app(SystemCategories::class)->counts($this->resource),
             'is_archived' => $this->is_archived,
             'sort' => $this->sort,
             'can' => [

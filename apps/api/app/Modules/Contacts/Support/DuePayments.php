@@ -50,14 +50,19 @@ final class DuePayments
         return $amount ?? $left;
     }
 
-    /** Ties the transaction to the due. Call it before the transaction counts, or confirm() after it. */
-    public function add(Due $due, Transaction $transaction, Money $amount, ?string $id = null): DuePayment
+    /**
+     * Ties the transaction to the due. Call it before the transaction counts, or confirm() after it.
+     *
+     * @param  bool  $gaveCategory  the transaction was there without a category, and has one because of this payment
+     */
+    public function add(Due $due, Transaction $transaction, Money $amount, ?string $id = null, bool $gaveCategory = false): DuePayment
     {
         $payment = DuePayment::query()->create([
             ...($id === null ? [] : ['id' => $id]),
             'due_id' => $due->id,
             'transaction_id' => $transaction->id,
             'amount' => $amount,
+            'gave_category' => $gaveCategory,
             'created_by' => $this->context->userId(),
         ]);
         $this->log('due.payment_added', $payment, $transaction);
