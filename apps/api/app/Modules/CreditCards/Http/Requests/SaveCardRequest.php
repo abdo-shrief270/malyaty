@@ -51,6 +51,7 @@ final class SaveCardRequest extends FormRequest
                 $data[$field] = Money::fromArray($data[$field]);
             }
         }
+        /** @var array{limit: Money, statement_day: int, due_day: int} $data */
 
         return $data;
     }
