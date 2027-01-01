@@ -43,6 +43,8 @@ paths:
       summary: Keep a scenario
       description: Needs `planning.create`.
       security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
       requestBody:
         required: true
         content:
@@ -60,9 +62,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          description: "`scenario_limit_reached`: the caller has 20 already."
+          description: "`scenario_limit_reached`: the caller has 20 already. `idempotency_in_progress`."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
-        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "422":
+          description: "`validation_failed`, also for a scheduled item that the caller does not see. `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /scenarios/preview:
     parameters:
