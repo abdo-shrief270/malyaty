@@ -84,11 +84,12 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         holdingOf($one, ['type' => 'certificate', 'return_rate' => '12', 'payout_frequency' => 'monthly', 'matures_on' => '2040-01-01', 'payout_account_id' => $account->id]);
         zakatPaid($one, $one->owner, $account, 5);
         reminderOf($one, $car = carOf($one));
+        Tenants::as($this, $one->owner, $one)->postJson('/api/v1/reports/export', ['report' => 'custom', 'format' => 'csv', 'show' => 'spending', 'by' => 'category'])->assertStatus(202);
         fuelLogOf($one, $car, ['amount' => Money::of(5, 'EGP'), 'account_id' => $account->id]);
         $project = projectOf($one);
         invoiceOf($one, ['project_id' => $project->id, 'items' => [['description' => 'x', 'milestone_id' => milestoneOf($one, $project)->id], ['description' => 'x', 'time_entry_ids' => [timeOf($one, $project)->id], 'unit_amount' => Money::of(5, 'EGP')]]], isIssued: true);
     }
-    Storage::disk('local')->assertExists("attachments/{$workspace->id}");
+    Storage::disk('local')->assertExists("attachments/{$workspace->id}/reports");
     asSomebodyNew();
     Tenants::as($this, $workspace->owner, $workspace)->deleteJson("/api/v1/workspaces/{$workspace->id}")->assertNoContent();
 
@@ -156,6 +157,8 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     $lunch = Transactions::expense($joined, $shared, 4500, ['description' => 'Lunch for everybody'], as: $user);
     receiptOn($this, $joined, $user, $lunch);
     plansOf($this, $joined, $user, 'Boat of Karim Unmistakable');
+    Tenants::as($this, $user, $joined)->postJson('/api/v1/reports/export', ['report' => 'custom', 'format' => 'csv', 'show' => 'spending', 'by' => 'category'])->assertStatus(202);
+    expect(Storage::disk('local')->allFiles("attachments/{$joined->id}/reports"))->toHaveCount(1);
     $claude = FakeClaude::install($user);
     $claude->says('Karim Unmistakable, you spent 45.');
     Tenants::as($this, $user, $joined)->postJson('/api/v1/assistant/conversations', ['text' => 'I am Karim Unmistakable'])->assertCreated();
@@ -179,6 +182,8 @@ it('leaves nothing of a deleted account but the row its records point at', funct
         'name' => 'Deleted account', 'email' => "{$user->id}@deleted.invalid", 'phone' => null, 'two_factor_secret' => null, 'email_verified_at' => null, 'purge_after' => null,
     ])->and($row->purged_at)->not->toBeNull()->and($row->trashed())->toBeTrue()
         ->and(Storage::disk('local')->allFiles('exports'))->toBe([])
+        ->and(Storage::disk('local')->allFiles("attachments/{$joined->id}/reports"))->toBe([])
+        ->and(DB::table('exports')->count())->toBe(0)
         ->and(DB::table('user_devices')->where('user_id', $user->id)->exists())->toBeFalse()
         ->and(DB::table('ai_consents')->count() + DB::table('ai_jobs')->count())->toBe(0);
 
@@ -448,7 +453,10 @@ it('has decided for every table what happens to a person in it', function () {
         // What only their own spending reached: gone.
         'budget_alerts.for_user_id',
         'budgets.created_by', 'calendar_feeds.user_id', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id', 'cost_centers.created_by',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'forecast_scenarios.user_id', 'goal_contributions.created_by',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by',
+        // Files of reports, gone with their files.
+        'exports.user_id',
+        'forecast_scenarios.user_id', 'goal_contributions.created_by',
         'holdings.created_by',
         // Gone, with its estimates and its plan.
         'holdings.owner_user_id',

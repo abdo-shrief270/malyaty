@@ -49,7 +49,8 @@
 #let heads = data.columns.map(name => text(size: 9.5pt, fill: soft, name))
 #let cells(row, weight: "regular") = (
   text(weight: weight, typed(row.first())),
-  ..row.slice(1).enumerate().map(((at, cell)) => text(weight: if at == 0 or weight == "bold" { if weight == "bold" { "bold" } else { "semibold" } } else { "regular" }, number(cell.text))),
+  // What was asked for stands out: the amount beside its bar, or what is left of the two before it.
+  ..row.slice(1).enumerate().map(((at, cell)) => text(weight: if weight == "regular" and at == (if has-bars { 0 } else { row.len() - 2 }) { "semibold" } else { weight }, number(cell.text))),
 )
 #let with-bar(row, bar) = if has-bars { (row.first(), bar, ..row.slice(1)) } else { row }
 
