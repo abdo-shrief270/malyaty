@@ -2,12 +2,14 @@
 
 namespace App\Modules\Holdings;
 
+use App\Modules\Accounts\Events\AccountVisibilityChanged;
 use App\Modules\Accounts\Support\AccountUsage;
 use App\Modules\Dashboard\Support\WidgetSources;
 use App\Modules\Holdings\Console\FetchMetalPricesCommand;
 use App\Modules\Holdings\Feeds\MetalFeed;
 use App\Modules\Holdings\Feeds\OuncesOfRateFeed;
 use App\Modules\Holdings\Jobs\FetchMetalPrices;
+use App\Modules\Holdings\Listeners\DropPayoutPlans;
 use App\Modules\Holdings\Models\Holding;
 use App\Modules\Holdings\Models\MetalPrice;
 use App\Modules\Holdings\Support\Liabilities;
@@ -17,6 +19,7 @@ use App\Modules\Kernel\Money\Money;
 use App\Modules\Scheduled\Support\OpenDebt;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 final class HoldingsServiceProvider extends ServiceProvider
@@ -32,6 +35,7 @@ final class HoldingsServiceProvider extends ServiceProvider
         // The `subject_type` in the activity log.
         Relation::morphMap(['holding' => Holding::class, 'metal_price' => MetalPrice::class]);
 
+        Event::listen(AccountVisibilityChanged::class, DropPayoutPlans::class);
         // A deleted holding does not come back.
         $this->app->make(AccountUsage::class)->register('holdings', fn (string $id): bool => Holding::query()->where('payout_account_id', $id)->exists());
         // Loans and instalments, also those of a card: what is still to come of them is not on the card yet. Scheduled is below this module, and works without it.

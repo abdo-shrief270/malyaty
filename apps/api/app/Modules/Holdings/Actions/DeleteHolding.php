@@ -17,7 +17,7 @@ final class DeleteHolding
     {
         DB::transaction(function () use ($holding): void {
             $holding = Holding::query()->visibleTo((string) $this->context->userId())->lockForUpdate()->findOrFail($holding->id);
-            $this->payouts->follow($holding, false);
+            $this->payouts->follow($holding, false, clone $holding);
             $this->activity->record('holding.deleted', $holding, $holding->only(['type', 'name']));
             $holding->delete();
         });

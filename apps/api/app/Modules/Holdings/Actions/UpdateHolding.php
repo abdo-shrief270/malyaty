@@ -35,6 +35,7 @@ final class UpdateHolding
         return DB::transaction(function () use ($holding, $data): Holding {
             // Read again as the acting member: its owner may have made it private a moment ago.
             $holding = Holding::query()->visibleTo((string) $this->context->userId())->lock('for no key update')->findOrFail($holding->id);
+            $before = clone $holding;
             $visibility = $data['visibility'] ?? $holding->visibility;
             $holding->fill(['visibility' => $visibility, 'owner_user_id' => $visibility === Holding::VISIBILITY_PRIVATE ? $holding->owner_user_id ?? $this->context->userId() : null]);
             $holding->ended_on = $this->endOf($holding, $data);
@@ -44,7 +45,7 @@ final class UpdateHolding
             $this->log($holding);
             $holding->save();
             if ($isChanged || isset($data['plan_payouts'])) {
-                $this->payouts->follow($holding, $data['plan_payouts'] ?? null);
+                $this->payouts->follow($holding, $data['plan_payouts'] ?? null, $before);
             }
 
             return $holding;
