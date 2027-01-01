@@ -22,4 +22,5 @@ final zakatFeature = Feature(
   onStart: _addLinks,
 );
 
-void _addLinks(WidgetRef ref) => ref.read(openZakatProvider.notifier).handIn((context) => unawaited(openZakat(context)));
+void _addLinks(WidgetRef ref) =>
+    ref.read(openZakatProvider.notifier).handIn((context) => unawaited(openZakat(context)));
