@@ -13,10 +13,11 @@ const { status, pending, howToAllow, turnOn, turnOff, removeAtApi } = usePushHer
 
 const root = ref<HTMLElement | null>(null)
 const devices = useLoad(async () => (await api.get<ApiData<PushDevice[]>>('/push-devices')).data)
-const list = computed(() => [...(devices.data.value ?? [])].sort((a, b) => Number(b.is_current) - Number(a.is_current)))
-const isShown = computed(() => list.value.length > 0 || !['unknown', 'none'].includes(status.value))
 /** This device, while it gets nothing. */
 const offer = computed(() => (['off', 'install', 'blocked', 'unsupported'].includes(status.value) ? status.value : null))
+/** This one first. What the API still has for it does not count while the browser has nothing: one row says how it stands. */
+const list = computed(() => (devices.data.value ?? []).filter((device) => !device.is_current || !offer.value).sort((a, b) => Number(b.is_current) - Number(a.is_current)))
+const isShown = computed(() => list.value.length > 0 || !['unknown', 'none'].includes(status.value))
 const offerText = computed(() => (offer.value === 'blocked' ? howToAllow.value : t(`notifications.push.${offer.value === 'off' ? 'no_amounts' : offer.value}`)))
 
 const here = computed(() => t(phone ? 'notifications.devices.this_phone' : 'notifications.devices.this_computer'))

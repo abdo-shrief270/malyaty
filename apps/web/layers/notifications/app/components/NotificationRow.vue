@@ -14,7 +14,6 @@ const localePath = useLocalePath()
 const path = computed(() => targetPath(props.notification.target))
 const unread = computed(() => isUnread(props.notification))
 const icon = computed(() => resolveIcon(props.notification.icon) ?? resolveIcon('bell'))
-const colours = { neutral: 'bg-primary-soft text-primary-strong', positive: 'bg-positive/10 text-positive', attention: 'bg-attention/10 text-attention' } as const
 /** What the title is: a link, a button, or only text. */
 const control = computed(() => {
   if (path.value) return { is: NuxtLink, to: localePath(path.value) }
@@ -25,7 +24,7 @@ const control = computed(() => {
 <template>
   <UiListRow class="relative flex-nowrap!" :data-notification-id="notification.id" :data-unread="unread">
     <template #start>
-      <span class="inline-flex size-10 items-center justify-center rounded-full" :class="colours[notification.tone] ?? colours.neutral"><UiIcon :icon="icon" :size="20" /></span>
+      <span class="inline-flex size-10 items-center justify-center rounded-full" :class="notification.tone === 'attention' ? 'bg-ground text-attention' : 'bg-primary-soft text-primary-strong'"><UiIcon :icon="icon" :size="20" /></span>
     </template>
     <template #title>
       <component

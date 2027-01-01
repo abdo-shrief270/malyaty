@@ -53,7 +53,7 @@ the browser's own question where there is one, else the steps to do it by hand (
 The service worker stores nothing on the device. It answers with an offline page when a page cannot be loaded, and shows what
 comes by push (`layers/notifications` turns that on; a tap opens `/app/notifications/open`, never an address out of the push).
 Keep it that way: what it stored of somebody's money would stay on the phone after they sign out. It is not registered under
-`pnpm dev`, and browser tests run without it except `tests/e2e/install.spec.ts`.
+`pnpm dev`, and browser tests run without it except `install.spec.ts` and a part of `notifications.spec.ts`.
 
 ## Claude
 

@@ -41,7 +41,7 @@ const hours = computed(() => {
               <UiNotice v-if="!shown.email.is_verified" kind="attention" class="mt-3 bg-ground!" data-testid="email-unverified">
                 {{ t('notifications.preferences.unverified') }}
                 <template #action>
-                  <UiButton variant="secondary" size="sm" :to="localePath('/auth/verify-email')">{{ t('notifications.preferences.verify') }}</UiButton>
+                  <UiButton variant="soft" size="sm" :to="localePath('/auth/verify-email')">{{ t('notifications.preferences.verify') }}</UiButton>
                 </template>
               </UiNotice>
             </UiCard>

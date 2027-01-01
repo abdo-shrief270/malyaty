@@ -311,6 +311,14 @@ describe('the devices', () => {
     expect(view.has('this-device')).toBe(false)
   })
 
+  it('has one row for this device when the API knows more than the browser', async () => {
+    const api = new NotificationsApi()
+    api.devices[shell.ids.user] = [data.thisComputer, data.phone]
+    const view = await openPage(settings, api)
+    expect(view.wrapper.findAll('[data-push-device]')).toHaveLength(1)
+    expect(view.has('this-device')).toBe(true)
+  })
+
   it.each([
     ['how to allow it', () => (browser.permission = 'denied'), 'allow notifications, then come back'],
     ['that this browser cannot', () => Reflect.deleteProperty(window, 'PushManager'), 'This browser cannot show reminders.'],
