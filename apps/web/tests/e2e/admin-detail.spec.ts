@@ -21,12 +21,12 @@ for (const { name, prefix, words } of [
   {
     name: 'Arabic',
     prefix: '',
-    words: { paused: 'متوقفة عند الجميع', given: '20 من الباقة و150 أعطيتها أنت', only: 'رسائل Omar Hassan فقط', note: 'حُفظت الملاحظة', page: 'ميزة تتبّع الوقت متوقفة مؤقتًا', typed: 'ما كتبته ما زال هنا' },
+    words: { paused: 'متوقفة عند الجميع', given: '20 من الباقة و150 أعطيتها أنت', only: 'رسائل Omar Hassan فقط', note: 'حُفظت الملاحظة', page: 'ميزة تتبّع الوقت متوقفة مؤقتًا', typed: 'ما كتبته ما زال هنا', back: 'عادت ميزة تتبّع الوقت إلى العمل.' },
   },
   {
     name: 'English',
     prefix: '/en',
-    words: { paused: 'Paused for everyone', given: '20 from the plan and 150 you gave', only: 'Only messages from Omar Hassan', note: 'Note saved.', page: 'Time tracking is paused for now', typed: 'What you typed is still here' },
+    words: { paused: 'Paused for everyone', given: '20 from the plan and 150 you gave', only: 'Only messages from Omar Hassan', note: 'Note saved.', page: 'Time tracking is paused for now', typed: 'What you typed is still here', back: 'Time tracking is working again.' },
   },
 ]) {
   test.describe(`in ${name}`, () => {
@@ -105,12 +105,65 @@ for (const { name, prefix, words } of [
       await page.goto(`${prefix}/app/time`)
       await expect(page.getByTestId('page-title')).toHaveText(words.page)
       await expect(page.getByTestId('paused-message')).toHaveText('We are fixing the timer. Your time is safe.')
+      await page.getByTestId('paused-again').click()
+      await expect(page.getByTestId('paused-again')).toBeFocused()
       await page.getByTestId('paused-home').click()
       await expect(page).toHaveURL(new RegExp(`${prefix}/app/?$`))
       await expect(page.getByTestId('paused-page')).toHaveCount(0)
+      await page.goto(`${prefix}/app/time`)
+      await expect(page.getByTestId('paused-page')).toBeVisible()
+      api.capabilities[ids.personal] = capabilities
+      await page.getByTestId('paused-again').click()
+      await expect(page.getByTestId('toasts')).toContainText(words.back)
+      await expect(page.locator('[name="note"]').first()).toBeVisible()
+      expect(await page.evaluate(() => !!document.activeElement?.closest('main'))).toBe(true)
     })
   })
 }
+
+test('a day that is half typed is not taken for no end', async ({ page }) => {
+  const api = new AdminApi()
+  await stubApi(page, api)
+  await page.goto(`/en${workspace}`)
+  await page.getByTestId('give-more').click()
+  const form = page.getByTestId('give')
+  await form.locator('[name="amount"]').fill('150')
+  await form.locator('[name="reason"]').fill('Tried the chat for us')
+  // As on a keyboard: a part of the day, and Enter.
+  await form.locator('[name="until"]').click({ position: { x: 24, y: 20 } })
+  await page.keyboard.type('12')
+  await page.keyboard.press('Enter')
+  await expect(form).toContainText('Type the whole date, or leave it empty.')
+  expect(api.requests.filter(({ method }) => method === 'PUT')).toHaveLength(0)
+
+  // A filter keeps the day it had.
+  await page.goto('/en/admin/audit-log?to=2026-12-20')
+  const day = page.getByTestId('filters').locator('[name="to"]')
+  await day.click({ position: { x: 24, y: 20 } })
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByTestId('filters')).toContainText('Type the whole date, or leave it empty.')
+  await expect(page).toHaveURL(/to=2026-12-20/)
+  await day.fill('2026-12-21')
+  await expect(page).toHaveURL(/to=2026-12-21/)
+  await expect(page.getByTestId('filters')).not.toContainText('Type the whole date')
+})
+
+test('"Change" of another row asks first, and leads to the first field of that one', async ({ page }) => {
+  const api = new AdminApi()
+  const allowance = { amount: 2, until: null, reason: 'Scans', given_by: admin.session.user, given_at: '2026-12-20T09:00:00Z' }
+  api.adminWorkspaces = [{ ...admin.shop, usage: admin.shop.usage.map((row) => (['ai_credits', 'members'].includes(row.metric) ? { ...row, allowance } : row)) }]
+  await stubApi(page, api)
+  await page.goto(`/en${workspace}`)
+  await page.getByTestId('change-ai_credits').click()
+  const amount = page.getByTestId('give').locator('[name="amount"]')
+  await amount.fill('200')
+  await page.getByTestId('change-members').click()
+  await page.getByTestId('unsaved').getByTestId('confirm').click()
+  await expect(page.getByTestId('give').locator('[name="metric"]')).toHaveValue('members')
+  await expect(amount).toHaveValue('2')
+  await expect(amount).toBeFocused()
+})
 
 test('the new parts are no wider than a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
