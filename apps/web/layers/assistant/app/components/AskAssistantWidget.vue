@@ -8,13 +8,21 @@ const draft = useAssistantDraft()
 const claude = useClaude()
 onMounted(() => claude.load())
 
-async function send(text: string): Promise<void> {
-  draft.value = text
+const text = ref('')
+const guard = useUnsavedGuard(() => !!text.value.trim())
+
+async function send(words: string): Promise<void> {
+  draft.value = words
+  // The chat has them from here on.
+  text.value = ''
   await navigateTo(localePath('/app/assistant'))
 }
 </script>
 
 <template>
-  <ClaudePaused v-if="claude.isPaused.value" />
-  <ClaudeBox v-else :placeholder="t('assistant.home_placeholder')" @send="send" />
+  <div>
+    <ClaudePaused v-if="claude.isPaused.value" :unsent="text.trim() || undefined" />
+    <ClaudeBox v-else v-model="text" :placeholder="t('assistant.home_placeholder')" @send="send" />
+    <UnsavedQuestion :guard="guard" />
+  </div>
 </template>
