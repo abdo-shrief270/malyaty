@@ -54,7 +54,7 @@ final class RemoveTransaction extends WriteTool
             $card->row($transaction['type'] === 'income' ? 'into' : 'from', $transaction['account']['name']);
         }
 
-        $card->row('contact', $transaction['contact']['name'] ?? null)->row('date', $transaction['occurred_on'], 'date')
+        $card->row('asset', AssetCards::of($transaction, $api))->row('contact', $transaction['contact']['name'] ?? null)->row('date', $transaction['occurred_on'], 'date')
             ->row('reason', $isDraft ? null : $input->text('reason'));
 
         return GoalCards::changed($card, $goals, $api);

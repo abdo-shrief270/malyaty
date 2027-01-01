@@ -24,6 +24,9 @@ return [
         'new_goal' => 'New goal', 'change_goal' => 'Change this goal', 'delete_goal' => 'Delete this goal?', 'put_aside' => 'Put money aside', 'take_back' => 'Take this out of the goal?',
         'lent' => 'Money you lend', 'borrowed' => 'Money you borrow', 'cancel_loan' => 'Cancel this loan?',
         'split_expense' => 'Shared cost', 'change_split' => 'Change how it is shared', 'remove_split' => 'Remove the split?', 'cancel_split' => 'Remove the split and the expense?',
+        'new_car' => 'New car', 'new_asset' => 'New thing with running costs', 'change_asset' => 'Change this', 'delete_cost_center' => 'Delete this?',
+        'fuel_log' => 'Fuel', 'asset_cost' => 'Cost and odometer', 'odometer_log' => 'Odometer', 'change_log' => 'Change this entry', 'delete_asset_log' => 'Delete this entry?',
+        'new_reminder' => 'Something to remember', 'change_reminder' => 'Change this reminder', 'reminder_done' => 'It was done', 'reminder_later' => 'Put it off', 'delete_asset_reminder' => 'Delete this reminder?',
     ],
     // On the button of the card, and in the line that stays when it is done.
     'verbs' => [
@@ -58,6 +61,9 @@ return [
         'goal' => 'Goal', 'target' => 'How much you need', 'needed_on' => 'When you need it', 'each_month' => 'Each month', 'kept_in' => 'Kept in', 'goal_status' => 'Status', 'saved' => 'You have saved', 'missing' => 'Still to save', 'out_of' => 'From', 'recorded' => 'Its amount', 'note' => 'Note',
         'from_account' => 'From the account', 'into_account' => 'Into the account', 'pay_back_on' => 'To be paid back by',
         'own_part' => 'Your part', 'owes_you' => 'Owes you', 'part' => 'Their part', 'owes_nothing' => 'Owes nothing any more', 'split_method' => 'How it is shared', 'group' => 'Belongs to',
+        'asset' => 'Belongs to', 'asset_type' => 'What it is', 'model' => 'Model', 'plate' => 'Plate number', 'litres' => 'Litres', 'full_tank' => 'The tank was full', 'odometer' => 'Odometer, km',
+        'reminder' => 'To remember', 'remind_on' => 'On this day', 'remind_at_km' => 'At this odometer, km', 'again_km' => 'Then again every, km', 'may_cost' => 'What it may cost', 'reminder_state' => 'Now',
+        'next_on' => 'Next time', 'next_at_km' => 'Next time at, km', 'put_off_until' => 'Put off until',
     ],
     'notes' => [
         'stays_cancelled' => 'It stays in your list, marked as cancelled.',
@@ -95,6 +101,14 @@ return [
         'only_own_part' => 'Only your part counts as your spending. What the others pay back is no income.',
         'split_removed' => 'Nobody owes you a part of it any more, and all of it counts as your own spending.',
         'split_cancelled' => 'Nobody owes you a part of it any more, and the money is back in the account. The expense stays in your list, marked as cancelled.',
+        'asset_archived' => 'What is recorded for it stays. It takes nothing new, and its reminders rest.',
+        'log_recorded' => 'This is also recorded as an expense in the account.',
+        'log_of_recorded' => 'The expense is recorded already. No money is recorded again.',
+        'log_expense_stays' => 'Its expense stays as it is.',
+        'log_gone' => 'It is deleted for good. Its expense stays recorded.',
+        'log_gone_cancelled' => 'It is deleted for good, and the money is back in the account. The whole expense stays in your list, marked as cancelled.',
+        'no_money' => 'This records no money.',
+        'reminder_first' => 'Whichever comes first counts. This records no money.',
     ],
     'rhythm' => [
         'weekly' => 'Every week|Every :count weeks', 'monthly' => 'Every month|Every :count months', 'quarterly' => 'Every 3 months|Every :count quarters',
@@ -112,7 +126,8 @@ return [
         'visibility' => ['private' => 'Only you', 'workspace' => 'Everyone who may see accounts here', 'everyone' => 'Everyone in the workspace',
             'owed_only' => 'Others here see the person, the amount, what it is for and when it is to be paid back, but not the account',
             'owed_and_notes' => 'Others here see the person, the amount, what it is for, when it is to be paid back and the notes, but not the account',
-            'paid_only' => 'Others here see the amount, the day and what is left, but not the account'],
+            'paid_only' => 'Others here see the amount, the day and what is left, but not the account',
+            'log_only' => 'Others here see the litres, the odometer, the day and the note, but not the money'],
         'status' => ['draft' => 'Draft', 'pending' => 'Waits for approval'],
         'mode' => ['auto' => 'Recorded by itself', 'confirm' => 'Asks you first'],
         'state' => ['active' => 'Active', 'paused' => 'Paused', 'completed' => 'Ended'],
@@ -132,5 +147,8 @@ return [
         'budget_group' => ['needs' => 'Needs', 'wants' => 'Wants', 'savings' => 'Savings'],
         'goal_status' => ['active' => 'Saving for it', 'reached' => 'Reached', 'archived' => 'Put away'],
         'split_method' => ['equal' => 'Equally', 'exact' => 'By amount', 'percent' => 'By percent'],
+        'asset_type' => ['vehicle' => 'Car', 'property' => 'Home', 'equipment' => 'Equipment', 'general' => 'Something else'],
+        'full_tank' => ['yes' => 'Yes', 'no' => 'No'],
+        'reminder_state' => ['coming' => 'Later', 'due' => 'Due now', 'late' => 'Late', 'snoozed' => 'Put off', 'done' => 'Done'],
     ],
 ];

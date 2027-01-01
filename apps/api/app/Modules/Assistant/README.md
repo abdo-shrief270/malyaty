@@ -76,6 +76,11 @@ divide: the share it leaves open gets the rest in `SplitExpense`, which takes th
 What is owed is seen by everybody, also when the money is in a private account; then the card tells what the others see, and a recorded expense is not split without a title, because its description would be shown. These
 tools switch no module on, so they leave the workspace's row alone and take the order of locks of their module.
 
+Cars and other things (`ListAssets`, `SaveAsset`, `LogAsset`, `SaveAssetReminder`; `Support\Assets` reads and `AssetCards` writes for them): an entry of fuel records its expense too, and
+the card comes from both. Everybody sees the entry, also when the money is in a private account; then the card tells what the others see. An odometer can make a reminder due, or not due any more,
+which stands on the card. Claude may not add, so "in 10,000 km" is `due_after_km`, and the tool counts on from the last reading. These switch no module on and take no lock of their own: one call of the API does all of it in its own order.
+The names of cars are in the context, because a wash is said without asking for the car.
+
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only
 through `POST /attachments`: while a card is prepared nothing is written to the disk (`FileStore::withoutWriting`), and after the tap

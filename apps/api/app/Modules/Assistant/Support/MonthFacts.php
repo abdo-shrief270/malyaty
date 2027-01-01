@@ -32,6 +32,9 @@ final class MonthFacts
     /** How far ahead what repeats is looked up. */
     private const int DAYS_AHEAD = 30;
 
+    /** How near the odometer of a reminder is worth a word. */
+    private const int KM_AHEAD = 1000;
+
     public function __construct(private readonly WorkspaceContext $context, private readonly ExchangeRates $rates) {}
 
     /** Whether something was recorded in the month that the member can see. */
@@ -66,6 +69,7 @@ final class MonthFacts
         if ($first >= CarbonImmutable::parse($today)->startOfMonth()->subMonth()) {
             $facts += ['owed' => $this->owed($api, $today), 'coming_up' => $this->comingUp($api, $today), 'projects' => $this->projects($api)];
         }
+        $facts['cars_and_things'] = $this->assets($api, $first, $last, $today, $facts['spending']['compared_with'] ?? null);
 
         return $facts;
     }
@@ -190,6 +194,32 @@ final class MonthFacts
         return $projects === null ? null : array_map(fn (array $project): array => [
             'name' => $project['name'], 'contact' => $project['contact']['name'], 'ends_on' => $project['ends_on'], 'since_the_beginning' => $project['amounts'],
         ], array_values($projects['data']));
+    }
+
+    /**
+     * What each car, home or other thing cost in the month, and what is to be done for it soon.
+     *
+     * @param  array{from: string, to: string}|null  $before  the days to compare with
+     * @return list<array<string, mixed>>|null
+     */
+    private function assets(InnerApi $api, CarbonImmutable $first, CarbonImmutable $last, string $today, ?array $before): ?array
+    {
+        $isRecent = $first >= CarbonImmutable::parse($today)->startOfMonth()->subMonth();
+        $isSoon = fn (array $one): bool => in_array($one['state'], ['due', 'late'], true)
+            || ($one['state'] === 'coming' && (($one['days_left'] ?? PHP_INT_MAX) <= self::DAYS_AHEAD || ($one['distance_left'] ?? PHP_INT_MAX) <= self::KM_AHEAD));
+        $facts = [];
+        foreach ($this->look($api, 'cost-centers', ['limit' => self::ROWS])['data'] ?? [] as $asset) {
+            $summary = Assets::summary($asset['id'], ['from' => $first->toDateString(), 'to' => $last->toDateString()], $api);
+            // Those of one that was put away rest.
+            $reminders = $isRecent && ! $asset['is_archived'] ? array_map(Assets::reminder(...), array_values(array_filter($summary['reminders'] ?? [], $isSoon))) : [];
+            if ($summary !== null && ($summary['cost']['amount'] !== 0 || $reminders !== [])) {
+                $facts[] = ['name' => $asset['name'], 'type' => $asset['type'], 'spent' => $summary['cost'],
+                    ...($before === null ? [] : self::beside($summary['cost'], Assets::summary($asset['id'], $before, $api)['cost'] ?? null)),
+                    ...($reminders === [] ? [] : ['reminders' => $reminders])];
+            }
+        }
+
+        return $facts === [] ? null : $facts;
     }
 
     /** @return array<string, mixed>|null the plan of the month, with those closest to their end or beyond it first */
