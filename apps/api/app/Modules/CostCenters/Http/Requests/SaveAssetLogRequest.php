@@ -32,7 +32,7 @@ final class SaveAssetLogRequest extends FormRequest
             'is_full_tank' => ['filled', 'boolean:strict'],
             'note' => ['sometimes', 'nullable', 'bail', 'string', 'max:200', SaveContactRequest::LINE],
             // The expense is changed where all of them are.
-            'amount' => $isNew ? ['filled', 'required_with:account_id', 'prohibits:transaction_id', 'bail', new MoneyRule(allowZero: false)] : ['prohibited'],
+            'amount' => $isNew ? ['filled', 'required_with:account_id,category_id', 'prohibits:transaction_id', 'bail', new MoneyRule(allowZero: false)] : ['prohibited'],
             'amount.amount' => ['integer', 'max:'.Transaction::MAX_AMOUNT],
             'amount.currency' => ['bail', 'string', new KnownCurrency],
             'account_id' => $isNew ? ['filled', 'required_with:amount', 'bail', 'string', 'ulid'] : ['prohibited'],

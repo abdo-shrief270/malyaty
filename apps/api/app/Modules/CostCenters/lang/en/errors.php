@@ -22,6 +22,7 @@ return [
     'repeat_needs_odometer' => 'Enter the first odometer, so that it can repeat.',
     'reminder_limit_reached' => 'There are :most reminders here, and that is the most there can be. Delete one first.',
     'reminder_is_done' => 'This is done already.',
+    'done_below_last' => 'The odometer was at :odometer the last time this was done. Enter at least that.',
     'done_before_last' => 'This was done on :day already. Choose that day or a later one.',
     'scheduled_item_unknown' => 'This repeating item does not exist, or it is private.',
 ];

@@ -114,3 +114,36 @@ it('gives each member what they see', function () {
         ->and($theirs['fuel'])->toBe([...$ours['fuel'], 'cost_per_km' => money(6)])
         ->and(json_encode($ours))->not->toContain('Secret trips')->not->toContain('6000')->not->toContain($hidden->id);
 });
+
+it('counts only the fuel of an expense for more than fuel', function () {
+    $fuel = Tenants::within($this->workspace, fn () => Category::query()->where('default_key', 'fuel')->firstOrFail()->id);
+    $diesel = Tenants::within($this->workspace, fn () => Category::query()->create(['kind' => 'expense', 'name' => 'Diesel', 'parent_id' => $fuel])->id);
+    $wash = categoryOf($this->workspace, 'Car wash')->id;
+    $fill = function (string $day, int $odometer, array $lines) {
+        $lines = array_map(fn (array $line) => ['category_id' => $line[0], 'amount' => Money::of($line[1], 'EGP'), 'cost_center_id' => $this->car->id], $lines);
+        $expense = Transactions::expense($this->workspace, $this->account, array_sum(array_map(fn (array $line) => $line['amount']->amount, $lines)), ['occurred_on' => $day, 'lines' => $lines]);
+
+        return fuelLogOf($this->workspace, $this->car, ['logged_on' => $day, 'odometer' => $odometer, 'is_full_tank' => true, 'transaction_id' => $expense->id]);
+    };
+    $fill('2027-01-01', 1000, [[$fuel, 1]]);
+    $fill('2027-01-02', 1100, [[$fuel, 500], [$diesel, 200], [$wash, 9000]]);
+    expect(($this->summary)()['fuel']['cost_per_km'])->toBe(money(7));
+    // Without that category nobody knows which of them it was.
+    $fill('2027-01-03', 1200, [[$wash, 1000], [null, 300]]);
+    expect(($this->summary)()['fuel']['cost_per_km'])->toBe(money(10));
+});
+
+it('takes the fills of one day in the order they were written down', function () {
+    $fill = fn (string $litres, ?int $odometer, string $day = '2027-01-05') => fuelLogOf($this->workspace, $this->car, ['logged_on' => $day, 'odometer' => $odometer, 'fuel_liters' => $litres, 'is_full_tank' => $odometer !== null]);
+    $fill('40', 1000, '2027-01-02');
+    $fill('10', null);
+    $fill('20', 1300);
+    $fill('90', null);
+    // 30 litres for 300 km. The 90 are for the way that comes.
+    expect(($this->summary)()['fuel'])->toMatchArray(['distance' => 300, 'per_100_km' => '10.0']);
+
+    // Two of one day that were written down the wrong way round still go forward.
+    $fill('9', 1500, '2027-01-07');
+    $fill('11', 1400, '2027-01-07');
+    expect(($this->summary)()['fuel'])->toMatchArray(['distance' => 500, 'per_100_km' => '28.0']);
+});

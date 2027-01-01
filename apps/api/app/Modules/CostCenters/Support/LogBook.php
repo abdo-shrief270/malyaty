@@ -3,6 +3,7 @@
 namespace App\Modules\CostCenters\Support;
 
 use App\Modules\CostCenters\Models\AssetLog;
+use App\Modules\CostCenters\Models\AssetReminder;
 use App\Modules\CostCenters\Models\CostCenter;
 use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Kernel\Http\Errors\ApiException;
@@ -79,6 +80,19 @@ final class LogBook
     public function readingOn(string $costCenterId, string $day): ?int
     {
         return $this->readings($costCenterId)->where('logged_on', '<=', $day)->orderByDesc('logged_on')->orderByDesc('odometer')->first()?->odometer;
+    }
+
+    /**
+     * After a reading was corrected or taken away: a reminder that was announced because of it is announced again when its
+     * odometer is really reached. Within the turn.
+     */
+    public function forgetAnnouncements(string $costCenterId): void
+    {
+        // Locked first: one that is being announced right now is seen only after that.
+        $ids = AssetReminder::query()->where('cost_center_id', $costCenterId)->whereNotNull('due_odometer')->orderBy('id')->lock('for no key update')->pluck('id');
+        AssetReminder::query()->whereKey($ids)->whereNotNull('announced_at')
+            ->whereNotIn('id', AssetReminder::query()->withOdometer()->reached($this->today())->select('asset_reminders.id'))
+            ->update(['announced_at' => null]);
     }
 
     /**

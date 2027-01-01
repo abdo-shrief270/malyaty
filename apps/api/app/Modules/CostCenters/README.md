@@ -23,10 +23,13 @@ rule 5. While `scheduled` is off no item can be chosen and none is shown.
   expense, and has no actor when it is private (`AssetLog::hidesItsMaker()`): who filled up would be who has the account.
 - The odometer never goes down from one day to the next (`LogBook::ensureReadingFits()`). Readings of one day can be in any order.
 - `Support\FuelUse` says how consumption is counted. Only between two full tanks with an odometer, exact until the answer is rounded. The cost of a
-  kilometre leaves out stretches of which the reader does not see all the money, so two members can get different numbers.
+  kilometre leaves out stretches of which the reader does not see all the money, so two members can get different numbers. Of an expense with
+  lines in the starting category for fuel or below it only these are fuel money.
 - The state of a reminder is never stored: it follows from today and the last odometer. `done` counts on from the day and the odometer of doing it, so
-  two who say it at once move it on once. A distance is compared with a day as if 40 km were driven a day.
-- `announced_at` is set once a reminder was announced, and empty again after it was done, put off or moved. `asset-reminders:announce` runs every hour and
+  two who say it at once move it on once, and never back: an odometer below the last time is refused. A distance is
+  compared with a day as if 40 km were driven a day.
+- `announced_at` is set once a reminder was announced, and empty again after it was done, put off or moved, and when the odometer that reached it
+  was corrected or deleted (`LogBook::forgetAnnouncements()`). `asset-reminders:announce` runs every hour and
   works on the workspaces where it is eight (`COST_CENTERS_HOUR`).
 - An archived cost center takes no new logs, reminders or lines. What is there can still be corrected, and its reminders rest.
 

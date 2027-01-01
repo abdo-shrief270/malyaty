@@ -105,8 +105,11 @@ final class CostCenterSummary
         $logs = fn (): Builder => AssetLog::query()->where('asset_logs.cost_center_id', $costCenter->id)->whereNotNull('fuel_liters');
         // The stretch that ends first in the period begins with the last full tank before it.
         $start = $logs()->where('is_full_tank', true)->whereNotNull('odometer')->where('logged_on', '<', $period->from)->max('logged_on') ?? $period->from;
-        $rows = $logs()->whereBetween('logged_on', [$start, $period->to])->orderBy('logged_on')->orderByRaw('odometer nulls last')->orderBy('id')->toBase()
+        $rows = $logs()->whereBetween('logged_on', [$start, $period->to])->orderBy('logged_on')->orderBy('id')->toBase()
             ->get(['id', 'logged_on', 'odometer', 'fuel_liters', 'is_full_tank']);
+        // Within a day as they were written down. Those with an odometer take their places by it, so that no way is negative.
+        $read = $rows->whereNotNull('odometer')->sortBy([['logged_on', 'asc'], ['odometer', 'asc'], ['id', 'asc']])->values();
+        $rows = $rows->map(fn (object $row): object => $row->odometer === null ? $row : $read->shift());
         $costs = $rows->isEmpty() ? [] : $this->fuelCosts($costCenter, $start, $period->to);
 
         $fills = [];
@@ -118,12 +121,15 @@ final class CostCenterSummary
     }
 
     /**
-     * What the fills cost that have an expense which counts and which the acting member sees.
+     * What the fills cost that have an expense which counts and which the acting member sees: its lines in the category for fuel
+     * or below it, or all of them for this cost center when it has none of these.
      *
      * @return array<string, numeric-string> by the id of the log
      */
     private function fuelCosts(CostCenter $costCenter, string $from, string $to): array
     {
+        $isFuel = fn ($categories) => $categories->where('default_key', 'fuel');
+        $fuel = Category::query()->where($isFuel)->orWhereHas('parent', $isFuel)->pluck('id')->all();
         $rows = ManyRows::read(fn () => Transaction::query()->visibleTo((string) $this->context->userId())->posted()->where('transactions.type', Transaction::EXPENSE)
             ->join('asset_logs', fn (JoinClause $join) => $join->on('asset_logs.transaction_id', '=', 'transactions.id')->on('asset_logs.workspace_id', '=', 'transactions.workspace_id'))
             ->join('transaction_lines', fn (JoinClause $join) => $join->on('transaction_lines.transaction_id', '=', 'transactions.id')->on('transaction_lines.workspace_id', '=', 'transactions.workspace_id'))
@@ -131,7 +137,7 @@ final class CostCenterSummary
             ->where('transaction_lines.cost_center_id', $costCenter->id)->toBase()
             ->groupBy('asset_logs.id')
             ->select('asset_logs.id')
-            ->selectRaw('sum(transaction_lines.base_amount)::text as cost')
+            ->selectRaw('coalesce(sum(transaction_lines.base_amount) filter (where transaction_lines.category_id = any(?)), sum(transaction_lines.base_amount))::text as cost', ['{'.implode(',', $fuel).'}'])
             ->get());
 
         $costs = [];
