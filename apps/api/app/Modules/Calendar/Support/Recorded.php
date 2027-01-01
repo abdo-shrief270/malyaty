@@ -9,7 +9,6 @@ use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Transactions\Models\Transaction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\DB;
 
 /** The posted transactions that the acting member sees in the calendar. */
@@ -25,10 +24,12 @@ final class Recorded
      */
     public function byDay(string $from, string $to, array $accountIds, int $most): array
     {
+        // Both sides of a transfer have the same day.
+        $between = Transaction::query()->whereBetween('occurred_on', [$from, $to])->whereIn('account_id', $accountIds)->whereNotNull('transfer_group_id')
+            ->groupBy('transfer_group_id')->havingRaw('count(*) > 1')->select('transfer_group_id');
         $ranked = $this->posted()->whereBetween('occurred_on', [$from, $to])
-            ->where(fn (Builder $any) => $any->whereNull('transfer_group_id')->orWhere(fn (Builder $transfer) => $transfer->whereIn('account_id', $accountIds)
-                ->whereNotExists(fn (Query $other) => $other->from('transactions as other')->selectRaw('1')->whereColumn('other.workspace_id', 'transactions.workspace_id')
-                    ->whereColumn('other.transfer_group_id', 'transactions.transfer_group_id')->whereColumn('other.id', '<>', 'transactions.id')->whereIn('other.account_id', $accountIds))))
+            ->where(fn (Builder $any) => $any->whereNull('transfer_group_id')
+                ->orWhere(fn (Builder $transfer) => $transfer->whereIn('account_id', $accountIds)->whereNotIn('transfer_group_id', $between)))
             ->toBase()->select(['id', 'occurred_on'])
             ->selectRaw('row_number() over (partition by occurred_on order by base_amount desc nulls last, id) as place, count(*) over (partition by occurred_on) as of_day');
         $rows = ManyRows::read(fn () => DB::query()->fromSub($ranked, 'ranked')->where('place', '<=', $most)->orderBy('occurred_on')->orderBy('place')->get(['id', 'occurred_on', 'of_day']));

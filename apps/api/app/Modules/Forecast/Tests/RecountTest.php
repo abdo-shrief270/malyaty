@@ -173,7 +173,6 @@ it('answers a year with 500 items quickly', function () {
         $times[] = (int) round((microtime(true) - $started) * 1000);
     }
     expect(end($data['points'])['balance']['amount'])->toBe(1000 - 500 * 12 * 100);
-    fwrite(STDERR, '12 months, 500 items: '.json_encode($times)." ms\n");
     sort($times);
     expect($times[2])->toBeLessThan(300);
 });
