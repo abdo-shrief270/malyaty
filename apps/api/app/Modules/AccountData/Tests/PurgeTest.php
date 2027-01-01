@@ -366,7 +366,7 @@ it('removes the private holdings and the zakat of a deleted account, and nothing
     expect(mentions('Unmistakable'))->toBe([])->and(mentions($hidden->id))->toBe([])
         ->and(DB::table('zakat_calculations')->pluck('owner_user_id')->all())->toBe([$workspace->owner_id]);
     $owner = Tenants::as($this, $workspace->owner, $workspace);
-    $owner->getJson("/api/v1/holdings/{$shared->id}")->assertOk()->assertContract()->assertJsonPath('data.payout_account', null)->assertJsonPath('data.worth.amount', money(30000000));
+    $owner->getJson("/api/v1/holdings/{$shared->id}")->assertOk()->assertContract()->assertJsonPath('data.payout.status', 'incomplete')->assertJsonPath('data.payout.account', null)->assertJsonPath('data.payout.scheduled_item_id', null)->assertJsonPath('data.worth.amount', money(30000000));
     $owner->getJson('/api/v1/zakat/calculations')->assertOk()->assertContract()->assertJsonPath('data.0.id', $owners->id)->assertJsonPath('data.0.paid', money(700))->assertJsonPath('data.0.payments.0.account', null);
     Transactions::assertBalanced($workspace);
 });
