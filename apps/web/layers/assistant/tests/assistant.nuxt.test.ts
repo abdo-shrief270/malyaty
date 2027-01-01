@@ -181,6 +181,15 @@ describe('the chat', () => {
     expect(flat(view.get('card-done').text())).toMatch(/^Sent · INV-7/)
   })
 
+  it('names the features a card switched on', async () => {
+    const api = new AssistantApi()
+    const rows = [{ label: 'Feature', type: 'feature' as const, value: 'multi_currency', was: null }]
+    const on = { ...data.action(data.id(71), { title: 'Switch on', done: 'Switched on', rows }, 'done') }
+    api.chats = [{ ...data.older, messages: [data.message({ content: 'Done.', actions: [on] })] }]
+    const view = await open(`${path}?chat=${data.ids.older}`, api)
+    expect(flat(view.get('card-done').text())).toBe('Switched on · More than one currency')
+  })
+
   it('keeps what is in the box when a suggestion is tapped', async () => {
     const api = new AssistantApi()
     const view = await open(path, api)
