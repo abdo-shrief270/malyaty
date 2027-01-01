@@ -44,6 +44,7 @@
       "text": "Everything else works as before, and you can add things by hand.",
       "unsent": "This was not sent."
     },
+    "support": "Nobody can agree or write to Claude in this person’s name while support is viewing the account.",
     "admin": {
       "title": "Claude",
       "cost": "Cost",
@@ -74,7 +75,7 @@
         "switch_text": "Off: the chat says it is resting",
         "limit": "Stop at this much in a month",
         "limit_hint": "In US dollars. Empty is no limit.",
-        "invalid": "Type an amount from 1 to 10,000, or leave it empty.",
+        "invalid": "Type an amount from 1 to 10,000, with a point before the cents, such as 7.50, or leave it empty.",
         "emails": "You get an email at 80% and when it stops.",
         "lost": "We could not see whether this was saved. Compare it with what is shown now.",
         "on_about": "Switch Claude on for everybody",
@@ -118,6 +119,7 @@
       "uses": {
         "title": "What it was used for",
         "assistant": "Chat",
+        "insight": "A look at a month",
         "onboarding": "Setting up a new account",
         "receipt": "Reading receipts",
         "text": "Reading text",

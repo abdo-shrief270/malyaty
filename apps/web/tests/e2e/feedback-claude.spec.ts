@@ -3,6 +3,7 @@ import { AdminAiApi } from '../../layers/ai/tests/support/admin-ai-api'
 import { AssistantApi } from '../../layers/assistant/tests/support/assistant-api'
 import * as data from '../../layers/feedback/tests/fixtures/feedback'
 import { AdminFeedbackApi, withFeedback } from '../../layers/feedback/tests/support/feedback-api'
+import { impersonation } from '../fixtures/data'
 import { FakeApi, stubApi } from './support'
 
 const phone = { width: 390, height: 844 }
@@ -80,12 +81,26 @@ for (const { name, prefix, dir } of [
     await page.goto(`${prefix}/app`)
     await expect(page.getByTestId('claude-paused')).toBeVisible()
     await expect(page.getByTestId('claude-box')).toHaveCount(0)
+    await expect(page.getByTestId('insight-paused')).toBeVisible()
+    await expect(page.getByTestId('insight-ask')).toHaveCount(0)
     await page.goto(`${prefix}/app/assistant`)
     await page.getByTestId('claude-paused').getByRole('link').click()
     await expect(page).toHaveURL(/\/app\/transactions\/new$/)
     await fits(page)
   })
 }
+
+test('an admin who acts as somebody cannot agree for them', async ({ page }) => {
+  const api = new AssistantApi({})
+  api.headers = { 'X-Impersonation': 'active', 'X-Impersonation-Expires-At': impersonation.expires_at }
+  await page.clock.setFixedTime(new Date('2026-12-31T15:00:00Z'))
+  await page.setViewportSize(phone)
+  await stubApi(page, api)
+  await page.goto('/en/app/assistant')
+  await expect(page.getByTestId('claude-support')).toBeVisible()
+  await expect(page.getByTestId('agree')).toHaveCount(0)
+  await fits(page)
+})
 
 test('the app loads no code of these pages of the panel', async ({ page }) => {
   const scripts: string[] = []

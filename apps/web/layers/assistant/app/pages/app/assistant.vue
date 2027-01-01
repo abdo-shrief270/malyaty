@@ -11,6 +11,8 @@ const { can } = useCapabilities()
 const claude = useClaude()
 const waiting = useAssistantDraft()
 const talk = useChat()
+// An admin who acts as the user sees none of it, and agrees to nothing for them: the API refuses both.
+const { state: support } = useImpersonation()
 const { chat, last, sending, isThinking, usedUpUntil } = talk
 
 useHead({ title: () => t('assistant.title') })
@@ -53,6 +55,7 @@ async function startNew(): Promise<void> {
 onMounted(async () => {
   await claude.load()
   isReady.value = true
+  if (support.value.active) return
   if (wanted.value && claude.hasAgreed.value) await talk.open(wanted.value)
   const words = waiting.value
   waiting.value = null
@@ -135,13 +138,14 @@ function onDeleted(id: string): void {
 <template>
   <div class="flex min-h-[calc(100dvh-8rem)] flex-col lg:min-h-[calc(100dvh-3.5rem)]" data-testid="assistant">
     <UiPageHeader :title="t('assistant.title')" class="!mb-3 flex-nowrap">
-      <template v-if="claude.hasAgreed.value" #actions>
+      <template v-if="claude.hasAgreed.value && !support.active" #actions>
         <UiButton variant="secondary" icon="list" data-testid="earlier-chats" @click="chatsOpen = true"><span class="max-sm:sr-only">{{ t('assistant.chats.title') }}</span></UiButton>
         <UiButton v-if="!isPaused" variant="soft" icon="plus" data-testid="new-chat" @click="startNew"><span class="max-sm:sr-only">{{ t('assistant.new') }}</span></UiButton>
       </template>
     </UiPageHeader>
 
-    <UiSkeleton v-if="!isReady || talk.isLoading.value" shape="card" class="mx-auto w-full max-w-[640px]" />
+    <ClaudeSupport v-if="support.active" class="mx-auto w-full max-w-[640px]" />
+    <UiSkeleton v-else-if="!isReady || talk.isLoading.value" shape="card" class="mx-auto w-full max-w-[640px]" />
     <UiErrorState v-else-if="!claude.isLoaded.value" @retry="claude.load(true)" />
     <UiEmptyState v-else-if="!claude.isAvailable.value" :message="t('claude.settings.unavailable')" data-testid="assistant-unavailable" />
     <div v-else-if="asksFirst" class="mx-auto flex w-full max-w-[640px] flex-col gap-3.5">
@@ -218,7 +222,7 @@ function onDeleted(id: string): void {
       <div ref="end" />
     </div>
 
-    <AssistantChats v-model:open="chatsOpen" @choose="go" @deleted="onDeleted" />
+    <AssistantChats v-if="!support.active" v-model:open="chatsOpen" @choose="go" @deleted="onDeleted" />
     <UnsavedQuestion :guard="guard" />
   </div>
 </template>

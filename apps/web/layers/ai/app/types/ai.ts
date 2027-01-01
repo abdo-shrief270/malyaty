@@ -22,7 +22,7 @@ export interface AdminAiSettings {
   counted_micros: number | null
 }
 
-export type AiUse = 'receipt' | 'text' | 'voice' | 'assistant' | 'onboarding'
+export type AiUse = 'receipt' | 'text' | 'voice' | 'assistant' | 'insight' | 'onboarding'
 export type AiFailure = 'timeout' | 'declined' | 'too_long' | 'busy' | 'other'
 
 export interface AdminAiDay {

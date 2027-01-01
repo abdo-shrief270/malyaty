@@ -13,6 +13,10 @@ const { insight, isThinking, isAsking, failure, usedUpUntil, isLost, ask, lookAg
 const written = computed(() => (insight.data.value?.status === 'done' ? insight.data.value : null))
 const month = computed(() => insight.data.value?.month ?? '')
 const monthName = computed(() => (month.value ? new Intl.DateTimeFormat(intlLocale(locale.value), { month: 'long', timeZone: 'UTC' }).format(new Date(`${month.value}-01T00:00:00Z`)) : ''))
+const failed = computed(() => {
+  const error = insight.data.value?.status === 'failed' ? insight.data.value.error : undefined
+  return error === undefined ? null : error === 'paused' ? 'assistant.failed.paused' : error === 'refused' ? 'assistant.insight.refused' : 'assistant.insight.failed'
+})
 const isOver = computed(() => month.value < todayIn(current.value?.timezone).slice(0, 7))
 
 const looks: Record<InsightPoint['tone'], { icon: string; tone: string; word?: string }> = {
@@ -41,7 +45,7 @@ watch(isAsking, (asking) => {
 </script>
 
 <template>
-  <ClaudeConsent v-if="isAgreeing" :agree-label="t('assistant.agree')" :refuse-label="t('assistant.not_now')" @refused="isAgreeing = false" />
+  <ClaudeConsent v-if="isAgreeing && !claude.isPaused.value" :agree-label="t('assistant.agree')" :refuse-label="t('assistant.not_now')" @refused="isAgreeing = false" />
   <UiCard v-else :title="monthName ? t('assistant.insight.title', { month: monthName }) : undefined" data-testid="insight">
     <UiAsync :pending="insight.pending.value" :error="insight.error.value" skeleton="text" @retry="insight.load()">
       <div class="flex flex-col items-start gap-3">
@@ -71,17 +75,24 @@ watch(isAsking, (asking) => {
             </ul>
             <p class="text-caption text-muted">{{ t('assistant.insight.written', { date: formatDate(written.written_at, locale, current?.timezone) }) }}</p>
           </template>
-          <p v-else-if="insight.data.value?.status === 'failed'" role="alert" class="text-body" data-testid="insight-failed">{{ t(insight.data.value.error === 'refused' ? 'assistant.insight.refused' : 'assistant.insight.failed') }}</p>
-          <p v-else class="text-body text-muted">{{ t('assistant.insight.text') }}</p>
+          <p v-else-if="failed" role="alert" class="text-body" data-testid="insight-failed">{{ t(failed) }}</p>
+          <p v-else-if="!claude.isPaused.value" class="text-body text-muted">{{ t('assistant.insight.text') }}</p>
 
-          <p v-if="failure" role="alert" class="text-body text-danger" data-testid="insight-error">{{ failure }}</p>
-          <div v-if="usedUpUntil !== null" role="status" class="text-body" data-testid="insight-limit">
-            <p class="font-semibold">{{ t('assistant.limit.title') }}</p>
-            <p class="text-muted">{{ usedUpUntil ? t('assistant.limit.resets', { date: formatDate(usedUpUntil, locale) }) : t('assistant.limit.text') }}</p>
+          <!-- Stopped for everybody: nothing can be asked, and what is written stays. -->
+          <div v-if="claude.isPaused.value" role="status" class="text-body" data-testid="insight-paused">
+            <p class="font-semibold">{{ t('claude.paused.title') }}</p>
+            <p class="text-muted">{{ t('claude.paused.text') }}</p>
           </div>
-          <UiButton v-else :variant="written ? 'secondary' : 'primary'" class="text-start" :loading="isAsking" data-testid="insight-ask" @click="onAsk">
-            {{ written ? t('assistant.insight.again') : t(isOver ? 'assistant.insight.ask_past' : 'assistant.insight.ask_now', { month: monthName }) }}
-          </UiButton>
+          <template v-else>
+            <p v-if="failure" role="alert" class="text-body text-danger" data-testid="insight-error">{{ failure }}</p>
+            <div v-if="usedUpUntil !== null" role="status" class="text-body" data-testid="insight-limit">
+              <p class="font-semibold">{{ t('assistant.limit.title') }}</p>
+              <p class="text-muted">{{ usedUpUntil ? t('assistant.limit.resets', { date: formatDate(usedUpUntil, locale) }) : t('assistant.limit.text') }}</p>
+            </div>
+            <UiButton v-else :variant="written ? 'secondary' : 'primary'" class="text-start" :loading="isAsking" data-testid="insight-ask" @click="onAsk">
+              {{ written ? t('assistant.insight.again') : t(isOver ? 'assistant.insight.ask_past' : 'assistant.insight.ask_now', { month: monthName }) }}
+            </UiButton>
+          </template>
         </template>
       </div>
     </UiAsync>

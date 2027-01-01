@@ -4,6 +4,7 @@ const { t, locale } = useI18n()
 const claude = useClaude()
 const toasts = useToasts()
 const form = useFormSubmit()
+const { state: support } = useImpersonation()
 const loading = ref(!claude.isLoaded.value)
 const asking = ref(false)
 
@@ -36,8 +37,9 @@ async function stop(): Promise<void> {
     <p v-else-if="!claude.isAvailable.value" class="text-body" data-testid="claude-unavailable">{{ t('claude.settings.unavailable') }}</p>
     <UiCard v-else-if="claude.hasAgreed.value" class="flex flex-col items-start gap-4" data-testid="claude-agreed">
       <p class="flex items-start gap-3 text-body"><UiIcon name="circle-check" :size="20" class="mt-0.5 shrink-0 text-positive" />{{ t('claude.settings.agreed', { date: agreedOn }) }}</p>
-      <UiButton variant="secondary" icon="trash" data-testid="claude-stop" @click="asking = true">{{ t('claude.settings.stop') }}</UiButton>
+      <UiButton v-if="!support.active" variant="secondary" icon="trash" data-testid="claude-stop" @click="asking = true">{{ t('claude.settings.stop') }}</UiButton>
     </UiCard>
+    <ClaudeSupport v-else-if="support.active" />
     <template v-else>
       <p class="mb-3 text-body">{{ t('claude.settings.not_agreed') }}</p>
       <ClaudeConsent :agree-label="t('claude.settings.agree')" :refuse-label="t('claude.settings.back')" @refused="$router.back()" />
