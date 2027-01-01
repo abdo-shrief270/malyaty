@@ -15,7 +15,7 @@ final class MonthBudgets
 
     /**
      * @param  string|null  $month  the present one when left out
-     * @param  bool  $withIds  for who may change something with them
+     * @param  bool  $withIds  for who may change something with them. Without, only what is about the month itself: not what a project has for all its days
      * @return array<string, mixed>
      *
      * @throws Refusal
@@ -32,7 +32,7 @@ final class MonthBudgets
             $shown = [...$ids(['budget_id' => $budget['id']]), ...self::usage($one), ...($withIds ? ['rollover' => $budget['rollover'], 'alert_at' => $budget['alert_thresholds']] : [])];
             if ($budget['scope_type'] === 'category') {
                 $categories[] = [...$ids(['category_id' => $budget['scope_id']]), 'name' => $budget['category']['name'] ?? null, ...$shown];
-            } else {
+            } elseif ($withIds || $budget['period'] !== 'total') {
                 $projects[] = ['name' => count($projects) < self::NAMED_PROJECTS ? self::project($budget, $api) : null, ...$shown,
                     ...($budget['period'] === 'total' ? ['for_all_days' => ['from' => $budget['starts_on'], 'to' => $budget['ends_on']]] : [])];
             }

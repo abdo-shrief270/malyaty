@@ -56,6 +56,27 @@ it('tells how the month stands against its limits, each member their own', funct
     expect(($this->facts)())->not->toHaveKey('budgets')->and(InsightInstructions::SYSTEM)->toContain('`over_by`');
 });
 
+it('keeps money of other months apart from the plan of this one', function () {
+    $food = categoryOf($this->workspace, 'Groceries');
+    $project = projectFor($this);
+    made($this, 'budgets', ['scope_type' => 'project', 'scope_id' => $project['id'], 'amount' => egp(1000), 'period' => 'total', 'starts_on' => '2027-01-01', 'ends_on' => '2027-06-30']);
+    Transactions::expense($this->workspace, $this->cash, 5000, ['lines' => [['project_id' => $project['id']]]]);
+    // It is about more than a month, and all there is.
+    expect(($this->facts)())->not->toHaveKey('budgets')->and(toldClaude($this, 'list_budgets')['projects'])->toHaveCount(1);
+
+    api($this)->putJson('/api/v1/workspace/budget-mode', ['mode' => 'category_limit'])->assertOk();
+    made($this, 'budgets', ['scope_type' => 'category', 'scope_id' => $food->id, 'amount' => egp(10000), 'rollover' => true]);
+    Transactions::expense($this->workspace, $this->cash, 15000, ['lines' => [['category_id' => $food->id]]]);
+    $this->travelTo('2027-02-10 12:00:00');
+    Transactions::expense($this->workspace, $this->cash, 7000, ['occurred_on' => '2027-02-02', 'lines' => [['category_id' => $food->id]]]);
+
+    $budgets = ($this->facts)('2027-02')['budgets'];
+    // Less than planned was spent, and yet it is over.
+    expect($budgets['projects'] ?? [])->toBe([])
+        ->and($budgets['categories'])->toBe([['name' => 'Groceries', 'planned' => '100.00 EGP', 'from_the_month_before' => '-50.00 EGP', 'spent' => '70.00 EGP', 'over_by' => '20.00 EGP', 'used' => '140%']])
+        ->and(InsightInstructions::SYSTEM)->toContain('`from_the_month_before`')->not->toContain('more was spent than planned');
+});
+
 it('tells how envelopes and parts of the income stand', function () {
     $food = categoryOf($this->workspace, 'Groceries');
     Transactions::income($this->workspace, $this->cash, 1000000, ['occurred_on' => '2027-01-02']);

@@ -41,7 +41,7 @@ final class PutAside extends WriteTool
             'amount' => self::amount('How much, in the currency of the goal. Needed unless something is taken out.'),
             'date' => self::day('The day. Today when left out.'),
             'note' => self::text('When the user says something about it.'),
-            'transaction_id' => self::text('When the money moved already and that is recorded, such as a transfer to the savings: from `find_transactions`. Never the id of a card.'),
+            'transaction_id' => self::text('When the money moved already and that is recorded, such as a transfer to the savings: from `find_transactions`. It has to be in the currency of the goal: of a transfer between two currencies take the side with that one, which is in the list by itself, with the `direction` "in" when the money arrived in it. Never the id of a card.'),
             'from_account_id' => self::text('When the user moves the money now: the account it leaves.'),
             'to_account_id' => self::text('And the one it goes to.'),
             'contribution_id' => self::text('To take out: from `list_goals` with `goal_id`.'),
@@ -89,7 +89,7 @@ final class PutAside extends WriteTool
         }
         $card->row('date', $one['contributed_on'], 'date')->row('note', $one['note']);
 
-        return self::describe($card, $goal, $answer['meta']['goal']);
+        return GoalCards::progress($card, $goal, $answer['meta']['goal'])->row('visibility', 'everyone', 'choice');
     }
 
     /** @return array<string, mixed>|null the transfer, when the money is moved with it */
@@ -107,7 +107,7 @@ final class PutAside extends WriteTool
             throw Refusal::input('One of these accounts is private, and everybody sees what is put in a goal. Put the money aside without accounts, and record the transfer with `record_transfer`.');
         }
         if ($from['currency'] !== $amount->currency) {
-            throw Refusal::input("The account it leaves is not in {$amount->currency}, as the goal is. Prepare the transfer with `record_transfer` first, and pass it as `transaction_id` once it is saved.");
+            throw Refusal::input("The account it leaves is not in {$amount->currency}, as the goal is. Prepare the transfer with `record_transfer` first. Once it is saved, `find_transactions` with the type `transfer` has the side that arrived, with the `direction` \"in\" and the amount in {$amount->currency}: pass the id of that one as `transaction_id`.");
         }
 
         return $api->ask('POST', 'transactions/transfer', ['from_account_id' => $from['id'], 'to_account_id' => $to['id'], 'amount' => $amount,
@@ -120,7 +120,7 @@ final class PutAside extends WriteTool
         $one = $this->contribution($goal, $id, $api);
         $api->ask('DELETE', "goals/{$goal['id']}/contributions/{$id}");
 
-        return self::describe(Card::of('take_back', 'trash-2')->danger('taken_out')->for($goal['name'])->amount($one['amount'])->links('goal', $goal['id'])
+        return GoalCards::progress(Card::of('take_back', 'trash-2')->danger('taken_out')->for($goal['name'])->amount($one['amount'])->links('goal', $goal['id'])
             ->row('goal', $goal['name'])->row('date', $one['contributed_on'], 'date')->row('note', $one['note']), $goal, $api->get("goals/{$goal['id']}")['data']);
     }
 
@@ -143,15 +143,5 @@ final class PutAside extends WriteTool
         }
 
         throw Refusal::input('`contribution_id` is not one of this goal. Take it from `list_goals` with `goal_id`.');
-    }
-
-    /**
-     * @param  array<string, mixed>  $before
-     * @param  array<string, mixed>  $after
-     */
-    private static function describe(Card $card, array $before, array $after): Card
-    {
-        return $card->change('saved', $before['saved'], $after['saved'], 'money')->row('missing', $after['missing']['amount'] === 0 ? null : $after['missing'], 'money')
-            ->change('goal_status', $before['status'], $after['status'], 'choice');
     }
 }

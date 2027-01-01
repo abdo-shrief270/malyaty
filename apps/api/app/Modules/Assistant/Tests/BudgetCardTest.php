@@ -40,7 +40,7 @@ it('begins limits with the first one, and saves nothing before the tap', functio
 
     $change = proposed($this, 'save_budgets', ['budgets' => [['category_id' => $this->food->id, 'add' => '500.25', 'rollover' => true]]]);
     expect($change['card'])->toMatchArray(['title' => 'Spending limits', 'amount' => egp(350025), 'note' => 'It counts from this month on. Earlier months stay as they were.'])
-        ->and(rows($change['card']))->toBe(['Category' => 'Groceries', 'Most to spend in a month' => [egp(300000), egp(350025)], 'What is left stays for the next month' => ['No', 'Yes']]);
+        ->and(rows($change['card']))->toBe(['Category' => 'Groceries', 'Most to spend in a month' => [egp(300000), egp(350025)], 'What is left stays for the next month' => ['No', 'Yes'], 'Who sees it' => 'Everyone in the workspace']);
     confirm($this, $change['id'])->assertOk();
 
     $delete = proposed($this, 'delete_record', ['type' => 'budget', 'id' => $link['id']]);
@@ -77,7 +77,7 @@ it('sets the parts of the income, and keeps those that were not named', function
 
     expect(toldClaude($this, 'save_budgets', ['savings' => 30])['code'])->toBe('validation_failed');
     $change = proposed($this, 'save_budgets', ['savings' => 30, 'wants' => 20]);
-    expect(rows($change['card']))->toBe(['Wants' => ['30%', '20%'], 'Savings' => ['20%', '30%']]);
+    expect(rows($change['card']))->toBe(['Wants' => ['30%', '20%'], 'Savings' => ['20%', '30%'], 'Who sees it' => 'Everyone in the workspace']);
     confirm($this, $change['id'])->assertOk();
 
     $group = proposed($this, 'save_category', ['category_id' => $this->food->id, 'budget_group' => 'wants']);
@@ -101,7 +101,7 @@ it('fills envelopes and moves money between two of them', function () {
 
     $move = proposed($this, 'save_budgets', ['budgets' => [['category_id' => $this->rent->id, 'take' => '200'], ['category_id' => $this->food->id, 'add' => '200']]]);
     expect($move['card'])->toMatchArray(['title' => 'Money in envelopes', 'note' => 'This is only a plan: no money moves.'])->and(($this->lines)($move['card']))->toBe([
-        ['Month', null, 'January 2027'], ['Category', null, 'Flat'], ['In the envelope', egp(500000), egp(480000)], ['Category', null, 'Groceries'], ['In the envelope', egp(300000), egp(320000)],
+        ['Month', null, 'January 2027'], ['Category', null, 'Flat'], ['In the envelope', egp(500000), egp(480000)], ['Category', null, 'Groceries'], ['In the envelope', egp(300000), egp(320000)], ['Who sees it', null, 'Everyone in the workspace'],
     ]);
     // Somebody fills one meanwhile: the card is shown again, and nothing of theirs is lost.
     api($this)->putJson('/api/v1/envelopes', ['envelopes' => [['category_id' => $this->food->id, 'amount' => egp(400000)]]])->assertOk();
@@ -131,14 +131,23 @@ it('shows the envelopes that come back with a plan', function () {
     api($this)->putJson('/api/v1/envelopes', ['envelopes' => [['category_id' => $this->food->id, 'amount' => egp(400000)]]])->assertOk();
     ($this->way)('none');
     $action = proposed($this, 'save_budgets', ['way' => 'envelope']);
-    expect(rows($action['card']))->toBe(['How you plan' => ['No plan', 'Envelopes'], 'Back from before' => 'Groceries', 'In the envelope' => egp(400000)]);
+    expect(rows($action['card']))->toBe(['How you plan' => ['No plan', 'Envelopes'], 'Month' => 'January 2027', 'Back from before' => 'Groceries', 'In the envelope' => egp(400000)]);
+
+    // This month's money comes back also for the one that is filled for another month.
+    $later = proposed($this, 'save_budgets', ['way' => 'envelope', 'month' => '2027-02', 'budgets' => [['category_id' => $this->food->id, 'amount' => '500']]]);
+    expect(($this->lines)($later['card']))->toBe([
+        ['How you plan', 'No plan', 'Envelopes'], ['Month', null, 'February 2027'], ['Category', null, 'Groceries'], ['In the envelope', egp(0), egp(50000)], ['Still to share out', null, egp(-50000)],
+        ['Month', null, 'January 2027'], ['Back from before', null, 'Groceries'], ['In the envelope', null, egp(400000)],
+    ]);
+    $now = proposed($this, 'save_budgets', ['way' => 'envelope', 'budgets' => [['category_id' => $this->food->id, 'amount' => '500']]]);
+    expect(rows($now['card']))->not->toHaveKey('Back from before')->and(array_count_values(array_column($now['card']['rows'], 'label'))['Month'])->toBe(1);
 });
 
 it('limits a project, without changing how the workspace plans', function () {
     $project = projectFor($this);
     $action = proposed($this, 'save_budgets', ['budgets' => [['project_id' => $project['id'], 'amount' => '900', 'starts_on' => '2027-01-01', 'ends_on' => '2027-06-30']]]);
     expect($action['card'])->toMatchArray(['title' => 'Spending limits', 'summary' => 'Website', 'note' => 'This is only a plan: no money moves.'])
-        ->and(rows($action['card']))->toBe(['Project' => 'Website', 'Most to spend in all' => egp(90000), 'Starts' => '2027-01-01', 'Ends' => '2027-06-30']);
+        ->and(rows($action['card']))->toBe(['Project' => 'Website', 'Most to spend in all' => egp(90000), 'Starts' => '2027-01-01', 'Ends' => '2027-06-30', 'Who sees it' => 'Everyone in the workspace']);
     $id = confirm($this, $action['id'])->assertOk()->json('data.card.link.id');
     expect(($this->status)()['mode'])->toBe('none')
         ->and(toldClaude($this, 'save_budgets', ['budgets' => [['project_id' => $project['id'], 'amount' => '5']]])['code'])->toBe('budget_exists');
@@ -147,7 +156,7 @@ it('limits a project, without changing how the workspace plans', function () {
     expect(toldClaude($this, 'list_budgets')['projects'][0])->toMatchArray(['name' => 'Website', 'budget_id' => $id, 'planned' => '900.00 EGP', 'spent' => '1000.00 EGP', 'over_by' => '100.00 EGP', 'used' => '111%', 'for_all_days' => ['from' => '2027-01-01', 'to' => '2027-06-30']]);
 
     $change = proposed($this, 'save_budgets', ['budgets' => [['budget_id' => $id, 'take' => '100', 'ends_on' => '2027-07-31']]]);
-    expect(rows($change['card']))->toBe(['Project' => 'Website', 'Most to spend in all' => [egp(90000), egp(80000)], 'Ends' => ['2027-06-30', '2027-07-31']]);
+    expect(rows($change['card']))->toBe(['Project' => 'Website', 'Most to spend in all' => [egp(90000), egp(80000)], 'Ends' => ['2027-06-30', '2027-07-31'], 'Who sees it' => 'Everyone in the workspace']);
 });
 
 it('tells Claude what is wrong with a plan', function () {

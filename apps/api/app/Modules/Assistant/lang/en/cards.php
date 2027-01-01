@@ -109,7 +109,7 @@ return [
         'archived' => ['yes' => 'Yes', 'no' => 'No'],
         'cancelled' => ['yes' => 'Yes', 'no' => 'No'],
         'include_in_safe_to_spend' => ['yes' => 'Yes', 'no' => 'No'],
-        'visibility' => ['private' => 'Only you', 'workspace' => 'Everyone who may see accounts here', 'owed_only' => 'Others here see who owes what, but not the account'],
+        'visibility' => ['private' => 'Only you', 'workspace' => 'Everyone who may see accounts here', 'everyone' => 'Everyone in the workspace', 'owed_only' => 'Others here see who owes what, but not the account'],
         'status' => ['draft' => 'Draft', 'pending' => 'Waits for approval'],
         'mode' => ['auto' => 'Recorded by itself', 'confirm' => 'Asks you first'],
         'state' => ['active' => 'Active', 'paused' => 'Paused', 'completed' => 'Ended'],

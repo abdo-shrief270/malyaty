@@ -39,6 +39,7 @@ Claude may not work anything out. What needs arithmetic, such as "+25%", is in t
 number it wrote: a point with one that was not given is left out. So is one with an amount in words ("five thousand", "خمسمية"), in
 short ("5k") or with another currency than its own (`Support\CurrencyWords`). To show Claude more, add it to `MonthFacts`, without ids, and
 names under one of the keys in `Figures::NAMES`.
+A budget for a number of days is not among the budgets of a month, because what is spent of it is not that month's.
 
 `ask_id` is new each time. A job of an earlier time finds nothing to write to, and nothing to give back.
 
@@ -66,6 +67,8 @@ the rows that others hold while they write: a contact, a project. `Tests/CardCon
 so it says `add` and `take`. It never leaves a way of planning by accident, only when the user asked for another (`way`), and the card
 names what comes back from an earlier time in it. `put_aside` reads the goal without holding it: accounts and transactions
 come before a goal. It can record the transfer too. Accounts that are private are refused, because everybody sees goals.
+A transaction that is removed takes what was put aside from it out of its goal; `GoalCards` shows that on the card. Cards about plans and
+goals say that everybody in the workspace sees them, also in one with a single member: others may join.
 
 Loans and shared expenses (`SaveLoan`, `SplitExpense`): what is lent, borrowed, paid back or paid for others is neither income nor
 spending, and the card says so. So `SettleDue` takes no category for it, and the categories of it are marked in what Claude reads. Claude does not

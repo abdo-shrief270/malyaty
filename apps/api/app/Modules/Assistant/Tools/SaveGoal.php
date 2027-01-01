@@ -60,7 +60,9 @@ final class SaveGoal extends WriteTool
             ->change('needed_on', $before['target_on'] ?? null, $after['target_on'], 'date')
             ->change('each_month', $before['suggested_monthly'] ?? null, $after['suggested_monthly'], 'money')
             ->change('kept_in', $before['account']['name'] ?? null, $after['account']['name'] ?? null);
-        if ($before !== null) {
+        if ($before === null) {
+            $card->row('visibility', 'everyone', 'choice');
+        } else {
             $card->change('goal_status', $before['status'], $after['status'], 'choice');
         }
 

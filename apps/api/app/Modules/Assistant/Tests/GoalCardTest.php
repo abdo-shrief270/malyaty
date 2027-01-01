@@ -2,12 +2,15 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Currency\Testing\Rates;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Goals\Events\GoalReached;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 require_once __DIR__.'/WorkHelpers.php';
 
@@ -24,7 +27,7 @@ beforeEach(function () {
 it('starts a goal, changes it and puts it away', function () {
     $action = proposed($this, 'save_goal', ['name' => 'Trip', 'target' => '12000', 'target_on' => '2027-06-30', 'account_id' => $this->savings->id]);
     expect($action['card'])->toMatchArray(['title' => 'New goal', 'icon' => 'target', 'summary' => 'Trip', 'amount' => egp(1200000), 'link' => null])
-        ->and(rows($action['card']))->toBe(['Name' => 'Trip', 'How much you need' => egp(1200000), 'When you need it' => '2027-06-30', 'Each month' => egp(200000), 'Kept in' => 'Savings'])
+        ->and(rows($action['card']))->toBe(['Name' => 'Trip', 'How much you need' => egp(1200000), 'When you need it' => '2027-06-30', 'Each month' => egp(200000), 'Kept in' => 'Savings', 'Who sees it' => 'Everyone in the workspace'])
         ->and(read($this, 'goals'))->toBe([]);
     $link = confirm($this, $action['id'])->assertOk()->assertContract()->json('data.card.link');
     expect($link['type'])->toBe('goal')->and(read($this, "goals/{$link['id']}"))->toMatchArray(['name' => 'Trip', 'target' => egp(1200000)]);
@@ -43,7 +46,7 @@ it('puts money aside without moving any, and says when a goal is reached', funct
     ($this->put)($goal, 900000);
     $action = proposed($this, 'put_aside', ['goal_id' => $goal['id'], 'amount' => '1000', 'note' => 'Eid']);
     expect($action['card'])->toMatchArray(['title' => 'Put money aside', 'summary' => 'Car', 'amount' => egp(100000), 'note' => 'This is a note: it moves no money between accounts.'])
-        ->and(rows($action['card']))->toBe(['Goal' => 'Car', 'Date' => '2027-01-10', 'Note' => 'Eid', 'You have saved' => [egp(900000), egp(1000000)], 'Status' => ['Saving for it', 'Reached']])
+        ->and(rows($action['card']))->toBe(['Goal' => 'Car', 'Date' => '2027-01-10', 'Note' => 'Eid', 'You have saved' => [egp(900000), egp(1000000)], 'Status' => ['Saving for it', 'Reached'], 'Who sees it' => 'Everyone in the workspace'])
         ->and(read($this, "goals/{$goal['id']}"))->toMatchArray(['status' => 'active', 'saved' => egp(900000)]);
     Event::assertNotDispatched(GoalReached::class);
 
@@ -64,7 +67,7 @@ it('moves the money too when both accounts are named, in one tap', function () {
     $goal = ($this->goal)();
     $action = proposed($this, 'put_aside', ['goal_id' => $goal['id'], 'amount' => '400', 'from_account_id' => $this->cash->id, 'to_account_id' => $this->savings->id]);
     expect($action['card']['note'])->toBe('This also records the transfer between the accounts.')
-        ->and(rows($action['card']))->toBe(['Goal' => 'Car', 'From' => 'Cash', 'Into' => 'Savings', 'Date' => '2027-01-10', 'You have saved' => [egp(0), egp(40000)], 'Still to save' => egp(960000)])
+        ->and(rows($action['card']))->toBe(['Goal' => 'Car', 'From' => 'Cash', 'Into' => 'Savings', 'Date' => '2027-01-10', 'You have saved' => [egp(0), egp(40000)], 'Still to save' => egp(960000), 'Who sees it' => 'Everyone in the workspace'])
         ->and(transactionsOf($this))->toBe(0);
     confirm($this, $action['id'])->assertOk();
     $transfer = read($this, 'transactions?filter[type]=transfer')[0];
@@ -84,6 +87,57 @@ it('puts aside from what is recorded, on its day', function () {
     expect(rows($action['card']))->toMatchArray(['From' => 'Salary', 'Its amount' => egp(50000), 'Date' => '2027-01-03']);
     confirm($this, $action['id'])->assertOk();
     expect(transactionsOf($this))->toBe(1);
+});
+
+it('puts aside what arrived from an account in another currency', function () {
+    $goal = ($this->goal)();
+    Rates::feed('2027-01-10', ['EGP' => '50']);
+    $dollars = Accounts::make($this->workspace, ['name' => 'Dollars', 'currency' => 'USD'], 50000);
+    $refused = toldClaude($this, 'put_aside', ['goal_id' => $goal['id'], 'amount' => '5000', 'from_account_id' => $dollars->id, 'to_account_id' => $this->savings->id]);
+    expect($refused['message'])->toContain('`record_transfer`')->toContain('`find_transactions`')->toContain('"in"');
+
+    $move = proposed($this, 'record_transfer', ['from_account_id' => $dollars->id, 'to_account_id' => $this->savings->id, 'amount' => '100', 'received' => '5000']);
+    $left = confirm($this, $move['id'])->assertOk()->json('data.card.link.id');
+    // The card names the side that left, which is not in the currency of the goal.
+    expect(toldClaude($this, 'put_aside', ['goal_id' => $goal['id'], 'amount' => '5000', 'transaction_id' => $left])['code'])->toBe('validation_failed');
+
+    $arrived = array_find(toldClaude($this, 'find_transactions', ['type' => 'transfer'])['data'], fn (array $one) => $one['direction'] === 'in');
+    expect($arrived['amount'])->toBe('5000.00 EGP');
+    $action = proposed($this, 'put_aside', ['goal_id' => $goal['id'], 'amount' => '5000', 'transaction_id' => $arrived['id']]);
+    expect(rows($action['card']))->toMatchArray(['Its amount' => egp(500000), 'You have saved' => [egp(0), egp(500000)]]);
+    confirm($this, $action['id'])->assertOk();
+    expect(read($this, "goals/{$goal['id']}")['saved'])->toBe(egp(500000));
+});
+
+it('shows what a goal loses when its transaction is removed', function () {
+    $goal = ($this->goal)(['target' => egp(100000)]);
+    $other = ($this->goal)(['name' => 'Trip']);
+    ($this->goal)(['name' => 'Visa']);
+    $income = Transactions::income($this->workspace, $this->cash, 50000, ['description' => 'Salary']);
+    ($this->put)($goal, 70000);
+    ($this->put)($goal, 30000, ['transaction_id' => $income->id]);
+    ($this->put)($other, 5000, ['transaction_id' => $income->id]);
+    $input = ['transaction_id' => $income->id, 'reason' => 'Entered twice'];
+
+    // It cannot be made less than what was put aside, and more changes no goal.
+    expect(toldClaude($this, 'change_transaction', ['transaction_id' => $income->id, 'amount' => '100'])['code'])->toBe('transaction_in_use');
+    confirm($this, proposed($this, 'change_transaction', ['transaction_id' => $income->id, 'amount' => '600'])['id'])->assertOk();
+    expect(read($this, "goals/{$goal['id']}"))->toMatchArray(['saved' => egp(100000), 'status' => 'reached']);
+
+    $action = proposed($this, 'remove_transaction', $input);
+    $lines = array_map(fn (array $row): array => [$row['label'], $row['was'], $row['value']], $action['card']['rows']);
+    expect(array_slice($lines, 4, 4))->toBe([['Goal', null, 'Car'], ['You have saved', egp(100000), egp(70000)], ['Still to save', null, egp(30000)], ['Status', 'Reached', 'Saving for it']])
+        ->and(array_slice($lines, 8))->toBe([['Goal', null, 'Trip'], ['You have saved', egp(5000), egp(0)], ['Still to save', null, egp(1000000)]])
+        ->and(read($this, "goals/{$goal['id']}")['status'])->toBe('reached');
+
+    // Somebody who may not see goals learns nothing of them.
+    $clerk = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Clerk', ['assistant.view', 'accounts.view', 'transactions.view', 'transactions.delete', 'transactions.manage']));
+    DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $clerk->id, 'version' => 1, 'agreed_at' => now()]);
+    $this->claude->calls('remove_transaction', $input);
+    expect(rows(say($this, 'Remove it', $clerk)['actions'][0]['card']))->toHaveKey('Why')->not->toHaveKey('Goal');
+
+    confirm($this, $action['id'])->assertOk();
+    expect(read($this, "goals/{$goal['id']}"))->toMatchArray(['saved' => egp(70000), 'status' => 'active']);
 });
 
 it('shows nothing of a private account to others, and never takes one for a goal', function () {

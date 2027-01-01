@@ -112,14 +112,18 @@ final class SaveBudgets extends WriteTool
         foreach ($lines as $line) {
             self::describe($card, $line);
         }
-        if ($isNewWay) {
-            $this->describeReturn($card, $items, $now, $way, $api);
-        }
         if ($hasEnvelopes) {
             $card->change('to_share', $isNewWay ? null : $changes['envelopes'][0], $changes['envelopes'][1], 'money');
         }
+        if ($isNewWay) {
+            $this->describeReturn($card, $items, $now, $way, $hasEnvelopes ? $input->text('month') : null, $api);
+        }
         if (! $card->hasRows()) {
             throw Refusal::input('Nothing would change: it is like that already.');
+        }
+        if (! $isNewWay) {
+            // The note says so of another way to plan.
+            $card->row('visibility', 'everyone', 'choice');
         }
 
         $isForMonths = $lines === [] || in_array('month_limit', array_column($lines, 'label'), true);
@@ -335,16 +339,22 @@ final class SaveBudgets extends WriteTool
      *
      * @param  list<ToolInput>  $items
      * @param  array<string, mixed>  $status
+     * @param  string|null  $filled  the month whose envelopes are on the card already
      */
-    private function describeReturn(Card $card, array $items, array $status, string $way, InnerApi $api): void
+    private function describeReturn(Card $card, array $items, array $status, string $way, ?string $filled, InnerApi $api): void
     {
-        $passed = array_filter(array_map(fn (ToolInput $item) => $item->optionalId('category_id'), $items));
+        // Envelopes come back with the money of this month, also the one of a category that is filled for a later month.
+        $isOtherMonth = $way === self::ENVELOPES && $filled !== $status['month'];
+        $passed = $isOtherMonth ? [] : array_filter(array_map(fn (ToolInput $item) => $item->optionalId('category_id'), $items));
         $label = $way === self::ENVELOPES ? 'in_envelope' : 'month_limit';
         $back = match ($way) {
             self::LIMITS => array_map(fn (array $one): array => ['category' => $one['budget']['category'], 'amount' => $one['amount']], array_filter($status['budgets'], fn (array $one) => $one['budget']['category'] !== null)),
-            self::ENVELOPES => $api->get('envelopes')['data']['envelopes'],
+            self::ENVELOPES => $api->get('envelopes', ['month' => $status['month']])['data']['envelopes'],
             default => [],
         };
+        if ($isOtherMonth && $back !== []) {
+            $card->row('month', $status['month'], 'month');
+        }
         foreach ($back as $one) {
             if (! in_array($one['category']['id'], $passed, true)) {
                 $card->row('comes_back', $one['category']['name'])->row($label, $one['amount'], 'money');
