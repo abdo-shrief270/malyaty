@@ -82,9 +82,12 @@ const Map<String, String> peopleEn = {
   'people.loan.account.borrowed': 'Into the account',
   'people.loan.no_account': 'None: no balance changed',
   'people.loan.hidden': 'An account you cannot see',
+  'people.loan.edit_help': 'This loan is recorded in an account, so its person, its direction and its currency stay as they are. A new amount changes only what is owed: the transaction and the balance of the account stay as they are. If the amount was recorded wrong, cancel the loan and record it again.',
+  'people.loan.moved.lent': '{amount} left the account when it was recorded. The amount owed was changed later, and the balance stayed as it was.',
+  'people.loan.moved.borrowed': '{amount} came into the account when it was recorded. The amount owed was changed later, and the balance stayed as it was.',
   'people.loan.cancel.action': 'Cancel this loan',
   'people.loan.cancel.title': 'Cancel this loan?',
-  'people.loan.cancel.text': 'Do this when it was recorded by mistake. The money goes back in the balance, and nobody owes it any more. This cannot be undone.',
+  'people.loan.cancel.text': 'Do this when it was recorded by mistake. The balance goes back to what it was, and nobody owes it any more. This cannot be undone.',
   'people.loan.cancel.text_old': 'Do this when it was written down by mistake. Nobody owes it any more.',
   'people.loan.cancel.done': 'The loan is cancelled.',
   'people.loan.cancel.not.paid':

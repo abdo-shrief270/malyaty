@@ -132,6 +132,25 @@ void main() {
     expect(inside('loan-person', names['omar']!), findsOneWidget);
   });
 
+  testWidgets('what was wrong with a field is said until it is corrected', (tester) async {
+    final app = await open(tester);
+    app.api.on(
+      lend,
+      (_) => FakeApi.error(422, 'validation_failed', 'No.', {
+        'fields': {
+          'amount': ['مبلغ غير مقبول.'],
+          'notes': ['ملاحظة غير مقبولة.'],
+        },
+      }),
+    );
+    await fillIn(tester);
+    await tapKey(tester, 'loan-save');
+    expect(inside('loan-amount', 'مبلغ غير مقبول.'), findsOneWidget);
+    await fill(tester, 'loan-amount', '90');
+    expect(find.text('مبلغ غير مقبول.'), findsNothing);
+    expect(find.text('ملاحظة غير مقبولة.'), findsOneWidget);
+  });
+
   testWidgets('no rate for the day: it is asked for', (tester) async {
     final app = PeopleHarness();
     app.places = [accountJson('dollars', 'توفير بالدولار', currency: 'USD')];

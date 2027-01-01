@@ -24,12 +24,13 @@ AccountName? accountNameOf(Object? json) =>
 
 /// The transaction a loan was recorded with. One in somebody's private account says only that there is one.
 class LoanTransaction {
-  const LoanTransaction({required this.isHidden, this.id, this.account, this.day, this.status});
+  const LoanTransaction({required this.isHidden, this.id, this.account, this.amount, this.day, this.status});
 
   factory LoanTransaction.fromJson(Json json) => LoanTransaction(
     isHidden: asBool(json['is_hidden']),
     id: asStringOrNull(json['transaction_id']),
     account: accountNameOf(json['account']),
+    amount: json['amount'] is Json ? Money.fromJson(asJson(json['amount'])) : null,
     day: asStringOrNull(json['occurred_on']),
     status: json['status'] == null ? null : TransactionStatus.parse(json['status']),
   );
@@ -37,6 +38,9 @@ class LoanTransaction {
   final bool isHidden;
   final String? id;
   final AccountName? account;
+
+  /// What moved. It stays when the amount of the loan is changed later.
+  final Money? amount;
 
   /// `YYYY-MM-DD`.
   final String? day;
@@ -101,6 +105,7 @@ class BalanceSide {
     required this.isOverdue,
     required this.count,
     required this.dues,
+    this.unconverted = const [],
   });
 
   factory BalanceSide.fromJson(Json json) => BalanceSide(
@@ -116,6 +121,7 @@ class BalanceSide {
     isOverdue: asBool(json['is_overdue']),
     count: asInt(json['count']),
     dues: asJsonList(json['dues']).map(OpenDue.fromJson).toList(),
+    unconverted: asStringList(json['unconverted_currencies']),
   );
 
   /// One for each currency. They are never added here.
@@ -128,6 +134,9 @@ class BalanceSide {
   /// How many dues it comes from. [dues] holds the first few.
   final int count;
   final List<OpenDue> dues;
+
+  /// Currencies without a rate: no total has them.
+  final List<String> unconverted;
 }
 
 /// Everything that is open with one person (`PersonBalance`).

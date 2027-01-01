@@ -37,6 +37,9 @@ mixin MoneyFrom<W extends ConsumerStatefulWidget> on ConsumerState<W> {
   /// Something of it was chosen here.
   bool fromTouched = false;
 
+  /// Told within `setState` which fields of the API are others now, so that the form takes back what was wrong there.
+  void fromChanged(Set<String> fields) {}
+
   String get base => ref.read(baseCurrencyProvider);
   bool get _isForeign => account != null && account!.currency != base;
 
@@ -73,6 +76,7 @@ mixin MoneyFrom<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     final picked = await pickAccount(context, title: title, currentId: account?.id);
     if (picked == null || !mounted) return;
     setState(() {
+      fromChanged(const {'account_id', 'amount', 'fx_typed'});
       if (picked.currency != account?.currency) _forgetRate();
       account = picked;
       fromTouched = true;
@@ -84,6 +88,7 @@ mixin MoneyFrom<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     final picked = await pickDay(context, current: day ?? today, first: firstEntryDay, last: today, today: today);
     if (picked == null || !mounted) return;
     setState(() {
+      fromChanged(const {'occurred_on', 'fx_typed'});
       day = picked;
       fromTouched = true;
       // Another day may have a rate.
@@ -131,6 +136,7 @@ mixin MoneyFrom<W extends ConsumerStatefulWidget> on ConsumerState<W> {
             typed: _rate,
             error: partError(error, 'fx_typed'),
             onChanged: (rate, problem) => setState(() {
+              fromChanged(const {'fx_typed'});
               _rate = rate;
               _rateProblem = problem;
               fromTouched = true;

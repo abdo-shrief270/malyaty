@@ -64,6 +64,19 @@ class SplitShares {
   /// In minor units. Null while nobody knows it.
   int? total;
 
+  /// What the amounts are in. In another one the same minor units are another amount, so they are typed again. A field that
+  /// is on the screen reads its digits again by itself.
+  String? _currency;
+
+  set currency(String now) {
+    if (_currency != null && _currency != now) {
+      for (final one in people) {
+        one.amount = null;
+      }
+    }
+    _currency = now;
+  }
+
   /// The API takes no more parts.
   static const most = 50;
 

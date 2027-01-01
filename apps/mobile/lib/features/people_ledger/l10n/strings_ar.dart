@@ -82,6 +82,10 @@ const Map<String, String> peopleAr = {
   'people.loan.account.borrowed': 'إلى الحساب',
   'people.loan.no_account': 'بدون: لم يتغير أي رصيد',
   'people.loan.hidden': 'حساب لا تراه',
+  'people.loan.edit_help': 'هذه السلفة مسجلة في حساب، لذلك يبقى الشخص والاتجاه والعملة كما هي. المبلغ الجديد يغيّر المتبقي على صاحبه فقط: تبقى المعاملة ورصيد الحساب كما هما. إن سُجّل المبلغ بالخطأ فألغِ السلفة وسجّلها من جديد.',
+  'people.loan.moved.lent': 'خرج {amount} من الحساب عند التسجيل. تغيّر المبلغ المستحق بعد ذلك، وبقي الرصيد كما هو.',
+  'people.loan.moved.borrowed':
+      'دخل {amount} إلى الحساب عند التسجيل. تغيّر المبلغ المستحق بعد ذلك، وبقي الرصيد كما هو.',
   'people.loan.cancel.action': 'ألغِ هذه السلفة',
   'people.loan.cancel.title': 'إلغاء هذه السلفة؟',
   'people.loan.cancel.text':

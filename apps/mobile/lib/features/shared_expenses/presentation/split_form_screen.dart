@@ -30,6 +30,7 @@ import '../../transactions/transactions_feature.dart'
         maxEntryAmount,
         mayBeRecorded,
         partError;
+import '../data/splits_api.dart';
 import '../domain/shared_expense.dart';
 import '../domain/split_shares.dart';
 import 'parts.dart';
@@ -54,11 +55,63 @@ Future<void> _split(BuildContext context, Widget form) async {
 }
 
 /// Opens the form that changes who pays what of [split].
-Future<void> changeSplit(BuildContext context, SharedExpense split) => Navigator.of(context).push(
-  MaterialPageRoute<SharedExpense>(
-    builder: (_) => OwnerGuard(child: SplitFormScreen(split: split)),
-  ),
-);
+Future<void> changeSplit(BuildContext context, SharedExpense split) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<SharedExpense>(builder: (_) => OwnerGuard(child: _ChangeSplit(split.id))));
+
+/// Reads the split before its form opens: what is saved are all who share it, so somebody who was added meanwhile would
+/// be taken out.
+class _ChangeSplit extends ConsumerStatefulWidget {
+  const _ChangeSplit(this.id);
+
+  final String id;
+
+  @override
+  ConsumerState<_ChangeSplit> createState() => _ChangeSplitState();
+}
+
+class _ChangeSplitState extends ConsumerState<_ChangeSplit> {
+  SharedExpense? _split;
+  ApiFailure? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final split = await ref.read(splitsApiProvider).split(widget.id);
+      if (mounted) setState(() => _split = split);
+    } on ApiFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _failure = failure);
+      // The page and the lists behind this one still have it.
+      if (failure is NotFoundFailure) ref.read(splitsChangesProvider.notifier).gone(widget.id);
+    }
+  }
+
+  void _again() {
+    setState(() => _failure = null);
+    unawaited(_load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_split case final split?) return SplitFormScreen(split: split);
+    return AppPage(
+      title: context.t('splits.form.edit_title'),
+      children: [
+        switch (_failure) {
+          null => const LoadingBlocks(rows: 4),
+          NotFoundFailure() => ErrorState(message: context.t('splits.gone')),
+          final failure => LoadError(failure, onRetry: _again),
+        },
+      ],
+    );
+  }
+}
 
 /// Splits a cost: a new one, one that is recorded ([entry]), or changes who pays what of [split]; the amount and the
 /// account stay then. What each pays is worked out here while it is typed, and the API's answer counts.
@@ -270,7 +323,7 @@ class _SplitFormScreenState extends ConsumerState<SplitFormScreen> with MoneyFro
   Future<void> _pickCategory() async {
     final picked = await pickCategory(context, kind: CategoryKind.expense, currentId: _category?.id, allowNone: true);
     if (picked == null || !mounted) return;
-    setState(() {
+    _change(field: 'category_id', () {
       _category = switch (picked.category) {
         null => null,
         final it => (id: it.id, name: it.name, icon: it.icon, color: it.color),
@@ -289,17 +342,14 @@ class _SplitFormScreenState extends ConsumerState<SplitFormScreen> with MoneyFro
     _change(() => _shares.add(contact));
   }
 
-  /// After a change of the people or their parts, what was wrong with them before is said no more.
-  void _change(void Function() change) => setState(() {
+  /// After a change of [field], of the people or their parts when it is left out, what was wrong there is said no more.
+  void _change(void Function() change, {String field = 'shares'}) => setState(() {
     change();
-    final error = _error;
-    if (error is! ValidationFailure) return;
-    final others = {
-      for (final MapEntry(:key, :value) in error.fields.entries)
-        if (!key.startsWith('shares')) key: value,
-    };
-    _error = others.isEmpty ? null : ValidationFailure(message: error.message, fields: others);
+    fromChanged({field});
   });
+
+  @override
+  void fromChanged(Set<String> fields) => _error = withoutFields(_error, fields);
 
   bool get _isAllowed {
     if (widget.split != null) return true;
@@ -324,7 +374,9 @@ class _SplitFormScreenState extends ConsumerState<SplitFormScreen> with MoneyFro
         children: [LoadError(const ForbiddenFailure(code: 'forbidden'), onRetry: () {})],
       );
     }
-    _shares.total = _fixed?.amount ?? _amount?.amount;
+    _shares
+      ..currency = _currency
+      ..total = _fixed?.amount ?? _amount?.amount;
     final error = _error;
     final atField =
         error is ValidationFailure && error.fields.keys.any((key) => _fields.contains(key.split('.').first));
@@ -395,7 +447,7 @@ class _SplitFormScreenState extends ConsumerState<SplitFormScreen> with MoneyFro
         controller: _title,
         maxLength: _longestTitle,
         error: partError(error, 'title'),
-        onChanged: (_) => setState(() {}),
+        onChanged: (_) => _change(field: 'title', () {}),
       ),
       const SizedBox(height: AppSpacing.lg),
       if (_isRecorded)
@@ -410,9 +462,11 @@ class _SplitFormScreenState extends ConsumerState<SplitFormScreen> with MoneyFro
           label: context.t('splits.form.amount'),
           currency: _currency,
           error: partError(error, 'amount'),
-          onChanged: (amount) => _change(() {
+          onChanged: (amount) => setState(() {
             _amount = amount;
             _amountTouched = true;
+            // What the parts come to follows from it.
+            fromChanged(const {'amount', 'shares'});
           }),
         ),
       if (!_isRecorded || seesCategories) ...[

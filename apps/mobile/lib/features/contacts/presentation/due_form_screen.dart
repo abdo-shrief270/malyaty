@@ -134,6 +134,12 @@ class _FormState extends ConsumerState<_Form> {
     };
   }
 
+  /// Something of [field] is changed: what was wrong there is said no more.
+  void _change(String field, [void Function()? change]) => setState(() {
+    change?.call();
+    _error = withoutFields(_error, {field});
+  });
+
   void _show(Object error) {
     setState(() => _error = error);
     // The fields a message can stand at are above, and the button is always in reach.
@@ -210,18 +216,18 @@ class _FormState extends ConsumerState<_Form> {
 
   Future<void> _pickContact() async {
     final picked = await pickContact(context, current: _contact, moneyIn: _direction == DueDirection.receivable);
-    if (picked != null && mounted) setState(() => _contact = picked.contact);
+    if (picked != null && mounted) _change('contact_id', () => _contact = picked.contact);
   }
 
   Future<void> _pickCurrency() async {
     final picked = await pickCurrency(context, current: _currency);
-    if (picked != null && mounted) setState(() => _currency = picked.code);
+    if (picked != null && mounted) _change('amount', () => _currency = picked.code);
   }
 
   Future<void> _pickDueDay() async {
     final today = isoDay(ref.read(clockProvider)().toLocal());
     final picked = await pickDay(context, current: _dueOn ?? today, first: firstDueDay, last: lastDueDay, today: today);
-    if (picked != null && mounted) setState(() => _dueOn = picked);
+    if (picked != null && mounted) _change('due_on', () => _dueOn = picked);
   }
 
   @override
@@ -231,7 +237,6 @@ class _FormState extends ConsumerState<_Form> {
     final due = widget.due;
     final why = widget.fixed ?? ((due?.hasPayments ?? false) ? context.t('dues.fixed_help') : null);
     final fixed = why != null;
-    void changed([String? _]) => setState(() {});
     return LeaveGuard(
       unsaved: _amountTouched || _files.isNotEmpty || !mapEquals(_now(), _before),
       saving: _busy,
@@ -253,7 +258,10 @@ class _FormState extends ConsumerState<_Form> {
             Text(dueSentence(context.strings, due!), style: AppText.rowTitle),
           ] else ...[
             FieldLabel(context.t('dues.who_owes')),
-            DirectionChoice(selected: _direction, onChanged: (direction) => setState(() => _direction = direction)),
+            DirectionChoice(
+              selected: _direction,
+              onChanged: (direction) => _change('direction', () => _direction = direction),
+            ),
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 6, start: AppSpacing.xs),
               child: Text(context.t('dues.${_direction.name}_help'), style: AppText.caption),
@@ -271,7 +279,7 @@ class _FormState extends ConsumerState<_Form> {
             error: partError(_error, 'title'),
             maxLength: 150,
             textInputAction: TextInputAction.next,
-            onChanged: changed,
+            onChanged: (_) => _change('title'),
           ),
           const SectionGap(),
           if (_amountShown)
@@ -281,8 +289,10 @@ class _FormState extends ConsumerState<_Form> {
               currency: _currency,
               initialAmount: due?.amount.amount,
               error: partError(_error, 'amount'),
+              // Its own page says it in the notice.
+              help: due?.kind == DueKind.loan && widget.fixed == null ? context.t('dues.loan_amount_help') : null,
               onCurrencyTap: fixed ? null : _pickCurrency,
-              onChanged: (amount) => setState(() {
+              onChanged: (amount) => _change('amount', () {
                 _amount = amount;
                 _amountTouched = true;
               }),
@@ -299,7 +309,7 @@ class _FormState extends ConsumerState<_Form> {
                 none: context.t('dues.day_none'),
                 clearLabel: context.t('dues.day_clear'),
                 onPick: _pickDueDay,
-                onClear: () => setState(() => _dueOn = null),
+                onClear: () => _change('due_on', () => _dueOn = null),
                 error: partError(_error, 'due_on'),
               ),
             ],
@@ -310,7 +320,7 @@ class _FormState extends ConsumerState<_Form> {
             label: context.t('dues.notes'),
             controller: _notes,
             error: partError(_error, 'notes'),
-            onChanged: changed,
+            onChanged: (_) => _change('notes'),
           ),
           // The files of a due that exists are on its own screen.
           if (due == null)

@@ -65,6 +65,25 @@ void main() {
       await scrollTo(tester, find.text(t('people.none.payable')));
     });
 
+    testWidgets('no rate for what somebody owes: there is no total, and no zero', (tester) async {
+      final app = PeopleHarness(language: 'en')..splits = [];
+      app.loans = [
+        loanJson('l1', currency: 'USD', amount: 10000),
+        loanJson('l2', contact: 'nour', direction: 'borrowed'),
+      ];
+      app.api.on('GET /people-balances', (r) {
+        final answer = app.balances();
+        ((answer['meta'] as Body)['totals'] as Body)
+          ..['receivable'] = {'amount': money(0), 'remaining': money(0)}
+          ..['unconverted_currencies'] = ['USD'];
+        return FakeApi.jsonResponse(answer);
+      });
+      await open(tester, app: app);
+      expect(words('people-total-receivable'), contains('no exchange rate'));
+      expect(inside('people-total-receivable', '0'), findsNothing);
+      expect(inside('people-total-payable', '2,000'), findsOneWidget);
+    });
+
     testWidgets('an API that fails says so and is asked again', (tester) async {
       final app = PeopleHarness();
       app.api.fails('GET /people-balances', 500, 'server_error');

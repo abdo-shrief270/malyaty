@@ -96,10 +96,15 @@ class _LendScreenState extends ConsumerState<LendScreen> with MoneyFrom {
     super.dispose();
   }
 
-  void _change(void Function() change) => setState(() {
+  /// Something of [field] is changed: what was wrong there is said no more.
+  void _change(String? field, void Function() change) => setState(() {
     change();
     _touched = true;
+    if (field != null) fromChanged({field});
   });
+
+  @override
+  void fromChanged(Set<String> fields) => _error = withoutFields(_error, fields);
 
   void _show(Object error) {
     setState(() {
@@ -188,12 +193,12 @@ class _LendScreenState extends ConsumerState<LendScreen> with MoneyFrom {
 
   Future<void> _pickPerson() async {
     final picked = await pickContact(context, current: _person, moneyIn: !_isLent);
-    if (picked?.contact case final contact? when mounted) _change(() => _person = contact);
+    if (picked?.contact case final contact? when mounted) _change('contact_id', () => _person = contact);
   }
 
   Future<void> _pickCurrency() async {
     final picked = await pickCurrency(context, current: _oldCurrency);
-    if (picked != null && mounted) _change(() => _oldCurrency = picked.code);
+    if (picked != null && mounted) _change('amount', () => _oldCurrency = picked.code);
   }
 
   Future<void> _pickDueDay() async {
@@ -205,7 +210,7 @@ class _LendScreenState extends ConsumerState<LendScreen> with MoneyFrom {
       last: _lastDueDay,
       today: today,
     );
-    if (picked != null && mounted) _change(() => _dueOn = picked);
+    if (picked != null && mounted) _change('due_on', () => _dueOn = picked);
   }
 
   @override
@@ -281,7 +286,7 @@ class _LendScreenState extends ConsumerState<LendScreen> with MoneyFrom {
               direction: (key: 'way-${direction.name}', label: context.t('people.lend.ways.${direction.name}')),
           },
           selected: _direction,
-          onChanged: (direction) => _change(() => _direction = direction),
+          onChanged: (direction) => _change(null, () => _direction = direction),
         ),
       ),
       const SectionGap(),
@@ -291,7 +296,7 @@ class _LendScreenState extends ConsumerState<LendScreen> with MoneyFrom {
         currency: _currency,
         error: partError(_error, 'amount'),
         onCurrencyTap: _isOld ? _pickCurrency : null,
-        onChanged: (amount) => _change(() => _amount = amount),
+        onChanged: (amount) => _change('amount', () => _amount = amount),
       ),
       const SectionGap(),
       AppListCard(
@@ -312,7 +317,7 @@ class _LendScreenState extends ConsumerState<LendScreen> with MoneyFrom {
               title: context.t('people.lend.old'),
               caption: context.t('people.lend.old_hint'),
               value: _isOld,
-              onChanged: (isOld) => _change(() {
+              onChanged: (isOld) => _change('account_id', () {
                 _isOld = isOld;
                 if (isOld && account != null) _oldCurrency = account!.currency;
               }),
@@ -325,7 +330,7 @@ class _LendScreenState extends ConsumerState<LendScreen> with MoneyFrom {
             none: context.t('dues.day_none'),
             error: partError(_error, 'due_on'),
             clearLabel: context.t('dues.day_clear'),
-            onClear: () => _change(() => _dueOn = null),
+            onClear: () => _change('due_on', () => _dueOn = null),
             onPick: _pickDueDay,
           ),
         ],
@@ -346,7 +351,7 @@ class _LendScreenState extends ConsumerState<LendScreen> with MoneyFrom {
           controller: _note,
           maxLength: 2000,
           error: partError(_error, 'notes'),
-          onChanged: (_) => _change(() {}),
+          onChanged: (_) => _change('notes', () {}),
         ),
       const SectionGap(),
       AppCard(

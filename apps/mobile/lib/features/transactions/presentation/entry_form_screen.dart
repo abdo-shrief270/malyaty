@@ -22,6 +22,7 @@ import '../data/transactions_api.dart';
 import '../domain/entry_draft.dart';
 import '../domain/template.dart';
 import '../domain/transaction.dart';
+import 'entry_links.dart';
 import 'entry_projects.dart';
 import 'parts.dart';
 import 'rate_part.dart';
@@ -167,6 +168,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _ => Tried.change,
   };
   String get _base => ref.read(baseCurrencyProvider);
+
+  /// What another record needs as it is: shown, and not open to change.
+  Set<EntryPart> get _kept => switch (_purpose) {
+    _Change(:final entry) => keptOf(ref, entry),
+    _ => const {},
+  };
 
   @override
   void initState() {
@@ -686,7 +693,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (draft.isSplit && _amountsShown && draft.amount != null) _left(context, draft),
+            if (draft.isSplit && _amountsShown && draft.amount != null && !_kept.contains(EntryPart.categories))
+              _left(context, draft),
             TransactionsError(_error, fields: _fields, tried: _tried),
             AppButton(key: const Key('entry-save'), label: context.t('common.save'), loading: _busy, onPressed: _save),
           ],
@@ -702,7 +710,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   List<Widget> _content(BuildContext context, EntryDraft draft, AccountList? accounts) {
     final strings = context.strings;
     final foreign = _isTemplate ? null : draft.foreignTo(ref.watch(baseCurrencyProvider));
-    final canSplit = !draft.isTransfer && ref.watch(canProvider('categories.view'));
+    final kept = _kept;
+    final canSplit =
+        !draft.isTransfer && !kept.contains(EntryPart.categories) && ref.watch(canProvider('categories.view'));
     // Whether an expense was an income can be corrected. A transfer stays one.
     final types = [
       for (final type in TransactionType.values)
@@ -731,7 +741,11 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         ),
         const SectionGap(),
       ],
-      if (_purpose is! _Change || !draft.isTransfer) ...[
+      if (_purpose case _Change(:final entry) when kept.isNotEmpty) ...[
+        NoticeCard(key: const Key('entry-kept'), icon: LucideIcons.link, message: entry.heldBy!),
+        const SectionGap(),
+      ],
+      if ((_purpose is! _Change || !draft.isTransfer) && !kept.contains(EntryPart.type)) ...[
         Segments(
           choices: {for (final type in types) type: (key: 'type-${type.name}', label: typeName(strings, type))},
           selected: draft.type,
@@ -753,7 +767,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               title: strings.t('transactions.day'),
               value: dayName(context, draft.day ?? todayOnPhone(ref), todayOnPhone(ref)),
               error: partError(_error, 'occurred_on'),
-              onPick: _pickDay,
+              onPick: kept.contains(EntryPart.day) ? null : _pickDay,
             ),
         ],
       ),
@@ -796,7 +810,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           }),
         ),
       ],
-      if (draft.isSplit && _amountsShown) ..._parts(context, draft),
+      if (draft.isSplit && kept.contains(EntryPart.categories))
+        _keptParts(context, draft)
+      else if (draft.isSplit && _amountsShown)
+        ..._parts(context, draft),
       const SectionGap(),
       AppTextField(
         key: const Key('entry-description'),
@@ -837,6 +854,23 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   // The amounts --------------------------------------------------------------------------------------------------
 
   List<Widget> _amounts(BuildContext context, EntryDraft draft) {
+    if (_kept.contains(EntryPart.amount)) {
+      // The amounts of the parts may still be open to change.
+      final shows = draft.isSplit && !_amountsShown && !_kept.contains(EntryPart.categories);
+      return [
+        AppListCard(
+          children: [
+            RecordRow(
+              key: const Key('entry-amount-kept'),
+              title: context.t('transactions.amount'),
+              lines: [if (shows) Text(context.t('transactions.amount_show'), style: AppText.caption)],
+              amount: draft.amount == null ? null : MoneyText(draft.amount!, sign: MoneySign.none),
+              onTap: shows ? () => setState(() => _amountsShown = true) : null,
+            ),
+          ],
+        ),
+      ];
+    }
     if (!_amountsShown) {
       return [
         AppListCard(
@@ -931,7 +965,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               'currency': ref.watch(moneyFormatterProvider).currencyLabel(openCurrency),
             }),
       error: partError(_error, isTo ? 'to_account_id' : _accountField),
-      onPick: () => _pickAccount(isTo: isTo),
+      onPick: _kept.contains(EntryPart.account) ? null : () => _pickAccount(isTo: isTo),
     );
   }
 
@@ -949,7 +983,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   Widget _categoryRow(BuildContext context, DraftPart part, {int? index}) {
     final category = _categoryOf(part);
-    final canPick = ref.watch(canProvider('categories.view'));
+    final canPick = ref.watch(canProvider('categories.view')) && !_kept.contains(EntryPart.categories);
     return PickRow(
       key: Key(index == null ? 'entry-category' : 'part-category-$index'),
       leading: CategoryIcon(icon: category?.icon, color: category?.color),
@@ -980,7 +1014,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
                 value: contact == null ? null : _nameOr(context, contact.name),
                 none: context.t('contacts.pick_none'),
                 error: partError(_error, 'contact_id'),
-                onPick: seesContacts ? _pickContact : null,
+                onPick: seesContacts && !_kept.contains(EntryPart.contact) ? _pickContact : null,
               ),
             if (showsProject) _projectRow(context, draft, projects),
             if (seesTags || draft.tags.isNotEmpty)
@@ -1084,6 +1118,30 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   }
 
   // The split ----------------------------------------------------------------------------------------------------
+
+  /// The parts where another record says what they are.
+  Widget _keptParts(BuildContext context, EntryDraft draft) => Padding(
+    padding: const EdgeInsetsDirectional.only(top: AppSpacing.section),
+    child: Column(
+      key: const Key('entry-parts-kept'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(title: context.t('transactions.split.title')),
+        const SizedBox(height: AppSpacing.md),
+        AppListCard(
+          children: [
+            for (final part in draft.parts)
+              RecordRow(
+                leading: CategoryIcon(icon: _categoryOf(part)?.icon, color: _categoryOf(part)?.color),
+                title: _categoryOf(part)?.name ?? context.t('categories.pick_none'),
+                amount: part.amount == null ? null : MoneyText(part.amount!, sign: MoneySign.none),
+                onTap: null,
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   List<Widget> _parts(BuildContext context, EntryDraft draft) {
     final format = ref.watch(moneyFormatterProvider).format;

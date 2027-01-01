@@ -116,6 +116,19 @@ void main() {
       expect(shares.ownPart, isNull);
     });
 
+    test('another currency: the amounts are typed again', () {
+      final shares = SplitShares()
+        ..currency = 'EGP'
+        ..total = 90000
+        ..add(someone('mona'))
+        ..method = SplitMethod.exact;
+      final mona = shares.people.last..amount = 30000;
+      shares.currency = 'EGP';
+      expect(mona.amount, 30000);
+      shares.currency = 'JPY';
+      expect(mona.amount, isNull);
+    });
+
     test('what is wrong with a part', () {
       final shares = three(100000)..setMethod(SplitMethod.percent);
       ShareProblem? said(String percent) => shares.problemOf(shares.people[1]..percent = percent);

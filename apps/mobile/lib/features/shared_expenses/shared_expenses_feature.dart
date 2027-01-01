@@ -8,7 +8,7 @@ import '../../app/feature.dart';
 import '../contacts/contacts_feature.dart' show dueOriginsProvider;
 import '../people_ledger/people_ledger_feature.dart' show splitCostProvider;
 import '../transactions/transactions_feature.dart'
-    show EntryHolder, EntrySplitter, Transaction, entryHoldersProvider, entrySplitterProvider;
+    show EntryHolder, EntryPart, EntrySplitter, Transaction, entryHoldersProvider, entrySplitterProvider;
 import 'data/splits_api.dart';
 import 'l10n/strings_ar.dart';
 import 'l10n/strings_en.dart';
@@ -55,6 +55,12 @@ class _SplitOfEntry implements EntryHolder {
 
   @override
   String get labelKey => 'splits.open';
+
+  @override
+  String? headingOf(Transaction entry) => null;
+
+  @override
+  Set<EntryPart> get keeps => const {EntryPart.type, EntryPart.account, EntryPart.amount, EntryPart.categories};
 
   @override
   bool isSeen(WidgetRef ref, Transaction entry) => ref.watch(seesSplitsProvider);

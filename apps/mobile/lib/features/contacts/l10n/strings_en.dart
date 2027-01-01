@@ -146,6 +146,9 @@ const Map<String, String> contactsEn = {
   'dues.origin_help': 'This amount comes from another record and is changed there.',
   'dues.origin.loan':
       'This is a loan. How it was recorded is on its own page, and you can cancel it there if it was a mistake.',
+  'dues.origin.loan_only': 'This is a loan. Its page shows how it was recorded.',
+  'dues.origin_only': 'This amount comes from another record.',
+  'dues.loan_amount_help': 'If this loan is recorded in an account, its transaction and the balance stay as they are.',
   'dues.kind.other': 'Something else',
   'dues.kind.loan': 'Loan',
   'dues.kind.shared_expense': 'Shared expense',

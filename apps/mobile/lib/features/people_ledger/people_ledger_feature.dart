@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart' show BuildContext;
 
 import '../../app/feature.dart';
 import '../contacts/contacts_feature.dart' show dueOriginsProvider;
-import '../transactions/transactions_feature.dart' show EntryHolder, Transaction, entryHoldersProvider;
+import '../transactions/transactions_feature.dart' show EntryHolder, EntryPart, Transaction, entryHoldersProvider;
 import 'data/people_api.dart';
 import 'l10n/strings_ar.dart';
 import 'l10n/strings_en.dart';
@@ -58,6 +58,13 @@ class _LoanOfEntry implements EntryHolder {
 
   @override
   String get labelKey => 'people.loan.open';
+
+  /// It is neither spending nor income.
+  @override
+  String? headingOf(Transaction entry) => entry.isIncoming ? 'people.loan.amount.borrowed' : 'people.loan.amount.lent';
+
+  @override
+  Set<EntryPart> get keeps => const {EntryPart.type, EntryPart.account, EntryPart.amount, EntryPart.contact};
 
   @override
   bool isSeen(WidgetRef ref, Transaction entry) => entry.contact != null && ref.watch(seesPeopleProvider);

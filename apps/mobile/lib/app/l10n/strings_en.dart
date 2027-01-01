@@ -277,6 +277,7 @@ const Map<String, String> stringsEn = {
   'features.state.core': 'Always on',
   'features.state.enabled': 'On',
   'features.state.hidden': 'On, hidden for you',
+  'features.switch_on_first': 'To change this, {module} has to be switched on first.',
   'features.title': 'Features',
   'features.turned_off': '{module} is off. Its data is kept.',
   'features.turned_on': '{module} is on.',

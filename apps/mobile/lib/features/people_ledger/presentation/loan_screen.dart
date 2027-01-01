@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
 import '../../../core/api/api_failure.dart';
+import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../attachments/attachments_feature.dart' show AttachmentsSection;
@@ -111,7 +112,7 @@ class _LoanScreenState extends ConsumerState<LoanScreen> {
   );
 
   void _edit(Loan loan) => unawaited(
-    changeDue(context, loan.due, fixed: loan.transaction == null ? null : context.t('dues.error.loan_is_recorded')),
+    changeDue(context, loan.due, fixed: loan.transaction == null ? null : context.t('people.loan.edit_help')),
   );
 
   @override
@@ -211,6 +212,12 @@ class _LoanScreenState extends ConsumerState<LoanScreen> {
           if (due.notes case final notes?) AppListRow(title: context.t('people.lend.note'), caption: notes),
         ],
       ),
+      if (transaction?.amount case final moved? when moved != due.amount && !due.isCancelled)
+        QuietLine(
+          key: const Key('loan-moved'),
+          icon: LucideIcons.info,
+          text: context.t('people.loan.moved.$way', {'amount': ref.watch(moneyFormatterProvider).format(moved)}),
+        ),
       if (due.payments.isNotEmpty) ...[
         const SectionGap(),
         PaymentsSection(due: due, onRemove: _busy ? null : (payment) => _removePayment(loan, payment)),

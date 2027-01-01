@@ -109,6 +109,24 @@ void main() {
     expect(find.text('سلفة السيارة'), findsOneWidget);
   });
 
+  testWidgets('another amount leaves the transaction alone, and both say so', (tester) async {
+    final app = await open(tester, 'l1');
+    expect(byKey('loan-moved'), findsNothing);
+    await tapKey(tester, 'loan-edit');
+    expect(find.text(t('people.loan.edit_help')), findsOneWidget);
+    await fill(tester, 'due-amount', '1500');
+    await tapKey(tester, 'due-save');
+    expect(app.api.lastBody('PATCH /dues/l1'), {'amount': money(150000)});
+    await scrollTo(tester, byKey('loan-moved'));
+    expect(words('loan-moved'), contains('2,000'));
+  });
+
+  testWidgets('an old loan moved nothing, and says nothing of it', (tester) async {
+    await open(tester, 'l1', app: PeopleHarness()..putLoan(loanJson('l1', transaction: null)));
+    await tapKey(tester, 'loan-edit');
+    expect(find.text(t('people.loan.edit_help')), findsNothing);
+  });
+
   testWidgets('whoever only looks sees no button', (tester) async {
     await open(tester, 'l1', app: PeopleHarness(permissions: lookingRights));
     for (final key in ['loan-pay', 'loan-edit', 'loan-cancel', 'loan-why-not']) {
@@ -150,6 +168,61 @@ void main() {
       await tapKey(tester, 'entry-holder');
       expect(app.api.sent('GET /loans').single.url.queryParameters['filter[contact_id]'], 'mona');
       expect(byKey('loan-account'), findsOneWidget);
+    });
+
+    testWidgets('a loan is no spending', (tester) async {
+      await held(tester);
+      expect(find.text(t('people.loan.amount.lent')), findsOneWidget);
+      expect(find.text(t('transactions.type.expense')), findsNothing);
+    });
+
+    testWidgets('a recorded loan cannot be deleted where what is owed is: cancelling is on its own page', (
+      tester,
+    ) async {
+      final app = PeopleHarness();
+      await app.start(tester, (context) => openDue(context, 'l1'));
+      await scrollTo(tester, byKey('due-edit'));
+      expect(byKey('due-delete'), findsNothing);
+      await tapText(tester, t('people.loan.open'));
+      await scrollTo(tester, byKey('loan-cancel'));
+    });
+
+    testWidgets('its amount is changed there too, and the form says what stays', (tester) async {
+      await PeopleHarness().start(tester, (context) => openDue(context, 'l1'));
+      await tapKey(tester, 'due-edit');
+      expect(find.text(t('dues.loan_amount_help')), findsOneWidget);
+    });
+
+    testWidgets('whoever may change nothing is not told how', (tester) async {
+      final app = await held(tester, permissions: lookingRights);
+      expect(inside('entry-held', t('transactions.holder.of_other')), findsOneWidget);
+      expect(find.text('سجّلته سلفة.'), findsNothing);
+      expect(byKey('entry-holder'), findsOneWidget);
+      await leave(tester);
+
+      await PeopleHarness(permissions: lookingRights).start(tester, (context) => openDue(context, 'l1'));
+      expect(find.text(t('dues.origin.loan')), findsNothing);
+      expect(find.text(t('dues.origin.loan_only')), findsOneWidget);
+      expect(app.api.offline, isFalse);
+    });
+
+    testWidgets('the module of the record is off: it says what has to be switched on first', (tester) async {
+      for (final state in ['available', 'enabled']) {
+        final app = PeopleHarness(permissions: [...peopleRights.where((it) => !it.startsWith('shared_expenses.'))]);
+        app.change('e1', {
+          'in_use_by': {'module': 'shared_expenses', 'message': 'غيّر التقسيم أولًا.'},
+        });
+        app.api.json('GET /me/capabilities', {
+          ...app.capabilities('01WSHOME'),
+          'modules': {
+            'shared_expenses': {'state': state},
+          },
+        });
+        await app.start(tester, (context) => openTransaction(context, 'e1'));
+        final first = t('features.switch_on_first', params: {'module': t('modules.shared_expenses.name')});
+        expect(inside('entry-held', first), state == 'available' ? findsOneWidget : findsNothing);
+        await leave(tester);
+      }
     });
 
     testWidgets('it is not there any more, or the API does not answer', (tester) async {

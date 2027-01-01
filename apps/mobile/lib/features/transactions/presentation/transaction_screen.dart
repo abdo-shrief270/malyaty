@@ -146,10 +146,11 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
     final (value: entry, :stale) = loaded;
     final strings = context.strings;
     final status = statusName(strings, entry.status);
+    final heading = ref.watch(entryHoldersProvider)[entry.holder]?.headingOf(entry);
     return [
       if (stale) OfflineNotice(onRetry: () => unawaited(_reload())),
       if (entry.heldBy != null && !entry.isCancelled) ...[HeldNotice(entry), const SectionGap()],
-      Text(typeName(strings, entry.type), style: AppText.heroLabel),
+      Text(heading == null ? typeName(strings, entry.type) : context.t(heading), style: AppText.heroLabel),
       EntryFigure(entry, style: AppText.heroFigure),
       Text(entryTitle(strings, entry), style: AppText.rowTitle),
       if (status != null) StatusText(status, color: entry.isCancelled ? AppColors.muted : AppColors.attention),

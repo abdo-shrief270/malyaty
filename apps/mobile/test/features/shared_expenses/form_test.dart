@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:malyaty/core/widgets/widgets.dart' show AppButton;
 import 'package:malyaty/features/projects/projects_feature.dart' show isolate;
 import 'package:malyaty/features/shared_expenses/shared_expenses_feature.dart';
 import 'package:malyaty/features/transactions/transactions_feature.dart';
@@ -150,6 +151,45 @@ void main() {
       expect(byKey('person-nour'), findsNothing);
       await tapKey(tester, 'split-save');
       expect(app.api.sent(split), hasLength(1));
+    });
+
+    testWidgets('what was wrong with a field is said until it is corrected', (tester) async {
+      final app = await open(tester);
+      await fillIn(tester);
+      app.api.on(
+        split,
+        (_) => FakeApi.error(422, 'validation_failed', 'No.', {
+          'fields': {
+            'title': ['عنوان غير مقبول.'],
+            'amount': ['مبلغ غير مقبول.'],
+          },
+        }),
+      );
+      await tapKey(tester, 'split-save');
+      expect(find.text('عنوان غير مقبول.'), findsOneWidget);
+      await fill(tester, 'split-title', 'غداء');
+      expect(find.text('عنوان غير مقبول.'), findsNothing);
+      expect(find.text('مبلغ غير مقبول.'), findsOneWidget);
+      await fill(tester, 'split-amount', '1000');
+      expect(find.text('مبلغ غير مقبول.'), findsNothing);
+    });
+
+    testWidgets('an account in another currency: the amounts of each are read again in it', (tester) async {
+      final app = PeopleHarness();
+      app.places = [...app.places, accountJson('yen', 'ين', currency: 'JPY')];
+      await open(tester, app: app);
+      await fillIn(tester, who: ['mona', 'nour']);
+      await tapKey(tester, 'method-exact');
+      await fill(tester, 'amount-mona', '600');
+      await tapKey(tester, 'from-account');
+      await tapText(tester, 'ين');
+      await scrollTo(tester, byKey('split-save'));
+      await tapKey(tester, 'split-save');
+      expect(app.api.lastBody(split)['shares'], [
+        {'contact_id': null, 'amount': money(300, 'JPY')},
+        {'contact_id': 'mona', 'amount': money(600, 'JPY')},
+        {'contact_id': 'nour', 'amount': money(450, 'JPY')},
+      ]);
     });
 
     testWidgets('nobody is in it twice', (tester) async {
@@ -420,6 +460,41 @@ void main() {
       expect(byKey('count-me'), findsNothing);
       await tapKey(tester, 'split-save');
       expect(app.api.lastBody(change)['shares'], hasLength(3));
+    });
+
+    testWidgets('it starts with the split as it is now: somebody added meanwhile is not taken out', (tester) async {
+      final app = PeopleHarness();
+      await app.start(tester, (context) => openSplit(context, 's1'));
+      app.putSplit(
+        splitJson('s1', parts: [part(null, 33750), part('mona', 33750), part('nour', 33750), part('omar', 33750)]),
+      );
+      await tapKey(tester, 'split-edit');
+      await scrollTo(tester, byKey('person-omar'));
+      await tapKey(tester, 'take-out-nour');
+      await tapKey(tester, 'split-save');
+      expect(app.api.lastBody(change)['shares'], [
+        {'contact_id': null},
+        {'contact_id': 'mona'},
+        {'contact_id': 'omar'},
+      ]);
+    });
+
+    testWidgets('it cannot be read: there is no form, and it is asked again', (tester) async {
+      final app = PeopleHarness();
+      await app.start(tester, (context) => openSplit(context, 's1'));
+      app.api.offline = true;
+      await tapKey(tester, 'split-edit');
+      expect(byKey('split-save'), findsNothing);
+      app.api.offline = false;
+      await tester.tap(find.byType(AppButton).first);
+      await tester.pumpAndSettle();
+      expect(byKey('split-save'), findsOneWidget);
+      await goBack(tester);
+
+      app.splits = [];
+      await tapKey(tester, 'split-edit');
+      expect(byKey('split-save'), findsNothing);
+      expect(find.text(t('splits.gone')), findsOneWidget);
     });
   });
 }

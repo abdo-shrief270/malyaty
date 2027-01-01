@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
+import '../../../app/settings/module_names.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
@@ -252,12 +253,23 @@ class _OriginNotice extends ConsumerWidget {
     final id = isLoan ? due.id : due.originId;
     final leads = origin != null && id != null && ref.watch(canProvider(origin.permission));
     if (isLoan ? !leads : !due.hasOrigin) return const SizedBox.shrink();
+    // What to do is for whoever may.
+    final mayChange = ref.watch(canProvider('dues.update'));
+    final module = origin?.permission.split('.').first;
+    final isOff = module != null && (ref.watch(capabilitiesProvider).value?.isOff(module) ?? false);
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.section),
       child: NoticeCard(
         key: const Key('due-origin'),
         icon: LucideIcons.link,
-        message: context.t(isLoan ? 'dues.origin.loan' : 'dues.origin_help'),
+        message: [
+          context.t(switch (isLoan) {
+            true => mayChange ? 'dues.origin.loan' : 'dues.origin.loan_only',
+            false => mayChange ? 'dues.origin_help' : 'dues.origin_only',
+          }),
+          if (mayChange && isOff)
+            context.t('features.switch_on_first', {'module': moduleName(context.strings, module)}),
+        ].join(' '),
         actionLabel: leads ? context.t(origin.labelKey) : null,
         onAction: leads ? () => origin.open(context, id) : null,
       ),

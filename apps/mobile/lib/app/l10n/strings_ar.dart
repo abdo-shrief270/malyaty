@@ -272,6 +272,7 @@ const Map<String, String> stringsAr = {
   'features.state.core': 'مفعّلة دائمًا',
   'features.state.enabled': 'مفعّلة',
   'features.state.hidden': 'مفعّلة، مخفية عنك',
+  'features.switch_on_first': 'لتغيير هذا يجب تفعيل «{module}» أولًا.',
   'features.title': 'المزايا',
   'features.turned_off': 'تم إيقاف {module}. بياناتها محفوظة.',
   'features.turned_on': 'تم تفعيل {module}.',
