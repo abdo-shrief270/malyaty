@@ -22,9 +22,40 @@ permissions:
   contents: read
 
 jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: pdo_pgsql, redis, intl, sodium, zip, pcntl, gd, bcmath
+          coverage: none
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Style (Pint)
+        run: composer lint
+      - name: Static analysis (Larastan level 8)
+        run: composer analyse
+      - name: Audit dependencies
+        run: composer audit --no-interaction
+
+  # All tests in one process no longer fit into half an hour: each of four runners takes a quarter of them, with a database of its own.
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: apps/api
@@ -63,11 +94,5 @@ jobs:
         run: sudo sh docker/install-typst.sh
       # .env.testing names the test database; the tests refuse to run on any database without "test" in its name.
       - run: cp .env.example .env && cp .env.testing.example .env.testing && php artisan key:generate
-      - name: Style (Pint)
-        run: composer lint
-      - name: Static analysis (Larastan level 8)
-        run: composer analyse
       - name: Tests
-        run: composer test
-      - name: Audit dependencies
-        run: composer audit --no-interaction
+        run: composer test -- --shard=${{ matrix.shard }}/4

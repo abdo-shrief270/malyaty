@@ -4,13 +4,15 @@ namespace App\Modules\Assistant\Tools;
 
 use App\Modules\Assistant\Support\Card;
 use App\Modules\Assistant\Support\InnerApi;
+use App\Modules\Assistant\Support\MonthBudgets;
 use App\Modules\Assistant\Support\Refusal;
 use App\Modules\Assistant\Support\ToolInput;
 
 final class DeleteRecord extends WriteTool
 {
     private const array PATHS = ['account' => 'accounts', 'category' => 'categories', 'contact' => 'contacts', 'due' => 'dues', 'scheduled' => 'scheduled-items',
-        'project' => 'projects', 'invoice' => 'invoices', 'time_entry' => 'time-entries'];
+        'project' => 'projects', 'invoice' => 'invoices', 'time_entry' => 'time-entries', 'loan' => 'loans', 'shared_expense' => 'shared-expenses',
+        'budget' => 'budgets', 'goal' => 'goals'];
 
     public function name(): string
     {
@@ -19,17 +21,19 @@ final class DeleteRecord extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares deleting an account, a category, a contact, something owed, something that repeats, a project, an invoice that is still a draft or an entry of time, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead, or a project with its `status`. For a transaction use `remove_transaction`, for an issued invoice `cancel_invoice`.';
+        return 'Prepares deleting an account, a category, a contact, something owed, something that repeats, a project, an invoice that is still a draft or an entry of time, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead, or a project with its `status`. Also takes away a limit of `list_budgets` or a goal. For a transaction use `remove_transaction`, for an issued invoice `cancel_invoice`. A `loan` is cancelled with the transaction that moved its money. A `shared_expense` is only the split: the expense stays, unless `with_expense` is true.';
     }
 
     protected function permissions(): array
     {
-        return ['accounts.delete', 'categories.delete', 'contacts.delete', 'dues.delete', 'scheduled.delete', 'projects.delete', 'invoicing.delete', 'time_tracking.delete'];
+        return ['accounts.delete', 'categories.delete', 'contacts.delete', 'dues.delete', 'scheduled.delete', 'projects.delete', 'invoicing.delete', 'time_tracking.delete',
+            'people_ledger.delete', 'shared_expenses.delete', 'budgets.delete', 'goals.delete'];
     }
 
     protected function fields(): array
     {
-        return ['type' => self::choice(array_keys(self::PATHS)), 'id' => self::text('Its id.')];
+        return ['type' => self::choice(array_keys(self::PATHS)), 'id' => self::text('Its id.'),
+            'with_expense' => self::flag('Only for a `shared_expense`: true to take back the expense too, when it was never paid.')];
     }
 
     protected function required(): array
@@ -42,6 +46,15 @@ final class DeleteRecord extends WriteTool
         $type = $input->text('type') ?? '';
         $path = (self::PATHS[$type] ?? throw Refusal::input('`type` is not one of these.')).'/'.$input->id('id');
         $record = $api->get($path)['data'];
+        if ($type === 'loan') {
+            return self::loan($record, $api);
+        }
+        if ($type === 'shared_expense') {
+            return self::sharedExpense($record, $input->flag('with_expense') === true, $api);
+        }
+        if ($type === 'due' && $record['kind'] === 'loan' && $record['status'] !== 'cancelled' && self::hasMoney($record['id'], $api)) {
+            throw Refusal::input('The money of this loan is recorded in an account, and would stay there. Use the type `loan`, which takes back both.');
+        }
         $api->ask('DELETE', $path);
 
         $card = Card::of("delete_{$type}", 'trash-2')->danger($type === 'scheduled' ? 'recorded_stays' : 'gone')
@@ -55,6 +68,16 @@ final class DeleteRecord extends WriteTool
                 ->row('line', implode(' + ', array_column($record['items'], 'description')));
         }
 
+        if ($type === 'budget') {
+            $name = $record['category']['name'] ?? MonthBudgets::project($record, $api);
+
+            return $card->note('limit_gone')->for($name)->row($record['category'] === null ? 'project' : 'category', $name)->row('begins_on', $record['period'] === 'total' ? $record['starts_on'] : null, 'date')
+                ->row('ends_on', $record['ends_on'], 'date');
+        }
+        if ($type === 'goal') {
+            return $card->note('goal_gone')->for($record['name'])->row('name', $record['name'])->row('target', $record['target'], 'money')->row('saved', $record['saved'], 'money');
+        }
+
         $card->for($record['name'] ?? $record['title'])
             ->row(isset($record['title']) ? 'for' : 'name', $record['name'] ?? $record['title'])
             ->row('contact', in_array($type, ['due', 'project'], true) ? $record['contact']['name'] : null);
@@ -64,5 +87,59 @@ final class DeleteRecord extends WriteTool
         }
 
         return $card;
+    }
+
+    /** Whether a transaction moved the money of a loan and still counts. False too while loans are switched off: then only the API knows, and refuses. */
+    private static function hasMoney(string $id, InnerApi $api): bool
+    {
+        try {
+            $transaction = $api->get("loans/{$id}")['data']['transaction'];
+        } catch (Refusal $e) {
+            return $e->status === 403 ? false : throw $e;
+        }
+
+        return $transaction !== null && $transaction['status'] !== 'void';
+    }
+
+    /** @param  array<string, mixed>  $before */
+    private static function loan(array $before, InnerApi $api): Card
+    {
+        // What was put aside from its money leaves the goal with it.
+        $goals = ($before['transaction']['status'] ?? null) === 'posted' ? GoalCards::all($api) : [];
+        $loan = $api->ask('POST', "loans/{$before['id']}/cancel")['data'];
+        if ([$loan['due']['status'], $loan['transaction']['status'] ?? null] === [$before['due']['status'], $before['transaction']['status'] ?? null]) {
+            throw Refusal::input('Nothing would change: it is cancelled already.');
+        }
+        $isLent = $loan['direction'] === 'lent';
+
+        return GoalCards::changed(Card::of('cancel_loan', 'x')->for($loan['due']['contact']['name'])->amount($loan['transaction']['amount'] ?? $loan['due']['amount'])
+            ->danger($loan['transaction'] === null ? 'loan_cancelled_before' : 'loan_cancelled')
+            ->row($isLent ? 'to' : 'from', $loan['due']['contact']['name'])
+            ->row($isLent ? 'from_account' : 'into_account', $loan['transaction']['account']['name'] ?? null)
+            ->row('for', $loan['due']['title'])
+            ->row('date', $loan['transaction']['occurred_on'] ?? null, 'date'), $goals, $api);
+    }
+
+    /** @param  array<string, mixed>  $split */
+    private static function sharedExpense(array $split, bool $withExpense, InnerApi $api): Card
+    {
+        $goals = $withExpense ? GoalCards::all($api) : [];
+        $api->ask('DELETE', "shared-expenses/{$split['id']}".($withExpense ? '?cancel_transaction=1' : ''));
+
+        $card = Card::of($withExpense ? 'cancel_split' : 'remove_split', 'x')->for($split['title'])->amount($split['total'])->danger($withExpense ? 'split_cancelled' : 'split_removed')
+            ->row('for', $split['title'])
+            ->row('from', $split['transaction']['account']['name'])
+            ->row('date', $split['transaction']['occurred_on'], 'date');
+        if (! $withExpense) {
+            $expense = $api->get("transactions/{$split['transaction']['id']}")['data'];
+            $card->row('own_part', $expense['amount'], 'money', $split['own_part'])
+                // Not when that one was archived meanwhile.
+                ->change('category', $split['category']['name'] ?? null, TransactionCards::categories($expense));
+        }
+        foreach (SplitExpense::others($split) as $share) {
+            $card->row('owes_nothing', $share['contact']['name']);
+        }
+
+        return GoalCards::changed($card, $goals, $api);
     }
 }

@@ -18,6 +18,7 @@
     "starters": {
       "spent": "I paid 500 for internet",
       "food": "How much did I spend on food this month?",
+      "budget": "How is my budget going this month?",
       "owed": "Who owes me money?",
       "account": "Add a savings account with 10,000"
     },

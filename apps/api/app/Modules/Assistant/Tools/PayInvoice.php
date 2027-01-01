@@ -74,7 +74,7 @@ final class PayInvoice extends WriteTool
             ->row('date', $transaction['occurred_on'], 'date')
             ->change('invoice_status', $before['status'], $after['status'], 'choice')
             ->row('still_owed', $after['remaining']['amount'] === 0 ? null : $after['remaining'], 'money')
-            ->row('visibility', $transaction['visibility'] === 'private' ? 'private' : null, 'choice')
+            ->row('visibility', $transaction['visibility'] === 'private' ? 'paid_only' : null, 'choice')
             ->row('status', $transaction['status'] === 'posted' ? null : $transaction['status'], 'choice');
     }
 }

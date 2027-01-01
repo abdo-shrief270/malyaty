@@ -16,10 +16,13 @@ final class Toolbox
     private const array TOOLS = [
         Tools\FindTransactions::class, Tools\MoneyReport::class, Tools\ListContacts::class, Tools\ListDues::class, Tools\ListScheduled::class, Tools\ListProjects::class, Tools\ListInvoices::class, Tools\ListTime::class,
         Tools\ListFeatures::class,
+        Tools\ListLoans::class, Tools\ListSharedExpenses::class,
         Tools\RecordTransaction::class, Tools\RecordTransfer::class, Tools\ChangeTransaction::class, Tools\RemoveTransaction::class,
         Tools\CreateAccount::class, Tools\ChangeAccount::class, Tools\CorrectBalance::class,
         Tools\SaveCategory::class, Tools\SaveContact::class, Tools\SaveDue::class, Tools\SettleDue::class, Tools\SaveScheduled::class, Tools\SettleScheduled::class,
         Tools\SaveProject::class, Tools\SaveStages::class, Tools\SaveTime::class, Tools\SaveInvoice::class, Tools\SendInvoice::class, Tools\PayInvoice::class, Tools\CancelInvoice::class, Tools\DeleteRecord::class,
+        Tools\ListBudgets::class, Tools\SaveBudgets::class, Tools\ListGoals::class, Tools\SaveGoal::class, Tools\PutAside::class,
+        Tools\SaveLoan::class, Tools\SplitExpense::class,
         Tools\SwitchFeature::class, Tools\ChangeSettings::class,
         Tools\ShowAnswer::class,
     ];
