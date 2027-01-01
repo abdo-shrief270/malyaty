@@ -32,6 +32,7 @@ Map<String, dynamic> itemJson(
   String status = 'active',
   bool private = false,
   bool can = true,
+  Map<String, dynamic>? plan,
 }) => {
   'id': id,
   'kind': kind,
@@ -39,6 +40,7 @@ Map<String, dynamic> itemJson(
   'title': title,
   'amount': money(amount, currency),
   'amount_is_estimate': kind == 'variable_bill',
+  'plan': plan,
   'account': account ?? {'id': 'salary', 'name': 'حساب الراتب', 'type': 'bank'},
   'category': category,
   'contact': contact,
@@ -56,9 +58,76 @@ Map<String, dynamic> itemJson(
   'posting_mode': mode,
   'status': status,
   'visibility': private ? 'private' : 'workspace',
-  'can': {'update': can, 'pause': can && status == 'active', 'resume': can && status == 'paused', 'delete': can},
+  'can': {
+    'update': can,
+    'pause': can && status == 'active',
+    'resume': can && status == 'paused',
+    'delete': can,
+    'settle_early': can && plan?['to_settle'] != null && status != 'completed',
+  },
   'created_at': '2026-10-01T08:00:00Z',
 };
+
+/// How far something paid in parts is.
+Map<String, dynamic> planJson({
+  int count = 12,
+  int paid = 3,
+  int before = 0,
+  required int total,
+  required int left,
+  int? settle,
+  bool fixed = true,
+  Map<String, dynamic>? loan,
+  int? fee,
+  Map<String, dynamic>? gameya,
+  String currency = 'EGP',
+}) => {
+  'count': count,
+  'paid': paid,
+  'paid_before': before,
+  'total': money(total, currency),
+  'left': money(left, currency),
+  'to_settle': settle == null ? null : money(settle, currency),
+  'is_fixed': fixed,
+  'loan': loan,
+  'fee': fee == null ? null : money(fee, currency),
+  'gameya': gameya,
+};
+
+/// What the API works out for a plan of [payments], each `(number, day, amount, principal, interest)`.
+Map<String, dynamic> planPreviewJson(
+  List<(int, String, int, int?, int?)> payments, {
+  int? count,
+  String? turnOn,
+  int? payout,
+}) {
+  final sum = payments.fold(0, (sum, one) => sum + one.$3);
+  Map<String, dynamic> row((int, String, int, int?, int?) one, [String way = 'outflow']) => {
+    'number': one.$1,
+    'due_on': one.$2,
+    'direction': way,
+    'amount': money(one.$3),
+    'principal': one.$4 == null ? null : money(one.$4!),
+    'interest': one.$5 == null ? null : money(one.$5!),
+  };
+  return {
+    'days': [for (final one in payments.take(4)) one.$2],
+    'count': count ?? payments.length,
+    'last_on': payments.last.$2,
+    'plan': {
+      'amount': money(payments.first.$3),
+      'total': money(sum),
+      'total_interest': money(payments.fold(0, (sum, one) => sum + (one.$5 ?? 0))),
+      'payout': payout == null ? null : money(payout),
+      'payments': [
+        for (final one in payments) ...[
+          row(one),
+          if (one.$2 == turnOn) row((one.$1, one.$2, payout!, null, null), 'inflow'),
+        ],
+      ],
+    },
+  };
+}
 
 /// One day of [item]. Its status follows from the day, unless it is given.
 Map<String, dynamic> dayJson(
@@ -88,6 +157,10 @@ Map<String, dynamic> dayJson(
     'due_on': dueOn,
     'amount': item['amount'],
     'status': now,
+    'direction': item['direction'],
+    'principal': null,
+    'interest': null,
+    'settled_early': false,
     'problem': problem,
     'transaction': transaction,
     'transaction_is_hidden': hidden,
@@ -289,7 +362,7 @@ class ScheduledHarness extends EntriesHarness {
   int get added => _items.length;
 
   Map<String, dynamic> _made(String id, Map<String, dynamic> body) {
-    final amount = body['amount'] as Map<String, dynamic>;
+    final amount = body['amount'] as Map<String, dynamic>? ?? money(100000);
     final place = places.firstWhere((place) => place['id'] == body['account_id']);
     return itemJson(
       id,
@@ -324,6 +397,16 @@ class ScheduledHarness extends EntriesHarness {
       )
       ..on('POST /scheduled-items/$id/pause', (_) => move('paused'))
       ..on('POST /scheduled-items/$id/resume', (_) => move('active'))
+      ..on('POST /scheduled-items/$id/early-settle', (_) {
+        final plan = itemOf(id)['plan'] as Map<String, dynamic>;
+        changeItem(id, {
+          'status': 'completed',
+          'next_on': null,
+          'plan': {...plan, 'paid': plan['count'], 'left': money(0), 'to_settle': null},
+          'can': {'update': true, 'pause': false, 'resume': false, 'delete': true, 'settle_early': false},
+        });
+        return _one(itemOf(id));
+      })
       ..on('PATCH /scheduled-items/$id', (request) {
         apply(id, jsonDecode(request.body) as Map<String, dynamic>);
         return _one(itemOf(id));
@@ -332,6 +415,36 @@ class ScheduledHarness extends EntriesHarness {
         remove(id);
         return http.Response('', 204);
       });
+  }
+
+  /// Puts something paid in parts in place of the rent.
+  void isPlan(
+    String kind,
+    String title,
+    Map<String, dynamic> plan, {
+    int amount = 100000,
+    String? direction,
+    Map<String, dynamic>? account,
+    Map<String, dynamic> schedule = const {},
+  }) {
+    final item = itemJson(
+      'rent',
+      title,
+      kind: kind,
+      direction: direction,
+      amount: amount,
+      account: account,
+      plan: plan,
+      nextOn: '2027-01-01',
+      schedule: {'total_occurrences': 9, 'last_on': '2027-09-01', 'starts_on': '2027-01-01', ...schedule},
+      can: permissions.contains('scheduled.update'),
+    );
+    items = [for (final one in items) one['id'] == 'rent' ? item : one];
+    days = [
+      dayJson('rent-jan', item, '2027-01-01', can: permissions.contains('scheduled.update')),
+      dayJson('rent-feb', item, '2027-02-01', can: permissions.contains('scheduled.update')),
+      ...days.where((day) => (day['item'] as Map)['id'] != 'rent'),
+    ];
   }
 
   void remove(String id) {

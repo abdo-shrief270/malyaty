@@ -209,6 +209,16 @@ abstract class WorkRecordLoader<T> extends WorkLoader<Loaded<T>> {
   @override
   Loaded<T> asLast(Loaded<T> value) => (value: value.value, stale: true);
 
+  /// It was deleted here: nothing is asked for any more, and every page that still shows it says that it is gone.
+  bool get isGone => _isGone;
+  bool _isGone = false;
+
+  void leave() {
+    if (_isGone) return;
+    _isGone = true;
+    state = AsyncError(const NotFoundFailure(code: 'not_found'), StackTrace.current);
+  }
+
   /// Shows what a write gave back at once.
   void put(String owner, T value) {
     final now = shown;

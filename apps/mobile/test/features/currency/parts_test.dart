@@ -277,6 +277,16 @@ void main() {
       expect(form.amount, isNull);
     });
 
+    testWidgets('a form can tell an empty field from one with no amount in it', (tester) async {
+      final form = await open(tester);
+      await write(tester, 'amount', '1.2.3');
+      expect((form.amount, form.isUnreadable), (null, true));
+      await write(tester, 'amount', '');
+      expect((form.amount, form.isUnreadable), (null, false));
+      await write(tester, 'amount', '5');
+      expect((form.amount, form.isUnreadable), (const Money(500, 'EGP'), false));
+    });
+
     testWidgets('the keypad has decimals only where the currency does', (tester) async {
       final form = await open(tester);
       TextInputType? keypad() =>
@@ -347,6 +357,7 @@ class _Form extends StatefulWidget {
 class _FormState extends State<_Form> {
   late String currency = widget.currency;
   Money? amount;
+  bool isUnreadable = false;
   int asked = 0;
 
   void show(String code) => setState(() => currency = code);
@@ -361,6 +372,7 @@ class _FormState extends State<_Form> {
         currency: currency,
         initialAmount: widget.amount,
         emptyIsZero: widget.emptyIsZero,
+        onUnreadable: (unreadable) => isUnreadable = unreadable,
         onChanged: (money) => setState(() => amount = money),
         onCurrencyTap: () => asked++,
       ),

@@ -22,6 +22,8 @@ import '../data/transactions_api.dart';
 import '../domain/entry_draft.dart';
 import '../domain/template.dart';
 import '../domain/transaction.dart';
+import 'entry_links.dart';
+import 'entry_cost_centers.dart';
 import 'entry_projects.dart';
 import 'parts.dart';
 import 'rate_part.dart';
@@ -31,14 +33,32 @@ import 'transactions_screen.dart';
 
 /// Opens the form for something that was spent, received or moved, with what is known already. It needs
 /// `transactions.create`. Without an [accountId] it starts with the account that was used last on this phone. Returns
-/// the transaction once it is saved, or null. The [project] is its id, and is left out where the form asks for none.
+/// the transaction once it is saved, or null. The [project] and the [costCenter] are their ids, and are left out where the
+/// form asks for none.
 Future<Transaction?> addTransaction(
   BuildContext context, {
   TransactionType type = TransactionType.expense,
   String? accountId,
   Named? contact,
   String? project,
-}) => _open(context, _Record(type: type, accountId: accountId, contact: contact, project: project));
+  String? costCenter,
+}) => _open(
+  context,
+  _Record(type: type, accountId: accountId, contact: contact, project: project, costCenter: costCenter),
+);
+
+/// Opens the same form for money that is moved into the account [toId], such as what is to pay on a credit card. What
+/// arrives there starts as [amount] and can be changed. [title] stands over the form, and [about] says what it is for.
+Future<Transaction?> moveMoneyInto(
+  BuildContext context,
+  String toId, {
+  required Money? amount,
+  required String title,
+  required String? about,
+}) => _open(
+  context,
+  _Record(type: TransactionType.transfer, into: (id: toId, amount: amount, title: title, about: about)),
+);
 
 /// The same form filled with what [template] says, for one that has to be looked at before it can be recorded.
 Future<Transaction?> addFromTemplate(BuildContext context, Template template) =>
@@ -66,13 +86,25 @@ sealed class _Purpose {
 }
 
 class _Record extends _Purpose {
-  const _Record({required this.type, this.accountId, this.contact, this.project, this.template});
+  const _Record({
+    required this.type,
+    this.accountId,
+    this.contact,
+    this.project,
+    this.costCenter,
+    this.template,
+    this.into,
+  });
 
   final TransactionType type;
   final String? accountId;
   final Named? contact;
   final String? project;
+  final String? costCenter;
   final Template? template;
+
+  /// Where a transfer goes, with what arrives there.
+  final ({String id, Money? amount, String title, String? about})? into;
 }
 
 class _Change extends _Purpose {
@@ -135,6 +167,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// Something was typed as an amount or a rate, also when it is none yet.
   bool _touched = false;
 
+  /// The account the money goes into was looked up.
+  bool _intoSettled = false;
+
   /// What was picked by hand is not replaced once the accounts are there.
   bool _accountPicked = false;
   String? _rateProblem;
@@ -157,6 +192,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   _Purpose get _purpose => widget.purpose;
   bool get _isTemplate => _purpose is _MakeTemplate;
   bool get _isNew => _purpose is _Record;
+  ({String id, Money? amount, String title, String? about})? get _into => switch (_purpose) {
+    _Record(:final into) => into,
+    _ => null,
+  };
   Template? get _template => switch (_purpose) {
     _MakeTemplate(:final template) || _Record(:final template) => template,
     _Change() => null,
@@ -168,6 +207,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   };
   String get _base => ref.read(baseCurrencyProvider);
 
+  /// What another record needs as it is: shown, and not open to change.
+  Set<EntryPart> get _kept => switch (_purpose) {
+    _Change(:final entry) => keptOf(ref, entry),
+    _ => const {},
+  };
+
   @override
   void initState() {
     super.initState();
@@ -178,11 +223,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _amountsShown = !ref.read(balanceHiddenProvider);
     if (_template == null) {
       switch (_purpose) {
-        case _Record(:final type, :final contact, :final project):
-          _amountsShown = true;
+        case _Record(:final type, :final contact, :final project, :final costCenter):
+          _amountsShown = _amountsShown || _into?.amount == null;
           final draft = EntryDraft(type: type)
+            ..amount = _into?.amount
             ..contact = contact == null ? null : ContactSummary(id: contact.id, name: contact.name);
           if (project != null && ref.read(pickedProjectsProvider) != null) draft.parts.single.setProject(project);
+          if (costCenter != null && type == TransactionType.expense && ref.read(pickedCostCentersProvider) != null) {
+            draft.parts.single.setCostCenter(costCenter);
+          }
           _begin(draft);
         case _Change(:final entry):
           _before = EntryDraft.of(entry);
@@ -214,7 +263,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _filled++;
     // What is folded away and holds something is shown.
     _more =
-        draft.contact != null || draft.tags.isNotEmpty || (!_isTemplate && draft.projectIds.any((id) => id != null));
+        draft.contact != null ||
+        draft.tags.isNotEmpty ||
+        (!_isTemplate && {...draft.projectIds, ...draft.costCenterIds}.any((id) => id != null));
     // Without an account the amount says which currency it is in. It is never read in another one.
     _openCurrency = draft.account == null ? draft.amountCurrency : null;
     if (draft.to?.id == draft.account?.id) draft.to = null;
@@ -235,11 +286,25 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final draft = _draft;
     if (draft == null || !_isNew) return;
     final untouched = _signature == _start;
+    if (_into case final into? when !_intoSettled) {
+      _intoSettled = true;
+      if (accounts.find(into.id) case final account?) draft.to = DraftAccount.of(account);
+      if (into.amount case final amount?
+          when !accounts.inUse.any((account) => account.id != into.id && account.currency == amount.currency)) {
+        // It can only come from another currency: this is what arrives, and nobody knows yet what leaves.
+        draft
+          ..amount = null
+          ..received = amount;
+        _openCurrency = null;
+        _amountsShown = true;
+        _filled++;
+      }
+    }
     if (draft.account == null && !_accountPicked && _template == null) {
       final wanted = accounts.find((_purpose as _Record).accountId);
       final fitting = [
         for (final account in accounts.inUse)
-          if (_openCurrency == null || account.currency == _openCurrency) account,
+          if (account.id != _into?.id && (_openCurrency == null || account.currency == _openCurrency)) account,
       ];
       final account = fitting.contains(wanted) ? wanted : ref.read(lastAccountProvider).choose(fitting);
       if (account != null) draft.account = DraftAccount.of(account);
@@ -312,11 +377,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     };
   }
 
-  /// What the API says about the project of a part (`lines.0.project_id`).
-  String? get _projectProblem => switch (_error) {
-    final ValidationFailure error => switch (error.fields.keys
-        .where((key) => key.endsWith('.project_id'))
-        .firstOrNull) {
+  /// What the API says about the [field] of a part (`lines.0.project_id`).
+  String? _partProblem(String field) => switch (_error) {
+    final ValidationFailure error => switch (error.fields.keys.where((key) => key.endsWith('.$field')).firstOrNull) {
       final key? => error.first(key),
       null => null,
     },
@@ -328,7 +391,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       _error = error;
       // Nothing that is wrong may be folded away.
       if (error is ValidationFailure &&
-          (_projectProblem != null ||
+          (_partProblem('project_id') != null ||
+              _partProblem('cost_center_id') != null ||
               error.fields.keys.any((key) => const {'contact_id', 'tag_ids'}.contains(fieldOf(key))))) {
         _more = true;
       }
@@ -577,6 +641,18 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     }
   });
 
+  Future<void> _pickCostCenter(EntryProjects costCenters) async {
+    final ids = _draft!.costCenterIds;
+    final picked = await costCenters.pick(context, currentId: ids.length == 1 ? ids.single : null);
+    if (picked != null && mounted) _setCostCenter(picked.id);
+  }
+
+  void _setCostCenter(String? id) => setState(() {
+    for (final part in _draft!.parts) {
+      part.setCostCenter(id);
+    }
+  });
+
   Future<void> _pickTags() async {
     final picked = await pickTags(context, selected: _draft!.tags);
     if (picked == null || !mounted) return;
@@ -604,10 +680,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       setState(() {
         final now = _draft!;
         final currency = filled.amountCurrency;
-        // A template names no project: the one that was chosen stays.
+        // A template names nothing it is for: what was chosen stays.
         if (now.parts.first case DraftPart(:final projectId?)) {
           for (final part in filled.parts) {
             part.setProject(projectId);
+          }
+        }
+        if (now.parts.first case DraftPart(:final costCenterId?) when filled.type == TransactionType.expense) {
+          for (final part in filled.parts) {
+            part.setCostCenter(costCenterId);
           }
         }
         final fits = now.account?.id != filled.to?.id && (currency == null || currency == now.account?.currency);
@@ -632,8 +713,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final draft = _draft!;
     final rest = draft.left;
     final part = DraftPart(amount: draft.isSplit && rest > 0 ? Money(rest, _currency) : null);
-    // For the project of the others.
+    // For the same as the others.
     if (draft.parts.first case DraftPart(saysProject: true, :final projectId)) part.setProject(projectId);
+    if (draft.parts.first case DraftPart(saysCostCenter: true, :final costCenterId)) part.setCostCenter(costCenterId);
     draft.parts.add(part);
     _touched = true;
   });
@@ -662,12 +744,14 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     });
     final accounts = ref.watch(accountsProvider);
     final draft = _draft;
-    final title = context.t(switch (_purpose) {
-      _Record() => 'transactions.add',
-      _Change() => 'transactions.edit',
-      _MakeTemplate(template: null) => 'templates.add',
-      _MakeTemplate() => 'templates.edit',
-    });
+    final title =
+        _into?.title ??
+        context.t(switch (_purpose) {
+          _Record() => 'transactions.add',
+          _Change() => 'transactions.edit',
+          _MakeTemplate(template: null) => 'templates.add',
+          _MakeTemplate() => 'templates.edit',
+        });
     if (draft == null) {
       return AppPage(
         title: title,
@@ -686,7 +770,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (draft.isSplit && _amountsShown && draft.amount != null) _left(context, draft),
+            if (draft.isSplit && _amountsShown && draft.amount != null && !_kept.contains(EntryPart.categories))
+              _left(context, draft),
             TransactionsError(_error, fields: _fields, tried: _tried),
             AppButton(key: const Key('entry-save'), label: context.t('common.save'), loading: _busy, onPressed: _save),
           ],
@@ -702,7 +787,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   List<Widget> _content(BuildContext context, EntryDraft draft, AccountList? accounts) {
     final strings = context.strings;
     final foreign = _isTemplate ? null : draft.foreignTo(ref.watch(baseCurrencyProvider));
-    final canSplit = !draft.isTransfer && ref.watch(canProvider('categories.view'));
+    final kept = _kept;
+    final canSplit =
+        !draft.isTransfer && !kept.contains(EntryPart.categories) && ref.watch(canProvider('categories.view'));
     // Whether an expense was an income can be corrected. A transfer stays one.
     final types = [
       for (final type in TransactionType.values)
@@ -731,7 +818,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         ),
         const SectionGap(),
       ],
-      if (_purpose is! _Change || !draft.isTransfer) ...[
+      if (_purpose case _Change(:final entry) when kept.isNotEmpty) ...[
+        NoticeCard(key: const Key('entry-kept'), icon: LucideIcons.link, message: entry.heldBy!),
+        const SectionGap(),
+      ],
+      if (_into?.about case final about?) ...[
+        NoticeCard(key: const Key('entry-about'), message: about),
+        const SectionGap(),
+      ],
+      if ((_purpose is! _Change || !draft.isTransfer) && _into == null && !kept.contains(EntryPart.type)) ...[
         Segments(
           choices: {for (final type in types) type: (key: 'type-${type.name}', label: typeName(strings, type))},
           selected: draft.type,
@@ -753,7 +848,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               title: strings.t('transactions.day'),
               value: dayName(context, draft.day ?? todayOnPhone(ref), todayOnPhone(ref)),
               error: partError(_error, 'occurred_on'),
-              onPick: _pickDay,
+              onPick: kept.contains(EntryPart.day) ? null : _pickDay,
             ),
         ],
       ),
@@ -796,7 +891,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           }),
         ),
       ],
-      if (draft.isSplit && _amountsShown) ..._parts(context, draft),
+      if (draft.isSplit && kept.contains(EntryPart.categories))
+        _keptParts(context, draft)
+      else if (draft.isSplit && _amountsShown)
+        ..._parts(context, draft),
       const SectionGap(),
       AppTextField(
         key: const Key('entry-description'),
@@ -837,6 +935,23 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   // The amounts --------------------------------------------------------------------------------------------------
 
   List<Widget> _amounts(BuildContext context, EntryDraft draft) {
+    if (_kept.contains(EntryPart.amount)) {
+      // The amounts of the parts may still be open to change.
+      final shows = draft.isSplit && !_amountsShown && !_kept.contains(EntryPart.categories);
+      return [
+        AppListCard(
+          children: [
+            RecordRow(
+              key: const Key('entry-amount-kept'),
+              title: context.t('transactions.amount'),
+              lines: [if (shows) Text(context.t('transactions.amount_show'), style: AppText.caption)],
+              amount: draft.amount == null ? null : MoneyText(draft.amount!, sign: MoneySign.none),
+              onTap: shows ? () => setState(() => _amountsShown = true) : null,
+            ),
+          ],
+        ),
+      ];
+    }
     if (!_amountsShown) {
       return [
         AppListCard(
@@ -931,7 +1046,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               'currency': ref.watch(moneyFormatterProvider).currencyLabel(openCurrency),
             }),
       error: partError(_error, isTo ? 'to_account_id' : _accountField),
-      onPick: () => _pickAccount(isTo: isTo),
+      onPick: _kept.contains(EntryPart.account) ? null : () => _pickAccount(isTo: isTo),
     );
   }
 
@@ -949,7 +1064,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   Widget _categoryRow(BuildContext context, DraftPart part, {int? index}) {
     final category = _categoryOf(part);
-    final canPick = ref.watch(canProvider('categories.view'));
+    final canPick = ref.watch(canProvider('categories.view')) && !_kept.contains(EntryPart.categories);
     return PickRow(
       key: Key(index == null ? 'entry-category' : 'part-category-$index'),
       leading: CategoryIcon(icon: category?.icon, color: category?.color),
@@ -967,10 +1082,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final projects = ref.watch(pickedProjectsProvider);
     final has = draft.projectIds.any((id) => id != null);
     final showsProject = !_isTemplate && !draft.isTransfer && (projects != null || has);
+    final costCenters = ref.watch(pickedCostCentersProvider);
+    // Nothing that came in is a cost.
+    final showsCostCenter =
+        !_isTemplate &&
+        ((costCenters != null && draft.type == TransactionType.expense) || draft.costCenterIds.any((id) => id != null));
     final tags = draft.tags.map((tag) => _nameOr(context, tag.name)).join(context.t('common.list_separator'));
     return [
       const SizedBox(height: AppSpacing.sm),
-      if (seesContacts || contact != null || showsProject || seesTags || draft.tags.isNotEmpty)
+      if (seesContacts || contact != null || showsProject || showsCostCenter || seesTags || draft.tags.isNotEmpty)
         AppListCard(
           children: [
             if (seesContacts || contact != null)
@@ -980,9 +1100,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
                 value: contact == null ? null : _nameOr(context, contact.name),
                 none: context.t('contacts.pick_none'),
                 error: partError(_error, 'contact_id'),
-                onPick: seesContacts ? _pickContact : null,
+                onPick: seesContacts && !_kept.contains(EntryPart.contact) ? _pickContact : null,
               ),
             if (showsProject) _projectRow(context, draft, projects),
+            if (showsCostCenter) _costCenterRow(context, draft, costCenters),
             if (seesTags || draft.tags.isNotEmpty)
               PickRow(
                 key: const Key('entry-tags'),
@@ -1051,10 +1172,29 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       value: id == null ? null : nameOrWhy(context, names == null ? '' : names.nameOf(ref, id)),
       none: isMixed ? '' : context.t('transactions.project_none'),
       note: isMixed ? context.t('transactions.projects_mixed') : null,
-      error: _projectProblem,
+      error: _partProblem('project_id'),
       clearLabel: context.t('transactions.filter.clear_one'),
       onPick: projects == null ? null : () => _pickProject(projects),
       onClear: projects == null ? null : () => _setProject(null),
+    );
+  }
+
+  /// What all parts are a cost of, in the same way.
+  Widget _costCenterRow(BuildContext context, EntryDraft draft, EntryProjects? costCenters) {
+    final ids = draft.costCenterIds;
+    final isMixed = ids.length > 1;
+    final id = isMixed ? null : ids.single;
+    final names = ref.watch(entryCostCentersProvider);
+    return PickRow(
+      key: const Key('entry-cost-center'),
+      title: context.t('transactions.cost_center'),
+      value: id == null ? null : nameOrWhy(context, names == null ? '' : names.nameOf(ref, id)),
+      none: isMixed ? '' : context.t('transactions.cost_center_none'),
+      note: isMixed ? context.t('transactions.cost_centers_mixed') : null,
+      error: _partProblem('cost_center_id'),
+      clearLabel: context.t('transactions.filter.clear_one'),
+      onPick: costCenters == null ? null : () => _pickCostCenter(costCenters),
+      onClear: costCenters == null ? null : () => _setCostCenter(null),
     );
   }
 
@@ -1084,6 +1224,30 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   }
 
   // The split ----------------------------------------------------------------------------------------------------
+
+  /// The parts where another record says what they are.
+  Widget _keptParts(BuildContext context, EntryDraft draft) => Padding(
+    padding: const EdgeInsetsDirectional.only(top: AppSpacing.section),
+    child: Column(
+      key: const Key('entry-parts-kept'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(title: context.t('transactions.split.title')),
+        const SizedBox(height: AppSpacing.md),
+        AppListCard(
+          children: [
+            for (final part in draft.parts)
+              RecordRow(
+                leading: CategoryIcon(icon: _categoryOf(part)?.icon, color: _categoryOf(part)?.color),
+                title: _categoryOf(part)?.name ?? context.t('categories.pick_none'),
+                amount: part.amount == null ? null : MoneyText(part.amount!, sign: MoneySign.none),
+                onTap: null,
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   List<Widget> _parts(BuildContext context, EntryDraft draft) {
     final format = ref.watch(moneyFormatterProvider).format;

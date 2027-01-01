@@ -11,7 +11,7 @@ import '../../accounts/accounts_feature.dart' show AccountList, accountsLoaderPr
 import '../../categories/categories_feature.dart' show CategoryList, categoriesProvider;
 import '../../contacts/contacts_feature.dart' show contactsChangesProvider;
 import '../../currency/currency_feature.dart' show isoDay;
-import '../../transactions/transactions_feature.dart' show Feed, transactionChangesProvider;
+import '../../transactions/transactions_feature.dart' show Feed, Transaction, transactionChangesProvider;
 import '../data/scheduled_api.dart';
 import '../domain/scheduled_item.dart';
 
@@ -89,6 +89,10 @@ class ScheduledChanges extends Notifier<ScheduledChange?> {
       // Somebody else was faster, or the answer to the first try was lost. It is gone, as wanted.
     }
   }, (owner, _) => ScheduledChange(owner: owner, goneId: id));
+
+  /// All that is left of it is paid at once.
+  Future<ScheduledItem> settle(String id, Json body, {required IdempotencyKey once}) =>
+      _saveItem((api) => api.settle(id, body, once: once));
 
   /// It was paid, or it arrived. The answer is still open when its transaction waits for approval.
   Future<Occurrence> confirm(String id, Json body, {required IdempotencyKey once}) =>
@@ -393,6 +397,101 @@ final scheduledItemsLoaderProvider = AsyncNotifierProvider.autoDispose
 /// What repeats one way in the current workspace, what comes next first. [scheduledItemsLoaderProvider] loads more.
 final scheduledItemsProvider = Provider.autoDispose.family<AsyncValue<Feed<ScheduledItem>>, FlowDirection>(
   (ref, direction) => _onlyOf(ref.watch(scheduledItemsLoaderProvider(direction)), ref.watch(scheduledOwnerProvider)),
+);
+
+/// The instalments on one credit card, for the page of that card.
+class CardInstalmentsLoader extends _FeedLoader<ScheduledItem> {
+  CardInstalmentsLoader(this.accountId);
+
+  final String accountId;
+
+  @override
+  Future<Json> fetch(ScheduledApi api, String? cursor) => api.cardInstalmentsRaw(accountId, cursor: cursor);
+
+  @override
+  ScheduledItem parse(Json json) => ScheduledItem.fromJson(json);
+
+  @override
+  Json forPhone(Json json) => ScheduledItem.forPhone(json);
+
+  @override
+  String? get cacheName => null;
+
+  @override
+  bool get isOfOneWorkspace => true;
+
+  @override
+  String idOf(ScheduledItem item) => item.id;
+
+  @override
+  ScheduledItem? savedBy(ScheduledChange change) => change.item;
+
+  @override
+  bool matches(ScheduledItem item) =>
+      item.kind == ScheduledKind.cardInstallment &&
+      item.account.id == accountId &&
+      item.status != ScheduledStatus.completed;
+
+  @override
+  bool isGone(ScheduledItem item, String goneId) => item.id == goneId;
+}
+
+final cardInstalmentsLoaderProvider = AsyncNotifierProvider.autoDispose
+    .family<CardInstalmentsLoader, Owned<Feed<ScheduledItem>>, String>(CardInstalmentsLoader.new);
+
+/// The instalments on the credit card with this account that are not paid off. [cardInstalmentsLoaderProvider] loads more.
+final cardInstalmentsProvider = Provider.autoDispose.family<AsyncValue<Feed<ScheduledItem>>, String>(
+  (ref, accountId) => _onlyOf(ref.watch(cardInstalmentsLoaderProvider(accountId)), ref.watch(scheduledOwnerProvider)),
+);
+
+/// What was bought on one card and can be paid in parts instead: recorded, and the member may cancel it. Not what has a
+/// project or a cost center: a payment has none, and the API refuses it.
+class CardPurchasesLoader extends _FeedLoader<Transaction> {
+  CardPurchasesLoader(this.accountId);
+
+  final String accountId;
+
+  /// The transactions whose answer says that they cannot be turned into payments.
+  final _others = <String>{};
+
+  @override
+  Future<Json> fetch(ScheduledApi api, String? cursor) => api.purchasesRaw(accountId, cursor: cursor);
+
+  @override
+  Transaction parse(Json json) {
+    final entry = Transaction.fromJson(json);
+    bool has(Json line) => ['project_id', 'cost_center_id', 'department_id'].any((name) => line[name] != null);
+    if (json['source'] == 'scheduled' || asJsonList(json['lines']).any(has)) _others.add(entry.id);
+    return entry;
+  }
+
+  @override
+  Json forPhone(Json json) => const {};
+
+  @override
+  String? get cacheName => null;
+
+  @override
+  bool get isOfOneWorkspace => true;
+
+  @override
+  String idOf(Transaction item) => item.id;
+
+  @override
+  Transaction? savedBy(ScheduledChange change) => null;
+
+  @override
+  bool matches(Transaction item) => item.canVoid && !_others.contains(item.id);
+
+  @override
+  bool isGone(Transaction item, String goneId) => false;
+}
+
+final cardPurchasesLoaderProvider = AsyncNotifierProvider.autoDispose
+    .family<CardPurchasesLoader, Owned<Feed<Transaction>>, String>(CardPurchasesLoader.new);
+
+final cardPurchasesProvider = Provider.autoDispose.family<AsyncValue<Feed<Transaction>>, String>(
+  (ref, accountId) => _onlyOf(ref.watch(cardPurchasesLoaderProvider(accountId)), ref.watch(scheduledOwnerProvider)),
 );
 
 class OccurrencesLoader extends _FeedLoader<Occurrence> {

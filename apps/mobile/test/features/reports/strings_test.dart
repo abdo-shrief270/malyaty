@@ -76,6 +76,8 @@ void main() {
         'opening',
         'income',
         'expense',
+        'loans_in',
+        'loans_out',
         'moved_in',
         'moved_out',
         'rate',

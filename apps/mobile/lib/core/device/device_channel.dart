@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// The two things about the phone that Dart cannot read by itself, answered by `MainActivity.kt` and
+/// What Dart cannot ask the phone by itself, answered by `MainActivity.kt` and
 /// `AppDelegate.swift`. Behind interfaces, so tests run without a device.
 const _channel = MethodChannel('app/device');
 
@@ -41,6 +41,26 @@ class PlatformDeviceTimezone implements DeviceTimezone {
       return await _channel.invokeMethod<String>('timezone').timeout(const Duration(seconds: 2));
     } on Exception {
       return null;
+    }
+  }
+}
+
+/// The app on the phone that reads calendars.
+abstract interface class CalendarApp {
+  /// Hands it the [address] of a calendar on the internet, and it asks whether to follow it. False when no app opened.
+  Future<bool> follow(Uri address);
+}
+
+class PlatformCalendarApp implements CalendarApp {
+  const PlatformCalendarApp();
+
+  @override
+  Future<bool> follow(Uri address) async {
+    try {
+      // The scheme that calendars answer to. A page of the browser would only download it.
+      return await _channel.invokeMethod<bool>('openCalendar', '${address.replace(scheme: 'webcal')}') ?? false;
+    } on Exception {
+      return false;
     }
   }
 }

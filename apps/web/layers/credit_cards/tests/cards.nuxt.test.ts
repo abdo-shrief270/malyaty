@@ -280,6 +280,12 @@ describe('paying', () => {
     await arrive(page)
   })
 
+  it('says that the day is over', async () => {
+    const api = new CardsApi()
+    api.cards = [data.card({ to_pay: { ...data.gold.to_pay!, due_on: '2026-12-20', days_left: -2 } })]
+    expect(text(await openPage(`${page}/pay`, api), 'pay-text')).toBe('EGP 3,000 was to be paid by 20 December. You can pay any amount.')
+  })
+
   it('asks what leaves an account in another currency', async () => {
     const api = new CardsApi()
     api.accounts = api.accounts.filter((account) => [ids.gold, accountIds.dollars].includes(account.id))

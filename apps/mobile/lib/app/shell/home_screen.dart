@@ -186,7 +186,8 @@ class _HomeContent extends ConsumerWidget {
         for (var i = 0; i < sections.length; i++) ...[
           if (i > 0) const SectionGap(),
           switch (sections[i]) {
-            HomeWidgetRow(:final entries, half: false) => KeyedSubtree(
+            // One that has nothing beside it takes the whole row.
+            HomeWidgetRow(entries: final entries && [_]) => KeyedSubtree(
               key: ValueKey('home-widget-${entries.first.key}'),
               child: features.homeWidget(entries.first.key)!(context, entries.first),
             ),
@@ -332,7 +333,7 @@ List<String> _places(Json prefs, List<String> offered) {
 
 /// [prefs] with the widgets [rows] in that order and [hidden] ones among them taken off. Everything else stays as it is:
 /// the other preferences, and in the layout the widgets that this app cannot draw or that are not offered, each in its
-/// place. When none has moved, the order stays as it was too, so that a widget that comes later is put where the API wants
+/// place. The [hero] is hidden or shown like them and keeps its place too. When none has moved, the order stays as it was too, so that a widget that comes later is put where the API wants
 /// it. Only one that is shown again is named, to stand where it stood in the list.
 @visibleForTesting
 Json arrangedPrefs(
@@ -340,7 +341,9 @@ Json arrangedPrefs(
   required List<String> offered,
   required List<String> rows,
   required Set<String> hidden,
+  String? hero,
 }) {
+  bool isShown(String key) => key == hero || rows.contains(key);
   final layout = asJson(prefs['dashboard_layout']);
   final order = asStringList(layout['order']);
   final before = asStringList(layout['hidden']);
@@ -354,8 +357,8 @@ Json arrangedPrefs(
       ...layout,
       'order': comesBack || !listEquals(arranged, places) ? arranged : order,
       'hidden': [
-        ...before.where((key) => !rows.contains(key) || hidden.contains(key)),
-        ...rows.where((key) => hidden.contains(key) && !before.contains(key)),
+        ...before.where((key) => !isShown(key) || hidden.contains(key)),
+        ...[?hero, ...rows].where((key) => hidden.contains(key) && !before.contains(key)),
       ],
     },
   };
@@ -383,8 +386,10 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
   late final String _owner;
   Object? _loadError;
 
-  /// The keys on the screen in order, or null while they load, and the hidden ones among them.
+  /// The keys on the screen in order, or null while they load, and the hidden ones among them. The home screen always opens
+  /// with [_hero], so that one is not in the order.
   List<String>? _rows;
+  String? _hero;
   Set<String> _hidden = {};
 
   /// How it was when the page opened.
@@ -425,18 +430,20 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
       final offered = _offeredIn(container);
       final hidden = asStringList(layout['hidden']);
       final features = ref.read(featuresProvider);
-      final rows = [
+      final all = [
         for (final key in _places(prefs, offered))
           if (features.homeWidget(key) != null && (offered.contains(key) || hidden.contains(key))) key,
       ];
-      final known = _rows ?? const <String>[];
+      final rows = [...all.where((key) => key != features.hero)];
+      final known = {?_hero, ...?_rows};
       setState(() {
         _loadError = null;
         _busy = false;
         _isUnsure = false;
         _rows = _rowsBefore = rows;
-        _hiddenBefore = {...hidden.where(rows.contains)};
-        _hidden = {...rows.where((key) => (known.contains(key) ? _hidden : _hiddenBefore).contains(key))};
+        _hero = all.contains(features.hero) ? features.hero : null;
+        _hiddenBefore = {...hidden.where(all.contains)};
+        _hidden = {...all.where((key) => (known.contains(key) ? _hidden : _hiddenBefore).contains(key))};
         _hasOwnOrder = asStringList(layout['order']).isNotEmpty;
       });
     } on ApiFailure catch (failure) {
@@ -522,11 +529,11 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
     // The answer may come after the page was left.
     final messages = LateMessages(context);
     final container = ProviderScope.containerOf(context, listen: false);
-    final (rows, hidden) = (_rows!, _hidden);
+    final (rows, hidden, hero) = (_rows!, _hidden, _hero);
     final isSaved = await _write(
       messages,
       container,
-      (prefs, offered) => arrangedPrefs(prefs, offered: offered, rows: rows, hidden: hidden),
+      (prefs, offered) => arrangedPrefs(prefs, offered: offered, rows: rows, hidden: hidden, hero: hero),
     );
     if (!isSaved) return;
     container.invalidate(capabilitiesLoaderProvider);
@@ -558,13 +565,14 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
       if (before != now) Navigator.of(context).popUntil((route) => route.isFirst);
     });
     final rows = _rows;
+    final hero = _hero;
     final problem = _problem;
     return LeaveGuard(
       unsaved: _isChanged,
       saving: _busy,
       child: AppPage(
         title: context.t('home.arrange.title'),
-        bottom: rows == null || rows.isEmpty || _loadError != null
+        bottom: rows == null || (rows.isEmpty && hero == null) || _loadError != null
             ? null
             : Column(
                 mainAxisSize: MainAxisSize.min,
@@ -605,11 +613,20 @@ class _ArrangeHomeScreenState extends ConsumerState<ArrangeHomeScreen> {
             )
           else if (rows == null)
             const LoadingBlocks(rows: 4, rowHeight: 112)
-          else if (rows.isEmpty)
+          else if (rows.isEmpty && hero == null)
             EmptyState(message: context.t('home.arrange.empty'))
           else ...[
             Text(context.t('home.arrange.only_you'), style: AppText.body.copyWith(color: AppColors.muted)),
             const SectionGap(),
+            if (hero != null)
+              _ArrangeRow(
+                key: ValueKey('arrange-$hero'),
+                id: hero,
+                isHidden: _hidden.contains(hero),
+                onUp: null,
+                onDown: null,
+                onTurn: _busy ? null : () => _turn(hero),
+              ),
             for (final (index, key) in rows.indexed)
               _ArrangeRow(
                 // The button that was used keeps the focus: the row moves with its key.

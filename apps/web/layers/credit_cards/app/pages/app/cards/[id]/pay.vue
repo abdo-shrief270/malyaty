@@ -60,7 +60,7 @@ async function retry(): Promise<void> {
       data-testid="no-account"
     />
     <template v-else-if="start">
-      <p v-if="card.to_pay" class="mb-5 max-w-xl text-body text-muted" data-testid="pay-text">{{ t(card.to_pay.minimum.amount ? 'cards.pay.text' : 'cards.pay.text_least_paid', { amount: money(card.to_pay.amount), least: money(card.to_pay.minimum), date: longDay(card.to_pay.due_on) }) }}</p>
+      <p v-if="card.to_pay" class="mb-5 max-w-xl text-body text-muted" data-testid="pay-text">{{ t(card.to_pay.days_left < 0 ? 'cards.pay.text_late' : card.to_pay.minimum.amount ? 'cards.pay.text' : 'cards.pay.text_least_paid', { amount: money(card.to_pay.amount), least: money(card.to_pay.minimum), date: longDay(card.to_pay.due_on) }) }}</p>
       <TransactionForm :start="start" @saved="onSaved" @cancel="navigateTo(back)" />
     </template>
   </div>

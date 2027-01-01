@@ -359,6 +359,7 @@ class AmountLine extends StatelessWidget {
     super.key,
     required this.label,
     required this.amount,
+    this.hint,
     this.sign = MoneySign.auto,
     this.isTotal = false,
     this.onTap,
@@ -366,6 +367,9 @@ class AmountLine extends StatelessWidget {
 
   final String label;
   final Money amount;
+
+  /// What the line means, under it.
+  final String? hint;
   final MoneySign sign;
   final bool isTotal;
   final VoidCallback? onTap;
@@ -374,7 +378,16 @@ class AmountLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = Row(
       children: [
-        Flexible(child: Text(label, style: isTotal ? AppText.rowTitle : AppText.body)),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: isTotal ? AppText.rowTitle : AppText.body),
+              if (hint != null) Text(hint!, style: AppText.caption),
+            ],
+          ),
+        ),
         if (onTap != null) const _More(),
       ],
     );

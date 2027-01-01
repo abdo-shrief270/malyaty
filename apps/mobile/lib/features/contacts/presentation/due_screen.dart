@@ -5,12 +5,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
+import '../../../app/settings/module_names.dart';
 import '../../../core/api/api_failure.dart';
-import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../attachments/attachments_feature.dart';
-import '../../transactions/transactions_feature.dart' show TransactionStatus;
 import '../domain/due.dart';
 import 'contact_screen.dart';
 import 'contacts_providers.dart';
@@ -84,24 +83,11 @@ class _DuePageState extends ConsumerState<_DuePage> {
     await _run((changes) => changes.saveDue(due.id, {'is_cancelled': true}), context.t('dues.cancelled_done'));
   }
 
-  Future<void> _removePayment(Due due, DuePayment payment) async {
-    final confirmed = await showAppConfirm(
-      context,
-      title: context.t('dues.payment.remove_title'),
-      message: context.t(
-        switch (payment.status) {
-          TransactionStatus.recorded => 'dues.payment.remove_help',
-          TransactionStatus.cancelled => 'dues.payment.remove_help_cancelled',
-          _ => 'dues.payment.remove_help_waiting',
-        },
-        {'amount': ref.read(moneyFormatterProvider).format(payment.amount)},
-      ),
-      confirmLabel: context.t('dues.payment.remove'),
-      danger: true,
-    );
-    if (!confirmed || !mounted) return;
-    await _run((changes) => changes.removePayment(due.id, payment.id), context.t('dues.payment.removed'));
-  }
+  Future<void> _removePayment(Due due, DuePayment payment) => removeDuePayment(
+    context,
+    payment,
+    (title) => _run((changes) => changes.removePayment(due.id, payment.id), title),
+  );
 
   Future<void> _reopen(Due due) =>
       _run((changes) => changes.saveDue(due.id, {'is_cancelled': false}), context.t('dues.reopened'));
@@ -157,7 +143,7 @@ class _DuePageState extends ConsumerState<_DuePage> {
     );
     return [
       if (stale) OfflineNotice(onRetry: () => unawaited(_reload())),
-      if (due.hasOrigin) ...[_OriginNotice(due), const SectionGap()],
+      _OriginNotice(due),
       Text(dueSentence(strings, due), style: AppText.heroLabel),
       DueFigure(due, style: AppText.heroFigure),
       Text(due.title, style: AppText.rowTitle),
@@ -254,6 +240,7 @@ class _DuePageState extends ConsumerState<_DuePage> {
 }
 
 /// Says that the due belongs to another record, and leads there where a feature knows the way and the member may see it.
+/// A loan is changed here, and only its own page says how it was recorded: without the way there nothing is said.
 class _OriginNotice extends ConsumerWidget {
   const _OriginNotice(this.due);
 
@@ -261,15 +248,31 @@ class _OriginNotice extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final origin = ref.watch(dueOriginsProvider)[due.originType];
-    final id = due.originId;
+    final isLoan = !due.hasOrigin && due.kind == DueKind.loan;
+    final origin = ref.watch(dueOriginsProvider)[isLoan ? due.kind.api : due.originType];
+    final id = isLoan ? due.id : due.originId;
     final leads = origin != null && id != null && ref.watch(canProvider(origin.permission));
-    return NoticeCard(
-      key: const Key('due-origin'),
-      icon: LucideIcons.link,
-      message: context.t('dues.origin_help'),
-      actionLabel: leads ? context.t(origin.labelKey) : null,
-      onAction: leads ? () => origin.open(context, id) : null,
+    if (isLoan ? !leads : !due.hasOrigin) return const SizedBox.shrink();
+    // What to do is for whoever may.
+    final mayChange = ref.watch(canProvider('dues.update'));
+    final module = origin?.permission.split('.').first;
+    final isOff = module != null && (ref.watch(capabilitiesProvider).value?.isOff(module) ?? false);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.section),
+      child: NoticeCard(
+        key: const Key('due-origin'),
+        icon: LucideIcons.link,
+        message: [
+          context.t(switch (isLoan) {
+            true => mayChange ? 'dues.origin.loan' : 'dues.origin.loan_only',
+            false => mayChange ? 'dues.origin_help' : 'dues.origin_only',
+          }),
+          if (mayChange && isOff)
+            context.t('features.switch_on_first', {'module': moduleName(context.strings, module)}),
+        ].join(' '),
+        actionLabel: leads ? context.t(origin.labelKey) : null,
+        onAction: leads ? () => origin.open(context, id) : null,
+      ),
     );
   }
 }

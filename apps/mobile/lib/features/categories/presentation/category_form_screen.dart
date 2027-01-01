@@ -232,7 +232,8 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       choices: [
         Choice('', context.t('categories.parent_none')),
         for (final parent in list.group(_kind, null))
-          if (parent.id != widget.category?.id && !parent.isArchived) Choice(parent.id, parent.name),
+          if (parent.id != widget.category?.id && parent.isCounted && !parent.isArchived)
+            Choice(parent.id, parent.name),
       ],
     );
     if (picked == null || !mounted) return;

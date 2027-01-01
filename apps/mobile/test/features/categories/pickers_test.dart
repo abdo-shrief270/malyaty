@@ -54,6 +54,24 @@ void main() {
       });
     }
 
+    testWidgets('where money only changes hands is no choice, unless it is the current value', (tester) async {
+      Future<void> check({String? current}) async {
+        await open<CategoryPick>(
+          tester,
+          (context) => pickCategory(context, kind: CategoryKind.expense, currentId: current),
+          prepare: (api) => api.json('GET /categories', {
+            'data': [categoryJson('food', 'الطعام'), categoryJson('lent', 'سلف', system: 'loans_lent', counted: false)],
+          }),
+        );
+        expect(row('food'), findsOneWidget);
+        expect(row('lent'), current == null ? findsNothing : findsOneWidget);
+      }
+
+      await check();
+      await tester.pumpWidget(const SizedBox());
+      await check(current: 'lent');
+    });
+
     testWidgets('none, when it is offered', (tester) async {
       final (_, result) = await open<CategoryPick>(
         tester,

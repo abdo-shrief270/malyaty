@@ -66,7 +66,7 @@ void main() {
       for (final action in ['category', 'contact', 'addTags', 'removeTags', 'post', 'submit', 'cancel', 'delete'])
         'transactions.many.$action',
       for (final what in ['post', 'delete']) ...['transactions.many.${what}_title', 'transactions.many.${what}_help'],
-      for (final button in ['post', 'submit', 'edit', 'cancel', 'delete']) 'transactions.$button',
+      for (final button in ['post', 'submit', 'edit', 'share', 'cancel', 'delete']) 'transactions.$button',
     ];
     expect(transactionsAr.keys, containsAll(made));
     expect(
