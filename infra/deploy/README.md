@@ -60,6 +60,34 @@ new password, finished copy of the data and deleted account is one email. When t
 minutes and then counts as failed. Nothing tells you that yet: look at Horizon. After midnight UTC, `php artisan queue:retry all` in the `app` container sends what failed; a link for a new password (60 minutes) is too old by then. If this happens more than once, it is time
 for the paid plan.
 
+Notifications and summaries by email are off until somebody asks for them, and take at most `NOTIFICATIONS_DAILY_EMAILS` (40) of a
+day's emails. What is over that is left out, with a line in the log, and is not sent later. It is always in the app.
+
+## Notifications on devices
+
+Optional. Without these values the list in the app and the emails work, and push is not offered.
+
+**Browsers**
+
+1. Run `php artisan notifications:keys` in the `app` container, once. With a new pair every browser has to ask again.
+2. Put the two lines it prints into `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_PRIVATE_KEY`, and `mailto:` with an address of yours into
+   `WEB_PUSH_SUBJECT`. Until then the private key is `null`. Apply the settings (above).
+3. In the app, open Settings, Notifications, turn push on and send a try. On an iPhone this needs the app on the home screen.
+
+**The phone app**
+
+1. In the [Firebase console](https://console.firebase.google.com) make a project (without Analytics) and add the Android and the
+   iOS app with the ids they have in the stores.
+2. For iPhones: in the Apple developer account, Keys, make a key with *Apple Push Notifications service*, and upload it in Firebase under
+   Project settings, Cloud Messaging.
+3. Project settings, General: the web API key is `FCM_API_KEY`, and each app shows its id, `FCM_ANDROID_APP_ID` and `FCM_IOS_APP_ID`. Cloud Messaging
+   shows the sender id, `FCM_SENDER_ID`. None of these is secret.
+4. Project settings, Service accounts: make a new private key. Put the file in one line into `FCM_SERVICE_ACCOUNT` (`base64 -w0 < file.json`) and
+   delete the file. It can send to every phone. Until then the value is `null`.
+
+The server must reach `fcm.googleapis.com`, `oauth2.googleapis.com`, `*.push.services.mozilla.com`, `*.push.apple.com` and
+`*.notify.windows.com` with https.
+
 ## Claude
 
 The chat and the typed answers of the onboarding use the Claude API. Without a key both are hidden.

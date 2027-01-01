@@ -5,7 +5,10 @@ namespace App\Modules\Attachments;
 use App\Modules\Attachments\Console\PruneFilesCommand;
 use App\Modules\Attachments\Console\RemindExpiringCommand;
 use App\Modules\Attachments\Events\AttachmentExpiring;
+use App\Modules\Attachments\Listeners\TellAboutExpiry;
 use App\Modules\Attachments\Support\AttachableTypes;
+use App\Modules\Attachments\Support\AttachmentNotifications;
+use App\Modules\Notifications\Support\NotificationTypes;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -29,15 +32,16 @@ final class AttachmentsServiceProvider extends ServiceProvider
         RateLimiter::for('attachments-upload', fn (Request $request): Limit => Limit::perMinute((int) config('attachments.uploads_per_minute'))
             ->by('attachments-upload:'.$request->user()?->getAuthIdentifier()));
 
+        $this->app->make(NotificationTypes::class)->register(AttachmentNotifications::expiring());
+        // Never queued: what it stores belongs to the transaction that marks the file as reminded.
+        Event::listen(AttachmentExpiring::class, TellAboutExpiry::class);
+
         if ($this->app->runningInConsole()) {
             $this->commands([RemindExpiringCommand::class, PruneFilesCommand::class]);
 
-            // Every hour, because the morning comes at another time in every timezone. Not before a module listens for the
-            // event and tells somebody: a reminder is raised once, and one that nobody hears would be used up.
+            // Every hour, because the morning comes at another time in every timezone.
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
-                if (Event::hasListeners(AttachmentExpiring::class)) {
-                    $schedule->command('attachments:remind-expiring')->hourly()->withoutOverlapping();
-                }
+                $schedule->command('attachments:remind-expiring')->hourly()->withoutOverlapping();
             });
         }
     }
