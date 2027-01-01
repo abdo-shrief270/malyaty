@@ -32,7 +32,7 @@ only its settings (`credit_cards`), the days of its statements (`card_statements
 - **Suggestions are never recorded by themselves.** For the last statement whose day to pay has passed: the late fee, and a month of interest on what was left on that day. The
   yearly fee in its month. The transaction that is recorded says for what it is (`source_ref`: `card:<kind>:<statement>`, or `card:annual_fee:<account>:<year>`), so each is offered once, and again
   when it is voided.
-- **A suggestion cannot be put away.** It goes when it is recorded, or when the next statement is over (the yearly fee: when its month is).
+- **A suggestion cannot be put away here.** The web remembers a "no" on the device only. It goes when it is recorded, or when the next statement is over (the yearly fee: when its month is).
 - **The cash advance fee is only kept to look up.** So is the rate of a card that gives points.
 
 ## Locks

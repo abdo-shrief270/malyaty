@@ -59,6 +59,7 @@ describe('a card', () => {
     api.cards = [data.card({ open_period: { ...data.gold.open_period!, estimated_cashback: egp(750) } })]
     const view = await openPage(page, api)
     expect(view.rows()).toEqual(['01jtxnbought00000000000001'])
+    expect(Object.fromEntries(api.calls('GET', '/transactions')[0]!.query)).toMatchObject({ 'filter[direction]': 'out', 'filter[status]': 'posted', limit: '5' })
     expect(text(view, 'card-spending')).toContain('Pharmacy')
     expect(text(view, 'card-spent')).toContain('750.25')
     expect(text(view, 'card-cashback')).toContain('EGP 7.50')
@@ -440,11 +441,28 @@ describe('what a card gives back', () => {
     const lost = loseAnswers('POST', `/accounts/${ids.gold}/rewards`)
     await view.submit('reward-form')
     lost.stop()
-    expect(view.text('reward-unsure')).toContain('may be on the list already')
+    expect(view.text('unsure')).toContain('may be on the list already')
     expect(text(view, 'card-rewards')).toContain('EGP 75')
     await view.inDialog('cancel')
     await view.click(view.wrapper.get('[data-testid="unsaved"][open] [data-testid="confirm"]').element)
     expect(isOpen(view)).toBe(false)
+  })
+
+  it('is not added twice when it is saved again as it is', async () => {
+    const api = giving('cashback')
+    const before = api.rewards.length
+    const view = await openPage(page, api)
+    await view.press('reward-add')
+    await view.fill({ value: '75' })
+    const lost = loseAnswers('POST', `/accounts/${ids.gold}/rewards`)
+    await view.submit('reward-form')
+    lost.stop()
+    await view.submit('reward-form')
+    expect(isOpen(view)).toBe(false)
+    const keys = api.calls('POST', `/accounts/${ids.gold}/rewards`).map((call) => call.headers['idempotency-key'])
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBe(keys[1])
+    expect(api.rewards).toHaveLength(before + 1)
   })
 
   it('is taken off the list', async () => {

@@ -9,7 +9,7 @@ const props = defineProps<{ accountId: string; currency: string; kind: CardRewar
 const emit = defineEmits<{ added: []; unsure: [] }>()
 
 const { t } = useI18n()
-const api = useWorkspaceApi()
+const sender = useOncePost()
 const { today } = useExchangeRates()
 const form = useFormSubmit()
 const stillHere = useStillHere()
@@ -23,12 +23,11 @@ const filled = shallowRef(fresh())
 const amountInvalid = ref(false)
 const dayIncomplete = ref(false)
 const checked = ref(false)
-const unsure = ref(false)
 watch(open, (isOpen) => {
   if (!isOpen) return
   filled.value = fresh()
   Object.assign(draft, filled.value)
-  amountInvalid.value = dayIncomplete.value = checked.value = unsure.value = false
+  amountInvalid.value = dayIncomplete.value = checked.value = false
   form.clear()
 })
 watch(() => draft.day, () => (dayIncomplete.value = false))
@@ -64,20 +63,16 @@ async function save(): Promise<void> {
   checked.value = true
   dayIncomplete.value = element.value?.querySelector<HTMLInputElement>('[name="earned_on"]')?.validity?.badInput ?? false
   if (Object.values(problems.value).some(Boolean)) return toFirstError()
-  unsure.value = false
   const input: CardRewardInput = { kind: props.kind, value: value.value!, earned_on: draft.day, note: draft.note.trim() || null }
-  const { ok } = await form.run(async () => {
-    try {
-      await api.post(`/accounts/${props.accountId}/rewards`, input)
-    } catch (cause) {
-      unsure.value = isAnswerLost(cause)
-      throw cause
-    }
-  })
+  const { ok } = await form.run(() => sender.post(`/accounts/${props.accountId}/rewards`, input))
   if (!stillHere()) return
   if (ok) return emit('added')
-  if (unsure.value) emit('unsure')
+  if (sender.isLast.value) emit('unsure')
   return toFirstError()
+}
+function saveAsNew(): void {
+  sender.renew()
+  void save()
 }
 </script>
 
@@ -88,7 +83,7 @@ async function save(): Promise<void> {
       <MoneyInput v-else v-model="draft.amount" v-model:invalid="amountInvalid" :currency="currency" :label="t('cards.rewards.how_much')" name="value" required :error="problem('value', 'value')" />
       <CardDayField v-model="draft.day" :label="t('transactions.form.day')" name="earned_on" :max="today" :error="problem('day', 'earned_on')" />
       <UiInput v-model="draft.note" :label="t('cards.rewards.note')" name="note" autocomplete="off" :maxlength="200" :error="form.fieldError('note')" />
-      <UiNotice v-if="unsure" kind="attention" data-testid="reward-unsure">{{ t('cards.rewards.unsure') }}</UiNotice>
+      <TransactionUnsure v-if="sender.unsure.value" :unsure="sender.unsure.value" :pending="form.pending.value" :to="`/app/cards/${accountId}`" words="cards.rewards.unsure" @again="saveAsNew" />
       <UiNotice v-else-if="otherError" kind="danger" data-testid="reward-error">{{ otherError }}</UiNotice>
     </form>
     <template #actions="{ close }">

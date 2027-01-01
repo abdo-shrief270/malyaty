@@ -121,7 +121,13 @@
       "how_many": "How many points?",
       "note": "Note (optional)",
       "missing_points": "Write a whole number that is more than zero.",
-      "unsure": "No answer came back, so it may be on the list already. Look there before you save again.",
+      "unsure": {
+        "lost": "No answer came back, so it may be on the list already. Save it again as it is: it is not added twice.",
+        "running": "It is still being saved. Wait a moment, then save it again: it is not added twice.",
+        "stuck": "We could not finish saving it. Look at the list first: if it is not there, save it as a new one.",
+        "look": "Look at the list",
+        "again": "Save as a new one"
+      },
       "added": "Added.",
       "empty": "Nothing written down yet.",
       "points": {
@@ -175,7 +181,7 @@
         "cashback": "Of what you buy.",
         "points": "Only for you to look up."
       },
-      "from_now": "Other days count from the next statement on. The statements you have stay as they are.",
+      "from_now": "Another statement day counts from the next statement on. Another last day to pay and another least also change the last statement while it is not paid.",
       "missing": {
         "day": "Write a day from 1 to 31.",
         "month": "Choose a month.",

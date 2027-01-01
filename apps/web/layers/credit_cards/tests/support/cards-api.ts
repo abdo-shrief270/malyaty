@@ -58,10 +58,15 @@ export class CardsApi extends ScheduledApi {
       return answer
     }))
     this.on('GET', '/accounts/*/rewards', one((_found, request) => page(this.rewards, request)))
-    this.on('POST', '/accounts/*/rewards', one((_found, { body }) => {
+    this.on('POST', '/accounts/*/rewards', one((_found, { body, headers }) => {
+      const key = headers['idempotency-key']
+      if (!key) return fail(400, 'no_key')
+      if (this.once.has(key)) return this.once.get(key)!
       const made: CardReward = { id: `01jnew${String(++this.ownIds).padStart(20, '0')}`, ...(body as unknown as CardRewardInput) }
       this.rewards = [made, ...this.rewards]
-      return { status: 201, body: { data: made } }
+      const answer = { status: 201, body: { data: made } }
+      this.once.set(key, answer)
+      return answer
     }))
     this.on('DELETE', '/accounts/*/rewards/*', one((_found, _request, [, reward]) => {
       if (!this.rewards.some((item) => item.id === reward)) return fail(404, 'not_found')

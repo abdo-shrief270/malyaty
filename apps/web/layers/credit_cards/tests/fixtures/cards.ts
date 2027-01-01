@@ -87,6 +87,6 @@ const onCard = { account: { id: ids.gold, name: 'Gold card', type: 'credit_card'
 const plan = { paid_before: 0, is_fixed: true, loan: null, fee: null, gameya: null }
 /** One that goes on and one that is paid off. */
 export const instalments: ScheduledItem[] = [
-  item(ids.phone, 'Phone', { ...onCard, amount: egp(100_000), plan: { ...plan, count: 12, paid: 3, total: egp(1_200_000), left: egp(900_000) }, next_on: '2027-01-15', schedule: { frequency: 'monthly', interval: 1, starts_on: '2026-10-15', ends_on: null, total_occurrences: 12, last_on: '2027-09-15', continues_on: '2027-01-15' } }),
-  item(ids.done, 'Oven', { ...onCard, status: 'completed', amount: egp(50_000), plan: { ...plan, count: 6, paid: 6, total: egp(300_000), left: egp(0) }, next_on: null }),
+  item(ids.phone, 'Phone', { ...onCard, amount: egp(100_000), plan: { ...plan, count: 12, paid: 3, total: egp(1_200_000), left: egp(900_000), to_settle: egp(900_000) }, next_on: '2027-01-15', schedule: { frequency: 'monthly', interval: 1, starts_on: '2026-10-15', ends_on: null, total_occurrences: 12, last_on: '2027-09-15', continues_on: '2027-01-15' } }),
+  item(ids.done, 'Oven', { ...onCard, status: 'completed', amount: egp(50_000), plan: { ...plan, count: 6, paid: 6, total: egp(300_000), left: egp(0), to_settle: egp(0) }, next_on: null }),
 ]
