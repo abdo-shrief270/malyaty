@@ -27,8 +27,7 @@ Income and expenses by category, their trend, and the cash flow of the accounts,
 | `Support\Sums` | Reads, adds and shares sums, and turns them into `Money` |
 | `Http\Requests\ReportRequest` | Validates the period and the filters |
 
-A report by project (WP-304) is a class like `ByCategory` that groups `PostedLines::in($period, $filters)` by
-`transaction_lines.project_id`. It needs no second way to decide what counts.
+A report by something else is a `ReportGroup`, see below. It needs no second way to decide what counts.
 
 An id in a filter that does not exist, is in another workspace or is private to somebody else gives the same 422.
 Filters are `filter[...]`, as in the list of transactions. One that only another report has is refused, one that none has is
@@ -36,6 +35,33 @@ ignored. `type` is a parameter of by-category, which is always about one type, a
 
 `Period::previous($today)` says what a period is compared with: whole months with whole months, one that is not over with the
 same days until today, the others with as many days before.
+
+## The report a member puts together
+
+`Support\CustomReport` answers `POST /reports/custom`, and `/reports/projects` and `/reports/cost-centers`, which are the same
+with a fixed question. It has no sums of its own: categories are those of `ByCategory`, months those of `Trend`, and the rest is
+`PostedLines` grouped by a column. What only changed hands is in `not_counted` (`HandedOver`).
+
+What it can be grouped by is registered with `Support\ReportGroups`. A module that puts its own id on lines adds it in its
+provider, as Projects and CostCenters do, and the web offers it without a change:
+
+    $this->app->make(ReportGroups::class)->register(new ReportGroup(
+        'branch', 'branches::reports.group', 'branches::reports.none', 'transaction_lines.branch_id',
+        fn (array $ids): array => Branch::query()->whereKey($ids)->pluck('name', 'id')->all(),
+        ['branches.view', 'transactions.view'], 'branches'));
+
+Ids that get no name there, because the member may not see them, end up in one line "Others".
+
+## Files
+
+`POST /reports/export` keeps the question in `exports`, and `Jobs\BuildExportJob` makes the file. A report that can be saved is a
+`Files\ReportFile`, registered with `Files\ReportFiles`: its rules, its question (which also says who may have it; asked when it is
+asked for, made and downloaded) and a `ReportTable`, which the three writers turn into PDF, Excel or CSV. The file lies in the
+folder of the workspace on the attachments disk, and `reports:prune-exports` deletes it at night after 24 hours. Limits are in
+`config/reports.php`.
+
+A cell that somebody typed is `Kind::Text`, and the writers keep a spreadsheet from running it. Amounts are never floats, in
+Excel neither: they are written as decimal text into the XML.
 
 ## Cash flow
 

@@ -165,12 +165,63 @@
       "spent_no_previous": "Nothing was spent by this day last month.",
       "total": "{amount} spent so far",
       "rest": "All others ({count})"
+    },
+    "make": {
+      "title": "Make a report",
+      "choices": "What the report is made of",
+      "show": {
+        "label": "Show",
+        "spending": "Spending",
+        "income": "Income",
+        "flow": "Money in and out"
+      },
+      "by": "By",
+      "from": "From",
+      "to": "To",
+      "accounts": {
+        "label": "Accounts",
+        "all": "All",
+        "archived": "{name} (archived)"
+      },
+      "heading": {
+        "in": "{what} in {when}",
+        "days": "{what}, {when}"
+      },
+      "empty": {
+        "spending": "Nothing was spent in these days.",
+        "income": "Nothing was received in these days.",
+        "flow": "Nothing was recorded in these days."
+      },
+      "in_and_out": "{income} in, {expense} out",
+      "overlapping": "What has several tags is in several lines, and once in the total.",
+      "not_counted": {
+        "title": "Lent and borrowed",
+        "note": "Not counted in the numbers above"
+      },
+      "file": {
+        "pdf": "PDF",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "save": "{format}: save this report as a file",
+        "making": "The file is being made. It is saved as soon as it is ready, so stay on this page.",
+        "saved": "Saved: {name}",
+        "failed": "The file could not be made. Try again.",
+        "gone": "This file is not there for you any more. Look at the report and save it again.",
+        "too_many": "Many files were made in a short time. Try again later."
+      }
     }
   },
   "dashboard": {
     "widgets": {
       "month_summary": "This month",
       "top_categories": "Where it went"
+    }
+  },
+  "activity": {
+    "actions": {
+      "report": {
+        "exported": "Saved a report as a file"
+      }
     }
   }
 }

@@ -2,6 +2,7 @@
 // Where the money went, month by month, and what the accounts had (packages/contracts/openapi/reports.yaml). View, period and
 // filters are in the address (useReportFilters()); every number is the API's.
 const { t } = useI18n()
+const localePath = useLocalePath()
 const { can } = useCapabilities()
 
 useHead({ title: () => t('reports.title') })
@@ -15,7 +16,11 @@ const filters = useReportFilters()
 
 <template>
   <div ref="root" tabindex="-1" class="outline-none">
-    <UiPageHeader :title="t('reports.title')" />
+    <UiPageHeader :title="t('reports.title')">
+      <template v-if="canView" #actions>
+        <UiButton variant="secondary" :to="localePath('/app/reports/make')" data-testid="make-report">{{ t('reports.make.title') }}</UiButton>
+      </template>
+    </UiPageHeader>
     <SettingsNoAccess v-if="!canView" />
     <div v-else class="flex flex-col gap-[18px] lg:gap-[22px]">
       <ReportTabs :of="filters" />

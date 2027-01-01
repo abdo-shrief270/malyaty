@@ -3,7 +3,6 @@ import type { TagSummary } from '#layers/categories/app/types/categories'
 import type { ContactSummary } from '#layers/contacts/app/types/contacts'
 import type { ReportFilters, ReportNarrowing } from '../composables/useReportFilters'
 
-
 // The period of a report and what narrows it down (useReportFilters()). Each view shows only the filters it has. A day is
 // taken over after a pause: it is typed a digit at a time.
 const props = defineProps<{ of: ReportFilters }>()
@@ -28,30 +27,8 @@ const periods = computed(() => reportPeriods.map((value) => ({ value, label: t(`
 const intervals = computed(() => (['month', 'week'] as const).map((value) => ({ value, label: t(`reports.interval.${value}`) })))
 
 // --- own days ---------------------------------------------------------------------------------------------------------
-const timers = new Set<number>()
-function typedDay(key: 'from' | 'to'): Ref<string> {
-  const read = (): string => (isReportDay(filters[key]) ? filters[key] : '')
-  const value = ref(read())
-  let timer: number | undefined
-  watch(value, (now) => {
-    window.clearTimeout(timer)
-    // Halfway through a year it is a day of the year 2.
-    if (now === filters[key] || (now && !isReportDay(now))) return
-    timer = window.setTimeout(() => (filters[key] = now), 400)
-    timers.add(timer)
-  })
-  watch(
-    () => filters[key],
-    () => {
-      window.clearTimeout(timer)
-      value.value = read()
-    },
-  )
-  return value
-}
-const from = typedDay('from')
-const to = typedDay('to')
-onBeforeUnmount(() => timers.forEach((timer) => window.clearTimeout(timer)))
+const from = useTypedDay(() => filters.from, (day) => (filters.from = day))
+const to = useTypedDay(() => filters.to, (day) => (filters.to = day))
 const problemText = computed(() => (problem.value && problem.value !== 'missing' ? t(`reports.period.${problem.value}`, { years: MAX_REPORT_YEARS }) : undefined))
 
 // --- records whose id is in the address ---------------------------------------------------------------------------------

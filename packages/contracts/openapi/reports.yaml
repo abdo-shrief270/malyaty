@@ -1,5 +1,5 @@
-# Reports (WP-107): where the money went, over time, and what the accounts had. Net worth, projects, cost centers,
-# departments, branches, the custom report and the export come with WP-304.
+# Reports (WP-107): where the money went, over time, and what the accounts had. And the report a member puts together, with the
+# files made of it (WP-304): the same numbers, grouped by anything that what was recorded belongs to. Net worth is in holdings.yaml.
 #
 # What counts. Posted transactions that the caller may see, by their day (`occurred_on`), in the workspace's base currency
 # (`base_amount`, the worth of each on its own day). Private transactions of other members are in no number, no share and no
@@ -31,7 +31,15 @@
 #
 # All reports need `reports.view`, which every system role has. It is enough for all of them: with it alone, without
 # `accounts.view`, a role reads what the accounts had and have together, and each one by itself, in the cash flow. Keep that in
-# mind for a custom role.
+# mind for a custom role. What a report is grouped by can need more (GET /reports/groups).
+#
+# The report a member makes. It adds up as the others do and has their filters, in `filter` of the body with the same names.
+# What it can be grouped by comes from the modules of the workspace: one that is off offers nothing, and neither does one whose
+# things the caller may not see. Texts in it (`name`) are in the language of the request, ready to be shown.
+#
+# Files. A file is made in the background, with the rights its member has at that moment, and only that member can have it. It
+# is kept for 24 hours. A member can ask for 20 in an hour and a workspace for 100 in a day; after that it is
+# `429 rate_limited` with `details.retry_after`. Whoever asks for the same file again while it is being made gets that one.
 openapi: 3.1.0
 info:
   title: Reports
@@ -269,6 +277,204 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
 
+  /reports/groups:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { $ref: "#/components/parameters/AcceptLanguage" }
+    get:
+      operationId: listReportGroups
+      summary: What a report can be grouped by
+      description: >-
+        Needs `reports.view`. Only what the caller can choose now: `category` and `month` always, `contact`, `account` and `tag`
+        with `contacts.view`, `accounts.view` and `categories.view`, and what the modules that are on add, such as `project`
+        and `cost_center` (with `view` of theirs and `transactions.view`).
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, name]
+                      additionalProperties: false
+                      properties:
+                        key: { type: string }
+                        name: { type: string, description: To be shown. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /reports/custom:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { $ref: "#/components/parameters/AcceptLanguage" }
+    post:
+      operationId: customReport
+      summary: Spending, income or both, grouped by anything
+      description: >-
+        Needs `reports.view`, and what the group needs. Changes nothing. Its numbers are those of `GET /reports/by-category` and
+        `GET /reports/trend` for the same question. A group the workspace has switched off is `403 module_disabled`, one the
+        caller may not see is `403 forbidden`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomReportQuestion" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomReportAnswer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /reports/projects:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { $ref: "#/components/parameters/AcceptLanguage" }
+    get:
+      operationId: reportByProject
+      summary: What each project brought in, cost and left
+      description: >-
+        The custom report with `show: flow` and `by: project`. Needs `reports.view`, `projects.view` and `transactions.view`, and
+        the module `projects`. The numbers of a project are those of `GET /projects/{id}/profitability`, for a period.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ReportFrom" }
+        - { $ref: "#/components/parameters/ReportTo" }
+        - { $ref: "#/components/parameters/ReportAccount" }
+        - { $ref: "#/components/parameters/ReportContact" }
+        - { $ref: "#/components/parameters/ReportTag" }
+        - { $ref: "#/components/parameters/ReportCategory" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomReportAnswer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /reports/cost-centers:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { $ref: "#/components/parameters/AcceptLanguage" }
+    get:
+      operationId: reportByCostCenter
+      summary: What each car or other asset cost
+      description: >-
+        The custom report with `show: spending` and `by: cost_center`. Needs `reports.view`, `cost_centers.view` and
+        `transactions.view`, and the module `cost_centers`. The amount of one is the `cost` in
+        `GET /cost-centers/{id}/summary` for the same period.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ReportFrom" }
+        - { $ref: "#/components/parameters/ReportTo" }
+        - { $ref: "#/components/parameters/ReportAccount" }
+        - { $ref: "#/components/parameters/ReportContact" }
+        - { $ref: "#/components/parameters/ReportTag" }
+        - { $ref: "#/components/parameters/ReportCategory" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomReportAnswer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /reports/export:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { $ref: "#/components/parameters/AcceptLanguage" }
+    post:
+      operationId: exportReport
+      summary: Ask for a report as a file
+      description: >-
+        Needs what the report itself needs. The body is the question of the report with its `report` and a `format`. The answer
+        comes at once, and the file is ready a few seconds later: ask `GET /exports/{id}` until it says so. The file is in the
+        language of the request.
+
+
+        `report: custom` takes the body of `POST /reports/custom`. `report: net_worth` is `GET /net-worth/history` with its
+        `months`, and needs the module `holdings` and `holdings.view`.
+
+
+        Every file has the lines of the report with a total, and what was lent and borrowed apart, as "not counted in the numbers
+        above". PDF is A4. Excel has one sheet with real numbers and days, from right to left in Arabic. CSV is UTF-8 with a byte
+        order mark, and its first line names the columns. Text that a spreadsheet would run as a formula is made harmless in both. A PDF
+        lists 1,000 lines at most and the others 10,000, with the rest in one line.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportExportRequest" }
+      responses:
+        "202":
+          description: It is being made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportExportAnswer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /exports/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showExport
+      summary: How far a file is
+      description: Needs `reports.view`. Only the caller's own; any other is `404`. So is one whose 24 hours are over.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportExportAnswer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /exports/{id}/download:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: downloadExport
+      summary: The file
+      description: >-
+        For whoever asked for it, as long as they may still see the report: a right or a module that is gone meanwhile is `403`.
+        `409 export_not_ready` while it is being made, or when it could not be made.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: "The file, to be saved (`Content-Disposition: attachment`)."
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            text/csv: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
 components:
   parameters:
     ReportFrom:
@@ -315,6 +521,130 @@ components:
       schema: { $ref: "#/components/schemas/Ulid" }
 
   schemas:
+    CustomReportQuestion:
+      type: object
+      required: [show, by]
+      properties:
+        show:
+          type: string
+          enum: [spending, income, flow]
+          description: "`flow` is money in and out: income, spending and what is left."
+        by: { type: string, description: A `key` of `GET /reports/groups`. }
+        from: { type: [string, "null"], format: date, description: "With `to`, as in the other reports. This month without them." }
+        to: { type: [string, "null"], format: date }
+        filter:
+          type: [object, "null"]
+          description: As `filter[...]` of the other reports. All given ones together.
+          properties:
+            account_id: { anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }] }
+            contact_id: { anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }] }
+            tag_id: { anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }] }
+            category_id: { anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }] }
+    CustomReportAnswer:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data:
+          type: object
+          required: [period, show, by, is_overlapping, total, entries, not_counted]
+          additionalProperties: false
+          properties:
+            period: { $ref: "#/components/schemas/ReportPeriod" }
+            show: { type: string, enum: [spending, income, flow] }
+            by:
+              type: object
+              required: [key, name]
+              additionalProperties: false
+              properties:
+                key: { type: string }
+                name: { type: string }
+            is_overlapping:
+              type: boolean
+              description: >-
+                True when something can be in several entries, which is so by tag: the entries come to more than `total` then.
+                Otherwise they come to it exactly.
+            total: { $ref: "#/components/schemas/CustomReportAmounts" }
+            entries:
+              type: array
+              description: >-
+                The biggest first (for `flow` by what came in and went out together), and months in their order, those without
+                anything included. A category has its children in it. At most 200: what is beyond them is in `others`.
+              items: { $ref: "#/components/schemas/CustomReportEntry" }
+            not_counted:
+              type: array
+              description: >-
+                What was lent, borrowed, paid back, paid for others or saved in a gam'eya in the same period and with the same
+                filters: in none of the numbers above. Only what there is. Empty with a filter on a category.
+              items:
+                type: object
+                required: [name, direction, amount]
+                additionalProperties: false
+                properties:
+                  name: { type: string }
+                  direction: { type: string, enum: [in, out] }
+                  amount: { $ref: "#/components/schemas/Money" }
+    CustomReportAmounts:
+      type: object
+      required: [amount, income, expense]
+      additionalProperties: false
+      properties:
+        amount: { $ref: "#/components/schemas/Money", description: "What was asked for. For `flow` what is left, `income` minus `expense`." }
+        income: { description: Only for `flow`., anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+        expense: { description: Only for `flow`., anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+    CustomReportEntry:
+      type: object
+      required: [type, id, name, period, amount, income, expense, share]
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum: [record, none, month, others]
+          description: >-
+            `record` has an `id`. `none` is what belongs to nothing, such as the lines without a category. `others` is the last
+            one: what is beyond the longest list, and what the caller may not see the name of.
+        id: { anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }] }
+        name: { type: string, description: To be shown. }
+        period:
+          description: "The days of a `month` that are in the report. Null for the others."
+          anyOf: [{ $ref: "#/components/schemas/ReportPeriod" }, { type: "null" }]
+        amount: { $ref: "#/components/schemas/Money" }
+        income: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+        expense: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+        share: { description: Null for `flow`., anyOf: [{ $ref: "#/components/schemas/ReportShare" }, { type: "null" }] }
+    ReportExportRequest:
+      type: object
+      required: [report, format]
+      properties:
+        report: { type: string, enum: [custom, net_worth] }
+        format: { type: string, enum: [pdf, xlsx, csv] }
+        show: { type: string, enum: [spending, income, flow], description: Required for `custom`. }
+        by: { type: string, description: Required for `custom`. }
+        from: { type: [string, "null"], format: date }
+        to: { type: [string, "null"], format: date }
+        filter: { type: [object, "null"], description: As in `CustomReportQuestion`. }
+        months: { type: integer, minimum: 1, maximum: 60, description: "For `net_worth`, as in `GET /net-worth/history`." }
+    ReportExportAnswer:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data:
+          type: object
+          required: [id, report, format, status, file_name, size, created_at, expires_at]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            report: { type: string }
+            format: { type: string, enum: [pdf, xlsx, csv] }
+            status:
+              type: string
+              enum: [queued, ready, failed]
+              description: "`failed` also when it took longer than five minutes. Ask for a new one then."
+            file_name: { type: string, description: What to save it as. }
+            size: { type: [integer, "null"], description: In bytes. Null until it is ready. }
+            created_at: { type: string, format: date-time }
+            expires_at: { type: [string, "null"], format: date-time, description: Null until it is ready. }
     ReportPeriod:
       type: object
       required: [from, to]
