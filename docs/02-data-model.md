@@ -434,10 +434,10 @@ shared_expense_shares [SharedExpenses] T
 
 ```
 branches [Branches] T SD
-  name | code? | is_archived bool
+  name | code? (unique) | is_archived bool | created_by?
 
-departments [Departments] T SD
-  parent_id? fk self | name | is_archived bool
+departments [Departments] T SD   -- two levels: a part has no parts
+  parent_id? fk self | name | is_archived bool | created_by?
 
 approval_policies [Approvals] T
   applies_to enum(expense,vendor_payment,custody_expense,expense_claim)
@@ -572,8 +572,9 @@ personal_access_tokens [ApiTokens]   (Sanctum table, extended)
   + workspace_id | abilities jsonb | last_used_at | expires_at?
 
 exports [Reports] T
-  user_id fk | kind enum(report) | params jsonb
-  status enum(queued,ready,failed) | attachment_id? | expires_at?
+  user_id fk | report ('custom', 'net_worth') | params jsonb   -- the question; rights are asked again when it is made and given away
+  format enum(pdf,xlsx,csv) | locale | name
+  status enum(queued,ready,failed) | disk? | path? | size? | expires_at?   -- a day; no attachment: it is only for whoever asked. disk and path are set before there is a file; failed too when an account or a holding was made private by somebody else
 ```
 
 ## O. Engagement

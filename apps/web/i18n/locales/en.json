@@ -219,6 +219,7 @@
     "widget_failed": "This card could not be shown.",
     "all_hidden": "You hid every card of this page.",
     "arrange": {
+      "cards": "Cards",
       "action": "Arrange",
       "title": "Arrange your home page",
       "text": "This is only your own view. Nobody else's home page changes.",
@@ -237,7 +238,7 @@
       "now_hidden": "{name}: hidden",
       "now_shown": "{name}: shown",
       "standard": "Standard order",
-      "standard_done": "The cards are in the standard order again.",
+      "standard_done": "Your home page is in the standard order again.",
       "done": "Your home page is arranged.",
       "failed": "Nothing was changed. {reason}",
       "unsure": "We do not know whether this was saved. Look at the page behind this, or save again.",

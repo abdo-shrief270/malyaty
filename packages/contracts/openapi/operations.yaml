@@ -202,7 +202,7 @@ components:
           type: string
           description: >-
             The name of the command or the job, such as `scheduled:process`, `account:purge`, `fetch_exchange_rates`,
-            `transactions:check-balances`, `analytics:prune`, `assistant:prune-photos`, `admin:close-expired-impersonations`,
+            `transactions:check-balances`, `analytics:prune`, `reports:prune-exports`, `assistant:prune-photos`, `admin:close-expired-impersonations`,
             `auth:clear-resets`, `queue:prune-failed` and `model:prune`. A later module can bring another: show its key when there is no text for it.
         every:
           type: string

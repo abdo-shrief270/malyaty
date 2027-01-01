@@ -80,6 +80,7 @@ it('builds navigation, dashboard, quick actions and fields from the modules that
         ->and($response->json('nav_more'))->toBe([['key' => 'invoices', 'module' => 'fx_invoices']])
         ->and(array_column($response->json('widgets'), 'size', 'key'))->toBe(['balance' => 'lg', 'ledger_total' => 'md', 'ledger_settings' => 'sm', 'projects_open' => 'sm'])
         ->and($response->json('quick_actions'))->toBe(['home.add', 'ledger.add', 'project.add'])
+        ->and($response->json('quick_actions_more'))->toBe([])
         ->and(fixturesOf($response->json('fields'), 'transaction.'))->toBe([
             'transaction.ledger' => true, 'transaction.project' => true, 'transaction.custody' => false,
         ]);
@@ -98,7 +99,20 @@ it('gives a viewer what they may see and nothing to add', function () {
         // The widget that needs `manage` is gone, and so are the quick actions, which all add something.
         ->and(array_column($response->json('widgets'), 'key'))->toBe(['balance', 'ledger_total', 'projects_open'])
         ->and($response->json('quick_actions'))->toBe([])
+        ->and($response->json('quick_actions_more'))->toBe([])
         ->and($response->json('fields')['transaction.project'])->toBeTrue();
+});
+
+it('offers the quick actions that are not among the member\'s own', function () {
+    $workspace = Tenants::workspace();
+    Features::enable($workspace, 'fx_ledger');
+    $client = Tenants::as($this, $workspace->owner, $workspace);
+    $client->putJson('/api/v1/me/ui-prefs', ['quick_actions' => ['ledger.add']])->assertOk();
+
+    $response = $client->getJson('/api/v1/me/capabilities')->assertOk()->assertContract();
+
+    expect($response->json('quick_actions'))->toBe(['ledger.add'])
+        ->and($response->json('quick_actions_more'))->toBe(['home.add']);
 });
 
 it('marks a module the member\'s role has nothing in as unavailable', function () {
@@ -185,6 +199,7 @@ it('applies what the member arranged for themself', function () {
         ->and($response->json('nav_more'))->toBe([])
         ->and(array_column($response->json('widgets'), 'key'))->toBe(['ledger_total'])
         ->and($response->json('quick_actions'))->toBe(['ledger.add', 'home.add'])
+        ->and($response->json('quick_actions_more'))->toBe([])
         ->and($response->json('fields')['transaction.project'])->toBeFalse()
         ->and($response->json('fields')['transaction.ledger'])->toBeTrue();
 

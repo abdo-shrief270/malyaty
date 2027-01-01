@@ -1,15 +1,18 @@
 <script setup lang="ts">
 // The month of the page, with the one before and the one after. Links, so that the address has the month and "back" works.
-const props = defineProps<{ month: string; now: string }>()
+//
+//   path    of another page that has a month
+//   ahead   how many months to come it has
+const props = withDefaults(defineProps<{ month: string; now: string; path?: string; ahead?: number }>(), { path: '/app/budgets', ahead: BUDGET_MONTHS_AHEAD })
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 
-const to = (month: string): string => localePath({ path: '/app/budgets', query: month === props.now ? {} : { month } })
+const to = (month: string): string => localePath({ path: props.path, query: month === props.now ? {} : { month } })
 const before = computed(() => addBudgetMonths(props.month, -1))
 const after = computed(() => addBudgetMonths(props.month, 1))
 const hasBefore = computed(() => isBudgetMonth(before.value))
-const hasAfter = computed(() => after.value <= addBudgetMonths(props.now, BUDGET_MONTHS_AHEAD))
+const hasAfter = computed(() => after.value <= addBudgetMonths(props.now, props.ahead))
 const link = 'touch-area inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink transition-colors hover:bg-line'
 </script>
 

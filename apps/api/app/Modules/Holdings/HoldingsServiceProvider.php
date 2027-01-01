@@ -14,8 +14,10 @@ use App\Modules\Holdings\Models\Holding;
 use App\Modules\Holdings\Models\MetalPrice;
 use App\Modules\Holdings\Support\Liabilities;
 use App\Modules\Holdings\Support\Liability;
+use App\Modules\Holdings\Support\NetWorthFile;
 use App\Modules\Holdings\Widgets\NetWorthWidget;
 use App\Modules\Kernel\Money\Money;
+use App\Modules\Reports\Files\ReportFiles;
 use App\Modules\Scheduled\Support\OpenDebt;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -46,6 +48,7 @@ final class HoldingsServiceProvider extends ServiceProvider
             $this->app->make(OpenDebt::class)->owedOn($userId, $days),
         ));
         $this->app->make(WidgetSources::class)->register('net_worth', NetWorthWidget::class);
+        $this->app->make(ReportFiles::class)->register('net_worth', NetWorthFile::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([FetchMetalPricesCommand::class]);

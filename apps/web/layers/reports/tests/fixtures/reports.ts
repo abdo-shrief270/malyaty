@@ -1,4 +1,4 @@
-import type { ByCategoryReport, CashFlow, CashFlowReport, Days, MonthSummary, ReportBucket, ReportCategory, ReportInterval, TopCategories, TrendReport } from '#layers/reports/app/types/reports'
+import type { ByCategoryReport, CashFlow, CashFlowReport, CustomEntry, CustomReport, Days, MonthSummary, ReportBucket, ReportCategory, ReportExport, ReportGroup, ReportInterval, TopCategories, TrendReport } from '#layers/reports/app/types/reports'
 import { categories, ids as categoryIds } from '../../../categories/tests/fixtures/categories'
 import { egp } from '../../../transactions/tests/fixtures/transactions'
 
@@ -129,3 +129,64 @@ export const topCategories: TopCategories = {
   rest: { count: 3, amount: egp(10_300), share: 83 },
 }
 export const noCategories: TopCategories = { ...topCategories, total: egp(0), categories: [], rest: null }
+
+// --- the report somebody puts together ----------------------------------------------------------------------------------
+export const groups: ReportGroup[] = [
+  { key: 'category', name: 'Category' },
+  { key: 'month', name: 'Month' },
+  { key: 'contact', name: 'Contact' },
+  { key: 'project', name: 'Project' },
+]
+const year: Days = { from: '2026-01-01', to: '2026-12-31' }
+const only = (amount: number) => ({ amount: egp(amount), income: null, expense: null })
+const spent = (name: string, amount: number, share: number, more: Partial<CustomEntry> = {}): CustomEntry => ({ type: 'record', id: `01k0000000000000000000${1000 + share}`, name, period: null, ...only(amount), share, ...more })
+export const notCounted: CustomReport['not_counted'] = [
+  { name: 'Lent', direction: 'out', amount: egp(500_000) },
+  { name: 'Paid back to you', direction: 'in', amount: egp(200_000) },
+  { name: 'Borrowed', direction: 'in', amount: egp(800_000) },
+]
+
+export const customSpending: CustomReport = {
+  period: year,
+  show: 'spending',
+  by: groups[0]!,
+  is_overlapping: false,
+  total: only(30_800_000),
+  entries: [
+    spent('Rent', 10_800_000, 3506),
+    spent('Groceries', 6_640_000, 2156),
+    spent('School', 4_200_000, 1364),
+    spent('Transport and car', 3_140_000, 1019),
+    spent('Home bills', 2_580_000, 838),
+    spent('Eating out', 2_190_000, 711),
+    spent('Clothes', 1_250_000, 406),
+  ],
+  not_counted: notCounted,
+}
+
+export const customFlow: CustomReport = {
+  period: { from: '2026-11-01', to: '2026-12-31' },
+  show: 'flow',
+  by: groups[1]!,
+  is_overlapping: false,
+  total: { amount: egp(900_000), income: egp(2_500_000), expense: egp(1_600_000) },
+  entries: [
+    { type: 'month', id: null, name: 'November 2026', period: { from: '2026-11-01', to: '2026-11-30' }, amount: egp(-100_000), income: egp(500_000), expense: egp(600_000), share: null },
+    { type: 'month', id: null, name: 'December 2026', period: { from: '2026-12-01', to: '2026-12-31' }, amount: egp(1_000_000), income: egp(2_000_000), expense: egp(1_000_000), share: null },
+  ],
+  not_counted: [],
+}
+
+export const nothingCustom: CustomReport = { ...customSpending, total: only(0), entries: [], not_counted: [] }
+
+export const queuedFile: ReportExport = {
+  id: '01k00000000000000000000f11',
+  report: 'custom',
+  format: 'pdf',
+  status: 'queued',
+  file_name: 'spending-by-category-2026-01-01-to-2026-12-31.pdf',
+  size: null,
+  created_at: '2026-12-22T09:00:00Z',
+  expires_at: null,
+}
+export const readyFile: ReportExport = { ...queuedFile, status: 'ready', size: 24_000, expires_at: '2026-12-23T09:00:00Z' }

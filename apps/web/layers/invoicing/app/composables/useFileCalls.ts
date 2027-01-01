@@ -2,7 +2,7 @@ import type { ApiData } from '~/types/api'
 import type { InvoiceSettings } from '../types/invoicing'
 
 /**
- * The two calls about invoices that are not JSON: the PDF, and the logo. The shell's client only speaks JSON, so this makes
+ * The calls about invoices that are not JSON: the PDF, and the logo. And any other file that needs the header of the workspace. The shell's client only speaks JSON, so this makes
  * the same client (createApiClients) with a `fetch` of its own. Everything else about the call is the client's business: the
  * workspace header, the CSRF cookie, the check of who is signed in, the shape of errors. What it is wired to is that of
  * app/plugins/api.ts; keep the two in step (as useAttachmentRequest() does).
@@ -31,7 +31,8 @@ export function useFileCalls() {
       fetch,
     }).workspace
 
-  async function pdf(id: string, signal?: AbortSignal): Promise<Blob> {
+  /** Any file of the workspace. Whatever the server says it is, it is shown or saved as this type and as nothing else. */
+  async function file(path: string, type: string, signal?: AbortSignal): Promise<Blob> {
     let content: ArrayBuffer | null = null
     const client = clientWith(async (input, init) => {
       const response = await globalThis.fetch(input, init)
@@ -39,11 +40,12 @@ export function useFileCalls() {
       content = await response.arrayBuffer()
       return new Response(null, { status: 204, headers: response.headers })
     })
-    await client.get(`/invoices/${id}/pdf`, { signal })
+    await client.get(path, { signal })
     if (!content) throw new ApiError(200, 'invalid_response', '')
-    // Whatever the server says it is, it is shown as a PDF and as nothing else.
-    return new Blob([content], { type: 'application/pdf' })
+    return new Blob([content], { type })
   }
+
+  const pdf = (id: string, signal?: AbortSignal): Promise<Blob> => file(`/invoices/${id}/pdf`, 'application/pdf', signal)
 
   async function putLogo(file: File): Promise<InvoiceSettings> {
     const form = new FormData()
@@ -52,5 +54,5 @@ export function useFileCalls() {
     return (await client.put<ApiData<InvoiceSettings>>('/invoice-settings/logo')).data
   }
 
-  return { pdf, putLogo }
+  return { file, pdf, putLogo }
 }

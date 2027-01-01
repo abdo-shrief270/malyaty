@@ -237,9 +237,10 @@ The answer names what goes out in groups: bills, card, gam'eya, loans and
 instalments, dues, goals, and what waits.
 
 What-if scenarios are lists of adjustments applied to the contributor output
-before projection. The debt planner (not built) reads loans, card balances and
-installment plans and simulates snowball and avalanche orders with an
-optional extra monthly payment.
+before projection. The debt planner (`planning`, `GET /debt-plan`) reads loans,
+card balances, installment plans and money owed to people, and simulates
+snowball and avalanche orders month by month with an optional extra monthly
+payment. It stores nothing. `Modules/Planning/README.md` has its rules.
 
 ## 11. Budgets
 

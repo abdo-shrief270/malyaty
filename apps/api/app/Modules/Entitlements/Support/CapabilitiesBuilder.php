@@ -118,10 +118,11 @@ final class CapabilitiesBuilder
         $widgets = $this->arrange(array_values(array_filter($widgets, fn (array $widget) => ! in_array($widget['key'], $hiddenWidgets, true))), $layout['order'] ?? []);
 
         // A member who picked their quick actions gets those, as far as they are still allowed.
+        $allActions = array_values(array_unique($quickActions));
         if ($prefs->quick_actions !== []) {
             $quickActions = array_values(array_intersect($prefs->quick_actions, $quickActions));
         } elseif ($workspace !== null) {
-            $quickActions = PersonaDefaults::quickActions($workspace, array_values(array_unique($quickActions)));
+            $quickActions = PersonaDefaults::quickActions($workspace, $allActions);
         }
 
         $fields = [];
@@ -137,6 +138,7 @@ final class CapabilitiesBuilder
             'nav_more' => array_map(fn (array $entry) => ['key' => $entry['key'], 'module' => $entry['module']], $navMore),
             'widgets' => $widgets,
             'quick_actions' => array_values(array_unique($quickActions)),
+            'quick_actions_more' => array_values(array_diff($allActions, $quickActions)),
             'fields' => $fields,
         ];
     }

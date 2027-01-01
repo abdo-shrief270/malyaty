@@ -15,7 +15,7 @@ final class PersonaDefaults
     private const array MODULES = [
         'essentials' => ['assistant', 'scheduled', 'budgets', 'goals', 'people_ledger', 'shared_expenses', 'forecast', 'calendar', 'planning'],
         'freelancer' => ['assistant', 'scheduled', 'multi_currency', 'projects', 'invoicing', 'budgets', 'goals', 'people_ledger', 'forecast', 'calendar', 'planning'],
-        'business' => ['assistant', 'scheduled'],
+        'business' => ['assistant', 'scheduled', 'departments'],
     ];
 
     /** Navigation entries that come first. The phone app shows four of them. */

@@ -196,6 +196,8 @@ export interface Capabilities {
   nav_more: CapabilityNavMoreEntry[]
   widgets: CapabilityWidget[]
   quick_actions: string[]
+  /** What the member may add to them. */
+  quick_actions_more: string[]
   fields: Record<string, boolean>
   limits: Record<string, CapabilityLimit>
 }

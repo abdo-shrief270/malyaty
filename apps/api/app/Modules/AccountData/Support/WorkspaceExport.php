@@ -9,6 +9,7 @@ use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Attachments\Support\FileName;
 use App\Modules\Attachments\Support\FileType;
 use App\Modules\Auth\Models\User;
+use App\Modules\Branches\Models\Branch;
 use App\Modules\Budgets\Models\Budget;
 use App\Modules\Budgets\Models\EnvelopeAllocation;
 use App\Modules\Categories\Models\Category;
@@ -25,6 +26,7 @@ use App\Modules\CreditCards\Support\CardLedger;
 use App\Modules\CreditCards\Support\StatementState;
 use App\Modules\Currency\Models\Currency;
 use App\Modules\Currency\Support\ExchangeRates;
+use App\Modules\Departments\Models\Department;
 use App\Modules\Goals\Models\Goal;
 use App\Modules\Goals\Models\GoalContribution;
 use App\Modules\Holdings\Models\Holding;
@@ -51,6 +53,7 @@ use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -131,6 +134,7 @@ final class WorkspaceExport
         if ($this->context->can('cost_centers.view')) {
             $this->costCenters($user, $own, $folder);
         }
+        $this->branchesAndDepartments($own, $folder);
         if ($this->context->can('planning.view')) {
             $this->scenarios($user, $folder);
         }
@@ -359,6 +363,30 @@ final class WorkspaceExport
         $csv->close();
     }
 
+    /**
+     * Only a company has them. Without any there is no file.
+     *
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function branchesAndDepartments(\Closure $own, string $folder): void
+    {
+        /** @var Collection<int, Branch> $branches */
+        $branches = $this->context->can('branches.view') ? $own(Branch::query())->orderBy('id')->get() : collect();
+        if ($branches->isNotEmpty()) {
+            $csv = $this->csv($folder, 'branches', ['id', 'name', 'code', 'archived']);
+            $branches->each(fn (Branch $branch) => $csv->add([$branch->id, $branch->name, $branch->code, $branch->is_archived]));
+            $csv->close();
+        }
+        /** @var Collection<int, Department> $departments */
+        $departments = $this->context->can('departments.view') ? $own(Department::query())->orderBy('id')->get() : collect();
+        if ($departments->isNotEmpty()) {
+            $names = Department::query()->pluck('name', 'id');
+            $csv = $this->csv($folder, 'departments', ['id', 'name', 'parent', 'archived']);
+            $departments->each(fn (Department $department) => $csv->add([$department->id, $department->name, $names->get((string) $department->parent_id), $department->is_archived]));
+            $csv->close();
+        }
+    }
+
     /** Their own what-if scenarios, with a row for each change. Nobody has those of somebody else. A scheduled item they do not see has no name. */
     private function scenarios(User $user, string $folder): void
     {
@@ -542,7 +570,9 @@ final class WorkspaceExport
         $base = $this->context->requireWorkspace()->baseCurrency();
         // A row for each line: a transaction that is split over categories has several, with the same id.
         $csv = $this->csv($folder, 'transactions', ['id', 'date', 'type', 'direction', 'status', 'account', 'currency', 'amount', 'base_currency', 'base_amount',
-            'category', 'contact', 'description', 'note', 'tags', 'transfer_id', 'private', 'void_reason', 'recorded_by', 'recorded_at']);
+            'category', 'contact', 'description', 'note', 'tags', 'transfer_id', 'private', 'void_reason', 'recorded_by', 'recorded_at', 'branch', 'department']);
+        $branches = $this->context->can('branches.view') ? Branch::query()->pluck('name', 'id') : collect();
+        $departments = $this->context->can('departments.view') ? Department::query()->pluck('name', 'id') : collect();
         $query = Transaction::query()->visibleTo($user)->with(['account', 'contact', 'lines.category', 'tags', 'creator']);
         /** @var Transaction $transaction */
         foreach ($own($query)->lazyById(500) as $transaction) {
@@ -555,6 +585,7 @@ final class WorkspaceExport
                     $line->category?->name, $transaction->contact?->name, $transaction->description, $line->note,
                     $transaction->tags->pluck('name')->implode(', '), $transaction->transfer_group_id, $transaction->isPrivate(), $transaction->void_reason,
                     $transaction->creator?->name, $transaction->created_at->toIso8601ZuluString(),
+                    $branches->get((string) $transaction->branch_id), $departments->get((string) $line->department_id),
                 ]);
             }
         }

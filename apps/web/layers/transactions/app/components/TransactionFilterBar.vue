@@ -163,6 +163,8 @@ const dayClasses = 'min-h-11 w-full rounded-field border bg-ground px-4 text-bod
       <ContactPicker v-if="can('contacts.view')" :model-value="contact" :create="false" :label="t('transactions.form.contact')" @update:model-value="setContact" />
       <ProjectPicker v-if="can('projects.view')" :model-value="project" :label="t('transactions.form.project')" @update:model-value="setProject" />
       <CostCenterPicker v-if="can('cost_centers.view')" :model-value="costCenter" :label="t('transactions.form.cost_center')" @update:model-value="setCostCenter" />
+      <BranchPicker v-if="can('branches.view')" :model-value="filters.branch || null" :label="t('transactions.form.branch')" @update:model-value="(id) => (filters.branch = id ?? '')" />
+      <DepartmentPicker v-if="can('departments.view')" :model-value="filters.department || null" :label="t('transactions.form.department')" @update:model-value="(id) => (filters.department = id ?? '')" />
       <UiField v-slot="{ id: field, describedBy }" :label="t('transactions.filter.from')">
         <input :id="field" v-model="from" type="date" name="from" :min="FIRST_ENTRY_DAY" :max="LAST_ENTRY_DAY" :aria-describedby="describedBy" :class="[dayClasses, 'border-muted/70']">
       </UiField>

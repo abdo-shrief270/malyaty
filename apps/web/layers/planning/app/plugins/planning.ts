@@ -1,5 +1,6 @@
-import { Pencil } from '@lucide/vue'
+import { Flag, Pencil } from '@lucide/vue'
 
 export default defineNuxtPlugin(() => {
-  registerIcons({ pencil: Pencil })
+  registerIcons({ flag: Flag, pencil: Pencil })
+  registerNav({ debts: { label: 'debts.title' } })
 })

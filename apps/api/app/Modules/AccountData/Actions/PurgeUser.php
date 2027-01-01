@@ -27,8 +27,10 @@ final class PurgeUser
                 return false;
             }
 
-            foreach (DB::table('data_exports')->where('user_id', $userId)->whereNotNull('path')->get(['disk', 'path']) as $file) {
-                StoredFiles::delete((string) $file->disk, (string) $file->path);
+            foreach (['data_exports', 'exports'] as $table) {
+                foreach (DB::table($table)->where('user_id', $userId)->whereNotNull('path')->get(['disk', 'path']) as $file) {
+                    StoredFiles::delete((string) $file->disk, (string) $file->path);
+                }
             }
             // All of it was theirs alone. What they paid is an expense like any other.
             DB::table('zakat_profiles')->where('owner_user_id', $userId)->delete();
@@ -44,7 +46,7 @@ final class PurgeUser
             // What Claude cost stays in the bill, and no longer says for whom or where.
             DB::table('ai_jobs')->where('user_id', $userId)->update(['user_id' => null, 'workspace_id' => null]);
             // What only they have ever seen.
-            foreach (['calendar_feeds', 'forecast_scenarios'] as $table) {
+            foreach (['calendar_feeds', 'forecast_scenarios', 'exports'] as $table) {
                 DB::table($table)->where('user_id', $userId)->delete();
             }
             // What only their own spending reached.

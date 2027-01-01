@@ -40,6 +40,12 @@ export function applyArrangement(layout: Layout, shown: string[], wanted: Arrang
   }
 }
 
+/** The member's quick actions with these as wanted: new ones come last, and what this app does not know or is off now stays. */
+export function chosenActions(own: string[], wanted: ArrangedWidget[]): string[] {
+  const off = wanted.filter((action) => action.hidden).map((action) => action.key)
+  return [...own.filter((key) => !off.includes(key)), ...wanted.filter(({ key, hidden }) => !hidden && !own.includes(key)).map((action) => action.key)]
+}
+
 /** The same with the widget one place up or down; null when there is none on that side. */
 export function movedWidget(widgets: ArrangedWidget[], key: string, step: -1 | 1): ArrangedWidget[] | null {
   const keys = widgets.map((widget) => widget.key)

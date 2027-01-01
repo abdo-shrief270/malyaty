@@ -31,7 +31,15 @@ const start = useLoad(async () => {
   if (asked('template')) {
     const { data: template } = await api.get<ApiData<TransactionTemplate>>(`/templates/${encodeURIComponent(asked('template'))}`)
     const [contact, tags] = await Promise.all([names.contact(template.payload.contact_id), names.tags(template.payload.tag_ids)])
-    return { template, draft: draftOfTemplate(template.payload, contact, tags) }
+    const draft = draftOfTemplate(template.payload, contact, tags)
+    // What a feature that is off now has in it: the API takes nothing new for that.
+    if (!field('transaction.branch')) draft.branch = null
+    for (const line of draft.lines) {
+      if (!field('transaction.project')) delete line.project
+      if (!field('transaction.cost_center')) delete line.costCenter
+      if (!field('transaction.department')) delete line.department
+    }
+    return { template, draft }
   }
   const draft = emptyDraft(oneOf(asked('type'), transactionTypes) ?? 'expense')
   const account = accounts.find(asked('account'))
