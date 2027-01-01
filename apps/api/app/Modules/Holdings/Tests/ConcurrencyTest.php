@@ -59,19 +59,21 @@ it('keeps one estimate a day and one plan for a holding', function () {
 });
 
 it('never lets them wait for each other', function () {
-    $plan = function (int $seed): array {
+    $safe = Accounts::make($this->workspace, ['visibility' => 'private']);
+    $secret = holdingOf($this->workspace, ['type' => 'certificate', 'name' => 'Secret', 'visibility' => 'private', 'return_rate' => '12', 'payout_frequency' => 'monthly', 'matures_on' => '2028-10-15', 'payout_account_id' => $safe->id]);
+    $plan = function (int $seed) use ($safe, $secret): array {
         $random = new Randomizer(new Mt19937($seed));
         $pick = fn (array $from) => $from[$random->getInt(0, count($from) - 1)];
         $accounts = [$this->account->id, $this->other->id];
 
         return array_map(fn () => match ($random->getInt(0, 8)) {
             0 => ['value', $this->car->id, $random->getInt(1, 99)],
-            1 => ['rate', $this->certificate->id, (string) $random->getInt(1, 30)],
+            1 => ['rate', $pick([$this->certificate->id, $secret->id]), (string) $random->getInt(1, 30)],
             2 => ['into', $this->certificate->id, $pick($accounts)],
             3 => ['end', $this->certificate->id, $pick([true, false])],
-            4 => ['plan', $this->certificate->id, $pick([true, true, false])],
+            4 => ['plan', $pick([$this->certificate->id, $secret->id]), $pick([true, true, false])],
             5 => ['process', ''],
-            6 => [$pick(['hide', 'share']), $pick($accounts)],
+            6 => [$pick(['hide', 'share']), $pick([...$accounts, $safe->id])],
             7 => ['expense', $pick($accounts), 5],
             8 => ['transfer', ...$pick([$accounts, array_reverse($accounts)]), 5],
         }, range(1, 40));
@@ -79,4 +81,6 @@ it('never lets them wait for each other', function () {
     $asides = array_map(fn (int $seed) => workAside($this->workspace, $plan($seed)), range(1, 4));
     $answers = array_merge(...array_map(answersOf(...), $asides));
     expect(count(array_keys($answers, 'ok', true)))->toBeGreaterThan(60);
+    // Whatever came first, nobody reads in a shared plan what only its owner has.
+    expect(Tenants::within($this->workspace, fn () => ScheduledItem::query()->where('title', 'Secret')->where('visibility', 'workspace')->count()))->toBe(0);
 });
