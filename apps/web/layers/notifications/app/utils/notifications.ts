@@ -12,6 +12,8 @@ const PAGES: Record<string, string> = {
 
 /** The page of what a notification is about, without the language prefix. Null for a kind this app does not know (yet). */
 export function targetPath(target: NotificationTarget | null | undefined): string | null {
+  // The plan of a month, which shows what was planned then: limits, envelopes or parts, and the limits of projects.
+  if (target?.kind === 'budget_month') return /^\d{4}-(0[1-9]|1[0-2])$/.test(target.id) ? `/app/budgets?month=${target.id}` : null
   if (!target || !Object.hasOwn(PAGES, target.kind) || !/^[0-9a-z]{26}$/i.test(target.id)) return null
   return `${PAGES[target.kind]}/${target.id}`
 }

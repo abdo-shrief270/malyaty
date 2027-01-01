@@ -2,6 +2,7 @@
 
 export interface NotificationTarget {
   kind: string
+  /** For `budget_month` the month, `2026-12`. */
   id: string
 }
 

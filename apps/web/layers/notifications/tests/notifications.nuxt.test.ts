@@ -154,6 +154,18 @@ describe('the list', () => {
     expect(bell(view)).toBe('1')
   })
 
+  it.each([['/en/app', 'en'], ['/app', 'ar']] as const)('opens the plan of the month a limit belongs to, under %s', async (prefix, language) => {
+    const api = new NotificationsApi()
+    const notice = data.budgetNotice(language, '2026-11')
+    api.told[shell.ids.personal] = () => [notice]
+    const view = await openPage(`${prefix}/notifications`, api)
+    expect(words(view, notice.id)).toContain(notice.title)
+    expect(row(view, notice.id).find('svg.lucide-gauge').exists()).toBe(true)
+    expect(row(view, notice.id).get('a').attributes('href')).toBe(`${prefix}/budgets?month=2026-11`)
+    await tap(view, notice.id)
+    expect(api.calls('POST', `/notifications/${notice.id}/read`)).toHaveLength(1)
+  })
+
   it('only marks one of a kind it does not know, and one without anything to open', async () => {
     const api = new NotificationsApi()
     const strange = data.notification('01jnote0000000000000000050', 'Budget is used up', { type: 'budget.over', icon: 'sparkles', tone: 'strange' as 'neutral', target: { kind: 'budget', id: ids.rent }, created_at: '2026-12-22T07:00:00Z', read_at: null })
@@ -259,6 +271,18 @@ describe('the page a push leads to', () => {
     await arrive(`/en/app/scheduled/${target.id}`)
     expect(api.calls('POST', `/notifications/${ids.rent}/read`)).toHaveLength(1)
     expect(bell(view)).toBe('1')
+  })
+
+  it('opens the plan of a month', async () => {
+    await openPage(at({ workspace: shell.ids.personal, notification: ids.budget, kind: 'budget_month', id: '2026-11' }), new NotificationsApi())
+    await arrive('/en/app/budgets?month=2026-11')
+  })
+
+  it('goes to the workspace first, with the month of a plan too', async () => {
+    const view = await openPage('/en/app/accounts', new NotificationsApi())
+    await useRouter().push(at({ workspace: shell.ids.shop, kind: 'budget_month', id: '2026-11' }))
+    await arrive('/en/app/budgets?month=2026-11')
+    expect(view.text('current-workspace')).toBe('Al Noor Shop')
   })
 
   it('goes to the workspace first, and asks for nothing in the wrong one', async () => {

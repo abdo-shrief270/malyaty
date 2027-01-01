@@ -23,6 +23,12 @@ describe('targetPath', () => {
     ['project', '/app/projects/'],
   ])('%s opens its page', (kind, path) => expect(targetPath({ kind, id })).toBe(path + id))
 
+  it('opens the plan of a month, and nothing for what is no month', () => {
+    expect(targetPath({ kind: 'budget_month', id: '2026-12' })).toBe('/app/budgets?month=2026-12')
+    for (const wrong of ['2026-13', '2026-1', '2026-12-01', '2026-12&x=1', id, '']) expect(targetPath({ kind: 'budget_month', id: wrong }), wrong).toBeNull()
+    expect(targetPath({ kind: 'due', id: '2026-12' })).toBeNull()
+  })
+
   it('knows nothing else', () => {
     expect(targetPath(null)).toBeNull()
     for (const kind of ['budget', '', 'toString', '__proto__']) expect(targetPath({ kind, id }), kind).toBeNull()

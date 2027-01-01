@@ -13,6 +13,7 @@ export const ids = {
   salary: id(5),
   fridge: id(6),
   gone: id(7),
+  budget: id(8),
   computer: id(41),
   phone: id(42),
 }
@@ -71,6 +72,12 @@ export const notifications = (language: 'ar' | 'en' = 'en'): AppNotification[] =
   ]
 }
 
+/** A limit that is nearly used. Not in the list above. */
+export const budgetNotice = (language: 'ar' | 'en' = 'en', month = '2026-12'): AppNotification => {
+  const [title, body] = language === 'en' ? ['80% of the limit for Groceries is used', 'Spent in December'] : ['استُخدم 80% من حد البقالة', 'المصروف في ديسمبر']
+  return notification(ids.budget, title!, { type: 'budget.threshold', icon: 'gauge', body, amount: egp(480_000), target: { kind: 'budget_month', id: month }, created_at: '2026-12-22T08:00:00Z', read_at: null })
+}
+
 const groups = {
   en: [
     ['scheduled_soon', 'Before a bill or rent', '1 day before'],
@@ -79,6 +86,7 @@ const groups = {
     ['dues', 'Money owed', 'Before the day and when it is late'],
     ['invoices', 'Invoices', 'Late, or paid'],
     ['attachments', 'Warranties and papers', '14 days before they end'],
+    ['budgets', 'Budgets', 'When a limit is nearly or all used'],
   ],
   ar: [
     ['scheduled_soon', 'قبل موعد فاتورة أو إيجار', 'قبل يوم واحد'],
@@ -87,6 +95,7 @@ const groups = {
     ['dues', 'لك وعليك', 'قبل الموعد وعند التأخر'],
     ['invoices', 'الفواتير', 'عند التأخر أو الدفع'],
     ['attachments', 'الضمانات والأوراق', 'قبل انتهائها بـ14 يومًا'],
+    ['budgets', 'الميزانية', 'عند اقتراب الحد أو استخدامه كله'],
   ],
 } as const
 
