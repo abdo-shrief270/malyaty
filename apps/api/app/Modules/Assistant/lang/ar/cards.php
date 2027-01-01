@@ -23,6 +23,7 @@ return [
         'new_goal' => 'هدف جديد', 'change_goal' => 'تعديل هذا الهدف', 'delete_goal' => 'حذف هذا الهدف؟', 'put_aside' => 'مبلغ تضعه جانبًا', 'take_back' => 'التراجع عن هذا المبلغ؟',
         'lent' => 'سلفة منك', 'borrowed' => 'سلفة عليك', 'cancel_loan' => 'إلغاء هذه السلفة؟',
         'split_expense' => 'مصروف مقسوم', 'change_split' => 'تعديل التقسيم', 'remove_split' => 'إزالة التقسيم؟', 'cancel_split' => 'إزالة التقسيم وإلغاء المصروف؟',
+        'new_scenario' => 'حفظ التجربة', 'change_scenario' => 'تعديل التجربة', 'delete_scenario' => 'حذف هذه التجربة؟', 'what_counts' => 'ما يُحسب في «تقدر تصرف»',
     ],
     'verbs' => [
         'save' => ['button' => 'حفظ', 'done' => 'تم الحفظ'],
@@ -56,6 +57,8 @@ return [
         'goal' => 'الهدف', 'target' => 'المبلغ الذي تحتاجه', 'needed_on' => 'متى تحتاجه', 'each_month' => 'كل شهر', 'kept_in' => 'محفوظ في', 'goal_status' => 'الحالة', 'saved' => 'ادخرت', 'missing' => 'بقي', 'out_of' => 'من', 'recorded' => 'مبلغها', 'note' => 'ملاحظة',
         'from_account' => 'من الحساب', 'into_account' => 'إلى الحساب', 'pay_back_on' => 'موعد السداد',
         'own_part' => 'نصيبك', 'owes_you' => 'لك عند', 'part' => 'النصيب', 'owes_nothing' => 'لم يعد عليه شيء', 'split_method' => 'طريقة التقسيم', 'group' => 'ضمن',
+        'purchase' => 'شراء', 'monthly_in' => 'دخل شهري جديد', 'monthly_out' => 'مصروف شهري جديد', 'change_item' => 'يتغير', 'leave_out' => 'يتوقف', 'from_month' => 'من شهر',
+        'card_payment' => 'بطاقات الائتمان', 'goals_count' => 'احسب الأهداف',
     ],
     'notes' => [
         'stays_cancelled' => 'يبقى في قائمتك، وعليه علامة ملغى.',
@@ -93,6 +96,9 @@ return [
         'only_own_part' => 'نصيبك فقط يُحسب من مصروفاتك. وما يرده الآخرون ليس دخلًا.',
         'split_removed' => 'لا يبقى على أحد نصيب منه، ويُحسب كله من مصروفاتك.',
         'split_cancelled' => 'لا يبقى على أحد نصيب منه، ويعود المال إلى الحساب. ويبقى المصروف في قائمتك، وعليه علامة ملغى.',
+        'only_a_try' => 'هذه تجربة فقط: لا يُشترى شيء ولا يُسجّل، ولا يتغير أي رصيد.',
+        'scenario_gone' => 'تُحذف التجربة فقط. أموالك وما يتكرر يبقى كما هو.',
+        'counts_for_all' => 'هذا لكل من في مساحة العمل. يغيّر ما يقول التطبيق إنك تقدر تصرفه، ولا يغيّر أموالك.',
     ],
     // The six Arabic forms: none, one, two, a few, many, the rest.
     'rhythm' => [
@@ -134,5 +140,9 @@ return [
         'budget_group' => ['needs' => 'الضروريات', 'wants' => 'الرغبات', 'savings' => 'الادخار'],
         'goal_status' => ['active' => 'تدّخر له', 'reached' => 'وصلت إليه', 'archived' => 'مؤرشف'],
         'split_method' => ['equal' => 'بالتساوي', 'exact' => 'بالمبلغ', 'percent' => 'بالنسبة'],
+        'purchase' => ['unnamed' => 'شيء'], 'monthly_in' => ['unnamed' => 'شيء'], 'monthly_out' => ['unnamed' => 'شيء'],
+        'change_item' => ['unnamed' => 'شيء لم يعد موجودًا'], 'leave_out' => ['unnamed' => 'شيء لم يعد موجودًا'],
+        'card_payment' => ['full' => 'كل المبلغ المستحق', 'minimum' => 'أقل مبلغ مطلوب'],
+        'goals_count' => ['yes' => 'نعم', 'no' => 'لا'],
     ],
 ];

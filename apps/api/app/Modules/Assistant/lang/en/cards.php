@@ -24,6 +24,7 @@ return [
         'new_goal' => 'New goal', 'change_goal' => 'Change this goal', 'delete_goal' => 'Delete this goal?', 'put_aside' => 'Put money aside', 'take_back' => 'Take this out of the goal?',
         'lent' => 'Money you lend', 'borrowed' => 'Money you borrow', 'cancel_loan' => 'Cancel this loan?',
         'split_expense' => 'Shared cost', 'change_split' => 'Change how it is shared', 'remove_split' => 'Remove the split?', 'cancel_split' => 'Remove the split and the expense?',
+        'new_scenario' => 'Keep this try', 'change_scenario' => 'Change what you tried', 'delete_scenario' => 'Delete this try?', 'what_counts' => 'What counts in "You can spend"',
     ],
     // On the button of the card, and in the line that stays when it is done.
     'verbs' => [
@@ -58,6 +59,8 @@ return [
         'goal' => 'Goal', 'target' => 'How much you need', 'needed_on' => 'When you need it', 'each_month' => 'Each month', 'kept_in' => 'Kept in', 'goal_status' => 'Status', 'saved' => 'You have saved', 'missing' => 'Still to save', 'out_of' => 'From', 'recorded' => 'Its amount', 'note' => 'Note',
         'from_account' => 'From the account', 'into_account' => 'Into the account', 'pay_back_on' => 'To be paid back by',
         'own_part' => 'Your part', 'owes_you' => 'Owes you', 'part' => 'Their part', 'owes_nothing' => 'Owes nothing any more', 'split_method' => 'How it is shared', 'group' => 'Belongs to',
+        'purchase' => 'Buy', 'monthly_in' => 'New income each month', 'monthly_out' => 'New cost each month', 'change_item' => 'Changes', 'leave_out' => 'Stops', 'from_month' => 'From',
+        'card_payment' => 'Credit cards', 'goals_count' => 'Count my goals',
     ],
     'notes' => [
         'stays_cancelled' => 'It stays in your list, marked as cancelled.',
@@ -95,6 +98,9 @@ return [
         'only_own_part' => 'Only your part counts as your spending. What the others pay back is no income.',
         'split_removed' => 'Nobody owes you a part of it any more, and all of it counts as your own spending.',
         'split_cancelled' => 'Nobody owes you a part of it any more, and the money is back in the account. The expense stays in your list, marked as cancelled.',
+        'only_a_try' => 'This is only a try: nothing is bought or recorded, and no balance changes.',
+        'scenario_gone' => 'Only the try goes away. Your money and what repeats stay as they are.',
+        'counts_for_all' => 'This is for everybody in the workspace. It changes what the app says you can spend, not your money.',
     ],
     'rhythm' => [
         'weekly' => 'Every week|Every :count weeks', 'monthly' => 'Every month|Every :count months', 'quarterly' => 'Every 3 months|Every :count quarters',
@@ -132,5 +138,9 @@ return [
         'budget_group' => ['needs' => 'Needs', 'wants' => 'Wants', 'savings' => 'Savings'],
         'goal_status' => ['active' => 'Saving for it', 'reached' => 'Reached', 'archived' => 'Put away'],
         'split_method' => ['equal' => 'Equally', 'exact' => 'By amount', 'percent' => 'By percent'],
+        'purchase' => ['unnamed' => 'Something'], 'monthly_in' => ['unnamed' => 'Something'], 'monthly_out' => ['unnamed' => 'Something'],
+        'change_item' => ['unnamed' => 'Something that is gone'], 'leave_out' => ['unnamed' => 'Something that is gone'],
+        'card_payment' => ['full' => 'All of what is due', 'minimum' => 'The least you have to pay'],
+        'goals_count' => ['yes' => 'Yes', 'no' => 'No'],
     ],
 ];

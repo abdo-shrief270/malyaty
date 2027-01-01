@@ -76,6 +76,11 @@ divide: the share it leaves open gets the rest in `SplitExpense`, which takes th
 What is owed is seen by everybody, also when the money is in a private account; then the card tells what the others see, and a recorded expense is not split without a title, because its description would be shown. These
 tools switch no module on, so they leave the workspace's row alone and take the order of locks of their module.
 
+Looking ahead (`LookAhead`, `WhatIsComing`, `WhatIf`, `SaveScenario`): Claude may not compare, so an answer says by itself what is not enough and by how much (`AheadView`). `what_if` looks a
+month past the last change unless another time is asked for, because the forecast drops what comes after its end without a word. It saves nothing and makes no card. A scenario is its member's own, so its card and what Claude reads name only what they see. The card does
+not say what the scenario comes to: that is another number by the next day. `what_is_coming` is the calendar without what was recorded. What counts is a part of `change_settings`, on a card of its own because of the locks. The
+address of a calendar feed is a key, so no tool makes, reads or names one.
+
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only
 through `POST /attachments`: while a card is prepared nothing is written to the disk (`FileStore::withoutWriting`), and after the tap

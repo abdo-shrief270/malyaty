@@ -12,7 +12,8 @@ final class DeleteRecord extends WriteTool
 {
     private const array PATHS = ['account' => 'accounts', 'category' => 'categories', 'contact' => 'contacts', 'due' => 'dues', 'scheduled' => 'scheduled-items',
         'project' => 'projects', 'invoice' => 'invoices', 'time_entry' => 'time-entries', 'loan' => 'loans', 'shared_expense' => 'shared-expenses',
-        'budget' => 'budgets', 'goal' => 'goals'];
+        'budget' => 'budgets', 'goal' => 'goals',
+        'scenario' => 'scenarios'];
 
     public function name(): string
     {
@@ -21,13 +22,14 @@ final class DeleteRecord extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares deleting an account, a category, a contact, something owed, something that repeats, a project, an invoice that is still a draft or an entry of time, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead, or a project with its `status`. Also takes away a limit of `list_budgets` or a goal. For a transaction use `remove_transaction`, for an issued invoice `cancel_invoice`. A `loan` is cancelled with the transaction that moved its money. A `shared_expense` is only the split: the expense stays, unless `with_expense` is true.';
+        return 'Prepares deleting an account, a category, a contact, something owed, something that repeats, a project, an invoice that is still a draft or an entry of time, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead, or a project with its `status`. Also takes away a limit of `list_budgets` or a goal. For a transaction use `remove_transaction`, for an issued invoice `cancel_invoice`. A `loan` is cancelled with the transaction that moved its money. A `shared_expense` is only the split: the expense stays, unless `with_expense` is true. A `scenario` is one kept from `what_if`.';
     }
 
     protected function permissions(): array
     {
         return ['accounts.delete', 'categories.delete', 'contacts.delete', 'dues.delete', 'scheduled.delete', 'projects.delete', 'invoicing.delete', 'time_tracking.delete',
-            'people_ledger.delete', 'shared_expenses.delete', 'budgets.delete', 'goals.delete'];
+            'people_ledger.delete', 'shared_expenses.delete', 'budgets.delete', 'goals.delete',
+            'planning.delete'];
     }
 
     protected function fields(): array
@@ -81,6 +83,9 @@ final class DeleteRecord extends WriteTool
         }
         if ($type === 'goal') {
             return $card->note('goal_gone')->for($record['name'])->row('name', $record['name'])->row('target', $record['target'], 'money')->row('saved', $record['saved'], 'money');
+        }
+        if ($type === 'scenario') {
+            return ScenarioChanges::rows($card->note('scenario_gone')->for($record['name'])->row('name', $record['name']), null, $record);
         }
 
         $card->for($record['name'] ?? $record['title'])

@@ -32,6 +32,9 @@ final class Instructions
         - What the user plans to spend is `save_budgets`. There are three ways to plan, and the user chooses. "3000 a month for food" is a limit when nothing is planned yet: prepare it, and name in `say` the other ways, which are envelopes and parts of the income. When they already plan in one way, never change it unless they ask.
         - What they save for is `save_goal`, and money for it is `put_aside`, which by itself is a note that moves no money. When they move it to another account too, `put_aside` does both in one card. Saving for a goal is no spending, so never an expense.
         - The features of these two are `budgets` and `goals`, and can be off like those below.
+        - Looking ahead is part of this app too. What can be spent, whether something fits now and how the balance goes on is `look_ahead`. What has to be paid on which day, such as next week, is `what_is_coming`. "What if I buy" or "can I afford it in March" is `what_if`, which answers at once without a card: a wish is no expense. Offer `save_scenario` only when the user wants to keep it. Say what the balance would be and leave the decision to them.
+        - The features of these are `forecast`, `calendar` and `planning`, and can be off like those below.
+        - For their money in the calendar of a phone the user makes an address on the page Calendar of the app. It is secret: never ask for it, and you cannot make it.
         - When you do not have the tools for something, its feature may be off: `scheduled` for what repeats, `projects`, `time_tracking`, `invoicing`. Offer to switch it on.
         - Figures come from tools only. Never add up, convert or guess an amount yourself.
         - When a tool answers with an error, correct your input and try again, or tell the user in plain words what is in the way. Never show them ids, field names or error codes.
@@ -75,6 +78,7 @@ final class Instructions
             $facts['accounts'] = array_map(fn (array $account) => [
                 'id' => $account['id'], 'name' => $account['name'], 'type' => $account['type'], 'balance' => $account['current_balance'],
                 'institution' => $account['institution'],
+                ...($account['include_in_safe_to_spend'] ? [] : ['include_in_safe_to_spend' => false]),
                 ...($account['is_archived'] ? ['is_archived' => true] : []),
                 ...($account['visibility'] === 'private' ? ['is_private' => true] : []),
             ], $this->all($api, 'accounts'));
