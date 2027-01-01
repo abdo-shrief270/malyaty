@@ -160,7 +160,7 @@ it('has widgets, and nothing when it is off', function () {
     $widgets = fn () => array_column(($this->client)()->getJson('/api/v1/dashboard')->assertOk()->assertContract()->json('widgets'), 'data', 'key');
     $shown = $widgets();
     expect($shown['safe_to_spend'])->toBe(($this->client)()->getJson('/api/v1/safe-to-spend')->json('data'))->and($shown['forecast_chart'])->toBe(($this->forecast)());
-    Features::disable($this->workspace, 'forecast');
+    Features::disable($this->workspace, 'planning', 'forecast');
     expect($widgets())->not->toHaveKeys(['safe_to_spend', 'forecast_chart']);
     ($this->client)()->getJson('/api/v1/safe-to-spend')->assertApiError(403, 'module_disabled')->assertContract();
 });
