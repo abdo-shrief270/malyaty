@@ -73,7 +73,7 @@
       "honest_title": "Good to know",
       "honest": {
         "free": "It is free now. Paid plans may come later. We will tell you before that, and nothing is charged unless you agree.",
-        "early": "This is a first version. Installments, budgets and invoices are not in it yet; we are working on them.",
+        "early": "This is a first version. Installments are not in it yet; we are working on them.",
         "accounting": "It is not accounting software: no journal entries, no tax and no official invoices.",
         "bank": "It is not connected to your bank and never asks for a card number or a bank password. You record, and you decide."
       },
