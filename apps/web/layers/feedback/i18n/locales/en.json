@@ -99,11 +99,11 @@
       "answer": {
         "title": "Answer",
         "label": "What the person will read, in the app and by email",
-        "again": "Last answered {when}. A new answer takes its place and is emailed too.",
+        "again": "Last answered {when}. Change the text to send another: it takes the place of this one and is emailed too.",
         "send": "Send the answer",
         "about": "Answer {title}",
         "sent": "Your answer is in the app and on its way by email.",
-        "not_emailed": "The answer is saved, but no email was sent: the account is suspended or deleted.",
+        "not_emailed": "The answer is saved, but no email was sent: the account is suspended or deleted, or its email address is not confirmed.",
         "nobody": "The sender deleted their account, so there is nobody to answer."
       },
       "from": "From",

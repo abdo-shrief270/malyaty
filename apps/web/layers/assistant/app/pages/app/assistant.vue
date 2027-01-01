@@ -16,6 +16,9 @@ useHead({ title: () => t('assistant.title') })
 const text = ref('')
 /** What was written before the agreement. */
 const held = ref<string | null>(null)
+/** Words that are not sent: when Claude or the whole chat is stopped they stay, and leaving asks first. */
+const unsent = computed(() => text.value.trim() || held.value || undefined)
+const guard = useUnsavedGuard(() => unsent.value !== undefined)
 const isReady = ref(claude.isLoaded.value)
 const chatsOpen = ref(false)
 const box = useTemplateRef<{ focus: () => void }>('box')
@@ -81,6 +84,8 @@ watch(claude.hasAgreed, async (agreed) => {
   box.value?.focus()
 })
 function onRefused(): void {
+  // That was the answer about what was written.
+  held.value = null
   void navigateTo(localePath('/app'))
 }
 const askAgain = () => void send(messages.value.findLast((message) => message.role === 'user')?.content ?? '')
@@ -161,7 +166,7 @@ function onDeleted(id: string): void {
         </div>
         <ClaudeThinking v-else-if="isThinking" :text="t('assistant.thinking')" />
 
-        <ClaudePaused v-if="isPaused" :unsent="text.trim() || undefined">
+        <ClaudePaused v-if="isPaused" :unsent="unsent">
           <template v-if="can('transactions.create')" #action><UiButton variant="secondary" size="sm" :to="localePath('/app/transactions/new')">{{ t('assistant.limit.by_hand') }}</UiButton></template>
         </ClaudePaused>
         <section v-else-if="usedUpUntil !== null" class="flex flex-col gap-3 rounded-card bg-surface p-5" data-testid="limit">
@@ -183,5 +188,6 @@ function onDeleted(id: string): void {
     </div>
 
     <AssistantChats v-model:open="chatsOpen" @choose="go" @deleted="onDeleted" />
+    <UnsavedQuestion :guard="guard" />
   </div>
 </template>

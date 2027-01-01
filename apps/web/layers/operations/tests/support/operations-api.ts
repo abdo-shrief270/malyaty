@@ -24,12 +24,14 @@ export class OperationsApi extends AdminApi {
       this.setTasks(this.tasks.filter((task) => task.id !== id))
       return noContent()
     }
-    this.write('POST', `${PATH}/*/retry`, (_request, [id]) => takeOut(id))
+    this.write('POST', `${PATH}/*/retry`, (_request, [id]) => (this.tasks.find((task) => task.id === id)?.can_retry === false ? fail(409, 'task_not_retryable') : takeOut(id)))
     this.write('DELETE', `${PATH}/*`, (_request, [id]) => takeOut(id))
     this.write('POST', `${PATH}/retry`, () => {
-      const retried = Math.min(this.takes, this.tasks.length)
-      this.setTasks(this.tasks.slice(retried))
-      return ok({ data: { retried, left: this.tasks.length } })
+      const able = this.tasks.filter((task) => task.can_retry)
+      const taken = able.slice(0, this.takes)
+      const skipped = this.tasks.length - able.length
+      this.setTasks(this.tasks.filter((task) => !taken.includes(task)))
+      return ok({ data: { retried: taken.length, left: able.length - taken.length, skipped } })
     })
   }
 

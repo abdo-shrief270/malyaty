@@ -103,7 +103,9 @@
             "chats": "Your chats with Claude, if you use it, and what it prepared for you in them. Only you can read them.",
             "messages": "What you write to us from the app: a problem, an idea or something else, with our answer and the ideas you voted for. With it goes where you wrote it: the page, the workspace, and whether it was the website or the phone app.",
             "technical": "Sign-ins and changes: the kind of device or browser, the IP address, the time, and what was changed. This protects your account and shows the members of a workspace who did what.",
-            "use": "How the app is used: the days you use it, and which parts of it in which workspace, such as budgets or invoices. Never amounts, names or what you write."
+            "use": "How the app is used: the days you use it, and which parts of it in which workspace, such as budgets or invoices. Never amounts, names or what you write.",
+            "cost": "What each request to Claude cost us: with you until your account is deleted, and after that without you.",
+            "note": "A short note our support team may write about how we helped you. It is deleted with your account. It is not in the copy you download, so write to us if you want to see it."
           },
           "after": "We never ask for a full card number or for the password of your bank. Please do not write them in notes either."
         },

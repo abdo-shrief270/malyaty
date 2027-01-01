@@ -74,6 +74,7 @@
       "retry": "Try again",
       "retry_all": "Try all again",
       "remove": "Remove",
+      "final": "This can't be run again: it would do nothing by now, or do harm.",
       "reasons": {
         "timeout": "it took too long",
         "mail": "the mail service did not take it",
@@ -95,6 +96,13 @@
         "few": "{count} tasks are still in the list. Try again in a while.",
         "many": "{count} tasks are still in the list. Try again in a while.",
         "other": "{count} tasks are still in the list. Try again in a while."
+      },
+      "skipped": {
+        "one": "{count} task was left out, because it can't be run again. You can remove it.",
+        "two": "{count} tasks were left out, because they can't be run again. You can remove them.",
+        "few": "{count} tasks were left out, because they can't be run again. You can remove them.",
+        "many": "{count} tasks were left out, because they can't be run again. You can remove them.",
+        "other": "{count} tasks were left out, because they can't be run again. You can remove them."
       },
       "gone": "This task was not in the list any more.",
       "removed": "The task is removed.",

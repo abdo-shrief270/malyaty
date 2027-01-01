@@ -6,13 +6,14 @@ import type { ApiData } from '~/types/api'
 // is asked first.
 const props = defineProps<{
   settings: AdminAiSettings
-  /** What this month cost until now, when it is known. */
-  spent: number | null
+  /** What the limit counts for the running month until now, read first when it has to be; null when nobody can say. */
+  askSpent: () => Promise<number | null>
 }>()
 const emit = defineEmits<{ changed: [settings: AdminAiSettings]; lost: [] }>()
 
 const { t } = useI18n()
 const api = useAdminApi()
+const labels = useAdminLabels()
 const toasts = useToasts()
 const turn = useAdminAction()
 const save = useAdminAction()
@@ -62,23 +63,38 @@ const checked = ref(false)
 const wanted = computed(() => (limit.value.trim() ? parseDollars(limit.value) : null))
 const isValid = computed(() => !limit.value.trim() || (wanted.value !== null && wanted.value >= AI_LIMIT.min && wanted.value <= AI_LIMIT.max))
 const limitError = computed(() => (checked.value && !isValid.value ? t('claude.admin.limits.invalid') : save.fieldError('monthly_limit_micros')))
-const stopsNow = computed(() => props.settings.is_enabled && !props.settings.is_paused && props.spent !== null && wanted.value !== null && wanted.value <= props.spent)
 
+/** A limit that would stop Claude at once, as far as we know, and by what. */
+const low = ref<{ limit: number; spent: number | null } | null>(null)
 const lowOpen = ref(false)
-function askLimit(): void {
+const isAsking = ref(false)
+async function askLimit(): Promise<void> {
   checked.value = true
+  if (isAsking.value || save.pending.value) return
   save.clear()
   lost.value = null
   if (!isValid.value) return
-  if (stopsNow.value) lowOpen.value = true
-  else void saveLimit()
-}
-async function saveLimit(): Promise<void> {
   const next = wanted.value
-  const amount = isolate(`$${textOf(next)}`)
+  if (next !== null && props.settings.is_enabled && !props.settings.is_paused) {
+    isAsking.value = true
+    const spent = await props.askSpent()
+    isAsking.value = false
+    if (spent === null || next <= spent) {
+      low.value = { limit: next, spent }
+      lowOpen.value = true
+      return
+    }
+  }
+  await saveLimit(next)
+}
+async function saveLimit(next: number | null): Promise<void> {
+  const amount = next === null ? '' : labels.dollars(next, { short: true })
   if (!(await send('save', { monthly_limit_micros: next }, next === null ? t('claude.admin.limits.none_about') : t('claude.admin.limits.about', { amount })))) return
-  limit.value = textOf(next)
-  checked.value = false
+  // Unless another one was typed meanwhile.
+  if (isValid.value && wanted.value === next) {
+    limit.value = textOf(next)
+    checked.value = false
+  }
   lowOpen.value = false
   toasts.success(next === null ? t('claude.admin.limits.none_done') : t('claude.admin.limits.done', { amount }))
 }
@@ -98,7 +114,7 @@ async function saveLimit(): Promise<void> {
     <form class="mt-3 flex flex-col gap-2" novalidate data-testid="limit-form" @submit.prevent="askLimit">
       <div class="flex items-start gap-2.5">
         <UiInput v-model="limit" class="min-w-0 flex-1" :label="t('claude.admin.limits.limit')" name="limit" inputmode="decimal" dir="ltr" :maxlength="12" :hint="t('claude.admin.limits.limit_hint')" :error="limitError" />
-        <UiButton type="submit" variant="secondary" class="mt-[29px]" :loading="save.pending.value" data-testid="save-limit">{{ t('common.save') }}</UiButton>
+        <UiButton type="submit" variant="secondary" class="mt-[29px]" :loading="isAsking || save.pending.value" data-testid="save-limit">{{ t('common.save') }}</UiButton>
       </div>
       <UiNotice v-if="errorOf('save') && !lowOpen && !limitError" kind="danger" class="bg-ground!" data-testid="limit-error">{{ errorOf('save') }}</UiNotice>
       <p class="text-caption text-muted">{{ t('claude.admin.limits.emails') }}</p>
@@ -117,12 +133,12 @@ async function saveLimit(): Promise<void> {
     <UiConfirmDialog
       v-model:open="lowOpen"
       :title="t('claude.admin.limits.low_title')"
-      :message="t('claude.admin.limits.low_text', { spent: isolate(formatMicros(spent ?? 0)) })"
+      :message="low?.spent == null ? t('claude.admin.limits.low_unknown') : t('claude.admin.limits.low_text', { spent: labels.dollars(low.spent) })"
       :confirm-label="t('claude.admin.limits.low_action')"
       danger
       :pending="save.pending.value"
       :error="errorOf('save')"
-      @confirm="saveLimit"
+      @confirm="low && saveLimit(low.limit)"
     />
   </UiCard>
 </template>

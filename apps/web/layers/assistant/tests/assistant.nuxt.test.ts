@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { useClaude, useRouter } from '#imports'
+import { ids as workspaces } from '../../../tests/fixtures/data'
 import { type FakeApi, fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as data from './fixtures/assistant'
@@ -180,6 +182,63 @@ describe('while Claude is stopped for everybody', () => {
     expect(view.get('claude-paused').text()).toContain('This was not sent.')
     expect(view.find('send-error').exists()).toBe(false)
     expect(view.find('assistant-empty').exists()).toBe(false)
+  })
+
+  /** Somebody goes to another page. */
+  const leave = async () => {
+    void useRouter().push('/en/app/settings/profile')
+    await settle()
+  }
+  const isAsked = (view: View) => view.wrapper.findAll('dialog[open]').some((dialog) => dialog.text().includes('Leave without saving?'))
+
+  it('asks before the words of such a question go away', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    api.on('POST', '/assistant/conversations', fail(503, 'ai_paused'))
+    await say(view, 'I paid 500 for internet')
+    await leave()
+    expect(isAsked(view)).toBe(true)
+    expect(view.path()).toBe(path)
+    await view.wrapper.get('dialog[open] [data-testid="confirm"]').trigger('click')
+    await vi.waitFor(() => expect(view.path()).toBe('/en/app/settings/profile'))
+  })
+
+  it('keeps what was written before the agreement as well', async () => {
+    const view = await open(path, new AssistantApi({}))
+    await useRouter().push('/en/app')
+    await settle()
+    await view.get('claude-text').setValue('I paid 500 for internet')
+    await view.get('claude-box').trigger('submit')
+    await appears(view, 'claude-consent')
+    useClaude().pause()
+    await settle()
+    expect(view.get('claude-paused').get('[data-testid="claude-bubble"]').text()).toBe('I paid 500 for internet')
+    await leave()
+    expect(isAsked(view)).toBe(true)
+  })
+
+  it('keeps the words typed at home when it stops, and asks before they go away', async () => {
+    const view = await open('/en/app', new AssistantApi())
+    await view.get('claude-text').setValue('I paid 500')
+    useClaude().pause()
+    await settle()
+    expect(view.get('claude-paused').text()).toContain('I paid 500')
+    expect(view.get('claude-paused').text()).toContain('This was not sent.')
+    await leave()
+    expect(isAsked(view)).toBe(true)
+  })
+
+  it('stays with its words when the whole chat is paused as a feature', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    const before = api.capabilities[workspaces.personal]!
+    api.capabilities[workspaces.personal] = { ...before, modules: { ...before.modules, assistant: { state: 'unavailable', reason: 'paused', message: 'We are fixing the chat.' } }, permissions: before.permissions.filter((key) => key !== 'assistant.view') }
+    api.on('POST', '/assistant/conversations', fail(503, 'module_paused', { module: 'assistant' }))
+    await say(view, 'I paid 500 for internet')
+    expect(view.get('paused-notice').text()).toContain('What you typed is still here')
+    expect((view.get('claude-text').element as HTMLTextAreaElement).value).toBe('I paid 500 for internet')
+    await leave()
+    expect(isAsked(view)).toBe(true)
   })
 
   it('offers no other try after an answer that it stopped', async () => {

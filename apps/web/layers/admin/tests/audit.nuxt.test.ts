@@ -53,11 +53,22 @@ describe('the audit log', () => {
     expect(link('feedback.updated')).toBe(`/en/admin/feedback/${admin.laterAudit.at(-1)!.subject!.id}`)
   })
 
+  it('has words for a task, a page and the limit of Claude, and says of something new only what it is', async () => {
+    const entries = rows(await open('/en/admin/audit-log', new AdminApi().read('/admin/audit-log', () => ok({ data: admin.laterAudit, meta: { next_cursor: null } }))))
+    expect(entries['system.task_removed']).toContain('Task: Send a sign-up confirmation')
+    expect(entries['announcement.created']).toContain('In English: Invoices are here')
+    expect(entries['announcement.created']).toContain('Who sees it: Companies')
+    expect(entries['announcement.created']).toContain('Opens: Invoices')
+    // What stayed empty is no change.
+    expect(entries['announcement.created']).not.toContain('nothing')
+    expect(entries['ai.settings_changed']).toContain('Limit for a month: from no limit to $62.50')
+  })
+
   it('names every field it may meet, in both languages', async () => {
     const api = new AdminApi().read('/admin/audit-log', () => ok({ data: [...admin.audit, ...admin.laterAudit], meta: { next_cursor: null } }))
     for (const path of ['/en/admin/audit-log', '/admin/audit-log']) {
       const view = await open(path, api)
-      expect(view.get('audit-entries').text()).not.toMatch(/admin\.audit|[a-z]+_[a-z]+:|undefined|\[object/)
+      expect(view.get('audit-entries').text()).not.toMatch(/admin\.audit|[a-z]+_[a-z]+[: ]|\/app\/|undefined|null|\[object/)
       view.wrapper.unmount()
     }
   })

@@ -44,6 +44,8 @@ const countMessages = (): void => {
 }
 watch(() => access.status.value === 'ready', (ready) => ready && countMessages(), { immediate: true })
 watch(() => route.path, (_now, before) => adminSectionOf(before) === 'feedback' && countMessages())
+// One digit sits in a circle here, smaller than the pill of the app.
+const roundBadge = '[&>span:last-child]:h-5.5 [&>span:last-child]:min-w-5.5 [&>span:last-child]:px-1.5'
 const badge = (key: AdminSection): number | null => (key === 'feedback' ? (feedback.summary.value?.counts.new ?? null) : null)
 
 const signingOut = ref(false)
@@ -73,7 +75,7 @@ useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
         <nav class="flex flex-col divide-y divide-line" :aria-label="t('admin.title')" data-testid="admin-nav">
           <div v-for="(entries, index) in groups" v-show="index === 0 || entries.length" :key="index" class="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
             <ShellNavItem v-if="index === 0" :to="localePath('/admin')" exact :icon="LayoutDashboard" :label="t('admin.nav.overview')" data-nav-key="overview" />
-            <ShellNavItem v-for="{ key, to } in entries" :key="key" :to="to!" :icon="icons[key]" :label="t(`admin.nav.${key}`)" :badge="badge(key)" :data-nav-key="key" />
+            <ShellNavItem v-for="{ key, to } in entries" :key="key" :to="to!" :icon="icons[key]" :label="t(`admin.nav.${key}`)" :badge="badge(key)" :class="{ [roundBadge]: badge(key) }" :data-nav-key="key" />
           </div>
         </nav>
 

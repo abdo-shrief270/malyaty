@@ -18,6 +18,8 @@ export interface AdminAiSettings {
   monthly_limit_micros: number | null
   is_paused: boolean
   paused_because: 'off' | 'limit' | null
+  /** What the limit counts for the running month, when that is more than its `total.cost_micros`. */
+  counted_micros: number | null
 }
 
 export type AiUse = 'receipt' | 'text' | 'voice' | 'assistant' | 'onboarding'

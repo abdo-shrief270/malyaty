@@ -44,6 +44,8 @@ const people = computed(() => {
 })
 
 const limit = computed(() => claude.data.value?.settings.monthly_limit_micros ?? null)
+/** As the limit counts it. */
+const claudeCost = computed(() => claude.data.value?.settings.counted_micros ?? claude.data.value?.total.cost_micros ?? 0)
 
 const sources = useAttention()
 // What may need the admin. A later source is one more entry here (useAttention()).
@@ -73,7 +75,7 @@ const attention = computed(() => [
         :label="t('admin.overview.claude')"
         :pending="claude.pending.value"
         :error="claude.error.value"
-        :value="labels.dollars(claude.data.value?.total.cost_micros ?? 0)"
+        :value="labels.dollars(claudeCost)"
         :note="limit === null ? t('admin.overview.claude_no_limit') : t('admin.overview.claude_limit', { limit: labels.dollars(limit, { short: true }) })"
         data-testid="claude-tile"
         @retry="claude.reload()"

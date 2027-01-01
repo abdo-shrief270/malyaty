@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { RIGHT_CODE } from '../../admin/tests/support/admin-api'
-import { click, confirm, dialog, plain, type View } from '../../admin/tests/support/view'
+import { click, confirm, dialog, holdBack, plain, type View } from '../../admin/tests/support/view'
 import { december } from './fixtures/admin-ai'
 import { AdminAiApi } from './support/admin-ai-api'
 
@@ -75,10 +75,35 @@ describe('what Claude costs', () => {
     expect(view.find('ai-limits').exists()).toBe(false)
   })
 
-  it('says when there is no key and when a price is missing', async () => {
+  it('says when there is no key and when a cost is not known, also of a call that timed out', async () => {
     const view = await open(path, new AdminAiApi({ is_configured: false, total: { ...december.total, unpriced_calls: 7 } }))
     expect(view.find('no-key').exists()).toBe(true)
     expect(view.get('unpriced').text()).toContain('7')
+    expect(view.get('unpriced').text()).toContain('did not answer in time')
+    expect(view.get('unpriced').text()).toContain('missing in every cost here')
+  })
+
+  it('shows what the limit counts, which can be more than the costs that are known', async () => {
+    const view = await open(path, new AdminAiApi({ settings: { ...december.settings, counted_micros: 57_000_000 }, total: { ...december.total, unpriced_calls: 7 } }))
+    expect(flat(view.get('ai-total').text())).toContain('Spent this month$57.00of the $60 limit you set.')
+    expect(view.get('ai-total').get('[role="progressbar"]').attributes('aria-valuenow')).toBe('95')
+    expect(view.get('unpriced').text()).toContain('the dearest price')
+    // That is of this month.
+    await click(view, 'month-before')
+    expect(flat(view.get('ai-total').text())).toContain('Spent in November 2026$0.00')
+  })
+
+  it('takes nothing from an answer that comes after the one for another month', async () => {
+    const api = new AdminAiApi()
+    const view = await open(path, api)
+    await click(view, 'month-before')
+    const letThrough = holdBack('GET', '/admin/ai')
+    await click(view, 'month-after')
+    api.settings = { ...api.settings, monthly_limit_micros: 90_000_000 }
+    await click(view, 'month-before')
+    await letThrough()
+    expect(flat(view.get('ai-total').text())).toContain('Spent in November 2026')
+    expect((view.wrapper.get('input[name="limit"]').element as HTMLInputElement).value).toBe('90')
   })
 })
 
@@ -146,10 +171,53 @@ describe('stopping Claude', () => {
     expect(sent(api)).toEqual([{ monthly_limit_micros: 40_000_000 }])
     expect(view.get('ai-paused').text()).toContain('It answers again on 1 January')
   })
+
+  it('asks by what the limit counts', async () => {
+    const api = new AdminAiApi({ settings: { ...december.settings, counted_micros: 57_000_000 } })
+    const view = await open(path, api)
+    await setLimit(view, '50')
+    expect(sent(api)).toEqual([])
+    expect(plain(dialog(view).text())).toContain('already cost $57.00')
+  })
+
+  it('reads the running month first when an earlier one is open', async () => {
+    const api = new AdminAiApi()
+    const view = await open(`${path}?month=2026-11`, api)
+    await setLimit(view, '40')
+    expect(sent(api)).toEqual([])
+    expect(plain(dialog(view).text())).toContain('already cost $41.80')
+    expect(flat(view.get('ai-total').text())).toContain('Spent in November 2026')
+    await confirm(view)
+    expect(sent(api)).toEqual([{ monthly_limit_micros: 40_000_000 }])
+    // One that stops nothing is just saved.
+    await setLimit(view, '80')
+    expect(sent(api)).toHaveLength(2)
+  })
+
+  it('asks without an amount when nobody can say what this month cost', async () => {
+    const api = new AdminAiApi()
+    const view = await open(`${path}?month=2026-11`, api)
+    api.read('/admin/ai', () => fail(503, 'service_unavailable'))
+    await setLimit(view, '70')
+    expect(sent(api)).toEqual([])
+    expect(dialog(view).text()).toContain('We could not see what this month cost')
+    expect(dialog(view).text()).not.toContain('$')
+    await confirm(view)
+    expect(sent(api)).toEqual([{ monthly_limit_micros: 70_000_000 }])
+  })
+
+  it('keeps what is typed while the limit is saved', async () => {
+    const view = await open(path, new AdminAiApi())
+    const letThrough = holdBack('PATCH', '/admin/ai/settings')
+    await setLimit(view, '75.5')
+    await view.wrapper.get('input[name="limit"]').setValue('80')
+    await letThrough()
+    expect((view.wrapper.get('input[name="limit"]').element as HTMLInputElement).value).toBe('80')
+  })
 })
 
 it('speaks Arabic', async () => {
-  const view = await open('/admin/ai', new AdminAiApi({ settings: { is_enabled: false, monthly_limit_micros: null, is_paused: true, paused_because: 'off' } }))
+  const view = await open('/admin/ai', new AdminAiApi({ settings: { is_enabled: false, monthly_limit_micros: null, is_paused: true, paused_because: 'off', counted_micros: null } }))
   expect(view.get('ai-paused').text()).toContain('Claude متوقف عند الجميع')
   expect(view.get('month').text()).toContain('ديسمبر 2026')
   expect(view.wrapper.text()).not.toContain('claude.admin')

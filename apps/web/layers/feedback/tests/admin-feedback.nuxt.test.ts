@@ -3,7 +3,7 @@ import { useRouter } from '#imports'
 import { fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { RIGHT_CODE } from '../../admin/tests/support/admin-api'
-import { click, dialog, plain, type View } from '../../admin/tests/support/view'
+import { click, dialog, holdBack, plain, type View } from '../../admin/tests/support/view'
 import * as data from './fixtures/feedback'
 import { AdminFeedbackApi } from './support/feedback-api'
 
@@ -83,6 +83,15 @@ describe('the messages in the panel', () => {
   })
 })
 
+it('keeps a title in the other language at the start of its row', async () => {
+  const api = new AdminFeedbackApi()
+  api.messages = [{ ...data.messages[0]!, title: 'الفاتورة لا تفتح' }]
+  const link = (await open('/en/admin/feedback', api)).get('messages').get('a')
+  // It turns in itself, not the line it is on.
+  expect(link.get('bdi').text()).toBe('الفاتورة لا تفتح')
+  expect(link.attributes('dir')).toBeUndefined()
+})
+
 describe('one message', () => {
   it('counts the new ones in the navigation again when the status changed', async () => {
     const api = new AdminFeedbackApi()
@@ -153,14 +162,54 @@ describe('one message', () => {
     expect(api.calls('PATCH', apiOf(data.ids.budget))[0]!.body).toEqual({ admin_note: null })
   })
 
-  it('says when nobody was written to', async () => {
+  it('keeps what is typed while an answer or a note is sent', async () => {
+    const view = await open(pathOf(data.ids.dates), new AdminFeedbackApi())
+    await area(view, 'answer').setValue('It is in the app.')
+    let letThrough = holdBack('POST', `${apiOf(data.ids.dates)}/answer`)
+    await submit(view, 'answer-form')
+    await area(view, 'answer').setValue('It is in the app. Update it first.')
+    await letThrough()
+    expect(valueOf(view, 'answer')).toBe('It is in the app. Update it first.')
+    expect(view.get('send-answer').attributes('disabled')).toBeUndefined()
+
+    await area(view, 'note').setValue('Told him')
+    letThrough = holdBack('PATCH', apiOf(data.ids.dates))
+    await submit(view, 'note-form')
+    await area(view, 'note').setValue('')
+    await letThrough()
+    expect(valueOf(view, 'note')).toBe('')
+  })
+
+  it('does not offer to send the same answer again', async () => {
+    const api = new AdminFeedbackApi()
+    const view = await open(pathOf(data.ids.dates), api)
+    const rests = () => view.get('send-answer').attributes('disabled') !== undefined
+    expect(rests()).toBe(true)
+    await area(view, 'answer').setValue('In the app now.')
+    expect(rests()).toBe(false)
+    ;(view.get('send-answer').element as HTMLElement).focus()
+    await submit(view, 'answer-form')
+    expect(rests()).toBe(true)
+    // The button had the focus.
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('answer-form')
+    await submit(view, 'answer-form')
+    expect(api.calls('POST', `${apiOf(data.ids.dates)}/answer`)).toHaveLength(1)
+  })
+
+  it('says when nobody was written to, and then it can be sent again', async () => {
     const api = new AdminFeedbackApi()
     api.emailed = false
     const view = await open(pathOf(data.ids.pdf), api)
     await area(view, 'answer').setValue('Try again')
     await submit(view, 'answer-form')
     expect(view.get('not-emailed').text()).toContain('no email was sent')
+    for (const reason of ['suspended', 'deleted', 'not confirmed']) expect(view.get('not-emailed').text()).toContain(reason)
     expect(view.get('toasts').text()).not.toContain('by email')
+    api.emailed = true
+    await submit(view, 'answer-form')
+    expect(api.calls('POST', `${apiOf(data.ids.pdf)}/answer`)).toHaveLength(2)
+    expect(view.find('not-emailed').exists()).toBe(false)
+    expect(view.get('send-answer').attributes('disabled')).toBeDefined()
   })
 
   it('offers no answer to somebody who is gone', async () => {

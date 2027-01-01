@@ -16,22 +16,15 @@ const toasts = useToasts()
 const change = useAdminChange(() => props.refresh())
 
 const saved = computed(() => props.user.support_note?.note ?? '')
-const note = ref(saved.value)
-// What is there now goes into the field, unless something of one's own is in it.
-watch(saved, (now, before) => {
-  if (note.value.trim() === before) note.value = now
-})
-const isDirty = computed(() => note.value.trim() !== saved.value)
+const { text: note, isDirty, sent } = useKeptField(() => saved.value)
 const guard = useUnsavedGuard(() => isDirty.value)
 
 async function save(): Promise<void> {
-  const text = note.value.trim()
+  const typed = note.value
+  const text = typed.trim()
   const { ok, value } = await change.run(() => api.put<ApiData<AdminUserDetail>>(`/users/${encodeURIComponent(props.user.id)}/note`, { note: text || null }), t('admin.users.note.about', { name: isolate(props.user.name) }))
   if (!ok) return
-  emit('changed', value.data)
-  await nextTick()
-  // Unless it was typed on while it was saved.
-  if (note.value.trim() === text) note.value = saved.value
+  await sent(typed, () => emit('changed', value.data))
   toasts.success(t(text ? 'admin.users.note.saved' : 'admin.users.note.removed'))
 }
 </script>

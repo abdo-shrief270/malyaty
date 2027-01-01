@@ -2,8 +2,8 @@
 import type { FailedTask, FailedTasksPage } from '../types/operations'
 import type { ApiData } from '~/types/api'
 
-// The background tasks that failed for good: try one or all again, or remove one. `changed` says that the figures of the page
-// are of before.
+// The background tasks that failed for good: try one or all again, or remove one. Some can only be removed. `changed` says that
+// the figures of the page are of before.
 const emit = defineEmits<{ changed: [] }>()
 
 const { t } = useI18n()
@@ -23,6 +23,10 @@ const busyWith = ref<string | null>(null)
 const lost = ref(false)
 /** How many stayed after "Try all again". */
 const left = ref<number | null>(null)
+/** How many it left out, because they cannot be run again. */
+const skipped = ref<number | null>(null)
+/** One that can be tried again may be on a page that is not loaded yet. */
+const canRetry = computed(() => list.hasMore.value || list.items.value.some((task) => task.can_retry))
 const failure = computed(() => (lost.value ? t('operations.failed.lost') : action.error.value))
 
 const without = (id: string): void => void (list.items.value = list.items.value.filter((task) => task.id !== id))
@@ -32,6 +36,7 @@ async function run<T>(key: string, about: string, request: () => Promise<T>) {
   busyWith.value = key
   lost.value = false
   left.value = null
+  skipped.value = null
   let isGone = false
   const result = await action.run(async () => {
     try {
@@ -39,6 +44,8 @@ async function run<T>(key: string, about: string, request: () => Promise<T>) {
     } catch (cause) {
       lost.value = isAnswerLost(cause)
       isGone = isApiError(cause) && cause.status === 404
+      // It could be when the list came.
+      if (isApiError(cause) && cause.code === 'task_not_retryable') list.items.value = list.items.value.map((task) => (task.id === key ? { ...task, can_retry: false } : task))
       throw cause
     }
   }, about)
@@ -72,10 +79,11 @@ function goneAlready(): void {
 
 async function retryAll(): Promise<void> {
   if (action.pending.value) return
-  const { ok, value } = await run('all', t('operations.failed.about_all'), async () => (await api.post<ApiData<{ retried: number; left: number }>>(`${PATH}/retry`)).data)
+  const { ok, value } = await run('all', t('operations.failed.about_all'), async () => (await api.post<ApiData<{ retried: number; left: number; skipped: number }>>(`${PATH}/retry`)).data)
   if (ok) {
     if (value.retried) toasts.success(labels.plural('operations.failed.retried_count', value.retried))
     left.value = value.left || null
+    skipped.value = value.skipped || null
     await list.reload()
   }
   await keepFocus('[data-testid="retry-all"]')
@@ -107,20 +115,22 @@ async function remove(): Promise<void> {
 
 <template>
   <UiCard :title="t('operations.failed.title')">
-    <template v-if="list.items.value.length" #action>
+    <template v-if="canRetry" #action>
       <UiButton variant="secondary" size="sm" :loading="busyWith === 'all'" :disabled="action.pending.value" data-testid="retry-all" @click="retryAll">{{ t('operations.failed.retry_all') }}</UiButton>
     </template>
     <UiNotice v-if="failure && !removing" kind="danger" class="mb-3 bg-ground!" data-testid="failed-error">{{ failure }}</UiNotice>
     <UiNotice v-if="left" kind="attention" class="mb-3 bg-ground!" data-testid="failed-left">{{ labels.plural('operations.failed.left', left) }}</UiNotice>
+    <UiNotice v-if="skipped" kind="attention" class="mb-3 bg-ground!" data-testid="failed-skipped">{{ labels.plural('operations.failed.skipped', skipped) }}</UiNotice>
     <UiAsync :pending="list.pending.value" :error="list.error.value" :empty="!list.items.value.length" @retry="list.reload()">
       <template #empty><p class="text-body text-muted" data-testid="nothing-failed">{{ t('operations.failed.empty') }}</p></template>
       <UiList data-testid="failed-tasks">
         <UiListRow v-for="task in list.items.value" :key="task.id" :title="failedTask(task.key)" :data-task-id="task.id">
           <template #caption>
             {{ labels.recent(task.failed_at) }} · {{ t(`operations.failed.reasons.${task.reason}`) }}<template v-if="task.reason === 'other' && task.exception"> (<span class="ltr-run break-all">{{ task.exception }}</span>)</template>
+            <span v-if="!task.can_retry" class="block">{{ t('operations.failed.final') }}</span>
           </template>
           <template #end>
-            <UiButton variant="secondary" size="sm" :loading="busyWith === task.id && !removing" :disabled="action.pending.value" data-testid="retry" @click="retry(task)">{{ t('operations.failed.retry') }}<span class="sr-only">: {{ failedTask(task.key) }}</span></UiButton>
+            <UiButton v-if="task.can_retry" variant="secondary" size="sm" :loading="busyWith === task.id && !removing" :disabled="action.pending.value" data-testid="retry" @click="retry(task)">{{ t('operations.failed.retry') }}<span class="sr-only">: {{ failedTask(task.key) }}</span></UiButton>
             <UiButton variant="link" :disabled="action.pending.value" data-testid="remove" @click="askToRemove(task)">{{ t('operations.failed.remove') }}<span class="sr-only">: {{ failedTask(task.key) }}</span></UiButton>
           </template>
         </UiListRow>

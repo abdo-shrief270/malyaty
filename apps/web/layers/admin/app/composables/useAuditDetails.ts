@@ -18,6 +18,8 @@ const isPair = (value: unknown): value is Pair => isRecord(value) && 'old' in va
 export function useAuditDetails() {
   const { t, te } = useI18n()
   const labels = useAdminLabels()
+  const { failedTask } = useTaskNames()
+  const pageName = useAnnouncementPageName()
 
   const yesNo = (value: unknown): string => t(value ? 'admin.yes' : 'admin.no')
   const modules = (value: unknown): string => {
@@ -58,8 +60,10 @@ export function useAuditDetails() {
     amount: (value, { changes }) => isolate(labels.limitValue(String(changes.metric), Number(value))),
     until: (value) => (typeof value === 'string' ? labels.day(value) : t('admin.audit.no_end')),
     count: (value) => labels.count(Number(value)),
+    task: (value) => failedTask(String(value)),
+    opens: (value) => (typeof value === 'string' ? (pageName(value) ?? `\u2066${value}\u2069`) : t('admin.audit.nothing')),
     audience: (value) => (te(`admin.audit.audiences.${String(value)}`) ? t(`admin.audit.audiences.${String(value)}`) : plain(value)),
-    monthly_limit_micros: (value) => (typeof value === 'number' ? labels.dollars(value, { short: true }) : t('admin.limits.unlimited')),
+    monthly_limit_micros: (value) => (typeof value === 'number' ? labels.dollars(value, { short: true }) : t('usage.unlimited')),
     ended: (value) => (te(`admin.audit.ended.${String(value)}`) ? t(`admin.audit.ended.${String(value)}`) : plain(value)),
   }
 
@@ -86,6 +90,8 @@ export function useAuditDetails() {
     for (const [key, value] of Object.entries(entry.changes)) {
       // The id of the impersonation record: of no use to a reader.
       if (key === 'impersonation') continue
+      // Something new that was left empty.
+      if (isPair(value) && value.old === null && value.new === null) continue
       // "Changed" is in the summary already.
       if (key === 'removed' && !value) continue
       // One switch that changed one module says it once.
@@ -102,9 +108,11 @@ export function useAuditDetails() {
       }
       const name = te(`admin.audit.fields.${key}`) ? t(`admin.audit.fields.${key}`) : key
       const format = formats[key] ?? isolated
+      // Something new was nothing else before.
+      const isNew = isPair(value) && value.old === null && entry.action.endsWith('.created')
       details.push({
         key,
-        text: isPair(value) ? t('admin.audit.changed_from', { name, old: format(value.old, entry), new: format(value.new, entry) }) : t('admin.audit.value', { name, value: format(value, entry) }),
+        text: isNew ? t('admin.audit.value', { name, value: format(value.new, entry) }) : isPair(value) ? t('admin.audit.changed_from', { name, old: format(value.old, entry), new: format(value.new, entry) }) : t('admin.audit.value', { name, value: format(value, entry) }),
       })
     }
     return details

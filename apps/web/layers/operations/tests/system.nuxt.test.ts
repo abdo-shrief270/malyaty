@@ -128,6 +128,42 @@ describe('the system page', () => {
     expect(document.activeElement?.getAttribute('data-testid')).toBe('check-again')
   })
 
+  it('offers only to remove what cannot be run again, and says why', async () => {
+    const api = new OperationsApi()
+    api.setTasks([data.tasks[0]!, data.answer])
+    const view = await open(page, api)
+    expect(task(view, data.ids.invoice).find('[data-testid="retry"]').exists()).toBe(true)
+    expect(task(view, data.ids.invoice).text()).not.toContain("can't be run again")
+    expect(task(view, data.ids.answer).find('[data-testid="retry"]').exists()).toBe(false)
+    expect(task(view, data.ids.answer).find('[data-testid="remove"]').exists()).toBe(true)
+    expect(task(view, data.ids.answer).text()).toContain("This can't be run again")
+  })
+
+  it('leaves those out of "Try all again", and says how many', async () => {
+    const api = new OperationsApi()
+    api.setTasks([...data.tasks, data.answer])
+    const view = await open(page, api)
+    await click(view, 'retry-all')
+    expect(view.get('toasts').text()).toContain('2 tasks are waiting')
+    expect(view.get('failed-skipped').text()).toContain("1 task was left out, because it can't be run again")
+    expect(view.find('failed-left').exists()).toBe(false)
+    // Nothing is left to try.
+    expect(view.find('retry-all').exists()).toBe(false)
+    expect(task(view, data.ids.answer).exists()).toBe(true)
+  })
+
+  it('takes the offer back when it came too late for one', async () => {
+    const api = new OperationsApi()
+    const view = await open(page, api)
+    api.setTasks(data.tasks.map((item) => ({ ...item, can_retry: false })))
+    const button = task(view, data.ids.invoice).get('[data-testid="retry"]')
+    ;(button.element as HTMLElement).focus()
+    await press(view, data.ids.invoice, 'retry')
+    expect(view.get('failed-error').text()).toContain("This task can't be run again")
+    expect(task(view, data.ids.invoice).find('[data-testid="retry"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(task(view, data.ids.invoice).get('[data-testid="remove"]').element)
+  })
+
   it('removes one after asking', async () => {
     const api = new OperationsApi()
     const view = await open(page, api)

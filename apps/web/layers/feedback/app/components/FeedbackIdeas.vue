@@ -42,7 +42,7 @@ defineExpose({ reload: list.reload })
       <ul class="divide-y divide-line">
         <li v-for="idea in list.items.value" :key="idea.id" class="flex items-center gap-3 py-3" :data-idea-id="idea.id">
           <div class="min-w-0 flex-1">
-            <p class="text-row break-words text-ink" dir="auto">{{ idea.title }}</p>
+            <p class="text-row break-words text-ink"><bdi>{{ idea.title }}</bdi></p>
             <FeedbackStatusText :status="idea.status" />
             <FeedbackMore v-if="idea.body" :label="t('feedback.more')" :context="idea.title" :text="idea.body" />
           </div>

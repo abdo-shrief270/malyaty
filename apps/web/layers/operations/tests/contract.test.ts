@@ -5,7 +5,7 @@ import * as data from './fixtures/operations'
 describe('operations fixtures follow the contract', () => {
   it.each<[string, unknown[]]>([
     ['SystemReport', [data.healthy, data.broken]],
-    ['FailedTask', [...data.tasks, data.unknown]],
+    ['FailedTask', [...data.tasks, data.unknown, data.answer]],
   ])('%s', (schema, values) => {
     for (const value of values) expect(errorsOf(schema, value)).toEqual([])
   })

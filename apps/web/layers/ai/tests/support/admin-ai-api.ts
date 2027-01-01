@@ -15,7 +15,8 @@ export class AdminAiApi extends AdminApi {
     this.read('/admin/ai', ({ query }) => ok({ data: { ...(query.get('month') ? { ...quiet, month: query.get('month') } : this.month), settings: this.settings } }))
     this.write('PATCH', '/admin/ai/settings', ({ body }) => {
       const next = { ...this.settings, ...(body as Partial<AdminAiSettings>) }
-      const because = !next.is_enabled ? 'off' : next.monthly_limit_micros !== null && next.monthly_limit_micros <= this.month.total.cost_micros ? 'limit' : null
+      const counted = this.settings.counted_micros ?? this.month.total.cost_micros
+      const because = !next.is_enabled ? 'off' : next.monthly_limit_micros !== null && next.monthly_limit_micros <= counted ? 'limit' : null
       return ok({ data: (this.settings = { ...next, is_paused: because !== null, paused_because: because }) })
     })
   }

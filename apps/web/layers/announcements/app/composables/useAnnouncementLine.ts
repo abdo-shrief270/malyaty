@@ -20,6 +20,8 @@ export const notePageUse = (): void => void (isUsed = true)
 
 const isTyping = (): boolean => document.activeElement?.matches('input, textarea, select, [contenteditable]') ?? false
 
+const isOver = (item: Announcement): boolean => item.ends_at !== null && Date.parse(item.ends_at) <= Date.now()
+
 /**
  * The announcement at the top of the app. It is asked for once in a visit and again after an hour of use, and nothing waits for
  * it or hears when it fails. It changes the top of the page only together with the page: an answer that comes when the page is in
@@ -35,7 +37,7 @@ export function useAnnouncementLine() {
 
   function show(next: Announcement | null): void {
     state.value.next = undefined
-    state.value.shown = next && state.value.closed.includes(next.id) ? null : next
+    state.value.shown = next && (state.value.closed.includes(next.id) || isOver(next)) ? null : next
   }
 
   async function ask(): Promise<void> {
@@ -70,6 +72,14 @@ export function useAnnouncementLine() {
     })
   }
 
+  /** Takes the line away when its end has come. True when it did. */
+  function endIfOver(): boolean {
+    const item = state.value.shown
+    if (!item || !isOver(item)) return false
+    state.value.shown = null
+    return true
+  }
+
   async function close(): Promise<void> {
     const line = state.value
     const item = line.shown
@@ -95,6 +105,7 @@ export function useAnnouncementLine() {
     ask,
     turnPage,
     seen,
+    endIfOver,
     close,
     forget: () => void (state.value = fresh()),
   }

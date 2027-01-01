@@ -609,7 +609,8 @@
       "cannot_impersonate_super_admin": "You cannot sign in as a super-admin.",
       "cannot_impersonate_suspended": "You cannot sign in as a suspended user. Restore them first.",
       "lost": "No answer came back, so this may have been saved. Look at what is here now before you try again.",
-      "metric_not_limited": "The plan does not limit this, so there is nothing more to give. Reload the page to see it as it is now."
+      "metric_not_limited": "The plan does not limit this, so there is nothing more to give. Reload the page to see it as it is now.",
+      "task_not_retryable": "This task can't be run again: it would do nothing by now, or do harm. You can only remove it."
     },
     "stale": "What you see may be old: we could not ask again."
   }

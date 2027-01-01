@@ -19,18 +19,9 @@ const heading = computed(() => isolate(item.value?.title))
 useHead({ title: () => item.value?.title ?? t('feedback.admin.title') })
 
 // --- what is typed --------------------------------------------------------------------------------------------------
-const answer = ref('')
-const note = ref('')
-const answerDirty = computed(() => !!item.value && answer.value.trim() !== (item.value.answer ?? ''))
-const noteDirty = computed(() => !!item.value && note.value.trim() !== (item.value.admin_note ?? ''))
-const guard = useUnsavedGuard(() => answerDirty.value || noteDirty.value)
-
-// What is there now goes into a field, unless something of one's own is in it.
-watch(record.data, (now, before) => {
-  if (!now) return
-  if (answer.value.trim() === (before?.answer ?? '')) answer.value = now.answer ?? ''
-  if (note.value.trim() === (before?.admin_note ?? '')) note.value = now.admin_note ?? ''
-})
+const { text: answer, isDirty: answerDirty, sent: answerSent } = useKeptField(() => item.value?.answer ?? '')
+const { text: note, isDirty: noteDirty, sent: noteSent } = useKeptField(() => item.value?.admin_note ?? '')
+const guard = useUnsavedGuard(() => !!item.value && (answerDirty.value || noteDirty.value))
 
 // The number in the navigation counts the new ones.
 const inNavigation = useFeedbackSummary()
@@ -43,8 +34,8 @@ const lost = ref<Part | null>(null)
 const busy = computed(() => Object.values(actions).some((action) => action.pending.value))
 const errorOf = (part: Part): string | null => (lost.value === part ? t(`feedback.admin.lost.${part === 'answer' ? 'answer' : 'change'}`) : actions[part].error.value)
 
-/** Sends a change. When its answer got lost, what is there now is asked for. */
-async function change<T extends ApiData<AdminFeedbackDetail>>(part: Part, about: string, request: () => Promise<T>): Promise<T | null> {
+/** Sends a change; `apply` puts its answer on the page. When the answer got lost, what is there now is asked for. */
+async function change<T extends ApiData<AdminFeedbackDetail>>(part: Part, about: string, request: () => Promise<T>, apply: (set: () => void) => Promise<void> | void = (set) => set()): Promise<T | null> {
   if (busy.value) return null
   lost.value = null
   const { ok, value } = await actions[part].run(async () => {
@@ -55,11 +46,11 @@ async function change<T extends ApiData<AdminFeedbackDetail>>(part: Part, about:
       throw cause
     }
   }, about)
-  if (ok) record.set(value.data)
+  if (ok) await apply(() => record.set(value.data))
   else if (lost.value) await record.refresh()
   return ok ? value : null
 }
-const patch = (part: Part, about: string, body: Partial<Pick<AdminFeedbackDetail, 'status' | 'is_public' | 'admin_note'>>) => change(part, about, () => api.patch<ApiData<AdminFeedbackDetail>>(path, body))
+const patch = (part: Part, about: string, body: Partial<Pick<AdminFeedbackDetail, 'status' | 'is_public' | 'admin_note'>>, apply?: (set: () => void) => Promise<void>) => change(part, about, () => api.patch<ApiData<AdminFeedbackDetail>>(path, body), apply)
 
 async function setStatus(status: FeedbackStatus): Promise<void> {
   if (status === item.value?.status) return
@@ -70,25 +61,28 @@ async function setPublic(isPublic: boolean): Promise<void> {
   if (saved) toasts.success(t(isPublic ? 'feedback.admin.public.on' : 'feedback.admin.public.off'))
 }
 async function saveNote(): Promise<void> {
-  const saved = await patch('note', t('feedback.admin.note.about', { title: heading.value }), { admin_note: note.value.trim() || null })
-  if (!saved) return
-  note.value = saved.data.admin_note ?? ''
-  toasts.success(t('common.saved'))
+  const typed = note.value
+  if (await patch('note', t('feedback.admin.note.about', { title: heading.value }), { admin_note: typed.trim() || null }, (set) => noteSent(typed, set))) toasts.success(t('common.saved'))
 }
 
 const answerMissing = ref(false)
 /** The answer is kept, and nobody was written to. */
 const notEmailed = ref(false)
+/** Each answer is mailed, so the one that is there already is not sent again, unless it was not mailed. */
+const isAnswered = computed(() => !!item.value?.answer && !answerDirty.value && !notEmailed.value)
 async function sendAnswer(): Promise<void> {
-  const text = answer.value.trim()
+  if (isAnswered.value) return
+  const typed = answer.value
+  const text = typed.trim()
   answerMissing.value = !text
   if (!text) return
   notEmailed.value = false
-  const saved = await change('answer', t('feedback.admin.answer.about', { title: heading.value }), () => api.post<ApiData<AdminFeedbackDetail> & { meta: { emailed: boolean } }>(`${path}/answer`, { answer: text }))
+  const saved = await change('answer', t('feedback.admin.answer.about', { title: heading.value }), () => api.post<ApiData<AdminFeedbackDetail> & { meta: { emailed: boolean } }>(`${path}/answer`, { answer: text }), (set) => answerSent(typed, set))
   if (!saved) return
-  answer.value = saved.data.answer ?? ''
   notEmailed.value = !saved.meta.emailed
   if (saved.meta.emailed) toasts.success(t('feedback.admin.answer.sent'))
+  // The button rests now.
+  await keepFocus('[data-testid="answer-form"]')
 }
 
 const statuses = computed(() => FEEDBACK_STATUSES.map((value) => ({ value, label: t(`feedback.admin.status.${value}`) })))
@@ -121,11 +115,11 @@ const facts = 'flex items-start justify-between gap-4 py-2.5'
 
             <UiCard :title="t('feedback.admin.answer.title')">
               <p v-if="!item.user" class="text-body text-muted" data-testid="nobody-to-answer">{{ t('feedback.admin.answer.nobody') }}</p>
-              <form v-else class="flex flex-col items-start gap-3.5" novalidate data-testid="answer-form" @submit.prevent="sendAnswer">
+              <form v-else tabindex="-1" class="flex flex-col items-start gap-3.5 outline-none" novalidate data-testid="answer-form" @submit.prevent="sendAnswer">
                 <FeedbackTextarea v-model="answer" class="w-full" name="answer" :rows="4" :label="t('feedback.admin.answer.label')" :hint="item.answered_at ? t('feedback.admin.answer.again', { when: labels.when(item.answered_at) }) : undefined" :error="answerMissing && !answer.trim() ? t('admin.required') : actions.answer.fieldError('answer')" />
                 <UiNotice v-if="errorOf('answer')" kind="danger" class="w-full bg-ground!" data-testid="answer-error">{{ errorOf('answer') }}</UiNotice>
                 <UiNotice v-if="notEmailed" kind="attention" class="w-full bg-ground!" data-testid="not-emailed">{{ t('feedback.admin.answer.not_emailed') }}</UiNotice>
-                <UiButton type="submit" icon="send" :loading="actions.answer.pending.value" :disabled="busy" data-testid="send-answer">{{ t('feedback.admin.answer.send') }}</UiButton>
+                <UiButton type="submit" icon="send" :loading="actions.answer.pending.value" :disabled="busy || isAnswered" data-testid="send-answer">{{ t('feedback.admin.answer.send') }}</UiButton>
               </form>
             </UiCard>
           </div>

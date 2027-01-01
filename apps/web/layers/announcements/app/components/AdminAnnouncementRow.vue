@@ -24,7 +24,7 @@ const time = computed(() => {
   <li class="flex flex-col gap-1 py-3" :data-announcement-id="item.id">
     <div class="flex items-start gap-3.5">
       <div class="min-w-0 flex-1">
-        <p class="text-row break-words text-ink" dir="auto">{{ text }}</p>
+        <p class="text-row break-words text-ink"><bdi>{{ text }}</bdi></p>
         <p class="text-caption text-muted">{{ t(`announcements.admin.audience.${item.audience}`) }}<template v-if="time"> · {{ time }}</template></p>
       </div>
       <div class="flex shrink-0 flex-col items-end text-caption text-muted">

@@ -1,7 +1,7 @@
 import type { FailedTask, SystemReport } from '#layers/operations/app/types/operations'
 
 const id = (n: number) => `0192f0c4-7b1e-7000-8000-${String(n).padStart(12, '0')}`
-export const ids = { invoice: id(1), confirmation: id(2), other: id(3) }
+export const ids = { invoice: id(1), confirmation: id(2), other: id(3), answer: id(4) }
 
 /** At 16:12 UTC on 31 December 2026. */
 export const healthy: SystemReport = {
@@ -50,8 +50,10 @@ export const broken: SystemReport = {
 }
 
 export const tasks: FailedTask[] = [
-  { id: ids.invoice, key: 'send_invoice_mail', failed_at: '2026-12-31T12:31:00Z', attempts: 5, reason: 'mail', exception: 'TransportException' },
-  { id: ids.confirmation, key: 'send_queued_notifications:VerifyEmailNotification', failed_at: '2026-12-30T19:07:00Z', attempts: 5, reason: 'mail', exception: 'TransportException' },
+  { id: ids.invoice, key: 'send_invoice_mail', failed_at: '2026-12-31T12:31:00Z', attempts: 5, reason: 'mail', exception: 'TransportException', can_retry: true },
+  { id: ids.confirmation, key: 'send_queued_notifications:VerifyEmailNotification', failed_at: '2026-12-30T19:07:00Z', attempts: 5, reason: 'mail', exception: 'TransportException', can_retry: true },
 ]
 /** Of a module that came later. */
-export const unknown: FailedTask = { id: ids.other, key: 'deliver_webhook_job', failed_at: '2026-12-30T10:00:00Z', attempts: null, reason: 'other', exception: 'RuntimeException' }
+export const unknown: FailedTask = { id: ids.other, key: 'deliver_webhook_job', failed_at: '2026-12-30T10:00:00Z', attempts: null, reason: 'other', exception: 'RuntimeException', can_retry: true }
+/** The credit for it is back, and the person was told. */
+export const answer: FailedTask = { id: ids.answer, key: 'answer_message_job', failed_at: '2026-12-29T10:00:00Z', attempts: 1, reason: 'timeout', exception: 'TimeoutExceededException', can_retry: false }

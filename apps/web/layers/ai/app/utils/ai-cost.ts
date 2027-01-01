@@ -1,23 +1,7 @@
-// What Claude costs, for the panel. Amounts are whole millionths of a US dollar and stay whole numbers until they are text.
+// What Claude may cost and when, for its page. Amounts are whole millionths of a US dollar; formatMicros() of the layer `admin`
+// makes them text.
 
 const MICROS = 1_000_000
-
-/** `$41.80`. Under ten cents with three decimals, since one message costs about one cent. */
-export function formatMicros(micros: number, decimals = micros !== 0 && micros < MICROS / 10 ? 3 : 2): string {
-  const step = 10 ** (6 - decimals)
-  const rounded = Math.round(micros / step)
-  if (micros > 0 && rounded === 0) return `<$${plainMicros(step)}`
-  const digits = String(rounded).padStart(decimals + 1, '0')
-  const [whole, rest] = [digits.slice(0, digits.length - decimals), digits.slice(digits.length - decimals)]
-  return `$${whole.replace(/\B(?=(\d{3})+$)/g, ',')}${rest && `.${rest}`}`
-}
-
-/** Without decimals that say nothing, for a setting or an axis: `60`, `62.50`, `0.002`. */
-export function plainMicros(micros: number): string {
-  const digits = String(micros).padStart(7, '0')
-  const rest = digits.slice(-6).replace(/0+$/, '')
-  return `${digits.slice(0, -6)}${rest && `.${rest.padEnd(2, '0')}`}`
-}
 
 /** Digits of an Arabic keyboard, a `$` and marks between thousands are fine. Null when it is no amount with two decimals at most. */
 export function parseDollars(text: string): number | null {
