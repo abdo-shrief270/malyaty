@@ -5,6 +5,9 @@ import type { AppNotification } from '../types/notifications'
 // One notification. The whole row opens what it is about; without that, a tap only marks it as read.
 //
 //   when   the time or the day it came
+//
+// The texts go the way of their own first letter, without the names the API marks in them. A <bdi> would count those, too, and turn
+// "الإيجار is due today" around.
 const props = defineProps<{ notification: AppNotification; when: string }>()
 defineEmits<{ read: [] }>()
 
@@ -37,11 +40,11 @@ const control = computed(() => {
         data-testid="notification-open"
         @click="$emit('read')"
       >
-        <span v-if="unread" class="sr-only">{{ t('notifications.unread') }} </span><bdi>{{ notification.title }}</bdi>
+        <span v-if="unread" class="sr-only">{{ t('notifications.unread') }} </span><span class="[unicode-bidi:plaintext]">{{ notification.title }}</span>
       </component>
-      <bdi v-else :class="{ 'text-muted': !notification.is_available }">{{ notification.title }}</bdi>
+      <span v-else class="[unicode-bidi:plaintext]" :class="{ 'text-muted': !notification.is_available }">{{ notification.title }}</span>
     </template>
-    <template v-if="notification.body" #caption><bdi>{{ notification.body }}</bdi></template>
+    <template v-if="notification.body" #caption><span class="[unicode-bidi:plaintext]">{{ notification.body }}</span></template>
     <template #end>
       <span class="flex items-center gap-3">
         <span class="flex flex-col items-end">

@@ -43,6 +43,33 @@ for (const { name, prefix, dir, title, rent, item } of [
   })
 }
 
+// The API puts marks that nobody sees (U+2068, U+2069) around a name in the other script.
+for (const { prefix, name, rest, way } of [
+  { prefix: '/en', name: 'الإيجار', rest: ' is due today', way: 'name first from the left' },
+  { prefix: '', name: 'Internet', rest: ' مستحق اليوم', way: 'name first from the right' },
+]) {
+  test(`a sentence that begins with a name in the other script keeps its order: ${way}`, async ({ page }) => {
+    const api = new NotificationsApi()
+    const text = `\u2068${name}\u2069${rest}`
+    api.told[shell.ids.personal] = (language) => data.notifications(language).map((item) => ({ ...item, title: text, body: text, target: item.id === ids.rent ? null : item.target }))
+    await stubApi(page, api)
+    await page.goto(`${prefix}/app/notifications`)
+    const texts = page.getByText(text, { exact: true })
+    await expect(texts.first()).toBeVisible()
+    const nameIsLeft = await texts.evaluateAll((all, length) => all.map((element) => {
+      const leftOf = (from: number, to: number) => {
+        const range = document.createRange()
+        range.setStart(element.firstChild!, from)
+        range.setEnd(element.firstChild!, to)
+        return range.getBoundingClientRect().left
+      }
+      return leftOf(1, length + 1) < leftOf(length + 3, element.textContent!.length)
+    }), name.length)
+    expect(nameIsLeft.length).toBeGreaterThan(3)
+    expect(new Set(nameIsLeft)).toEqual(new Set([prefix === '/en']))
+  })
+}
+
 test.describe('with the service worker', () => {
   test.use({ serviceWorkers: 'allow', permissions: ['notifications'] })
 
