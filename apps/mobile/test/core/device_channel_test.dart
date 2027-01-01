@@ -27,4 +27,19 @@ void main() {
     expect(await const PlatformBootClock().read(), isNull);
     expect(await const PlatformDeviceTimezone().read(), isNull);
   });
+
+  test('hands a calendar over by the scheme that calendars answer to, and says when nothing opened', () async {
+    final sent = <Object?>[];
+    final address = Uri.parse('https://api.example.com/calendar/a.ics');
+    answer((call) async {
+      sent.add((call.method, call.arguments));
+      return true;
+    });
+    expect(await const PlatformCalendarApp().follow(address), isTrue);
+    expect(sent, [('openCalendar', 'webcal://api.example.com/calendar/a.ics')]);
+    answer((_) async => false);
+    expect(await const PlatformCalendarApp().follow(address), isFalse);
+    answer(null);
+    expect(await const PlatformCalendarApp().follow(address), isFalse);
+  });
 }
