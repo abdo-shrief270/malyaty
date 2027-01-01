@@ -231,6 +231,7 @@ describe('one message', () => {
     const view = await open(pathOf(data.ids.dates), api)
     expect(view.get('not-emailed').text()).toContain('no email was sent')
     expect(view.get('answer-form').text()).toContain('Last answered 25 Dec 2026')
+    expect(view.get('answer-form').text()).not.toContain('by email')
     expect(view.get('answer-form').text()).not.toContain('emailed too')
     expect(view.get('send-answer').attributes('disabled')).toBeUndefined()
     await submit(view, 'answer-form')
