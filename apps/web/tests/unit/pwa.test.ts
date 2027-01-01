@@ -115,9 +115,12 @@ describe('what comes by push', () => {
     await worker.tap()
     await worker.push(JSON.stringify({ ...message, lang: 'en', target: null }))
     await worker.tap()
+    await worker.push(JSON.stringify({ ...message, target: { kind: 'budget_month', id: '2026-12' } }))
+    await worker.tap()
     expect(worker.opened).toEqual([
       `/app/notifications/open?workspace=${id(2)}&notification=${id(1)}&kind=scheduled_item&id=${id(3)}`,
       `/en/app/notifications/open?workspace=${id(2)}&notification=${id(1)}`,
+      `/app/notifications/open?workspace=${id(2)}&notification=${id(1)}&kind=budget_month&id=2026-12`,
     ])
   })
 

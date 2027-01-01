@@ -57,8 +57,8 @@ a{display:inline-flex;align-items:center;min-height:3rem;padding:0 1.25rem;borde
  * It keeps nothing on the device, neither pages nor answers of the API: this app shows people's money, and what is on a
  * phone outlives signing out.
  *
- * What the API sends (WP-603): `{ id, workspace_id, title, body, lang, target: { kind, id } | null }`. An address in it would
- * not be used: a tap leads to our own page /app/notifications/open, which gets the ids and finds the way (layers/notifications).
+ * What the API sends (WP-603): `{ id, workspace_id, title, body, lang, target: { kind, id } | null }`. The id of a target is a
+ * ULID, or a month such as `2026-12` for the plan of it. An address in it would not be used: a tap leads to our own page /app/notifications/open, which gets the ids and finds the way (layers/notifications).
  * A window of the app that is open already is told the same, `{ type: 'notification-open', query }`, and goes there itself, so
  * that what is being typed in it is asked about first. `{ type: 'push-changed' }` says that the browser has a new address.
  */
@@ -85,6 +85,7 @@ self.addEventListener('fetch', (event) => {
 })
 
 const isId = (value) => typeof value === 'string' && /^[0-9a-z]{26}$/i.test(value)
+const isTarget = (value) => isId(value) || (typeof value === 'string' && /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(value))
 const isKind = (value) => typeof value === 'string' && /^[a-z_]{1,40}$/.test(value)
 function read(data) {
   try {
@@ -102,7 +103,7 @@ self.addEventListener('push', (event) => {
   const text = message.title ? { title: message.title, body: typeof message.body === 'string' ? message.body : '' } : texts[lang]
   const target = message.target || {}
   const query = isId(message.id) && isId(message.workspace_id) ? { workspace: message.workspace_id, notification: message.id } : null
-  if (query && isKind(target.kind) && isId(target.id)) Object.assign(query, { kind: target.kind, id: target.id })
+  if (query && isKind(target.kind) && isTarget(target.id)) Object.assign(query, { kind: target.kind, id: target.id })
   event.waitUntil(
     self.registration.showNotification(text.title, {
       body: text.body,
