@@ -50,9 +50,10 @@ manifest per language (`/manifest.webmanifest`, `/en/manifest.webmanifest`) with
 worker `/sw.js`. `useInstall()` is behind "Install the app" in the menu and the notice on the home page of a phone: it opens
 the browser's own question where there is one, else the steps to do it by hand (every browser on an iPhone).
 
-The service worker stores nothing on the device. It only answers with an offline page when a page cannot be loaded. Keep it
-that way: what it stored of somebody's money would stay on the phone after they sign out. It is not registered under
-`pnpm dev`, and browser tests run without it except `tests/e2e/install.spec.ts`.
+The service worker stores nothing on the device. It answers with an offline page when a page cannot be loaded, and shows what
+comes by push (`layers/notifications` turns that on; a tap opens `/app/notifications/open`, never an address out of the push).
+Keep it that way: what it stored of somebody's money would stay on the phone after they sign out. It is not registered under
+`pnpm dev`, and browser tests run without it except `install.spec.ts` and a part of `notifications.spec.ts`.
 
 ## Claude
 
@@ -101,6 +102,7 @@ export default defineNuxtPlugin(() => {
   registerNav({ cards: { label: 'cards.nav', group: 'cards.group', badge: () => 3 } })
   registerWidgets({ card_due: defineAsyncComponent(() => import('../components/CardDueWidget.vue')) })
   registerQuickActions({ 'card.payment': { label: 'cards.pay', icon: 'credit-card', to: '/app/cards/pay' } })
+  registerHeaderActions({ cards: defineAsyncComponent({ loader: () => import('../components/CardsButton.vue'), suspensible: false }) })
   registerSettingsSections([{ key: 'cards', group: 'workspace', label: 'cards.nav', to: '/app/settings/cards', permission: 'cards.manage', order: 70 }])
 })
 ```
@@ -115,6 +117,8 @@ export default defineNuxtPlugin(() => {
   with the message `dashboard.widgets.<key>` in both languages: that is what the member sees when they arrange the home page.
 - A quick action has `to`, or `run()` to open something. The first one is the primary tile.
 - `registerFirstStep('/app/accounts/start')` says where a new workspace opens. One layer has it: Accounts.
+- A header action is a small round control beside the logo, on every page: a component on its own, such as `<UiIconButton :to>`.
+  There is room for one or two.
 - Name the module with the messages `modules.<key>.name` and `.description` (features page, permissions).
 - Paths in a registration have no language prefix. In templates use `localePath('/app/...')`.
 - Optional form fields: `useCapabilities().field('transaction.project')`. When it is false, still show the value
@@ -133,6 +137,9 @@ registerStateReset((change) => (draft.value = null)) // change: 'user' | 'worksp
 `user` runs when somebody signs in or out and when the session ends (the workspace goes with them), `workspace` when
 another workspace opens. Signing out and a session that ended also load the page again from the start; signing in and
 changing the workspace do not, so without the reset the next user or workspace sees the old state.
+
+What the layer has to end on the device itself while the session is still there goes into `registerSignOutStep({ before, failed })`:
+`before` runs when somebody signs out (3 seconds at most), `failed` when that did not go through.
 
 ### Work of several calls
 
@@ -154,7 +161,7 @@ Auto-imported in the app and in every layer. The app itself uses nothing of a la
 | An error as a sentence | `useApiErrorMessage()(error)`; add a code's text as `errors.codes.<code>` |
 | Short confirmations | `useToasts().success() / .error()` |
 | Who is signed in | `useSession()`: `user`, `status`, `load()`, `login()`, `logout()` |
-| The workspace | `useWorkspaces()`: `current`, `list`, `open(id)` (switch and go Home), `create()` |
+| The workspace | `useWorkspaces()`: `current`, `list`, `open(id)` (switch and go Home; `open(id, path)` goes to a page of it), `create()` |
 | A two-factor code | `<UiCodeInput :recovery>` with `twoFactorAnswer(code, recovery)` as the body: takes "123 456" and Arabic digits |
 | Currencies, countries, timezones | `currencyChoices()`, `countryChoices()`, `timezoneChoices()`: only codes the API accepts |
 | What to show | `useCapabilities()`: `can()`, `field()`, `refresh({ fresh: true })` after changing modules or preferences |

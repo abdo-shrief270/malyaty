@@ -135,7 +135,7 @@
       "from_now": "A new amount counts from this month on. Earlier months stay as they were.",
       "unsure_new": "No answer came back, so the limit may have been saved. Save again: if it is there, it is not added twice.",
       "remove_title": "Delete this limit?",
-      "remove_text": "The limit ends with this month. Earlier months stay as they were, and no transaction changes.",
+      "remove_text": "The limit goes now, for this month too. Earlier months stay as they were, and no transaction changes.",
       "removed": "The limit was deleted."
     },
     "setup": {

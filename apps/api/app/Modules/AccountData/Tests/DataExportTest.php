@@ -178,6 +178,15 @@ it('gives a member what they recorded themselves in the workspace of somebody el
     expect(rowsOf(copyOf($viewer)["{$folder}/transactions.csv"] ?? ''))->toBe([]);
 });
 
+it('takes along what the member chose to be told about, and nobody else\'s', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']));
+    $member = Tenants::member($workspace, Role::ADMIN, User::factory()->create(['locale' => 'en']));
+    Tenants::as($this, $member, $workspace)->putJson('/api/v1/notification-preferences', ['groups' => [['key' => 'dues', 'push' => false, 'email' => true]], 'days_before' => 7])->assertOk();
+    $of = fn (User $user) => collect(copyOf($user))->first(fn (string $content, string $name) => str_ends_with($name, '/notification_preferences.csv'));
+    expect(array_map(array_values(...), rowsOf($of($member))))->toBe([['dues', 'no', 'yes', ''], ['reminders.days_before', '', '', '7']])
+        ->and($of($workspace->owner))->toBeNull();
+});
+
 /** The tables of one workspace: its folder alone, without the archive around it. */
 function tablesOf(Workspace $workspace, User $user, bool $isOwner): array
 {

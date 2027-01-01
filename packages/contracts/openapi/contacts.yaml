@@ -362,8 +362,9 @@ paths:
       summary: Delete a due
       description: >-
         Needs `dues.delete`, on a due the caller made, or `dues.manage`. For one that was noted by mistake; a debt that
-        was forgiven is cancelled instead. Not when something is settled or a payment is waiting, and not a due with an
-        `origin`.
+        was forgiven is cancelled instead. Not when something is settled or a payment is waiting, not a due with an
+        `origin`, and not one that another module needs: a loan whose transaction stands is cancelled at
+        `/loans/{id}/cancel` (people_ledger.yaml), which takes the money back too.
       security: [{ session: [] }, { token: [] }]
       responses:
         "204": { description: Deleted. }
@@ -372,7 +373,8 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
-            `due_has_payments`, or `due_has_origin` (`details.origin_type`). `due_busy`: somebody is paying it or adding a file to
+            `due_has_payments`, `due_has_origin` (`details.origin_type`), or `due_in_use` (`details.module`): another module
+            needs it, and `message` says what to do instead. `due_busy`: somebody is paying it or adding a file to
             it at this very moment; nothing was deleted, and the same request can be sent again a little later.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
@@ -632,7 +634,7 @@ components:
           properties:
             update: { type: boolean }
             cancel: { type: boolean, description: Whether PATCH `is_cancelled` would be accepted. False once something is settled or waiting. }
-            delete: { type: boolean, description: False once something is settled or waiting. }
+            delete: { type: boolean, description: "False once something is settled or waiting, and while another module needs it, such as a loan whose transaction stands." }
             settle: { type: boolean, description: "Whether POST /dues/{id}/settle is open to them, and something is left to pay." }
         created_at: { type: string, format: date-time }
     DueResponse:

@@ -148,7 +148,7 @@ direction. `scheduled_occurrences` are the concrete dated instances.
 - Whether an open occurrence is upcoming, due or overdue follows from its day
   and is not stored. A daily job announces what is due, and for
   `posting_mode = auto` creates a posted transaction. For `confirm` it creates
-  a pending transaction. Reminders before the day come with notifications.
+  a pending transaction. Reminders before the day are notifications (section 16).
 - Variable bills carry an estimate; confirming lets the user enter the actual
   amount.
 - Loans: the schedule is computed at creation (`flat` or `reducing`).
@@ -320,8 +320,21 @@ Domain events are raised by Actions. Two listeners fan them out:
 
 - Outbound webhooks to `webhook_endpoints` subscribed to the event, signed
   with HMAC, retried with backoff, recorded in `webhook_deliveries`.
-- Notifications through in-app, push and email according to
+- Notifications in the app, by push and by email, according to
   `notification_preferences`, plus weekly and monthly digests.
+
+How notifications work (`apps/api/app/Modules/Notifications/README.md`):
+
+- Each module registers its kinds and raises them from its listeners. The
+  core module `notifications` knows no feature.
+- A row holds ids and days. The text is made when it is read or sent, through
+  `visibleTo` and the permissions of that moment.
+- In the app a notification is there at once. Push and email go out between
+  9:00 and 21:00 of the workspace. A push text never has an amount.
+- Email is off until the member asks for it: one a day at most for what
+  happened, and the digests. All of them together have a limit for a day.
+- Push goes to browsers with VAPID and to the phone app through FCM, and ends
+  with the session or token that registered the device.
 
 Event names: `transaction.posted`, `transaction.voided`,
 `scheduled.due`, `scheduled.posted`, `due.created`, `due.settled`,
@@ -352,12 +365,13 @@ Event names: `transaction.posted`, `transaction.voided`,
 | Job | Frequency |
 |---|---|
 | Generate scheduled occurrences | Daily |
-| Process due occurrences and reminders | Daily, per workspace timezone |
+| Process due occurrences | Daily, per workspace timezone |
+| Reminders, and deleting notifications after 90 days | Daily at 8:00, per workspace timezone |
 | Close card statements | Daily |
 | Fetch exchange rates and metal prices | Daily |
 | Revalue gold holdings | Daily |
 | Net worth snapshot | Monthly |
 | Balance integrity check | Nightly |
-| Digests | Weekly, monthly |
+| Notification emails and digests | Daily at 9:00 per workspace timezone; digests on Saturday and on the 1st |
 | Usage-based module suggestions | Daily |
 | Purge expired exports, deleted accounts and closed workspaces | Nightly |

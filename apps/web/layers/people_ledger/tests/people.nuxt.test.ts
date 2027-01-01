@@ -63,6 +63,32 @@ describe('who owes whom', () => {
     expect(view.text('converted')).toContain("today's rates")
   })
 
+  const sar = (amount: number) => ({ amount, currency: 'SAR' })
+  const inRiyals = (directions: string[], api = new PeopleApi()) => {
+    api.contactsApi.dues = api.contactsApi.dues.filter((due) => due.kind === 'loan' && directions.includes(due.direction)).map((due) => ({ ...due, amount: sar(75_000), remaining: sar(75_000), settled: sar(0), waiting: sar(0), status: 'open' }))
+    return api
+  }
+
+  it('says that there is no total where nothing has a rate, and no zero', async () => {
+    const view = await openPage(path, inRiyals(['receivable', 'payable']))
+    expect(view.text('people-totals')).toBe('They owe you No total: no exchange rate for SAR You owe No total: no exchange rate for SAR')
+    expect(view.has('unconverted')).toBe(false)
+    expect(view.person(ids.karim)).toContain('SAR 750')
+  })
+
+  it('keeps the zero of who owes nobody', async () => {
+    const view = await openPage(path, inRiyals(['receivable']))
+    expect(view.text('people-totals')).toBe('They owe you No total: no exchange rate for SAR You owe EGP 0')
+  })
+
+  it('keeps a total that is only a part, and says what is missing', async () => {
+    const api = new PeopleApi()
+    api.contactsApi.dues = [...api.contactsApi.dues, { ...api.contactsApi.dues[0]!, id: '01jx9', amount: sar(75_000), remaining: sar(75_000), settled: sar(0) }]
+    const view = await openPage(path, api)
+    expect(view.text('people-totals')).toBe('They owe you EGP 3,900 You owe EGP 5,000')
+    expect(view.text('unconverted')).toContain('Not in the total: SAR')
+  })
+
   it('goes on when there are more, and gives the focus to the first new one', async () => {
     const api = new PeopleApi()
     const [loan] = api.contactsApi.dues
@@ -292,6 +318,7 @@ describe('one loan', () => {
     expect(view.get('loan-edit').attributes('href')).toBe(`/en/app/dues/${ids.lent}/edit`)
     // Something is paid back: it says why it stays.
     expect(view.has('loan-undo')).toBe(false)
+    expect(view.has('loan-moved')).toBe(false)
     expect(view.text('why-not')).toContain('something was paid back')
   })
 
@@ -306,6 +333,36 @@ describe('one loan', () => {
     const view = await openPage(of(ids.lent), api)
     expect(view.text('loan-account')).toContain('An account you cannot see')
     expect(view.text('why-not')).toContain('Ask the person who recorded it')
+  })
+
+  const edit = (id: string) => `/en/app/dues/${id}/edit`
+  const changed = () => {
+    const api = unpaid()
+    api.contactsApi.dues = api.contactsApi.dues.map((due) => (due.id === ids.lent ? { ...due, amount: egp(600_000), remaining: egp(600_000) } : due))
+    return api
+  }
+
+  it('says that a new amount changes what is owed and no balance, and keeps the rest', async () => {
+    const api = unpaid()
+    const view = await openPage(edit(ids.lent), api)
+    expect(view.text('due-fixed')).toContain('the transaction and the balance of the account stay as they are')
+    expect(view.get('contact-picker').attributes('disabled')).toBeDefined()
+    await view.fill({ amount: '6,000' })
+    await view.submit('due-form')
+    expect(api.calls('PATCH', `/dues/${ids.lent}`)[0]!.body).toEqual({ amount: egp(600_000) })
+  })
+
+  it('says nothing of an account in the form of an old loan', async () => {
+    const view = await openPage(edit(ids.borrowed), new PeopleApi())
+    expect(view.has('due-form')).toBe(true)
+    expect(view.wrapper.text()).not.toContain('recorded in an account')
+  })
+
+  it('shows what moved when the amount was changed later, until that is cancelled', async () => {
+    const view = await openPage(of(ids.lent), changed())
+    expect(view.text('loan-moved')).toBe('EGP 5,000 left the account when it was recorded. The amount owed was changed later, and the balance stayed as it was.')
+    await confirm(view)
+    expect(view.has('loan-moved')).toBe(false)
   })
 
   it('is cancelled after asking', async () => {
@@ -326,6 +383,15 @@ describe('one loan', () => {
     await confirm(view)
     expect(view.text('cancel-error')).toContain('Something was paid of this amount')
     expect(view.text('loan-remaining')).toBe('EGP 3,000')
+  })
+
+  it('asks without saying which way the money goes, for borrowed money leaves', async () => {
+    const api = unpaid()
+    api.contactsApi.dues = api.contactsApi.dues.map((due) => (due.id === ids.borrowed ? { ...due, settled: egp(0), remaining: due.amount, status: 'open', payments: [] } : due))
+    api.moved.set(ids.borrowed, ids.lentMoney)
+    const view = await openPage(of(ids.borrowed), api)
+    await view.press('loan-undo')
+    expect(view.wrapper.get('dialog[open]').text()).toContain('The balance goes back to what it was')
   })
 
   it('knows that it is cancelled when no answer came', async () => {

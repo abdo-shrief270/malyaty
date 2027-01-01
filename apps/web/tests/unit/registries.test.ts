@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   clearRegistries,
+  listHeaderActions,
   listSettingsSections,
   navDefinition,
   quickActionDefinition,
+  registerHeaderActions,
   registerIcons,
   registerNav,
   registerQuickActions,
@@ -32,6 +34,9 @@ describe('registries', () => {
     registerWidgets({ card_due: Icon })
     registerQuickActions({ 'card.payment': { label: 'cards.pay', icon: 'card', to: '/app/cards/pay' } })
     registerIcons({ card: Icon })
+    registerHeaderActions({ bell: Icon })
+    registerHeaderActions({ search: Icon })
+    expect(listHeaderActions().map(([key]) => key)).toEqual(['bell', 'search'])
     expect(navDefinition('cards')?.label).toBe('cards.nav')
     expect(navDefinition('budgets')?.icon).toBe(Icon)
     expect(widgetComponent('card_due')).toBe(Icon)

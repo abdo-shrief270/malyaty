@@ -39,10 +39,13 @@ The Play API cannot set these:
   | Photos and videos → Photos | Collected, not shared, optional. Purpose: app functionality (a photo of a receipt on a record, or one sent to Claude) |
   | Messages → Other in-app messages | Collected, not shared, optional. Purpose: app functionality (what somebody writes to Claude, and its answers) |
   | Files and docs | Collected, not shared, optional. Purpose: app functionality (a PDF or an office file on a record) |
+  | Device or other IDs | Collected, not shared, optional. Purpose: app functionality. Only after the user turns reminders on: Firebase's installation id and the address push is sent to. It is deleted when the user signs out or removes the phone |
   | Location | Not collected through photos: the app removes the place, the phone's model and the like from a JPEG photo before it is sent. A file picked in the file browser is sent as it is |
   | Audio files → Voice or sound recordings | Not collected. The microphone is used by the phone's own speech recognition, which may send the sound to its maker. The app gets only the words, and they count as a message once they are sent. We keep no sound |
 
   What is collected is encrypted on its way, kept on the server (not "processed ephemerally"), and the user can delete it.
+- **Google as a processor:** push goes through Firebase Cloud Messaging, with the title and the second line of a notification (a name,
+  never an amount). Analytics and delivery statistics are off. That is a service provider in Google's sense, so "not shared".
 - **Claude and data safety.** Messages and photos to Claude go through our server to Anthropic, to answer them, and only
   after the user agreed to that in the app. The rest of the app works without it. Google does not count a service provider
   that works on our behalf as "shared": check that against Anthropic's terms when you fill the form. The data needed to

@@ -43,8 +43,22 @@ The chat and the typed answers of the first questions appear only when the serve
 set in production: a spend limit in the Claude Console, and a reading of the new lines about Anthropic in the privacy policy by
 whoever answers for it.
 
+## Notifications on devices
+
+Reminders and notifications are in this release: the list in the app and the emails work by themselves. Push appears once the
+person who runs the service has put the keys on the server (`infra/deploy/README.md`, "Notifications on devices"). Until then the
+app does not offer it:
+
+- [ ] **Browsers**: `php artisan notifications:keys` makes the pair of keys, once. Then try it on a real Android phone, and on an
+      iPhone with the app on the home screen, which is the only way iOS allows it.
+- [ ] **Phone app**: a Firebase project, and for iPhones Apple's push key in it.
+- [ ] **Privacy policy**: it says that push goes through Google, Mozilla, Apple or Microsoft, whichever the device belongs to. They see the
+      address of the device; what browsers get is encrypted, what the phone app gets is not for Firebase. The names of bills and people can be
+      in it, amounts never. Read that line, as with the rest of the page.
+- [ ] **Emails**: notifications take 40 of the 100 emails a day at most. Raise `NOTIFICATIONS_DAILY_EMAILS` with the mail plan.
+
 ## Not in this release
 
-Loans, gam'eya and reminders, budgets, invoicing, credit cards, notifications, imports, the public API and the phone apps.
+Loans and gam'eya, budgets, credit cards, imports, the public API and the phone apps.
 The public pages say so. Before the apps go to the stores, `apps/mobile/store` and the listing texts need another look: they
 describe the full product (`docs/store-release.md`).

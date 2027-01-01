@@ -54,6 +54,12 @@
 	     image_picker can ask. -->
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>نستخدم الصور التي تختارها فقط، لإرفاقها أو لإرسالها إلى Claude. Only the photos you choose are used, to attach them or to send them to Claude.</string>
+	<!-- Push (firebase_messaging): no address before the user wants reminders, and no statistics. What an iPhone needs
+	     beside this is in docs/store-release.md. -->
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

@@ -9,6 +9,7 @@ use App\Modules\Contacts\Http\Requests\ListDuesRequest;
 use App\Modules\Contacts\Http\Requests\SaveDueRequest;
 use App\Modules\Contacts\Http\Resources\DueResource;
 use App\Modules\Contacts\Models\Due;
+use App\Modules\Contacts\Support\DueHolds;
 use App\Modules\Contacts\Support\DueTotals;
 use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Kernel\Http\Pagination\CursorPage;
@@ -18,14 +19,14 @@ use Illuminate\Support\Facades\Gate;
 
 final class DueController
 {
-    public function index(ListDuesRequest $request, ExchangeRates $rates, DueTotals $totals): JsonResponse
+    public function index(ListDuesRequest $request, ExchangeRates $rates, DueTotals $totals, DueHolds $holds): JsonResponse
     {
         Gate::authorize('viewAny', Due::class);
 
         $dues = $request->filter(Due::query(), $rates->today());
 
         return CursorPage::respond(
-            (clone $dues)->withWaiting()->with(['contact', 'attachments'])->orderBy(...$request->order()),
+            (clone $dues)->withWaiting()->with(['contact', 'attachments'])->afterQuery($holds->load(...))->orderBy(...$request->order()),
             $request,
             DueResource::class,
             ['totals' => $totals->of($dues)],

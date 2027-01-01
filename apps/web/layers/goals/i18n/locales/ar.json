@@ -24,14 +24,7 @@
       "passed": "مضى التاريخ، وبقي {amount}"
     },
     "about": {
-      "months": {
-        "one": "من {amount}، ويتبقى شهر واحد",
-        "two": "من {amount}، ويتبقى شهران",
-        "few": "من {amount}، ويتبقى {count} أشهر",
-        "many": "من {amount}، ويتبقى {count} شهرًا",
-        "other": "من {amount}، ويتبقى {count} شهرًا"
-      },
-      "this_month": "من {amount}، قبل {date}",
+      "by": "من {amount}، قبل {date}",
       "passed": "من {amount}، ومضى التاريخ في {date}"
     },
     "archive": {
@@ -117,7 +110,9 @@
     },
     "widget": {
       "title": "أهدافك",
-      "empty": "حدد شيئًا تدّخر له."
+      "empty": "حدد شيئًا تدّخر له.",
+      "reached": "وصلت إلى كل أهدافك. لأي شيء تدّخر بعد ذلك؟",
+      "reached_viewer": "اكتملت كل الأهداف."
     }
   },
   "dashboard": {

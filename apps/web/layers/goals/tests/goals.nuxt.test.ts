@@ -185,7 +185,7 @@ describe('money is put aside', () => {
 describe('one goal', () => {
   it('has what is saved, what it takes, and what was put in', async () => {
     const view = await openPage(ONE, new GoalsApi())
-    expect(textOf(view, 'goal-hero')).toBe('You have saved EGP 15,000 of EGP 24,000, with 5 months to go')
+    expect(textOf(view, 'goal-hero')).toBe('You have saved EGP 15,000 of EGP 24,000, by 31 May 2027')
     expect(textOf(view, 'goal-tiles')).toBe(`Still to save EGP 9,000 Each month EGP 1,500 Kept in ${data.accountName}`)
     expect(rows(view)).toEqual([
       'December 5 Dec 2026, by Omar EGP +2,000',
@@ -347,6 +347,31 @@ describe('the home page', () => {
     const view = await openPage('/en/app', new GoalsApi())
     expect(textOf(view, 'goals-widget')).toMatch(/Trip to Aswan EGP 15,000 of EGP 24,000 EGP 1,500 a month gets you there New laptop/)
     expect(view.get('see-goals').attributes('href')).toBe(LIST)
+  })
+
+  const reach = (api: GoalsApi) => {
+    api.goals = api.goals.slice(0, 1).map((goal) => data.goalOf({ ...goal, saved: goal.target, status: 'reached' }))
+    return api
+  }
+
+  it('says that every goal is reached, and still leads to them', async () => {
+    const view = await openPage('/en/app', reach(new GoalsApi()))
+    expect(textOf(view, 'goals-widget')).toContain('You reached every goal. What do you want to save for next? New goal')
+    expect(view.get('see-goals').attributes('href')).toBe(LIST)
+  })
+
+  it('says it to a viewer without asking for another one', async () => {
+    const view = await openPage('/en/app', reach(goalViewer()))
+    expect(textOf(view, 'goals-widget')).toMatch(/Every goal is reached\.$/)
+    expect(view.has('see-goals')).toBe(true)
+  })
+
+  it('asks for a first one when there is none', async () => {
+    const api = new GoalsApi()
+    api.goals = []
+    const view = await openPage('/en/app', api)
+    expect(textOf(view, 'goals-widget')).toContain('Say what you want to save for.')
+    expect(view.has('see-goals')).toBe(false)
   })
 
   it('has the quick action where the API sends it', async () => {

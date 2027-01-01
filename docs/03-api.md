@@ -195,8 +195,11 @@ api-tokens                 GET, POST, DELETE
 ### Engagement
 
 ```
-notifications              GET, POST /notifications/{id}/read, POST /notifications/read-all
+notifications              GET, GET /notifications/summary (how many are unread),
+                           POST /notifications/{id}/read, POST /notifications/read-all
 GET/PUT /notification-preferences
+GET  /push-config          what a client needs to ask for push, null when not set up
+push-devices               GET, POST, DELETE, POST /push-devices/{id}/test
 POST /events               client-side product events (batched)
 feedback                   GET, POST, POST /feedback/{id}/vote
 GET  /referral

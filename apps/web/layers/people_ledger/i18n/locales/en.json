@@ -110,10 +110,14 @@
       },
       "no_account": "None: no balance changed",
       "hidden": "An account you cannot see",
+      "moved": {
+        "lent": "{amount} left the account when it was recorded. The amount owed was changed later, and the balance stayed as it was.",
+        "borrowed": "{amount} came into the account when it was recorded. The amount owed was changed later, and the balance stayed as it was."
+      },
       "cancel": {
         "action": "Cancel this loan",
         "title": "Cancel this loan?",
-        "text": "Do this when it was recorded by mistake. The money goes back in the balance, and nobody owes it any more. This cannot be undone.",
+        "text": "Do this when it was recorded by mistake. The balance goes back to what it was, and nobody owes it any more. This cannot be undone.",
         "text_old": "Do this when it was written down by mistake. Nobody owes it any more.",
         "done": "The loan is cancelled.",
         "not": {
