@@ -12,7 +12,10 @@ import 'parts.dart';
 import 'people_providers.dart';
 import 'people_screen.dart';
 
-/// The home widget `people_balances`: the people with the most open, both ways.
+/// The key of the widget on the home page. Its name is the string `home.widget.<key>`.
+const peopleWidgetKey = 'people_balances';
+
+/// The home widget [peopleWidgetKey]: the people with the most open, both ways.
 class PeopleWidget extends ConsumerWidget {
   const PeopleWidget({super.key});
 
@@ -32,7 +35,7 @@ class PeopleWidget extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
-          title: context.t('home.widget.people_balances'),
+          title: context.t('home.widget.$peopleWidgetKey'),
           actionLabel: rows.isEmpty ? null : context.t('transactions.recent_all'),
           onAction: rows.isEmpty ? null : () => openPeople(context),
         ),

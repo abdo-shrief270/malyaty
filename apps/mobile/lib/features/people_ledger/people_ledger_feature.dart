@@ -32,7 +32,7 @@ final peopleLedgerFeature = Feature(
   key: 'people_ledger',
   strings: const {'ar': peopleAr, 'en': peopleEn},
   screens: {'people': (_) => const PeopleScreen()},
-  homeWidgets: {'people_balances': (_, _) => const PeopleWidget()},
+  homeWidgets: {peopleWidgetKey: (_, _) => const PeopleWidget()},
   quickActions: {
     'loan.create': QuickAction(
       icon: LucideIcons.handshake,
