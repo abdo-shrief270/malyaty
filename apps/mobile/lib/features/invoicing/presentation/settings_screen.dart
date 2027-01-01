@@ -142,6 +142,8 @@ class _DetailsState extends ConsumerState<_Details> {
     };
     if (problems.isNotEmpty) return setState(() => _error = localValidation(problems));
     final changes = _changes(_saved);
+    final sent = {for (final MapEntry(key: name, value: field) in _fields.entries) name: field.text};
+    final language = _language;
     setState(() {
       _busy = changes.isNotEmpty;
       _error = null;
@@ -156,11 +158,11 @@ class _DetailsState extends ConsumerState<_Details> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        // What was typed is what is saved, however it was written.
+        // What was sent is what is saved, however it was written. What was typed since is still to be saved.
         for (final MapEntry(key: name, value: field) in _fields.entries) {
-          field.text = _textOf(now, name);
+          if (field.text == sent[name]) field.text = _textOf(now, name);
         }
-        _language = now.defaultLanguage;
+        if (_language == language) _language = now.defaultLanguage;
         _saved = now;
       });
     }

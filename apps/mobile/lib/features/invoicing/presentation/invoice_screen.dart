@@ -10,7 +10,7 @@ import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../contacts/contacts_feature.dart' show openDue;
-import '../../projects/projects_feature.dart' show isolate, openProject;
+import '../../projects/projects_feature.dart' show isolate, openProject, workOwnerProvider;
 import '../../transactions/transactions_feature.dart'
     show
         EyeAction,
@@ -111,6 +111,10 @@ class _InvoicePageState extends ConsumerState<_InvoicePage> {
       _busy = true;
       _error = null;
     });
+    // The answer may come after the user left the page or the workspace.
+    final messages = LateMessages(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final owner = container.read(workOwnerProvider);
     ApiFailure? failure;
     try {
       await write(ref.read(invoicesChangesProvider.notifier));
@@ -121,7 +125,13 @@ class _InvoicePageState extends ConsumerState<_InvoicePage> {
         if (mounted && isDone(now)) failure = null;
       }
     }
-    if (!mounted) return;
+    if (container.read(workOwnerProvider) != owner) return;
+    if (!mounted || !isPageOpen(context)) {
+      if (failure is! UnauthenticatedFailure) {
+        messages.say(failure == null ? done : leftMessage(messages.strings, failure));
+      }
+      return;
+    }
     setState(() {
       _busy = false;
       _error = failure;
@@ -133,7 +143,7 @@ class _InvoicePageState extends ConsumerState<_InvoicePage> {
       return;
     }
     if (failure != null) return;
-    showAppMessage(context, done);
+    messages.say(done);
     if (closes) closePage(context);
   }
 
@@ -160,7 +170,7 @@ class _InvoicePageState extends ConsumerState<_InvoicePage> {
   /// It has payments: says what to do about them, and leads there.
   Future<void> _refuse(FullInvoice invoice) async {
     final dueId = invoice.dueId;
-    final leads = dueId != null && ref.read(canProvider('dues.view'));
+    final leads = dueId != null && ref.read(_mayChangePaymentsProvider);
     final go = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -249,7 +259,11 @@ class _InvoicePageState extends ConsumerState<_InvoicePage> {
     final today = todayOnPhone(ref);
     return [
       if (stale) OfflineNotice(onRetry: () => unawaited(_loader.refresh())),
-      if (_isReady && !invoice.isDraft) ...[_Ready(invoice), const SectionGap()],
+      // One that was cancelled since is not sent any more.
+      if (_isReady && !invoice.isDraft && invoice.status != InvoiceStatus.cancelled) ...[
+        _Ready(invoice),
+        const SectionGap(),
+      ],
       if (invoice.isHeldByStage) ...[
         NoticeCard(
           key: const Key('invoice-held'),
@@ -418,6 +432,14 @@ class _Hero extends ConsumerWidget {
   }
 }
 
+/// Whether the amount owed, where payments are, has something to change for this member: a payment is taken off by who may
+/// change the amount or its transaction. Which of them, `can` says there.
+final _mayChangePaymentsProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(canProvider('dues.view')) &&
+      (ref.watch(canProvider('dues.update')) || ref.watch(canProvider('transactions.update'))),
+);
+
 /// What the client paid. A payment is taken off, or tied to a transaction that is there already, where the amount owed
 /// is.
 class _Payments extends ConsumerWidget {
@@ -430,7 +452,7 @@ class _Payments extends ConsumerWidget {
     final sees = ref.watch(canProvider('transactions.view'));
     final today = todayOnPhone(ref);
     final dueId = invoice.dueId;
-    final changes = invoice.payments.isNotEmpty && dueId != null && ref.watch(canProvider('dues.view'));
+    final changes = invoice.payments.isNotEmpty && dueId != null && ref.watch(_mayChangePaymentsProvider);
     return Column(
       key: const Key('invoice-payments'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
