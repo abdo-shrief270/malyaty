@@ -122,7 +122,7 @@ void _place(
     final page = _pageInFront(root);
     if (page == null || page.pinned == height) {
       WidgetsBinding.instance.addPostFrameCallback(look);
-    } else if (until > now || (bar.persist ?? bar.action != null)) {
+    } else if (until > now || bar.persist) {
       _place(messenger, bar, until: until, pinned: page.pinned, moves: true);
     }
   }

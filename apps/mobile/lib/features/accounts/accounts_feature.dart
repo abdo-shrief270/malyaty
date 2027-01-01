@@ -1,6 +1,7 @@
 import '../../app/feature.dart';
 import 'l10n/strings_ar.dart';
 import 'l10n/strings_en.dart';
+import 'presentation/accounts_providers.dart' show accountsLoaderProvider;
 import 'presentation/accounts_screen.dart';
 import 'presentation/first_accounts_screen.dart';
 import 'presentation/total.dart';
@@ -25,4 +26,6 @@ final accountsFeature = Feature(
   screens: {'accounts': (_) => const AccountsScreen()},
   firstStep: (_) => const FirstAccountsScreen(),
   homeWidgets: {'account_balances': (_, _) => const AccountBalancesTile()},
+  // Nothing is asked for before some screen asked for it.
+  onReturn: (ref) => ref.invalidate(accountsLoaderProvider),
 );
