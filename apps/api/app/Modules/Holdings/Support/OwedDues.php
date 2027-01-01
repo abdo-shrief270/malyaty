@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Modules\Holdings\Support;
+
+use App\Modules\Contacts\Models\Due;
+use App\Modules\Contacts\Models\DuePayment;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Transactions\Models\Transaction;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+
+/**
+ * What was still to pay of the payable dues at the end of some days. A due counts from the day it was written down, or from its first
+ * payment when that is of an earlier one, and a cancelled one never. Shared by all who hold `dues.view`, as the dues are.
+ *
+ * @phpstan-type Owed array{due: Due, left: array<string, int>}
+ */
+final class OwedDues
+{
+    public function __construct(private readonly WorkspaceContext $context) {}
+
+    /**
+     * @param  non-empty-list<string>  $days  the earliest first
+     * @return list<Owed> what was left on each day it was owed, in minor units of the due
+     */
+    public function on(array $days): array
+    {
+        $payments = DuePayment::query()->toBase()
+            ->join('transactions', 'transactions.id', '=', 'due_payments.transaction_id')
+            ->where('transactions.status', Transaction::POSTED)
+            ->whereNull('transactions.deleted_at');
+        $paid = (clone $payments)->whereIn('due_payments.due_id', $this->dues($days[0])->select('dues.id'))
+            ->groupBy('due_payments.due_id', 'transactions.occurred_on')
+            ->selectRaw('due_payments.due_id, transactions.occurred_on, sum(due_payments.amount)::bigint as amount')
+            ->get()->groupBy('due_id');
+        $zone = $this->context->requireWorkspace()->workspaceTimezone();
+
+        $owed = [];
+        foreach ($this->dues($days[0])->with('contact')->orderBy('dues.id')->get() as $due) {
+            $of = $paid[$due->id] ?? collect();
+            $since = min(Carbon::parse($due->created_at)->setTimezone($zone)->toDateString(), ...$of->pluck('occurred_on')->all() ?: ['9999-12-31']);
+            $left = [];
+            foreach ($days as $day) {
+                $amount = $since <= $day ? $due->amount->amount - (int) $of->where('occurred_on', '<=', $day)->sum('amount') : 0;
+                if ($amount > 0) {
+                    $left[$day] = $amount;
+                }
+            }
+            if ($left !== []) {
+                $owed[] = ['due' => $due, 'left' => $left];
+            }
+        }
+
+        return $owed;
+    }
+
+    /**
+     * The ones that were owed on that day or after it.
+     *
+     * @return Builder<Due>
+     */
+    private function dues(string $from): Builder
+    {
+        return Due::query()->where('dues.direction', Due::PAYABLE)->where('dues.status', '<>', Due::CANCELLED)
+            ->where(fn (Builder $either) => $either->whereIn('dues.status', Due::OUTSTANDING)
+                ->orWhereHas('payments.transaction', fn (Builder $transaction) => $transaction->where('occurred_on', '>', $from)));
+    }
+}
