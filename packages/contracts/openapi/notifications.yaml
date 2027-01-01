@@ -341,8 +341,8 @@ components:
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
         type: { type: string, description: "Such as `scheduled.due`. More will come: show one you do not know like any other." }
-        icon: { type: string, description: "A name of the outline icon set, as in the navigation: `calendar-clock`, `hand-coins`, `file-text`, `paperclip`. A client without it shows `bell`." }
-        tone: { type: string, enum: [neutral, positive, attention], description: "`attention`: something is late or could not be recorded. `positive`: money came." }
+        icon: { type: string, description: "A name of the outline icon set, as in the navigation: `calendar-clock`, `hand-coins`, `file-text`, `paperclip`, `gauge`, `chart-pie`. A client without it shows `bell`." }
+        tone: { type: string, enum: [neutral, positive, attention], description: "`attention`: something is late, could not be recorded, or a limit is all used. `positive`: money came." }
         title: { type: string, description: "In the language of the request, without an amount: \"Rent is due today\"." }
         body: { type: [string, "null"], description: "A second line. No amount either." }
         amount:
@@ -356,8 +356,13 @@ components:
           required: [kind, id]
           additionalProperties: false
           properties:
-            kind: { type: string, description: "`scheduled_item`, `due`, `invoice`, `transaction`, `account`, `contact`, `project`. Ignore one you do not know." }
-            id: { $ref: "#/components/schemas/Ulid" }
+            kind: { type: string, description: "`scheduled_item`, `due`, `invoice`, `transaction`, `account`, `contact`, `project`, `budget_month`. Ignore one you do not know." }
+            id:
+              type: string
+              pattern: "^([0-9a-z]{26}|[0-9]{4}-(0[1-9]|1[0-2]))$"
+              description: >-
+                A ULID. For `budget_month` the month of the plan, `2026-12`, as in `GET /budgets/status?month=`: it shows the limits, envelopes or parts
+                that held then, and the limits of projects.
         is_available: { type: boolean, description: "False when the caller may not see it any more or it is gone. The title says so." }
         created_at: { type: string, format: date-time }
         read_at: { type: [string, "null"], format: date-time }
@@ -379,7 +384,7 @@ components:
                 required: [key, name, description, push, email]
                 additionalProperties: false
                 properties:
-                  key: { type: string, description: "`scheduled_soon`, `scheduled_due`, `scheduled_posted`, `dues`, `invoices`, `attachments`; more will come." }
+                  key: { type: string, description: "`scheduled_soon`, `scheduled_due`, `scheduled_posted`, `dues`, `invoices`, `attachments`, `budgets`; more will come." }
                   name: { type: string, description: "In the language of the request." }
                   description: { type: string }
                   push: { type: boolean }
