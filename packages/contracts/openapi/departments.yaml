@@ -70,7 +70,8 @@ paths:
       summary: Change, archive or bring back a department
       description: >-
         Needs `departments.update`, on one the caller made, or `departments.manage`. Send only what changes. An archived one keeps what it has and takes nothing
-        new (`422` on `lines.0.department_id` of a transaction). Archiving one archives its parts too; bringing it back brings back only itself.
+        new (`422` on `lines.0.department_id` of a transaction). Archiving one archives its parts too: it needs the right to
+        change each part that is not archived yet (`can.archive`), and answers `403` without it. Bringing it back brings back only itself.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -155,10 +156,11 @@ components:
         is_archived: { type: boolean }
         can:
           type: object
-          required: [update, delete]
+          required: [update, archive, delete]
           additionalProperties: false
           properties:
             update: { type: boolean }
+            archive: { type: boolean, description: "Whether the caller may change it and every part of it that is not archived." }
             delete: { type: boolean }
         created_at: { type: string, format: date-time }
     DepartmentResponse:

@@ -121,6 +121,18 @@ describe('putting one away', () => {
     expect(view.text('unit-archive')).toContain('Bring the department above it back first.')
   })
 
+  it('does not offer to archive one with a part of somebody else, also when it cannot be deleted', async () => {
+    const api = new BranchesApi()
+    api.departments = api.departments.map((one) => (one.id === ids.office ? { ...one, can: { update: true, archive: false, delete: true } } : one))
+    const view = await openPage('/en/app/departments', api)
+    await edit(view, ids.office)
+    expect(view.has('department-archive')).toBe(false)
+    await view.inDialog('department-delete')
+    await view.inDialog('confirm')
+    expect(view.dialog().text()).not.toContain('You can archive it')
+    expect(view.dialog().get('[data-testid="confirm"]').attributes('disabled')).toBe('')
+  })
+
   it('deletes one that nothing belongs to', async () => {
     const api = new BranchesApi()
     api.departments = [...api.departments, closed]

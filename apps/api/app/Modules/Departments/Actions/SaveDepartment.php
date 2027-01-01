@@ -7,10 +7,12 @@ use App\Modules\Departments\Support\DepartmentTree;
 use App\Modules\Departments\Support\Refused;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Adds a department or changes one: its name, what it is a part of, or whether it is archived. Archiving one archives its parts
- * too; bringing it back brings back only itself. What was recorded for it stays as it is.
+ * too, so the acting member has to be one who may change each of them; bringing it back brings back only itself. What was
+ * recorded for it stays as it is.
  */
 final class SaveDepartment
 {
@@ -37,6 +39,10 @@ final class SaveDepartment
             }
 
             $isNew = ! $department->exists;
+            if (! $isNew && $department->isDirty('is_archived') && $department->is_archived) {
+                // Here and not before: another part could have come meanwhile.
+                Gate::authorize('archive', $department);
+            }
             $changes = ActivityLogger::changes($department);
             if (! $isNew && $changes === []) {
                 return $department;

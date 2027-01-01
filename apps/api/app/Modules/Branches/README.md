@@ -25,5 +25,6 @@ Only in workspaces of the type `business`; off at the start. Shared by the whole
 
 ## Lock order
 
-1. Accounts, then transactions, as `TransactionBook` of Transactions does. `SetBranchAccounts` locks the accounts first too.
-2. The branch `for key share`. Changing it takes `for no key update`; deleting it takes the row `for update`, and waits for nothing after that.
+1. Accounts, then transactions, as `TransactionBook` of Transactions does.
+2. The branch `for key share`. Changing it takes `for no key update`, which a key share does not wait for: so `SetBranchAccounts` takes that
+   first and the accounts after it, and two lists for one branch take turns. Deleting it takes the row `for update`, and waits for nothing after that.

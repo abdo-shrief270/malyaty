@@ -145,7 +145,8 @@ progress together (within the concurrency limit).
 
 Of 201 the API is built except for reminders, and the web for salaries, other
 income, expenses, subscriptions and variable bills. The API of 202 and 205 is
-built. The web for the rest and the mobile screens are not.
+built. The API and the web part of 207 are built, its mobile part is not. The
+web for the rest and the mobile screens are not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|
@@ -159,8 +160,10 @@ built. The web for the rest and the mobile screens are not.
 
 ### Wave 3 — Cards, forecast, planning
 
-The API and the web part of 301, 302, 303, 305 and 306 are built. Reminders and
-the mobile parts are not.
+The API and the web part of 301 to 306 are built: of 304 the custom report
+(also by project, cost center, branch and department), the net worth report and
+the files as PDF, XLSX and CSV, of 305 the what-if scenarios and the debt payoff
+planner. Reminders and the mobile parts are not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|

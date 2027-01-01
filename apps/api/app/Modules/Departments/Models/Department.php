@@ -4,8 +4,10 @@ namespace App\Modules\Departments\Models;
 
 use App\Modules\Kernel\Concerns\BelongsToWorkspace;
 use App\Modules\Kernel\Concerns\HasUlid;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -47,5 +49,38 @@ class Department extends Model
     public function scopeInTreeOrder(Builder $query): void
     {
         $query->orderByRaw('coalesce(parent_id, id)')->orderByRaw('parent_id is not null')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<Department, $this>
+     */
+    public function parts(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id');
+    }
+
+    /** Whether an active part was made by somebody else. Archiving the department archives that one too. */
+    public function hasActivePartsOfOthers(string $userId): bool
+    {
+        return (bool) ($this->attributes['has_active_parts_of_others'] ?? $this->parts()->where(self::activeOfOthers($userId))->exists());
+    }
+
+    /**
+     * Answers hasActivePartsOfOthers() for every row of a list with the list.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeWithActivePartsOfOthers(Builder $query, string $userId): void
+    {
+        $query->withExists(['parts as has_active_parts_of_others' => self::activeOfOthers($userId)]);
+    }
+
+    /**
+     * @return Closure(Builder<Department>): mixed
+     */
+    private static function activeOfOthers(string $userId): Closure
+    {
+        return fn (Builder $parts) => $parts->where('is_archived', false)
+            ->where(fn (Builder $maker) => $maker->whereNull('created_by')->orWhere('created_by', '<>', $userId));
     }
 }
