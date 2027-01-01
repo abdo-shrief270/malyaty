@@ -220,3 +220,66 @@ final class Recount
         return $flow;
     }
 }
+
+/**
+ * What the report a member puts together says to somebody.
+ *
+ * @param  array<string, mixed>  $question
+ * @return array<string, mixed>
+ */
+function customReport(TestCase $test, Workspace $workspace, User $user, array $question): array
+{
+    return Tenants::as($test, $user, $workspace)->postJson('/api/v1/reports/custom', $question)->assertOk()->assertContract()->json('data');
+}
+
+/**
+ * Its entries as [name => amount].
+ *
+ * @param  array<string, mixed>  $report
+ * @return array<string, int>
+ */
+function customEntries(array $report): array
+{
+    return array_combine(array_column($report['entries'], 'name'), array_map(fn (array $entry): int => $entry['amount']['amount'], $report['entries']));
+}
+
+/**
+ * A file somebody asked for, made at once.
+ *
+ * @param  array<string, mixed>  $question
+ */
+function reportFileFor(TestCase $test, Workspace $workspace, User $user, array $question, string $language = 'en'): string
+{
+    $id = Tenants::as($test, $user, $workspace)->postJson('/api/v1/reports/export', ['report' => 'custom', ...$question], ['Accept-Language' => $language])->assertStatus(202)->assertContract()->json('data.id');
+    Tenants::as($test, $user, $workspace)->getJson("/api/v1/exports/{$id}")->assertOk()->assertContract()->assertJsonPath('data.status', 'ready');
+
+    return Tenants::as($test, $user, $workspace)->get("/api/v1/exports/{$id}/download")->assertOk()->streamedContent();
+}
+
+/**
+ * The cells of the one sheet of a workbook, each with its value and its style, by row and column.
+ *
+ * @return array{array<int, array<string, array{string, int}>>, string} and the XML of the sheet
+ */
+function reportSheet(string $file): array
+{
+    $path = (string) tempnam(sys_get_temp_dir(), 'sheet-');
+    file_put_contents($path, $file);
+    $zip = new ZipArchive;
+    expect($zip->open($path))->toBeTrue();
+    for ($part = 0; $part < $zip->numFiles; $part++) {
+        // Each part is XML that parses.
+        expect(simplexml_load_string((string) $zip->getFromIndex($part)))->not->toBeFalse();
+    }
+    $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+    $zip->close();
+    unlink($path);
+    $rows = [];
+    foreach (simplexml_load_string($xml)->sheetData->row as $row) {
+        foreach ($row->c as $cell) {
+            $rows[(int) $row['r']][substr((string) $cell['r'], 0, 1)] = [isset($cell->is) ? (string) $cell->is->t : (string) $cell->v, (int) $cell['s']];
+        }
+    }
+
+    return [$rows, $xml];
+}
