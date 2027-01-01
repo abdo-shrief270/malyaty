@@ -8,7 +8,7 @@ return [
     'key' => 'scheduled',
     'core' => false,
     'workspace_types' => ['personal', 'business'],
-    'requires' => ['tenancy', 'accounts', 'categories', 'contacts', 'transactions', 'dashboard'],
+    'requires' => ['tenancy', 'accounts', 'categories', 'contacts', 'transactions', 'dashboard', 'notifications'],
     'permissions' => [
         'scheduled.view',
         'scheduled.create',

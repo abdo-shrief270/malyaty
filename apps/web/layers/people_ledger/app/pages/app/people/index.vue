@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import type { DueTotals } from '#layers/contacts/app/types/contacts'
+import type { DueDirection, DueTotals } from '#layers/contacts/app/types/contacts'
+import type { Money } from '~/types/api'
 import type { PeoplePage, PersonBalance } from '../../../types/people'
 
 // Who owes whom (packages/contracts/openapi/people_ledger.yaml), the most first. It is one list, by person: whoever owes and is
 // owed stands in both cards.
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const labels = useLabels()
 const localePath = useLocalePath()
 const api = useWorkspaceApi()
 const { can } = useCapabilities()
@@ -29,6 +31,15 @@ const list = useCursorList<PersonBalance>(async (cursor) => {
 /** Somebody can come twice when a rate changes between two pages. */
 const sides = computed(() => [...new Map(list.items.value.map((balance) => [balance.contact.id, balance])).values()].flatMap(sidesOf))
 const cards = computed(() => (['receivable', 'payable'] as const).map((direction) => ({ direction, rows: sides.value.filter((row) => row.direction === direction) })))
+
+/** The currencies without a rate, which are in no total. */
+const missing = computed(() => labels.list((totals.value?.unconverted_currencies ?? []).map((code) => currencyInText(code, locale.value))))
+/** What is open in a direction, and null when nothing of it could be converted: a zero would say that nobody owes anything. */
+const totalOf = (direction: DueDirection): Money | null => {
+  const { remaining } = totals.value![direction]
+  const isNobody = !list.hasMore.value && !sides.value.some((row) => row.direction === direction)
+  return remaining.amount || !missing.value || isNobody ? remaining : null
+}
 
 async function retry(): Promise<void> {
   await list.reload()
@@ -58,9 +69,12 @@ async function more(): Promise<void> {
       <UiSkeleton v-if="list.pending.value" shape="tiles" class="mb-[18px]" />
       <template v-else-if="totals && !list.error.value">
         <div class="mb-[18px] grid grid-cols-2 gap-[14px]" data-testid="people-totals">
-          <UiStatTile v-for="direction in (['receivable', 'payable'] as const)" :key="direction" :label="t(`people.sides.${direction}`)"><UiMoney v-bind="totals[direction].remaining" class="wrap-anywhere" /></UiStatTile>
+          <UiStatTile v-for="direction in (['receivable', 'payable'] as const)" :key="direction" :label="t(`people.sides.${direction}`)">
+            <UiMoney v-if="totalOf(direction)" v-bind="totalOf(direction)!" class="wrap-anywhere" />
+            <span v-else class="block text-caption font-semibold text-attention">{{ t('dues.totals.no_total', { currencies: missing }) }}</span>
+          </UiStatTile>
         </div>
-        <DueConversionNote :conversion="totals" class="mb-[18px]" />
+        <DueConversionNote v-if="totalOf('receivable')?.amount || totalOf('payable')?.amount" :conversion="totals" class="mb-[18px]" />
       </template>
 
       <UiAsync :pending="list.pending.value" :error="list.error.value" :empty="!list.items.value.length" :skeleton-count="4" @retry="retry">

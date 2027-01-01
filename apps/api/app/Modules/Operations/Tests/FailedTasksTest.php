@@ -288,6 +288,10 @@ it('has decided for every job and email whether it may run again days later', fu
         // What is due on the day they run. What was recorded or announced already is not again.
         'FetchExchangeRates' => null, 'ProcessScheduled' => null, 'RemindOfExpiringAttachments' => null,
         'AnnounceReminders' => null, 'CloseCardStatements' => null, 'RememberPaid' => null, 'FetchMetalPrices' => null,
+        // A summary of one day, and a try that somebody waits for.
+        'SendSummary' => 1440, 'SendTestPush' => 10,
+        // They ask again whether it is still so and still wanted, and tell each once.
+        'TellMembers' => null, 'DeliverNotification' => null, 'SendPush' => null, 'MakeWorkspaceReminders' => null, 'QueueWorkspaceMails' => null,
         // It reads what is spent now, and says each threshold once.
         'CheckBudgets' => null,
     ]);

@@ -12,12 +12,17 @@ use App\Modules\Contacts\Support\ContactUsage;
 use App\Modules\Dashboard\Support\WidgetSources;
 use App\Modules\Entitlements\Models\WorkspaceModule;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Notifications\Support\NotificationTypes;
 use App\Modules\Scheduled\Console\ProcessScheduledCommand;
+use App\Modules\Scheduled\Events\ScheduledDue;
+use App\Modules\Scheduled\Events\ScheduledTried;
 use App\Modules\Scheduled\Listeners\FollowAccount;
 use App\Modules\Scheduled\Listeners\FollowTransaction;
+use App\Modules\Scheduled\Listeners\TellAboutOccurrence;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Scheduled\Support\EntryLines;
+use App\Modules\Scheduled\Support\ScheduledNotifications;
 use App\Modules\Scheduled\Widgets\Upcoming;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\TransactionHold;
@@ -64,6 +69,9 @@ final class ScheduledServiceProvider extends ServiceProvider
         });
         Event::listen('eloquent.updated: '.Transaction::class, [FollowTransaction::class, 'updated']);
         Event::listen(AccountVisibilityChanged::class, FollowAccount::class);
+
+        $this->app->make(NotificationTypes::class)->register(...ScheduledNotifications::types());
+        Event::listen([ScheduledDue::class, ScheduledTried::class], TellAboutOccurrence::class);
 
         $this->app->make(WidgetSources::class)->register('upcoming', Upcoming::class);
 

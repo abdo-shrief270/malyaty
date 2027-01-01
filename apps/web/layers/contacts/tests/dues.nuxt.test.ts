@@ -238,6 +238,29 @@ describe('the page of one', () => {
     else expect(view.has(link)).toBe(false)
   })
 
+  it('is not deleted while it is a loan whose money moved, and leads to where that is cancelled', async () => {
+    const api = new ContactsApi([...data.allKeys, 'people_ledger.view'])
+    const loan = { ...data.dues.find((item) => item.id === ids.dinner)!, kind: 'loan' as const }
+    api.dues = [{ ...loan, can: { ...loan.can, delete: false } }]
+    const view = await openPage(of(loan.id), api)
+    expect(view.has('due-delete')).toBe(false)
+    // That nobody owes it any more is something else.
+    expect(view.has('due-cancel')).toBe(true)
+    expect(view.text('due-loan')).toContain('you can cancel it there if it was a mistake')
+    expect(view.has('open-loan')).toBe(true)
+  })
+
+  it('says what to do instead when the API needs it, and offers it no more', async () => {
+    const words = 'Cancel the loan instead: that takes the money back too.'
+    const api = new ContactsApi().on('DELETE', '/dues/*', fail(409, 'due_in_use', { module: 'people_ledger' }, words))
+    const view = await openPage(of(ids.dinner), api)
+    api.dues = api.dues.map((item) => (item.id === ids.dinner ? { ...item, can: { ...item.can, delete: false } } : item))
+    await view.press('due-delete')
+    await view.inDialog('confirm')
+    expect(view.dialog().text()).toContain(words)
+    expect(view.has('due-delete')).toBe(false)
+  })
+
   it('has nothing to change for who may only look', async () => {
     const view = await openPage(of(ids.dinner), viewer())
     expect(view.text('due-notes')).toBe('He pays on Sunday.')

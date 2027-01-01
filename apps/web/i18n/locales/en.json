@@ -82,6 +82,9 @@
     "more_hint": "Switched off. Open one to see how to turn it on.",
     "refresh_failed": "We could not refresh. What you see may be out of date."
   },
+  "push": {
+    "unreadable": "You have a new notification. Open the app to see it."
+  },
   "install": {
     "action": "Install the app",
     "title": "Keep it on your phone",

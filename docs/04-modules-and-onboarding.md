@@ -42,7 +42,9 @@ Rules:
 
 Core modules are always on and cannot be disabled: `accounts`, `categories`,
 `contacts`, `transactions`, `attachments`, `dashboard`, `reports`,
-`notifications`.
+`notifications`. What a module tells its members about is registered in code
+(`apps/api/app/Modules/Notifications/README.md`), and the settings show it only
+while the module is on and the role allows it.
 
 | Key | Requires | Types | Auto-enable trigger | Suggest when |
 |---|---|---|---|---|

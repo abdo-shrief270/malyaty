@@ -30,7 +30,7 @@ Files on the records of other modules (WP-105): receipts, contracts, warranties.
 | Delete one file | `Actions\DeleteAttachment` |
 | Delete all files of a record | `Actions\DeleteRecordAttachments` |
 | The record behind an alias, if the user may see it | `Support\AttachableTypes::visible($alias, $id, $user)` |
-| Tell somebody that a warranty ends | Listen to `Events\AttachmentExpiring`. Nothing does until WP-603, see below |
+| Tell somebody that a warranty ends | Done by `Support\AttachmentNotifications`. For more, listen to `Events\AttachmentExpiring`, see below |
 
 ## Rules
 
@@ -52,14 +52,15 @@ Files on the records of other modules (WP-105): receipts, contracts, warranties.
 - **Reminders.** Every morning (08:00 of the workspace) `Actions\RaiseExpiryReminders` raises `AttachmentExpiring` once
   per file and date, `reminder_days` ahead. `reminded_for` remembers it.
 
-## For WP-603: the listener of `AttachmentExpiring`
+## The listener of `AttachmentExpiring`
 
 The event is raised inside the transaction that sets `reminded_for`. If a listener throws, the mark is rolled back, the
-error is reported, and the file is tried again the next morning until its date has passed. So the listener must:
+error is reported, and the file is tried again the next morning until its date has passed. So `Listeners\TellAboutExpiry`, and any
+other one:
 
-1. not be queued (no `ShouldQueue`), and store its notification rows in that same transaction;
-2. send the push or the email only after the commit (a job with `->afterCommit()`), because a rollback cannot take a
-   message back. From there on the job's own retries count, not this module's.
+1. is not queued (no `ShouldQueue`), and stores its rows in that same transaction;
+2. sends the push only after the commit (a job with `->afterCommit()`), because a rollback cannot take a message back. From
+   there on the job's own retries count, not this module's.
 
 ## Settings
 

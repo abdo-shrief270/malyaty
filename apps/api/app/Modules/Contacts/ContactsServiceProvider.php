@@ -8,9 +8,12 @@ use App\Modules\Contacts\Listeners\KeepPayingTransaction;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Support\ContactUsage;
+use App\Modules\Contacts\Support\DueHolds;
+use App\Modules\Contacts\Support\DueNotifications;
 use App\Modules\Contacts\Support\DueStarts;
 use App\Modules\Contacts\Support\PaymentCategories;
 use App\Modules\Contacts\Support\PrivateMoney;
+use App\Modules\Notifications\Support\NotificationTypes;
 use App\Modules\Transactions\Events\TransactionEffectChanged;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\TransactionHolds;
@@ -26,6 +29,7 @@ final class ContactsServiceProvider extends ServiceProvider
         $this->app->singleton(ContactUsage::class);
         $this->app->singleton(PaymentCategories::class);
         $this->app->singleton(PrivateMoney::class);
+        $this->app->singleton(DueHolds::class);
         $this->app->singleton(DueStarts::class);
     }
 
@@ -34,6 +38,8 @@ final class ContactsServiceProvider extends ServiceProvider
         // Both are also the `subject_type` in the activity log.
         Relation::morphMap(['contact' => Contact::class]);
         $this->app->make(AttachableTypes::class)->register('due', Due::class, 'contacts');
+
+        $this->app->make(NotificationTypes::class)->register(...DueNotifications::types());
 
         // The transactions that pay a due.
         Event::listen(TransactionEffectChanged::class, CountDuePayments::class);

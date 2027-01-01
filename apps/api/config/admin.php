@@ -40,6 +40,7 @@ return [
             ['write', 'invites*'],
             ['write', 'roles*'],
             ['write', 'api-tokens*'],
+            ['write', 'notification-preferences'], // what somebody is told about outlasts the support
             ['*', 'assistant/*'],            // reads too: a chat is between the user and Claude
         ],
     ],

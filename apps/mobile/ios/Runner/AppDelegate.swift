@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -25,9 +26,29 @@ import UIKit
         result(Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1_000_000))
       case "timezone":
         result(TimeZone.current.identifier)
+      case "openNotificationSettings":
+        openNotificationSettings(result)
+      case "clearNotifications":
+        // Nothing of one user stays for the next.
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        result(nil)
+      // `nameNotificationChannel` too: iOS has no channels.
       default:
         result(FlutterMethodNotImplemented)
       }
     }
   }
+}
+
+/// The page about this app's notifications; before iOS 16 there is only the one about the app.
+private func openNotificationSettings(_ result: @escaping FlutterResult) {
+  var address = UIApplication.openSettingsURLString
+  if #available(iOS 16.0, *) {
+    address = UIApplication.openNotificationSettingsURLString
+  }
+  guard let url = URL(string: address) else {
+    result(false)
+    return
+  }
+  UIApplication.shared.open(url) { opened in result(opened) }
 }

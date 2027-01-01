@@ -28,7 +28,11 @@ transaction moved it, which says which due in its `source_ref` (`loan:<due id>`)
   of that loan (`PrivateMoney` of Contacts).
 - **The money of a loan pays no other due** (`409 transaction_in_use`), and a loan whose transaction is void is not opened
   again (`409 loan_is_taken_back`).
-- Deleting the due at `/dues` lets the transaction go: it stays, as an ordinary one.
+- **A loan is taken back by cancelling it.** While its transaction stands, the due is not deleted at `/dues`
+  (`409 due_in_use`, `KeepLoanTogether::holdsDues`): the money would be gone with nobody owing it. One without a transaction,
+  or whose transaction is void, can be deleted.
+- **The amount of the due is the debt, not the money that moved.** It may be changed at `/dues`, for what was agreed later;
+  the transaction and the balance keep what was recorded. Clients say so where it is changed and show both when they differ.
 
 ## Order of locks
 

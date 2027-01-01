@@ -4,7 +4,7 @@ import type { Goal } from '../types/goals'
 export function useGoalText() {
   const { t, locale } = useI18n()
   const { today } = useExchangeRates()
-  const { money, counted } = useWorkText()
+  const { money } = useWorkText()
 
   const day = (date: string): string => formatDate(date, locale.value)
   const isReached = (goal: Goal): boolean => goal.missing.amount === 0
@@ -20,12 +20,15 @@ export function useGoalText() {
     return t(goal.months_left ? 'goals.hint.monthly' : 'goals.hint.this_month', { amount: money(goal.suggested_monthly) })
   }
 
-  /** `of EGP 24,000, with 5 months to go` */
+  /**
+   * `of EGP 24,000, by 31 May 2027`. The day and no count of months: what each month takes counts this one too, so beside it
+   * "5 months to go" would not add up.
+   */
   function about(goal: Goal): string {
     const target = money(goal.target)
     if (isReached(goal) || !goal.target_on) return t('goals.of', { amount: target })
     if (hasPassed(goal)) return t('goals.about.passed', { amount: target, date: day(goal.target_on) })
-    return goal.months_left ? counted('goals.about.months', goal.months_left, { amount: target }) : t('goals.about.this_month', { amount: target, date: day(goal.target_on) })
+    return t('goals.about.by', { amount: target, date: day(goal.target_on) })
   }
 
   /** The name of its month, with the year when that is another. */
