@@ -179,16 +179,18 @@ paths:
       description: |
         Needs `planning.view`. Stores nothing and records nothing: remember `method` and `extra` on the device.
 
-        What counts, as far as the caller sees it: what is owed on credit cards (`credit_cards.view`), loans and instalments of `/scheduled-items` that are to be paid (`scheduled.view`), and money
+        What counts, as far as the caller sees it: what is owed on credit cards, archived ones too (`credit_cards.view`; while that module is off, their accounts with `accounts.view`), loans and instalments of `/scheduled-items` that are to be paid (`scheduled.view`), and money
         that is owed to people, the payable dues of the kinds `loan` and `other` (`dues.view`). No gam'eya, no bill of a vendor, no claim. Instalments on a card are a debt of their own and not in that of the card.
 
         Each month, beginning with this one:
-        1. On each debt what it asks for. Of a card the least, in percent of what is owed, and never below the least of now, from the month of its next day to pay on. Of a loan and instalments the payments whose day has
+        1. On each debt what it asks for. Of a card, from the month of its next day to pay on, the least of that statement, and afterwards its percentage of what is owed then, never below that of what is owed now. Of a loan and instalments the payments whose day has
            come, late ones now. Of a due all of it on its day.
-        2. `extra`, and what the debts that ended in an earlier month asked for each month, goes to the first debt in the order, and what is left over to the next.
-        3. A card has its monthly interest on what was not paid, as the suggestion of its interest has it.
+        2. `extra`, and what the debts that ended in an earlier month would ask for in this one, goes to the first debt in the order, and what is left over to the next.
+        3. A card has its monthly interest on what was not paid, as the suggestion of its interest has it, unless that of this month is recorded already. Of a card without terms (`rate` is null) nobody knows the
+           interest: it is in no sum.
 
-        `avalanche` begins with the most expensive debt, `snowball` with the smallest. The interest of a loan with the method `reducing` falls with what is paid early. One with the method `flat` costs the
+        `avalanche` begins with the most expensive debt, `snowball` with the smallest. Before loans with the method `flat` it has every debt on which each pound saves interest, whatever it costs. That is usually
+        the cheapest order, and not always. The interest of a loan with the method `reducing` falls with what is paid early. One with the method `flat` costs the
         same each month until all that is left can be paid at once, because that is what settling early does (`POST /scheduled-items/{id}/early-settle`).
 
         It looks 50 years ahead. Everything is in the base currency at the rates of today.
@@ -224,7 +226,7 @@ components:
           anyOf: [{ $ref: "#/components/schemas/PlanMonth" }, { type: "null" }]
         owed: { $ref: "#/components/schemas/Money", description: "Now, without interest and fees that are still to come. The sum of `debts`." }
         interest:
-          description: "What the plan costs besides `owed`: interest from now on and the fee of instalments on a card. Null when a debt never ends."
+          description: "What the plan costs besides `owed`: interest from now on and the fee of instalments on a card, without the interest of a card that has no terms. Null when a debt never ends."
           anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
         interest_of_least:
           description: "The same when only what each debt asks for is paid: without `extra`, and without using what an ended debt frees. Null when a debt would never end."
@@ -259,7 +261,7 @@ components:
               left: { $ref: "#/components/schemas/Money", description: In its own currency. }
         leaves_out:
           type: array
-          description: What the caller has no right to see, of the modules that are on. There may be debts in it.
+          description: What the caller has no right to see, of the modules that are on, and of cards also while theirs is off. There may be debts in it.
           items: { type: string, enum: [credit_cards, scheduled, dues] }
     DebtRecord:
       type: object
@@ -280,7 +282,7 @@ components:
         contact_name: { type: [string, "null"], description: Whom a due is owed to. }
         left: { $ref: "#/components/schemas/Money", description: "Now, in the base currency." }
         rate:
-          description: As the card or the loan has it. Null when it has no interest, and for a card nobody has added the terms of yet.
+          description: As the card or the loan has it. Null when it has no interest, and for a card nobody has added the terms of, whose interest is then in no sum.
           anyOf:
             - type: "null"
             - type: object

@@ -21,7 +21,9 @@ final class PlanningServiceProvider extends ServiceProvider
         Relation::morphMap(['forecast_scenario' => Scenario::class]);
 
         $debts = $this->app->make(Debts::class);
-        $debts->register('credit_cards', 'credit_cards.view', fn (string $userId): array => $this->app->make(Sources::class)->cards($userId));
+        $debts->register('credit_cards', 'credit_cards.view', fn (string $userId): array => $this->app->make(Sources::class)->cards($userId),
+            // Their accounts are there all the same.
+            ['accounts.view', fn (string $userId): array => $this->app->make(Sources::class)->cardsWithoutTerms($userId)]);
         $debts->register('scheduled', 'scheduled.view', fn (string $userId): array => $this->app->make(Sources::class)->scheduled($userId));
         $debts->register('contacts', 'dues.view', fn (): array => $this->app->make(Sources::class)->dues());
     }

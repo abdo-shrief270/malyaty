@@ -30,6 +30,8 @@ final class Payoff
         $ends = array_fill(0, count($debts), null);
         $next = array_fill(0, count($debts), 0);
         $free = $extra ?? 0;
+        // By month, what the debts that ended do not ask for any more.
+        $freed = [];
 
         for ($at = 0; $at < self::MONTHS && in_array(null, $ends, true); $at++, $month++) {
             foreach ($debts as $key => $debt) {
@@ -46,6 +48,7 @@ final class Payoff
                 }
             }
 
+            $free += $freed[$month] ?? 0;
             $pool = $free;
             foreach ($debts as $key => $debt) {
                 if ($ends[$key] === null) {
@@ -55,8 +58,9 @@ final class Payoff
                 }
                 if ($ends[$key] === null && $left[$key] === 0) {
                     $ends[$key] = $at;
-                    // From the next month on.
-                    $free += $extra === null ? 0 : $debt->monthly;
+                    // From the next month on, and not before it would have asked for something.
+                    $from = max($month + 1, self::month($debt->startsOn() ?? $today));
+                    $freed[$from] = ($freed[$from] ?? 0) + ($extra === null ? 0 : $debt->monthly);
                 }
                 if ($debt->card !== null && $left[$key] > 0) {
                     $cost = self::interestOf($debt->card, $left[$key], $at, $month);
@@ -77,16 +81,16 @@ final class Payoff
             return 0;
         }
         // The first time it is the statement that is there, and a part of it may be paid.
-        [$since, $paid] = $at === 0 || $month === $from ? [$card->since, $card->paid] : [0, 0];
+        $least = $at === 0 || $month === $from ? max(0, $card->minimum - $card->paid) : max(StatementState::least($left, $card->percent), $card->least);
 
-        return min($left, max(0, max(StatementState::least(max($left - $since + $paid, 0), $card->percent), $card->least) - $paid));
+        return min($left, $least);
     }
 
     private static function interestOf(CardTerms $card, int $left, int $at, int $month): int
     {
         $from = self::month($card->from);
 
-        return $month < $from ? 0 : Percent::of(max($left - ($at === 0 || $month === $from ? $card->since : 0), 0), $card->interest);
+        return $month < $from || ($at === 0 && $card->isCharged) ? 0 : Percent::of(max($left - ($at === 0 || $month === $from ? $card->since : 0), 0), $card->interest);
     }
 
     /**

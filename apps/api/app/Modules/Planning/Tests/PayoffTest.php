@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\CreditCards\Support\StatementState;
 use App\Modules\Planning\Debts\CardTerms;
 use App\Modules\Planning\Debts\Debt;
 use App\Modules\Planning\Debts\Payoff;
@@ -7,7 +8,9 @@ use App\Modules\Planning\Debts\Payoff;
 /** A card that asks for 5% and never less than `$least`. */
 function plannedCard(int $left, string $interest = '3', int $least = 40000, string $from = '2027-01-05', int $paid = 0, int $since = 0, string $percent = '5'): Debt
 {
-    return new Debt('card', ['type' => 'credit_card', 'id' => 'card'], 'Card', 'EGP', $left, monthly: $least, card: new CardTerms($interest, $percent, $least, $from, $paid, $since));
+    return new Debt('card', ['type' => 'credit_card', 'id' => 'card'], 'Card', 'EGP', $left, monthly: $least, card: new CardTerms(
+        $interest, $percent, max(StatementState::least($left - $since + $paid, $percent), $least), $least, $from, $paid, $since,
+    ));
 }
 
 /** Equal payments, one a month. */

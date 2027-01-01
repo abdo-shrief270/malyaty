@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\CreditCards\Actions\RecordSuggestion;
+use App\Modules\CreditCards\Models\CardStatement;
 use App\Modules\Currency\Testing\Rates;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Testing\RestrictedDatabaseRole;
@@ -83,8 +85,8 @@ it('takes each debt as its module has it, and each once', function () {
     $data = ($this->plan)();
     expect(array_map(fn (array $debt): array => [$debt['name'], $debt['kind'], $debt['left']['amount'], $debt['rate'], $debt['ends_on']], $data['debts']))->toBe([
         ['Gold card', 'card', 128000, ['percent' => '2', 'per' => 'month', 'method' => null], $data['debts'][0]['ends_on']],
-        ['Kitchen', 'loan', 240000, ['percent' => '10', 'per' => 'year', 'method' => 'flat'], $data['debts'][1]['ends_on']],
         ['Car', 'loan', 100000, ['percent' => '12', 'per' => 'year', 'method' => 'reducing'], '2027-03'],
+        ['Kitchen', 'loan', 240000, ['percent' => '10', 'per' => 'year', 'method' => 'flat'], $data['debts'][2]['ends_on']],
         ['For the lunch', 'other', 7000, null, $data['debts'][3]['ends_on']],
         ['Phone', 'card_installment', 200000, null, '2027-04'],
         ['Loan from Hany', 'borrowed', 500000, null, '2027-05'],
@@ -94,14 +96,14 @@ it('takes each debt as its module has it, and each once', function () {
     DB::table('scheduled_items')->delete();
     DB::table('dues')->delete();
     $two = ($this->plan)('?extra=12000')['interest']['amount'];
-    expect($two)->toBe(1560 + interestAfter(128000 - 8000 - 12000 + 1560, 12000));
+    expect($two)->toBe(1560 + interestAfter(128000 - 8000 - 12000 + 1560, 12000, 12800));
 });
 
-/** From February on: the 10% or 100 that are asked for, and the extra money. */
-function interestAfter(int $left, int $extra): int
+/** From February on: the 10% that are asked for or `$least`, which is that of now, and the extra money. */
+function interestAfter(int $left, int $extra, int $least): int
 {
     for ($interest = 0; $left > 0; $interest += $cost, $left += $cost) {
-        $left -= min($left, max((int) ceil($left / 10), 10000) + $extra);
+        $left -= min($left, max((int) ceil($left / 10), $least) + $extra);
         $cost = (int) round($left * 0.02);
     }
 
@@ -184,7 +186,7 @@ it('shows a viewer the plan, and everybody only what they may see', function () 
     ($this->ask)('', Tenants::member($this->workspace, Tenants::role($this->workspace, 'No plan', ['credit_cards.view', 'scheduled.view', 'dues.view'])))->assertForbidden()->assertContract();
 
     Features::disable($this->workspace, 'credit_cards');
-    expect(($this->names)($data = ($this->plan)()))->toBe(['Lunch', 'Fridge'])->and($data['leaves_out'])->toBe([]);
+    expect(($this->names)($data = ($this->plan)()))->toBe(['Lunch', 'Fridge', 'Gold card'])->and([$data['debts'][2]['rate'], $data['leaves_out']])->toBe([null, []]);
     Features::disable($this->workspace, 'planning');
     ($this->ask)()->assertForbidden()->assertContract();
 });
@@ -229,6 +231,84 @@ it('answers quickly with 200 debts', function () {
     $started = microtime(true);
     $data = ($this->ask)('?extra=100000')->assertOk()->json('data');
     expect($data['debts'])->toHaveCount(200)->and(microtime(true) - $started)->toBeLessThan(3.0);
+});
+
+it('pays what saves with every pound before a loan with interest on the whole', function () {
+    $loan = fn (string $title, int $principal, string $rate, string $method) => monthly($this->workspace, $this->bank, $title, 0, '2027-01-20', 'loan', [
+        'loan' => ['principal' => money($principal), 'annual_rate' => $rate, 'method' => $method], 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-01-20', 'total_occurrences' => 36],
+    ]);
+    // 11% on the whole costs 20.8% of what is owed meanwhile, but a pound more on it saves nothing until all of it can be paid.
+    $loan('Flat', 10000000, '11', 'flat');
+    $loan('Reducing', 8000000, '20', 'reducing');
+    $plan = ($this->plan)('?extra=400000');
+    expect(($this->names)($plan))->toBe(['Reducing', 'Flat'])->and($plan['interest']['amount'])->toBeLessThanOrEqual(($this->plan)('?extra=400000&method=snowball')['interest']['amount'])
+        ->and($plan['first']['reason'])->toBe('most_expensive');
+});
+
+it('uses what a debt frees only from the month in which it would have been paid', function () {
+    monthly($this->workspace, $this->bank, 'Sofa', 100000, '2027-07-20', 'installment', ['schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-07-20', 'total_occurrences' => 3]]);
+    owed($this->workspace, 'payable', 2400000, null, 'Loan from Hany');
+    // January: the sofa. Five months of 3,000, and 4,000 from July on: 9,000 are left then, and 1,000 in September.
+    expect(($this->ends)(($this->plan)('?method=snowball&extra=300000')))->toBe(['Sofa' => '2027-01', 'Loan from Hany' => '2027-09']);
+});
+
+it('asks for the least of the statement only for that statement', function () {
+    // 100 on the statement, at least 10 of it. 20,000 were bought since.
+    $card = ($this->card)(10000);
+    onCard($this->workspace, $card, -2000000, '2027-01-10');
+    $plan = ($this->plan)();
+    // 10% of all that is owed now, 2,010, each month from February on, and not 10. At 2% that takes twelve payments.
+    expect($plan['debts'][0]['ends_on'])->toBe('2028-01');
+
+    // The other way round: 10,000 on the statement, of which 9,500 are paid. Nothing more is asked for in January, and then 50 a month and not 1,000.
+    Transactions::income($this->workspace, $card, 2010000, ['occurred_on' => '2027-01-12']);
+    $blue = ($this->card)(1000000, account: ['name' => 'Blue card']);
+    onCard($this->workspace, $blue, 950000, '2027-01-11');
+    expect(($this->ends)(($this->plan)()))->toBe(['Blue card' => '2028-01']);
+});
+
+it('has the interest of a statement once, also when it is recorded', function () {
+    $card = ($this->card)();
+    Carbon::setTestNow('2027-01-28 10:00:00');
+    $statement = Tenants::within($this->workspace, fn () => CardStatement::query()->where('account_id', $card->id)->firstOrFail());
+    // January: 100, and 2% of 900. Then 20 of it are on the card, because the bank took them on 1,000.
+    $before = ($this->plan)()['interest']['amount'];
+    $interest = Tenants::within($this->workspace, fn () => app(RecordSuggestion::class)->handle($card, 'interest', $statement->id), as: $this->workspace->owner);
+    $after = ($this->plan)();
+    expect($after['owed'])->toBe(money(102000));
+    // January: 100 and no interest. From February on 102 a month, a tenth of what is owed now.
+    expect($after['interest']['amount'])->toBe(interestAfter(92000, 0, 10200));
+
+    // Three days into February it is the interest of January. What is not paid now has that of February: 2% of 900.
+    Carbon::setTestNow('2027-02-03 10:00:00');
+    expect(($this->plan)()['interest']['amount'])->toBe(1800 + interestAfter(93800, 0, 10200));
+    Carbon::setTestNow('2027-01-28 10:00:00');
+
+    // Cancelled: the bank has not taken it yet.
+    Tenants::as($this, $this->workspace->owner, $this->workspace)->postJson("/api/v1/transactions/{$interest->id}/void", ['reason' => 'x'])->assertOk();
+    expect(($this->plan)()['interest']['amount'])->toBe($before);
+});
+
+it('counts a card that was archived with something on it', function () {
+    $card = ($this->card)();
+    $paid = ($this->card)(0, account: ['name' => 'Paid card']);
+    $before = ($this->plan)();
+    DB::table('accounts')->whereIn('id', [$card->id, $paid->id])->update(['is_archived' => true]);
+    expect(($this->plan)())->toBe($before)->and($before['debts'])->toHaveCount(1);
+});
+
+it('says what is owed on cards while nobody uses the cards', function () {
+    $mona = Tenants::member($this->workspace);
+    $card = ($this->card)();
+    ($this->card)(7000, account: ['name' => 'Hidden card', 'visibility' => 'private'], as: $mona);
+    Features::disable($this->workspace, 'credit_cards');
+    $plan = ($this->plan)('?extra=40000');
+    expect($plan['debts'])->toBe([['record' => ['type' => 'credit_card', 'id' => $card->id], 'kind' => 'card', 'name' => 'Gold card', 'contact_name' => null, 'left' => money(100000), 'rate' => null, 'ends_on' => '2027-03', 'problem' => null]])
+        ->and([$plan['interest'], $plan['leaves_out']])->toBe([money(0), []])
+        ->and(($this->names)(($this->plan)('', $mona)))->toBe(['Hidden card', 'Gold card']);
+    // As the balance of the account: for who sees accounts.
+    $plan = ($this->plan)('', Tenants::member($this->workspace, Tenants::role($this->workspace, 'No accounts', ['planning.view', 'credit_cards.view', 'scheduled.view', 'dues.view'])));
+    expect([$plan['debts'], $plan['leaves_out']])->toBe([[], ['credit_cards']]);
 });
 
 it('follows what is recorded', function () {

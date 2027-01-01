@@ -2,15 +2,20 @@
 
 namespace App\Modules\Planning\Debts;
 
+use App\Modules\Accounts\Models\Account;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\CreditCards\Support\CardDays;
 use App\Modules\CreditCards\Support\Cards;
 use App\Modules\CreditCards\Support\CardState;
 use App\Modules\CreditCards\Support\Percent;
 use App\Modules\CreditCards\Support\StatementState;
+use App\Modules\CreditCards\Support\Suggestions;
+use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Support\LoanParts;
 use App\Modules\Scheduled\Support\OpenDebt;
+use App\Modules\Transactions\Models\Transaction;
+use Illuminate\Database\Eloquent\Builder;
 
 /** The debts of the modules below this one and of CreditCards, each as its own module works it out. */
 final class Sources
@@ -18,23 +23,29 @@ final class Sources
     /** Dues that are money owed to somebody, and not the bill of a vendor or the claim of a colleague. */
     private const array DUES = [Due::LOAN => 'borrowed', Due::OTHER => 'other'];
 
-    public function __construct(private readonly Cards $cards, private readonly OpenDebt $openDebt) {}
+    public function __construct(private readonly Cards $cards, private readonly OpenDebt $openDebt, private readonly ExchangeRates $rates) {}
 
     /**
-     * What is owed on each card. What is kept on it for instalments is not: see scheduled().
+     * What is owed on each card, an archived one too. What is kept on it for instalments is not: see scheduled().
      *
      * @return list<Debt>
      */
     public function cards(string $userId): array
     {
-        return array_map(function (CardState $card): Debt {
+        $archived = self::owingCards($userId)->where('is_archived', true)->get()->all();
+        $cards = array_values(array_filter([...$this->cards->visibleTo($userId), ...array_map($this->cards->one(...), $archived)], fn (CardState $card): bool => $card->owed() > 0));
+        $charged = $this->chargedThisMonth($cards);
+
+        return array_map(function (CardState $card) use ($charged): Debt {
             $settings = $card->settings;
             $terms = null;
             if ($settings !== null) {
                 $toPay = $card->toPay();
+                $least = StatementState::least($card->owed(), $settings->min_payment_percent);
                 $terms = new CardTerms(
-                    $settings->monthly_interest_rate, $settings->min_payment_percent, $toPay->minimum ?? StatementState::least($card->owed(), $settings->min_payment_percent),
+                    $settings->monthly_interest_rate, $settings->min_payment_percent, $toPay->minimum ?? $least, $least,
                     $toPay->statement->due_on ?? CardDays::firstAfter($card->closesOn, $settings->due_day), $toPay->paid ?? 0, $toPay === null ? 0 : $card->owed() - $toPay->left,
+                    $toPay !== null && in_array($toPay->statement->id, $charged, true),
                 );
             }
 
@@ -43,7 +54,46 @@ final class Sources
                 rate: $settings === null ? null : ['percent' => Percent::text($settings->monthly_interest_rate), 'per' => 'month', 'method' => null],
                 cost: $settings === null ? '0' : bcmul($settings->monthly_interest_rate, '12', 6), monthly: $terms->least ?? 0, card: $terms,
             );
-        }, array_values(array_filter($this->cards->visibleTo($userId), fn (CardState $card): bool => $card->owed() > 0)));
+        }, $cards);
+    }
+
+    /**
+     * The same while CreditCards is off: nobody knows then what the bank asks for and takes.
+     *
+     * @return list<Debt>
+     */
+    public function cardsWithoutTerms(string $userId): array
+    {
+        return array_values(self::owingCards($userId)->get()
+            ->map(fn (Account $card): Debt => new Debt('card', ['type' => 'credit_card', 'id' => $card->id], $card->name, $card->currency, -$card->current_balance->amount))->all());
+    }
+
+    /** @return Builder<Account> */
+    private static function owingCards(string $userId): Builder
+    {
+        return Account::query()->visibleTo($userId)->where('type', Account::CREDIT_CARD)->where('current_balance_amount', '<', 0)->orderBy('sort')->orderBy('id');
+    }
+
+    /**
+     * The statements with a day to pay in this month of which the interest is recorded (Suggestions), so that it is a part of what is owed. Of one that was to be paid in an earlier month it is
+     * the interest of that month, and the next statement has its own.
+     *
+     * @param  list<CardState>  $cards
+     * @return list<string>
+     */
+    private function chargedThisMonth(array $cards): array
+    {
+        $month = substr($this->rates->today(), 0, 7);
+        $refs = [];
+        foreach ($cards as $card) {
+            $statement = $card->toPay()?->statement;
+            if ($statement !== null && str_starts_with($statement->due_on, $month)) {
+                $refs['card:'.Suggestions::INTEREST.":{$statement->id}"] = $statement->id;
+            }
+        }
+        $recorded = $refs === [] ? [] : Transaction::query()->where('source', Transaction::MANUAL)->whereIn('source_ref', array_keys($refs))->where('status', Transaction::POSTED)->pluck('source_ref')->all();
+
+        return array_values(array_intersect_key($refs, array_flip($recorded)));
     }
 
     /**

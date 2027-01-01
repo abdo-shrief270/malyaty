@@ -28,7 +28,7 @@ final class DebtPlan
     {
         [$today, $base] = [$this->rates->today(), $this->context->requireWorkspace()->baseCurrency()];
         [$debts, $withoutRate] = $this->valued($this->debts->seen(), $base);
-        usort($debts, fn (Debt $a, Debt $b): int => ($method === self::AVALANCHE ? bccomp($b->cost, $a->cost, 6) : 0) ?: $a->left <=> $b->left ?: bccomp($b->cost, $a->cost, 6) ?: $a->record['id'] <=> $b->record['id']);
+        usort($debts, fn (Debt $a, Debt $b): int => ($method === self::AVALANCHE ? $b->savesWithEach() <=> $a->savesWithEach() ?: bccomp($b->cost, $a->cost, 6) : 0) ?: $a->left <=> $b->left ?: bccomp($b->cost, $a->cost, 6) ?: $a->record['id'] <=> $b->record['id']);
 
         $plan = Payoff::of($debts, $today, $extra);
         $money = fn (?int $amount): ?Money => $amount === null ? null : Money::of($amount, $base);
