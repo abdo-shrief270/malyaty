@@ -38,7 +38,7 @@ it('decides on what the other one left behind', function (array $first, array $s
     $ids = ['CAR' => $this->car->id, 'CERT' => $this->certificate->id, 'GOLD' => $this->gold->id, 'A' => $this->account->id, 'B' => $this->other->id];
     $fill = fn (array $work): array => array_map(fn (mixed $word) => $ids[$word] ?? $word, $work);
     $aside = workAside($this->workspace, [$fill($first)], 500);
-    expect(($this->do)($fill($second)))->toBe($answer)->and(answersOf($aside))->toBe(['ok']);
+    expect(($this->do)($fill($second)))->toBe($answer)->and(answersOfAll($aside))->toBe(['ok']);
 })->with([
     'two estimates of a day' => [['value', 'CAR', 5], ['value', 'CAR', 6], 'ok'],
     'an estimate while the price of gold changes' => [['price', '', 620000], ['value', 'CAR', 6], 'ok'],
@@ -52,7 +52,7 @@ it('decides on what the other one left behind', function (array $first, array $s
 it('keeps one estimate a day and one plan for a holding', function () {
     $asides = array_map(fn (int $number) => workAside($this->workspace, [['value', $this->car->id, $number], ['price', '', $number], ['plan', $this->certificate->id, $number % 2 === 0], ['plan', $this->certificate->id, true]]), range(1, 5));
     foreach ($asides as $aside) {
-        expect(answersOf($aside))->toBe(['ok', 'ok', 'ok', 'ok']);
+        expect(answersOfAll($aside))->toBe(['ok', 'ok', 'ok', 'ok']);
     }
     $counts = Tenants::within($this->workspace, fn () => [$this->car->valuations()->count(), ScheduledItem::query()->count(), Holding::query()->find($this->certificate->id)->scheduled_item_id === ScheduledItem::query()->value('id'), DB::table('metal_prices')->where('workspace_id', $this->workspace->id)->count()]);
     expect($counts)->toBe([1, 1, true, 1]);
@@ -79,7 +79,7 @@ it('never lets them wait for each other', function () {
         }, range(1, 40));
     };
     $asides = array_map(fn (int $seed) => workAside($this->workspace, $plan($seed)), range(1, 4));
-    $answers = array_merge(...array_map(answersOf(...), $asides));
+    $answers = array_merge(...array_map(answersOfAll(...), $asides));
     expect(count(array_keys($answers, 'ok', true)))->toBeGreaterThan(60);
     // Whatever came first, nobody reads in a shared plan what only its owner has.
     expect(Tenants::within($this->workspace, fn () => ScheduledItem::query()->where('title', 'Secret')->where('visibility', 'workspace')->count()))->toBe(0);

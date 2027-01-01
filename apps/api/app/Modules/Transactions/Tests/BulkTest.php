@@ -135,9 +135,9 @@ it('asks the database little for each one', function (string $action, array $wit
 })->with([
     // Among them for each row: the change, its entry in the log, and what the change names newly. Then what the modules that
     // use transactions ask under its lock, by an index: five holds, Contacts whether a changed row pays a due, and CreditCards
-    // whether money came onto a card.
-    ['post', [], 9, 11],
-    ['submit', [], 7, 9],
+    // whether money came onto a card. With a status that changes, Zakat asks whether it is a payment.
+    ['post', [], 10, 13],
+    ['submit', [], 8, 11],
     ['set_contact', ['contact_id' => fn () => contactOf($this->workspace)->id], 9, 12],
     ['add_tags', ['tag_ids' => [fn () => tagOf($this->workspace, 'x')->id]], 11, 17],
 ]);

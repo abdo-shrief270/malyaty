@@ -10,6 +10,9 @@ final class FollowTransaction
 {
     public function updated(Transaction $transaction): void
     {
+        if (! $transaction->wasChanged(['amount', 'currency', 'occurred_on', 'base_amount', 'type', 'status', 'visibility', 'owner_user_id'])) {
+            return;
+        }
         $payment = ZakatPayment::query()->where('transaction_id', $transaction->id)->with('calculation')->first();
         if ($payment !== null && $transaction->isVisibleTo($payment->calculation->owner_user_id)) {
             $payment->update(ZakatPayment::factsOf($transaction));

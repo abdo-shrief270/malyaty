@@ -66,7 +66,7 @@ function workAside(Workspace $workspace, array $pieces, int $pause = 0, string $
 }
 
 /** What each piece answered. A deadlock is an error of the process and no answer. */
-function answersOf(InvokedProcess $process): array
+function answersOfAll(InvokedProcess $process): array
 {
     $result = $process->wait();
     expect($result->errorOutput())->toBe('');
