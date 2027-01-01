@@ -32,7 +32,7 @@ describe('for a person', function () {
 
         $announcement = announcementOf(['opens' => '/app/invoices']);
         ($this->as)()->getJson('/api/v1/announcements/current')->assertOk()->assertContract()
-            ->assertExactJson(['data' => ['id' => $announcement->id, 'text' => ['ar' => 'الفواتير جاهزة', 'en' => 'Invoices are here'], 'opens' => '/app/invoices']]);
+            ->assertExactJson(['data' => ['id' => $announcement->id, 'text' => ['ar' => 'الفواتير جاهزة', 'en' => 'Invoices are here'], 'opens' => '/app/invoices', 'ends_at' => null]]);
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/v1/announcements/current')->assertUnauthorized();
     });
@@ -45,6 +45,7 @@ describe('for a person', function () {
 
         $now = announcementOf(['starts_at' => now(), 'ends_at' => now()->addMinute(), 'published_at' => now()->subDay()]);
         expect(($this->current)())->toBe($now->id);
+        ($this->as)()->getJson('/api/v1/announcements/current')->assertJsonPath('data.ends_at', $now->ends_at->toIso8601ZuluString());
         $this->travel(1)->minutes();
         // The one that was planned has begun meanwhile.
         expect(($this->current)())->not->toBeNull()->not->toBe($now->id);

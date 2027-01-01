@@ -19,6 +19,7 @@ final class AnnouncementController
             'id' => $announcement->id,
             'text' => ['ar' => $announcement->text_ar, 'en' => $announcement->text_en],
             'opens' => $announcement->opens,
+            'ends_at' => $announcement->ends_at?->toIso8601ZuluString(),
         ]]);
     }
 

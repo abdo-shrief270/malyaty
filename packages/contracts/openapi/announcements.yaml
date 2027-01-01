@@ -174,7 +174,7 @@ components:
       description: "Everybody, or whoever is a member of an open workspace of this kind (its persona: `essentials`, `freelancer` or `business`)."
     Announcement:
       type: object
-      required: [id, text, opens]
+      required: [id, text, opens, ends_at]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
@@ -187,6 +187,7 @@ components:
             ar: { type: string }
             en: { type: string }
         opens: { type: [string, "null"], description: "A page of the app, such as `/app/invoices`." }
+        ends_at: { type: [string, "null"], format: date-time, description: "Take it away at this moment without asking again. Null: it has no end yet." }
     AdminAnnouncement:
       type: object
       required: [id, text_ar, text_en, audience, opens, starts_at, ends_at, is_published, published_at, state, seen, closed, created_at]
