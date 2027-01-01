@@ -176,7 +176,7 @@ async function endNow(item: AdminAnnouncement): Promise<void> {
   const giveBack = rowPlace('data-announcement-id', item.id, 'main')
   const { ok, value } = await end.run(async () => {
     try {
-      return await api.patch<ApiData<AdminAnnouncement>>(`/announcements/${item.id}`, { ends_at: new Date().toISOString() })
+      return await api.patch<ApiData<AdminAnnouncement>>(`/announcements/${item.id}`, { ends_now: true })
     } catch (cause) {
       isLost = isAnswerLost(cause)
       throw cause
@@ -186,13 +186,17 @@ async function endNow(item: AdminAnnouncement): Promise<void> {
   if (ok) {
     replace(value.data)
     if (editing.value?.id === item.id) adopt(value.data)
-    // The moment is the one of this device, and the API goes by its own clock. Or somebody changed it meanwhile.
     if (value.data.state === 'ended') toasts.success(t('announcements.admin.done.ended'))
-    else if (value.data.state === 'draft') toasts.success(t('announcements.admin.done.is_draft'))
     else endFailure.value = t('announcements.admin.not_ended')
   } else {
-    endFailure.value = isLost ? t('announcements.admin.end_lost') : end.fieldError('ends_at') ? t('announcements.admin.not_ended') : end.error.value
-    if (isLost || end.errorCode.value === 'not_found') await list.reload()
+    const isRefused = end.errorCode.value === 'validation_failed'
+    if (isLost || isRefused || end.errorCode.value === 'not_found') await list.reload()
+    const now = found(item.id)
+    // Somebody made it a draft meanwhile, which cannot end and is seen by nobody.
+    if (isRefused && now?.state === 'draft') {
+      if (editing.value?.id === item.id) adopt(now)
+      toasts.success(t('announcements.admin.done.is_draft'))
+    } else endFailure.value = isLost ? t('announcements.admin.end_lost') : isRefused ? t('announcements.admin.not_ended') : end.error.value
   }
   await giveBack()
 }

@@ -77,6 +77,7 @@ for (const { name, prefix, tail, text, see } of [
     const work = page.locator(`[data-announcement-id="${news.ids.work}"]`)
     await work.getByTestId('end').click()
     await expect(work.getByTestId('end')).toHaveCount(0)
+    expect(api.calls('PATCH', `/admin/announcements/${news.ids.work}`)[0]!.body).toEqual({ ends_now: true })
     await work.getByTestId('change').click()
     await expect(page.locator('[name="text_ar"]')).toBeFocused()
     await expect(page.locator('[name="text_ar"]')).toBeInViewport()

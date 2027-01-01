@@ -45,7 +45,9 @@ export class AdminAnnouncementsApi extends AdminApi {
       return { status: 201, body: { data: item } }
     })
     this.write('PATCH', '/admin/announcements/*', ({ body }, [id]) => {
-      this.announcements = this.announcements.map((item) => (item.id === id ? saved({ ...item, ...(body as Partial<AdminAnnouncement>) }) : item))
+      const { ends_now: endsNow, ...changes } = body as Partial<AdminAnnouncement> & { ends_now?: true }
+      if (endsNow && !this.announcements.find((item) => item.id === id)?.is_published) return fail(422, 'validation_failed', { fields: { ends_now: ['A draft does not show.'] } })
+      this.announcements = this.announcements.map((item) => (item.id === id ? saved({ ...item, ...changes, ...(endsNow && { ends_at: new Date().toISOString() }) }) : item))
       const item = this.announcements.find((other) => other.id === id)
       return item ? ok({ data: item }) : fail(404, 'not_found')
     })
