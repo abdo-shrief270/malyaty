@@ -25,6 +25,7 @@ rule 5. While `scheduled` is off no item can be chosen and none is shown.
 - `Support\FuelUse` says how consumption is counted. Only between two full tanks with an odometer, exact until the answer is rounded. The cost of a
   kilometre leaves out stretches of which the reader does not see all the money, so two members can get different numbers. Of an expense with
   lines in the starting category for fuel or below it only these are fuel money.
+- The average of a month leaves out the present one and those before the first expense, and goes back twelve at most.
 - The state of a reminder is never stored: it follows from today and the last odometer. `done` counts on from the day and the odometer of doing it, so
   two who say it at once move it on once, and never back: an odometer below the last time is refused. A distance is
   compared with a day as if 40 km were driven a day.

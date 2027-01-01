@@ -38,7 +38,7 @@ it('has everything of the screen in one answer', function () {
 
     $summary = ($this->summary)();
     expect($summary['cost_center'])->toMatchArray(['id' => $this->car->id, 'odometer' => ['value' => 90750, 'logged_on' => '2027-01-10']])
-        ->and([$summary['period'], $summary['cost'], $summary['months'], $summary['average_per_month']])->toBe([['from' => '2027-01-01', 'to' => '2027-12-31'], money(803105), 1, money(803105)])
+        ->and([$summary['period'], $summary['cost'], $summary['months'], $summary['average_per_month']])->toBe([['from' => '2027-01-01', 'to' => '2027-12-31'], money(803105), 1, money(60000)])
         ->and(array_map(fn (array $entry) => [$entry['category']['name'] ?? null, $entry['amount']['amount']], $summary['categories']))->toBe([['Repairs', 740100], ['Fuel', 63000], [null, 5]])
         ->and($summary['fuel'])->toBe(['distance' => 500, 'per_100_km' => '8.4', 'per_100_km_missing' => null, 'cost_per_km' => money(126), 'cost_per_km_missing' => null])
         ->and(array_map(fn (array $reminder) => [$reminder['title'], $reminder['state'], $reminder['days_left'], $reminder['distance_left'], $reminder['amount']], $summary['reminders']))
@@ -55,25 +55,42 @@ it('has everything of the screen in one answer', function () {
 
 it('says what there is not', function () {
     expect(($this->summary)())->toMatchArray([
-        'cost' => money(0), 'average_per_month' => money(0), 'categories' => [], 'reminders' => [], 'fuel_logs' => [],
+        'cost' => money(0), 'months' => 0, 'average_per_month' => null, 'categories' => [], 'reminders' => [], 'fuel_logs' => [],
         'fuel' => ['distance' => 0, 'per_100_km' => null, 'per_100_km_missing' => 'too_few_full_tanks', 'cost_per_km' => null, 'cost_per_km_missing' => 'too_few_full_tanks'],
     ]);
 });
 
-it('takes any period, and averages over the months that have begun', function (string $query, int $cost, int $months, int $average) {
+it('takes any period', function (string $query, int $cost) {
     foreach (['2026-10-31' => 100, '2026-11-01' => 200, '2026-12-31' => 400, '2027-01-01' => 800] as $day => $amount) {
         ($this->spend)($amount, $day);
     }
     $summary = ($this->summary)($query);
-    expect([$summary['cost']['amount'], $summary['months'], $summary['average_per_month']['amount']])->toBe([$cost, $months, $average]);
+    // The average is of the same months whatever is asked for: October to December.
+    expect([$summary['cost']['amount'], $summary['months'], $summary['average_per_month']])->toBe([$cost, 3, money(233)]);
 })->with([
-    'this year' => ['', 800, 1, 800],
-    'last year' => ['?from=2026-01-01&to=2026-12-31', 700, 12, 58],
-    'over the end of a year' => ['?from=2026-11-01&to=2027-06-30', 1400, 3, 467],
-    'one day' => ['?from=2026-12-31&to=2026-12-31', 400, 1, 400],
-    'the last day of a month to the first of the next' => ['?from=2026-10-31&to=2026-11-01', 300, 2, 150],
-    'what has not come' => ['?from=2027-02-01&to=2027-03-31', 0, 2, 0],
+    'this year' => ['', 800],
+    'last year' => ['?from=2026-01-01&to=2026-12-31', 700],
+    'over the end of a year' => ['?from=2026-11-01&to=2027-06-30', 1400],
+    'one day' => ['?from=2026-12-31&to=2026-12-31', 400],
+    'the last day of a month to the first of the next' => ['?from=2026-10-31&to=2026-11-01', 300],
+    'what has not come' => ['?from=2027-02-01&to=2027-03-31', 0],
 ]);
+
+it('averages over whole months that are over, at most twelve, from the first with an expense', function () {
+    $of = function (string $today): array {
+        Carbon::setTestNow("{$today} 10:00:00");
+        $summary = ($this->summary)();
+
+        return [$summary['months'], $summary['average_per_month']['amount'] ?? null];
+    };
+    ($this->spend)(300, '2027-01-02');
+    expect($of('2027-01-31'))->toBe([0, null])->and($of('2027-02-01'))->toBe([1, 300])->and($of('2027-03-01'))->toBe([2, 150]);
+    Carbon::setTestNow('2027-03-15 10:00:00');
+    ($this->spend)(900, '2027-03-15');
+    expect($of('2027-03-31'))->toBe([2, 150])->and($of('2027-04-01'))->toBe([3, 400])->and($of('2028-01-31'))->toBe([12, 100])
+        // January 2027 is more than twelve months ago, and nothing before March counts then.
+        ->and($of('2028-02-01'))->toBe([11, 82]);
+});
 
 it('refuses a period that is none', function (string $query, string $field) {
     ($this->client)()->getJson("/api/v1/cost-centers/{$this->car->id}/summary?{$query}")->assertValidationFailed([$field])->assertContract();

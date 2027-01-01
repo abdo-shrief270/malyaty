@@ -529,8 +529,12 @@ components:
             from: { type: string, format: date }
             to: { type: string, format: date }
         cost: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "All expenses with this cost center in the period, in the base currency. Income is not taken off." }
-        months: { type: integer, minimum: 1, description: "The calendar months of the period up to today, the present one included. In January of this year that is 1." }
-        average_per_month: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "`cost` over `months`." }
+        months: { type: integer, minimum: 0, maximum: 12, description: "How many months `average_per_month` is over, whatever the period is." }
+        average_per_month:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: >-
+            Over the whole calendar months before this one, at most the last twelve, from the first of them with an expense. The present month is not
+            in it, because it is not over. Null when there is no such month.
         categories:
           type: array
           description: The cost by category, the largest first. They add up to it.
