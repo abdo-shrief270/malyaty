@@ -5,6 +5,7 @@ import 'presentation/scheduled_screen.dart';
 import 'presentation/upcoming.dart';
 
 export 'domain/scheduled_item.dart' show ItemPlan, ScheduledItem, ScheduledStatus, typedPercent;
+export 'presentation/parts.dart' show PartLabel;
 export 'presentation/plan_fields.dart' show PercentField;
 export 'presentation/plan_parts.dart' show HiddenAmount, NumberField, progressWords;
 export 'presentation/scheduled_form_screen.dart' show CardPlan, addCardInstalments;
