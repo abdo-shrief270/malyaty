@@ -24,6 +24,16 @@ describe('limits', () => {
     expect(parseSize(text, unit)).toBe(bytes)
   })
 
+  it('says a size in MB and GB alone without losing a byte', () => {
+    const units = ['megabyte', 'gigabyte'] as const
+    expect(splitSize(1610612736, units)).toEqual({ text: '1.5', unit: 'gigabyte' })
+    for (const bytes of [52428800, 1048577, 1000]) {
+      const { text, unit } = splitSize(bytes, units)
+      expect(unit).toBe('megabyte')
+      expect(parseSize(text, unit)).toBe(bytes)
+    }
+  })
+
   it('picks a unit people read', () => {
     expect(splitSize(157286400)).toEqual({ text: '150', unit: 'megabyte' })
     expect(splitSize(1610612736)).toEqual({ text: '1.5', unit: 'gigabyte' })

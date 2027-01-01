@@ -5,15 +5,15 @@ import type { ApiData } from '~/types/api'
 // The feature modules of one workspace with their switch (PATCH /admin/workspaces/{id}/modules/{key}). The API has
 // the rules: what a module requires comes on with it, one that others need cannot go off, and the plan and the type
 // of workspace decide what is possible. A switch moves only when the API agreed.
-const props = defineProps<{ workspace: AdminWorkspaceDetail; /** The last day of each module in this workspace; one that is not in it was never used. Null when that is not known. */ lastUsed?: Record<string, string> | null }>()
+const props = defineProps<{ workspace: AdminWorkspaceDetail; /** The last day of each module in this workspace; one that is not in it was never used. Null when that is not known. */ lastUsed?: Record<string, string> | null; /** Asks for the workspace again behind the page, when a change got no answer. */ refresh: () => Promise<unknown> }>()
 const emit = defineEmits<{ changed: [workspace: AdminWorkspaceDetail] }>()
 
 const { t } = useI18n()
 const api = useAdminApi()
 const labels = useAdminLabels()
 const toasts = useToasts()
-const turnOn = useAdminAction()
-const turnOff = useAdminAction()
+const turnOn = useAdminChange(() => props.refresh())
+const turnOff = useAdminChange(() => props.refresh())
 
 const busy = ref<string | null>(null)
 const target = ref<AdminWorkspaceModule | null>(null)
@@ -86,7 +86,7 @@ function state(module: AdminWorkspaceModule): string {
     <UiEmptyState v-if="!workspace.modules.length" :message="t('admin.modules.empty')" />
     <ul v-else class="divide-y divide-line" data-testid="modules">
       <li v-for="module in workspace.modules" :key="module.key" class="flex flex-wrap items-center gap-x-4 gap-y-2 py-4" :data-module="module.key">
-        <div class="min-w-0 flex-1 basis-60">
+        <div class="min-w-0 flex-1 basis-52">
           <p class="text-row text-ink">{{ labels.moduleName(module.key) }}</p>
           <p><UiStatus :kind="module.state === 'enabled' ? 'positive' : module.state === 'unavailable' ? 'attention' : 'neutral'">{{ state(module) }}</UiStatus></p>
           <p v-if="lastUsed" class="text-caption text-muted" data-testid="last-used">{{ used(module.key) }}</p>

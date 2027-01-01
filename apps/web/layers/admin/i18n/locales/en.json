@@ -249,7 +249,44 @@
         "confirm": "Its members can open it again, with everything it had.",
         "done": "{name} is open again."
       },
-      "last_used": "Last used"
+      "last_used": "Last used",
+      "near_limit": "Close to the limit",
+      "filters": {
+        "near_limit": "Limits",
+        "near_limit_true": "Close to a limit"
+      },
+      "give": {
+        "open": "Give more",
+        "title": "Give more than the plan",
+        "text": "Only for this workspace. The plan stays as it is.",
+        "what": "What",
+        "amount": "How many more",
+        "amount_month": "How many more each month",
+        "amount_size": "How much more",
+        "until": "Until",
+        "until_hint": "Empty: until you take it back.",
+        "why": "Why (only admins see it)",
+        "reason": "Why",
+        "replaces": "This takes the place of what was given before.",
+        "action": "Give it",
+        "save": "Save the change",
+        "change": "Change",
+        "take": "Take back",
+        "amount_invalid": "Type a whole number, 1 or more.",
+        "size_invalid": "Type a number such as 50 or 1.5.",
+        "until_past": "Choose today or a later day.",
+        "about": "Give more to {name}: {metric}",
+        "done": "{name} may use {limit} now: {metric}.",
+        "from_you": "{plan} from the plan and {amount} you gave",
+        "from_other": "{plan} from the plan and {amount} {name} gave",
+        "from_somebody": "{plan} from the plan and {amount} given",
+        "sum_until": "{sum}, until {date}",
+        "sum_open": "{sum}, with no end date",
+        "take_title": "Take back what {name} was given: {metric}?",
+        "take_text": "It goes back to what the plan gives at once: {plan}. Nothing in the workspace is deleted.",
+        "take_over": "It goes back to what the plan gives at once: {plan}. It has used {used} already, so it can use no more until there is room again. Nothing in the workspace is deleted.",
+        "taken": "{name} has what the plan gives again: {metric}."
+      }
     },
     "plans": {
       "new": "New plan",
@@ -519,7 +556,8 @@
       "plan_in_use_now": "Workspaces are on this plan, so it cannot be deleted. Open workspaces on it now: {count}.",
       "cannot_impersonate_super_admin": "You cannot sign in as a super-admin.",
       "cannot_impersonate_suspended": "You cannot sign in as a suspended user. Restore them first.",
-      "lost": "No answer came back, so this may have been saved. Look at what is here now before you try again."
+      "lost": "No answer came back, so this may have been saved. Look at what is here now before you try again.",
+      "metric_not_limited": "The plan does not limit this, so there is nothing more to give. Reload the page to see it as it is now."
     },
     "stale": "What you see may be old: we could not ask again."
   }

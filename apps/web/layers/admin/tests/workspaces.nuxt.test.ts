@@ -24,6 +24,16 @@ describe('workspaces', () => {
     expect(view.get('workspaces').text()).toContain('متجر النور')
   })
 
+  it('lists the ones close to a limit, from the address or the filter', async () => {
+    const api = new AdminApi()
+    const view = await open('/en/admin/workspaces?near_limit=true', api)
+    expect(api.calls('GET', '/admin/workspaces')[0]!.query.get('filter[near_limit]')).toBe('true')
+    expect(view.get('workspaces').text()).toContain('متجر النور')
+    await view.wrapper.get('select[name="near_limit"]').setValue('')
+    await settle()
+    expect(api.calls('GET', '/admin/workspaces').at(-1)!.query.has('filter[near_limit]')).toBe(false)
+  })
+
   it('shows members, invitations and usage, telling 0 from no limit', async () => {
     const view = await open(path, start())
     expect(view.get('workspace-members').text()).toContain('mona@example.com')
@@ -37,6 +47,7 @@ describe('workspaces', () => {
   it('changes the plan after a confirmation that names both', async () => {
     const api = start().write('PUT', '/admin/workspaces/*/plan', () => ok({ data: { ...withModules, plan: { id: admin.ids.pro, key: 'pro_yearly', name: 'Pro' } }, meta: { changed: true } }))
     const view = await open(path, api)
+    await click(view, 'change-plan-open')
     await view.wrapper.get('select[name="plan"]').setValue(admin.ids.pro)
     await view.get('change-plan').get('form').trigger('submit')
     await settle()

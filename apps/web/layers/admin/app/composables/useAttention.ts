@@ -25,7 +25,7 @@ export interface AttentionSource {
 type Loaded<T> = Pick<ReturnType<typeof useLoad<T>>, 'data' | 'error' | 'pending' | 'reload'>
 
 /** From this much of its monthly limit on, Claude needs a look; the API writes its email at the same point. */
-const NEAR_LIMIT = 0.8
+const CLAUDE_NEAR_LIMIT = 0.8
 
 /**
  * The sources of "Needs you". Each turns one answer into lines and stands for itself, so one that fails takes no other
@@ -65,7 +65,7 @@ export function useAttention() {
         const used = limit ? total.cost_micros / limit : 0
         if (settings.is_paused || used >= 1) return line(t('admin.attention.claude_limit'), t('admin.attention.claude_limit_text'))
         // Never "100%" before it is.
-        return used >= NEAR_LIMIT ? line(t('admin.attention.claude_near', { percent: labels.percent(Math.floor(used * 100)) }), t('admin.attention.claude_near_text')) : []
+        return used >= CLAUDE_NEAR_LIMIT ? line(t('admin.attention.claude_near', { percent: labels.percent(Math.floor(used * 100)) }), t('admin.attention.claude_near_text')) : []
       },
     }
   }
