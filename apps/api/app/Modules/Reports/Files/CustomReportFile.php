@@ -123,7 +123,7 @@ final class CustomReportFile implements ReportFile
             [(string) __('reports::custom.facts.to'), $this->words->day($question->period->to)],
         ];
         foreach (['account' => Account::class, 'contact' => Contact::class, 'tag' => Tag::class, 'category' => Category::class] as $what => $model) {
-            if (in_array($what, $named, true)) {
+            if (in_array($what, $named, true) && isset($question->ids["{$what}_id"])) {
                 $facts[] = [(string) __("reports::custom.facts.{$what}"), $model::query()->findOrFail($question->ids["{$what}_id"])->name];
             }
         }
