@@ -1,4 +1,4 @@
-import type { AssetReminder, CostCenter, CostCenterType } from '../types/cost-centers'
+import type { AssetLog, AssetReminder, CostCenter, CostCenterType } from '../types/cost-centers'
 
 // Cars and other things with running costs: what is typed about them, and what stands beside them.
 
@@ -28,6 +28,9 @@ export function readFuelLitres(text: string): string | null {
 
 /** Fuel and distance are for cars. Anything else shows them only when somebody wrote some down for it. */
 export const hasFuelParts = (one: Pick<CostCenter, 'type' | 'odometer'>, logs: readonly unknown[] = []): boolean => one.type === 'vehicle' || one.odometer !== null || logs.length > 0
+
+/** The rest of its expense was for something else. */
+export const isPartOfExpense = ({ expense }: Pick<AssetLog, 'expense'>): boolean => expense !== null && expense.amount.amount !== expense.total.amount
 
 /** The API compares a distance with a day as if so much were driven a day. */
 const KM_PER_DAY = 40

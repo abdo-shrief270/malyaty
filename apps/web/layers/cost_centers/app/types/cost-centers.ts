@@ -32,8 +32,8 @@ export interface AssetLog {
   fuel_liters: string | null
   is_full_tank: boolean
   note: string | null
-  /** Null when there is none, when it was cancelled, and when it is hidden from the caller. Which one is not said. */
-  expense: { transaction_id: string; amount: Money; status: 'pending' | 'posted' } | null
+  /** Null when there is none, when it was cancelled, and when it is hidden from the caller. Which one is not said. `amount` is the part of `total` for this. */
+  expense: { transaction_id: string; amount: Money; total: Money; status: 'pending' | 'posted' } | null
   can: { update: boolean; delete: boolean; cancel_transaction: boolean }
   created_at: string
 }
@@ -93,9 +93,9 @@ export interface CostCenterSummary {
   cost_center: CostCenter
   period: { from: string; to: string }
   cost: Money
-  /** The calendar months of the period up to today, this one with them. */
+  /** The whole months before this one that the average is over, at most twelve. Null without one. */
   months: number
-  average_per_month: Money
+  average_per_month: Money | null
   /** The largest first. */
   categories: { category: { id: string; name: string; icon: string | null; color: string | null } | null; amount: Money }[]
   fuel: { distance: number; per_100_km: string | null; per_100_km_missing: FuelMissing; cost_per_km: Money | null; cost_per_km_missing: FuelMissing }

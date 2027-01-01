@@ -207,7 +207,7 @@ function saveAsNew(): void {
       </div>
       <UiSwitch v-model="draft.isFull" class="w-full flex-row-reverse justify-between" :label="t('cost_centers.log.full')" data-testid="full-tank" />
       <p v-if="log?.expense" class="text-body text-muted" data-testid="log-expense">
-        {{ t('cost_centers.log.expense', { amount: money(log.expense.amount) }) }}
+        {{ t(isPartOfExpense(log) ? 'cost_centers.log.expense_part' : 'cost_centers.log.expense', { amount: money(log.expense.amount), total: money(log.expense.total) }) }}
         <NuxtLink v-if="can('transactions.view')" :to="localePath(`/app/transactions/${log.expense.transaction_id}`)" class="touch-area font-semibold text-primary hover:underline">{{ t('cost_centers.log.expense_link') }}</NuxtLink>
       </p>
       <div>

@@ -132,6 +132,23 @@ it('moves on by distance, or by both', function () {
     ($this->client)()->postJson("/api/v1/cost-centers/{$van->id}/reminders/{$first}/done", ['odometer' => 7])->assertOk()->assertJsonPath('data.due_odometer', 12);
 });
 
+it('never moves a distance back', function () {
+    ($this->at)(10000, '2027-01-05');
+    $oil = reminderOf($this->workspace, $this->car, ['due_on' => null, 'due_odometer' => 10300, 'repeat_distance' => 5000])->id;
+    // The garage read it, and nobody wrote a log.
+    ($this->done)($oil, ['odometer' => 10450])->assertOk()->assertJsonPath('data.due_odometer', 15450);
+    $done = ($this->done)($oil)->assertOk()->assertJsonPath('data.last_done_odometer', 10450)->assertJsonPath('data.due_odometer', 15450);
+    ($this->done)($oil, ['odometer' => 10449])->assertValidationFailed(['odometer'])->assertContract();
+    expect(($this->list)())->toBe([$done->json('data')]);
+    ($this->at)(10500);
+    ($this->done)($oil)->assertOk()->assertJsonPath('data.due_odometer', 15500);
+
+    // One that was mistyped is put right by saying when it is due next.
+    ($this->done)($oil, ['odometer' => 105000])->assertOk()->assertJsonPath('data.due_odometer', 110000);
+    ($this->client)()->patchJson("{$this->path}/{$oil}", ['due_odometer' => 15500])->assertOk()->assertJsonPath('data.last_done_odometer', null);
+    ($this->done)($oil, ['odometer' => 10600])->assertOk()->assertJsonPath('data.due_odometer', 15600);
+});
+
 it('changes nothing when the same is said twice', function () {
     $repeats = reminderOf($this->workspace, $this->car, ['due_on' => '2027-01-01', 'repeat_months' => 1])->id;
     $first = ($this->done)($repeats)->assertOk()->json('data');
@@ -176,6 +193,21 @@ it('says that it is due once, and again after it was put off or done', function 
     Features::enable($this->workspace, 'cost_centers');
     expect(($this->announce)())->toBe(['day']);
 });
+
+it('says it again when the odometer that was reached was a mistake', function (string $correction) {
+    $typo = ($this->at)(98000);
+    $way = reminderOf($this->workspace, $this->car, ['title' => 'way', 'due_on' => null, 'due_odometer' => 9900])->id;
+    $both = reminderOf($this->workspace, $this->car, ['title' => 'both', 'due_on' => '2027-01-12', 'due_odometer' => 9900])->id;
+    expect(($this->announce)())->toBe(['way', 'both']);
+    $correction === 'deleted'
+        ? ($this->client)()->deleteJson("/api/v1/cost-centers/{$this->car->id}/logs/{$typo->id}")->assertNoContent()
+        : ($this->client)()->patchJson("/api/v1/cost-centers/{$this->car->id}/logs/{$typo->id}", ['odometer' => 9800])->assertOk();
+    expect(($this->announce)())->toBe([]);
+    ($this->at)(9900);
+    // The other one was due by its day all the time.
+    expect(($this->announce)())->toBe(['way'])->and(($this->announce)())->toBe([]);
+    expect(logOf($this->workspace, $way)->pluck('action')->all())->toBe(['asset_reminder.created', 'asset_reminder.due', 'asset_reminder.due'])->and(logOf($this->workspace, $both))->toHaveCount(2);
+})->with(['corrected', 'deleted']);
 
 it('goes on when one of them fails', function () {
     foreach (['first', 'second'] as $title) {

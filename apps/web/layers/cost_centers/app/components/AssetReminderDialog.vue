@@ -66,6 +66,8 @@ const facts = computed(() => {
 })
 const isOver = computed(() => props.reminder.state === 'done')
 const asksOdometer = computed(() => props.reminder.due_odometer !== null)
+/** What counts when none is typed: it never goes back behind the last time. */
+const usual = computed(() => (props.odometer || props.reminder.last_done_odometer !== null ? Math.max(props.odometer?.value ?? 0, props.reminder.last_done_odometer ?? 0) : null))
 
 const reading = computed(() => (draft.odometer.trim() ? readWholeNumber(draft.odometer, 0, MAX_ODOMETER) : null))
 const problems = computed(() => {
@@ -73,7 +75,7 @@ const problems = computed(() => {
   const isDay = !dayIncomplete.value && isEntryDay(on)
   return {
     day: !isDay ? t('transactions.form.missing.day') : step.value === 'done' && on > today.value ? t('cost_centers.log.missing.day_to_come') : step.value === 'later' && on <= today.value ? t('cost_centers.reminder.later.after_today') : null,
-    odometer: step.value !== 'done' ? null : draft.odometer.trim() ? (reading.value === null ? t('cost_centers.log.missing.odometer') : null) : props.reminder.repeat_distance && !props.odometer ? t('cost_centers.reminder.done.needs_odometer') : null,
+    odometer: step.value !== 'done' ? null : draft.odometer.trim() ? (reading.value === null ? t('cost_centers.log.missing.odometer') : null) : props.reminder.repeat_distance && usual.value === null ? t('cost_centers.reminder.done.needs_odometer') : null,
   }
 })
 const problem = (field: keyof typeof problems.value, ...names: string[]): string | undefined => (checked.value ? problems.value[field] : null) ?? names.map((name) => form.fieldError(name)).find(Boolean)
@@ -150,7 +152,7 @@ async function save(): Promise<void> {
           @input="draft[step === 'done' ? 'doneOn' : 'until'] = ($event.target as HTMLInputElement).value"
         >
       </UiField>
-      <UiInput v-if="step === 'done' && asksOdometer" v-model="draft.odometer" name="odometer" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.log.odometer')" :placeholder="props.odometer ? number(props.odometer.value) : undefined" :hint="props.odometer ? t('cost_centers.reminder.done.odometer_hint', { distance: km(props.odometer.value) }) : undefined" :error="misfit ?? problem('odometer', 'odometer')" />
+      <UiInput v-if="step === 'done' && asksOdometer" v-model="draft.odometer" name="odometer" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.log.odometer')" :placeholder="usual === null ? undefined : number(usual)" :hint="usual === null ? undefined : t('cost_centers.reminder.done.odometer_hint', { distance: km(usual) })" :error="misfit ?? problem('odometer', 'odometer')" />
       <UiNotice v-if="isUnsure" kind="attention" data-testid="reminder-unsure">{{ t('cost_centers.reminder.unsure') }}</UiNotice>
       <UiNotice v-else-if="otherError" kind="danger" data-testid="form-error">{{ otherError }}</UiNotice>
     </form>

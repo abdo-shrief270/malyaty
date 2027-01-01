@@ -105,6 +105,21 @@ describe('one of them', () => {
     expect(inDialog(view)).toContain('It was at 90,750 km on 20 Dec 2026 already.')
   })
 
+  it('never goes back behind the last time', async () => {
+    const api = new CostCentersApi()
+    api.reminders = { [ids.car]: [data.reminderOf({ id: ids.oil, title: 'Oil change', due_odometer: 101_000, repeat_distance: 10_000, last_done_on: '2026-12-21', last_done_odometer: 91_000 })] }
+    const view = await openPage(LIST, api)
+    await openOne(view, ids.oil)
+    await view.press('reminder-done')
+    expect(inDialog(view)).toContain('still at 91,000 km')
+    await view.fill({ odometer: '90900' })
+    await view.submit('reminder-act-form')
+    expect(inDialog(view)).toContain('The odometer was at 91000 the last time this was done.')
+    await view.fill({ odometer: '' })
+    await view.submit('reminder-act-form')
+    expect(view.toasts()).toContain('The next time: at 101,000 km')
+  })
+
   it('is put off to a day to come', async () => {
     const api = new CostCentersApi()
     const view = await openPage(LIST, api)

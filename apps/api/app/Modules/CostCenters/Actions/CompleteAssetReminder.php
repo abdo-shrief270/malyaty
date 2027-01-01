@@ -19,7 +19,7 @@ final class CompleteAssetReminder
 
     /**
      * @param  string|null  $doneOn  null for today
-     * @param  int|null  $odometer  null for the last one known on that day
+     * @param  int|null  $odometer  null for the last one known on that day, from the logs or from the last time it was done
      */
     public function handle(AssetReminder $reminder, ?string $doneOn = null, ?int $odometer = null): AssetReminder
     {
@@ -37,7 +37,14 @@ final class CompleteAssetReminder
             if ($odometer !== null) {
                 $this->book->ensureReadingFits($reminder->cost_center_id, $doneOn, $odometer);
             }
-            $odometer ??= $this->book->readingOn($reminder->cost_center_id, $doneOn);
+            $last = $reminder->last_done_odometer;
+            if ($odometer !== null && $last !== null && $odometer < $last) {
+                throw Refused::field('odometer', 'done_below_last', ['odometer' => number_format($last)]);
+            }
+            if ($odometer === null) {
+                $reading = $this->book->readingOn($reminder->cost_center_id, $doneOn);
+                $odometer = max($reading ?? $last, $last ?? $reading);
+            }
             if ($reminder->repeat_distance !== null && $odometer === null) {
                 throw Refused::field('odometer', 'odometer_needed');
             }

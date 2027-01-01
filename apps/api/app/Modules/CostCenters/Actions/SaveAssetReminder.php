@@ -46,6 +46,10 @@ final class SaveAssetReminder
 
                 return $reminder;
             }
+            if ($reminder->due_odometer !== null && $reminder->due_odometer < $reminder->last_done_odometer) {
+                // It cannot be due before it was done: that odometer was a mistake, and nothing counts on from it any more.
+                $reminder->last_done_odometer = null;
+            }
             if ($reminder->isDirty(['due_on', 'due_odometer'])) {
                 $reminder->fill(['status' => AssetReminder::ACTIVE, 'snoozed_until' => null, 'announced_at' => null]);
             }

@@ -176,6 +176,18 @@ describe('an entry', () => {
     hasFocus()
   })
 
+  it('says when its money is a part of more, and that all of it is cancelled', async () => {
+    const api = new CostCentersApi()
+    api.logs = { [ids.car]: [{ ...data.logs[0]!, ...data.paid(ids.fuelMoney, 63_000, 70_000) }, data.logs[2]!] }
+    const view = await openPage(LIST, api)
+    expect(view.wrapper.findAll('[data-log-id]').map((row) => wordsOf(row))).toEqual(['42 litres 20 Dec 2026 · 90,750 km part of EGP 700 EGP 630', '40 litres 7 Dec 2026 · 90,250 km EGP 600'])
+    await openLog(view, ids.full)
+    expect(wordsOf(view.get('log-expense'))).toContain('EGP 630 of an expense of EGP 700 is for this.')
+    await view.press('log-delete')
+    expect(inDialog(view)).toContain('Cancel the expense of EGP 700 too')
+    expect(inDialog(view)).toContain('not only the EGP 630')
+  })
+
   it('asks about the expense only who may cancel it', async () => {
     const api = new CostCentersApi()
     api.logs = { [ids.car]: data.logs.map((log) => ({ ...log, can: { ...log.can, cancel_transaction: false } })) }

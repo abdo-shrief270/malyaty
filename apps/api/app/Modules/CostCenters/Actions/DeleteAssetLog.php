@@ -31,6 +31,7 @@ final class DeleteAssetLog
             $log = AssetLog::query()->findOrFail($log->id);
             $this->activity->record('asset_log.deleted', $log, $log->only(['cost_center_id', 'logged_on', 'odometer', 'fuel_liters']), withoutActor: $log->hidesItsMaker());
             $log->delete();
+            $this->book->forgetAnnouncements($log->cost_center_id);
         });
     }
 

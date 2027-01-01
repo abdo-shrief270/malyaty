@@ -6,7 +6,7 @@ use App\Modules\CostCenters\CostCentersServiceProvider;
 // README.md.
 return [
     'key' => 'cost_centers',
-    'requires' => ['tenancy', 'accounts', 'categories', 'transactions', 'reports', 'dashboard'],
+    'requires' => ['tenancy', 'accounts', 'categories', 'contacts', 'transactions', 'reports', 'dashboard'],
     'permissions' => [
         'cost_centers.view',
         // Makes cost centers, and logs and reminders on every one of them.

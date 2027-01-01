@@ -61,8 +61,8 @@ const aboutCost = computed(() => {
   if (!now) return ''
   if (!now.cost.amount) return t('cost_centers.cost.none')
   const kind = showsFuel.value ? 'car' : 'other'
-  // In January the average of a month would be the year itself.
-  return now.months === 1 ? t(`cost_centers.cost.this_month.${kind}`) : t(`cost_centers.cost.each_month.${kind}`, { amount: money(wholeUnits(now.average_per_month)) })
+  // Without a whole month behind it there is no average.
+  return now.average_per_month ? t(`cost_centers.cost.each_month.${kind}`, { amount: money(wholeUnits(now.average_per_month)) }) : t(`cost_centers.cost.this_month.${kind}`)
 })
 const largest = computed(() => costs.value?.categories[0]?.amount.amount ?? 0)
 const spentLink = computed(() => localePath({ path: '/app/transactions', query: { type: 'expense', status: 'posted', cost_center: props.id, ...costs.value?.period } } as RouteLocationRaw))

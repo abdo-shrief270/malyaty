@@ -390,7 +390,7 @@ paths:
                   type: integer
                   minimum: 0
                   maximum: 9999999
-                  description: "The last one known on that day when it is left out. Needed (`422`) when it repeats by distance and none is known."
+                  description: "Not below that of the last time it was done. When it is left out, the last one known on that day, from the logs or from the last time it was done. Needed (`422`) when it repeats by distance and none is known."
       responses:
         "200":
           description: ok
@@ -495,7 +495,8 @@ components:
       type: object
       description: >-
         Consumption can only be known between two full tanks: what was filled in after the first, up to and with the second, over the distance
-        between them. These are all such stretches together that end in the period, so the first one may begin before it.
+        between them. These are all such stretches together that end in the period, so the first one may begin before it. Fills of one day count in the
+        order they were written down.
       required: [distance, per_100_km, per_100_km_missing, cost_per_km, cost_per_km_missing]
       additionalProperties: false
       properties:
@@ -505,7 +506,8 @@ components:
         cost_per_km:
           anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
           description: >-
-            Fuel money for one kilometre, in the base currency. Only over the stretches of which the caller sees the money of every fill.
+            Fuel money for one kilometre, in the base currency. Only over the stretches of which the caller sees the money of every fill. Of an
+            expense with lines in the starting category "fuel" or below it only these count, of any other all lines for this cost center.
         cost_per_km_missing: { $ref: "#/components/schemas/CostCenterFuelMissing" }
     CostCenterFuelMissing:
       type: [string, "null"]
@@ -527,8 +529,12 @@ components:
             from: { type: string, format: date }
             to: { type: string, format: date }
         cost: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "All expenses with this cost center in the period, in the base currency. Income is not taken off." }
-        months: { type: integer, minimum: 1, description: "The calendar months of the period up to today, the present one included. In January of this year that is 1." }
-        average_per_month: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "`cost` over `months`." }
+        months: { type: integer, minimum: 0, maximum: 12, description: "How many months `average_per_month` is over, whatever the period is." }
+        average_per_month:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: >-
+            Over the whole calendar months before this one, at most the last twelve, from the first of them with an expense. The present month is not
+            in it, because it is not over. Null when there is no such month.
         categories:
           type: array
           description: The cost by category, the largest first. They add up to it.
@@ -583,16 +589,17 @@ components:
           properties:
             amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "More than zero, in the currency of the account. With `account_id`, and not with `transaction_id`." }
             account_id: { $ref: "#/components/schemas/Ulid" }
-            category_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: Of expenses. Only with `amount`. }
+            category_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: Of expenses. Only with `amount` and `account_id`. }
             transaction_id: { $ref: "#/components/schemas/Ulid" }
     AssetLogExpense:
       anyOf:
         - type: object
-          required: [transaction_id, amount, status]
+          required: [transaction_id, amount, total, status]
           additionalProperties: false
           properties:
             transaction_id: { $ref: "#/components/schemas/Ulid" }
             amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "The part of the expense that is for this cost center, in the currency of its account." }
+            total: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "The whole expense, in the same currency. More than `amount` when a part of it is for something else. Cancelling it with the log cancels all of this." }
             status: { type: string, enum: [pending, posted], description: "`pending`: it waits, and is not counted." }
         - { type: "null" }
       description: >-
@@ -675,7 +682,7 @@ components:
             amount: { $ref: "#/components/schemas/Money" }
             next_on: { type: [string, "null"], format: date }
         last_done_on: { type: [string, "null"], format: date }
-        last_done_odometer: { type: [integer, "null"] }
+        last_done_odometer: { type: [integer, "null"], description: "Null again when `due_odometer` is changed to less than it: it was a mistake then." }
         snoozed_until: { type: [string, "null"], format: date, description: Null once that day has come. }
         can:
           type: object

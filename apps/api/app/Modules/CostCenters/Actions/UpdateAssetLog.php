@@ -32,6 +32,7 @@ final class UpdateAssetLog
             $this->book->ensureFits($log);
             $changes = ActivityLogger::changes($log);
             $log->save();
+            $this->book->forgetAnnouncements($log->cost_center_id);
             $this->activity->record('asset_log.updated', $log, $changes, withoutActor: $log->hidesItsMaker());
 
             return $log;

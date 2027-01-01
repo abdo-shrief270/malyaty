@@ -34,8 +34,8 @@
         "other": "It cost you this year"
       },
       "each_month": {
-        "car": "about {amount} a month, fuel and repairs included",
-        "other": "about {amount} a month"
+        "car": "lately about {amount} a month, fuel and repairs included",
+        "other": "lately about {amount} a month"
       },
       "this_month": {
         "car": "all of it this month, fuel and repairs included",
@@ -74,6 +74,7 @@
       "record": "Record {amount}",
       "done": "It is written down.",
       "waiting": "Waits for approval",
+      "part_of": "part of {total}",
       "more": "More: day, category, note",
       "more_plain": "More: day, note",
       "day": "Day",
@@ -81,6 +82,7 @@
       "note": "Note",
       "note_hint": "Everybody in the workspace can read it.",
       "expense": "{amount} is recorded as an expense. Its amount and its day are changed there.",
+      "expense_part": "{amount} of an expense of {total} is for this. Its amounts and its day are changed there.",
       "expense_link": "Open the expense",
       "missing": {
         "cost_center": "Choose what it is for.",
@@ -103,7 +105,8 @@
         "text": "It no longer counts in the fuel and the odometer. This cannot be undone.",
         "text_expense": "It no longer counts in the fuel and the odometer. Its expense stays recorded. This cannot be undone.",
         "cancel": "Cancel the expense of {amount} too",
-        "cancel_hint": "All of the expense is cancelled, also parts that were for something else. Without this it stays recorded.",
+        "cancel_hint": "Without this it stays recorded.",
+        "cancel_hint_part": "All of it is cancelled, not only the {amount} that are for this. Without this it stays recorded.",
         "done": "The entry was deleted.",
         "done_expense": "The entry was deleted, and its expense is cancelled."
       }

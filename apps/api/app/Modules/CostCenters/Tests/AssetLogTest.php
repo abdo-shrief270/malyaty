@@ -32,7 +32,7 @@ it('records the expense with the log, in the category for fuel', function () {
     $expense = $log['expense']['transaction_id'];
     expect($log)->toBe([
         'id' => $log['id'], 'logged_on' => '2027-01-10', 'odometer' => 90750, 'fuel_liters' => '42', 'is_full_tank' => true, 'note' => 'Motorway',
-        'expense' => ['transaction_id' => $expense, 'amount' => money(63000), 'status' => 'posted'],
+        'expense' => ['transaction_id' => $expense, 'amount' => money(63000), 'total' => money(63000), 'status' => 'posted'],
         'can' => ['update' => true, 'delete' => true, 'cancel_transaction' => true], 'created_at' => '2027-01-12T10:00:00Z',
     ])->and(($this->logs)())->toBe([$log])->and(balanceOf($this->account))->toBe(-63000);
     $transaction = ($this->client)()->getJson("/api/v1/transactions/{$expense}")->assertOk()->assertContract()->json('data');
@@ -42,9 +42,10 @@ it('records the expense with the log, in the category for fuel', function () {
 
     // The log follows the expense, and its day is its own.
     ($this->client)()->patchJson("/api/v1/transactions/{$expense}", ['amount' => money(64000), 'occurred_on' => '2027-01-09'])->assertOk();
-    expect(($this->logs)()[0])->toMatchArray(['logged_on' => '2027-01-10', 'expense' => ['transaction_id' => $expense, 'amount' => money(64000), 'status' => 'posted']]);
+    expect(($this->logs)()[0])->toMatchArray(['logged_on' => '2027-01-10', 'expense' => ['transaction_id' => $expense, 'amount' => money(64000), 'total' => money(64000), 'status' => 'posted']]);
     ($this->client)()->patchJson("/api/v1/transactions/{$expense}", ['lines' => [['amount' => money(60000), 'cost_center_id' => $this->car->id], ['amount' => money(4000)]]])->assertOk();
-    expect(($this->logs)()[0]['expense']['amount'])->toBe(money(60000));
+    // It says when it is a part of more.
+    expect(($this->logs)()[0]['expense'])->toBe(['transaction_id' => $expense, 'amount' => money(60000), 'total' => money(64000), 'status' => 'posted']);
     ($this->client)()->patchJson("/api/v1/transactions/{$expense}", ['lines' => [['amount' => money(64000)]]])->assertOk();
     expect(($this->logs)()[0])->toMatchArray(['expense' => null, 'can' => ['update' => true, 'delete' => true, 'cancel_transaction' => false]]);
     Transactions::assertBalanced($this->workspace);
@@ -95,6 +96,7 @@ it('refuses bad input', function (array $data, string $field) {
     'an account that is not there' => [['odometer' => 5, 'amount' => ['amount' => 5, 'currency' => 'EGP'], 'account_id' => '01jabcdefghjkmnpqrstvwxyz1'], 'account_id'],
     'no money' => [['odometer' => 5, 'amount' => ['amount' => 0, 'currency' => 'EGP'], 'account_id' => '01jabcdefghjkmnpqrstvwxyz1'], 'amount'],
     'an expense that is not there' => [['odometer' => 5, 'transaction_id' => '01jabcdefghjkmnpqrstvwxyz1'], 'transaction_id'],
+    'a category without money' => [['fuel_liters' => '5', 'category_id' => '01jabcdefghjkmnpqrstvwxyz1'], 'amount'],
     'a category for an expense that is there' => [['odometer' => 5, 'transaction_id' => '01jabcdefghjkmnpqrstvwxyz1', 'category_id' => '01jabcdefghjkmnpqrstvwxyz1'], 'category_id'],
 ]);
 
@@ -154,10 +156,10 @@ it('takes an expense that is recorded already', function () {
 
     // One without a cost center gets it, and the log gets its day.
     $plain = $expense(null);
-    $take(strtoupper($plain))->assertCreated()->assertContract()->assertJsonPath('data.logged_on', '2027-01-07')->assertJsonPath('data.expense', ['transaction_id' => $plain, 'amount' => money(1000), 'status' => 'posted']);
+    $take(strtoupper($plain))->assertCreated()->assertContract()->assertJsonPath('data.logged_on', '2027-01-07')->assertJsonPath('data.expense', ['transaction_id' => $plain, 'amount' => money(1000), 'total' => money(1000), 'status' => 'posted']);
     ($this->client)()->getJson("/api/v1/transactions/{$plain}")->assertJsonPath('data.lines.0.cost_center_id', $this->car->id);
     $take($plain)->assertApiError(409, 'transaction_has_log')->assertContract();
-    $take($expense($this->car->id, null, $this->car->id))->assertCreated()->assertJsonPath('data.expense.amount', money(2000));
+    $take($expense($this->car->id, null, $this->car->id))->assertCreated()->assertJsonPath('data.expense.amount', money(2000))->assertJsonPath('data.expense.total', money(3000));
 
     foreach ([$expense($other), $expense(null, null), Transactions::income($this->workspace, $this->account, 5)->id, Transactions::transfer($this->workspace, $this->account, Accounts::make($this->workspace), 5)[0]->id] as $wrong) {
         $take($wrong)->assertValidationFailed(['transaction_id'])->assertContract();

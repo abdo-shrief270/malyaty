@@ -35,7 +35,9 @@ final class AssetLogResource extends JsonResource
             'fuel_liters' => $this->fuel_liters !== null && str_ends_with($this->fuel_liters, '.00') ? substr($this->fuel_liters, 0, -3) : $this->fuel_liters,
             'is_full_tank' => $this->is_full_tank,
             'note' => $this->note,
-            'expense' => $expense === null || $this->transaction === null ? null : ['transaction_id' => $this->transaction->id, 'amount' => $expense, 'status' => $this->transaction->status],
+            'expense' => $expense === null || $this->transaction === null ? null : [
+                'transaction_id' => $this->transaction->id, 'amount' => $expense, 'total' => $this->transaction->amount, 'status' => $this->transaction->status,
+            ],
             'can' => [
                 'update' => Gate::allows('update', $this->resource),
                 'delete' => $mayDelete,

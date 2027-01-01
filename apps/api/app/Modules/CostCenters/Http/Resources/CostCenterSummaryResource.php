@@ -16,7 +16,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  *
  * @phpstan-import-type CategoryCost from CostCenterSummary
  *
- * @property-read array{cost_center_id: string, period: Period, cost: Money, months: int, average_per_month: Money, categories: list<CategoryCost>, fuel: FuelUse, cost_per_km: Money|null} $resource
+ * @property-read array{cost_center_id: string, period: Period, cost: Money, months: int, average_per_month: Money|null, categories: list<CategoryCost>, fuel: FuelUse, cost_per_km: Money|null} $resource
  */
 final class CostCenterSummaryResource extends JsonResource
 {
