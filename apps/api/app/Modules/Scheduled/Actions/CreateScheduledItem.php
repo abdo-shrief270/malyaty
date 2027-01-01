@@ -47,9 +47,6 @@ final class CreateScheduledItem
             $item = new ScheduledItem(['posting_mode' => ScheduledItem::CONFIRM, 'created_by' => $this->context->userId()]);
             $this->input->give($item, $data);
             if ($purchase !== null) {
-                if ($purchase->isPrivate() && ! $item->isPrivate()) {
-                    throw Refused::field('purchase_id', 'purchase_is_private');
-                }
                 $this->void->handle($purchase, __('scheduled::messages.void_instalments'), by: 'scheduled');
             }
 
