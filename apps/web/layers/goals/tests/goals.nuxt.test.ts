@@ -185,7 +185,7 @@ describe('money is put aside', () => {
 describe('one goal', () => {
   it('has what is saved, what it takes, and what was put in', async () => {
     const view = await openPage(ONE, new GoalsApi())
-    expect(textOf(view, 'goal-hero')).toBe('You have saved EGP 15,000 of EGP 24,000, with 5 months to go')
+    expect(textOf(view, 'goal-hero')).toBe('You have saved EGP 15,000 of EGP 24,000, by 31 May 2027')
     expect(textOf(view, 'goal-tiles')).toBe(`Still to save EGP 9,000 Each month EGP 1,500 Kept in ${data.accountName}`)
     expect(rows(view)).toEqual([
       'December 5 Dec 2026, by Omar EGP +2,000',

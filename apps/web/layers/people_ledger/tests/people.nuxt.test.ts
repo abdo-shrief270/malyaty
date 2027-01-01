@@ -359,6 +359,15 @@ describe('one loan', () => {
     expect(view.text('loan-remaining')).toBe('EGP 3,000')
   })
 
+  it('asks without saying which way the money goes, for borrowed money leaves', async () => {
+    const api = unpaid()
+    api.contactsApi.dues = api.contactsApi.dues.map((due) => (due.id === ids.borrowed ? { ...due, settled: egp(0), remaining: due.amount, status: 'open', payments: [] } : due))
+    api.moved.set(ids.borrowed, ids.lentMoney)
+    const view = await openPage(of(ids.borrowed), api)
+    await view.press('loan-undo')
+    expect(view.wrapper.get('dialog[open]').text()).toContain('The balance goes back to what it was')
+  })
+
   it('knows that it is cancelled when no answer came', async () => {
     const api = unpaid()
     const view = await openPage(of(ids.lent), api)

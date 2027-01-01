@@ -328,6 +328,7 @@ describe('limits for projects', () => {
     expect(api.calls('PATCH', `/budgets/${ids.websiteLimit}`)[0]!.body).toEqual({ amount: egp(400_000), alert_thresholds: [100] })
     await openLimit(view, ids.websiteLimit)
     await view.press('project-limit-delete')
+    expect(view.dialog().text()).toContain('The limit goes now, for this month too.')
     await view.inDialog('confirm')
     expect(api.projectLimits.map((budget) => budget.id)).toEqual([ids.menuLimit])
     expect(document.activeElement).toBe(view.get('add-project-limit').element)
