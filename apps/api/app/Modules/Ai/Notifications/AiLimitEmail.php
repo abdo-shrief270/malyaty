@@ -32,8 +32,9 @@ final class AiLimitEmail extends ActionEmail implements GoesStale
         return ['spent' => self::dollars($this->spentMicros), 'limit' => self::dollars($this->limitMicros)];
     }
 
+    /** As the panel writes amounts of a dollar and more, without the sign: 1,234.57. */
     private static function dollars(int $micros): string
     {
-        return bcdiv((string) $micros, '1000000', 2);
+        return (string) preg_replace('/\B(?=(\d{3})+\.)/', ',', bcround(bcdiv((string) $micros, '1000000', 6), 2));
     }
 }

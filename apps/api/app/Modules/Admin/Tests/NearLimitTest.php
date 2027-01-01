@@ -84,6 +84,12 @@ it('finds the workspaces that used most of a limit in their running period', fun
         ->and(($this->names)('filter[near_limit]=0&filter[closed]=0'))->toBe(['B at 84', 'C last month', 'F requests yesterday', 'G got more', 'J no limits', 'K not limited', 'L three of four'])
         ->and(($this->names)('filter[near_limit]=true&search=files'))->toBe(['D files and Claude']);
 
+    // The list says which limits, and only when it was asked for those.
+    $limits = fn (string $query) => array_column(panel()->getJson('/api/v1/admin/workspaces?sort=name&'.$query)->assertOk()->assertContract()->json('data'), 'near_limits', 'name');
+    expect($limits('filter[near_limit]=1'))->toBe(['A at 85' => ['ai_credits'], 'D files and Claude' => ['ai_credits', 'storage_bytes'], 'E requests today' => ['api_requests'],
+        'H got more and used it' => ['ai_credits'], 'M three of three' => ['members'], 'N New York' => ['ai_credits']])
+        ->and(array_unique($limits('filter[near_limit]=0'), SORT_REGULAR))->toBe(['B at 84' => null])->and($limits('search=A+at+85'))->toBe(['A at 85' => null]);
+
     // It says in SQL what each workspace says of itself.
     $itself = array_keys(array_filter($made, fn (Workspace $workspace) => ! $workspace->refresh()->trashed() && array_any(Tenants::within($workspace, fn () => app(PlanQuota::class)->usage()),
         fn (array $usage) => $usage['limit'] !== null && $usage['used'] > 0 && $usage['used'] >= 0.85 * $usage['limit'])));

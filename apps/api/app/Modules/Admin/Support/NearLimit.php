@@ -47,6 +47,17 @@ final class NearLimit
             SQL, [json_encode((object) $periods), json_encode((object) $today), self::PERCENT]);
     }
 
+    /** @return array<string, list<string>> the metrics of each workspace that is near one */
+    public function byWorkspace(): array
+    {
+        $near = [];
+        foreach ($this->query()->get() as $row) {
+            $near[(string) $row->workspace_id][] = (string) $row->metric;
+        }
+
+        return array_map($this->metrics->sorted(...), $near);
+    }
+
     /** @return array{workspaces: int, metrics: list<array{metric: string, workspaces: int}>} for the overview */
     public function counts(): array
     {

@@ -244,7 +244,12 @@ paths:
                 type: object
                 required: [data, meta]
                 properties:
-                  data: { type: array, items: { $ref: "#/components/schemas/AdminWorkspace" } }
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/AdminWorkspace"
+                        - { type: object, required: [near_limits] }
                   meta: { $ref: "#/components/schemas/PageMeta" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdminForbidden" }
@@ -963,6 +968,11 @@ components:
             Set when the owner closed the workspace or deleted their account: from then on it is removed for good.
             Restoring it takes that back. Null for a workspace an admin closed.
         created_at: { type: string, format: date-time }
+        near_limits:
+          type: [array, "null"]
+          description: >-
+            Only in the list. With `filter[near_limit]` true the metrics it is close to the limit of, such as `ai_credits`; otherwise null.
+          items: { type: string }
         members:
           type: array
           description: Only on one workspace, not in the list. Members and open invitations, oldest first.

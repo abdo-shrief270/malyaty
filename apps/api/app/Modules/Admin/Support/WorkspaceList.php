@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The workspaces list of the panel: every workspace, each with the id of its plan and the number of its active
- * members. It spans workspaces, so it is built and run inside `Platform::across()`: the member and subscription
+ * members, and the limits it is close to when the list is of those. It spans workspaces, so it is built and run inside `Platform::across()`: the member and subscription
  * tables are tenant tables, and with tenancy on their scope would refuse a query without a workspace.
  */
 final class WorkspaceList
@@ -64,8 +64,11 @@ final class WorkspaceList
         }
         if (($filters['near_limit'] ?? null) !== null) {
             // Found first, in a query of its own: inside this one PostgreSQL may look for them again for every workspace.
-            $near = '{'.$this->nearLimit->query()->distinct()->pluck('workspace_id')->implode(',').'}';
-            $query->whereRaw($filters['near_limit'] ? 'workspaces.id = any(?)' : 'workspaces.id <> all(?)', [$near]);
+            $near = $this->nearLimit->byWorkspace();
+            $query->whereRaw($filters['near_limit'] ? 'workspaces.id = any(?)' : 'workspaces.id <> all(?)', ['{'.implode(',', array_keys($near)).'}']);
+            if ($filters['near_limit']) {
+                $query->selectRaw('?::jsonb -> workspaces.id::text as near_limits', [json_encode((object) $near)]);
+            }
         }
 
         [$column, $direction] = $filters['sort'] ?? ['created_at', 'desc'];

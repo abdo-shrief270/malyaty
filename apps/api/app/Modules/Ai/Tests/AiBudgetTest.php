@@ -149,12 +149,17 @@ it('writes again for a raised limit, and only about the limit when both are pass
 });
 
 it('writes in the language of each of them', function () {
-    foreach (['ar' => 'دولار', 'en' => '$48.12'] as $locale => $expected) {
+    foreach (['ar' => 'دولار', 'en' => '$48.13'] as $locale => $expected) {
         app()->setLocale($locale);
         $data = (new AiLimitEmail('https://x.test', false, 48_126_000, 60_000_000))->toMail($this->admin)->viewData;
-        expect($data['intro'])->toContain($expected)->toContain('48.12')->toContain('60.00')->not->toContain(':');
+        expect($data['intro'])->toContain($expected)->toContain('48.13')->toContain('60.00')->not->toContain(':');
     }
 });
+
+it('rounds as the panel does', function (int $micros, string $text) {
+    app()->setLocale('en');
+    expect((new AiLimitEmail('https://x.test', true, $micros, 10_000_000_000))->toMail($this->admin)->viewData['intro'])->toContain("\${$text} ")->toContain('$10,000.00');
+})->with([[41_800_000, '41.80'], [1_234_567_890, '1,234.57'], [995_000, '1.00'], [804_999, '0.80'], [805_000, '0.81']]);
 
 it('lets one of two calls at the same moment write', function () {
     DB::rollBack();
