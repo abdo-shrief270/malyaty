@@ -1,0 +1,96 @@
+{
+  "planning": {
+    "title": "What if?",
+    "text": "Only a try. Nothing is recorded.",
+    "empty": "See what a purchase or a new cost would do to your balance before you decide.",
+    "try_first": "Try something",
+    "try_else": "Try something else",
+    "saved": "Saved. Only you see it.",
+    "from": "from {month}",
+    "change_of": "Change: {name}",
+    "show_of": "Show in the chart: {name}",
+    "something": "something",
+    "missing_item": "something that is gone",
+    "outcome": {
+      "falls": "your balance would fall to {amount}",
+      "short": "your balance would not be enough: {amount} short on {day}",
+      "better": "your balance would not fall below {amount}",
+      "same": "the lowest your balance gets stays {amount}",
+      "nothing": "it changes nothing in this time"
+    },
+    "ignored": {
+      "item_missing": "what it changes is no longer there",
+      "day_passed": "its day has passed",
+      "rate_missing": "there is no exchange rate for it"
+    },
+    "changes": {
+      "purchase": "Buy {title}: {amount} on {day}",
+      "monthly": {
+        "in": "{title}: {amount} comes in each month from {day}",
+        "out": "{title}: {amount} goes out each month from {day}"
+      },
+      "change_item": "{title}: {amount} from {month}",
+      "leave_out": "Stop {title}"
+    },
+    "names": {
+      "purchase": "Buy {title} for {amount} in {month}",
+      "monthly": "{title} for {amount} a month",
+      "change_item": "{title} for {amount}",
+      "leave_out": "Without {title}"
+    },
+    "presets": {
+      "purchase": "Buy something",
+      "monthly": "A new monthly cost",
+      "repeating": "Change or stop something that repeats"
+    },
+    "form": {
+      "title": "Try something",
+      "change": "Change what you tried",
+      "what": "What to try",
+      "titles": {
+        "purchase": "What would you buy?",
+        "monthly": "What is it?"
+      },
+      "amount": "What does it cost?",
+      "each_month": "How much each month?",
+      "new_amount": "The new amount",
+      "day": "When?",
+      "first_day": "From when?",
+      "from": "From which month?",
+      "item": "What repeats",
+      "choose_item": "Choose",
+      "no_items": "Nothing repeats yet.",
+      "how": "What changes",
+      "other_amount": "Another amount",
+      "stops": "It stops",
+      "name": "Name to keep it under",
+      "save": "Save this try",
+      "close": "Close",
+      "hint": "Fill this in, and you see here what it does to your balance.",
+      "working": "Working it out …",
+      "no_preview": "We could not work it out.",
+      "missing_item": "Choose what would change.",
+      "day_passed": "Choose today or a later day."
+    },
+    "unsure": {
+      "lost": "No answer came back, so it may have been saved. Saving again as it is does not save it twice.",
+      "running": "It is still being saved. Wait a moment, then save again: that does not save it twice.",
+      "stuck": "We could not finish saving it. Look at what you tried first: if it is not there, save it as a new one.",
+      "look": "Look at what you tried",
+      "again": "Save as a new one"
+    },
+    "delete": {
+      "title": "Delete \"{name}\"?",
+      "text": "Only the try goes away. Your money and what repeats stay as they are."
+    }
+  },
+  "activity": {
+    "actions": {
+      "forecast_scenario": {
+        "created": "Saved something to try",
+        "updated": "Changed something to try",
+        "deleted": "Deleted something to try"
+      }
+    }
+  }
+}
