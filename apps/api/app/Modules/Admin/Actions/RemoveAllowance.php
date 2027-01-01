@@ -28,6 +28,8 @@ final class RemoveAllowance
         }
 
         $this->platform->within($workspace, $admin, fn () => DB::transaction(function () use ($admin, $workspace, $metric): void {
+            // In turn with GiveAllowance: the row is not taken away while that one writes it.
+            Workspace::withTrashed()->lockForUpdate()->findOrFail($workspace->id);
             $allowance = WorkspaceAllowance::query()->where('metric', $metric)->lockForUpdate()->first() ?? throw ApiException::notFound();
             $allowance->delete();
             $this->audit->record($admin, 'workspace.allowance_removed', $workspace, ['metric' => $metric, 'amount' => $allowance->amount, 'until' => $allowance->until]);

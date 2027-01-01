@@ -33,9 +33,17 @@ final class PauseModule
         }
 
         DB::transaction(function () use ($admin, $moduleKey, $message): void {
-            $pause = ModulePause::query()->firstOrCreate(['module_key' => $moduleKey], ['paused_by' => $admin->id, 'paused_at' => now()]);
+            // Another admin can do the same, or turn it back on, at the same moment: both statements wait for that, and when the
+            // row is gone after it, it is made again.
+            do {
+                $isNew = ModulePause::query()->insertOrIgnore([
+                    'id' => (new ModulePause)->newUniqueId(), 'module_key' => $moduleKey, 'paused_by' => $admin->id, 'paused_at' => now(),
+                ]) === 1;
+                $pause = ModulePause::query()->where('module_key', $moduleKey)->lockForUpdate()->first();
+            } while ($pause === null);
+
             $pause->fill(['message_ar' => $message['ar'], 'message_en' => $message['en']]);
-            if ($pause->wasRecentlyCreated || $pause->isDirty()) {
+            if ($isNew || $pause->isDirty()) {
                 $pause->save();
                 $this->audit->record($admin, 'module.paused', new AuditSubject(AdminAudit::MODULE, $moduleKey, $moduleKey), ['message' => array_filter($message)]);
             }

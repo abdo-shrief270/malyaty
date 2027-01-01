@@ -4,6 +4,7 @@ use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Admin\Actions\PauseModule;
 use App\Modules\Admin\Actions\ResumeModule;
 use App\Modules\Admin\Models\AdminAuditLog;
+use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Models\ModulePause;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Entitlements\ModuleGate;
@@ -14,6 +15,8 @@ use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\TimeTracking\Models\TimeEntry;
 use App\Modules\Transactions\Models\Transaction;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process;
 
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
@@ -198,3 +201,40 @@ it('works as the role the application has in production', function () {
     panel()->deleteJson('/api/v1/admin/modules/scheduled/pause')->assertOk();
     expect(capabilitiesOf($workspace)['modules']['scheduled'])->toBe(['state' => 'enabled']);
 });
+
+it('says in the audit log only what is so when two admins are at it at once', function (string $theirs, string $message, int $entries) {
+    // Two real connections: a second one sees only what is committed, so this leaves the transaction of the test.
+    DB::rollBack();
+    $admin = User::factory()->create();
+    try {
+        if (! str_starts_with($theirs, 'insert')) {
+            app(PauseModule::class)->handle($admin, 'scheduled', ['ar' => null, 'en' => 'Before']);
+        }
+        AdminAuditLog::query()->delete();
+        // The other one has answered the same module and is not finished yet.
+        $other = Process::env(['TEST_DB' => json_encode([config('database.connections.pgsql'), $theirs])])->start([PHP_BINARY, '-r', <<<'PHP'
+            [$db, $sql] = json_decode(getenv('TEST_DB'), true);
+            $pdo = new PDO("pgsql:host={$db['host']};port={$db['port']};dbname={$db['database']}", $db['username'], $db['password']);
+            $pdo->beginTransaction();
+            $pdo->exec($sql);
+            echo 'held';
+            usleep(500_000);
+            $pdo->commit();
+            PHP]);
+        $other->waitUntil(fn (string $type, string $output) => $output === 'held');
+
+        app(PauseModule::class)->handle($admin, 'scheduled', ['ar' => null, 'en' => $message]);
+        expect($other->wait()->errorOutput())->toBe('')
+            ->and(ModulePause::query()->sole()->message_en)->toBe($message)
+            ->and(AdminAuditLog::query()->where('action', 'module.paused')->count())->toBe($entries);
+    } finally {
+        ModulePause::query()->delete();
+        AdminAuditLog::query()->delete();
+        $admin->forceDelete();
+    }
+})->with([
+    'turned back on' => ['delete from module_pauses', 'Mine', 1],
+    'turned back on, with the same words' => ['delete from module_pauses', 'Before', 1],
+    'paused' => ["insert into module_pauses (id, module_key, message_en, paused_at) values ('01jabcdefghjkmnpqrstvwxyz0', 'scheduled', 'Theirs', now())", 'Mine', 1],
+    'paused with the same words' => ["insert into module_pauses (id, module_key, message_en, paused_at) values ('01jabcdefghjkmnpqrstvwxyz0', 'scheduled', 'Mine', now())", 'Mine', 0],
+]);

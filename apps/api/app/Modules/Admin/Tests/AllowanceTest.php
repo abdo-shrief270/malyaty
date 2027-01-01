@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Admin\Actions\GiveAllowance;
+use App\Modules\Admin\Actions\RemoveAllowance;
 use App\Modules\Admin\Models\AdminAuditLog;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Models\Plan;
@@ -188,6 +189,37 @@ it('lets only one of two through at the raised limit', function () {
         DB::table('workspaces')->whereIn('id', [$workspace->id, $this->studio->id])->delete();
         DB::table('admin_audit_log')->where('admin_id', $admin->id)->delete();
         DB::table('users')->whereIn('id', [$workspace->owner_id, $this->studio->owner_id, $admin->id])->delete();
+    }
+});
+
+it('takes turns with an admin who gives more at the same moment', function () {
+    DB::rollBack();
+    $workspace = Tenants::workspace();
+    $admin = User::factory()->create();
+    try {
+        app(GiveAllowance::class)->handle($admin, $workspace, 'ai_credits', 5, null, 'x');
+        // As GiveAllowance does it, and not finished yet.
+        $other = Process::env(['TEST_DB' => json_encode([config('database.connections.pgsql'), $workspace->id])])->start([PHP_BINARY, '-r', <<<'PHP'
+            [$db, $workspace] = json_decode(getenv('TEST_DB'), true);
+            $pdo = new PDO("pgsql:host={$db['host']};port={$db['port']};dbname={$db['database']}", $db['username'], $db['password']);
+            $pdo->prepare("select set_config('app.workspace_id', ?, false)")->execute([$workspace]);
+            $pdo->beginTransaction();
+            $pdo->prepare('select id from workspaces where id = ? for update')->execute([$workspace]);
+            echo 'held';
+            usleep(500_000);
+            $changed = $pdo->prepare('update workspace_allowances set amount = 7 where workspace_id = ?');
+            $changed->execute([$workspace]);
+            $pdo->commit();
+            echo $changed->rowCount();
+            PHP]);
+        $other->waitUntil(fn (string $type, string $output) => $output === 'held');
+
+        app(RemoveAllowance::class)->handle($admin, $workspace, 'ai_credits');
+        expect($other->wait()->output())->toBe('held1')->and(lastAudit('workspace.allowance_removed')->changes['amount'])->toBe(7);
+    } finally {
+        DB::table('workspaces')->where('id', $workspace->id)->delete();
+        DB::table('admin_audit_log')->where('admin_id', $admin->id)->delete();
+        DB::table('users')->whereIn('id', [$workspace->owner_id, $admin->id])->delete();
     }
 });
 
