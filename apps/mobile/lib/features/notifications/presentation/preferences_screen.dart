@@ -9,7 +9,7 @@ import '../../../app/auth/confirm_email_screen.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
-import '../../projects/projects_feature.dart' show Loaded;
+import '../../projects/projects_feature.dart' show Loaded, isolate;
 import '../../transactions/transactions_feature.dart' show Loading, OfflineNotice, OwnerGuard, isLost;
 import '../data/notifications_api.dart';
 import '../domain/preferences.dart';
@@ -82,7 +82,10 @@ class _Preferences extends ConsumerWidget {
     final workspace = ref.watch(currentWorkspaceProvider);
     return [
       if (workspace != null && (ref.watch(workspacesProvider).value?.length ?? 0) > 1) ...[
-        Text(context.t('notifications.preferences.for_workspace', {'name': workspace.name}), style: AppText.caption),
+        Text(
+          context.t('notifications.preferences.for_workspace', {'name': isolate(workspace.name)}),
+          style: AppText.caption,
+        ),
         const SectionGap(),
       ],
       if (!saved.isEmailVerified) ...[
@@ -330,7 +333,7 @@ class _DevicesState extends ConsumerState<_Devices> {
     final name = _name(device);
     final sure = await showAppConfirm(
       context,
-      title: context.t('notifications.devices.remove_title', {'name': name}),
+      title: context.t('notifications.devices.remove_title', {'name': isolate(name)}),
       message: context.t('notifications.devices.remove_help'),
       confirmLabel: context.t('notifications.devices.remove'),
       danger: true,
@@ -381,17 +384,19 @@ class _DevicesState extends ConsumerState<_Devices> {
     );
     return Padding(
       key: ValueKey('device-${device.id}'),
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.cardPadding,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.xs,
-      ),
+      // The buttons have room of their own before their words.
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, AppSpacing.xs),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(name, style: AppText.rowTitle),
-          Text(device.isCurrent && device.name.isNotEmpty ? device.name : kind, style: AppText.caption),
+          Padding(
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.md),
+            child: Text(name, style: AppText.rowTitle),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.md),
+            child: Text(device.isCurrent && device.name.isNotEmpty ? device.name : kind, style: AppText.caption),
+          ),
           Wrap(
             spacing: AppSpacing.lg,
             children: [

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malyaty/app/auth/confirm_email_screen.dart';
 import 'package:malyaty/core/widgets/widgets.dart';
+import 'package:malyaty/features/projects/projects_feature.dart' show isolate;
 import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
@@ -26,7 +27,7 @@ void main() {
         final app = NoticesHarness(language: language)..preferences['email'] = {'is_verified': false};
         await app.openChoices(tester, small: small);
         for (final words in [
-          t('notifications.preferences.for_workspace', language: language, params: {'name': 'My account'}),
+          t('notifications.preferences.for_workspace', language: language, params: {'name': isolate('My account')}),
           t('notifications.preferences.unverified', language: language),
           t('notifications.preferences.what', language: language),
           'قبل موعدها',

@@ -111,23 +111,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       for (final item in feed.items)
         if (item.createdAt.toLocal().isBefore(midnight)) item,
     ];
-    final hasUnread = (ref.watch(unreadProvider) ?? 0) > 0 || feed.items.any((item) => !item.isRead);
     return [
-      if (hasUnread) ...[
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton(
-            key: const Key('read-all'),
-            label: context.t('notifications.read_all'),
-            icon: LucideIcons.checkCheck,
-            kind: AppButtonKind.secondary,
-            expand: false,
-            loading: _markingAll,
-            onPressed: () => _readAll(feed.items),
-          ),
-        ),
-        const SectionGap(),
-      ],
       if (today.isNotEmpty) ...[
         SectionTitle(title: context.t('notifications.today')),
         const SizedBox(height: AppSpacing.sm),
@@ -143,19 +127,41 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     ];
   }
 
+  /// Marks all as read, when there is something to mark, and leads to what the member gets.
+  Widget _buttons(BuildContext context) {
+    final items = ref.watch(notificationFeedProvider).value?.items ?? const [];
+    final hasUnread = items.isNotEmpty && ((ref.watch(unreadProvider) ?? 0) > 0 || items.any((item) => !item.isRead));
+    return Wrap(
+      spacing: AppSpacing.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (hasUnread)
+          AppButton(
+            key: const Key('read-all'),
+            label: context.t('notifications.read_all'),
+            icon: LucideIcons.checkCheck,
+            kind: AppButtonKind.secondary,
+            expand: false,
+            loading: _markingAll,
+            onPressed: () => _readAll(items),
+          ),
+        AppIconButton(
+          icon: LucideIcons.settings2,
+          label: context.t('notifications.preferences.action'),
+          onPressed: () => openPreferences(context),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => AppPage(
     title: context.t('notifications.title'),
-    actions: [
-      AppIconButton(
-        icon: LucideIcons.settings2,
-        label: context.t('notifications.preferences.action'),
-        onPressed: () => openPreferences(context),
-      ),
-      const EyeAction(),
-    ],
+    actions: const [EyeAction()],
     onRefresh: () => ref.read(notificationFeedLoaderProvider.notifier).refresh(),
     children: [
+      _buttons(context),
+      const SectionGap(),
       const PushCard(),
       Loading<WorkFeed<AppNotification>>(
         value: ref.watch(notificationFeedProvider),

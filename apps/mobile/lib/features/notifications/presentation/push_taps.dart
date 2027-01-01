@@ -9,6 +9,7 @@ import '../../../app/app_strings.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../projects/projects_feature.dart' show isolate;
 import 'notifications_providers.dart';
 import 'notifications_screen.dart';
 import 'push_controller.dart';
@@ -118,7 +119,7 @@ class PushTaps with WidgetsBindingObserver {
     if (navigator.canPop()) {
       final go = await showAppConfirm(
         context,
-        title: context.t('notifications.other_workspace.title', {'name': name}),
+        title: context.t('notifications.other_workspace.title', {'name': isolate(name)}),
         message: context.t('notifications.other_workspace.help'),
         confirmLabel: context.t('notifications.other_workspace.go'),
         cancelLabel: context.t('leave.stay'),
