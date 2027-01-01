@@ -185,13 +185,16 @@ describe('events', () => {
     expect(unauthenticated).toHaveBeenCalledOnce()
   })
 
-  it('tells when a module was switched off, and not for other refusals', async () => {
+  it('tells when a module was switched off or paused, and not for other refusals', async () => {
     const moduleDisabled = vi.fn()
-    const { workspace } = setup([failure(403, 'forbidden'), failure(403, 'module_disabled')], { events: { moduleDisabled } })
+    const { workspace } = setup([failure(403, 'forbidden'), failure(503, 'maintenance'), failure(403, 'module_disabled'), failure(503, 'module_paused')], { events: { moduleDisabled } })
+    await caught(workspace.get('/x'))
     await caught(workspace.get('/x'))
     expect(moduleDisabled).not.toHaveBeenCalled()
     await caught(workspace.get('/x'))
     expect(moduleDisabled).toHaveBeenCalledOnce()
+    await caught(workspace.get('/x'))
+    expect(moduleDisabled).toHaveBeenCalledTimes(2)
   })
 
   it('hands over every response, failed ones included', async () => {

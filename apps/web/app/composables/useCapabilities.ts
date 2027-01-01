@@ -32,7 +32,7 @@ export function useCapabilities() {
 
   /**
    * Fetches the capabilities of the current workspace. Called on workspace switch, after modules or UI preferences
-   * change, and by the API client on `403 module_disabled`. Does not throw: `status` and `error` tell.
+   * change, and by the API client on `403 module_disabled` and `503 module_paused`. Does not throw: `status` and `error` tell.
    *
    * Pass `fresh` after changing something the answer depends on, so a request that was already on its way is not
    * taken for the new state.
