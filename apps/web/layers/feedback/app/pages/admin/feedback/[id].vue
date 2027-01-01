@@ -23,9 +23,9 @@ const { text: answer, isDirty: answerDirty, sent: answerSent } = useKeptField(()
 const { text: note, isDirty: noteDirty, sent: noteSent } = useKeptField(() => item.value?.admin_note ?? '')
 const guard = useUnsavedGuard(() => !!item.value && (answerDirty.value || noteDirty.value))
 
-// The number in the navigation counts the new ones.
+// The number in the navigation counts the new ones that were never answered.
 const inNavigation = useFeedbackSummary()
-watch(() => item.value?.status, (now, before) => before && now && void inNavigation.refresh())
+watch(() => item.value && `${item.value.status} ${item.value.answered_at}`, (now, before) => before && now && void inNavigation.refresh())
 
 // --- changes ----------------------------------------------------------------------------------------------------------
 type Part = 'status' | 'public' | 'note' | 'answer'
@@ -66,20 +66,18 @@ async function saveNote(): Promise<void> {
 }
 
 const answerMissing = ref(false)
-/** The answer is kept, and nobody was written to. */
-const notEmailed = ref(false)
+/** The answer is kept, and nobody was written to. Not while it is sent again: what becomes of that is said anew. */
+const notEmailed = computed(() => item.value?.answer_emailed === false && !actions.answer.pending.value)
 /** Each answer is mailed, so the one that is there already is not sent again, unless it was not mailed. */
-const isAnswered = computed(() => !!item.value?.answer && !answerDirty.value && !notEmailed.value)
+const isAnswered = computed(() => !!item.value?.answer && !answerDirty.value && item.value.answer_emailed !== false)
 async function sendAnswer(): Promise<void> {
   if (isAnswered.value) return
   const typed = answer.value
   const text = typed.trim()
   answerMissing.value = !text
   if (!text) return
-  notEmailed.value = false
   const saved = await change('answer', t('feedback.admin.answer.about', { title: heading.value }), () => api.post<ApiData<AdminFeedbackDetail> & { meta: { emailed: boolean } }>(`${path}/answer`, { answer: text }), (set) => answerSent(typed, set))
   if (!saved) return
-  notEmailed.value = !saved.meta.emailed
   if (saved.meta.emailed) toasts.success(t('feedback.admin.answer.sent'))
   // The button rests now.
   await keepFocus('[data-testid="answer-form"]')
@@ -116,7 +114,7 @@ const facts = 'flex items-start justify-between gap-4 py-2.5'
             <UiCard :title="t('feedback.admin.answer.title')">
               <p v-if="!item.user" class="text-body text-muted" data-testid="nobody-to-answer">{{ t('feedback.admin.answer.nobody') }}</p>
               <form v-else tabindex="-1" class="flex flex-col items-start gap-3.5 outline-none" novalidate data-testid="answer-form" @submit.prevent="sendAnswer">
-                <FeedbackTextarea v-model="answer" class="w-full" name="answer" :rows="4" :label="t('feedback.admin.answer.label')" :hint="item.answered_at ? t('feedback.admin.answer.again', { when: labels.when(item.answered_at) }) : undefined" :error="answerMissing && !answer.trim() ? t('admin.required') : actions.answer.fieldError('answer')" />
+                <FeedbackTextarea v-model="answer" class="w-full" name="answer" :rows="4" :label="t(`feedback.admin.answer.${item.answer_emailed === false ? 'label_unsent' : 'label'}`)" :hint="item.answered_at ? t(`feedback.admin.answer.${item.answer_emailed === false ? 'again_unsent' : 'again'}`, { when: labels.when(item.answered_at) }) : undefined" :error="answerMissing && !answer.trim() ? t('admin.required') : actions.answer.fieldError('answer')" />
                 <UiNotice v-if="errorOf('answer')" kind="danger" class="w-full bg-ground!" data-testid="answer-error">{{ errorOf('answer') }}</UiNotice>
                 <UiNotice v-if="notEmailed" kind="attention" class="w-full bg-ground!" data-testid="not-emailed">{{ t('feedback.admin.answer.not_emailed') }}</UiNotice>
                 <UiButton type="submit" icon="send" :loading="actions.answer.pending.value" :disabled="busy || isAnswered" data-testid="send-answer">{{ t('feedback.admin.answer.send') }}</UiButton>

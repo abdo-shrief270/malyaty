@@ -280,6 +280,7 @@
       },
       "last_used": "آخر استخدام",
       "near_limit": "قاربت الحد",
+      "near_limits": "قاربت حد: {metrics}",
       "filters": {
         "near_limit": "الحدود",
         "near_limit_true": "تقترب من حدها"
@@ -577,7 +578,7 @@
         "done": "تمت",
         "declined": "ليس الآن"
       },
-      "no_end": "السحب",
+      "no_end": "بلا تاريخ انتهاء",
       "standard_message": "يقرأ الناس الرسالة المعتادة",
       "audiences": {
         "all": "الجميع",

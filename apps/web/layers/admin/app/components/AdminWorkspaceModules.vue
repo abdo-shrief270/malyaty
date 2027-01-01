@@ -20,6 +20,8 @@ const target = ref<AdminWorkspaceModule | null>(null)
 const offOpen = ref(false)
 
 const byKey = computed(() => new Map(props.workspace.modules.map((module) => [module.key, module])))
+/** The features it needs. What else it needs is there for everybody. */
+const needs = (module: AdminWorkspaceModule): string[] => module.requires.filter((key) => byKey.value.has(key))
 /** What would come on together with it, for the hint under a module that is off: everything it needs, and what that needs. */
 function missing(module: AdminWorkspaceModule): string[] {
   const found = new Set<string>()
@@ -91,7 +93,7 @@ function state(module: AdminWorkspaceModule): string {
           <p><UiStatus :kind="module.state === 'enabled' ? 'positive' : module.state === 'unavailable' ? 'attention' : 'neutral'">{{ state(module) }}</UiStatus></p>
           <p v-if="lastUsed" class="text-caption text-muted" data-testid="last-used">{{ used(module.key) }}</p>
           <p v-if="module.state === 'unavailable' && module.switched_on" class="text-caption text-muted">{{ t('admin.workspaces.modules.comes_back') }}</p>
-          <p v-if="module.requires.length" class="text-caption text-muted">{{ t('features.requires', { modules: labels.moduleNames(module.requires) }) }}</p>
+          <p v-if="needs(module).length" class="text-caption text-muted">{{ t('features.requires', { modules: labels.moduleNames(needs(module)) }) }}</p>
           <p v-if="!module.switched_on && module.state === 'available' && missing(module).length" class="text-caption text-muted">{{ t('admin.workspaces.modules.also_on', { modules: labels.moduleNames(missing(module)) }) }}</p>
           <p v-if="module.required_by.length" class="text-caption text-muted">{{ t('features.required_by', { modules: labels.moduleNames(module.required_by) }) }}</p>
         </div>

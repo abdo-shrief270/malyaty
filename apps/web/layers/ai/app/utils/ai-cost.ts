@@ -3,15 +3,18 @@
 
 const MICROS = 1_000_000
 
-/** Digits of an Arabic keyboard, a `$` and marks between thousands are fine. Null when it is no amount with two decimals at most. */
+// Direction marks that come along when an amount is copied from a page.
+const MARKS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
+
+/**
+ * Dollars with two decimals at most, in the digits and signs of an Arabic keyboard too, as readNumber() of the layer `currency`
+ * reads them. But a comma only stands between groups of three here: `7,5` may be meant as 7.5 or as 75, so it is no amount.
+ */
 export function parseDollars(text: string): number | null {
-  const plain = text
-    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
-    .replace('٫', '.')
-    .replace(/[\s$,٬]/g, '')
-  const found = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(plain)
-  return found ? Number(found[1]) * MICROS + Number((found[2] ?? '').padEnd(6, '0')) : null
+  const plain = westernDigits(text.normalize('NFKC').replace(MARKS, '')).replace('٫', '.').replace(/،/g, ',').replace('$', '').trim()
+  const found = /^(\d+|[1-9]\d{0,2}([,٬ ])\d{3}(?:\2\d{3})*)(?:\.(\d{1,2}))?$/.exec(plain)
+  const whole = found?.[1]!.replace(/\D/g, '') ?? ''
+  return found && whole.length <= 9 ? Number(whole) * MICROS + Number((found[3] ?? '').padEnd(6, '0')) : null
 }
 
 /** What the API takes as the limit of a month. */

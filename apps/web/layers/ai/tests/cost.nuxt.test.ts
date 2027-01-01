@@ -11,6 +11,11 @@ describe('what Claude costs, in words', () => {
     expect(['', 'a lot', '1.234', '-5', '1e3'].map(parseDollars)).toEqual([null, null, null, null, null])
   })
 
+  it('takes a comma for thousands only between groups of three', () => {
+    expect(['1,000', '1,234,567', '١٬٠٠٠', '1 000', '١،٠٠٠٫٥', '\u200e1,000.50'].map(parseDollars)).toEqual([1_000_000_000, 1_234_567_000_000, 1_000_000_000, 1_000_000_000, 1_000_500_000, 1_000_500_000])
+    expect(['7,5', '7,50', '7,', '٧،٥', '12,34', '1,0000', '1000,000', '0,500', '1,25,000', '1,000 000', '1.000,50'].map(parseDollars)).toEqual(Array(11).fill(null))
+  })
+
   it('finds round steps for the axis', () => {
     expect(costTicks(2_840_000)).toEqual([0, 1_000_000, 2_000_000, 3_000_000])
     for (const most of [0, 1, 999, 7_000, 52_000, 480_000, 4_000_000, 333_000_000]) {

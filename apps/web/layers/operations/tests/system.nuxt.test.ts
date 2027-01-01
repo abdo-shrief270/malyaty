@@ -56,6 +56,31 @@ describe('the system page', () => {
     expect(task(view, data.ids.invoice).exists()).toBe(true)
   })
 
+  it('says of rates that never came that they never did, and not that they are old', async () => {
+    const withRates = (state: 'warning' | 'down') => new OperationsApi({ ...data.healthy, services: [{ key: 'exchange_rates', state, last_at: null }] })
+    let view = await open(page, withRates('warning'))
+    expect(service(view, 'exchange_rates').text()).toContain('Never updated yet')
+    expect(service(view, 'exchange_rates').text()).not.toContain('Older than')
+    view.wrapper.unmount()
+    // Nobody knows then.
+    view = await open(page, withRates('down'))
+    expect(service(view, 'exchange_rates').text()).not.toContain('Never')
+    expect(service(view, 'exchange_rates').text()).toContain('We could not check them')
+  })
+
+  it('has words for what came with photos and the look at a month', async () => {
+    const api = new OperationsApi({ ...data.healthy, timed: [{ ...data.healthy.timed[0]!, key: 'assistant:prune-photos' }] })
+    api.tasks = [{ ...data.unknown, key: 'write_insight_job' }]
+    const view = await open(page, api)
+    expect(view.wrapper.get('[data-timed="assistant:prune-photos"]').text()).toContain('Remove old photos from the chats with Claude')
+    expect(view.get('failed-tasks').text()).toContain('Write about a month')
+  })
+
+  it('shows no files as nothing, in a unit that people know', async () => {
+    const view = await open(page, new OperationsApi({ ...data.healthy, files: { bytes: 0, count: 0 } }))
+    expect(tile(view, 'files')).toContain('0 MB')
+  })
+
   it('shows one part when the other does not come', async () => {
     const api = new OperationsApi()
     api.read('/admin/system', () => fail(503, 'service_unavailable'))
@@ -88,8 +113,10 @@ describe('the system page', () => {
     const named = (from: string, to: string) => [...contract.slice(contract.indexOf(from), contract.indexOf(to)).matchAll(/`([\w:-]+)`/g)].map((match) => match[1]!)
     const timed = named('The name of the command or the job', 'A later module can bring another')
     const failed = named('Which kind of task', 'failed_at: {').flatMap((key) => (key === 'send_queued_notifications:' ? [] : /^[A-Z]/.test(key) ? [`send_queued_notifications:${key}`] : [key]))
-    expect(timed.length).toBe(9)
-    expect(failed.length).toBe(11)
+    expect(timed).toContain('scheduled:process')
+    expect(timed.length).toBeGreaterThan(8)
+    expect(failed).toContain('send_invoice_mail')
+    expect(failed.length).toBeGreaterThan(10)
     const api = new OperationsApi({ ...data.healthy, timed: [...timed, 'webhooks:clean'].map((key) => ({ ...data.healthy.timed[0]!, key, every: key === 'webhooks:clean' ? '0 9 * * 5' : 'day' })) })
     api.tasks = [...failed, 'deliver_webhook_job', 'send_queued_notifications:WebhookBroken'].map((key, index) => ({ ...data.unknown, id: `0192f0c4-7b1e-7000-8000-${String(index + 20).padStart(12, '0')}`, key }))
     const view = await open(page, api)

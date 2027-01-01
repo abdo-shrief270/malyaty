@@ -9,6 +9,12 @@ describe('format', () => {
     expect(formatBytes(1536, 'ar')).toMatch(/1\.5/)
   })
 
+  it('says nothing at all in megabytes, not in bytes', () => {
+    expect(formatBytes(0, 'en')).toBe('0 MB')
+    expect(formatBytes(0, 'ar')).not.toContain('بايت')
+    expect(formatBytes(12, 'en')).toBe('12 byte')
+  })
+
   it('does not shift a business date by any timezone, and shifts a timestamp', () => {
     expect(formatDate('2026-12-28', 'en', 'America/Los_Angeles')).toBe('28 Dec 2026')
     expect(formatDate('2026-12-28T23:30:00Z', 'en', 'Africa/Cairo')).toBe('29 Dec 2026')

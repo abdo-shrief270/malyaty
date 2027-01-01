@@ -4,7 +4,7 @@ import type { ApiData } from '~/types/api'
 
 // What Claude costs and what it is used for in a month (GET /admin/ai), and the stop for everybody. Nothing here says what
 // anybody wrote to it.
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const localePath = useLocalePath()
 const api = useAdminApi()
 const labels = useAdminLabels()
@@ -69,6 +69,9 @@ const cost = computed(() => (isRunning.value ? spent.value : null) ?? total.valu
 const usedOfLimit = computed(() => (limit.value ? Math.min(100, Math.round((cost.value / limit.value) * 100)) : 0))
 const share = (part: number, whole: number): string => new Intl.NumberFormat(intlLocale(locale.value), { style: 'percent', numberingSystem: 'latn', maximumFractionDigits: 1 }).format(whole ? part / whole : 0)
 const perMessage = computed(() => (total.value?.messages ? formatMicros(Math.round(total.value.cost_micros / total.value.messages)) : null))
+
+/** One that came later is shown by its key. */
+const nameOfUse = (kind: string): string => (te(`claude.admin.uses.${kind}`) ? t(`claude.admin.uses.${kind}`) : kind)
 
 const columns = computed(() => [
   { key: 'workspace', label: t('claude.admin.top.workspace') },
@@ -155,7 +158,7 @@ const isRtl = computed(() => locale.value === 'ar')
               <ul class="flex flex-col gap-4" data-testid="ai-uses">
                 <li v-for="use in ai.kinds" :key="use.kind" class="flex flex-col gap-1.5" :data-use="use.kind">
                   <p class="flex items-baseline justify-between gap-4 text-body">
-                    <span class="text-ink">{{ t(`claude.admin.uses.${use.kind}`) }}</span>
+                    <span class="text-ink">{{ nameOfUse(use.kind) }}</span>
                     <span class="text-muted tabular-nums"><span class="ltr-run font-bold text-ink">{{ formatMicros(use.cost_micros) }}</span> · {{ share(use.cost_micros, total.cost_micros) }}</span>
                   </p>
                   <span class="block h-2 overflow-hidden rounded-full bg-line" aria-hidden="true"><span class="block h-full rounded-full bg-primary" :style="{ width: `${total.cost_micros ? (use.cost_micros / total.cost_micros) * 100 : 0}%` }" /></span>

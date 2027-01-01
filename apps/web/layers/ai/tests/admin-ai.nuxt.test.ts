@@ -107,6 +107,13 @@ describe('what Claude costs', () => {
   })
 })
 
+it('names a look at a month among the uses, and shows one it does not know by its key', async () => {
+  const kinds = [{ kind: 'insight', cost_micros: 2_000_000, calls: 200 }, { kind: 'rules', cost_micros: 1_000_000, calls: 90 }] as unknown as typeof december.kinds
+  const view = await open(path, new AdminAiApi({ kinds }))
+  expect(view.get('ai-uses').get('[data-use="insight"]').text()).toContain('A look at a month')
+  expect(view.get('ai-uses').get('[data-use="rules"] span').text()).toBe('rules')
+})
+
 describe('stopping Claude', () => {
   it('asks first, takes the second factor, and says that it is paused', async () => {
     const api = new AdminAiApi()
@@ -149,7 +156,8 @@ describe('stopping Claude', () => {
     const api = new AdminAiApi()
     const view = await open(path, api)
     expect((view.wrapper.get('input[name="limit"]').element as HTMLInputElement).value).toBe('60')
-    for (const wrong of ['0.5', '10001', 'much']) await setLimit(view, wrong)
+    for (const wrong of ['0.5', '10001', 'much', '7,5']) await setLimit(view, wrong)
+    expect(view.wrapper.get('input[name="limit"]').attributes('aria-invalid')).toBe('true')
     expect(view.get('ai-limits').text()).toContain('from 1 to 10,000')
     expect(sent(api)).toEqual([])
     await setLimit(view, '٧٥٫٥')

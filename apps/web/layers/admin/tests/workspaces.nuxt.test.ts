@@ -29,8 +29,10 @@ describe('workspaces', () => {
     const view = await open('/en/admin/workspaces?near_limit=true', api)
     expect(api.calls('GET', '/admin/workspaces')[0]!.query.get('filter[near_limit]')).toBe('true')
     expect(view.get('workspaces').text()).toContain('متجر النور')
+    expect(plain(view.get('near-limits').text())).toBe('Close to its limit: Messages to Claude')
     await view.wrapper.get('select[name="near_limit"]').setValue('')
     await settle()
+    expect(view.find('near-limits').exists()).toBe(false)
     expect(api.calls('GET', '/admin/workspaces').at(-1)!.query.has('filter[near_limit]')).toBe(false)
   })
 
@@ -42,6 +44,21 @@ describe('workspaces', () => {
     expect(usage('storage_bytes').text()).toContain('50 MBof150 MB')
     expect(usage('webhook_events').text()).toContain('none in this plan')
     expect(usage('api_requests').text()).toContain('no limit')
+  })
+
+  it('shows storage that nobody uses as nothing, in a unit that people know', async () => {
+    const api = new AdminApi()
+    api.adminWorkspaces = [{ ...withModules, usage: withModules.usage.map((row) => (row.metric === 'storage_bytes' ? { ...row, used: 0 } : row)) }]
+    const view = await open(path, api)
+    expect(view.get('usage').get('[data-metric="storage_bytes"]').text()).toContain('0 MBof150 MB')
+  })
+
+  it('leaves out of "Needs" what is there for everybody', async () => {
+    const api = new AdminApi()
+    api.adminWorkspaces = [{ ...admin.shop, modules: admin.workspaceModules.map((module) => ({ ...module, requires: ['tenancy', 'ai', ...module.requires] })) }]
+    const view = await open(path, api)
+    expect(view.get('modules').get('[data-module="goals"]').text()).toContain('Needs: Budgets')
+    expect(view.get('modules').get('[data-module="planning"]').text()).not.toContain('Needs')
   })
 
   it('changes the plan after a confirmation that names both', async () => {

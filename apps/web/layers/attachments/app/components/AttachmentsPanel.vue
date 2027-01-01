@@ -115,10 +115,14 @@ watch(files.busy, (busy) => {
 // A form went before: some files may have arrived already.
 if (props.uploads) onMounted(check)
 
-function upload(): void {
+async function upload(): Promise<void> {
   // Rejects when the page is left, which is nobody's concern then.
   files.upload({ type: props.type, id: props.recordId }).catch(() => undefined)
-  void takeFocus()
+  await nextTick()
+  // A date that is typed half.
+  const wrong = root.value?.querySelector<HTMLElement>('[aria-invalid="true"]')
+  if (wrong) wrong.focus()
+  else await takeFocus()
 }
 
 // --- viewing --------------------------------------------------------------------------------------------------------

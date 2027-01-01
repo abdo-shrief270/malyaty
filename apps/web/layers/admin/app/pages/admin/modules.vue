@@ -21,6 +21,7 @@ const total = computed(() => record.data.value?.meta.workspaces ?? 0)
 const plans = computed(() => [...new Set(rows.value.flatMap((module) => module.plans))])
 // The one the admin reads first.
 const languages = computed<Locale[]>(() => (locale.value === 'ar' ? ['ar', 'en'] : ['en', 'ar']))
+const features = computed(() => rows.value.map((module) => module.key))
 const paused = computed(() => rows.value.filter((module) => module.pause))
 
 // Who used what is counted by another part of the API, so the page is there without it too.
@@ -102,7 +103,7 @@ async function resume(module: AdminModule): Promise<void> {
           <template #cell-module="{ row }">
             <div class="flex flex-col max-md:items-end max-md:text-end" :data-module="row.key">
               <span class="text-row text-ink">{{ labels.moduleName(row.key) }}</span>
-              <AdminModuleDetails :module="row" :plans="plans" :total="total" />
+              <AdminModuleDetails :module="row" :plans="plans" :total="total" :features="features" />
             </div>
           </template>
           <template #cell-enabled="{ row }"><span class="tabular-nums">{{ labels.count(row.workspaces_enabled) }}</span></template>

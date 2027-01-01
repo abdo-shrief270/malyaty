@@ -46,6 +46,22 @@ describe('which screens were opened', () => {
     expect(fake.calls('POST', '/events')).toHaveLength(1)
   })
 
+  it('counts the home page as use of the module that is the home page', async () => {
+    const fake = api('dashboard', 'accounts')
+    await open('/en/app', fake)
+    // The settings of the shell belong to no module.
+    await go('/en/app/settings/profile')
+    await hide()
+    expect(sent(fake).map((event) => event.module)).toEqual(['dashboard'])
+  })
+
+  it('says nothing of the home page to an API that has no such module', async () => {
+    const fake = api('accounts')
+    await open('/en/app', fake)
+    await hide()
+    expect(sent(fake)).toEqual([])
+  })
+
   it('counts the other workspace by itself, and not the page that closes while it opens', async () => {
     const fake = api('accounts', 'invoicing')
     await open('/en/app/invoices', fake)

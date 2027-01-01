@@ -39,6 +39,8 @@ describe('the announcements in the panel', () => {
     expect(row(view, data.ids.draft).text()).not.toContain('seen by')
     expect(row(view, data.ids.work).find('[data-testid="end"]').exists()).toBe(true)
     expect(row(view, data.ids.planned).find('[data-testid="end"]').exists()).toBe(false)
+    // One of them shows now and one is still to come.
+    expect(view.wrapper.findAll('h2').map((title) => title.text())).toContain('All announcements')
     expect(view.get('zone').text()).toContain(Intl.DateTimeFormat().resolvedOptions().timeZone)
   })
 
@@ -144,29 +146,24 @@ describe('the announcements in the panel', () => {
     await view.get('second-factor').get('input').setValue(RIGHT_CODE)
     await view.get('second-factor-form').trigger('submit')
     await settle()
-    expect(api.calls('PATCH', `${LIST}/${data.ids.work}`).at(-1)!.body).toEqual({ ends_at: '2026-12-31T15:00:00.000Z' })
+    // The moment is the API's: the clock of this device can be wrong.
+    expect(api.calls('PATCH', `${LIST}/${data.ids.work}`).at(-1)!.body).toEqual({ ends_now: true })
     expect(row(view, data.ids.work).text()).toContain('Ended')
     expect(row(view, data.ids.work).find('[data-testid="end"]').exists()).toBe(false)
   })
 
-  it('says that it ended only when it did: the clock of this device can be wrong', async () => {
+  it('says that it ended only when it did', async () => {
     const api = new AdminAnnouncementsApi()
-    const work = api.announcements.find((item) => item.id === data.ids.work)!
     const path = `${LIST}/${data.ids.work}`
-    // The clock here is ten minutes ahead.
-    api.on('PATCH', path, ({ body }) => ok({ data: { ...work, ends_at: body!.ends_at as string, state: 'showing' } }))
     const view = await open(page, api)
+    api.on('PATCH', path, () => ok({ data: api.announcements.find((item) => item.id === data.ids.work)! }))
     await press(view, data.ids.work, 'end')
     expect(view.get('toasts').text()).toBe('')
-    expect(view.get('list-error').text()).toContain('It has not ended yet')
-    expect(row(view, data.ids.work).text()).toContain('Showing')
+    expect(view.get('list-error').text()).toContain('It has not ended')
     expect(row(view, data.ids.work).find('[data-testid="end"]').exists()).toBe(true)
-    // Or behind, and it began only just now.
-    api.on('PATCH', path, fail(422, 'validation_failed', { fields: { ends_at: ['It must end after it starts.'] } }))
-    await press(view, data.ids.work, 'end')
-    expect(view.get('list-error').text()).toContain('It has not ended yet')
-    // Somebody made it a draft meanwhile.
-    api.on('PATCH', path, ok({ data: { ...work, is_published: false, state: 'draft' } }))
+    // Somebody made it a draft meanwhile: that is refused, and nobody sees it.
+    api.on('PATCH', path, fail(422, 'validation_failed', { fields: { ends_now: ['A draft does not show.'] } }))
+    api.announcements = api.announcements.map((item) => (item.id === data.ids.work ? { ...item, is_published: false, state: 'draft' } : item))
     await press(view, data.ids.work, 'end')
     expect(view.find('list-error').exists()).toBe(false)
     expect(view.get('toasts').text()).toContain('It is a draft now. Nobody sees it.')

@@ -40,12 +40,13 @@ const steps = computed(() => {
     note: isTooSoon(key) ? undefined : labels.percent(share(count, joined)),
   }))
 })
-/** Before which step most of them stop. Coming back is none: some of them signed up less than a week ago. */
+/** Before which step most of them stop, if it is one alone. Coming back is none: some of them signed up less than a week ago. */
 const stop = computed(() => {
   const all = (growth.data.value?.steps ?? []).filter((step) => step.key !== 'came_back')
   const losses = all.slice(1).map((step, index) => ({ key: step.key, count: all[index]!.count - step.count }))
-  const most = losses.reduce<(typeof losses)[number] | null>((worst, loss) => (loss.count > (worst?.count ?? 0) ? loss : worst), null)
-  return most ? `${t(`analytics.growth.stop_before.${most.key}`)}: ${labels.plural('analytics.growth.count_people', most.count)}` : undefined
+  const most = Math.max(0, ...losses.map((loss) => loss.count))
+  const [worst, another] = losses.filter((loss) => loss.count === most)
+  return most && worst && !another ? `${t(`analytics.growth.stop_before.${worst.key}`)}: ${labels.plural('analytics.growth.count_people', most)}` : undefined
 })
 
 // --- what they use ----------------------------------------------------------------------------------------------------

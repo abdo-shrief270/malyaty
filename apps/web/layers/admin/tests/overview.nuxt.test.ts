@@ -101,7 +101,7 @@ describe('needs you', () => {
   })
 
   it('counts in Arabic as Arabic does', async () => {
-    const api = new AdminApi().read('/admin/feedback/summary', () => ok({ data: { ...admin.feedbackSummary, counts: { ...admin.feedbackSummary.counts, new: 2 } } }))
+    const api = new AdminApi().read('/admin/feedback/summary', () => ok({ data: { ...admin.feedbackSummary, waiting: 2 } }))
     expect((await open('/admin', api)).get('attention').text()).toContain('رسالتان جديدتان من المستخدمين')
   })
 
@@ -116,7 +116,7 @@ describe('needs you', () => {
   })
 
   it('is friendly when there is nothing', async () => {
-    const quiet = { counts: { new: 0, planned: 1, done: 1, declined: 1 }, newest_new: null }
+    const quiet = { counts: { new: 1, planned: 1, done: 1, declined: 1 }, waiting: 0, newest_new: null }
     const view = await open('/en/admin', new AdminApi().read('/admin/feedback/summary', () => ok({ data: quiet })).read('/admin/ai', () => claudeAt({ monthly_limit_micros: null })).read('/admin/system/failed-tasks', () => ok({ data: [], meta: { next_cursor: null, total: 0 } })).read('/admin/workspaces/near-limit', () => ok({ data: { workspaces: 0, metrics: [] } })))
     expect(view.get('nothing-to-do').text()).toBe('All is well. Nothing needs you now.')
     expect(text(view, 'claude-tile')).toContain('no limit')

@@ -6,6 +6,7 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const draft = useAssistantDraft()
 const claude = useClaude()
+const { state: support } = useImpersonation()
 onMounted(() => claude.load())
 
 const text = ref('')
@@ -23,7 +24,8 @@ async function send(words: string, picture: File | null): Promise<void> {
 
 <template>
   <div>
-    <ClaudePaused v-if="claude.isPaused.value" :unsent="text.trim() || undefined" :photo="photo ?? undefined">
+    <ClaudeSupport v-if="support.active" />
+    <ClaudePaused v-else-if="claude.isPaused.value" :unsent="text.trim() || undefined" :photo="photo ?? undefined">
       <template v-if="photo" #photo><AssistantPhoto :load="() => photo!" /></template>
     </ClaudePaused>
     <ClaudeBox v-else v-model="text" v-model:photo="photo" photos :placeholder="t('assistant.home_placeholder')" @send="send" />

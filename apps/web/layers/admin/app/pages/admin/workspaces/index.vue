@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminPlan, AdminWorkspace } from '#layers/admin/app/types/admin'
+import type { AdminPlan, AdminWorkspaceRow } from '#layers/admin/app/types/admin'
 import type { ApiData, ApiPage } from '~/types/api'
 
 // Every workspace (GET /admin/workspaces), with search, filters and order in the address, so a plan can link to the
@@ -21,7 +21,7 @@ const query = computed(() => ({
   filter: { type: oneOf(filters.type, types), closed: oneOf(filters.closed, flags), plan_id: filters.plan_id, near_limit: oneOf(filters.near_limit, ['true'] as const) },
   sort: oneOf(filters.sort, sorts),
 }))
-const workspaces = useCursorList<AdminWorkspace>((cursor) => api.get<ApiPage<AdminWorkspace>>('/workspaces', { query: { ...query.value, cursor, limit: 25 } }), {
+const workspaces = useCursorList<AdminWorkspaceRow>((cursor) => api.get<ApiPage<AdminWorkspaceRow>>('/workspaces', { query: { ...query.value, cursor, limit: 25 } }), {
   watch: [() => JSON.stringify(query.value)],
 })
 // The choices of the plan filter. Without them the list works all the same.
@@ -68,6 +68,7 @@ const columns = computed(() => [
             <span class="inline-flex flex-col max-md:items-end max-md:text-end">
               <NuxtLink :to="localePath(`/admin/workspaces/${row.id}`)" class="font-semibold text-primary hover:text-primary-strong hover:underline" :data-workspace-id="row.id"><bdi>{{ row.name }}</bdi></NuxtLink>
               <span class="text-caption text-muted">{{ t(`workspaces.types.${row.type}`) }}</span>
+              <UiStatus v-if="row.near_limits?.length" kind="attention" class="text-caption" data-testid="near-limits">{{ t('admin.workspaces.near_limits', { metrics: labels.list(row.near_limits.map(labels.metricName)) }) }}</UiStatus>
             </span>
           </template>
           <template #cell-owner="{ row }"><AdminPerson :user="row.owner" class="max-md:items-end max-md:text-end" /></template>

@@ -29,6 +29,8 @@ export interface FeedbackIdea {
   status: FeedbackStatus
   votes: number
   has_voted: boolean
+  /** The person who asks sent it. */
+  is_mine: boolean
 }
 
 export interface AdminFeedback {
@@ -51,10 +53,15 @@ export interface AdminFeedbackDetail extends AdminFeedback {
   platform: 'web' | 'android' | 'ios'
   locale: 'ar' | 'en'
   answer: string | null
+  /** Whether the last answer was mailed. Null without an answer. */
+  answer_emailed: boolean | null
   admin_note: string | null
 }
 
 export interface AdminFeedbackSummary {
   counts: Record<FeedbackStatus, number>
+  /** New and never answered: what waits for us. */
+  waiting: number
+  /** The newest of those. */
   newest_new: { id: string; title: string; kind: FeedbackKind } | null
 }

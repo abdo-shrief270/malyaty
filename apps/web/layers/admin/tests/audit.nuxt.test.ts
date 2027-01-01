@@ -41,7 +41,7 @@ describe('the audit log', () => {
     expect(entries['module.paused']).toContain('Message in English: We are fixing the timer.')
     expect(entries['workspace.allowance_given']).toContain('What: Storage')
     expect(entries['workspace.allowance_given']).toContain('How much more: 1.5 GB')
-    expect(entries['workspace.allowance_given']).toContain('Until: taken back')
+    expect(entries['workspace.allowance_given']).toContain('Until: No end date')
     expect(entries['user.note_changed']).toContain('Removed: yes')
     expect(entries['system.task_retried']).toContain('How many: 4')
     expect(entries['announcement.updated']).toContain('Who sees it: from Everybody to Freelance work')

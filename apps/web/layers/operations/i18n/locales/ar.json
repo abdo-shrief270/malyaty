@@ -53,6 +53,7 @@
         "exchange_rates": "حُدّثت {when}",
         "claude": "آخر رد {when}"
       },
+      "never": "لم تُحدَّث بعد",
       "why": {
         "database_down": "لا ترد",
         "queue_warning": "بعض المهام لا يوجد من ينفذها",
@@ -118,6 +119,7 @@
       "build_data_export_job": "تجهيز نسخة من بيانات شخص",
       "fetch_exchange_rates": "جلب أسعار الصرف",
       "answer_message_job": "الرد على رسالة إلى Claude",
+      "write_insight_job": "الكتابة عن شهر بواسطة Claude",
       "process_scheduled": "إضافة الراتب والإيجار والفواتير المتكررة",
       "remind_of_expiring_attachments": "التذكير بضمانات وعقود تنتهي قريبًا"
     },
@@ -142,6 +144,7 @@
       "fetch_exchange_rates": "أسعار الصرف",
       "transactions_check_balances": "مراجعة أرصدة الحسابات",
       "analytics_prune": "مسح أعداد الاستخدام القديمة",
+      "assistant_prune_photos": "حذف الصور القديمة من المحادثات مع Claude",
       "admin_close_expired_impersonations": "إنهاء جلسات الدعم التي انتهى وقتها",
       "auth_clear_resets": "مسح روابط كلمة المرور القديمة",
       "queue_prune_failed": "مسح المهام الفاشلة القديمة",

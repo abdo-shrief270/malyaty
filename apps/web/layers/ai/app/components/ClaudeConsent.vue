@@ -9,6 +9,8 @@ const localePath = useLocalePath()
 const claude = useClaude()
 const form = useFormSubmit()
 const headingId = useId()
+// The user agrees, and nobody for them: the API refuses it to support as well.
+const { state: support } = useImpersonation()
 
 const points = [
   { key: 'sent', icon: 'message-circle' },
@@ -24,7 +26,10 @@ async function agree(): Promise<void> {
 </script>
 
 <template>
-  <section class="flex flex-col gap-3.5 rounded-card bg-surface p-5" :aria-labelledby="headingId" data-testid="claude-consent">
+  <ClaudeSupport v-if="support.active">
+    <template #action><UiButton variant="secondary" size="sm" data-testid="refuse" @click="emit('refused')">{{ refuseLabel }}</UiButton></template>
+  </ClaudeSupport>
+  <section v-else class="flex flex-col gap-3.5 rounded-card bg-surface p-5" :aria-labelledby="headingId" data-testid="claude-consent">
     <h2 :id="headingId" class="text-section">{{ t('claude.consent.title') }}</h2>
     <p v-for="point in points" :key="point.key" class="flex items-start gap-3 text-body">
       <UiIcon :name="point.icon" :size="20" class="mt-0.5 shrink-0 text-primary-strong" />

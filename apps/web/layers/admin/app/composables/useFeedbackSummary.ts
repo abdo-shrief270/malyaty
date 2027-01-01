@@ -5,7 +5,7 @@ import type { ApiData } from '~/types/api'
 let asking: Promise<FeedbackSummary> | null = null
 
 /**
- * How many messages from users there are, and the newest that is new: one answer for the count in the navigation and for
+ * How many messages from users there are, how many wait for us, and the newest of those: one answer for the count in the navigation and for
  * the overview. Call refresh() after a message changed.
  */
 export function useFeedbackSummary() {

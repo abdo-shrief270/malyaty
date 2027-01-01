@@ -207,6 +207,11 @@ describe('roles', () => {
 
 describe('features', () => {
   const path = '/en/app/settings/features'
+
+  it('names what a feature needs, without what is there for everybody', async () => {
+    const api = new FakeApi().on('GET', '/modules', ok({ data: data.modules.map((module) => (module.key === 'goals' ? { ...module, requires: ['tenancy', 'ai', 'budgets'] } : module)) }))
+    expect((await open(path, api)).get('features').get('[data-module="goals"]').text()).toContain('Needs: Budgets')
+  })
   const toggle = async (view: View, kind: 'switch' | 'hide', key: string) => {
     await view.get(`module-${kind}-${key}`).get('button').trigger('click')
     await settle()

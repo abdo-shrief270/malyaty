@@ -57,9 +57,9 @@ export class AdminFeedbackApi extends AdminApi {
       if (!query.has('filter[user_id]')) return ok({ data: this.summary })
       const theirs = this.messages.filter(of(query))
       const count = (status: string) => theirs.filter((item) => item.status === status).length
-      return ok({ data: { counts: { new: count('new'), planned: count('planned'), done: count('done'), declined: count('declined') }, newest_new: null } })
+      return ok({ data: { counts: { new: count('new'), planned: count('planned'), done: count('done'), declined: count('declined') }, waiting: theirs.filter((item) => item.status === 'new' && !item.answered_at).length, newest_new: null } })
     })
     this.write('PATCH', '/admin/feedback/*', ({ body }, [id]) => found(change(id, body as Partial<AdminFeedbackDetail>)))
-    this.write('POST', '/admin/feedback/*/answer', ({ body }, [id]) => found(change(id, { answer: String(body?.answer), answered_at: '2026-12-31T18:00:00Z' }), { meta: { emailed: this.emailed } }))
+    this.write('POST', '/admin/feedback/*/answer', ({ body }, [id]) => found(change(id, { answer: String(body?.answer), answered_at: '2026-12-31T18:00:00Z', answer_emailed: this.emailed }), { meta: { emailed: this.emailed } }))
   }
 }

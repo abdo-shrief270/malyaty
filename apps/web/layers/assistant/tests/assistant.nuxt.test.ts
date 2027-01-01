@@ -1,9 +1,10 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveIcon, useClaude, useRouter } from '#imports'
-import { ids as workspaces } from '../../../tests/fixtures/data'
+import { ids as workspaces, impersonation } from '../../../tests/fixtures/data'
 import { type FakeApi, fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
+import { withClaude } from '../../ai/tests/support/claude-api'
 import * as data from './fixtures/assistant'
 import { AssistantApi } from './support/assistant-api'
 
@@ -59,6 +60,34 @@ describe('the agreement', () => {
     const view = await open(path, new AssistantApi({}))
     await view.get('refuse').trigger('click')
     await vi.waitFor(() => expect(view.path()).toBe('/en/app'))
+  })
+})
+
+describe('while an admin acts as the user', () => {
+  const acting = (agreed: boolean) => {
+    const api = new AssistantApi(agreed ? undefined : {})
+    api.headers = { 'X-Impersonation': 'active', 'X-Impersonation-Expires-At': impersonation.expires_at }
+    return api
+  }
+
+  it.each([['did not agree', false], ['agreed', true]])('says why nothing can be written for somebody who %s', async (_who, agreed) => {
+    const api = acting(agreed)
+    const view = await open(path, api)
+    expect(view.get('claude-support').text()).toContain('in this person’s name')
+    for (const none of ['claude-consent', 'agree', 'claude-box', 'earlier-chats', 'new-chat', 'assistant-empty']) expect(view.find(none).exists()).toBe(false)
+    expect(api.requests.map((request) => request.path).filter((name) => name.startsWith('/assistant'))).toEqual([])
+  })
+
+  it('offers no box at home', async () => {
+    const view = await open('/en/app', acting(true))
+    expect(view.find('claude-support').exists()).toBe(true)
+    expect(view.find('claude-box').exists()).toBe(false)
+  })
+
+  it.each([['did not agree', false], ['agreed', true]])('neither agrees in the settings nor takes it back for somebody who %s', async (_who, agreed) => {
+    const view = await open('/en/app/settings/claude', acting(agreed))
+    expect(view.find(agreed ? 'claude-agreed' : 'claude-support').exists()).toBe(true)
+    for (const none of ['agree', 'claude-stop']) expect(view.find(none).exists()).toBe(false)
   })
 })
 
@@ -290,6 +319,61 @@ describe('while Claude is stopped for everybody', () => {
   }
   const isAsked = (view: View) => view.wrapper.findAll('dialog[open]').some((dialog) => dialog.text().includes('Leave without saving?'))
 
+  it('keeps the photo of such a question as well, with its words', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    await choose(view)
+    api.on('POST', '/assistant/conversations', fail(503, 'ai_paused'))
+    await say(view, 'photo of the shop')
+    const bubble = view.get('claude-paused').get('[data-testid="claude-bubble"]')
+    expect(bubble.text()).toContain('photo of the shop')
+    expect(bubble.find('img').exists()).toBe(true)
+    expect(view.get('claude-paused').text()).toContain('This was not sent.')
+    await leave()
+    expect(isAsked(view)).toBe(true)
+  })
+
+  it('keeps a photo without a word, at home and in the chat', async () => {
+    const api = new AssistantApi()
+    let view = await open('/en/app', api)
+    await choose(view)
+    useClaude().pause()
+    await settle()
+    expect(view.get('claude-paused').find('img').exists()).toBe(true)
+    expect(view.get('claude-paused').text()).toContain('This was not sent.')
+    view.wrapper.unmount()
+    view = await open(path, new AssistantApi().on('POST', '/assistant/conversations', fail(503, 'ai_paused')) as AssistantApi)
+    await choose(view)
+    await view.get('claude-box').trigger('submit')
+    await settle()
+    expect(view.get('claude-paused').find('img').exists()).toBe(true)
+    expect(view.get('claude-paused').text()).toContain('This was not sent.')
+  })
+
+  it('offers no look at the month, and still shows the one that is there', async () => {
+    const api = new AssistantApi({ ...agreed, is_paused: true })
+    let view = await open('/en/app', api)
+    expect(view.get('insight').text()).toContain('Claude is resting for now')
+    expect(view.find('insight-ask').exists()).toBe(false)
+    view.wrapper.unmount()
+    api.insight = data.insight
+    view = await open('/en/app', api)
+    expect(view.find('insight-headline').exists()).toBe(true)
+    expect(view.get('insight').text()).toContain('Claude is resting for now')
+    expect(view.find('insight-ask').exists()).toBe(false)
+  })
+
+  it('says so when it stopped after the page came', async () => {
+    const view = await open('/en/app', new AssistantApi().on('POST', '/assistant/insights', fail(503, 'ai_paused')))
+    await view.get('insight-ask').trigger('click')
+    await settle()
+    expect(view.get('insight').text()).toContain('Claude is resting for now')
+    expect(view.find('insight-error').exists()).toBe(false)
+    expect(view.find('insight-ask').exists()).toBe(false)
+    // The box of the same page knows it too.
+    expect(view.find('claude-box').exists()).toBe(false)
+  })
+
   it('asks before the words of such a question go away', async () => {
     const api = new AssistantApi()
     const view = await open(path, api)
@@ -514,6 +598,20 @@ describe('the month', () => {
     expect(view.get('insight-failed').text()).toContain('did not count')
     await view.get('insight-ask').trigger('click')
     await answered(view)
+  })
+
+  it('says so when Claude stopped before it was written', async () => {
+    const api = new AssistantApi()
+    const view = await open('/en/app', api)
+    await view.get('insight-ask').trigger('click')
+    await settle()
+    api.insight = { ...data.noInsight, status: 'failed', error: 'paused' }
+    withClaude(api, { has_agreed: true, agreed_at: '2026-12-31T12:00:00Z', is_paused: true })
+    await appears(view, 'insight-failed')
+    await settle()
+    expect(view.get('insight-failed').text()).toBe('No answer: Claude was resting. It did not count as a message.')
+    expect(view.find('insight-paused').exists()).toBe(true)
+    expect(view.find('insight-ask').exists()).toBe(false)
   })
 })
 
