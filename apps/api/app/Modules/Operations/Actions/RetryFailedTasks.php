@@ -44,31 +44,58 @@ final class RetryFailedTasks
      */
     public function all(User $admin): array
     {
-        return DB::transaction(function () use ($admin): array {
-            // Only what is taken is locked.
-            [$ids, $skipped] = [[], 0];
-            foreach (FailedTask::query()->orderByDesc('failed_at')->orderByDesc('id')->lazy(200) as $task) {
-                $task->canRetry() ? $ids[] = $task->id : $skipped++;
-            }
+        [$ids, $skipped] = [[], 0];
+        foreach (FailedTask::query()->orderByDesc('failed_at')->orderByDesc('id')->lazy(200) as $task) {
+            $task->canRetry() ? $ids[] = $task->id : $skipped++;
+        }
 
-            [$queued, $broken] = [0, 0];
-            foreach (FailedTask::query()->whereKey(array_slice($ids, 0, self::AT_ONCE))->orderByDesc('failed_at')->orderByDesc('id')->lockForUpdate()->get(['id', 'uuid']) as $task) {
-                try {
-                    $this->queue($task);
-                    $queued++;
-                } catch (Throwable $e) {
-                    // Not thrown: those before it are queued already, and must not be found here again.
-                    report($e);
-                    if (++$broken === self::GIVE_UP_AFTER) {
-                        break;
-                    }
+        return ['retried' => $this->several($admin, array_slice($ids, 0, self::AT_ONCE)), 'left' => max(0, FailedTask::query()->count() - $skipped), 'skipped' => $skipped];
+    }
+
+    /**
+     * Not in one transaction: what the queue took cannot be taken back, so each that it took is out of the list at once, and the
+     * line in the audit log is there before the first. It counts what is about to be tried, and is corrected at the end.
+     *
+     * @param  list<int>  $ids
+     */
+    private function several(User $admin, array $ids): int
+    {
+        if ($ids === []) {
+            return 0;
+        }
+        $line = $this->audit->record($admin, 'system.task_retried', changes: ['count' => count($ids)]);
+
+        [$queued, $broken] = [0, 0];
+        foreach ($ids as $id) {
+            try {
+                $queued += $this->queueIfThere($id) ? 1 : 0;
+            } catch (Throwable $e) {
+                report($e);
+                if (++$broken === self::GIVE_UP_AFTER) {
+                    break;
                 }
             }
-            if ($queued > 0) {
-                $this->audit->record($admin, 'system.task_retried', changes: ['count' => $queued]);
+        }
+        // The answer is about the tasks, which are queued by now.
+        rescue(fn () => match ($queued) {
+            count($ids) => null,
+            0 => $line->delete(),
+            default => $line->update(['changes' => ['count' => $queued]]),
+        });
+
+        return $queued;
+    }
+
+    /** @return bool false when another request took it, or removed it, meanwhile */
+    private function queueIfThere(int $id): bool
+    {
+        return DB::transaction(function () use ($id): bool {
+            $task = FailedTask::query()->lockForUpdate()->find($id);
+            if ($task !== null) {
+                $this->queue($task);
             }
 
-            return ['retried' => $queued, 'left' => max(0, FailedTask::query()->count() - $skipped), 'skipped' => $skipped];
+            return $task !== null;
         });
     }
 

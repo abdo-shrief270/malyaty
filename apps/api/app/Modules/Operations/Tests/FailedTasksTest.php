@@ -160,6 +160,8 @@ describe('trying again', function () {
         app()->forgetInstance('queue');
         Queue::clearResolvedInstances();
         panel()->postJson("{$this->url}/retry")->assertOk()->assertExactJson(['data' => ['retried' => 0, 'left' => 6, 'skipped' => 0]]);
+        // Nothing was queued, so nothing is said.
+        expect(AdminAuditLog::query()->where('action', 'system.task_retried')->count())->toBe(1);
     });
 
     it('does not run again what would do nothing or harm', function () {
@@ -204,6 +206,20 @@ describe('trying again', function () {
         AdminAuditLog::creating(fn () => throw new RuntimeException('No room'));
         panel()->postJson("{$this->url}/{$task->uuid}/retry")->assertStatus(500);
         expect(($this->queued)())->toBe([])->and(FailedTask::query()->count())->toBe(1);
+        panel()->postJson("{$this->url}/retry")->assertStatus(500);
+        expect(($this->queued)())->toBe([])->and(FailedTask::query()->count())->toBe(1);
+    });
+
+    it('keeps the line about all of them, whatever breaks after the queue took them', function () {
+        Exceptions::fake();
+        failedTask();
+        failedTask();
+        failedTask(['data' => ['command' => 'not to be read']]);
+        asSuperAdmin();
+        AdminAuditLog::updating(fn () => throw new RuntimeException('No room'));
+        panel()->postJson("{$this->url}/retry")->assertOk()->assertExactJson(['data' => ['retried' => 2, 'left' => 1, 'skipped' => 0]]);
+        // What was about to be tried: the count could not be corrected.
+        expect(($this->queued)())->toHaveCount(2)->and(lastAudit('system.task_retried')->changes)->toBe(['count' => 3]);
     });
 
     it('removes one without trying it', function () {

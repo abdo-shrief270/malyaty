@@ -65,7 +65,8 @@ paths:
       summary: Try all of them again
       description: >-
         Those with `can_retry`, the newest 200 at most. They leave the list and go into the queue; one that fails again comes back.
-        One line in the audit log, `system.task_retried` with the count.
+        One line in the audit log, `system.task_retried` with the count. It is there before the first task goes into the queue: if the server breaks
+        on the way, it counts what was about to be tried.
       security: [{ session: [] }]
       responses:
         "200":
@@ -184,13 +185,13 @@ components:
           enum: [working, warning, down, off]
           description: >-
             `down`: it does not answer; for `queue` no worker runs. `warning`: for `queue` a queue without a worker, for `mail` the limit
-            of the day is reached or the last email could not be sent, for `exchange_rates` they are older than two days, for `claude`
+            of the day is reached or the last email could not be sent, for `exchange_rates` they are older than two days or were never fetched, for `claude`
             three calls or more without an answer since the last one that had one. `off`: no email leaves this installation, or Claude
             has no key or is stopped in the panel.
         last_at:
           type: [string, "null"]
           format: date-time
-          description: "`mail`: the last one sent. `exchange_rates`: when the newest were fetched. `claude`: the last answer. Null for the others, and when there was none."
+          description: "`mail`: the last one sent. `exchange_rates`: when the newest were fetched; null means never, and the state is `warning` then. `claude`: the last answer. Null for the others, and when there was none."
 
     TimedTask:
       type: object
