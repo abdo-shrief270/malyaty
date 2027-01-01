@@ -31,7 +31,6 @@ const calendarAr = <String, String>{
   'calendar.empty_viewer': 'لا شيء في {month}.',
   'calendar.rest_done': 'لا شيء آخر قادم هذا الشهر.',
   'calendar.add': 'أضف شيئًا متكررًا',
-  'calendar.month.label': 'الشهر',
   'calendar.month.before': 'الشهر السابق',
   'calendar.month.after': 'الشهر التالي',
   'calendar.month.now': 'هذا الشهر',

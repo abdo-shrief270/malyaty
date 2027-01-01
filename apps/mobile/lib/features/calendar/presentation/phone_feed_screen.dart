@@ -30,8 +30,10 @@ class PhoneFeedScreen extends ConsumerStatefulWidget {
 }
 
 class _PhoneFeedScreenState extends ConsumerState<PhoneFeedScreen> {
-  late final _name = TextEditingController(text: context.t('app.name'));
-  late final _firstName = _name.text;
+  final _name = TextEditingController();
+
+  /// The name of the app, until somebody writes another one.
+  String? _firstName;
   var _include = {...FeedPart.values};
   bool _amounts = false;
   bool _busy = false;
@@ -47,6 +49,12 @@ class _PhoneFeedScreenState extends ConsumerState<PhoneFeedScreen> {
   static const _maxName = 100;
 
   bool get _isTouched => _name.text != _firstName || _include.length != FeedPart.values.length || _amounts;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_firstName == null) _name.text = _firstName = context.t('app.name');
+  }
 
   @override
   void dispose() {
@@ -141,7 +149,7 @@ class _PhoneFeedScreenState extends ConsumerState<PhoneFeedScreen> {
   void _finish() {
     setState(() {
       _made = null;
-      _name.text = _firstName;
+      _name.text = _firstName!;
       _include = {...FeedPart.values};
       _amounts = false;
       _error = null;

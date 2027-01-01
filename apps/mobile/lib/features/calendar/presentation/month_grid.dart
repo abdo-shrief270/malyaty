@@ -101,11 +101,13 @@ class MonthGrid extends StatelessWidget {
   }
 
   static Widget _number(String day, Color color) => ExcludeSemantics(
-    child: Container(
+    child: SizedBox(
       height: 50,
-      alignment: Alignment.topCenter,
-      padding: const EdgeInsetsDirectional.only(top: 7),
-      child: Text('${int.parse(day.substring(8))}', style: AppText.caption.copyWith(color: color)),
+      // As high as the numbers of the month, which have room for dots under them.
+      child: Align(
+        alignment: const Alignment(0, -0.3),
+        child: Text('${int.parse(day.substring(8))}', style: AppText.caption.copyWith(color: color)),
+      ),
     ),
   );
 }

@@ -32,7 +32,6 @@ const calendarEn = <String, String>{
   'calendar.empty_viewer': 'Nothing in {month}.',
   'calendar.rest_done': 'Nothing more is coming this month.',
   'calendar.add': 'Add something that repeats',
-  'calendar.month.label': 'Month',
   'calendar.month.before': 'The month before',
   'calendar.month.after': 'The month after',
   'calendar.month.now': 'This month',
