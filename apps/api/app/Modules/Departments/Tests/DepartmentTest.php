@@ -24,7 +24,7 @@ it('makes, lists, changes, archives and deletes a department', function () {
     $created = ($this->client)()->postJson('/api/v1/departments', ['name' => 'Sales'])->assertCreated()->assertContract();
     $sales = $created->json('data.id');
     expect($created->json('data'))->toBe([
-        'id' => $sales, 'parent_id' => null, 'name' => 'Sales', 'is_archived' => false, 'can' => ['update' => true, 'delete' => true], 'created_at' => '2027-01-12T10:00:00Z',
+        'id' => $sales, 'parent_id' => null, 'name' => 'Sales', 'is_archived' => false, 'can' => ['update' => true, 'archive' => true, 'delete' => true], 'created_at' => '2027-01-12T10:00:00Z',
     ]);
     $office = companyDepartment($this->workspace, 'Office')->id;
     $marketing = ($this->client)()->postJson('/api/v1/departments', ['name' => 'Marketing', 'parent_id' => strtoupper($sales)])->assertCreated()->assertContract()->assertJsonPath('data.parent_id', $sales)->json('data.id');
@@ -82,7 +82,7 @@ it('follows the rights of the role', function () {
     $path = '/api/v1/departments/'.companyDepartment($this->workspace)->id;
     $calls = [['postJson', '/api/v1/departments', ['name' => 'X']], ['patchJson', $path, ['name' => 'X']], ['deleteJson', $path, []]];
     $viewer = Tenants::member($this->workspace, Role::VIEWER);
-    ($this->client)($viewer)->getJson('/api/v1/departments')->assertOk()->assertContract()->assertJsonPath('data.0.can', ['update' => false, 'delete' => false]);
+    ($this->client)($viewer)->getJson('/api/v1/departments')->assertOk()->assertContract()->assertJsonPath('data.0.can', ['update' => false, 'archive' => false, 'delete' => false]);
     ($this->client)($viewer)->getJson('/api/v1/departments/summary')->assertOk()->assertContract();
     foreach ($calls as [$method, $url, $body]) {
         ($this->client)($viewer)->{$method}($url, $body)->assertApiError(403, 'forbidden')->assertContract();
@@ -101,6 +101,43 @@ it('follows the rights of the role', function () {
     ($this->client)($helper)->getJson('/api/v1/departments/summary')->assertApiError(403, 'forbidden')->assertContract();
     $nobody = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Nobody', ['transactions.view']));
     ($this->client)($nobody)->getJson('/api/v1/departments')->assertApiError(403, 'forbidden')->assertContract();
+});
+
+it('archives one with its parts only for who may change each of them', function () {
+    $member = Tenants::member($this->workspace);
+    $mine = companyDepartment($this->workspace, 'Mine', by: $member);
+    $part = companyDepartment($this->workspace, 'Theirs', $mine);
+    companyDepartment($this->workspace, 'Also mine', $mine, $member);
+    $can = fn () => ($this->client)($member)->getJson('/api/v1/departments')->assertOk()->assertContract()->json('data.0.can');
+    $archive = fn () => ($this->client)($member)->patchJson("/api/v1/departments/{$mine->id}", ['name' => 'Gone', 'is_archived' => true]);
+
+    expect($can())->toBe(['update' => true, 'archive' => false, 'delete' => true])
+        ->and(($this->client)($member)->getJson('/api/v1/departments/summary')->assertContract()->json('data.departments.0.department.can.archive'))->toBeFalse();
+    $archive()->assertApiError(403, 'forbidden')->assertContract();
+    expect([$mine->refresh()->only(['name', 'is_archived']), $part->refresh()->is_archived])->toBe([['name' => 'Mine', 'is_archived' => false], false]);
+    // Everything else of it is the member's, and so is archiving it once that part is away.
+    ($this->client)($member)->patchJson("/api/v1/departments/{$mine->id}", ['name' => 'Ours'])->assertOk()->assertJsonPath('data.can.archive', false);
+    ($this->client)()->patchJson("/api/v1/departments/{$part->id}", ['is_archived' => true])->assertOk();
+    expect($can()['archive'])->toBeTrue();
+    $archive()->assertOk();
+});
+
+it('reads the list and the sums with as many queries for one department as for many', function () {
+    $count = function (string $url): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        ($this->client)()->getJson($url)->assertOk();
+
+        return count(DB::getQueryLog());
+    };
+    $urls = ['/api/v1/departments', '/api/v1/departments/summary'];
+    companyDepartment($this->workspace);
+    array_map($count, $urls);
+    $one = array_map($count, $urls);
+    foreach (range(1, 5) as $number) {
+        companyDepartment($this->workspace, "D{$number}");
+    }
+    expect(array_map($count, $urls))->toBe($one);
 });
 
 it('keeps everything inside the workspace, and is for companies only', function () {

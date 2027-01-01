@@ -122,6 +122,37 @@ it('follows the rights of the role', function () {
     ($this->client)($nobody)->getJson('/api/v1/branches')->assertApiError(403, 'forbidden')->assertContract();
 });
 
+it('lets a member take their account out of a branch of somebody else into their own', function () {
+    $branch = companyBranch($this->workspace);
+    $member = Tenants::member($this->workspace);
+    $own = Accounts::make($this->workspace, as: $member);
+    ($this->client)()->putJson("/api/v1/branches/{$branch->id}/accounts", ['account_ids' => [$this->account->id, $own->id]])->assertOk();
+    $mine = companyBranch($this->workspace, 'Mine', by: $member);
+    // The right to change the account is enough: it is the account that moves.
+    ($this->client)($member)->patchJson("/api/v1/branches/{$branch->id}", ['name' => 'X'])->assertApiError(403, 'forbidden');
+    ($this->client)($member)->putJson("/api/v1/branches/{$mine->id}/accounts", ['account_ids' => [$own->id]])->assertOk();
+    expect([$own->refresh()->branch_id, $this->account->refresh()->branch_id])->toBe([$mine->id, $branch->id]);
+});
+
+it('shows the others the side of a transfer they see, with its branch, and nothing of the private one', function () {
+    $branch = companyBranch($this->workspace);
+    $member = Tenants::member($this->workspace);
+    $hidden = Accounts::make($this->workspace, ['visibility' => 'private', 'name' => 'Secret box'], as: $member);
+    $till = Accounts::make($this->workspace, ['name' => 'Shop till'], as: $member);
+    $sides = Transactions::transfer($this->workspace, $hidden, $till, 777700, data: ['branch_id' => $branch->id], as: $member);
+    $listed = fn ($user) => ($this->client)($user)->getJson("/api/v1/transactions?filter[branch_id]={$branch->id}")->assertOk()->assertContract();
+    $seen = $listed(null);
+    expect($seen->json('data.*.account.id'))->toBe([$till->id])
+        ->and($seen->json('data.0.branch_id'))->toBe($branch->id)
+        ->and($seen->json('data.0.counterpart.is_hidden'))->toBeTrue()
+        ->and(json_encode([$seen->json(), ($this->client)()->getJson('/api/v1/branches/summary')->json(), ($this->client)()->getJson('/api/v1/activity?limit=100')->json()]))->not->toContain($hidden->id)->not->toContain('Secret');
+    expect($listed($member)->json('data.0.branch_id'))->toBe($branch->id);
+    // Money that only moved is not in the sums of a branch, whoever asks.
+    foreach ([null, $member] as $user) {
+        ($this->client)($user)->getJson('/api/v1/branches/summary')->assertOk()->assertJsonPath('data.branches.0.flow.in.amount', 0)->assertJsonPath('data.branches.0.flow.out.amount', 0);
+    }
+});
+
 it('keeps everything inside the workspace, and is for companies only', function () {
     $branch = companyBranch($this->workspace);
     $path = "/api/v1/branches/{$branch->id}";

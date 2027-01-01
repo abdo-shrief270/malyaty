@@ -42,5 +42,6 @@ const costCenter = computed({
   <div v-else-if="id || isMixed" data-testid="cost-center-kept">
     <p class="text-body font-semibold text-ink">{{ t('transactions.form.cost_center') }}</p>
     <p class="text-body text-muted">{{ isMixed ? t('transactions.form.cost_centers_mixed') : costCenter?.name }}</p>
+    <p v-if="error" role="alert" class="text-caption font-semibold text-danger">{{ error }}</p>
   </div>
 </template>

@@ -24,7 +24,7 @@ final class DepartmentController
         Gate::authorize('viewAny', Department::class);
         $isArchived = $request->isArchived();
 
-        return DepartmentResource::collection(Department::query()->inTreeOrder()
+        return DepartmentResource::collection(Department::query()->inTreeOrder()->withActivePartsOfOthers((string) $request->user()?->getAuthIdentifier())
             ->when($isArchived !== null, fn (Builder $departments) => $departments->where('is_archived', $isArchived))->get());
     }
 

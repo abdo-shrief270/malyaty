@@ -5,7 +5,7 @@
 //   unit     whose words and address it has
 //   changed  it was done, or what the page shows is old
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ unit: 'branches' | 'departments'; target: { id: string; name: string; is_archived: boolean; can: { update: boolean } } | null; asking: 'archive' | 'remove' }>()
+const props = defineProps<{ unit: 'branches' | 'departments'; target: { id: string; name: string; is_archived: boolean; can: { update: boolean; archive?: boolean } } | null; asking: 'archive' | 'remove' }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const { t } = useI18n()
@@ -20,7 +20,7 @@ watch(open, (isOpen) => {
   inUse.value = false
   ask.clear()
 })
-const canArchive = computed(() => !!props.target?.can.update && !props.target.is_archived)
+const canArchive = computed(() => !!(props.target?.can.archive ?? props.target?.can.update) && !props.target?.is_archived)
 const words = computed(() => {
   const at = `${props.unit}.${inUse.value ? 'in_use' : props.asking}`
   const message = !inUse.value ? 'text' : canArchive.value ? 'text' : props.target?.is_archived ? 'archived' : 'ask'

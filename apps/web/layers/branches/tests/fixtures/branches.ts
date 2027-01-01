@@ -21,7 +21,7 @@ export const nasr = branch(ids.nasr, 'Nasr City', { accounts: [{ id: accountIds.
 export const oldShop = branch(ids.oldShop, 'The old shop', { is_archived: true })
 export const flows: Record<string, BranchFlow> = { [ids.maadi]: flowOf(8_400_000, 6_100_000), [ids.nasr]: flowOf(6_200_000, 5_500_000) }
 
-export const department = (own: string, name: string, changes: Partial<Department> = {}): Department => ({ id: own, parent_id: null, name, is_archived: false, can: { update: true, delete: true }, created_at: '2026-10-01T08:00:00Z', ...changes })
+export const department = (own: string, name: string, changes: Partial<Department> = {}): Department => ({ id: own, parent_id: null, name, is_archived: false, can: { update: true, archive: true, delete: true }, created_at: '2026-10-01T08:00:00Z', ...changes })
 export const sales = department(ids.sales, 'Sales')
 export const marketing = department(ids.marketing, 'Marketing', { parent_id: ids.sales })
 export const warehouse = department(ids.warehouse, 'Warehouse')

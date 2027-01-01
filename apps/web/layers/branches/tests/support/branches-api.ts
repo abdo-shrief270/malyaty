@@ -123,6 +123,6 @@ export function branchesViewer(): BranchesApi {
   const api = new BranchesApi(['branches.view', 'departments.view', 'transactions.view', 'accounts.view', 'categories.view'])
   const can = { update: false, delete: false }
   api.branches = [...api.branches, data.oldShop].map((one) => ({ ...one, can }))
-  api.departments = [...api.departments, data.closed].map((one) => ({ ...one, can }))
+  api.departments = [...api.departments, data.closed].map((one) => ({ ...one, can: { ...can, archive: false } }))
   return api
 }

@@ -24,7 +24,11 @@ final class DepartmentResource extends JsonResource
             'parent_id' => $this->parent_id,
             'name' => $this->name,
             'is_archived' => $this->is_archived,
-            'can' => ['update' => Gate::allows('update', $this->resource), 'delete' => Gate::allows('delete', $this->resource)],
+            'can' => [
+                'update' => Gate::allows('update', $this->resource),
+                'archive' => Gate::allows('archive', $this->resource),
+                'delete' => Gate::allows('delete', $this->resource),
+            ],
             'created_at' => $this->created_at->toIso8601ZuluString(),
         ];
     }

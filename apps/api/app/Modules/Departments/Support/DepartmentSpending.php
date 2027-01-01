@@ -4,6 +4,7 @@ namespace App\Modules\Departments\Support;
 
 use App\Modules\Departments\Models\Department;
 use App\Modules\Kernel\Money\Money;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Reports\Support\ManyRows;
 use App\Modules\Reports\Support\Period;
 use App\Modules\Reports\Support\PostedLines;
@@ -20,7 +21,7 @@ use Illuminate\Support\Collection;
  */
 final class DepartmentSpending
 {
-    public function __construct(private readonly PostedLines $lines, private readonly Sums $sums) {}
+    public function __construct(private readonly PostedLines $lines, private readonly Sums $sums, private readonly WorkspaceContext $context) {}
 
     /**
      * @return array{departments: list<Entry>, without: Money, total: Money}
@@ -37,7 +38,7 @@ final class DepartmentSpending
             $own[(string) $row->department_id] = Sums::read($row->amount);
         }
 
-        $all = Department::query()->orderBy('id')->get();
+        $all = Department::query()->withActivePartsOfOthers((string) $this->context->userId())->orderBy('id')->get();
         $parts = $all->whereNotNull('parent_id')->groupBy('parent_id');
         $withParts = [];
         foreach ($all as $department) {

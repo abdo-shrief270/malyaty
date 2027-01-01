@@ -87,8 +87,8 @@ function leaveFor(what: 'archive' | 'remove'): void {
       <UiNotice v-if="isUnsure" kind="attention" data-testid="department-unsure">{{ t('departments.form.unsure') }}</UiNotice>
       <UiNotice v-else-if="otherError" kind="danger" data-testid="form-error">{{ otherError }}</UiNotice>
     </form>
-    <div v-if="department" class="flex flex-wrap gap-2 border-t border-line pt-4">
-      <UiButton v-if="!department.is_archived" variant="secondary" size="sm" :disabled="form.pending.value" data-testid="department-archive" @click="leaveFor('archive')">{{ t('departments.archive.action') }}</UiButton>
+    <div v-if="department && ((department.can.archive && !department.is_archived) || department.can.delete)" class="flex flex-wrap gap-2 border-t border-line pt-4">
+      <UiButton v-if="department.can.archive && !department.is_archived" variant="secondary" size="sm" :disabled="form.pending.value" data-testid="department-archive" @click="leaveFor('archive')">{{ t('departments.archive.action') }}</UiButton>
       <UiButton v-if="department.can.delete" variant="secondary" size="sm" :disabled="form.pending.value" data-testid="department-delete" @click="leaveFor('remove')">{{ t('common.delete') }}</UiButton>
     </div>
     <template #actions="{ close }">

@@ -20,7 +20,7 @@ Only in workspaces of the type `business`, where it is on at the start. Shared b
   `own_amount` and `without` gives `total`; adding up `amount` would count the parts twice.
 - Only expenses are added up. Money that only changes hands is in no number.
 - `filter[department_id]` of the transactions finds the department itself, without its parts.
-- Archiving one archives its parts. Bringing it back brings back only itself. An archived one takes nothing new, and is in the summary while
+- Archiving one archives its parts, so it takes the right to change each of them (`can.archive`), as in Categories. Bringing it back brings back only itself. An archived one takes nothing new, and is in the summary while
   it has something in the period.
 - `409 department_in_use` counts every line, also of private entries, and says no more than that.
 

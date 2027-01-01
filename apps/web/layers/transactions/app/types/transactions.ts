@@ -125,7 +125,7 @@ export interface BulkInput {
   reason?: string
 }
 
-export type TemplatePayload = Pick<EntryInput, 'account_id' | 'from_account_id' | 'to_account_id' | 'amount' | 'received' | 'description' | 'contact_id' | 'tag_ids' | 'lines'> & { type: TransactionType }
+export type TemplatePayload = Pick<EntryInput, 'account_id' | 'from_account_id' | 'to_account_id' | 'amount' | 'received' | 'description' | 'contact_id' | 'branch_id' | 'tag_ids' | 'lines'> & { type: TransactionType }
 
 export interface TransactionTemplate {
   id: string

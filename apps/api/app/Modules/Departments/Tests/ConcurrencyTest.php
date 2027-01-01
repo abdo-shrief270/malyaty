@@ -78,6 +78,12 @@ it('decides on what the other one left behind', function (array $first, array $s
     'deleting one that gets a part' => [['part', 'D'], ['remove', 'D'], 'department_has_children'],
 ]);
 
+it('leaves a branch the accounts of the last of two lists, not both', function () {
+    $other = ($this->start)([['accounts', $this->branches[0], [$this->account->id]]], 500);
+    expect(($this->do)(['accounts', $this->branches[0], [$this->other->id]]))->toBe('ok')->and(($this->answers)($other))->toBe(['ok'])
+        ->and([$this->account->refresh()->branch_id, $this->other->refresh()->branch_id])->toBe([null, $this->branches[0]]);
+});
+
 it('never lets them wait for each other', function () {
     $accounts = [$this->account->id, $this->other->id];
     $expenses = array_map(fn (int $number) => Transactions::expense($this->workspace, $number % 2 === 0 ? $this->account : $this->other, 100)->id, range(1, 30));

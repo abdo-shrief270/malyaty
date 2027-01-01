@@ -27,5 +27,6 @@ const isProposed = computed(() => draft.value.branch === undefined && !!draft.va
   <div v-else-if="branch" data-testid="branch-kept">
     <p class="text-body font-semibold text-ink">{{ t('transactions.form.branch') }}</p>
     <p class="text-body text-muted">{{ list.data.value?.find((one) => one.id === branch)?.name ?? t('transactions.form.no_name') }}</p>
+    <p v-if="error" role="alert" class="text-caption font-semibold text-danger">{{ error }}</p>
   </div>
 </template>

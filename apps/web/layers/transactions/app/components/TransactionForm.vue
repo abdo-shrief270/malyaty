@@ -89,9 +89,8 @@ watch(
   () => props.transaction,
   (transaction) => {
     if (!transaction) return
-    // What was not touched here follows, so that saving does not put back what somebody else changed.
     const now = draftOf(transaction)
-    for (const name of Object.keys(now) as (keyof EntryDraft)[]) if (sameDraft(draft[name], filled[name])) Object.assign(draft, { [name]: copyDraft(now[name]) })
+    followDraft(draft, filled, now)
     filled = now
     if (day.value === filledDay) day.value = transaction.occurred_on
     filledDay = transaction.occurred_on

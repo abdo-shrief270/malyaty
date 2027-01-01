@@ -26,7 +26,9 @@ final class SetBranchAccounts
     public function handle(Branch $branch, array $accountIds): void
     {
         DB::transaction(function () use ($branch, $accountIds): void {
-            // Accounts are locked before everything else, in the order in which their balances are.
+            // Two lists for one branch take turns, or both would stay. Who records for it holds the accounts first and then the branch: that
+            // is a key share, which waits for none of this. Then the accounts, in the order in which their balances are locked.
+            $branch = Branch::query()->lock('for no key update')->findOrFail($branch->id);
             $accounts = Account::query()->visibleTo((string) $this->context->userId())
                 ->where(fn (Builder $any) => $any->whereKey($accountIds)->orWhere('branch_id', $branch->id))
                 ->orderBy('id')->lock('for no key update')->get()->keyBy('id');
@@ -37,7 +39,6 @@ final class SetBranchAccounts
                     [(string) __('branches::errors.account_unknown')],
                 )]);
             }
-            $branch = Branch::query()->lock('for key share')->findOrFail($branch->id);
 
             foreach ($accounts as $account) {
                 $branchId = in_array($account->id, $accountIds, true) ? $branch->id : null;
