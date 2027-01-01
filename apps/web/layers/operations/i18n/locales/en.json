@@ -1,0 +1,150 @@
+{
+  "operations": {
+    "check_again": "Check again",
+    "checking": "Checking",
+    "checked_now": "Checked just now",
+    "checked": "Checked {when}",
+    "stale": "We could not check again. What you see is from before.",
+    "no_answer": "no answer",
+    "tiles": {
+      "waiting": "Waiting tasks",
+      "oldest": "oldest: {time}",
+      "nothing_waits": "nothing waits",
+      "failed": "Failed tasks",
+      "since": "since {day}",
+      "none_failed": "in the last 30 days",
+      "emails": "Emails today",
+      "of": "{count} of {limit}",
+      "mail_since": "the mail service counts from {time}",
+      "files": "Files stored",
+      "files_count": {
+        "one": "{count} file",
+        "two": "{count} files",
+        "few": "{count} files",
+        "many": "{count} files",
+        "other": "{count} files"
+      }
+    },
+    "services": {
+      "title": "Services",
+      "names": {
+        "database": "Database",
+        "queue": "Background tasks",
+        "mail": "Email",
+        "exchange_rates": "Exchange rates",
+        "claude": "Claude",
+        "pdf": "PDF files"
+      },
+      "states": {
+        "working": "Working",
+        "warning": "Needs a look",
+        "down": "Not working",
+        "off": "Off"
+      },
+      "workers": {
+        "one": "{count} worker running",
+        "two": "{count} workers running",
+        "few": "{count} workers running",
+        "many": "{count} workers running",
+        "other": "{count} workers running"
+      },
+      "last": {
+        "mail": "Last sent {when}",
+        "exchange_rates": "Updated {when}",
+        "claude": "Last answer {when}"
+      },
+      "why": {
+        "database_down": "It does not answer",
+        "queue_warning": "Some tasks have nobody to work on them",
+        "queue_down": "Nothing works on the tasks",
+        "mail_warning": "The limit of the day is reached, or the last email could not be sent",
+        "mail_down": "We could not check it",
+        "mail_off": "No email leaves this installation",
+        "exchange_rates_warning": "Older than two days",
+        "exchange_rates_down": "We could not check them",
+        "claude_warning": "The last calls got no answer",
+        "claude_down": "We could not check it",
+        "claude_off": "It has no key, or it is stopped in the panel",
+        "pdf_down": "Invoices cannot be made into PDF files"
+      }
+    },
+    "failed": {
+      "title": "Failed tasks",
+      "empty": "Nothing failed. What fails is kept here for 30 days.",
+      "retry": "Try again",
+      "retry_all": "Try all again",
+      "remove": "Remove",
+      "reasons": {
+        "timeout": "it took too long",
+        "mail": "the mail service did not take it",
+        "network": "an outside service did not answer",
+        "too_many_attempts": "it was tried too many times",
+        "other": "something broke in the app"
+      },
+      "retried": "The task is waiting for its turn. If it fails again, it comes back here.",
+      "retried_count": {
+        "one": "{count} task is waiting for a turn. What fails again comes back here.",
+        "two": "{count} tasks are waiting for a turn. What fails again comes back here.",
+        "few": "{count} tasks are waiting for a turn. What fails again comes back here.",
+        "many": "{count} tasks are waiting for a turn. What fails again comes back here.",
+        "other": "{count} tasks are waiting for a turn. What fails again comes back here."
+      },
+      "left": {
+        "one": "{count} task is still in the list. Try again in a while.",
+        "two": "{count} tasks are still in the list. Try again in a while.",
+        "few": "{count} tasks are still in the list. Try again in a while.",
+        "many": "{count} tasks are still in the list. Try again in a while.",
+        "other": "{count} tasks are still in the list. Try again in a while."
+      },
+      "gone": "This task was not in the list any more.",
+      "removed": "The task is removed.",
+      "lost": "We could not see whether that was done. The list shows how it is now.",
+      "about_retry": "Try again: {name}",
+      "about_all": "Try all failed tasks again",
+      "about_remove": "Remove: {name}",
+      "remove_title": "Remove this task?",
+      "remove_text": "It is not tried again, and what it was to do is not done. This cannot be undone."
+    },
+    "tasks": {
+      "send_invoice_mail": "Send an invoice by email",
+      "build_data_export_job": "Prepare a copy of somebody's data",
+      "fetch_exchange_rates": "Fetch the exchange rates",
+      "answer_message_job": "Answer a message to Claude",
+      "process_scheduled": "Add repeating salary, rent and bills",
+      "remind_of_expiring_attachments": "Remind people of warranties and contracts that end"
+    },
+    "emails": {
+      "some": "Send an email",
+      "other": "Send an email: {name}",
+      "VerifyEmailNotification": "Send a sign-up confirmation",
+      "ResetPasswordNotification": "Send a link for a new password",
+      "WorkspaceInvitation": "Send an invitation to a workspace",
+      "DataExportReady": "Tell somebody that the copy of their data is ready",
+      "AccountDeleted": "Tell somebody that their account is deleted",
+      "FeedbackAnswered": "Send the answer to a message",
+      "AiLimitEmail": "Tell the admins about the limit of Claude"
+    },
+    "timed_title": "Timed work",
+    "timed_text": "When each one last ran",
+    "timed_empty": "Nothing has run yet. It appears here a few minutes after a release.",
+    "timed_failed": "Failed",
+    "timed": {
+      "scheduled_process": "Repeating salary, rent and bills",
+      "account_purge": "Remove closed accounts",
+      "fetch_exchange_rates": "Exchange rates",
+      "transactions_check_balances": "Check the account balances",
+      "analytics_prune": "Clear old usage counts",
+      "admin_close_expired_impersonations": "End support sessions that ran out",
+      "auth_clear_resets": "Clear old links for a new password",
+      "queue_prune_failed": "Clear old failed tasks",
+      "model_prune": "Clear old request keys",
+      "attachments_remind_expiring": "Reminders of warranties and contracts that end"
+    },
+    "every": {
+      "five_minutes": "every five minutes",
+      "hour": "every hour",
+      "day": "every day at {time}",
+      "other": "next on {next}"
+    }
+  }
+}

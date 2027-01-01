@@ -1,0 +1,78 @@
+{
+  "announcements": {
+    "see": "See it",
+    "close": "Close",
+    "admin": {
+      "text": "A line at the top of the app, for news or planned work",
+      "new": "New announcement",
+      "change_title": "Change an announcement",
+      "change_text": "It changes for everybody who has not closed it. Whoever closed it does not see it again.",
+      "in_ar": "In Arabic",
+      "in_en": "In English",
+      "audience_label": "Who sees it",
+      "audience": {
+        "all": "Everyone",
+        "personal": "Personal accounts",
+        "freelance": "Freelance accounts",
+        "company": "Company accounts"
+      },
+      "opens": "Opens",
+      "opens_nothing": "Nothing",
+      "starts": "From",
+      "starts_hint": "Empty: as soon as it is published",
+      "ends": "Until",
+      "ends_hint": "Empty: until you end it",
+      "zone": "Times are in the time zone of this browser: {zone}.",
+      "publish": "Publish",
+      "save_draft": "Save as draft",
+      "to_draft": "Make it a draft again",
+      "preview": "How it looks in the app",
+      "preview_empty": "Your text appears here",
+      "preview_text": "Everyone can close it, and it does not come back.",
+      "before": "Before",
+      "empty": "Nothing has been announced yet.",
+      "from_until": "{from} to {until}",
+      "from": "from {from}",
+      "until": "until {until}",
+      "open_end": "until you end it",
+      "seen": "seen by {count}",
+      "closed": "closed by {count}",
+      "state": {
+        "draft": "Draft",
+        "planned": "Planned",
+        "showing": "Showing",
+        "ended": "Ended"
+      },
+      "change": "Change",
+      "end": "End now",
+      "delete": "Delete",
+      "delete_title": "Delete this announcement?",
+      "delete_text": "It goes for good, with how many people saw it. This cannot be undone.",
+      "delete_lost": "We could not see whether it was deleted. Look at the list before you try again.",
+      "end_lost": "We could not see whether it ended. The list shows how it is now.",
+      "lost": "We could not see whether this was saved. Look at the list before you send it again.",
+      "orphaned": "This announcement was deleted. What you typed is still here, and you can save it as a new one.",
+      "errors": {
+        "text": "To publish, write it in both languages.",
+        "any_text": "Write it in one language at least.",
+        "moment": "Type the whole date and time, or leave it empty.",
+        "order": "It must end after it starts.",
+        "past": "This time has passed already."
+      },
+      "about": {
+        "publish": "Publish an announcement",
+        "draft": "Save an announcement as a draft",
+        "end": "End an announcement",
+        "delete": "Delete an announcement"
+      },
+      "done": {
+        "published": "People see it now.",
+        "planned": "It is published and shows from the time you chose.",
+        "draft": "Saved as a draft. Nobody sees it.",
+        "saved": "Saved.",
+        "ended": "It ended. Nobody sees it any more.",
+        "deleted": "The announcement is deleted."
+      }
+    }
+  }
+}

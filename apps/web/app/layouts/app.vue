@@ -17,6 +17,7 @@ const nav = useAppNav()
 const toasts = useToasts()
 const describe = useApiErrorMessage()
 const installer = useInstall()
+const topLine = topLineComponent()
 
 const moreOpen = ref(false)
 const moreId = useId()
@@ -146,6 +147,7 @@ async function signOut(): Promise<void> {
 
       <template #banner>
         <ShellImpersonationBanner />
+        <component :is="topLine" v-if="topLine" />
       </template>
 
       <ShellEmailNotice />
