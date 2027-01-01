@@ -108,10 +108,25 @@ paths:
       summary: Change, publish, take back or end an announcement
       description: >-
         Only what is sent changes. One that is published changes for everybody who has not closed it; who closed it does not see it
-        again. To end one early, send the present moment as `ends_at`. `is_published: false` makes it a draft again. In the audit
+        again. To end one early, send `ends_now: true`. `is_published: false` makes it a draft again. In the audit
         log as `announcement.updated`, unless nothing changed.
       security: [{ session: [] }]
-      requestBody: { $ref: "#/components/requestBodies/SaveAnnouncement" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/SaveAnnouncement" }
+                - type: object
+                  properties:
+                    ends_now:
+                      type: boolean
+                      enum: [true]
+                      description: >-
+                        Ends it at this moment, by the clock of the server, whether it shows or is planned. `ends_at` is then that moment, for a
+                        planned one before its `starts_at`. One that has ended stays as it is. A validation error for a draft, and together with
+                        `ends_at`.
       responses:
         "200": { $ref: "#/components/responses/AdminAnnouncement" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
@@ -135,20 +150,7 @@ components:
       required: true
       content:
         application/json:
-          schema:
-            type: object
-            properties:
-              text_ar: { type: [string, "null"], maxLength: 200, description: "One line of plain text. Needed to publish, as `text_en` is." }
-              text_en: { type: [string, "null"], maxLength: 200 }
-              audience: { $ref: "#/components/schemas/AnnouncementAudience" }
-              opens:
-                type: [string, "null"]
-                maxLength: 100
-                pattern: "^/app(/[A-Za-z0-9-]+)+$"
-                description: "The page of the app that it opens, such as `/app/invoices`, without a language or a query. Null: it opens nothing."
-              starts_at: { type: [string, "null"], format: date-time, description: "With a timezone. Null: from the moment it is published." }
-              ends_at: { type: [string, "null"], format: date-time, description: "With a timezone, after `starts_at`. Null: until it is ended." }
-              is_published: { type: boolean }
+          schema: { $ref: "#/components/schemas/SaveAnnouncement" }
 
   responses:
     ImpersonationForbidden:
@@ -168,6 +170,20 @@ components:
               data: { $ref: "#/components/schemas/AdminAnnouncement" }
 
   schemas:
+    SaveAnnouncement:
+      type: object
+      properties:
+        text_ar: { type: [string, "null"], maxLength: 200, description: "One line of plain text. Needed to publish, as `text_en` is." }
+        text_en: { type: [string, "null"], maxLength: 200 }
+        audience: { $ref: "#/components/schemas/AnnouncementAudience" }
+        opens:
+          type: [string, "null"]
+          maxLength: 100
+          pattern: "^/app(/[A-Za-z0-9-]+)+$"
+          description: "The page of the app that it opens, such as `/app/invoices`, without a language or a query. Null: it opens nothing."
+        starts_at: { type: [string, "null"], format: date-time, description: "With a timezone. Null: from the moment it is published." }
+        ends_at: { type: [string, "null"], format: date-time, description: "With a timezone, after `starts_at`. Null: until it is ended." }
+        is_published: { type: boolean }
     AnnouncementAudience:
       type: string
       enum: [all, personal, freelance, company]

@@ -22,7 +22,7 @@ final class SaveAnnouncement
 
     /**
      * @param  string|null  $id  null for a new one
-     * @param  array<string, mixed>  $data  the fields of the model and `is_published`; only what is sent changes
+     * @param  array<string, mixed>  $data  the fields of the model, `is_published` and `ends_now`; only what is sent changes
      * @return string the id
      *
      * @throws ValidationException
@@ -33,13 +33,17 @@ final class SaveAnnouncement
             $announcement = $id === null ? new Announcement(['created_by' => $admin->id]) : Announcement::query()->lockForUpdate()->findOrFail($id);
             $wasPublished = $announcement->published_at !== null;
             $isPublished = $data['is_published'] ?? $wasPublished;
-            unset($data['is_published']);
+            $endsNow = $data['ends_now'] ?? false;
+            unset($data['is_published'], $data['ends_now']);
 
             $announcement->fill($data);
             if ($isPublished !== $wasPublished) {
                 $announcement->published_at = $isPublished ? now() : null;
             }
             $this->ensureComplete($announcement);
+            if ($endsNow) {
+                $this->end($announcement, $wasPublished && $isPublished);
+            }
             if ($announcement->exists && ! $announcement->isDirty()) {
                 return $announcement->id;
             }
@@ -56,6 +60,17 @@ final class SaveAnnouncement
         });
     }
 
+    /** At this moment, which for a planned one is before it starts. One that has ended keeps its end. */
+    private function end(Announcement $announcement, bool $isPublished): void
+    {
+        if (! $isPublished) {
+            throw ValidationException::withMessages(['ends_now' => __('announcements::errors.draft_cannot_end')]);
+        }
+        if ($announcement->state() !== 'ended') {
+            $announcement->ends_at = now()->startOfSecond();
+        }
+    }
+
     /** What the fields must be together, whichever of them were sent. */
     private function ensureComplete(Announcement $announcement): void
     {
@@ -67,7 +82,8 @@ final class SaveAnnouncement
                 }
             }
         }
-        if ($announcement->starts_at !== null && $announcement->ends_at !== null && ! $announcement->ends_at->isAfter($announcement->starts_at)) {
+        // Only when one of the two is set: a planned one that was ended keeps the start it never reached.
+        if ($announcement->isDirty(['starts_at', 'ends_at']) && $announcement->starts_at !== null && $announcement->ends_at !== null && ! $announcement->ends_at->isAfter($announcement->starts_at)) {
             $errors['ends_at'] = __('announcements::errors.ends_before_start');
         }
         if ($errors !== []) {

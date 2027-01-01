@@ -33,6 +33,7 @@ final class SaveAnnouncementRequest extends FormRequest
             'starts_at' => $moment,
             'ends_at' => $moment,
             'is_published' => ['sometimes', 'required', 'boolean'],
+            'ends_now' => $this->isMethod('PATCH') ? ['sometimes', 'bail', 'boolean', 'accepted', 'missing_with:ends_at'] : ['prohibited'],
         ];
     }
 
@@ -47,6 +48,9 @@ final class SaveAnnouncementRequest extends FormRequest
         }
         if (array_key_exists('is_published', $data)) {
             $data['is_published'] = $this->boolean('is_published');
+        }
+        if (array_key_exists('ends_now', $data)) {
+            $data['ends_now'] = $this->boolean('ends_now');
         }
 
         return $data;

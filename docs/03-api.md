@@ -232,7 +232,7 @@ admin/feedback             GET, GET /admin/feedback/summary, GET, PATCH /admin/f
                            (the first two take filter[user_id])  POST /admin/feedback/{id}/answer
 GET  /admin/ai             ?month=2026-12: cost and use of Claude (ai.yaml)
                            PATCH /admin/ai/settings, GET /admin/users/{id}/ai
-admin/announcements        CRUD
+admin/announcements        CRUD, PATCH { ends_now: true } ends one by the server's clock
 GET  /admin/system         queue, emails, files, services and timed work
                            GET /admin/system/failed-tasks, DELETE /admin/system/failed-tasks/{id}
                            POST /admin/system/failed-tasks/{id}/retry | /admin/system/failed-tasks/retry (all)

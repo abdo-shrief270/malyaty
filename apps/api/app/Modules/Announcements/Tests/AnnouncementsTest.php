@@ -210,6 +210,38 @@ describe('in the panel', function () {
         panel()->patchJson("{$this->url}/{$id}", ['starts_at' => null, 'ends_at' => null, 'opens' => null])->assertOk()->assertContract()->assertJsonPath('data.starts_at', null)->assertJsonPath('data.opens', null);
     });
 
+    it('ends one that shows or is planned by the clock of the server', function () {
+        $shows = announcementOf(['starts_at' => now(), 'ends_at' => now()->addDay()]);
+        $planned = announcementOf(['starts_at' => now()->addDay()]);
+        asSuperAdmin();
+        $end = fn (Announcement $announcement, array $more = []) => panel()->patchJson("{$this->url}/{$announcement->id}", ['ends_now' => true, ...$more]);
+
+        foreach ([$shows, $planned] as $announcement) {
+            $end($announcement)->assertOk()->assertContract()->assertJsonPath('data.state', 'ended')->assertJsonPath('data.ends_at', '2026-12-31T10:00:00Z');
+        }
+        expect(lastAudit('announcement.updated')->changes)->toEqual(['ends_at' => ['old' => null, 'new' => '2026-12-31T10:00:00Z']]);
+        // Again changes nothing, and its words can still be corrected.
+        $this->travel(1)->hours();
+        $end($planned)->assertOk()->assertJsonPath('data.ends_at', '2026-12-31T10:00:00Z');
+        expect(AdminAuditLog::query()->where('action', 'announcement.updated')->count())->toBe(2);
+        panel()->patchJson("{$this->url}/{$planned->id}", ['text_en' => 'Corrected', 'starts_at' => $planned->starts_at->toIso8601ZuluString()])->assertOk();
+        panel()->patchJson("{$this->url}/{$planned->id}", ['starts_at' => now()->addDays(2)->toIso8601ZuluString()])->assertValidationFailed(['ends_at']);
+        $this->travel(2)->days();
+        expect(($this->current)())->toBeNull();
+    });
+
+    it('ends no draft, and not at two moments', function () {
+        $draft = announcementOf(['published_at' => null]);
+        $shows = announcementOf();
+        asSuperAdmin();
+        $refused = [[$draft, []], [$draft, ['is_published' => true]], [$shows, ['is_published' => false]], [$shows, ['ends_at' => '2027-01-02T09:00:00Z']], [$shows, ['ends_at' => null]], [$shows, ['ends_now' => false]], [$shows, ['ends_now' => 'x']]];
+        foreach ($refused as [$announcement, $with]) {
+            panel()->patchJson("{$this->url}/{$announcement->id}", ['ends_now' => true, ...$with])->assertValidationFailed(['ends_now'])->assertContract();
+        }
+        panel()->postJson($this->url, ['text_en' => 'x', 'ends_now' => true])->assertValidationFailed(['ends_now']);
+        expect($shows->refresh()->state())->toBe('showing')->and($draft->refresh()->ends_at)->toBeNull();
+    });
+
     it('deletes one with who saw it', function () {
         $announcement = announcementOf();
         AnnouncementPerson::query()->create(['announcement_id' => $announcement->id, 'user_id' => $this->person->id, 'seen_at' => now()]);
