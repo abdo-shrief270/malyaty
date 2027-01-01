@@ -28,7 +28,7 @@ function slowly(string $workspaceId, string $userId, string $today, string $unti
     $accounts = array_column($row(DB::select("select id, currency, current_balance_amount as balance from accounts where workspace_id = ? and deleted_at is null and not is_archived and include_in_safe_to_spend and type <> 'credit_card' and (visibility = 'workspace' or owner_user_id = ?)", [$workspaceId, $userId])), null, 'id');
     $worth = fn (int $amount, string $currency): int => $currency === 'EGP' ? $amount : $amount * ($rates[$currency] ?? 0);
 
-    $occurrences = $row(DB::select("select o.due_on, o.amount, o.currency, i.account_id, i.direction, i.kind, i.title from scheduled_occurrences o join scheduled_items i on i.id = o.scheduled_item_id where o.workspace_id = ? and o.status = 'open' and o.transaction_id is null and i.status = 'active' and i.deleted_at is null", [$workspaceId]));
+    $occurrences = $row(DB::select("select o.due_on, o.amount, o.currency, i.account_id, o.direction from scheduled_occurrences o join scheduled_items i on i.id = o.scheduled_item_id where o.workspace_id = ? and o.status = 'open' and o.transaction_id is null and i.status = 'active' and i.deleted_at is null", [$workspaceId]));
     $transactions = $row(DB::select("select t.occurred_on, t.amount, t.currency, t.account_id, t.direction, t.status, exists (select 1 from due_payments p where p.transaction_id = t.id) as pays from transactions t where t.workspace_id = ? and t.deleted_at is null and t.status in ('pending', 'draft')", [$workspaceId]));
     $dues = $row(DB::select("select d.due_on, d.direction, d.currency, d.amount - coalesce((select sum(p.amount) from due_payments p join transactions t on t.id = p.transaction_id where p.due_id = d.id and t.status <> 'void' and t.deleted_at is null), 0) as amount from dues d where d.workspace_id = ? and d.deleted_at is null and d.due_on is not null and d.status in ('open', 'partial')", [$workspaceId]));
 
@@ -80,6 +80,16 @@ it('has the balances that a slow count has, for each member', function (int $see
         repeatingItem($workspace, $account, [
             'kind' => $kind, 'title' => "Item {$n}", 'amount' => money($random->getInt(1, 90000), $account->currency), 'posting_mode' => $kind === 'variable_bill' ? 'confirm' : $one(['auto', 'confirm']),
             'schedule' => ['frequency' => $one(['weekly', 'monthly', 'yearly']), 'interval' => $random->getInt(1, 3), 'starts_on' => $day(-20, 60), 'total_occurrences' => $one([null, 3])],
+        ], $user);
+    }
+    for ($n = 0; $n < 6; $n++) {
+        [$account, $user] = $mine();
+        repeatingItem($workspace, $account, [
+            ...$one([
+                ['kind' => 'gameya', 'amount' => money($random->getInt(1, 9000), $account->currency), 'turn' => $random->getInt(1, 5)],
+                ['kind' => 'loan', 'direction' => $one(['inflow', 'outflow']), 'loan' => ['principal' => money($random->getInt(1000, 90000), $account->currency), 'annual_rate' => '12', 'method' => 'reducing']],
+            ]),
+            'title' => "Plan {$n}", 'posting_mode' => $one(['auto', 'confirm']), 'schedule' => ['frequency' => 'monthly', 'starts_on' => $day(-20, 30), 'total_occurrences' => 5],
         ], $user);
     }
     Carbon::setTestNow('2026-02-15 10:00:00');
@@ -160,8 +170,8 @@ it('answers a year with 500 items quickly', function () {
         };
         $copy('scheduled_items', 'id', '');
         // The last letters of their ids are different, and there are 18 of each item.
-        DB::insert("insert into scheduled_occurrences (id, workspace_id, scheduled_item_id, due_on, amount, currency, status, created_at, updated_at)
-            select lower('01J' || lpad((row_number() over ())::text, 23, '0')), o.workspace_id, i.id, o.due_on, o.amount, o.currency, o.status, now(), now() from scheduled_occurrences o join scheduled_items i on i.id <> o.scheduled_item_id where o.scheduled_item_id = ?", [$item->id]);
+        DB::insert("insert into scheduled_occurrences (id, workspace_id, scheduled_item_id, due_on, direction, amount, currency, status, created_at, updated_at)
+            select lower('01J' || lpad((row_number() over ())::text, 23, '0')), o.workspace_id, i.id, o.due_on, o.direction, o.amount, o.currency, o.status, now(), now() from scheduled_occurrences o join scheduled_items i on i.id <> o.scheduled_item_id where o.scheduled_item_id = ?", [$item->id]);
     });
     DB::statement('analyze scheduled_items');
     DB::statement('analyze scheduled_occurrences');

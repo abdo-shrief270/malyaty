@@ -23,10 +23,7 @@ final class TransactionsContributor implements ForecastContributor
 
     public function movements(Window $window): iterable
     {
-        $transactions = Transaction::query()->visibleTo($window->userId)->where('occurred_on', '<=', $window->until)
-            ->where(fn (Builder $any) => $any->where('status', Transaction::PENDING)
-                ->orWhere(fn (Builder $draft) => $draft->where('status', Transaction::DRAFT)->whereIn('id', DuePayment::query()->select('transaction_id'))))
-            ->with(['contact:id,name', 'lines.category:id,name'])->get();
+        $transactions = self::waiting($window)->with(['contact:id,name', 'lines.category:id,name'])->get();
         if ($transactions->isEmpty()) {
             return;
         }
@@ -59,6 +56,18 @@ final class TransactionsContributor implements ForecastContributor
                 isPayday: $item !== null && ScheduledContributor::isPayday($item->kind),
             );
         }
+    }
+
+    /**
+     * Those that count as recorded before they are.
+     *
+     * @return Builder<Transaction>
+     */
+    public static function waiting(Window $window): Builder
+    {
+        return Transaction::query()->visibleTo($window->userId)->where('occurred_on', '<=', $window->until)
+            ->where(fn (Builder $any) => $any->where('status', Transaction::PENDING)
+                ->orWhere(fn (Builder $draft) => $draft->where('status', Transaction::DRAFT)->whereIn('id', DuePayment::query()->select('transaction_id'))));
     }
 
     /** What stands for a transaction in a list. Load `contact` and `lines.category` first. */

@@ -27,7 +27,13 @@ final readonly class CardState
 
     public function used(): Money
     {
-        return $this->money(max($this->ledger->owed(), 0));
+        return $this->money(max($this->owed(), 0));
+    }
+
+    /** What is owed now, in minor units. Below zero when more was paid than that. */
+    public function owed(): int
+    {
+        return $this->ledger->owed();
     }
 
     /** The bank keeps the whole of a purchase from the limit, also when its payments come month by month. */

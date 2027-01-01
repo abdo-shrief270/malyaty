@@ -41,7 +41,7 @@ function contributeLater(Closure $movements, string $permission = 'transactions.
 function cardStatement(string $on, int $full, int $minimum = 0): Closure
 {
     return fn (Window $window) => [new Movement(
-        plannedOn: $on, amount: Money::of(-($window->cardInFull ? $full : $minimum), 'EGP'), group: Movement::CARD, kind: 'card_statement', record: ['card_statement', 'cs-'.$on], title: 'Nile Bank card',
+        plannedOn: $on, amount: Money::of(-($window->cardInFull ? $full : $minimum), 'EGP'), group: Movement::CARD, kind: 'card_statement', record: ['credit_card', 'cs-'.$on], title: 'Nile Bank card',
     )];
 }
 

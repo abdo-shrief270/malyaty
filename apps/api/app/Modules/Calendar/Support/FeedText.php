@@ -49,8 +49,8 @@ final class FeedText
     {
         return match (true) {
             $movement->occurrenceId !== null => "scheduled_occurrence-{$movement->occurrenceId}",
-            // A goal has a part in each month.
-            $movement->group === Movement::GOALS => implode('-', $movement->record).'-'.substr($movement->plannedOn, 0, 7),
+            // A goal has a part in each month, and a card a payment, also before its statement is closed.
+            in_array($movement->group, [Movement::GOALS, Movement::CARD], true) => implode('-', $movement->record).'-'.substr($movement->plannedOn, 0, 7),
             default => implode('-', $movement->record),
         };
     }

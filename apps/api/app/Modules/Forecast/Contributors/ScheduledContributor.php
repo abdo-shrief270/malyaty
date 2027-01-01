@@ -13,7 +13,10 @@ use App\Modules\Scheduled\Models\ScheduledOccurrence;
 /** The open days of what repeats that nothing was recorded for. */
 final class ScheduledContributor implements ForecastContributor
 {
-    /** The ones that come again and again on their day. A loan that is paid back or the turn in a gam'eya is not. */
+    /**
+     * The ones that come again and again on their day, so that the money has to last until the next. A loan that is paid back comes too, but is not what somebody
+     * lives on, and the turn of a gam'eya comes once: days until it would be far too many.
+     */
     private const array PAYDAYS = ['salary', 'recurring_income'];
 
     public function permission(): string
@@ -30,10 +33,11 @@ final class ScheduledContributor implements ForecastContributor
             ->leftJoin('contacts as contact', 'contact.id', '=', 'item.contact_id')
             ->toBase()->get([
                 'scheduled_occurrences.id', 'scheduled_occurrences.due_on', 'scheduled_occurrences.amount', 'scheduled_occurrences.currency', 'item.id as item_id',
-                'item.kind', 'item.direction', 'item.title', 'item.account_id', 'item.contact_id', 'contact.name as contact_name',
+                'scheduled_occurrences.direction', 'item.kind', 'item.title', 'item.account_id', 'item.contact_id', 'contact.name as contact_name',
             ]));
 
         foreach ($rows as $row) {
+            // Of the day, not of the item: the turn of a gam'eya comes in.
             $isIncome = $row->direction === ScheduledItem::INFLOW;
             yield new Movement(
                 plannedOn: $row->due_on,
@@ -56,7 +60,8 @@ final class ScheduledContributor implements ForecastContributor
     public static function group(string $kind, bool $isIncome): string
     {
         return match (true) {
-            $kind === 'gameya' => Movement::GAMEYA,
+            $kind === ScheduledItem::GAMEYA => Movement::GAMEYA,
+            in_array($kind, ScheduledItem::DEBTS, true) => Movement::LOANS,
             $isIncome => Movement::INCOME,
             default => Movement::BILLS,
         };

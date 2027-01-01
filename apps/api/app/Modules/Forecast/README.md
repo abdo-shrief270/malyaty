@@ -13,7 +13,7 @@ Calendar and Planning use the same movements, and Calendar also while this modul
 | Add amounts that may be very large | `Support\Sum::of()` |
 
 A contributor gives the amount (above zero when it comes in), the day it was planned for, a group and its record. `Window` says for whom, until when,
-and whether a card is paid in full or with the least. A credit card's statement is a movement without an account, or with the one it is paid from.
+and whether a card is paid in full or with the least. A credit card's statement is a movement without an account (CreditCards, "In the forecast").
 
 ## Rules
 
@@ -25,7 +25,8 @@ and whether a card is paid in full or with the least. A credit card's statement 
   that wait or are drafts, and those count as transactions. Other drafts count nowhere.
 - **A transfer** between two accounts that count is nothing. Of any other one only the side in an account that counts is there.
 - **What is late counts today.** `Movement::$plannedOn` keeps its day.
-- **The next income** is a salary or another income that repeats, after today. What someone owes is not. What goes out on that day is taken off too.
+- **The next income** is a salary or another income that repeats, after today. What someone owes is not, and neither is a loan that is paid back or the turn of a
+  gam'eya. The turn is money in on its day, but it comes once: if it ended the time, somebody would be told to spend by it what has to last until the salary. What goes out on that day is taken off too.
 - **Everything at the rate of today**, and what has no rate is left out and named.
 - **Goals** give what `suggested_monthly` says while the workspace wants them counted: what is left of this month's part now, the next ones on the 1st. Goals is
   not in `requires`, because the forecast works without it: a named exception to golden rule 5.

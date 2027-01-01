@@ -4,6 +4,7 @@ use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Contacts\Actions\RecordDuePayment;
 use App\Modules\Currency\Testing\Rates;
 use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Forecast\Support\Ahead;
 use App\Modules\Forecast\Support\ForecastContributors;
 use App\Modules\Forecast\Support\Movement;
 use App\Modules\Forecast\Support\Window;
@@ -189,13 +190,40 @@ it('tells a contributor for whom, for how long and how the card is paid', functi
     });
     ($this->safe)();
     expect((array) $seen)->toBe(['userId' => $this->workspace->owner_id, 'today' => '2026-12-12', 'until' => '2027-12-12', 'cardInFull' => true, 'withGoals' => false])
-        ->and(Movement::GROUPS)->toHaveCount(7);
+        ->and(Movement::GROUPS)->toHaveCount(8);
 });
 
 it('stays within a number that a client can hold', function () {
     $most = 9007199254740991;
     for ($i = 0; $i < 5; $i++) {
-        contributeLater(fn () => array_map(fn (int $n) => new Movement('2026-12-13', Money::of(-$most, 'EGP'), Movement::CARD, 'card_statement', ['card_statement', (string) $n]), range(1, 2000)));
+        contributeLater(fn () => array_map(fn (int $n) => new Movement('2026-12-13', Money::of(-$most, 'EGP'), Movement::CARD, 'card_statement', ['credit_card', (string) $n]), range(1, 2000)));
     }
     expect(abs(($this->safe)()['amount']['amount']))->toBeLessThanOrEqual($most);
+});
+
+it('counts a gameya by the direction of each day, and its turn is no payday', function () {
+    Carbon::setTestNow('2026-12-12 10:00:00');
+    monthly($this->workspace, $this->bank, 'With the neighbours', 200000, '2026-12-26', 'gameya', ['turn' => 2, 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-12-26', 'total_occurrences' => 5]]);
+    monthly($this->workspace, $this->bank, 'Salary', 2200000, '2027-02-20', 'salary');
+    monthly($this->workspace, $this->bank, 'Sofa', 50000, '2026-12-20', 'installment', ['schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-12-20', 'total_occurrences' => 3]]);
+    repeatingItem($this->workspace, $this->bank, ['kind' => 'loan', 'direction' => 'inflow', 'title' => 'Lent to Hany',
+        'loan' => ['principal' => money(90000), 'annual_rate' => '0', 'method' => 'flat'], 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-12-22', 'total_occurrences' => 3]]);
+
+    $data = ($this->safe)();
+    // Two of its payments until the salary, and nothing of the 10,000 that come in between.
+    expect($data['until'])->toBe(['on' => '2027-02-20', 'reason' => 'income', 'title' => 'Salary'])
+        ->and(($this->groups)($data))->toBe(['gameya' => [400000, 2], 'loans' => [150000, 3]])
+        ->and(array_map(fn (array $one) => [$one['on'], $one['group'], $one['direction'], $one['amount']['amount']], $data['coming_up']))->toBe([
+            ['2026-12-20', 'loans', 'out', 50000], ['2026-12-22', 'loans', 'in', 30000], ['2026-12-26', 'gameya', 'out', 200000], ['2027-01-20', 'loans', 'out', 50000], ['2027-01-22', 'loans', 'in', 30000],
+        ]);
+    $points = array_column(($this->client)()->getJson('/api/v1/forecast?months=2')->assertOk()->json('data.points'), 'balance', 'on');
+    expect($points['2027-01-26']['amount'] - $points['2027-01-25']['amount'])->toBe(1000000 - 200000);
+
+    // The same while the day waits as a transaction.
+    Carbon::setTestNow('2027-01-26 10:00:00');
+    $this->artisan('scheduled:process --all')->assertSuccessful();
+    $coming = Tenants::within($this->workspace, fn () => array_filter(app(Ahead::class)->until('2027-01-31')->movements, fn (Movement $one) => $one->group === Movement::GAMEYA), as: $this->workspace->owner);
+    expect(array_map(fn (Movement $one) => [$one->plannedOn, $one->amount->amount, $one->record[0], $one->isPayday], array_values($coming)))->toEqualCanonicalizing([
+        ['2026-12-26', -200000, 'scheduled_occurrence', false], ['2027-01-26', -200000, 'transaction', false], ['2027-01-26', 1000000, 'transaction', false],
+    ]);
 });

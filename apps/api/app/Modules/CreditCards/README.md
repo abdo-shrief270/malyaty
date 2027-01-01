@@ -43,8 +43,18 @@ before the account is held. `Tests/ConcurrencyTest.php` tries this with real pro
 
 | Need | Use |
 |---|---|
-| Cards with what is to pay and by when (calendar, forecast, safe-to-spend) | `Support\Cards::visibleTo($userId)`: for each `toPay()` (`left`, `minimum`, `statement->due_on`), `overdue()`, `used()`, `available()`, `openFrom`, `closesOn` |
+| Cards with what is to pay and by when | `Support\Cards::visibleTo($userId)`: for each `toPay()` (`left`, `minimum`, `statement->due_on`), `overdue()`, `used()`, `available()`, `openFrom`, `closesOn` |
 | What is owed on cards (net worth) | the balances of the accounts. What instalments still keep: `Scheduled\Support\OpenDebt` |
 | Tell somebody | `Events\CardStatementClosed` and `Events\CardPaymentDue` (three days before), once for each statement, after the commit, with ids. Each says who may be told. Nobody listens yet |
 
-There is no `ForecastContributor` interface yet, so the manifest names none.
+## In the forecast
+
+`Contributors\StatementsContributor` says what is to pay for each card (Forecast is not in `requires`, because cards work without it):
+
+- **The last statement** on its day, as far as it is left, in full or the least, as the settings of the forecast say. A late one counts today.
+- **Every statement to come**, as an estimate on its day to pay: what the card owes now and no closed statement has, and what is planned on the card until it closes (instalments,
+  subscriptions, transactions that wait). With the least, what stays is in the next one. Interest and fees are not in it.
+- **An instalment counts there and nowhere else.** Its own day is shown and does not count, because the card is no account that counts.
+- **A payment that waits** (a pending transfer onto the card) is a movement of its own, so the statement has only the rest. It is for the oldest one, whatever its day.
+- **A what-if** that changes or leaves out something planned on a card changes no statement.
+- A card without settings has no day to pay and is in no number.

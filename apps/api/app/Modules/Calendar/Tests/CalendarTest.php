@@ -12,6 +12,7 @@ use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Support\Carbon;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-12 10:00:00');
@@ -129,3 +130,18 @@ it('knows the day it is in the workspace', function (string $zone, string $now, 
     ['Pacific/Honolulu', '2026-12-31 05:00:00', '2026-12-30'], ['Pacific/Tongatapu', '2026-12-30 12:00:00', '2026-12-31'],
     ['Africa/Cairo', '2026-04-23 21:30:00', '2026-04-23'], ['Africa/Cairo', '2026-04-24 21:30:00', '2026-04-25'],
 ]);
+
+it('shows both ways of a gameya, and a card with what is on it', function () {
+    Features::enable($this->workspace, 'credit_cards');
+    monthly($this->workspace, $this->bank, "Gam'eya", 200, '2026-12-26', 'gameya', ['turn' => 1, 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-12-26', 'total_occurrences' => 5]]);
+    $card = cardOf($this->workspace, ['statement_day' => 10, 'due_day' => 25], 690, ['name' => 'Nile Bank card']);
+    monthly($this->workspace, $card, 'Fridge', 90, '2026-12-20', 'card_installment', ['schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-12-20', 'total_occurrences' => 3]]);
+
+    $data = ($this->calendar)();
+    expect(($this->short)($data))->toBe([
+        '2026-12-20' => [['Fridge', -90, false]],
+        '2026-12-25' => [['Nile Bank card', -690, false]],
+        '2026-12-26' => [["Gam'eya", 1000, false], ["Gam'eya", -200, false]],
+    ])->and($data)->toMatchArray(['still_in' => money(1000), 'still_out' => money(890)])
+        ->and(($this->short)(($this->calendar)('2027-01-25', '2027-01-25')))->toBe(['2027-01-25' => [['Nile Bank card', -90, false]]]);
+});

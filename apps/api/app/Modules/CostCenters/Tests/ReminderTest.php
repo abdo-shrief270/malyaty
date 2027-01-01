@@ -232,7 +232,7 @@ it('names a shared repeating item, and shows it to who may see it', function () 
     // Everybody reads the reminder, so not even its owner can name a private one.
     $post($hidden->id, $member)->assertValidationFailed(['scheduled_item_id']);
     $post($hidden->id)->assertValidationFailed(['scheduled_item_id']);
-    Features::disable($this->workspace, 'scheduled');
+    Features::disable($this->workspace, 'planning', 'forecast', 'calendar', 'scheduled');
     expect(($this->list)()[0]['scheduled_item'])->toBeNull();
     $post($item->id)->assertValidationFailed(['scheduled_item_id']);
     // What it has it keeps.

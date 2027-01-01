@@ -7,10 +7,11 @@
 #   dues              those with a day, in both directions, as far as nobody paid them or recorded a payment
 #   transactions      pending ones, with the drafts that pay a due. A transfer between two of these accounts moves nothing and is left out
 #   goals             what the goals suggest to put aside each month, only when the settings say so: what is left of this month's part counts today, the others on the 1st
-#   credit cards      from the module `credit_cards`: the full balance or the least, as the settings say
+#   credit cards      what is to pay for each card on its day, in full or the least, as the settings say: what is left of the last statement, and an estimate (`is_estimate`) of each
+#                     one that is not closed yet, from what the card owes now and what is planned on it until then. A card whose days nobody has set is in no number
 #
-# What was expected before today and has not happened counts today. A movement in an account that is not one of those above (what repeats on a credit card) does not
-# count here; the calendar still shows it. One without an account, such as a due, counts.
+# What was expected before today and has not happened counts today. A movement in an account that is not one of those above does not
+# count here; the calendar still shows it. What is planned on a credit card, such as instalments, is one of these, because it is paid with the statement of the card. One without an account, such as a due, counts.
 #
 # Everything is read for the caller: two members of a workspace can get different numbers, and what the caller's role does not show them (`dues.view`,
 # `goals.view`) is in none. Amounts of other currencies are converted at the rates of today, also for days to come. A currency without a rate is left out and named in
@@ -140,9 +141,10 @@ components:
             can: { type: object, required: [update], additionalProperties: false, properties: { update: { type: boolean } } }
     ForecastGroup:
       type: string
-      enum: [income, bills, card, gameya, dues, goals, waiting]
+      enum: [income, bills, card, gameya, loans, dues, goals, waiting]
       description: >-
-        `income` and `bills` are what repeats, in and out. `waiting` is a transaction that waits to be confirmed and belongs to none of the others. `dues` and `gameya` go both ways.
+        `income` and `bills` are what repeats, in and out. `waiting` is a transaction that waits to be confirmed and belongs to none of the others. `loans` are loans with a plan and what is
+        paid in instalments. `dues`, `gameya` and `loans` go both ways: the turn of a gam'eya comes in.
     ForecastMovement:
       type: object
       description: Money that is expected to move on a day.
@@ -169,7 +171,7 @@ components:
         account_id: { type: [string, "null"], description: "Null when it is not known yet, as for a due." }
         record:
           type: object
-          description: "What it comes from: `scheduled_occurrence`, `transaction`, `due`, `goal`, `card_statement`. Ignore a type you do not know."
+          description: "What it comes from: `scheduled_occurrence`, `transaction`, `due`, `goal`, `credit_card` with the id of its account (`GET /accounts/{id}/card`). Ignore a type you do not know."
           required: [type, id]
           additionalProperties: false
           properties: { type: { type: string }, id: { type: string } }
@@ -178,7 +180,7 @@ components:
         counts: { type: boolean, description: "Whether it changes the money this file is about. False for one in an account that does not count, such as a credit card, and for one without a rate." }
     ForecastNextIncome:
       type: object
-      description: The next salary or other income that repeats. A due somebody may pay late is none.
+      description: The next salary or other income that repeats. A due somebody may pay late is none, and neither is the turn of a gam'eya, which comes once, or a loan that is paid back.
       required: [on, title]
       additionalProperties: false
       properties: { on: { type: string, format: date }, title: { type: [string, "null"] } }

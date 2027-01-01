@@ -15,6 +15,9 @@ final readonly class Movement
 
     public const string GAMEYA = 'gameya';
 
+    /** Loans and what is paid in instalments. */
+    public const string LOANS = 'loans';
+
     public const string DUES = 'dues';
 
     public const string GOALS = 'goals';
@@ -23,7 +26,7 @@ final readonly class Movement
     public const string WAITING = 'waiting';
 
     /** In the order in which they are shown. */
-    public const array GROUPS = [self::INCOME, self::BILLS, self::CARD, self::GAMEYA, self::DUES, self::GOALS, self::WAITING];
+    public const array GROUPS = [self::INCOME, self::BILLS, self::CARD, self::GAMEYA, self::LOANS, self::DUES, self::GOALS, self::WAITING];
 
     /**
      * @param  string  $plannedOn  Y-m-d. What was meant for a day before today counts today: see on()

@@ -42,7 +42,15 @@ final readonly class StatementState
         $owed = max($this->balance, 0);
         $this->paid = min($owed, $cameIn);
         $this->left = $owed - $this->paid;
-        $this->minimum = (int) bcadd(bcdiv(bcadd(bcmul((string) $owed, $statement->min_payment_percent, 2), '99.99', 2), '100', 4), '0', 0);
+        $this->minimum = self::least($owed, $statement->min_payment_percent);
+    }
+
+    /**
+     * @param  numeric-string  $percent
+     */
+    public static function least(int $owed, string $percent): int
+    {
+        return (int) bcadd(bcdiv(bcadd(bcmul((string) $owed, $percent, 2), '99.99', 2), '100', 4), '0', 0);
     }
 
     public function status(): string

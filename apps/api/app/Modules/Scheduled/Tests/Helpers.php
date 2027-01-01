@@ -3,8 +3,8 @@
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Auth\Models\User;
 use App\Modules\Categories\Support\SystemCategories;
-use App\Modules\Kernel\Money\Money;
 use App\Modules\Scheduled\Actions\CreateScheduledItem;
+use App\Modules\Scheduled\Http\Requests\SaveScheduledItemRequest;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Tenancy\Models\Workspace;
@@ -26,9 +26,10 @@ function repeating(Account $account, array $data = []): array
 
 function repeatingItem(Workspace $workspace, Account $account, array $data = [], ?User $by = null): ScheduledItem
 {
-    $data = repeating($account, $data);
+    // A loan says what was borrowed, and not what each payment is.
+    $data = SaveScheduledItemRequest::withMoney(array_diff_key(repeating($account, $data), isset($data['loan']) ? ['amount' => 1] : []));
 
-    return Tenants::within($workspace, fn () => app(CreateScheduledItem::class)->handle([...$data, 'amount' => Money::fromArray($data['amount'])]), as: $by ?? $workspace->owner)->refresh();
+    return Tenants::within($workspace, fn () => app(CreateScheduledItem::class)->handle($data), as: $by ?? $workspace->owner)->refresh();
 }
 
 /** The body of a loan of 1,000.00 at 12% a year, paid back in three months from today: 340.02, 340.02 and 340.03. */
