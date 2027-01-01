@@ -56,7 +56,7 @@ abstract class KeptLoader<T> extends WorkRecordLoader<T> {
   T parse(Json json);
 
   @override
-  String get cacheName;
+  String? get cacheName;
 
   @override
   bool get isOfOneWorkspace => false;
