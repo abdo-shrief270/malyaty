@@ -13,6 +13,7 @@ use App\Modules\Feedback\Models\FeedbackItem;
 use App\Modules\Feedback\Support\FeedbackList;
 use App\Modules\Feedback\Support\TypedText;
 use App\Modules\Kernel\Http\Pagination\CursorPage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,11 +24,13 @@ final class AdminFeedbackController
         return CursorPage::respond($list->all($request->filters()), $request, AdminFeedbackResource::class);
     }
 
-    /** What waits for an admin: how many messages in each status, and the newest one nobody sorted yet. */
-    public function summary(): JsonResponse
+    /** What waits for an admin, of everybody or of one person: how many messages in each status, and the newest one nobody sorted yet. */
+    public function summary(ListFeedbackRequest $request): JsonResponse
     {
-        $counts = FeedbackItem::query()->toBase()->selectRaw('status, count(*) as items')->groupBy('status')->pluck('items', 'status');
-        $newest = FeedbackItem::query()->where('status', FeedbackItem::NEW)->orderByDesc('created_at')->orderByDesc('id')->first(['id', 'title', 'kind']);
+        $userId = $request->filters()['user_id'];
+        $items = FeedbackItem::query()->when($userId !== null, fn (Builder $query) => $query->where('user_id', $userId));
+        $counts = $items->clone()->toBase()->selectRaw('status, count(*) as items')->groupBy('status')->pluck('items', 'status');
+        $newest = $items->where('status', FeedbackItem::NEW)->orderByDesc('created_at')->orderByDesc('id')->first(['id', 'title', 'kind']);
 
         return new JsonResponse(['data' => [
             'counts' => array_map(fn (string $status): int => (int) $counts->get($status, 0), array_combine(FeedbackItem::STATUSES, FeedbackItem::STATUSES)),

@@ -54,7 +54,7 @@ it('lists, filters, searches and sorts the messages', function () {
         ->and($ids('search=ONE+minute'))->toBe([$new->id])
         ->and($ids('search=cut+off'))->toBe([$old->id])
         ->and($ids('search=mona@'))->toBe([$old->id])
-        ->and($ids('search=adel&filter[status]=new'))->toBe([])
+        ->and($ids('search=mona+adel&filter[status]=new'))->toBe([])
         // As it is typed.
         ->and($ids('search='.urlencode('0%')))->toBe([$idea->id])
         ->and($ids('search='.urlencode('_')))->toBe([]);
@@ -91,6 +91,29 @@ it('counts what waits', function () {
     panel()->getJson('/api/v1/admin/feedback/summary')->assertOk()->assertContract()->assertExactJson(['data' => [
         'counts' => ['new' => 2, 'planned' => 0, 'done' => 1, 'declined' => 0], 'newest_new' => ['id' => $newest->id, 'title' => 'The newest', 'kind' => 'bug'],
     ]]);
+});
+
+it('lists and counts the messages of one person', function () {
+    [$mona, $karim, $silent] = User::factory()->count(3)->create();
+    $bug = messageOf($mona, ['created_at' => now()->subHour()]);
+    $idea = messageOf($mona, ['kind' => 'idea', 'title' => 'Mine', 'status' => 'planned']);
+    messageOf($karim, ['title' => 'The newest', 'created_at' => now()->addHour()]);
+    asSuperAdmin();
+    $ids = fn (string $user, string $more = ''): array => panel()->getJson("/api/v1/admin/feedback?filter[user_id]={$user}{$more}")->assertOk()->assertContract()->json('data.*.id');
+    $summary = fn (string $user): array => panel()->getJson("/api/v1/admin/feedback/summary?filter[user_id]={$user}")->assertOk()->assertContract()->json('data');
+
+    expect($ids($mona->id))->toBe([$idea->id, $bug->id])
+        ->and($ids($mona->id, '&filter[status]=new'))->toBe([$bug->id])
+        ->and($summary($mona->id))->toBe(['counts' => ['new' => 1, 'planned' => 1, 'done' => 0, 'declined' => 0], 'newest_new' => ['id' => $bug->id, 'title' => 'It does not open', 'kind' => 'bug']]);
+    foreach ([$silent->id, '01jabcdefghjkmnpqrstvwxyz0', 'x'] as $nobody) {
+        expect($ids($nobody))->toBe([])->and($summary($nobody))->toBe(['counts' => ['new' => 0, 'planned' => 0, 'done' => 0, 'declined' => 0], 'newest_new' => null]);
+    }
+    foreach (['', '/summary'] as $path) {
+        foreach (['filter[user_id][]=x', 'filter[user_id]='.str_repeat('a', 27), 'filter[user_id]=a%00b'] as $query) {
+            panel()->getJson("/api/v1/admin/feedback{$path}?{$query}")->assertValidationFailed(['filter.user_id'])->assertContract();
+        }
+        panel()->getJson("/api/v1/admin/feedback{$path}?filter=x")->assertValidationFailed(['filter'])->assertContract();
+    }
 });
 
 it('shows one message with who sent it and from where, and nothing of their money', function () {
@@ -194,18 +217,24 @@ it('sends another answer in place of the last one', function () {
     [$first, $second] = Notification::sent($item->user, FeedbackAnswered::class)->all();
     // The first one, if it is still waiting for the mail server.
     expect($first->shouldSend($item->user))->toBeFalse()->and($second->shouldSend($item->user))->toBeTrue();
+    // They changed their address since, or were suspended.
+    $item->user->forceFill(['email_verified_at' => null])->save();
+    expect($second->shouldSend($item->user))->toBeFalse();
+    $item->user->forceFill(['email_verified_at' => now()])->save();
     $item->user->delete();
     expect($second->shouldSend($item->user))->toBeFalse();
 });
 
-it('keeps an answer to somebody who is suspended or gone, and writes to nobody', function () {
+it('keeps an answer to somebody who is suspended, gone or without a confirmed address, and writes to nobody', function () {
     Notification::fake();
     $suspended = messageOf();
     $suspended->user->delete();
+    // Anybody can sign up with an address that is not theirs.
+    $unconfirmed = messageOf(User::factory()->unverified()->create());
     $gone = FeedbackItem::query()->forceCreate(['kind' => 'idea', 'title' => 'Nobody\'s idea', 'is_public' => true, 'platform' => 'web', 'locale' => 'ar']);
     asSuperAdmin();
 
-    foreach ([$suspended, $gone] as $item) {
+    foreach ([$suspended, $unconfirmed, $gone] as $item) {
         panel()->postJson("/api/v1/admin/feedback/{$item->id}/answer", ['answer' => 'Thank you'])->assertOk()->assertContract()
             ->assertJsonPath('meta.emailed', false)->assertJsonPath('data.answer', 'Thank you');
     }

@@ -122,6 +122,7 @@ paths:
         - { name: search, in: query, required: false, description: "Part of the title or the message, or of the sender's name or email address.", schema: { type: string, maxLength: 100 } }
         - { name: "filter[status]", in: query, required: false, schema: { $ref: "#/components/schemas/FeedbackStatus" } }
         - { name: "filter[kind]", in: query, required: false, schema: { $ref: "#/components/schemas/FeedbackKind" } }
+        - { name: "filter[user_id]", in: query, required: false, description: "The messages this user sent. One that is not there has none.", schema: { $ref: "#/components/schemas/Ulid" } }
         - { name: sort, in: query, required: false, schema: { type: string, enum: [-created_at, created_at, -votes], default: -created_at } }
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
@@ -145,6 +146,8 @@ paths:
       operationId: adminFeedbackSummary
       summary: How many messages there are in each status, and the newest that is new
       security: [{ session: [] }]
+      parameters:
+        - { name: "filter[user_id]", in: query, required: false, description: "Only the messages this user sent. One that is not there has none.", schema: { $ref: "#/components/schemas/Ulid" } }
       responses:
         "200":
           description: ok
@@ -181,6 +184,7 @@ paths:
                           - type: "null"
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdminForbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
 
   /admin/feedback/{id}:
     parameters:
@@ -225,7 +229,7 @@ paths:
       operationId: adminAnswerFeedback
       summary: Answer the sender
       description: >-
-        They read it in the app and get it by email, in their language. Another answer takes the place of the last one and is
+        They read it in the app and get it by email, in their language, if they confirmed their address. Another answer takes the place of the last one and is
         mailed too. The status does not change by it. In the audit log as `feedback.answered`, without the text.
       security: [{ session: [] }]
       requestBody:
@@ -251,7 +255,7 @@ paths:
                     type: object
                     required: [emailed]
                     properties:
-                      emailed: { type: boolean, description: "False when nobody was written to: the sender is suspended or gone." }
+                      emailed: { type: boolean, description: "False when nobody was written to: the sender is suspended or gone, or never confirmed their email address, which may not be theirs then. Except for who is gone, they still read it in the app." }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdminForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }

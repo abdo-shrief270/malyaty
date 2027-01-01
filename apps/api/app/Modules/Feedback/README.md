@@ -9,6 +9,6 @@ and answers. A platform module: a message belongs to a person and not to a works
 - `admin_note` is in the answers of the panel only.
 - `page` goes through `Support\AppPage`: the name of a page, without ids, queries and the tokens of links.
 - An answer is mailed after the commit (`Notifications\FeedbackAnswered`). When the mail leaves it is looked at again: is the
-  person still there, and is this still the answer?
+  person still there, did they confirm this address, and is this still the answer?
 - `AccountData` takes a person's messages and votes into their copy, and removes them with the account. A public idea stays,
   without a person, a workspace, an answer or a note.

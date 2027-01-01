@@ -228,7 +228,7 @@ GET  /admin/modules        GET /admin/audit-log
 GET  /admin/growth?days=7|30|90&account_type=all|personal|freelance
 GET  /admin/users/{id}/activity       GET /admin/workspaces/{id}/activity
 admin/feedback             GET, GET /admin/feedback/summary, GET, PATCH /admin/feedback/{id}
-                           POST /admin/feedback/{id}/answer
+                           (the first two take filter[user_id])  POST /admin/feedback/{id}/answer
 GET  /admin/ai             ?month=2026-12: cost and use of Claude (ai.yaml)
                            PATCH /admin/ai/settings, GET /admin/users/{id}/ai
 admin/announcements        CRUD

@@ -32,14 +32,14 @@ final class FeedbackList
     }
 
     /**
-     * @param  array{search?: string|null, status?: string|null, kind?: string|null, sort?: array{0: string, 1: 'asc'|'desc'}|null}  $filters
+     * @param  array{search?: string|null, status?: string|null, kind?: string|null, user_id?: string|null, sort?: array{0: string, 1: 'asc'|'desc'}|null}  $filters
      * @return Builder<FeedbackItem>
      */
     public function all(array $filters): Builder
     {
         $query = FeedbackItem::query()->withCount('votes')->with('user');
 
-        foreach (['status', 'kind'] as $column) {
+        foreach (['status', 'kind', 'user_id'] as $column) {
             if (($filters[$column] ?? null) !== null) {
                 $query->where($column, $filters[$column]);
             }
