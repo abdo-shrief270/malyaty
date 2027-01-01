@@ -11,7 +11,6 @@ use App\Modules\Forecast\Support\Window;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
-use Illuminate\Support\Facades\DB;
 
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
@@ -58,10 +57,4 @@ function owed(Workspace $workspace, string $direction, int $amount, ?string $day
 function monthly(Workspace $workspace, Account $account, string $title, int $amount, string $startsOn, string $kind = 'recurring_expense', array $data = [], ?User $by = null)
 {
     return repeatingItem($workspace, $account, ['kind' => $kind, 'title' => $title, 'amount' => ['amount' => $amount, 'currency' => $account->currency], 'schedule' => ['frequency' => 'monthly', 'starts_on' => $startsOn], ...$data], $by);
-}
-
-/** Everything the log says about what somebody could read, as one text. */
-function wholeActivityLog(Workspace $workspace): string
-{
-    return DB::table('activity_log')->where('workspace_id', $workspace->id)->get()->toJson();
 }
