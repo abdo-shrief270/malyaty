@@ -398,7 +398,7 @@ class SchedulePreview {
 
   final List<String> days;
 
-  /// How many days are left, when it ends.
+  /// How many there are in all, when it ends; in [restOf] how many are still to come.
   final int? count;
   final String? lastOn;
 
