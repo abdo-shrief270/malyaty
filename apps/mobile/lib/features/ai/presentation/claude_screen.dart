@@ -9,7 +9,8 @@ import '../domain/ai_consent.dart';
 import 'claude_parts.dart';
 import 'claude_providers.dart';
 
-/// "More", Claude: the agreement, and taking it back.
+/// "More", Claude: the agreement, and taking it back. Who agreed to an older text can do that too: their chats are still
+/// there.
 class ClaudeScreen extends ConsumerStatefulWidget {
   const ClaudeScreen({super.key});
 
@@ -67,13 +68,16 @@ class _ClaudeScreenState extends ConsumerState<ClaudeScreen> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(context.t('claude.settings.not_agreed'), style: AppText.body),
-                  const SizedBox(height: AppSpacing.md),
+                  if (!consent.agreedBefore) ...[
+                    Text(context.t('claude.settings.not_agreed'), style: AppText.body),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   ClaudeConsentCard(
                     agreeLabel: context.t('claude.settings.agree'),
                     refuseLabel: context.t('claude.settings.back'),
                     onRefused: () => closePage<void>(context),
                   ),
+                  if (consent.agreedBefore) ..._stopParts(context),
                 ],
               ),
       ),
@@ -105,17 +109,21 @@ class _ClaudeScreenState extends ConsumerState<ClaudeScreen> {
             ),
           ],
         ),
-        FormError(_error),
-        const SizedBox(height: AppSpacing.lg),
-        AppButton(
-          key: const Key('claude-stop'),
-          label: context.t('claude.settings.stop'),
-          kind: AppButtonKind.danger,
-          icon: LucideIcons.trash2,
-          loading: _busy,
-          onPressed: _stop,
-        ),
+        ..._stopParts(context),
       ],
     ),
   );
+
+  List<Widget> _stopParts(BuildContext context) => [
+    FormError(_error),
+    const SizedBox(height: AppSpacing.lg),
+    AppButton(
+      key: const Key('claude-stop'),
+      label: context.t('claude.settings.stop'),
+      kind: AppButtonKind.danger,
+      icon: LucideIcons.trash2,
+      loading: _busy,
+      onPressed: _stop,
+    ),
+  ];
 }

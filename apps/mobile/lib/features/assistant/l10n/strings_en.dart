@@ -20,6 +20,7 @@ const Map<String, String> assistantEn = {
   'assistant.starters.spent': 'I paid 500 for internet',
   'assistant.starters.food': 'How much did I spend on food this month?',
   'assistant.starters.owed': 'Who owes me money?',
+  'assistant.starters.left': 'How much can I spend until my next income?',
   'assistant.starters.account': 'Add a savings account with 10,000',
   'assistant.card.keep': 'Keep it',
   'assistant.card.dismissed': 'Not saved',

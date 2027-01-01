@@ -21,11 +21,12 @@ Future<(Harness, FakeClaude)> _openMore(
   WidgetTester tester, {
   bool available = true,
   bool agreed = false,
-  int version = 1,
+  bool agreedBefore = false,
+  int version = claudeTextVersion,
   String language = 'ar',
 }) async {
   final h = Harness(features: [aiFeature], language: language);
-  final claude = FakeClaude(h.api, available: available, agreed: agreed, version: version);
+  final claude = FakeClaude(h.api, available: available, agreed: agreed, agreedBefore: agreedBefore, version: version);
   await h.pump(tester, small: true);
   await tester.tap(_more);
   await tester.pumpAndSettle();
@@ -100,6 +101,11 @@ void main() {
     }
   });
 
+  test('has the words of the version the API asks for', () {
+    final config = File('../api/app/Modules/Ai/config/ai.php').readAsStringSync();
+    expect(config, contains("'consent_version' => $claudeTextVersion,"));
+  });
+
   test('a text is read the way its first letter is', () {
     expect(writtenDirection('500 للإنترنت'), TextDirection.rtl);
     expect(writtenDirection('500 for النت'), TextDirection.ltr);
@@ -112,7 +118,7 @@ void main() {
       await tapVisible(tester, _row);
       expect(find.text(c('claude.settings.not_agreed')), findsOneWidget);
       await tapVisible(tester, find.byKey(const Key('claude-agree')));
-      expect(h.api.lastBody('PUT /me/ai/consent'), {'version': 1});
+      expect(h.api.lastBody('PUT /me/ai/consent'), {'version': claudeTextVersion});
       expect(h.api.sent('PUT /me/ai/consent').single.headers, isNot(contains('X-Workspace-Id')));
       expect(find.byKey(const Key('claude-agreed')), findsOneWidget);
       expect(find.textContaining('20 ديسمبر 2026'), findsOneWidget);
@@ -140,8 +146,30 @@ void main() {
       expect(_row, findsNothing);
     });
 
+    testWidgets('asks again who agreed to an older text', (tester) async {
+      final (h, _) = await _openMore(tester, agreedBefore: true);
+      await tapVisible(tester, _row);
+      expect(find.text(c('claude.consent.again')), findsOneWidget);
+      expect(find.text(c('claude.settings.not_agreed')), findsNothing);
+      await tapVisible(tester, find.byKey(const Key('claude-agree')));
+      expect(h.api.lastBody('PUT /me/ai/consent'), {'version': claudeTextVersion});
+      expect(find.byKey(const Key('claude-agreed')), findsOneWidget);
+    });
+
+    testWidgets('lets who agreed to an older text delete their chats instead', (tester) async {
+      final (h, _) = await _openMore(tester, agreedBefore: true, language: 'en');
+      await tapVisible(tester, _row);
+      await tapVisible(tester, find.byKey(const Key('claude-stop')));
+      await tester.tap(find.widgetWithText(AppButton, c('claude.settings.stop', language: 'en')).last);
+      await tester.pumpAndSettle();
+      expect(h.api.sent('DELETE /me/ai/consent'), hasLength(1));
+      expect(find.byKey(const Key('claude-again')), findsNothing);
+      expect(find.byKey(const Key('claude-stop')), findsNothing);
+      expect(find.text(c('claude.settings.not_agreed', language: 'en')), findsOneWidget);
+    });
+
     testWidgets('does not let anybody agree to words this app does not have', (tester) async {
-      await _openMore(tester, version: 2);
+      await _openMore(tester, agreedBefore: true, version: claudeTextVersion + 1);
       await tapVisible(tester, _row);
       expect(find.byKey(const Key('claude-text-old')), findsOneWidget);
       expect(find.byKey(const Key('claude-agree')), findsNothing);
@@ -150,8 +178,8 @@ void main() {
     testWidgets('learns of a newer text when it is refused', (tester) async {
       final (h, claude) = await _openMore(tester);
       await tapVisible(tester, _row);
-      claude.consent = consentJson(version: 2);
-      h.api.fails('PUT /me/ai/consent', 409, 'ai_consent_outdated', details: {'version': 2});
+      claude.consent = consentJson(version: claudeTextVersion + 1);
+      h.api.fails('PUT /me/ai/consent', 409, 'ai_consent_outdated', details: {'version': claudeTextVersion + 1});
       await tapVisible(tester, find.byKey(const Key('claude-agree')));
       expect(find.byKey(const Key('claude-text-old')), findsOneWidget);
     });

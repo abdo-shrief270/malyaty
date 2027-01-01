@@ -19,17 +19,28 @@ import '../../support/fakes.dart';
 import '../../support/harness.dart';
 
 /// `AiConsent` of packages/contracts/openapi/ai.yaml.
-Json consentJson({bool available = true, bool agreed = false, int version = 1}) => {
+Json consentJson({
+  bool available = true,
+  bool agreed = false,
+  bool agreedBefore = false,
+  int version = claudeTextVersion,
+}) => {
   'is_available': available,
   'has_agreed': agreed,
+  'agreed_before': agreedBefore,
   'agreed_at': agreed ? '2026-12-20T09:00:00Z' : null,
   'version': version,
 };
 
 /// The routes of ai.yaml on a [FakeApi].
 class FakeClaude {
-  FakeClaude(this.api, {bool available = true, bool agreed = false, int version = 1})
-    : consent = consentJson(available: available, agreed: agreed, version: version) {
+  FakeClaude(
+    this.api, {
+    bool available = true,
+    bool agreed = false,
+    bool agreedBefore = false,
+    int version = claudeTextVersion,
+  }) : consent = consentJson(available: available, agreed: agreed, agreedBefore: agreedBefore, version: version) {
     api
       ..on('GET /me/ai', (_) => _answer())
       ..on('PUT /me/ai/consent', (_) => _set(agreed: true))

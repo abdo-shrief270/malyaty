@@ -17,9 +17,10 @@ const Map<String, String> aiEn = {
 
   // The agreement. Change it together with `claudeTextVersion`.
   'claude.consent.title': 'Claude reads what you send it',
-  'claude.consent.sent': 'Your messages and photos go to Anthropic, the company that makes Claude, with the data needed to answer: accounts, amounts, budgets, goals, what is owed and what repeats, loans between people and shared costs, descriptions, notes, contacts, projects, time and invoices.',
+  'claude.consent.sent': 'Your messages and photos go to Anthropic, the company that makes Claude, with the data needed to answer: accounts, amounts, budgets, goals, what is owed and what repeats, loans between people and shared costs, credit cards and instalments, what you own, your car and its costs, descriptions, notes, contacts, projects, time and invoices. What your zakat comes to goes only when you ask about it.',
   'claude.consent.asks': 'Claude cannot save, change or delete anything without you. You approve each step.',
   'claude.consent.undo': 'You can stop this and delete your chats under "More", then "Claude".',
+  'claude.consent.again': 'Claude can help with more now, so what it gets has changed since you agreed. Nothing is sent until you agree again. Your chats are still here.',
   'claude.consent.old_app': 'This text has changed since your app was made. Update the app, or agree on the website.',
 
   // The page under "More"
