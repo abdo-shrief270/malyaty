@@ -17,6 +17,7 @@ import '../features/people_ledger/people_ledger_feature.dart';
 import '../features/shared_expenses/shared_expenses_feature.dart';
 import '../features/goals/goals_feature.dart';
 import '../features/budgets/budgets_feature.dart';
+import '../features/forecast/forecast_feature.dart';
 import 'feature.dart';
 
 // APPEND-ONLY. This is the one shared file a feature's work package touches (docs/05-work-packages.md).
@@ -52,4 +53,5 @@ final List<Feature> featureRegistry = [
   sharedExpensesFeature,
   goalsFeature,
   budgetsFeature,
+  forecastFeature,
 ];
