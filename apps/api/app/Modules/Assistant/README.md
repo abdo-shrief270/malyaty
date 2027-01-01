@@ -1,6 +1,6 @@
 # Assistant
 
-The chat in which Claude answers from the user's data and prepares changes. A feature module, on by default; an owner can
+The chat in which Claude answers from the user's data and prepares changes, and its look at a month. A feature module, on by default; an owner can
 switch it off. Contract: `/packages/contracts/openapi/assistant.yaml`. It needs a key and the user's agreement (`Ai`).
 
 ## How a message is answered
@@ -13,20 +13,59 @@ A chat belongs to its member alone. Support that acts as a user is refused every
 is deleted, or whose member takes the agreement back, is gone at once: an answer on its way stops before the next request to
 Claude, and no copy of a response is kept, which is why these routes do without the `idempotent` middleware.
 
+## Photos
+
+A message can come with one photo, such as of a receipt. `Support\PhotoFile` draws it anew as a JPEG of at most 2,000 pixels, so
+the place and the phone it was taken with are never kept and never sent on. It lies in the database (`assistant_photos`), where it
+goes with its message, its chat, the agreement and the account, and after 30 days in any case (`assistant:prune-photos`, every
+night). Do not load it with the messages: `withExists('photo')` says whether there is one.
+
+Drawing a photo is what a small file can use to take the server's memory: at 8 million pixels, the most that is allowed, it takes
+up to 95 MB. So `SendMessage` first makes sure that the message can be sent at all, and photos are drawn one at a time for the
+whole server. Who waits longer than four seconds gets `503 service_unavailable`.
+
+Claude gets the newest photo of what it reads again, and a line in the place of older ones. A tool with `attach_photo` puts it on
+the transaction it makes, through `POST /attachments` like any other file (`Tools\ReceiptPhoto`). Which photo that is, our code
+writes into the input when the card is made. When the photo is gone or the storage is full, the card says so and the rest is
+saved all the same.
+
+## A look at a month
+
+`AskInsight` takes one `ai_credits` and queues `WriteInsightJob`; there is one row for each member and month, and asking again
+writes over it. `Support\MonthFacts` collects the reports, what is owed, what comes up and the projects through
+`Support\InnerApi`, so two members get what each of them may see, and nobody reads somebody else's.
+
+Claude may not work anything out. What needs arithmetic, such as "+25%", is in the facts, and `Support\Figures` looks up every
+number it wrote: a point with one that was not given is left out. So is one with an amount in words ("five thousand", "خمسمية"), in
+short ("5k") or with another currency than its own (`Support\CurrencyWords`). To show Claude more, add it to `MonthFacts`, without ids, and
+names under one of the keys in `Figures::NAMES`.
+
+`ask_id` is new each time. A job of an earlier time finds nothing to write to, and nothing to give back.
+
 ## Tools
 
 A tool (`Tools/`) never touches a model or an Action of another module. It calls the routes of our own API through
 `Support\InnerApi`, as the member, in their workspace. So it can do exactly what they can, and a private account of somebody
 else does not exist for it.
 
-- `ReadTool` gives Claude what the API answered, with amounts as text ("1500.50 EGP").
+- `ReadTool` gives Claude what the API answered, with amounts as text ("1500.50 EGP"). Leave out what no answer needs: addresses,
+  bank details, and phone and email of a contact it did not ask for by itself (`ListInvoices`, `ListContacts`).
 - `WriteTool::perform()` makes the change and describes it as a `Card`, from what the API answered. It runs twice.
   `PrepareAction` runs it in a transaction that is rolled back and keeps the card. `ConfirmAction` runs it again on the
   user's tap and commits, unless the card says something else by now: then the user is shown the new card and asked
   again. Claude has no way to confirm.
 
 To add one: a class in `Tools/`, a line in `Support\Toolbox`, words in `lang/*/cards.php`, a test in `Tests/CardTest.php`.
-Everything it does has to be undone by a rollback, so no email, file or outside call that does not wait for the commit.
+What a change brings along in other records stands on the card too, such as a stage that is owed again or an invoice that is
+paid with its due. When a card says something else than before, its `revision` goes up, and an approval names the one it saw.
+
+A tool that may switch a module on takes the workspace's row (`WriteTool::holdWorkspace()`) before it writes anything, but after
+the rows that others hold while they write: a contact, a project. `Tests/CardConcurrencyTest.php` has the cases.
+
+Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
+Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only
+through `POST /attachments`: while a card is prepared nothing is written to the disk (`FileStore::withoutWriting`), and after the tap
+`AddAttachment` deletes it again when the transaction is rolled back.
 
 What an account, a contact or a note is called may be written by somebody else. The instructions tell Claude that such text is
 data. That is not what protects the user: the card is.

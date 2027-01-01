@@ -7,6 +7,7 @@ use App\Modules\Invoicing\Mail\InvoiceMail;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
@@ -132,6 +133,27 @@ it('refuses an address that no mail can go to', function () {
     foreach (['first.last+tag@pay.x.example', "o'neil_1@x-y.example", 'a@مثال.مصر'] as $address) {
         ($this->send)($id, ['to' => $address])->assertOk()->assertJsonPath('data.last_sent_to', $address);
     }
+});
+
+it('counts no mail that a transaction around it takes back', function () {
+    Queue::fake();
+    $id = ($this->draft)();
+    $counted = fn (): array => array_map(fn (string $key): int => (int) RateLimiter::attempts("invoice-mails:{$key}"), ["user:{$this->workspace->owner->id}", "workspace:{$this->workspace->id}"]);
+    ($this->send)($id)->assertOk();
+    expect($counted())->toBe([1, 1]);
+
+    DB::beginTransaction();
+    ($this->send)($id)->assertOk();
+    expect($counted())->toBe([2, 2]);
+    DB::rollBack();
+    expect($counted())->toBe([1, 1]);
+
+    // One that fails by itself comes back once, not again with what is around it.
+    DB::beginTransaction();
+    ($this->send)(invoiceOf($this->workspace, ['contact_id' => $this->contact->id], 0)->id)->assertApiError(422, 'invoice_total_zero');
+    expect($counted())->toBe([1, 1]);
+    DB::rollBack();
+    expect($counted())->toBe([1, 1]);
 });
 
 it('sends only so many', function () {

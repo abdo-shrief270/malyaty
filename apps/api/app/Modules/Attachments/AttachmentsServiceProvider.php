@@ -8,6 +8,7 @@ use App\Modules\Attachments\Events\AttachmentExpiring;
 use App\Modules\Attachments\Listeners\TellAboutExpiry;
 use App\Modules\Attachments\Support\AttachableTypes;
 use App\Modules\Attachments\Support\AttachmentNotifications;
+use App\Modules\Attachments\Support\FileStore;
 use App\Modules\Notifications\Support\NotificationTypes;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
@@ -24,6 +25,8 @@ final class AttachmentsServiceProvider extends ServiceProvider
 
         // Filled by the other modules' providers when they boot.
         $this->app->singleton(AttachableTypes::class);
+        // One for everybody, so that withoutWriting() holds for whoever stores a file within it.
+        $this->app->singleton(FileStore::class);
     }
 
     public function boot(): void

@@ -5,7 +5,7 @@ import type { OnboardingStep } from '../types/onboarding'
 const emit = defineEmits<{ change: [step: OnboardingStep]; done: [] }>()
 
 const { t } = useI18n()
-const { draft, currencyOf, nameOf, balanceOf, complete } = useOnboarding()
+const { draft, main, currencyOf, nameOf, balanceOf, complete } = useOnboarding()
 const currencies = useCurrencies()
 const form = useFormSubmit()
 const isChanging = ref(false)
@@ -17,7 +17,7 @@ const rows = computed(() => [
   ...(draft.value.accounts.length
     ? draft.value.accounts.map((account) => ({ key: `account-${account.id}`, step: 'balances' as const, label: nameOf(account), money: { amount: balanceOf(account) ?? 0, currency: currencyOf(account) } }))
     : [{ key: 'accounts', step: 'accounts' as const, label: t('onboarding.review.accounts'), value: t('onboarding.review.no_accounts') }]),
-  ...(draft.value.accounts.some((account) => account.isForeign) ? [{ key: 'modules', step: null, label: t('onboarding.review.modules'), value: t('onboarding.review.other_currencies') }] : []),
+  ...(draft.value.accounts.some((account) => currencyOf(account) !== main.value) ? [{ key: 'modules', step: null, label: t('onboarding.review.modules'), value: t('onboarding.review.other_currencies') }] : []),
 ])
 
 // The API names the field; here the sentence about it is what helps.

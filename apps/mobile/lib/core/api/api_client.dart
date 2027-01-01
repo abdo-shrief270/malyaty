@@ -96,7 +96,8 @@ class ApiClient {
   /// [authenticated] is false for the calls a guest makes (sign in, register, forgot password). [token] is sent
   /// instead of the session's: only sign-out needs it, because the phone forgets the token before the API answers.
   ///
-  /// Every POST that moves money passes an [idempotency] key kept by its form (docs/03-api.md, "Idempotency").
+  /// Every POST that moves money passes an [idempotency] key kept by its form (docs/03-api.md, "Idempotency"). [timeout]
+  /// is for the few answers that take longer to make than the others.
   Future<Json> post(
     String path, {
     Json? body,
@@ -104,6 +105,7 @@ class ApiClient {
     bool authenticated = true,
     String? token,
     IdempotencyKey? idempotency,
+    Duration? timeout,
   }) => _send(
     'POST',
     path,
@@ -112,6 +114,7 @@ class ApiClient {
     authenticated: authenticated,
     token: token,
     idempotency: idempotency,
+    timeout: timeout,
   );
 
   Future<Json> patch(String path, {Json? body, bool workspace = true}) =>
@@ -180,6 +183,7 @@ class ApiClient {
     bool authenticated = true,
     String? token,
     IdempotencyKey? idempotency,
+    Duration? timeout,
   }) async {
     final request = http.Request(method, _uri(path, query));
     final sentToken = _addHeaders(request, workspace: workspace, authenticated: authenticated, token: token);
@@ -189,7 +193,7 @@ class ApiClient {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
-    final answer = _json(await _exchange(request, sentToken, timeout));
+    final answer = _json(await _exchange(request, sentToken, timeout ?? this.timeout));
     idempotency?.renew();
     return answer;
   }
