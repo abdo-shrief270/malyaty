@@ -3,7 +3,8 @@ import { Bell, CalendarClock, CheckCheck, FileText, HandCoins, Paperclip } from 
 export default defineNuxtPlugin((nuxtApp) => {
   // The ones the API names for a notification, whichever layers are there.
   registerIcons({ bell: Bell, 'calendar-clock': CalendarClock, 'check-check': CheckCheck, 'file-text': FileText, 'hand-coins': HandCoins, paperclip: Paperclip })
-  registerHeaderActions({ notifications: defineAsyncComponent(() => import('../components/NotificationsBell.vue')) })
+  // Not suspensible: the page would wait for the bell, and a form on it would ask for the focus before it is in the document.
+  registerHeaderActions({ notifications: defineAsyncComponent({ loader: () => import('../components/NotificationsBell.vue'), suspensible: false }) })
   registerStateReset(useNotificationCountReset())
   // Without a workspace there is nothing to be told about.
   const { currentId } = useWorkspaces()
