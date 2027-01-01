@@ -42,21 +42,27 @@ final class CreateAccount extends WriteTool
 
     public function perform(ToolInput $input, InnerApi $api): Card
     {
-        // One in another currency switches a module on.
+        // One in another currency switches a module on, and so does a credit card.
         self::holdWorkspace();
         $currency = $input->text('currency') ?? $api->get('me/capabilities')['workspace']['base_currency'];
-        $account = $api->ask('POST', 'accounts', [
+        $answer = $api->ask('POST', 'accounts', [
             ...$input->only('type', 'name', 'institution'),
             'currency' => $currency,
             ...($input->has('balance') ? ['opening_balance' => $input->money('balance', $currency)] : []),
             ...($input->flag('is_private') === true ? ['visibility' => 'private'] : []),
-        ])['data'];
+        ]);
+        $account = $answer['data'];
 
-        return Card::of('new_account', 'wallet')->for($account['name'])->amount($account['current_balance'])
+        $card = Card::of('new_account', 'wallet')->for($account['name'])->amount($account['current_balance'])
             ->row('name', $account['name'])
             ->row('type', $account['type'], 'choice')
             ->row('institution', $account['institution'])
             ->row('visibility', $account['visibility'] === 'private' ? 'private' : null, 'choice')
             ->links('account', $account['id']);
+        foreach ($answer['meta']['modules_enabled'] as $feature) {
+            $card->row('also_on', $feature, 'feature');
+        }
+
+        return $card;
     }
 }

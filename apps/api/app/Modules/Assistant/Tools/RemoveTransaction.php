@@ -40,12 +40,22 @@ final class RemoveTransaction extends WriteTool
         $isDraft = $transaction['status'] === 'draft';
         // Only from a posted one something can be put aside. It leaves the goal with it.
         $goals = $transaction['status'] === 'posted' ? GoalCards::all($api) : [];
+        $zakat = $transaction['type'] === 'expense' ? ZakatCards::years($api) : [];
         $isDraft ? $api->ask('DELETE', $path) : $api->ask('POST', $path.'/void', $input->only('reason'));
 
-        $paysDue = ($transaction['in_use_by']['module'] ?? null) === 'contacts';
+        $usedBy = $transaction['in_use_by']['module'] ?? null;
+        // A payment of a loan or of instalments. One that only waited is skipped, and one that counted is open again, as the day of a salary,
+        // of a bill and of a gam'eya is, which nothing holds.
+        $paysDue = $usedBy === 'contacts' || ($usedBy === 'scheduled' && $transaction['status'] === 'posted');
 
         $card = Card::of("remove_{$transaction['type']}", 'x')->for(TransactionCards::summary($transaction))->amount($transaction['amount'])
-            ->danger($isDraft ? 'gone' : ($paysDue ? 'owed_again' : 'stays_cancelled'))
+            ->danger(match (true) {
+                $isDraft => 'gone',
+                $paysDue => 'owed_again',
+                $usedBy === 'scheduled' => 'payment_skipped',
+                $transaction['source'] === 'scheduled' && $transaction['status'] === 'posted' => 'planned_again',
+                default => 'stays_cancelled',
+            })
             ->row('what', $transaction['description'] ?? TransactionCards::categories($transaction));
         if ($transaction['type'] === 'transfer') {
             [$from, $to] = TransactionCards::ends($transaction);
@@ -54,9 +64,9 @@ final class RemoveTransaction extends WriteTool
             $card->row($transaction['type'] === 'income' ? 'into' : 'from', $transaction['account']['name']);
         }
 
-        $card->row('contact', $transaction['contact']['name'] ?? null)->row('date', $transaction['occurred_on'], 'date')
+        $card->row('asset', AssetCards::of($transaction, $api))->row('contact', $transaction['contact']['name'] ?? null)->row('date', $transaction['occurred_on'], 'date')
             ->row('reason', $isDraft ? null : $input->text('reason'));
 
-        return GoalCards::changed($card, $goals, $api);
+        return ZakatCards::changed(GoalCards::changed($card, $goals, $api), $zakat, $api);
     }
 }

@@ -39,7 +39,7 @@ final class ItemInput
 
     /**
      * @param  ItemData  $data  only what changes; a new one needs `kind`, `title`, `account_id`, `schedule` and an `amount` or a `loan`.
-     *                          `total` is for modules, in place of `amount`: what all payments are together
+     *                          `total` is for instalments, in place of `amount`: what all payments are together
      */
     public function give(ScheduledItem $item, array $data): void
     {
@@ -69,7 +69,7 @@ final class ItemInput
     /**
      * Something that is only looked at: its terms, without an account.
      *
-     * @param  ItemData  $data  `total` is for a purchase, in place of `amount`
+     * @param  ItemData  $data  `total` is for instalments and a purchase, in place of `amount`
      * @param  ScheduleData  $schedule
      */
     public function preview(array $data, array $schedule): ScheduledItem
@@ -115,6 +115,9 @@ final class ItemInput
             if (isset($data[$field]) && $item->kind !== $kind) {
                 throw Refused::field($field, 'not_for_kind');
             }
+        }
+        if (isset($data['total']) && ! in_array($item->kind, [ScheduledItem::INSTALLMENT, ScheduledItem::CARD_INSTALLMENT], true)) {
+            throw Refused::field('total', 'not_for_kind');
         }
         if (! $item->isPaidInParts()) {
             if (($data['paid_before'] ?? 0) > 0) {
@@ -191,7 +194,7 @@ final class ItemInput
             $item->total = self::checked($amount->times($count), $currency, 'amount');
         } else {
             // The whole stays when only the number of payments is another one.
-            $item->total = self::checked($data['total'] ?? $item->total ?? throw Refused::field('amount', 'needed_for_kind'), $currency, 'amount');
+            $item->total = self::checked($data['total'] ?? $item->total ?? throw Refused::field('amount', 'needed_for_kind'), $currency, isset($data['total']) ? 'total' : 'amount');
             if ($item->total->amount < $count) {
                 throw Refused::field($prefix.'total_occurrences', 'plan_too_long', ['max' => $item->total->amount]);
             }

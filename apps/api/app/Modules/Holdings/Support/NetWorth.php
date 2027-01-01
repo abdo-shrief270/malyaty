@@ -50,20 +50,21 @@ final class NetWorth
         return $this->on([$this->back(12), $this->back(0)], fromTheStart: true);
     }
 
-    /** The same day some months ago. */
-    private function back(int $months): string
+    /** The same day some months ago, or before another day. */
+    private function back(int $months, ?string $from = null): string
     {
-        return CarbonImmutable::parse($this->exchange->today(), 'UTC')->subMonthsNoOverflow($months)->format('Y-m-d');
+        return CarbonImmutable::parse($from ?? $this->exchange->today(), 'UTC')->subMonthsNoOverflow($months)->format('Y-m-d');
     }
 
     /**
      * Today and the same day of each month before it, as far back as there was anything.
      *
+     * @param  string|null  $until  a day that has passed, in the place of today
      * @return list<Position> the earliest first
      */
-    public function months(int $months): array
+    public function months(int $months, ?string $until = null): array
     {
-        return $this->on(array_map($this->back(...), range($months, 0)), fromTheStart: true);
+        return $this->on(array_map(fn (int $back): string => $this->back($back, $until), range($months, 0)), fromTheStart: true);
     }
 
     /**

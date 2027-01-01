@@ -21,7 +21,7 @@ final class PreviewScheduleRequest extends FormRequest
     public function rules(): array
     {
         return [...SaveScheduledItemRequest::scheduleRules('', 'required'), 'kind' => ['filled', Rule::in(ScheduledItem::PLANS)], ...SaveScheduledItemRequest::planRules(),
-            'purchase_id' => ['filled', 'bail', 'string', 'ulid', 'prohibits:amount']];
+            'purchase_id' => ['filled', 'bail', 'string', 'ulid', 'prohibits:amount,total']];
     }
 
     public function schedule(): Schedule

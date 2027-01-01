@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -42,7 +43,7 @@ function toolsFor(object $test, ?string $role = null): array
 {
     $user = $role === null ? $test->owner : Tenants::member($test->workspace, $role);
     if ($role !== null) {
-        DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $user->id, 'version' => 1, 'agreed_at' => now()]);
+        DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $user->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
     }
     $test->claude->says('Hello');
     say($test, 'Hi', $user);

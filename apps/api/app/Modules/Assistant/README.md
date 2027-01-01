@@ -76,6 +76,27 @@ divide: the share it leaves open gets the rest in `SplitExpense`, which takes th
 What is owed is seen by everybody, also when the money is in a private account; then the card tells what the others see, and a recorded expense is not split without a title, because its description would be shown. These
 tools switch no module on, so they leave the workspace's row alone and take the order of locks of their module.
 
+What is paid in parts (`SavePlan`) is a scheduled item, and the app works out its payments: a tool only divides a price by their number, and what a loan costs in all comes from the preview.
+`SaveScheduled` refuses the terms of one. `SettleScheduled` goes by the direction of the day, not of the item: the turn of a gam'eya comes in. What of a payment is spending or income, how far the plan is and what others
+see is said by `PlanCards::recorded()`. Something paid all at once is one transaction on the first open day, and that is how its card finds it.
+A credit card of the bank is named by its account everywhere, also in `link`. `BankCards` says what becomes of what is to pay and of the limit; paying one is a transfer. Its settings are written as a whole, so `SaveCreditCard` holds
+the account before it reads them (`WriteTool::holdAccount()`).
+Cars and other things (`ListAssets`, `SaveAsset`, `LogAsset`, `SaveAssetReminder`; `Support\Assets` reads and `AssetCards` writes for them): an entry of fuel records its expense too, and
+the card comes from both. Everybody sees the entry, also when the money is in a private account; then the card tells what the others see. An odometer can make a reminder due, or not due any more,
+which stands on the card. Claude may not add, so "in 10,000 km" is `due_after_km`, and the tool counts on from the last reading. These switch no module on and take no lock of their own: one call of the API does all of it in its own order.
+The names of cars are in the context, because a wash is said without asking for the car.
+A tool that only wants to say more with something of another module asks `Refusal::isOutOfReach()`: the module can be off, paused by the admins (`503 module_paused`) or not this member's to see, and none of that
+may stop a message, a card or an insight.
+What is owned (`SaveHolding`, `ShowWorth`): nothing of it is money in an account, and the card says so. `HoldingCards` reads what a certificate has planned in `scheduled` before and
+after, because somebody may have changed the plan on its own, and names the payouts that are cancelled while they wait.
+Zakat is its member's alone and about their faith. So Claude gets it only from `ShowZakat`, when they ask: never put it in `MonthFacts`, `Instructions::context()` or an answer of another tool. `MonthFacts` leaves out its
+category too, also where the module is off or paused: no line, no budget, and not in the sum of the category above it, only in what the month came to. `ShowWorth` leaves out whether something counts for it. A card can name it (`ZakatCards`), because what stands on a card is not sent to Claude, only what it passed itself, in the same chat. The choices of what counts are written as a whole, so `SaveZakat` takes the turn of
+the member before it reads them; it locks nothing after that but their zakat. `PayZakat` keeps no zakat on the way, because that turn comes after the account.
+Looking ahead (`LookAhead`, `WhatIsComing`, `WhatIf`, `SaveScenario`): Claude may not compare, so an answer says by itself what is not enough and by how much (`AheadView`). `what_if` looks a
+month past the last change unless another time is asked for, because the forecast drops what comes after its end without a word. It saves nothing and makes no card. A scenario is its member's own, so its card and what Claude reads name only what they see. The card does
+not say what the scenario comes to: that is another number by the next day. `what_is_coming` is the calendar without what was recorded. What counts is a part of `change_settings`, on a card of its own because of the locks. The
+address of a calendar feed is a key, so no tool makes, reads or names one.
+
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only
 through `POST /attachments`: while a card is prepared nothing is written to the disk (`FileStore::withoutWriting`), and after the tap

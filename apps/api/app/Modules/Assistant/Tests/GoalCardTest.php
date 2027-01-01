@@ -2,6 +2,7 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Currency\Testing\Rates;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Goals\Events\GoalReached;
@@ -132,7 +133,7 @@ it('shows what a goal loses when its transaction is removed', function () {
 
     // Somebody who may not see goals learns nothing of them.
     $clerk = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Clerk', ['assistant.view', 'accounts.view', 'transactions.view', 'transactions.delete', 'transactions.manage']));
-    DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $clerk->id, 'version' => 1, 'agreed_at' => now()]);
+    DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $clerk->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
     $this->claude->calls('remove_transaction', $input);
     expect(rows(say($this, 'Remove it', $clerk)['actions'][0]['card']))->toHaveKey('Why')->not->toHaveKey('Goal');
 

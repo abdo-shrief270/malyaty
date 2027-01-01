@@ -23,6 +23,10 @@ final class Toolbox
         Tools\SaveProject::class, Tools\SaveStages::class, Tools\SaveTime::class, Tools\SaveInvoice::class, Tools\SendInvoice::class, Tools\PayInvoice::class, Tools\CancelInvoice::class, Tools\DeleteRecord::class,
         Tools\ListBudgets::class, Tools\SaveBudgets::class, Tools\ListGoals::class, Tools\SaveGoal::class, Tools\PutAside::class,
         Tools\SaveLoan::class, Tools\SplitExpense::class,
+        Tools\SavePlan::class, Tools\ListCreditCards::class, Tools\SaveCreditCard::class, Tools\RecordCreditCardFee::class, Tools\AddCreditCardReward::class,
+        Tools\ListAssets::class, Tools\SaveAsset::class, Tools\LogAsset::class, Tools\SaveAssetReminder::class,
+        Tools\ShowWorth::class, Tools\SaveHolding::class, Tools\ShowZakat::class, Tools\SaveZakat::class, Tools\PayZakat::class,
+        Tools\LookAhead::class, Tools\WhatIsComing::class, Tools\WhatIf::class, Tools\SaveScenario::class,
         Tools\SwitchFeature::class, Tools\ChangeSettings::class,
         Tools\ShowAnswer::class,
     ];

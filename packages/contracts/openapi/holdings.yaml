@@ -340,6 +340,7 @@ paths:
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { name: months, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 60, default: 12 } }
+        - { name: until, in: query, required: false, description: "The day of the last point, such as the last one of a month that is over. Not after today, which it is when it is left out.", schema: { type: string, format: date } }
       responses:
         "200":
           description: ok

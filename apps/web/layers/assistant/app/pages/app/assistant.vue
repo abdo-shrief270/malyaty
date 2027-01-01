@@ -31,7 +31,8 @@ const box = useTemplateRef<{ focus: () => void }>('box')
 
 /** Who plans their spending is asked about the plan. */
 const hasBudget = computed(() => can('budgets.view') && capabilities.value?.workspace.budget_mode !== 'none')
-const starters = computed(() => ['spent', hasBudget.value ? 'budget' : 'food', 'owed', 'account'] as const)
+/** Never more than four. What can be spent is asked more often than an account is added. */
+const starters = computed(() => ['spent', hasBudget.value ? 'budget' : 'food', 'owed', can('forecast.view') ? 'left' : 'account'] as const)
 const messages = computed(() => chat.value?.messages ?? [])
 const isEmpty = computed(() => !messages.value.length && sending.value === null)
 // Agreed before, and taken back in another tab: the chats are gone then as well.

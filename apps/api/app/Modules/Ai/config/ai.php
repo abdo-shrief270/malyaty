@@ -18,7 +18,9 @@ return [
     'retries' => 1,
 
     // Raise it when what users agree to changes (who gets the data, or what is sent): everybody is asked again.
-    'consent_version' => 1,
+    // The apps hold the words: raise CLAUDE_TEXT_VERSION (web) and `claudeTextVersion` (phone) with it.
+    // 2: credit cards and instalments, what one owns, cars, and zakat when asked.
+    'consent_version' => 2,
 
     // US dollars for a million tokens, as [input, output, read from the cache]: for `ai_jobs.cost_micros`, an estimate to
     // watch the bill with. A model that is not here is recorded without a cost, and counts for the monthly limit at the dearest

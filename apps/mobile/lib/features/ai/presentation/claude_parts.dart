@@ -184,13 +184,20 @@ class _ClaudeConsentCardState extends ConsumerState<ClaudeConsentCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isTextKnown = ref.watch(claudeProvider).value?.isTextKnown ?? true;
+    final consent = ref.watch(claudeProvider).value;
+    final isTextKnown = consent?.isTextKnown ?? true;
     return AppCard(
       key: const Key('claude-consent'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(header: true, child: Text(context.t('claude.consent.title'), style: AppText.sectionTitle)),
+          // With words this app does not have, what to do about them says it.
+          if (isTextKnown && (consent?.agreedBefore ?? false))
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: AppSpacing.sm),
+              child: Text(context.t('claude.consent.again'), key: const Key('claude-again'), style: AppText.body),
+            ),
           for (final MapEntry(key: words, value: icon) in _points.entries)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: AppSpacing.md),

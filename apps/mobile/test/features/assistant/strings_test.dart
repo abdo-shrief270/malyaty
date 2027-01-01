@@ -23,7 +23,7 @@ void main() {
       'nav.assistant',
       'home.widget.ask_assistant',
       'home.widget.month_insight',
-      for (final starter in ['spent', 'food', 'owed', 'account']) 'assistant.starters.$starter',
+      for (final starter in ['spent', 'food', 'owed', 'left', 'account']) 'assistant.starters.$starter',
       for (final problem in AnswerProblem.values) 'assistant.failed.${problem.api}',
       for (final origin in PhotoOrigin.values) 'assistant.photo.${origin.name}',
       for (final problem in PhotoProblem.values) 'assistant.photo.${problem.name}',

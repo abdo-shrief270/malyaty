@@ -67,7 +67,7 @@ final class ListProjects extends ReadTool
         try {
             return $api->get($path, $query)['data'];
         } catch (Refusal $e) {
-            return $e->status === 403 ? null : throw $e;
+            return $e->isOutOfReach() ? null : throw $e;
         }
     }
 

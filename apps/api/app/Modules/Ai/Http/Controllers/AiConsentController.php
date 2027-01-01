@@ -23,6 +23,7 @@ final class AiConsentController
             'is_available' => AiGateway::isConfigured(),
             'is_paused' => app(AiBudget::class)->pausedBecause() !== null,
             'has_agreed' => $isCurrent,
+            'agreed_before' => $consent !== null && ! $isCurrent,
             'agreed_at' => $isCurrent ? $consent->agreed_at->toIso8601ZuluString() : null,
             'version' => AiConsents::version(),
         ]]);
