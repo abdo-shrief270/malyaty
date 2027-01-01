@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { useRouter, useUnsavedGuard, useWorkspaceApi } from '#imports'
+import { useCapabilities, useRouter, useUnsavedGuard, useWorkspaceApi } from '#imports'
 import * as data from './fixtures/data'
 import { fail, FakeApi } from './support/fake-api'
 import { addMessages, isolateTests, open, settle } from './support/nuxt'
@@ -9,14 +9,16 @@ import { addMessages, isolateTests, open, settle } from './support/nuxt'
 
 isolateTests()
 
-// A page of a feature layer, as the build makes it: with the module in its meta. It asks the API, and has a form.
+// A page of a feature layer, as the build makes it: with the module in its meta. It asks the API, and has a form for who
+// may use it.
 const Page = defineComponent({
   setup() {
     const words = ref('')
+    const { can } = useCapabilities()
     useUnsavedGuard(() => words.value !== '')
     const ask = () => useWorkspaceApi().get('/fx').catch(() => undefined)
     return () => h('div', { 'data-testid': 'fx-page' }, [
-      h('input', { 'data-testid': 'fx-words', value: words.value, onInput: (event: Event) => (words.value = (event.target as HTMLInputElement).value) }),
+      can('fx_ledger.view') && h('input', { 'data-testid': 'fx-words', value: words.value, onInput: (event: Event) => (words.value = (event.target as HTMLInputElement).value) }),
       h('button', { 'data-testid': 'fx-ask', onClick: () => void ask() }),
     ])
   },
@@ -29,13 +31,13 @@ function start(capabilities = data.fullCapabilities) {
   useRouter().addRoute({ name: 'fx-paused___en', path: '/en/app/fx-paused', component: Page, meta: meta as never })
   const api = new FakeApi({ ...data.user, last_workspace_id: data.ids.shop })
   api.workspaces = [data.shop]
-  api.capabilities[data.ids.shop] = capabilities
+  api.capabilities[data.ids.shop] = { ...capabilities, permissions: [...capabilities.permissions, 'fx_ledger.view'] }
   return api
 }
 
 /** We stop the feature: the capabilities say so, and its routes answer 503. */
 function stop(api: FakeApi): void {
-  api.capabilities[data.ids.shop] = data.pausedCapabilities
+  api.capabilities[data.ids.shop] = { ...data.pausedCapabilities, permissions: [...data.pausedCapabilities.permissions, 'fx_ledger.view'] }
   api.on('GET', '/fx', fail(503, 'module_paused', { module: 'fx_ledger', message: 'We are fixing the list. Your records are safe.' }))
 }
 
