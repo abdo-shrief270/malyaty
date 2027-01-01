@@ -117,11 +117,12 @@ Module states:
 | enabled | Plan, workspace and role all allow it | In navigation |
 | available | Could be enabled by someone with rights | Faded, in the collapsed "More" section |
 | hidden | Enabled, but this user hid it | Not shown; listed on the features page |
-| unavailable | Plan, workspace type or role forbids it | Not shown |
+| unavailable | Plan, workspace type or role forbids it, or it is on and a super-admin paused it for everybody (`paused`, with a `message`) | Not shown |
 
 The response is cached per user and workspace and invalidated when modules,
-roles, plan or UI prefs change. Clients refetch on workspace switch and when
-the API returns `403 module_disabled`.
+roles, plan, pauses or UI prefs change. Clients refetch on workspace switch and
+when the API returns `403 module_disabled` or `503 module_paused`. A pause stops
+people, not the machine: jobs and records of other modules go on.
 
 ## 4. Onboarding flow
 

@@ -3,6 +3,7 @@
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Assistant\Jobs\AnswerMessageJob;
 use App\Modules\Invoicing\Jobs\SendInvoiceMail;
+use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Queue\Events\JobProcessing;
@@ -178,6 +179,8 @@ it('emails an issued invoice on the tap, once, and nothing before it', function 
     config(['invoicing.mails_per_hour' => 1]);
     $invoice = ($this->issued)();
     $input = ['invoice_id' => $invoice['id']];
+    // Which mail to an address is the last: a card that is only prepared must not make an older one look replaced.
+    $mailedTo = fn (): ?array => Tenants::within($this->workspace, fn () => Invoice::query()->findOrFail($invoice['id'])->mailed_to);
 
     // As often as they like: a card costs none of the mails of the hour.
     proposed($this, 'send_invoice', $input);
@@ -185,12 +188,12 @@ it('emails an issued invoice on the tap, once, and nothing before it', function 
     expect($action['card'])->toMatchArray(['title' => 'Email this invoice', 'summary' => 'INV-0001', 'amount' => egp(100000), 'is_danger' => false, 'note' => 'An email cannot be taken back.', 'button' => 'Send', 'done' => 'Sent'])
         ->and(rows($action['card']))->toBe(['Emailed to' => 'boss@delta.example', 'Message' => 'As agreed.', 'Invoice' => 'INV-0001', 'With' => 'Delta', 'Date' => '2026-12-31', 'Due on' => '2027-01-14'])
         ->and($sent())->toBe([])->and($this->mailJobs)->toBe(0)->and($count())->toBe([0, 0])
-        ->and(read($this, "invoices/{$invoice['id']}"))->toMatchArray(['last_sent_at' => null, 'sent_count' => 0]);
+        ->and(read($this, "invoices/{$invoice['id']}"))->toMatchArray(['last_sent_at' => null, 'sent_count' => 0])->and($mailedTo())->toBeNull();
 
     confirm($this, $action['id'])->assertOk()->assertContract()->assertJsonPath('data.card.link', ['type' => 'invoice', 'id' => $invoice['id']]);
     confirm($this, $action['id'])->assertOk();
     expect($sent())->toBe(['boss@delta.example'])->and($this->mailJobs)->toBe(1)->and($count())->toBe([1, 1])
-        ->and(read($this, "invoices/{$invoice['id']}"))->toMatchArray(['last_sent_to' => 'boss@delta.example', 'sent_count' => 1]);
+        ->and(read($this, "invoices/{$invoice['id']}"))->toMatchArray(['last_sent_to' => 'boss@delta.example', 'sent_count' => 1])->and($mailedTo())->toBe(['boss@delta.example' => 1]);
 
     // The limit is that of the API.
     expect(toldClaude($this, 'send_invoice', $input)['code'])->toBe('rate_limited')->and($count())->toBe([1, 1]);
@@ -229,6 +232,13 @@ it('emails nothing that the API refuses', function () {
     $this->owner->forceFill(['email_verified_at' => null])->save();
     expect(toldClaude($this, 'send_invoice', ['invoice_id' => $nowhere['id'], 'to' => 'a@b.example'])['code'])->toBe('email_not_verified')
         ->and($sent())->toBe([])->and($count())->toBe([0, 0]);
+
+    // Asked again on the tap.
+    $this->owner->forceFill(['email_verified_at' => now()])->save();
+    $action = proposed($this, 'send_invoice', ['invoice_id' => ($this->issued)()['id']]);
+    $this->owner->forceFill(['email_verified_at' => null])->save();
+    confirm($this, $action['id'])->assertApiError(409, 'assistant_action_failed')->assertContract();
+    expect($sent())->toBe([])->and($count())->toBe([0, 0]);
 });
 
 it('notes that an invoice was paid, and says that it is an income', function () {

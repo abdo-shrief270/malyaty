@@ -24,6 +24,7 @@ modules.
 | Idempotency | `Idempotency-Key` header accepted on every POST that creates money movement |
 | Errors | `{ "error": { "code", "message", "details" } }`. Validation is `422` with `details.fields` |
 | Module off | Calling a route of a disabled module returns `403 module_disabled` |
+| Module paused | A super-admin stopped it for everybody for now: `503 module_paused` with `details.module` and `details.message` for people |
 | Quota | `429 quota_exceeded` with `details.metric` and `details.resets_on` |
 | Rate limit | 300 requests a minute for each user, or for each address without a sign-in: `429 rate_limited` with `details.retry_after`. Sign-in, codes, emails, uploads and exports have tighter limits of their own. The public API (WP-507) takes its limits from the plan |
 
@@ -202,8 +203,12 @@ notifications              GET, GET /notifications/summary (how many are unread)
 GET/PUT /notification-preferences
 GET  /push-config          what a client needs to ask for push, null when not set up
 push-devices               GET, POST, DELETE, POST /push-devices/{id}/test
-POST /events               client-side product events (batched)
-feedback                   GET, POST, POST /feedback/{id}/vote
+POST /events               which screens were opened (batched, no workspace header)
+feedback                   GET ?scope=mine|ideas, POST, DELETE /feedback/{id}
+                           POST, DELETE /feedback/{id}/vote
+                           (no workspace header)
+GET  /announcements/current            the line at the top of the app, or null
+                           POST /announcements/{id}/seen | /close   (no workspace header)
 GET  /referral
 ```
 
@@ -216,14 +221,29 @@ recent second factor. The rules are in the head of
 ```
 GET  /admin/session                   may this session use the panel
 admin/users                GET, GET /admin/users/{id}
+                           PUT /admin/users/{id}/note                  { note }
                            POST /admin/users/{id}/suspend | /restore | /sign-out
                            DELETE /admin/users/{id}/devices/{device}
 admin/workspaces           GET, GET /admin/workspaces/{id}
+                           GET /admin/workspaces/near-limit            how many are close to a limit
+                           PUT, DELETE /admin/workspaces/{id}/allowances/{metric}  more than the plan
                            PUT /admin/workspaces/{id}/plan
                            PATCH /admin/workspaces/{id}/modules/{key}  { enabled }
                            POST /admin/workspaces/{id}/close | /restore
 admin/plans                CRUD + GET /admin/plan-options
 GET  /admin/modules        GET /admin/audit-log
+                           POST, DELETE /admin/modules/{key}/pause     stop a feature for everybody
+GET  /admin/growth?days=7|30|90&account_type=all|personal|freelance
+GET  /admin/users/{id}/activity       GET /admin/workspaces/{id}/activity
+admin/feedback             GET, GET /admin/feedback/summary, GET, PATCH /admin/feedback/{id}
+                           (the first two take filter[user_id])  POST /admin/feedback/{id}/answer
+GET  /admin/ai             ?month=2026-12: cost and use of Claude (ai.yaml)
+                           PATCH /admin/ai/settings, GET /admin/users/{id}/ai
+admin/announcements        CRUD, PATCH { ends_now: true } ends one by the server's clock
+GET  /admin/system         queue, emails, files, services and timed work
+                           GET /admin/system/failed-tasks, DELETE /admin/system/failed-tasks/{id}
+                           POST /admin/system/failed-tasks/{id}/retry | /admin/system/failed-tasks/retry (all)
+                           Without `can_retry`: 409 task_not_retryable, and left out of all
 POST /admin/impersonations            act as a user, for support
 GET  /impersonation        DELETE /impersonation    (the user's session, not the panel's)
 ```

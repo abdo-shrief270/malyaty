@@ -64,7 +64,7 @@ describe('plans', () => {
     const view = await open('/en/admin/plans/new', api)
     expect(view.get('plan-form').findAll('[data-metric]').map((item) => item.attributes('data-metric'))).toEqual(['fx_rows'])
     await view.get('plan-form').get('input[value="chosen"]').setValue()
-    expect(view.get('module-choices').text()).toContain('There are no feature modules yet.')
+    expect(view.get('module-choices').text()).toContain('There are no features yet.')
   })
 
   it('warns when a chosen module lacks one it needs, and adds it', async () => {

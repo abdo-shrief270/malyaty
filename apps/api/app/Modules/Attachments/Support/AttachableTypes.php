@@ -5,6 +5,7 @@ namespace App\Modules\Attachments\Support;
 use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Kernel\Concerns\BelongsToWorkspace;
 use App\Modules\Kernel\Entitlements\ModuleGate;
+use App\Modules\Kernel\Http\Errors\ApiException;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Container\Container;
@@ -103,6 +104,21 @@ final class AttachableTypes
         $record = $query->find($id);
 
         return $record !== null && $this->app->make(Gate::class)->forUser($user)->allows('view', $record) ? $record : null;
+    }
+
+    /**
+     * While a super-admin has the record's module stopped its files are held up like its own routes. Only for what a person
+     * asks for here, after it is clear that they may see the record: a job, such as the copy of somebody's data, goes on.
+     *
+     * @throws ApiException `503 module_paused`
+     */
+    public function ensureNotPaused(string $alias): void
+    {
+        $module = $this->types[$alias]['module'];
+        $paused = $this->app->make(ModuleGate::class)->pausedMessage($module);
+        if ($paused !== null) {
+            throw ApiException::modulePaused($module, $paused);
+        }
     }
 
     /** The attachment's record under the same rule. What it finds becomes the attachment's `attachable` relation. */

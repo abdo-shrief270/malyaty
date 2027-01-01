@@ -40,6 +40,8 @@ export function useInsight() {
       const next = await read(month).catch(() => null)
       if (!isHere()) return
       if (next) insight.set(next)
+      // Stopped for everybody before it could be written.
+      if (next?.error === 'paused') void claude.load(true)
       if (next && next.status !== 'thinking') return
       const misses = next ? 0 : failed + 1
       if (misses >= 4 || asked >= MOST_QUESTIONS) isLost.value = true
@@ -59,6 +61,7 @@ export function useInsight() {
     } catch (cause) {
       if (!isHere()) return
       if (isApiError(cause) && cause.code === 'ai_consent_required') claude.forget()
+      else if (isApiError(cause) && cause.code === 'ai_paused') claude.pause()
       else if (isApiError(cause) && cause.code === 'quota_exceeded') usedUpUntil.value = String(cause.details.resets_on ?? '')
       else failure.value = describe(cause)
     } finally {

@@ -35,6 +35,7 @@
     },
     "failed": {
       "unavailable": "Claude could not answer this time. It did not count as a message.",
+      "paused": "No answer: Claude was resting. It did not count as a message.",
       "refused": "Claude cannot help with this one. Say it another way, or do it by hand.",
       "too_long": "This chat got too long for Claude. Start a new one.",
       "lost": "We could not see whether the answer is there. Check your connection."

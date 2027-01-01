@@ -11,7 +11,8 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Counts usage against the limits of the workspace's plan (docs/04-modules-and-onboarding.md §7).
+ * Counts usage against the limits of the workspace (docs/04-modules-and-onboarding.md §7): those of its plan, and what a
+ * super-admin gave on top (WorkspaceEntitlements::limit()).
  */
 final class PlanQuota implements Quota
 {
@@ -30,7 +31,7 @@ final class PlanQuota implements Quota
         $workspace = $this->context->requireWorkspace();
         $period = $this->metrics->period($metric, $workspace)
             ?? throw new InvalidArgumentException("[{$metric}] is counted from its rows; check it with ensureRoom().");
-        $limit = $this->entitlements->plan()->limit($metric);
+        $limit = $this->entitlements->limit($metric);
 
         // One statement decides and counts, so two requests at the limit cannot both get through.
         $counted = DB::transaction(function () use ($workspace, $metric, $period, $amount, $limit): int {
@@ -58,7 +59,7 @@ final class PlanQuota implements Quota
 
     public function ensureRoom(string $metric, int $current, int $adding = 1): void
     {
-        $limit = $this->entitlements->plan()->limit($metric);
+        $limit = $this->entitlements->limit($metric);
 
         if ($limit !== null && $current + $adding > $limit) {
             throw ApiException::quotaExceeded($metric, $this->metrics->resetsOn($metric, $this->context->requireWorkspace()));
@@ -102,12 +103,11 @@ final class PlanQuota implements Quota
 
         $usage = [];
         foreach ($this->metrics->sorted(array_keys($limits)) as $metric) {
-            $limit = $limits[$metric];
             $period = $periods[$metric];
             $usage[] = [
                 'metric' => $metric,
                 'used' => $period === null ? $this->metrics->count($metric) : ($counters->get($metric.'|'.$period)->value ?? 0),
-                'limit' => $limit === null ? null : (int) $limit,
+                'limit' => $this->entitlements->limit($metric),
                 'period' => $period === 'total' ? null : $period,
                 'resets_on' => $this->metrics->resetsOn($metric, $workspace),
             ];

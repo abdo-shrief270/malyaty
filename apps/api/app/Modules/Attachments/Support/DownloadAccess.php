@@ -23,9 +23,10 @@ final class DownloadAccess
         private readonly WorkspaceResolver $workspaces,
         private readonly PermissionResolver $permissions,
         private readonly Gate $gate,
+        private readonly AttachableTypes $types,
     ) {}
 
-    /** The attachment behind a link whose signature has been checked. Null when it opens nothing, whatever the reason. */
+    /** The attachment behind a link whose signature has been checked. Null when it opens nothing, whatever the reason; a paused module throws. */
     public function attachment(Request $request, string $id): ?Attachment
     {
         // From the address only: input() would let a request body speak over what was signed.
@@ -57,7 +58,12 @@ final class DownloadAccess
 
             $attachment = Attachment::query()->find($id);
 
-            return $attachment !== null && $this->gate->forUser($user)->allows('view', $attachment) ? $attachment : null;
+            if ($attachment === null || ! $this->gate->forUser($user)->allows('view', $attachment)) {
+                return null;
+            }
+            $this->types->ensureNotPaused($attachment->attachable_type);
+
+            return $attachment;
         });
     }
 

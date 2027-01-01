@@ -41,8 +41,12 @@
           },
           "reason": {
             "type": "string",
-            "enum": ["plan", "workspace_type", "role"],
-            "description": "Only with `unavailable`: what forbids the module."
+            "enum": ["plan", "workspace_type", "role", "paused"],
+            "description": "Only with `unavailable`: what forbids the module. `paused`: it would be on for this member, and we stopped it for everybody for now. It comes back by itself; its routes answer `503 module_paused` until then."
+          },
+          "message": {
+            "type": "string",
+            "description": "Only with `paused`: what to tell people, in the request language."
           }
         }
       }
@@ -98,14 +102,14 @@
     },
     "limits": {
       "type": "object",
-      "description": "Usage against the plan, by metric.",
+      "description": "Usage against the limits of the workspace, by metric.",
       "additionalProperties": {
         "type": "object",
         "required": ["used", "limit", "period"],
         "additionalProperties": false,
         "properties": {
           "used": { "type": "integer" },
-          "limit": { "type": ["integer", "null"], "description": "Null when the plan does not limit the metric." },
+          "limit": { "type": ["integer", "null"], "description": "What the workspace may use: usually the limit of its plan, sometimes more. Null when there is no limit." },
           "period": { "type": ["string", "null"], "description": "`YYYY-MM` or `YYYY-MM-DD` for the running period; null for a metric that does not reset." }
         }
       }

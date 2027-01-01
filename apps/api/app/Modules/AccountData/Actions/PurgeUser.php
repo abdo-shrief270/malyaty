@@ -38,9 +38,11 @@ final class PurgeUser
             $this->erasePrivateAccounts->handle($userId);
 
             // Their chats with Claude go with the consent.
-            foreach (['ai_consents', 'ai_jobs', 'onboarding_responses', 'data_exports', 'notifications', 'notification_preferences', 'push_devices', 'user_devices', 'user_ui_prefs', 'transaction_templates', 'workspace_members', 'sessions'] as $table) {
+            foreach (['ai_consents', 'onboarding_responses', 'data_exports', 'notifications', 'notification_preferences', 'push_devices', 'user_devices', 'user_ui_prefs', 'transaction_templates', 'workspace_members', 'product_events', 'admin_user_notes', 'announcement_people', 'sessions'] as $table) {
                 DB::table($table)->where('user_id', $userId)->delete();
             }
+            // What Claude cost stays in the bill, and no longer says for whom or where.
+            DB::table('ai_jobs')->where('user_id', $userId)->update(['user_id' => null, 'workspace_id' => null]);
             // What only they have ever seen.
             foreach (['calendar_feeds', 'forecast_scenarios'] as $table) {
                 DB::table($table)->where('user_id', $userId)->delete();
@@ -53,6 +55,7 @@ final class PurgeUser
             DB::table('workspace_members')->whereNull('user_id')->whereRaw('lower(invited_email) = ?', [mb_strtolower($user->email)])->delete();
             DB::table('workspace_members')->where('invited_by', $userId)->update(['invited_by' => null]);
             DB::table('contacts')->where('linked_user_id', $userId)->update(['linked_user_id' => null]);
+            $this->forgetFeedback($userId);
             $this->forgetInLogs($user);
 
             $user->forceFill([
@@ -76,12 +79,26 @@ final class PurgeUser
         }));
     }
 
+    /** What they told us goes. An idea that everybody sees stays, and is nobody's. */
+    private function forgetFeedback(string $userId): void
+    {
+        DB::table('feedback_votes')->where('user_id', $userId)->delete();
+        DB::table('feedback_items')->where('user_id', $userId)->where('is_public', true)->update([
+            'user_id' => null, 'workspace_id' => null, 'page' => null, 'answer' => null, 'answered_at' => null, 'answer_emailed' => null, 'admin_note' => null,
+        ]);
+        $private = DB::table('feedback_items')->where('user_id', $userId);
+        DB::table('admin_audit_log')->where('subject_type', 'feedback')->whereIn('subject_id', $private->clone()->select('id'))->update(['subject_label' => null]);
+        $private->delete();
+    }
+
     /** What happened in a workspace stays readable, without the address and the device it was done from. */
     private function forgetInLogs(User $user): void
     {
         DB::table('activity_log')->where('private_to', $user->id)->delete();
         DB::table('activity_log')->where('user_id', $user->id)->update(['ip' => null, 'user_agent' => null]);
         DB::table('activity_log')->whereRaw("lower(changes->>'invited_email') = ?", [mb_strtolower($user->email)])->update(['changes' => DB::raw("changes - 'invited_email'")]);
-        DB::table('admin_audit_log')->where('subject_type', 'user')->where('subject_id', $user->id)->update(['subject_label' => null]);
+        // What an admin typed about them, and what they called their device.
+        DB::table('admin_audit_log')->where('subject_type', 'user')->where('subject_id', $user->id)->update(['subject_label' => null, 'changes' => DB::raw("changes - 'reason' - 'device'")]);
+        DB::table('admin_impersonations')->where('user_id', $user->id)->update(['reason' => '']);
     }
 }

@@ -226,6 +226,28 @@ describe("the workspace's own rate", () => {
     expect(api.calls('PUT', '/exchange-rates/override')).toHaveLength(0)
   })
 
+  it('asks before a typed rate goes away, and keeps it when the feature is paused', async () => {
+    const api = new CurrencyApi()
+    const view = await open(path, api)
+    await click(view, 'rate-edit-USD')
+    await write(view, '60')
+    await dialog(view).trigger('cancel')
+    await settle()
+    expect(view.get('unsaved').attributes('open')).toBeDefined()
+    await view.get('unsaved').get('[data-testid="cancel"]').trigger('click')
+    await settle()
+    for (const [id, now] of Object.entries(api.capabilities)) api.capabilities[id] = { ...now, modules: { ...now.modules, multi_currency: { state: 'unavailable', reason: 'paused' } } }
+    api.on('PUT', '/exchange-rates/override', fail(503, 'module_paused', { module: 'multi_currency' }))
+    await save(view)
+    expect(view.find('paused-notice').exists()).toBe(true)
+    expect((view.get('rate-input').element as HTMLInputElement).value).toBe('60')
+    await view.get('rate-cancel').trigger('click')
+    await settle()
+    await view.get('unsaved').get('[data-testid="confirm"]').trigger('click')
+    await settle()
+    expect(view.find('paused-page').exists()).toBe(true)
+  })
+
   it('shows what the API refused, at the field or over the form', async () => {
     const api = new CurrencyApi().on('PUT', '/exchange-rates/override', fail(422, 'validation_failed', { fields: { rate: ['Enter a rate above zero.'] } }))
     const view = await open(path, api)

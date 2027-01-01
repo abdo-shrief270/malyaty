@@ -151,6 +151,13 @@ export const fullCapabilities: Capabilities = {
   limits: { ai_credits: { used: 12, limit: 100, period: '2027-01' }, members: { used: 4, limit: 5, period: null } },
 }
 
+/** The same company while we have stopped one of its features for everybody for now. */
+export const pausedCapabilities: Capabilities = {
+  ...fullCapabilities,
+  modules: { ...fullCapabilities.modules, fx_ledger: { state: 'unavailable', reason: 'paused', message: 'We are fixing the list. Your records are safe.' } },
+  nav: fullCapabilities.nav.filter((entry) => entry.key !== 'fx_ledger'),
+}
+
 export const viewerCapabilities: Capabilities = {
   ...emptyCapabilities,
   role: 'viewer',
@@ -166,6 +173,7 @@ const module_ = (key: string, changes: Partial<Module> = {}): Module => ({
   workspace_types: ['personal', 'business'],
   state: 'enabled',
   reason: null,
+  message: null,
   enabled: true,
   enabled_via: 'manual',
   hidden: false,
@@ -180,6 +188,9 @@ export const modules: Module[] = [
   module_('custody', { state: 'unavailable', reason: 'workspace_type', enabled: false, enabled_via: null, workspace_types: ['business'] }),
   module_('assistant', { state: 'unavailable', reason: 'plan', enabled: false, enabled_via: null }),
 ]
+
+/** Stopped by us for everybody for now: on for the workspace, and out of reach. */
+export const pausedModule: Module = module_('budgets', { state: 'unavailable', reason: 'paused', message: 'We are fixing budgets. Your records are safe.' })
 
 export const uiPrefs: UiPrefs = {
   hidden_modules: ['zakat'],

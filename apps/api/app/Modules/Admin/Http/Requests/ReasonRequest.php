@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Http\Requests;
 
+use App\Modules\Kernel\Support\TypedText;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** For the changes that are only made with a reason, which goes to the audit log. */
@@ -12,7 +13,7 @@ final class ReasonRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['reason' => ['required', 'string', 'min:3', 'max:500']];
+        return ['reason' => ['required', 'bail', 'string', 'min:3', 'max:500', TypedText::LINES]];
     }
 
     public function reason(): string

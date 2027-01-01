@@ -59,6 +59,7 @@ final class ModuleController
                 'workspace_types' => $manifest->workspaceTypes,
                 'state' => $state['state'],
                 'reason' => $state['reason'] ?? null,
+                'message' => $state['message'] ?? null,
                 'enabled' => $this->entitlements->enabled($key),
                 'enabled_via' => $row?->enabled_via,
                 'hidden' => in_array($key, $hidden, true),

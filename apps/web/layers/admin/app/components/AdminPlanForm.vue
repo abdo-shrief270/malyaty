@@ -27,6 +27,8 @@ const isDefault = ref(props.plan?.is_default ?? false)
 // --- modules --------------------------------------------------------------------------------------------------------
 const choosable = computed(() => props.options.modules.filter((module) => !module.core))
 const core = computed(() => props.options.modules.filter((module) => module.core).map((module) => module.key))
+/** The features among them. What else one needs is there for everybody. */
+const needs = (keys: string[]): string[] => keys.filter((key) => props.options.modules.some((module) => module.key === key))
 const scope = ref<'all' | 'chosen'>(props.plan && !props.plan.all_modules ? 'chosen' : 'all')
 const chosen = ref<string[]>(props.plan?.modules ?? [])
 
@@ -135,7 +137,7 @@ async function save(): Promise<void> {
             :model-value="chosen.includes(module.key)"
             :name="`module-${module.key}`"
             :label="labels.moduleName(module.key)"
-            :hint="[labels.workspaceTypes(module.workspace_types), module.requires.length ? t('features.requires', { modules: labels.moduleNames(module.requires) }) : ''].filter(Boolean).join(' · ')"
+            :hint="[labels.workspaceTypes(module.workspace_types), needs(module.requires).length ? t('features.requires', { modules: labels.moduleNames(needs(module.requires)) }) : ''].filter(Boolean).join(' · ')"
             @update:model-value="(on: boolean) => choose(module.key, on)"
           />
         </div>

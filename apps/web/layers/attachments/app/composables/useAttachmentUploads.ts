@@ -22,6 +22,8 @@ export interface AttachmentDraft {
   kind: AttachmentKind
   /** `YYYY-MM-DD` or empty; sent for a warranty and a contract only. */
   expiresOn: string
+  /** Something is typed for it that is no date. Such a file is not sent. */
+  isDateHalfTyped: boolean
   status: AttachmentDraftStatus
   /** 0 to 1 while it is sent. */
   progress: number
@@ -71,6 +73,9 @@ export function useAttachmentUploads(options: { defaultKind?: AttachmentKind } =
   const running = new Map<number, AbortController>()
   const uploadedHandlers = new Set<(attachment: Attachment) => void>()
   const unsureHandlers = new Set<() => void>()
+  /** Files whose end date was typed half in a form that is gone. */
+  const leftHalf = new Set<number>()
+  let isHalfTyped: ((key: number) => boolean) | null = null
   let waiters: { resolve: () => void; reject: (cause: unknown) => void }[] = []
 
   function isMoving(draft: AttachmentDraft): boolean {
@@ -89,6 +94,7 @@ export function useAttachmentUploads(options: { defaultKind?: AttachmentKind } =
         file,
         kind: options.defaultKind ?? 'receipt',
         expiresOn: '',
+        isDateHalfTyped: false,
         status: problem ? 'refused' : 'ready',
         progress: 0,
         error: problem ? t(`attachments.errors.${problem}`, { size: formatBytes(maxAttachmentBytes, locale.value) }) : null,
@@ -197,11 +203,32 @@ export function useAttachmentUploads(options: { defaultKind?: AttachmentKind } =
     })
   }
 
-  /** Sends every file that is not there yet. One whose answer got lost waits for retry(): a person has to look first. */
+  /**
+   * Whether its end date is a date, or none. A field that is typed half looks empty to the page; only the browser knows, so
+   * it is asked at the moment of sending.
+   */
+  function hasWholeDate(draft: AttachmentDraft): boolean {
+    // Both, so that what the form before left counts once: an empty field after that is meant to be empty.
+    const [wasHalf, isHalf] = [leftHalf.delete(draft.key), isHalfTyped?.(draft.key) ?? false]
+    draft.isDateHalfTyped = wasHalf || isHalf
+    return !draft.isDateHalfTyped
+  }
+
+  /** <AttachmentPicker>, which has the fields: whether the end date of this file is typed half. */
+  function onAskDate(ask: (key: number) => boolean): void {
+    isHalfTyped = ask
+    onScopeDispose(() => {
+      // A form makes room for the panel before the files are sent, and what is in its fields goes with it. Said once.
+      for (const { key, isDateHalfTyped } of drafts.value) if (!isDateHalfTyped && ask(key)) leftHalf.add(key)
+      if (isHalfTyped === ask) isHalfTyped = null
+    })
+  }
+
+  /** Sends every file that is not there yet, but none with half a date. One whose answer got lost waits for retry(): a person has to look first. */
   async function upload(to: AttachmentTarget): Promise<{ left: number }> {
     target = { ...to }
     workspaceId = currentId.value
-    for (const draft of drafts.value) if (isSendable(draft)) draft.status = 'waiting'
+    for (const draft of drafts.value) if (isSendable(draft) && hasWholeDate(draft)) draft.status = 'waiting'
     await settled()
     return { left: drafts.value.filter((draft) => draft.status !== 'refused').length }
   }
@@ -209,7 +236,7 @@ export function useAttachmentUploads(options: { defaultKind?: AttachmentKind } =
   /** Sends one again after it failed. */
   function retry(key: number): void {
     const draft = find(key)
-    if (!draft || !target || !['failed', 'unsure'].includes(draft.status)) return
+    if (!draft || !target || !['failed', 'unsure'].includes(draft.status) || !hasWholeDate(draft)) return
     draft.status = 'waiting'
     next()
   }
@@ -243,5 +270,5 @@ export function useAttachmentUploads(options: { defaultKind?: AttachmentKind } =
     onScopeDispose(() => unsureHandlers.delete(handle))
   }
 
-  return { drafts, busy, sendable, add, remove, cancel, retry, upload, onUploaded, onUnsure }
+  return { drafts, busy, sendable, add, remove, cancel, retry, upload, onUploaded, onUnsure, onAskDate }
 }

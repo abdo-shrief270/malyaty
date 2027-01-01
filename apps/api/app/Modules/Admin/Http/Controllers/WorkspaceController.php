@@ -4,13 +4,17 @@ namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Admin\Actions\ChangeWorkspacePlan;
 use App\Modules\Admin\Actions\CloseWorkspace;
+use App\Modules\Admin\Actions\GiveAllowance;
+use App\Modules\Admin\Actions\RemoveAllowance;
 use App\Modules\Admin\Actions\RestoreWorkspace;
 use App\Modules\Admin\Actions\SwitchWorkspaceModule;
 use App\Modules\Admin\Http\Requests\ChangeWorkspacePlanRequest;
+use App\Modules\Admin\Http\Requests\GiveAllowanceRequest;
 use App\Modules\Admin\Http\Requests\ListWorkspacesRequest;
 use App\Modules\Admin\Http\Requests\ReasonRequest;
 use App\Modules\Admin\Http\Requests\SwitchWorkspaceModuleRequest;
 use App\Modules\Admin\Http\Resources\AdminWorkspaceResource;
+use App\Modules\Admin\Support\NearLimit;
 use App\Modules\Admin\Support\Platform;
 use App\Modules\Admin\Support\WorkspaceList;
 use App\Modules\Admin\Support\WorkspaceOverview;
@@ -37,6 +41,12 @@ final class WorkspaceController
         );
     }
 
+    /** How many workspaces will soon need more than they have, for the overview. The list names them: `filter[near_limit]=1`. */
+    public function nearLimit(NearLimit $nearLimit): JsonResponse
+    {
+        return new JsonResponse(['data' => $nearLimit->counts()]);
+    }
+
     public function show(string $id): AdminWorkspaceResource
     {
         return $this->detail($this->workspace($id));
@@ -56,6 +66,23 @@ final class WorkspaceController
         $changed = $switch->handle($this->admin($request), $workspace, $key, $request->boolean('enabled'));
 
         return $this->detail($workspace)->additional(['meta' => ['changed' => $changed]]);
+    }
+
+    public function giveAllowance(GiveAllowanceRequest $request, string $id, string $metric, GiveAllowance $give): AdminWorkspaceResource
+    {
+        $workspace = $this->workspace($id);
+        $until = $request->input('until');
+        $give->handle($this->admin($request), $workspace, $metric, $request->integer('amount'), is_string($until) ? $until : null, $request->string('reason')->toString());
+
+        return $this->detail($workspace);
+    }
+
+    public function removeAllowance(Request $request, string $id, string $metric, RemoveAllowance $remove): AdminWorkspaceResource
+    {
+        $workspace = $this->workspace($id);
+        $remove->handle($this->admin($request), $workspace, $metric);
+
+        return $this->detail($workspace);
     }
 
     public function close(ReasonRequest $request, string $id, CloseWorkspace $close): AdminWorkspaceResource

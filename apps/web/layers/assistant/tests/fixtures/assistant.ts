@@ -63,6 +63,7 @@ export const answers: [RegExp, () => AssistantMessage][] = [
   [/email/, () => message({ content: 'It goes to Mona.', actions: [email], suggestions: ['Who has not paid?'] })],
   [/600/, () => message({ content: '600 then.', actions: [change] })],
   [/fail/, () => message({ status: 'failed', error: 'unavailable' })],
+  [/pause/, () => message({ status: 'failed', error: 'paused' })],
   [/^$|photo/, () => message({ content: 'I read the receipt. Shall I save it?', actions: [receipt] })],
   [/./, () => message({ content: 'Here it is. Shall I save it?', actions: [expense] })],
 ]

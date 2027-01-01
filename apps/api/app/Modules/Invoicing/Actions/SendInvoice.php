@@ -49,11 +49,12 @@ final class SendInvoice
                 DB::afterRollBack($giveBack);
                 $invoice = $invoice->isDraft() ? $this->issue->handle($invoice) : Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
                 $this->refuseCancelled($invoice);
-                $invoice->fill(['last_sent_at' => now(), 'last_sent_to' => $to, 'sent_count' => $invoice->sent_count + 1]);
+                $count = $invoice->sent_count + 1;
+                $invoice->fill(['last_sent_at' => now(), 'last_sent_to' => $to, 'sent_count' => $count, 'mailed_to' => [...$invoice->mailed_to ?? [], mb_strtolower($to) => $count]]);
                 PrivateQuery::run(fn () => $invoice->save());
                 // Not to which address: the log is read by more people, and longer, than the invoice.
-                $this->activity->record('invoice.emailed', $invoice, ['sent_count' => $invoice->sent_count]);
-                SendInvoiceMail::dispatch($invoice->id, $sender->id, $to, $message, $copyMe)->afterCommit();
+                $this->activity->record('invoice.emailed', $invoice, ['sent_count' => $count]);
+                SendInvoiceMail::dispatch($invoice->id, $sender->id, $to, $message, $copyMe, $count)->afterCommit();
 
                 return $invoice;
             });

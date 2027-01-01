@@ -10,8 +10,10 @@ import {
   registerNav,
   registerQuickActions,
   registerSettingsSections,
+  registerTopLine,
   registerWidgets,
   resolveIcon,
+  topLineComponent,
   widgetComponent,
 } from '../../app/utils/registries'
 
@@ -24,6 +26,7 @@ describe('registries', () => {
     expect(navDefinition('ghost')).toBeUndefined()
     expect(widgetComponent('ghost')).toBeUndefined()
     expect(quickActionDefinition('ghost')).toBeUndefined()
+    expect(topLineComponent()).toBeNull()
     expect(resolveIcon('ghost')).toBeNull()
     expect(resolveIcon(undefined)).toBeNull()
   })
@@ -37,6 +40,8 @@ describe('registries', () => {
     registerHeaderActions({ bell: Icon })
     registerHeaderActions({ search: Icon })
     expect(listHeaderActions().map(([key]) => key)).toEqual(['bell', 'search'])
+    registerTopLine(Icon)
+    expect(topLineComponent()).toBe(Icon)
     expect(navDefinition('cards')?.label).toBe('cards.nav')
     expect(navDefinition('budgets')?.icon).toBe(Icon)
     expect(widgetComponent('card_due')).toBe(Icon)

@@ -82,6 +82,16 @@ it('closes the account at once and keeps it for thirty days', function () {
     fresh()->postJson('/api/v1/auth/register', ['name' => 'Again', 'email' => $user->email, 'password' => 'password-2'])->assertValidationFailed(['email']);
 });
 
+it('does not write that an account is deleted when it is back, or gone for good', function () {
+    $user = User::factory()->create();
+    $mail = new AccountDeleted('https://app.test/support', '2027-02-09');
+    $gone = fn (?string $purgeAfter): User => $user->forceFill(['purge_after' => $purgeAfter]);
+    expect($mail->shouldSend($gone('2027-02-09 12:00:00')))->toBeTrue()
+        ->and($mail->shouldSend($gone(null)))->toBeFalse()
+        // Restored, and deleted again later: that has an email of its own.
+        ->and($mail->shouldSend($gone('2027-03-01 12:00:00')))->toBeFalse();
+});
+
 it('wants the right password', function () {
     $user = signedInBrowser();
 

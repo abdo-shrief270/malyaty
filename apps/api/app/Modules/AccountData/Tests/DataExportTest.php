@@ -7,9 +7,13 @@ use App\Modules\AccountData\Support\Csv;
 use App\Modules\AccountData\Support\WorkspaceExport;
 use App\Modules\Accounts\Actions\UpdateAccount;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Admin\Actions\ChangeUserNote;
+use App\Modules\Admin\Actions\GiveAllowance;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Feedback\Models\FeedbackItem;
+use App\Modules\Feedback\Models\FeedbackVote;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\Workspace;
@@ -123,6 +127,14 @@ it('gives the owner everything they see in their workspace, and nobody\'s privat
     expect(glob(sys_get_temp_dir().'/export-*'))->toBe([]);
 });
 
+it('says nothing of what support noted or gave', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']));
+    $admin = User::factory()->create(['name' => 'Unseen admin']);
+    app(GiveAllowance::class)->handle($admin, $workspace, 'ai_credits', 5, null, 'Unseen reason');
+    app(ChangeUserNote::class)->handle($admin, $workspace->owner, 'Unseen note');
+    expect(implode('', copyOf($workspace->owner)))->not->toContain('Unseen');
+});
+
 it('has what repeats, without what others keep private', function () {
     $this->travelTo('2026-03-15 10:00:00');
     $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['name' => 'Home']);
@@ -221,6 +233,23 @@ it('takes along projects, invoices and time', function () {
         ->and($all['invoice_settings'])->toHaveCount(1);
     $own = tablesOf($workspace, $member, false);
     expect($own['time'])->toHaveCount(1)->and([$own['projects'], $own['milestones'], $own['invoices'], $own['invoice_items']])->toBe([[], [], [], []])->and($own)->not->toHaveKey('invoice_settings');
+});
+
+it('takes along what they wrote to us and the ideas they voted for', function () {
+    [$user, $other] = User::factory()->count(2)->create(['locale' => 'en']);
+    $write = fn (User $by, array $attributes) => FeedbackItem::query()->create(['user_id' => $by->id, 'kind' => 'idea', 'platform' => 'web', 'locale' => 'en', ...$attributes]);
+    $mine = $write($user, ['title' => 'Mine', 'body' => 'More of it', 'answer' => 'Thank you', 'answered_at' => now(), 'admin_note' => 'Hidden note']);
+    $public = $write($other, ['title' => 'Of everybody', 'is_public' => true]);
+    $notAnyMore = $write($other, ['title' => 'Hidden again']);
+    foreach ([$mine, $public, $notAnyMore] as $item) {
+        FeedbackVote::query()->create(['item_id' => $item->id, 'user_id' => $user->id]);
+    }
+
+    $files = copyOf($user);
+    expect(rowsOf($files['feedback.csv']))->toHaveCount(1)
+        ->and(rowsOf($files['feedback.csv'])[0])->toMatchArray(['ID' => $mine->id, 'Kind' => 'idea', 'Title' => 'Mine', 'Text' => 'More of it', 'Status' => 'new', 'Answer' => 'Thank you'])
+        ->and(array_column(rowsOf($files['feedback_votes.csv']), 'Title', 'ID'))->toBe([$mine->id => 'Mine', $public->id => 'Of everybody', $notAnyMore->id => ''])
+        ->and(implode($files))->not->toContain('Hidden');
 });
 
 it('takes along holdings, and the zakat of nobody else', function () {
@@ -366,6 +395,40 @@ it('says so when the copy could not be made', function () {
     (new BuildDataExportJob($export->id))->failed(new RuntimeException('No room'));
 
     fresh()->getJson('/api/v1/me/data-export')->assertOk()->assertContract()->assertJsonPath('data.status', 'failed');
+});
+
+it('makes it after all when the failed task is tried again, also days later', function () {
+    $user = signedInBrowser();
+    $export = DataExport::query()->create(['user_id' => $user->id, 'status' => 'queued']);
+    $job = new BuildDataExportJob($export->id);
+    $job->failed(null);
+    $this->travel(3)->days();
+
+    // While it is made it is under way again.
+    $seen = [];
+    User::retrieved(function () use ($export, &$seen): void {
+        $seen[] = $export->refresh()->state();
+        count($seen) === 1 && throw new RuntimeException('Again');
+    });
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class);
+    $job->failed(null);
+    expect($export->refresh()->status)->toBe('failed');
+
+    app()->call([$job, 'handle']);
+    expect($export->refresh()->status)->toBe('ready')->and(array_slice($seen, 0, 2))->toBe(['queued', 'queued']);
+    Notification::assertSentToTimes($user, DataExportReady::class, 1);
+    // One that is ready is not made again.
+    app()->call([$job, 'handle']);
+    Notification::assertSentToTimes($user, DataExportReady::class, 1);
+});
+
+it('says nothing of a copy that another one replaced while it was made', function () {
+    $user = signedInBrowser();
+    $export = DataExport::query()->create(['user_id' => $user->id, 'status' => 'queued']);
+    User::retrieved(fn () => DataExport::query()->delete());
+    app()->call([new BuildDataExportJob($export->id), 'handle']);
+    Notification::assertNothingSent();
+    expect(Storage::disk('local')->allFiles('exports'))->toBe([]);
 });
 
 it('is limited to three an hour', function () {

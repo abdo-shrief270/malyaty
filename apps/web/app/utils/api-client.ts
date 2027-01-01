@@ -6,7 +6,7 @@
 //   - X-Workspace-Id on tenant calls and only there
 //   - Accept-Language from the active locale
 //   - the error shape `{ error: { code, message, details } }` as an ApiError
-//   - 401 (the session ended), 403 module_disabled (capabilities are stale) and 429 as events for the app
+//   - 401 (the session ended), 403 module_disabled and 503 module_paused (capabilities are stale) and 429 as events for the app
 
 export type QueryValue = string | number | boolean | null | undefined | QueryValue[] | { [key: string]: QueryValue }
 
@@ -46,8 +46,10 @@ export interface ApiClientEvents {
   response?: (response: Response, options: ApiRequestOptions) => void
   /** 401 on a call that expected a session. */
   unauthenticated?: (error: ApiError) => void
-  /** 403 module_disabled: the capabilities the UI was built from are out of date. */
+  /** 403 module_disabled or 503 module_paused: the capabilities the UI was built from are out of date. */
   moduleDisabled?: (error: ApiError) => void
+  /** A tenant call that changes something went through. Told before its caller goes on. */
+  saved?: () => void
   /** Every failed call, after the events above. */
   error?: (error: ApiError) => void
 }
@@ -242,6 +244,7 @@ export function createApiClients(config: ApiClientConfig): { user: ApiClient; wo
     }
 
     if (response.ok) {
+      if (tenant && method !== 'GET') events.saved?.()
       if (response.status === 204) return undefined as T
       const text = await response.text()
       if (!text) return undefined as T
@@ -257,7 +260,7 @@ export function createApiClients(config: ApiClientConfig): { user: ApiClient; wo
 
     const error = await toApiError(response)
     if (error.status === 401 && !options.guest) events.unauthenticated?.(error)
-    if (error.status === 403 && error.code === 'module_disabled') events.moduleDisabled?.(error)
+    if (error.is('module_disabled', 'module_paused')) events.moduleDisabled?.(error)
     events.error?.(error)
     throw error
   }

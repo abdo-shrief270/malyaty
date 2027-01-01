@@ -36,7 +36,9 @@ Files on the records of other modules (WP-105): receipts, contracts, warranties.
 
 - **Access follows the record.** `attachments.view` and the record's `view`; `attachments.create` or
   `attachments.delete` and the record's `update`. Both are needed. Who uploaded the file does not matter. A record the
-  user may not see, or whose module is off, counts as not there (`Policies\AttachmentPolicy`).
+  user may not see, or whose module is off, counts as not there (`Policies\AttachmentPolicy`). While a super-admin has
+  the module paused, the routes here answer `503 module_paused` like its own (`AttachableTypes::ensureNotPaused()`), and
+  jobs go on.
 - **The type is read from the content** (`Support\FileInspector`), never taken from the client.
 - **Links.** `download_url` is signed and works for 5 minutes without a session or token. It goes through this
   module's own route on every disk, which sends the safe headers (`Support\DownloadLink`). It is made for the acting

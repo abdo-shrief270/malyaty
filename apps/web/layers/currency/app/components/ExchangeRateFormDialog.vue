@@ -57,6 +57,11 @@ watch(
 )
 watch(code, start)
 
+/** An answer can get lost after the rate was saved: then it is what was typed. */
+const isSaved = computed(() => row.value?.source === 'override' && sideOf(unit.value)?.rate === text.value.trim())
+const isDirty = computed(() => open.value && text.value.trim() !== filled.value && !isSaved.value)
+const guard = useUnsavedGuard(() => isDirty.value)
+
 function turnRound(): void {
   const untouched = text.value === filled.value
   unit.value = other.value
@@ -110,7 +115,7 @@ const title = computed(() => (props.currency ? t('currency.form.title_of', { nam
 </script>
 
 <template>
-  <UiDialog v-model:open="open" :title="title" :description="t('currency.form.text', { date: formatDate(day.on, locale) })" :locked="form.pending.value">
+  <GuardedDialog v-model:open="open" :title="title" :description="t('currency.form.text', { date: formatDate(day.on, locale) })" :guard="guard" :dirty="isDirty" :pending="form.pending.value">
     <form :id="formId" :key="opened" class="flex flex-col gap-4" novalidate data-testid="rate-form" @submit.prevent="save">
       <UiNotice v-if="form.error.value && !hasFieldError" kind="danger" data-testid="rate-form-error">{{ form.fieldError('on') ?? form.fieldError('base') ?? form.fieldError('quote') ?? form.error.value }}</UiNotice>
       <CurrencyPicker v-if="!currency" v-model="code" :label="t('currency.form.currency')" name="currency" required :exclude="[day.base]" :error="currencyError" />
@@ -154,9 +159,9 @@ const title = computed(() => (props.currency ? t('currency.form.title_of', { nam
         </div>
       </template>
     </form>
-    <template #actions>
-      <UiButton variant="secondary" size="sm" :disabled="form.pending.value" @click="open = false">{{ t('common.cancel') }}</UiButton>
+    <template #actions="{ close }">
+      <UiButton variant="secondary" size="sm" :disabled="form.pending.value" data-testid="rate-cancel" @click="close">{{ t('common.cancel') }}</UiButton>
       <UiButton type="submit" :form="formId" size="sm" :loading="form.pending.value" data-testid="rate-save">{{ t('common.save') }}</UiButton>
     </template>
-  </UiDialog>
+  </GuardedDialog>
 </template>

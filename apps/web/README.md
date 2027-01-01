@@ -119,6 +119,7 @@ export default defineNuxtPlugin(() => {
   it (`safe_to_spend`). `tile` is a stat tile that goes with it, `place` how far up a card stands while the member has no order
   of their own. Without a hero on the page none of it does anything.
 - A quick action has `to`, or `run()` to open something. The first one is the primary tile.
+- `registerTopLine(component)` puts one line over every page under `/app`. One layer has it: Announcements.
 - `registerFirstStep('/app/accounts/start')` says where a new workspace opens. One layer has it: Accounts.
 - A header action is a small round control beside the logo, on every page: a component on its own, such as `<UiIconButton :to>`.
   There is room for one or two.
