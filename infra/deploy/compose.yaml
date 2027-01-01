@@ -37,6 +37,16 @@ x-app: &app
     # Who may name the visitor's address: Malyaty's own entry, and the server's front door before it. Without the second
     # one every visitor would look like the front door to the rate limits.
     TRUSTED_PROXIES: ${NETWORK_SUBNET:?},${EDGE_SUBNET:?}
+    # FrankenPHP is a Caddy with a log of its own. As in the Caddyfile beside this: the path of a calendar feed is its key.
+    CADDY_GLOBAL_OPTIONS: |
+      log {
+        format filter {
+          wrap json
+          fields {
+            request>uri regexp "(?i)(/ics/)[^/?]+" "$${1}[removed]"
+          }
+        }
+      }
   volumes:
     # Uploaded files on the local disk until the storage bucket is chosen (docs/00-scope.md §5).
     - ./files:/app/storage/app

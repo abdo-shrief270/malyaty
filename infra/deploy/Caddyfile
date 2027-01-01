@@ -9,6 +9,15 @@
 		# Only the front door, on the network it shares with Malyaty, may name the visitor's address and https.
 		trusted_proxies static {$EDGE_SUBNET:127.0.0.1/32}
 	}
+	# There is no access log, but an answer of 5xx is logged with its path, and the path of a calendar feed is its key.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "(?i)(/ics/)[^/?]+" "${1}[removed]"
+			}
+		}
+	}
 }
 
 (common) {
