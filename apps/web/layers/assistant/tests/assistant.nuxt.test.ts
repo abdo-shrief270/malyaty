@@ -4,7 +4,7 @@ import { type FakeApi, fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as data from './fixtures/assistant'
 import { AssistantApi } from './support/assistant-api'
-import { resolveIcon, useRouter } from '#imports'
+import { resolveIcon, useCapabilities, useRouter } from '#imports'
 
 isolateTests()
 
@@ -46,6 +46,7 @@ describe('the agreement', () => {
     await vi.waitFor(() => expect(view.path()).toBe(path))
     await appears(view, 'claude-consent')
     expect(view.get('claude-bubble').text()).toBe('I paid 500 for internet')
+    expect(view.get('claude-consent').text()).toContain('budgets, goals, what is owed and what repeats, loans between people and shared costs')
     expect(writes(api)).toEqual([])
 
     await view.get('agree').trigger('click')
@@ -224,6 +225,54 @@ describe('the chat', () => {
     // Behind what is on the page, which does not go away.
     expect(view.path()).toBe('/en/app/transactions/new')
     expect(view.wrapper.find('form').exists()).toBe(true)
+  })
+
+  it.each([
+    ['/en/app/budgets', '/budgets/status'],
+    [`/en/app/goals/${data.id(80)}`, `/goals/${data.id(80)}`],
+    [`/en/app/people/loans/${data.id(80)}`, `/loans/${data.id(80)}`],
+    [`/en/app/shared-expenses/${data.id(80)}`, `/shared-expenses/${data.id(80)}`],
+  ])('has %s ask the API again when a member comes back to it from a card', async (page, route) => {
+    const api = new AssistantApi()
+    for (const capabilities of Object.values(api.capabilities)) capabilities.permissions = [...capabilities.permissions, 'budgets.view', 'goals.view', 'dues.view', 'people_ledger.view', 'shared_expenses.view']
+    const view = await open(page, api)
+    expect(api.calls('GET', route)).toHaveLength(1)
+    await useRouter().push(path)
+    await settle()
+    await say(view, 'I paid 500')
+    await appears(view, 'card')
+    await view.get('card-confirm').trigger('click')
+    await settle()
+    await useRouter().push(page)
+    await settle()
+    expect(api.calls('GET', route)).toHaveLength(2)
+  })
+
+  it('asks about the budget where there is one', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    const starters = () => view.get('assistant-empty').findAll('button').map((button) => button.text())
+    const food = 'How much did I spend on food this month?'
+    const budget = 'How is my budget going this month?'
+    expect(starters()).toHaveLength(4)
+    expect(starters()).toContain(food)
+
+    const change = async (mode: 'none' | 'envelope', state: 'enabled' | 'available') => {
+      for (const [id, before] of Object.entries(api.capabilities)) {
+        api.capabilities[id] = { ...before, permissions: [...before.permissions, 'budgets.view'], modules: { ...before.modules, budgets: { state } }, workspace: { ...before.workspace, budget_mode: mode } }
+      }
+      await useCapabilities().refresh({ fresh: true })
+      await settle()
+    }
+    // On, and nothing planned yet; then planned; then switched off.
+    await change('none', 'enabled')
+    expect(starters()).toContain(food)
+    await change('envelope', 'enabled')
+    expect(starters()).toHaveLength(4)
+    expect(starters()).toContain(budget)
+    expect(starters()).not.toContain(food)
+    await change('envelope', 'available')
+    expect(starters()).toContain(food)
   })
 
   it('says so when the month is used up, and leads to the form', async () => {
@@ -420,20 +469,25 @@ describe('the month', () => {
 
 describe('a card of a newer API', () => {
   it('has an icon for every one the cards of today name', () => {
-    const names = 'arrow-down-left arrow-left-right arrow-up-right briefcase calendar-clock clock file-text flag hand-coins layout-grid mail pencil plus scale send settings skip-forward trash-2 user-plus wallet x'
+    const names = 'arrow-down-left arrow-left-right arrow-up-right briefcase calendar-clock clock file-text flag hand-coins layout-grid mail pencil plus scale send settings skip-forward trash-2 user-plus wallet x chart-pie mail-open target handshake split archive piggy-bank'
     expect(names.split(' ').filter((name) => !resolveIcon(name))).toEqual([])
   })
 
   it('links to what this app has a page for, and never breaks the chat', async () => {
     const day = { label: 'Date', type: 'date' as const, value: '2026-12-02', was: null }
     const strange = { label: 'Mood', type: 'mood', value: 7, was: { happy: true } } as unknown as typeof day
-    const links = { project: '/en/app/projects/ID', invoice: '/en/app/invoices/ID', time_entry: '/en/app/time?week=2026-12-02', spaceship: null }
+    const links = {
+      project: '/en/app/projects/ID', invoice: '/en/app/invoices/ID', time_entry: '/en/app/time?week=2026-12-02',
+      budget: '/en/app/budgets', goal: '/en/app/goals/ID', loan: '/en/app/people/loans/ID', shared_expense: '/en/app/shared-expenses/ID', spaceship: null,
+    }
     const cards = Object.keys(links).map((type, n) => ({ ...data.action(data.id(60 + n), { rows: [day], link: { type: type as 'project', id: 'ID' } }, 'done') }))
     const api = new AssistantApi()
     api.chats = [{ ...data.older, messages: [data.message({ content: 'Done.', actions: [...cards, data.action(data.id(70), { icon: 'rocket', rows: [strange] })] })] }]
     const view = await open(`${path}?chat=${data.ids.older}`, api)
     const found = view.wrapper.findAll('[data-testid="card-done"]').map((item) => item.find('a').exists() ? item.get('a').attributes('href') : null)
     expect(found).toEqual(Object.values(links))
+    // Each is the address of a page, and not only of the one that holds them all.
+    for (const link of Object.values(links)) if (link) expect(useRouter().resolve(link).matched.at(-1)?.components?.default, link).toBeTruthy()
     expect(view.get('card').text()).toContain('7')
     expect(view.get('card').find('svg').exists()).toBe(true)
   })
