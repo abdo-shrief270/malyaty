@@ -3,7 +3,6 @@
 namespace App\Modules\Zakat\Actions;
 
 use App\Modules\Accounts\Support\EntryAccounts;
-use App\Modules\Categories\Actions\EnsureSystemCategory;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
@@ -12,7 +11,6 @@ use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Zakat\Models\ZakatCalculation;
 use App\Modules\Zakat\Support\MemberTurn;
 use App\Modules\Zakat\Support\Refused;
-use App\Modules\Zakat\ZakatServiceProvider;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,7 +22,7 @@ final class PayZakat
 {
     public function __construct(
         private readonly WorkspaceContext $context,
-        private readonly EnsureSystemCategory $categories,
+        private readonly EnsureZakatCategory $category,
         private readonly EntryAccounts $accounts,
         private readonly CreateTransaction $create,
         private readonly MemberTurn $turn,
@@ -36,8 +34,8 @@ final class PayZakat
      */
     public function handle(ZakatCalculation $calculation, array $data): ZakatCalculation
     {
-        // Before the account is held, see EnsureSystemCategory.
-        $category = $this->categories->handle(ZakatServiceProvider::CATEGORY);
+        // Before the account is held, whose turn is the first of the locks.
+        $category = $this->category->handle();
 
         return DB::transaction(function () use ($calculation, $data, $category): ZakatCalculation {
             // Without a lock, which comes after the account and the transaction. Looked at again with it.

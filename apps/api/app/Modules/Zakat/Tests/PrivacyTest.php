@@ -105,14 +105,24 @@ it('is not there while it is switched off, and comes back with everything', func
     ($this->client)()->getJson('/api/v1/zakat/profile')->assertOk()->assertJsonPath('data.calendar', 'gregorian');
 });
 
-it('has its category from the moment it is switched on', function () {
-    $workspace = Tenants::workspace();
-    $there = fn () => Tenants::within($workspace, fn () => Category::query()->where('system_key', 'zakat')->count());
-    expect($there())->toBe(1);
-    // One from before, where they had deleted it.
-    DB::table('categories')->where('workspace_id', $workspace->id)->where('system_key', 'zakat')->delete();
-    ($this->client)($workspace->owner, $workspace)->patchJson('/api/v1/modules/holdings', ['enabled' => true])->assertOk();
-    expect($there())->toBe(0);
-    ($this->client)($workspace->owner, $workspace)->patchJson('/api/v1/modules/zakat', ['enabled' => true])->assertOk();
-    expect($there())->toBe(1);
+it('has its category from the moment it is switched on, and takes the one that is there', function () {
+    $category = function (bool $isThere): array {
+        $workspace = Tenants::workspace();
+        $client = fn () => Tenants::as($this, $workspace->owner, $workspace);
+        $rows = fn () => Tenants::within($workspace, fn () => Category::query()->where('name', 'Zakat')->get(['id', 'system_key'])->toArray());
+        $before = $rows();
+        expect($before)->toHaveCount(1)->and($before[0]['system_key'])->toBeNull();
+        // Who does not use the module is not bound to it.
+        $isThere || $client()->deleteJson("/api/v1/categories/{$before[0]['id']}")->assertNoContent();
+        $client()->patchJson('/api/v1/modules/holdings', ['enabled' => true])->assertOk();
+        $client()->patchJson('/api/v1/modules/zakat', ['enabled' => true])->assertOk();
+        $after = $rows();
+        expect($after)->toHaveCount(1)->and($after[0]['system_key'])->toBe('zakat_paid');
+
+        return [$before[0]['id'], $after[0]['id']];
+    };
+    [$before, $after] = $category(true);
+    expect($after)->toBe($before);
+    [$before, $after] = $category(false);
+    expect($after)->not->toBe($before);
 });

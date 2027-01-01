@@ -63,11 +63,6 @@ return new class extends Migration
             $table->foreign(['transaction_id', 'workspace_id'])->references(['id', 'workspace_id'])->on('transactions')->cascadeOnDelete();
         });
         TenantTable::secure('zakat_payments');
-
-        // The category "Zakat" that workspaces had from the start becomes the one payments are recorded in, so that there are not two.
-        DB::select("select set_config('app.tenancy_bypass', 'on', true)");
-        DB::statement("update categories set system_key = 'zakat' where id in (select min(id) from categories where default_key = 'zakat' and not is_archived and system_key is null group by workspace_id)");
-        DB::select("select set_config('app.tenancy_bypass', '', true)");
     }
 
     public function down(): void
@@ -76,7 +71,8 @@ return new class extends Migration
             Schema::dropIfExists($name);
         }
         DB::select("select set_config('app.tenancy_bypass', 'on', true)");
-        DB::statement("update categories set system_key = null, default_key = 'zakat' where system_key = 'zakat'");
+        // Nothing would know the key any more, and nobody could delete the category.
+        DB::statement("update categories set system_key = null where system_key = 'zakat_paid'");
         DB::select("select set_config('app.tenancy_bypass', '', true)");
     }
 };

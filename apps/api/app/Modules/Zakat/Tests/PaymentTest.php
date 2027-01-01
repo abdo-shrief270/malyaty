@@ -53,7 +53,7 @@ it('gives back what is cancelled and follows what is changed', function () {
     $zakat = ($this->calculate)()->json('data');
     $payment = ($this->pay)($zakat, ['amount' => money(1000000)])->assertCreated()->json('data.payments.0');
     $transaction = Tenants::within($this->workspace, fn () => Transaction::query()->with('lines.category')->sole());
-    expect([$transaction->id, $transaction->type, $transaction->lines[0]->category->system_key])->toBe([$payment['transaction_id'], 'expense', 'zakat']);
+    expect([$transaction->id, $transaction->type, $transaction->lines[0]->category->system_key])->toBe([$payment['transaction_id'], 'expense', 'zakat_paid']);
     $now = fn () => ($this->client)()->getJson('/api/v1/zakat')->assertOk()->assertContract()->json('data.calculation');
     ($this->client)()->patchJson("/api/v1/transactions/{$transaction->id}", ['amount' => money(700000)])->assertOk();
     expect($now())->toMatchArray(['paid' => money(700000), 'left' => money(1800000)]);
