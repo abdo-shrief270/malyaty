@@ -285,5 +285,8 @@ it('has decided for every job and email whether it may run again days later', fu
         'AccountDeleted' => null, 'FeedbackAnswered' => null, 'SendInvoiceMail' => null, 'BuildDataExportJob' => null,
         // What is due on the day they run. What was recorded or announced already is not again.
         'FetchExchangeRates' => null, 'ProcessScheduled' => null, 'RemindOfExpiringAttachments' => null,
+        'AnnounceReminders' => null, 'CloseCardStatements' => null, 'RememberPaid' => null, 'FetchMetalPrices' => null,
+        // It reads what is spent now, and says each threshold once.
+        'CheckBudgets' => null,
     ]);
 });

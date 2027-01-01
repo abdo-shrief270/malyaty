@@ -121,7 +121,12 @@
       "answer_message_job": "Answer a message to Claude",
       "write_insight_job": "Write about a month with Claude",
       "process_scheduled": "Add repeating salary, rent and bills",
-      "remind_of_expiring_attachments": "Remind people of warranties and contracts that end"
+      "remind_of_expiring_attachments": "Remind people of warranties and contracts that end",
+      "check_budgets": "See whether a budget is used up",
+      "announce_reminders": "Remind people of a service or a date of a car",
+      "close_card_statements": "Close the statements of credit cards",
+      "remember_paid": "Mark card statements as paid",
+      "fetch_metal_prices": "Fetch the prices of gold and silver"
     },
     "emails": {
       "some": "Send an email",
@@ -142,6 +147,9 @@
       "scheduled_process": "Repeating salary, rent and bills",
       "account_purge": "Remove closed accounts",
       "fetch_exchange_rates": "Exchange rates",
+      "fetch_metal_prices": "Prices of gold and silver",
+      "cards_close": "Statements of credit cards",
+      "asset_reminders_announce": "Reminders of a car's service and dates",
       "transactions_check_balances": "Check the account balances",
       "analytics_prune": "Clear old usage counts",
       "assistant_prune_photos": "Remove old photos from the chats with Claude",

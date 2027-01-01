@@ -121,7 +121,12 @@
       "answer_message_job": "الرد على رسالة إلى Claude",
       "write_insight_job": "الكتابة عن شهر بواسطة Claude",
       "process_scheduled": "إضافة الراتب والإيجار والفواتير المتكررة",
-      "remind_of_expiring_attachments": "التذكير بضمانات وعقود تنتهي قريبًا"
+      "remind_of_expiring_attachments": "التذكير بضمانات وعقود تنتهي قريبًا",
+      "check_budgets": "معرفة هل استُهلكت ميزانية",
+      "announce_reminders": "التذكير بصيانة سيارة أو بموعد يخصها",
+      "close_card_statements": "إقفال كشوف بطاقات الائتمان",
+      "remember_paid": "تسجيل كشوف البطاقات المسددة",
+      "fetch_metal_prices": "جلب أسعار الذهب والفضة"
     },
     "emails": {
       "some": "إرسال رسالة بريد",
@@ -142,6 +147,9 @@
       "scheduled_process": "الراتب والإيجار والفواتير المتكررة",
       "account_purge": "حذف الحسابات المغلقة",
       "fetch_exchange_rates": "أسعار الصرف",
+      "fetch_metal_prices": "أسعار الذهب والفضة",
+      "cards_close": "كشوف بطاقات الائتمان",
+      "asset_reminders_announce": "تذكيرات صيانة السيارة ومواعيدها",
       "transactions_check_balances": "مراجعة أرصدة الحسابات",
       "analytics_prune": "مسح أعداد الاستخدام القديمة",
       "assistant_prune_photos": "حذف الصور القديمة من المحادثات مع Claude",

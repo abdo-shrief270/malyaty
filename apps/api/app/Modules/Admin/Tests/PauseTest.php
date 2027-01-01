@@ -124,7 +124,8 @@ it('says paused only of what would be on', function () {
     foreach ([$notInPlan, $hidden, $noRight] as $workspace) {
         Features::enable($workspace, 'scheduled');
     }
-    Features::disable($off, 'scheduled');
+    // With what needs it.
+    Features::disable($off, 'planning', 'calendar', 'forecast', 'credit_cards', 'scheduled');
     Features::plan($notInPlan, ['projects']);
     ($this->client)($hidden)->putJson('/api/v1/me/ui-prefs', ['hidden_modules' => ['scheduled']])->assertOk();
     $clerk = Tenants::member($noRight, Tenants::role($noRight, 'Clerk', ['transactions.view']));
