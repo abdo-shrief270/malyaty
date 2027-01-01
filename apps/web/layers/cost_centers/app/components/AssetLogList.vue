@@ -89,6 +89,7 @@ async function remove(): Promise<void> {
         </template>
         <template #caption>
           {{ logCaption(log) }}
+          <span v-if="log.expense && isPartOfExpense(log)" class="block" data-testid="log-part">{{ t('cost_centers.log.part_of', { total: money(log.expense.total) }) }}</span>
           <template v-if="detailed">
             <span v-if="log.is_full_tank"> · {{ t('cost_centers.log.was_full') }}</span>
             <span v-if="log.note" class="block"><bdi>{{ log.note }}</bdi></span>
@@ -102,7 +103,7 @@ async function remove(): Promise<void> {
     </UiList>
     <AssetLogDialog v-model:open="formOpen" :cost-center="costCenter" :log="edited" :reload="refresh" @saved="refresh" @remove="ask" />
     <UiConfirmDialog v-model:open="askOpen" :title="t('cost_centers.log.remove.title')" :message="removeText" :confirm-label="t('common.delete')" danger :pending="removing.pending.value" :error="removing.error.value" @confirm="remove">
-      <UiCheckbox v-if="asked?.can.cancel_transaction && asked.expense" v-model="alsoCancel" name="cancel_transaction" :label="t('cost_centers.log.remove.cancel', { amount: money(asked.expense.amount) })" :hint="t('cost_centers.log.remove.cancel_hint')" />
+      <UiCheckbox v-if="asked?.can.cancel_transaction && asked.expense" v-model="alsoCancel" name="cancel_transaction" :label="t('cost_centers.log.remove.cancel', { amount: money(asked.expense.total) })" :hint="t(isPartOfExpense(asked) ? 'cost_centers.log.remove.cancel_hint_part' : 'cost_centers.log.remove.cancel_hint', { amount: money(asked.expense.amount) })" />
     </UiConfirmDialog>
   </div>
 </template>

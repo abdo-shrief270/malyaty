@@ -70,7 +70,7 @@ export class CostCentersApi extends BudgetsApi {
         if (amount) {
           const answer = this.handle('POST', '/api/v1/transactions', { 'x-workspace-id': request.headers['x-workspace-id']!, 'idempotency-key': made.id }, JSON.stringify({ type: 'expense', status: 'posted', amount, account_id: account, occurred_on: fields.logged_on, lines: [{ category_id: category ?? null, cost_center_id: found.id }] }))
           const { id, status } = (answer.body as { data: Transaction }).data
-          made.expense = { transaction_id: id, amount, status: status as 'pending' | 'posted' }
+          made.expense = { transaction_id: id, amount, total: amount, status: status as 'pending' | 'posted' }
           made.can = { ...made.can, cancel_transaction: true }
         }
         this.putLogs(found, [made, ...this.logsOf(found.id)])
@@ -120,9 +120,11 @@ export class CostCentersApi extends BudgetsApi {
     this.on('POST', '/cost-centers/*/reminders/*/done', aReminder((found, costCenter, body) => {
       if (found.state === 'done') return fail(409, 'reminder_is_done')
       const on = (body.done_on as string | undefined) ?? data.today
-      const odometer = (body.odometer as number | undefined) ?? costCenter.odometer?.value ?? null
+      const last = found.last_done_odometer
+      const odometer = (body.odometer as number | undefined) ?? (costCenter.odometer || last !== null ? Math.max(costCenter.odometer?.value ?? 0, last ?? 0) : null)
       const odd = this.misfit(costCenter, { logged_on: on, odometer })
       if (odd) return odd
+      if (odometer !== null && last !== null && odometer < last) return fail(422, 'validation_failed', { fields: { odometer: [`The odometer was at ${last} the last time this was done.`] } })
       const done = { last_done_on: on, last_done_odometer: odometer, snoozed_until: null }
       if (!found.repeat_months && !found.repeat_distance) return change(found, costCenter, { ...done, state: 'done' })
       const [year, month] = on.split('-').map(Number) as [number, number]

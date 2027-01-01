@@ -23,7 +23,7 @@ describe('the only car', () => {
   it('opens in the place of the list, with everything from one answer', async () => {
     const api = new CostCentersApi()
     const view = await openPage(LIST, api)
-    expect(textOf(view, 'asset-hero')).toBe('It cost you this year EGP 31,400 about EGP 2,617 a month, fuel and repairs included')
+    expect(textOf(view, 'asset-hero')).toBe('It cost you this year EGP 31,400 lately about EGP 2,617 a month, fuel and repairs included')
     expect(textOf(view, 'asset-tiles')).toBe('Fuel for 100 km 8.4 litres Fuel for one km EGP 1.26 Odometer 90,750 km')
     expect(view.wrapper.findAll('[data-testid="asset-reminders"] li').map((row) => wordsOf(row))).toEqual(['Oil change at 92,000 km in 1,250 km', 'Licence renewal 10 Feb 2027 in 50 days', 'Insurance 17 Feb 2027 EGP 18,000'])
     expect(view.wrapper.findAll('[data-testid="asset-fuel"] li').map((row) => wordsOf(row))).toEqual(['42 litres 20 Dec 2026 · 90,750 km EGP 630', '40 litres 7 Dec 2026 · 90,250 km EGP 600'])
@@ -46,9 +46,9 @@ describe('the only car', () => {
     expect(view.get('add-cost').attributes('href')).toBe(`/en/app/transactions/new?type=expense&cost_center=${ids.car}`)
   })
 
-  it('speaks of this month in January', async () => {
+  it('speaks of this month when no whole one is behind it', async () => {
     const api = new CostCentersApi()
-    api.costs = { [ids.car]: { ...data.costs, months: 1, average_per_month: data.costs.cost } }
+    api.costs = { [ids.car]: { ...data.costs, months: 0, average_per_month: null } }
     const view = await openPage(LIST, api)
     expect(textOf(view, 'asset-hero')).toContain('all of it this month')
     expect(textOf(view, 'asset-hero')).not.toContain('about')

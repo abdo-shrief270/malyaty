@@ -41,7 +41,7 @@ export const log = (own: string, loggedOn: string, changes: Partial<AssetLog> = 
   created_at: `${loggedOn}T08:00:00Z`,
   ...changes,
 })
-const paid = (transaction: string, amount: number): Pick<AssetLog, 'expense' | 'can'> => ({ expense: { transaction_id: transaction, amount: egp(amount), status: 'posted' }, can: { update: true, delete: true, cancel_transaction: true } })
+export const paid = (transaction: string, amount: number, total = amount): Pick<AssetLog, 'expense' | 'can'> => ({ expense: { transaction_id: transaction, amount: egp(amount), total: egp(total), status: 'posted' }, can: { update: true, delete: true, cancel_transaction: true } })
 /** The latest day first. */
 export const logs: AssetLog[] = [
   log(ids.full, '2026-12-20', { odometer: 90_750, fuel_liters: '42', is_full_tank: true, ...paid(ids.fuelMoney, 63_000) }),
@@ -87,4 +87,4 @@ export const costs: Omit<CostCenterSummary, 'cost_center' | 'reminders' | 'fuel_
   ],
   fuel: { distance: 11_900, per_100_km: '8.4', per_100_km_missing: null, cost_per_km: egp(126), cost_per_km_missing: null },
 }
-export const noCosts: typeof costs = { ...costs, cost: egp(0), average_per_month: egp(0), categories: [], fuel: { distance: 0, per_100_km: null, per_100_km_missing: 'too_few_full_tanks', cost_per_km: null, cost_per_km_missing: 'too_few_full_tanks' } }
+export const noCosts: typeof costs = { ...costs, cost: egp(0), months: 0, average_per_month: null, categories: [], fuel: { distance: 0, per_100_km: null, per_100_km_missing: 'too_few_full_tanks', cost_per_km: null, cost_per_km_missing: 'too_few_full_tanks' } }
