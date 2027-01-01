@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as shell from '../../../tests/fixtures/data'
-import { fail } from '../../../tests/support/fake-api'
+import { fail, ok } from '../../../tests/support/fake-api'
 import { isolateTests, settle } from '../../../tests/support/nuxt'
 import { everyKey } from '../../transactions/tests/support/transactions-api'
 import { arrive, go, loseAnswers, onFixtureDay, openPage, pause } from '../../transactions/tests/support/view'
@@ -278,6 +278,18 @@ describe('the form', () => {
     await submit(view, 'scheduled-form')
     // Still counted from the very first day.
     expect(api.calls('PATCH', `/scheduled-items/${ids.rent}`)[1]!.body).toEqual({ schedule: { frequency: 'monthly', interval: 1, starts_on: '2026-10-01', ends_on: '2027-10-01', total_occurrences: null } })
+  })
+
+  it('counts only what is still to come of the days it keeps', async () => {
+    const api = new ScheduledApi()
+    const [rent] = api.items
+    // The one in January is paid already.
+    api.items = [{ ...rent!, schedule: { ...rent!.schedule, total_occurrences: 12, last_on: '2027-09-01', continues_on: '2027-02-01' } }]
+    api.on('POST', '/scheduled-items/preview', () => ok({ data: { days: ['2027-01-01', '2027-02-01', '2027-03-01'], count: 12, last_on: '2027-09-01' } }))
+    const view = await openPage(`/en/app/scheduled/${ids.rent}/edit`, api)
+    await pause()
+    expect(bare(view.text('preview'))).toContain('Next days: 1 Feb 2027 · 1 Mar 2027')
+    expect(bare(view.text('preview'))).toContain('Days still to come: 8.')
   })
 
   it('begins anew on another day', async () => {
