@@ -197,10 +197,34 @@ it('keeps the loan and its transaction saying the same', function () {
     // One without a transaction is as free as any due.
     $old = ($this->lend)(['account_id' => null])->json('data.id');
     ($this->client)()->patchJson("/api/v1/dues/{$old}", ['contact_id' => $sara->id, 'direction' => 'payable'])->assertOk();
-    // Deleted, the due lets go.
-    ($this->client)()->deleteJson("/api/v1/dues/{$id}")->assertNoContent();
+});
+
+it('is not deleted while its money counts, or nobody would owe that', function () {
+    $id = ($this->lend)(['amount' => money(30000)])->assertJsonPath('data.due.can.delete', false)->json('data.id');
+    $delete = fn (string $due) => ($this->client)()->deleteJson("/api/v1/dues/{$due}");
+    $canDelete = fn (string $path): array => array_column(array_column(($this->client)()->getJson("/api/v1/{$path}")->assertOk()->assertContract()->json('data'), 'can', 'id'), 'delete');
+    $refused = function () use ($id, $delete) {
+        $delete($id)->assertApiError(409, 'due_in_use')->assertContract()->assertJsonPath('error.details.module', 'people_ledger')->assertJsonPath('error.message', __('people_ledger::errors.due_of_loan'));
+        expect(($this->counts)())->toBe([1, 1])->and(balanceOf($this->account))->toBe(970000);
+        ($this->client)()->getJson("/api/v1/dues/{$id}")->assertContract()->assertJsonPath('data.can.delete', false)->assertJsonPath('data.can.update', true);
+    };
+    $refused();
+    expect($canDelete('dues'))->toBe([false]);
+    // No longer owed is not taken back: the money is still out of the account.
+    ($this->client)()->patchJson("/api/v1/dues/{$id}", ['is_cancelled' => true])->assertOk()->assertJsonPath('data.can.delete', false);
+    $refused();
+    Features::disable($this->workspace, 'shared_expenses');
+    Features::disable($this->workspace, 'people_ledger');
+    $refused();
+    Features::enable($this->workspace, 'people_ledger');
+
+    ($this->cancel)($id)->assertOk()->assertJsonPath('data.due.can.delete', true);
+    $delete($id)->assertNoContent();
     ($this->client)()->getJson("/api/v1/loans/{$id}")->assertNotFound()->assertContract();
-    ($this->client)()->postJson("{$url}/void", ['reason' => 'x'])->assertOk();
+    // One without a transaction left nothing behind.
+    $old = ($this->lend)(['account_id' => null])->assertJsonPath('data.due.can.delete', true)->json('data.id');
+    $delete($old)->assertNoContent();
+    expect(($this->counts)())->toBe([0, 1])->and(balanceOf($this->account))->toBe(1000000);
 });
 
 it('does not open a loan again whose transaction is void', function () {
@@ -226,9 +250,6 @@ it('does not let the money of a loan pay another debt', function () {
     $link = fn () => ($this->client)()->postJson("/api/v1/dues/{$due}/settle", ['transaction_id' => $transaction]);
     $link()->assertApiError(409, 'transaction_in_use')->assertContract()->assertJsonPath('error.details.module', 'people_ledger');
     ($this->client)()->getJson("/api/v1/dues/{$due}")->assertJsonPath('data.settled.amount', 0)->assertJsonPath('data.payments', []);
-    // Without its loan it is an ordinary one.
-    ($this->client)()->deleteJson("/api/v1/dues/{$loan}")->assertNoContent();
-    $link()->assertCreated()->assertJsonPath('data.status', 'settled');
 });
 
 it('counts a transaction as income again when it is taken off the loan it was linked to', function () {
@@ -343,6 +364,7 @@ it('does not ask the database for every loan of a list', function () {
         DB::flushQueryLog();
         DB::enableQueryLog();
         ($this->client)()->getJson('/api/v1/loans')->assertOk();
+        ($this->client)()->getJson('/api/v1/dues')->assertOk();
         ($this->client)()->getJson('/api/v1/people-balances')->assertOk();
 
         return count(DB::getQueryLog());

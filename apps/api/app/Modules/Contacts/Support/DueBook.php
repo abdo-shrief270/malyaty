@@ -28,6 +28,7 @@ final class DueBook
         private readonly ActivityLogger $activity,
         private readonly WorkspaceContext $context,
         private readonly PrivateMoney $privateMoney,
+        private readonly DueHolds $holds,
     ) {}
 
     /**
@@ -129,6 +130,7 @@ final class DueBook
             if ($due->hasStandingPayments()) {
                 throw self::hasPayments();
             }
+            $this->holds->ensureFree($due);
             $this->activity->record('due.deleted', $due, [
                 'contact_id' => $due->contact_id, 'direction' => $due->direction, 'kind' => $due->kind, 'title' => $due->title,
                 'amount' => $due->amount->amount, 'currency' => $due->currency,

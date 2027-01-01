@@ -8,6 +8,7 @@ use App\Modules\Contacts\Listeners\KeepPayingTransaction;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Support\ContactUsage;
+use App\Modules\Contacts\Support\DueHolds;
 use App\Modules\Contacts\Support\DueNotifications;
 use App\Modules\Contacts\Support\PaymentCategories;
 use App\Modules\Contacts\Support\PrivateMoney;
@@ -27,6 +28,7 @@ final class ContactsServiceProvider extends ServiceProvider
         $this->app->singleton(ContactUsage::class);
         $this->app->singleton(PaymentCategories::class);
         $this->app->singleton(PrivateMoney::class);
+        $this->app->singleton(DueHolds::class);
     }
 
     public function boot(): void
