@@ -118,14 +118,14 @@ class _WorthChartState extends ConsumerState<WorthChart> {
                       clipBehavior: Clip.none,
                       children: [
                         for (final tick in line.ticks)
-                          Positioned(
-                            right: 0,
-                            left: 0,
+                          PositionedDirectional(
+                            start: 0,
+                            end: 0,
                             top: tick.y * _height - 9,
                             height: 18,
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
+                              alignment: AlignmentDirectional.centerEnd,
                               child: Text(line.write(tick.value), style: quiet),
                             ),
                           ),
@@ -172,7 +172,7 @@ class _WorthChartState extends ConsumerState<WorthChart> {
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: Padding(
-              padding: EdgeInsets.only(left: formatter.hidden ? 0 : _ticksWidth + AppSpacing.sm),
+              padding: EdgeInsetsDirectional.only(start: formatter.hidden ? 0 : _ticksWidth + AppSpacing.sm),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
