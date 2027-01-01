@@ -316,14 +316,62 @@
       "terabyte": "TB"
     },
     "modules": {
-      "text": "The features of the app and how many open workspaces use each. To turn one on or off, open the workspace.",
+      "text": "What is on, what is used, and a switch for when something breaks",
       "empty": "There are no features yet. They appear here as they are released.",
       "enabled_of": "{count} of {total}",
       "no_plan": "In no plan",
       "columns": {
         "module": "Feature",
-        "enabled": "Workspaces that use it",
-        "types": "For"
+        "enabled": "Workspaces with it on",
+        "types": "For",
+        "people": "People this week",
+        "on": "On for everyone"
+      },
+      "core": "Core",
+      "all_plans": "In all plans",
+      "in_plans": "In: {plans}",
+      "more": "More about {name}",
+      "key": "Key in the API",
+      "needs": "Needs",
+      "needed_by": "Needed by",
+      "paused_since": "Paused for everyone since {when}",
+      "paused_by": "Paused for everyone since {when}, by {name}",
+      "switch": "{name}, on for everyone",
+      "people_failed": "We could not load how many people used each feature.",
+      "unknown": "Not known",
+      "standard": {
+        "ar": "هذه الميزة متوقفة مؤقتاً بينما نصلح شيئاً. ما سجلته محفوظ.",
+        "en": "This feature is resting while we fix something. What you recorded is safe."
+      },
+      "pause": {
+        "title": "Pause {name} for everyone?",
+        "text": "It goes off in every workspace at once. Nothing is deleted, and turning it back on brings everything back.",
+        "workspaces": {
+          "one": "{count} workspace has it on.",
+          "two": "{count} workspaces have it on.",
+          "few": "{count} workspaces have it on.",
+          "many": "{count} workspaces have it on.",
+          "other": "{count} workspaces have it on."
+        },
+        "needed_by": "These need it and stay on, so parts of them may not work: {modules}.",
+        "words": "What people read meanwhile",
+        "action": "Pause it",
+        "done": "{name} is paused for everyone."
+      },
+      "resume": {
+        "about": "Turn {name} back on for everyone",
+        "done": "{name} is on again for everyone who had it."
+      },
+      "words": {
+        "section": "What people see while a feature is paused",
+        "text": "Everybody who opens the feature reads this. Nothing is deleted, and turning it back on brings everything back.",
+        "title": "What people read about {name}",
+        "ar": "In Arabic",
+        "en": "In English",
+        "hint": "Empty: {text}",
+        "change": "Change the message",
+        "save": "Save the message",
+        "done": "People read the new message about {name} now."
       }
     },
     "audit": {
@@ -470,7 +518,9 @@
       "plan_in_use": "A workspace was on this plan before, and the plan is part of its history. It cannot be deleted.",
       "plan_in_use_now": "Workspaces are on this plan, so it cannot be deleted. Open workspaces on it now: {count}.",
       "cannot_impersonate_super_admin": "You cannot sign in as a super-admin.",
-      "cannot_impersonate_suspended": "You cannot sign in as a suspended user. Restore them first."
-    }
+      "cannot_impersonate_suspended": "You cannot sign in as a suspended user. Restore them first.",
+      "lost": "No answer came back, so this may have been saved. Look at what is here now before you try again."
+    },
+    "stale": "What you see may be old: we could not ask again."
   }
 }

@@ -36,7 +36,7 @@ export const ref = ({ id: userId, name, email }: AdminUserRef): AdminUserRef => 
 export const session: AdminSession = {
   user: ref(me),
   two_factor: { enabled: true, required: true, recent: false },
-  sections: ['growth', 'feedback', 'users', 'workspaces', 'plans', 'modules', 'ai', 'audit_log'],
+  sections: ['growth', 'feedback', 'users', 'workspaces', 'plans', 'modules', 'ai', 'announcements', 'system', 'audit_log'],
   impersonation: { minutes: 30, reason_min_length: 10, reason_max_length: 500 },
 }
 
@@ -68,6 +68,7 @@ export const sara: AdminUserDetail = {
     { id: ids.home, name: 'Old flat (2025)', type: 'personal', role: member, status: 'active', is_owner: false, closed: true, joined_at: '2026-12-02T08:00:00Z' },
   ],
   devices,
+  support_note: { note: 'Asked for a logo on the invoice.', updated_by: ref(me), updated_at: '2026-12-20T09:00:00Z' },
 }
 
 export const karim: AdminUserDetail = {
@@ -85,6 +86,7 @@ export const karim: AdminUserDetail = {
   can: { suspend: false, restore: true, impersonate: false },
   workspaces: [],
   devices: [],
+  support_note: null,
 }
 
 export const superAdmin: AdminUserDetail = {
@@ -97,6 +99,7 @@ export const superAdmin: AdminUserDetail = {
   super_admin: true,
   can: { suspend: false, restore: false, impersonate: false },
   workspaces: [],
+  support_note: null,
 }
 
 export const users: AdminUserDetail[] = [karim, sara, superAdmin]
@@ -179,11 +182,11 @@ export const shop: AdminWorkspaceDetail = {
     { id: id(41), user: null, invited_email: 'mona@example.com', role: adminRole, status: 'invited', joined_at: null },
   ],
   usage: [
-    { metric: 'ai_credits', used: 20, limit: 20, period: '2026-12', resets_on: '2027-01-01' },
-    { metric: 'storage_bytes', used: 52428800, limit: 157286400, period: null, resets_on: null },
-    { metric: 'webhook_events', used: 0, limit: 0, period: '2026-12', resets_on: '2027-01-01' },
-    { metric: 'api_requests', used: 1200, limit: null, period: '2026-12-22', resets_on: '2026-12-23' },
-    { metric: 'members', used: 2, limit: 5, period: null, resets_on: null },
+    { metric: 'ai_credits', used: 20, limit: 20, plan_limit: 20, allowance: null, period: '2026-12', resets_on: '2027-01-01' },
+    { metric: 'storage_bytes', used: 52428800, limit: 157286400, plan_limit: 157286400, allowance: null, period: null, resets_on: null },
+    { metric: 'webhook_events', used: 0, limit: 0, plan_limit: 0, allowance: null, period: '2026-12', resets_on: '2027-01-01' },
+    { metric: 'api_requests', used: 1200, limit: null, plan_limit: null, allowance: null, period: '2026-12-22', resets_on: '2026-12-23' },
+    { metric: 'members', used: 2, limit: 5, plan_limit: 5, allowance: null, period: null, resets_on: null },
   ],
   // The state today: no feature module exists yet.
   modules: [],
@@ -214,11 +217,18 @@ export const workspaceModules: AdminWorkspaceModule[] = [
   workspaceModule('zakat', { ...off, state: 'unavailable', reason: 'workspace_type', workspace_types: ['personal'] }),
 ]
 
+/** What people read when nothing else was typed (`module_paused` of the API's Kernel module). */
+export const pausedWords = {
+  ar: 'هذه الميزة متوقفة مؤقتاً بينما نصلح شيئاً. ما سجلته محفوظ.',
+  en: 'This feature is resting while we fix something. What you recorded is safe.',
+}
+
 export const modules: AdminModule[] = [
-  { ...feature('transactions', [], ['personal', 'business'], true), required_by: [], plans: ['free', 'pro_yearly'], workspaces_enabled: 1240 },
-  { ...feature('budgets'), required_by: ['goals'], plans: ['free', 'pro_yearly'], workspaces_enabled: 310 },
-  { ...feature('goals', ['budgets']), required_by: [], plans: ['pro_yearly'], workspaces_enabled: 12 },
-  { ...feature('vendors', [], ['business']), required_by: [], plans: [], workspaces_enabled: 0 },
+  { ...feature('transactions', [], ['personal', 'business'], true), required_by: [], plans: ['free', 'pro_yearly'], workspaces_enabled: 1240, pause: null },
+  { ...feature('budgets'), required_by: ['goals'], plans: ['free', 'pro_yearly'], workspaces_enabled: 310, pause: null },
+  { ...feature('goals', ['budgets']), required_by: [], plans: ['pro_yearly'], workspaces_enabled: 12, pause: null },
+  { ...feature('vendors', [], ['business']), required_by: [], plans: [], workspaces_enabled: 0, pause: null },
+  { ...feature('time_tracking'), required_by: [], plans: ['free', 'pro_yearly'], workspaces_enabled: 140, pause: { since: '2026-12-22T14:20:00Z', by: ref(me), message: { ar: 'نصلح العداد الآن. وقتك محفوظ.', en: 'We are fixing the timer. Your time is safe.' } } },
 ]
 
 const entry = (n: number, action: string, summary: string, changes: Partial<AdminAuditEntry>): AdminAuditEntry => ({
@@ -287,6 +297,11 @@ export const startedImpersonation: StartedImpersonation = {
 export const feedbackSummary = {
   counts: { new: 3, planned: 7, done: 19, declined: 5 },
   newest_new: { id: id(200), title: 'The invoice PDF does not open on my phone', kind: 'bug' as const },
+}
+export const nearLimit = { workspaces: 4, metrics: [{ metric: 'ai_credits', workspaces: 3 }, { metric: 'storage_bytes', workspaces: 1 }] }
+export const failedTasks = {
+  data: [{ id: '019b4c1e-6a51-7c1e-9d2f-3b1f6f0c2a11', key: 'send_queued_notifications:VerifyEmailNotification', failed_at: '2026-12-22T08:30:00Z', attempts: 3, reason: 'mail', exception: 'TransportException' }],
+  meta: { next_cursor: '1', total: 2 },
 }
 export const claude = {
   settings: { is_enabled: true, monthly_limit_micros: 60_000_000 as number | null, is_paused: false, paused_because: null as 'off' | 'limit' | null },
