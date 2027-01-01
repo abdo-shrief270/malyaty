@@ -158,7 +158,7 @@ paths:
       operationId: updateNotificationPreferences
       summary: Change some of it
       description: >-
-        Send only what changes. A group that is not named stays as it is. `403 forbidden` while support acts as the member.
+        Send only what changes. A group that is not named stays as it is. `403 impersonation_forbidden` while support acts as the member.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/AcceptLanguage" }
@@ -260,7 +260,7 @@ paths:
       description: >-
         Needs no workspace. Send it again whenever the address may have changed and each time the app starts: the same address
         is kept once, and one that another account had moves to the caller. It ends when this session or token ends.
-        `403 forbidden` while support acts as the user.
+        `403 impersonation_forbidden` while support acts as the user, and `403 forbidden` for a token that is no signed-in device.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
