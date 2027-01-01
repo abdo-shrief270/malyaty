@@ -21,7 +21,8 @@
     "ignored": {
       "item_missing": "what it changes is no longer there",
       "day_passed": "its day has passed",
-      "rate_missing": "there is no exchange rate for it"
+      "rate_missing": "there is no exchange rate for it",
+      "not_counted": "it changes nothing here: its account, such as a credit card, does not count"
     },
     "changes": {
       "purchase": "Buy {title}: {amount} on {day}",

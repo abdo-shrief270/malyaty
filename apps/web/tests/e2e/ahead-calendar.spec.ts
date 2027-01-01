@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { account, ids as accountIds } from '../../layers/accounts/tests/fixtures/accounts'
-import { ids, noorPays, today } from '../../layers/forecast/tests/fixtures/planned'
+import { ids, noorPays, salaryWaits, today } from '../../layers/forecast/tests/fixtures/planned'
 import { PlannedApi } from '../../layers/forecast/tests/support/planned-api'
 import { stubApi } from './support'
 
@@ -9,7 +9,7 @@ const dialog = (page: Page) => page.locator('dialog[open]')
 const withMoney = () => {
   const api = new PlannedApi()
   api.accounts = [account({ id: accountIds.bank, type: 'bank', name: 'Nile Bank', amount: 4_625_000 })]
-  api.movements = [noorPays, ...api.movements].sort((a, b) => a.on.localeCompare(b.on))
+  api.movements = [salaryWaits, noorPays, ...api.movements].sort((a, b) => a.on.localeCompare(b.on))
   return api
 }
 
@@ -29,6 +29,7 @@ for (const { name, prefix, dir, width, words } of [
     await expect(page.locator('html')).toHaveAttribute('dir', dir)
     await expect(page.getByTestId('hero')).toContainText('27,000')
     await expect(page.getByTestId('hero')).toContainText(words.until)
+    await expect(page.getByTestId('hero').getByTestId('waiting-income').getByRole('link')).toHaveAttribute('href', `${prefix}/app/scheduled/${ids.salary}`)
     await expect(page.getByTestId('forecast-widget').getByTestId('line-first')).toBeVisible()
     await expect(page.getByTestId('upcoming').getByRole('listitem')).toHaveCount(5)
     expect(await overflow(page)).toBe(0)

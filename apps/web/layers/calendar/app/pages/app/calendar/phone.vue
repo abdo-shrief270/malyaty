@@ -174,6 +174,7 @@ async function retry(): Promise<void> {
               </template>
             </UiListRow>
           </UiList>
+          <p class="pt-2 text-caption text-muted" data-testid="feeds-password">{{ t('calendar.phone.password') }}</p>
         </UiAsync>
       </UiCard>
     </div>

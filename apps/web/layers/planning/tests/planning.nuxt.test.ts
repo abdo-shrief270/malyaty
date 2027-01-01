@@ -120,6 +120,18 @@ describe('trying something', () => {
     expect(words(view, 'scenario-preview')).toContain('your balance would not fall below')
   })
 
+  it.each([['/en/app/ahead', 'it changes nothing here: its account, such as a credit card, does not count'], ['/app/ahead', 'لا تغيّر شيئًا هنا: هو في حساب لا يُحسب، مثل بطاقة الائتمان']])('says why an item on a card changes nothing on %s', async (path, text) => {
+    const api = new PlannedApi()
+    api.movements = api.movements.map((one) => (one.scheduled_item_id === data.ids.electricity ? { ...one, counts: false } : one))
+    const view = await openPage(path, api)
+    await view.press('try-else')
+    await view.click(view.wrapper.get('[data-preset="repeating"]').element)
+    await type(view, { item: data.ids.electricity })
+    await view.press('item-stops')
+    await pause()
+    expect(words(view, 'scenario-preview')).toBe(text)
+  })
+
   it('does not ask for an item whose list the member may not see', async () => {
     const view = await openPage(page, without('scheduled.view'))
     await view.press('try-else')

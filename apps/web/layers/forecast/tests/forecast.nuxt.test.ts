@@ -94,8 +94,41 @@ describe('the home page', () => {
     )
     expect(view.get('see-all').attributes('href')).toBe('/en/app/calendar')
     const links = view.get('upcoming').findAll('li a').map((link) => link.attributes('href'))
-    // The page of a card is not known here, so that one has no link.
     expect(links).toEqual([data.ids.electricity, data.ids.rent, data.ids.gameya, data.ids.salary].map((id) => `/en/app/scheduled/${id}`))
+  })
+
+  it('leads to the page of the card, whatever month its statement is of', async () => {
+    const api = new PlannedApi([...everyKey, 'credit_cards.view']).showWidgets(home)
+    api.movements = api.movements.filter((one) => one.group === 'card')
+    const view = await openHome(api)
+    await has(view, 'upcoming')
+    const links = view.get('upcoming').findAll('li a').map((link) => link.attributes('href'))
+    expect(links).toEqual(Array(5).fill(`/en/app/cards/${data.ids.card}`))
+    expect(words(view, 'upcoming')).toContain('25 Jan · in 13 days EGP 6,900 Nile Bank card 25 Feb · in 44 days about EGP 6,000')
+  })
+
+  it('says on payday that the salary waits, and that it is not in the number', async () => {
+    const api = homeApi()
+    api.movements = [data.salaryWaits, ...api.movements]
+    const view = await openHome(api)
+    expect(words(view, 'hero')).toContain('You can spend EGP 27,000')
+    expect(words(view, 'waiting-income')).toBe('Salary (EGP 22,000) is due today and not counted yet. Confirm it once it has arrived. Open it')
+    expect(view.get('waiting-income').get('a').attributes('href')).toBe(`/en/app/scheduled/${data.ids.salary}`)
+  })
+
+  it('says it in Arabic too, and since when', async () => {
+    const api = homeApi()
+    api.movements = [{ ...data.salaryWaits, planned_on: '2027-01-10' }, ...api.movements]
+    expect(words(await openHome(api, '/app'), 'waiting-income')).toBe('كان موعد Salary (22,000 ج.م) يوم 10 يناير، ولم يُحسب بعد. أكّده عندما يصلك. افتحه')
+  })
+
+  it('asks for no number where the role shows no balances, and says so', async () => {
+    const api = without(/^accounts\.view$/).showWidgets(home)
+    const view = await openHome(api)
+    await has(view, 'forecast-widget')
+    for (const part of ['safe-closed', 'to-pay-closed', 'chart-closed']) expect(words(view, part)).toBe('Your role does not show balances, so this is not here.')
+    expect(view.has('look-ahead')).toBe(false)
+    expect([...api.calls('GET', '/safe-to-spend'), ...api.calls('GET', '/forecast')]).toHaveLength(0)
   })
 
   it('links nothing the member may not open, and says what is late or does not count', async () => {
@@ -192,6 +225,12 @@ describe('the page Ahead', () => {
     expect(words(view, 'worked-out')).toContain("In your accounts now EGP 46,250 Bills and rent EGP -10,350 Card EGP -6,900 Gam'eya EGP -2,000 Something else EGP -5 You can spend until 28 Jan EGP 27,000")
   })
 
+  it.each([['/en/app/ahead', "Gam'eya EGP -2,000 Loans and instalments EGP -500 You can spend until"], ['/app/ahead', 'القروض والأقساط -500 ج.م']])('has a line of its own for loans and instalments on %s', async (path, line) => {
+    const api = new PlannedApi()
+    api.movements = [data.sofa, ...api.movements]
+    expect(words(await openPage(path, api), 'worked-out')).toContain(line)
+  })
+
   it('changes what counts, and asks for the numbers again', async () => {
     const api = new PlannedApi([...everyKey, 'credit_cards.view'])
     const view = await openPage('/en/app/ahead', api)
@@ -203,7 +242,7 @@ describe('the page Ahead', () => {
     await view.click(view.dialog().get('[role="switch"]').element)
     await view.submit('forecast-settings')
     expect(api.calls('PUT', '/forecast/settings')[0]!.body).toEqual({ card_payment: 'minimum', with_goals: true })
-    expect(words(view, 'worked-out-notes')).toContain('Cards count with the least you have to pay. What your goals need is counted.')
+    expect(words(view, 'worked-out-notes')).toContain('Cards count with the least you have to pay. What your goals need is counted, with what you put aside for them.')
     expect(api.calls('GET', '/safe-to-spend')).toHaveLength(before + 1)
   })
 
@@ -246,5 +285,12 @@ describe('the page Ahead', () => {
     expect(closed.has('lowest')).toBe(false)
     expect(other.calls('GET', '/forecast')).toHaveLength(0)
     expect(other.calls('GET', '/safe-to-spend')).toHaveLength(0)
+  })
+
+  it('is closed without the balances too', async () => {
+    const api = without(/^accounts\.view$/)
+    const view = await openPage('/en/app/ahead', api)
+    expect(view.has('lowest')).toBe(false)
+    expect(['/forecast', '/safe-to-spend', '/scenarios', '/forecast/settings'].flatMap((path) => api.calls('GET', path))).toHaveLength(0)
   })
 })

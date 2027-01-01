@@ -19,7 +19,7 @@ const icons: Record<string, string> = {
 export function useForecastLinks() {
   const { t, te } = useI18n()
   const localePath = useLocalePath()
-  const { can, capabilities } = useCapabilities()
+  const { can } = useCapabilities()
 
   function nameOf({ title, kind, contact, direction, record }: Named): string {
     if (title) return title
@@ -38,18 +38,10 @@ export function useForecastLinks() {
       case 'transaction': return at('transactions.view', `/app/transactions/${record.id}`)
       case 'due': return at('dues.view', `/app/dues/${record.id}`)
       case 'goal': return at('goals.view', `/app/goals/${record.id}`)
-      case 'card_statement': {
-        // Only the list of cards is known here, and only where the navigation has it.
-        const cards = capabilities.value?.nav.find((entry) => entry.key === 'cards')
-        return cards && isKnownPath(cards.route) ? localePath(cards.route) : null
-      }
+      case 'credit_card': return at('credit_cards.view', `/app/cards/${record.id}`)
       default: return null
     }
   }
-
-  const router = useRouter()
-  /** A page this app has: the API can be ahead of it. */
-  const isKnownPath = (path: string): boolean => router.resolve(localePath(path)).matched.length > 0
 
   return { nameOf, iconOf, pathOf }
 }

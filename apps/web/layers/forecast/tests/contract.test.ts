@@ -6,7 +6,7 @@ import { PlannedApi } from './support/planned-api'
 // What the tests of the layers forecast, planning and calendar use follows /packages/contracts/openapi/{forecast,planning,calendar}.yaml.
 const headers = { 'x-workspace-id': '01jtest0000000000000000010', 'idempotency-key': 'one' }
 const api = new PlannedApi()
-api.movements = [data.noorPays, ...api.movements]
+api.movements = [data.salaryWaits, data.noorPays, data.sofa, ...api.movements]
 const empty = new PlannedApi().startEmpty()
 const answer = (method: string, path: string, body?: object, from = api) => from.handle(method, `/api/v1${path}`, headers, body ? JSON.stringify(body) : null).body as { data: unknown }
 const everyAdjustment = [{ type: 'purchase', title: null, on: '2027-03-01', amount: data.egp(5) }, { type: 'monthly', title: 'Gym', direction: 'out', on: '2027-02-01', amount: data.egp(5) }, { type: 'leave_out', item_id: data.ids.rent }, { type: 'change_item', item_id: data.ids.salary, from: '2027-02', amount: data.egp(5) }]

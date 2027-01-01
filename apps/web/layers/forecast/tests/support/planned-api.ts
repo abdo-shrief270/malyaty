@@ -136,13 +136,14 @@ export class PlannedApi extends GoalsApi {
     const until = income ? { ...income, reason: 'income' as const } : { on: monthEnd, reason: 'month_end' as const, title: null }
     const out = this.movements.filter((one) => one.direction === 'out' && one.counts && one.on <= until.on)
     const sum = (list: ForecastMovement[]): number => list.reduce((total, one) => total + one.worth!.amount, 0)
-    const groups = (['bills', 'card', 'gameya', 'dues', 'goals', 'waiting'] as const).map((group) => ({ group, of: out.filter((one) => one.group === group) })).filter(({ of }) => of.length)
+    const groups = (['bills', 'card', 'gameya', 'loans', 'dues', 'goals', 'waiting'] as const).map((group) => ({ group, of: out.filter((one) => one.group === group) })).filter(({ of }) => of.length)
     const days = daysBetween(this.today, until.on) + (income ? 0 : 1)
     const amount = this.inAccounts - sum(out)
     return {
       amount: egp(amount), in_accounts: egp(this.inAccounts), goes_out: egp(sum(out)),
       groups: groups.map(({ group, of }) => ({ group, amount: egp(sum(of)), count: of.length })),
-      until, days, per_day: egp(Math.max(0, Math.floor(amount / days))), coming_up: this.movements.slice(0, 5), missing_currencies: this.missing,
+      until, days, per_day: egp(Math.max(0, Math.floor(amount / days))),
+      waiting_income: this.movements.filter((one) => one.group === 'income' && one.counts && one.planned_on <= this.today).slice(0, 5), coming_up: this.movements.slice(0, 5), missing_currencies: this.missing,
     }
   }
 
@@ -175,13 +176,14 @@ export class PlannedApi extends GoalsApi {
     const ignored: ScenarioIgnored = []
     let changed = [...this.movements]
     adjustments.forEach((one, index) => {
-      const like = this.movements[0] ?? data.noorPays
+      const like = data.noorPays
       if (one.type === 'purchase') {
         if (one.on < this.today) ignored.push({ index, reason: 'day_passed' })
         else changed.push({ ...like, on: one.on, direction: 'out', worth: one.amount, counts: true })
       } else if (one.type === 'monthly') {
         for (let count = 0; count < 13; count += 1) changed.push({ ...like, on: addMonths(one.on, count), direction: one.direction, worth: one.amount, counts: true })
       } else if (!changed.some((movement) => movement.scheduled_item_id === one.item_id)) ignored.push({ index, reason: 'item_missing' })
+      else if (!changed.some((movement) => movement.scheduled_item_id === one.item_id && movement.counts)) ignored.push({ index, reason: 'not_counted' })
       else if (one.type === 'leave_out') changed = changed.filter((movement) => movement.scheduled_item_id !== one.item_id)
       else changed = changed.map((movement) => (movement.scheduled_item_id === one.item_id && movement.on.slice(0, 7) >= one.from ? { ...movement, worth: one.amount } : movement))
     })

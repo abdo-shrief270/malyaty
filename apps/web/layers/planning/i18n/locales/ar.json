@@ -21,7 +21,8 @@
     "ignored": {
       "item_missing": "ما تغيّره التجربة لم يعد موجودًا",
       "day_passed": "مرّ يومها",
-      "rate_missing": "لا يوجد سعر صرف لها"
+      "rate_missing": "لا يوجد سعر صرف لها",
+      "not_counted": "لا تغيّر شيئًا هنا: هو في حساب لا يُحسب، مثل بطاقة الائتمان"
     },
     "changes": {
       "purchase": "شراء {title}: {amount} يوم {day}",
