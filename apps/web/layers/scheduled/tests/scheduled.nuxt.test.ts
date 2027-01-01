@@ -148,6 +148,32 @@ describe('saying that it happened', () => {
     expect(daysIn(view, 'waiting')).toEqual([ids.powerToday])
   })
 
+  it('asks before typed amounts go away, and keeps them when the feature is paused', async () => {
+    const api = new ScheduledApi()
+    const view = await openPage('/en/app/scheduled', api)
+    await pressIn(view, ids.powerToday, 'occurrence-confirm')
+    const cancel = async () => {
+      await dialog(view).get('[data-testid="cancel"]').trigger('click')
+      await settle()
+    }
+    // Nothing typed, nothing to ask.
+    await cancel()
+    expect(view.wrapper.find('dialog[open]').exists()).toBe(false)
+    await pressIn(view, ids.powerToday, 'occurrence-confirm')
+    await fill(view, { amount: '712.50' })
+    await cancel()
+    expect(view.get('unsaved').attributes('open')).toBeDefined()
+    await view.get('unsaved').get('[data-testid="cancel"]').trigger('click')
+    await settle()
+    const workspace = api.workspaces[0]!.id
+    const before = api.capabilities[workspace]!
+    api.capabilities[workspace] = { ...before, modules: { ...before.modules, scheduled: { state: 'unavailable', reason: 'paused' } } }
+    api.on('POST', `/scheduled-occurrences/${ids.powerToday}/confirm`, fail(503, 'module_paused', { module: 'scheduled' }))
+    await submit(view, 'confirm-form')
+    expect(view.find('paused-notice').exists()).toBe(true)
+    expect((view.get('confirm-form').get('[name="amount"]').element as HTMLInputElement).value).toBe('712.50')
+  })
+
   it('stays open after a lost answer', async () => {
     const view = await openPage('/en/app/scheduled', new ScheduledApi())
     await pressIn(view, ids.rentLate, 'occurrence-confirm')
