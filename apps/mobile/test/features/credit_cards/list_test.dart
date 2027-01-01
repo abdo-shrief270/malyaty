@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:malyaty/features/accounts/accounts_feature.dart' show AccountScreen;
+import 'package:malyaty/features/accounts/accounts_feature.dart' show Account, AccountScreen;
+import 'package:malyaty/features/accounts/presentation/account_form_screen.dart' show AccountFormScreen;
 import 'package:malyaty/features/credit_cards/credit_cards_feature.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,6 +45,13 @@ void main() {
     expect(find.text(t('cards.empty')), findsOneWidget);
     await tapText(tester, t('accounts.add'));
     expect(find.text(t('accounts.add')), findsWidgets);
+    // The first card is there when the form closes.
+    final form = tester.element(find.byType(AccountFormScreen));
+    h.cards = [cardJson('visa', 'بطاقة')];
+    Navigator.of(form).pop(Account.fromJson(accountJson('visa', 'بطاقة', type: 'credit_card')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('cards.empty')), findsNothing);
+    expect(byKey('card-settings'), findsOneWidget);
   });
 
   testWidgets('a viewer is told whom to ask', (tester) async {

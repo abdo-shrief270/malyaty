@@ -53,7 +53,7 @@ class _NumberFieldState extends State<NumberField> {
             keyboardType: TextInputType.numberWithOptions(decimal: !widget.whole),
             textInputAction: TextInputAction.next,
             inputFormatters: const [NumberInputFormatter()],
-            leftToRight: true,
+            isNumber: true,
             onChanged: (text) {
               setState(() => _comma = text.contains(RegExp('[,،٬٫]')));
               widget.onChanged();

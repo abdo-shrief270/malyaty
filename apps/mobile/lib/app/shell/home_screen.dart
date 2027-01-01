@@ -186,7 +186,8 @@ class _HomeContent extends ConsumerWidget {
         for (var i = 0; i < sections.length; i++) ...[
           if (i > 0) const SectionGap(),
           switch (sections[i]) {
-            HomeWidgetRow(:final entries, half: false) => KeyedSubtree(
+            // One that has nothing beside it takes the whole row.
+            HomeWidgetRow(entries: final entries && [_]) => KeyedSubtree(
               key: ValueKey('home-widget-${entries.first.key}'),
               child: features.homeWidget(entries.first.key)!(context, entries.first),
             ),

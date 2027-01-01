@@ -40,6 +40,7 @@ const creditCardsEn = <String, String>{
   'cards.pay.late.many': '{count} days late',
   'cards.pay.text': '{amount} is to pay by {date}, and the least is {least}. You can pay any amount.',
   'cards.pay.text_least_paid': '{amount} is left to pay by {date}. You can pay any amount.',
+  'cards.pay.text_late': '{amount} was to be paid by {date}. You can pay any amount.',
   'cards.pay.no_account': 'There is no other account to pay the card from. Add your bank account first.',
   'cards.pay.no_account_ask':
       'There is no other account to pay the card from. Ask whoever manages the accounts to add one.',

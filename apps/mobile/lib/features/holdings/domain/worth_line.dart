@@ -9,14 +9,13 @@ typedef WorthPoint = ({String day, int amount});
 
 /// How the values beside the grid are written: all of them in thousands or millions when they are that large.
 enum TickScale {
-  whole(1, ''),
-  thousands(1000, 'k'),
-  millions(1000000, 'M');
+  whole(1),
+  thousands(1000),
+  millions(1000000);
 
-  const TickScale(this.by, this.mark);
+  const TickScale(this.by);
 
   final int by;
-  final String mark;
 }
 
 /// Where a line goes: from 0 to 1, from the left and from the top.
@@ -62,13 +61,13 @@ class WorthLine {
   final List<({double y, int value})> ticks;
   final TickScale scale;
 
-  /// What stands beside a line of the grid: `920k`, `1.5M`.
+  /// What stands beside a line of the grid, in what [scale] says: `920`, `1.5`.
   String write(int value) {
     final (by, sign) = (scale.by, value < 0 ? '-' : '');
     final hundredths = (value.abs() * 100 + by ~/ 2) ~/ by;
     final rest = (hundredths % 100).toString().padLeft(2, '0').replaceFirst(RegExp(r'0+$'), '');
     final whole = '${hundredths ~/ 100}'.replaceAllMapped(RegExp(r'(?<=\d)(?=(\d{3})+$)'), (_) => ',');
-    return '$sign$whole${rest.isEmpty ? '' : '.$rest'}${scale.mark}';
+    return '$sign$whole${rest.isEmpty ? '' : '.$rest'}';
   }
 
   /// The point nearest to [x].

@@ -126,8 +126,11 @@ void main() {
   testWidgets('hidden balances hide every number here', (tester) async {
     final h = PlannedHarness()..hideBalances();
     await h.pump(tester, size: const Size(390, 2000));
-    for (final amount in ['27,000', '19,250', '20k', '40k']) {
+    for (final amount in ['27,000', '19,250']) {
       expect(find.textContaining(amount, findRichText: true), findsNothing);
+    }
+    for (final tick in ['20', '40']) {
+      expect(find.text(tick), findsNothing);
     }
     expect(byKey('safe-amount'), findsOneWidget);
   });

@@ -5,14 +5,13 @@ import 'dart:math' as math;
 
 /// What the numbers beside the grid count in.
 enum ChartUnit {
-  one(1, ''),
-  k(1000, 'k'),
-  m(1000000, 'm');
+  one(1),
+  k(1000),
+  m(1000000);
 
-  const ChartUnit(this.size, this.suffix);
+  const ChartUnit(this.size);
 
   final int size;
-  final String suffix;
 }
 
 /// The lines of the grid: round numbers, always with zero, a little more than what is shown. [unit] is one whole of the
@@ -51,13 +50,13 @@ class ChartGrid {
         : ChartUnit.one;
   }
 
-  /// `20k`, `1.5m`, `1,500`.
+  /// `20`, `1.5`, `1,500`, in what [counts] says.
   String words(int tick) {
     final size = _unit * counts.size;
     final tenths = (tick.abs() * 10 + size ~/ 2) ~/ size;
     final whole = '${tenths ~/ 10}'.replaceAllMapped(RegExp(r'(?<=\d)(?=(\d{3})+$)'), (_) => ',');
     final rest = tenths % 10 == 0 ? '' : '.${tenths % 10}';
-    return '${tick < 0 ? '-' : ''}$whole$rest${tick == 0 ? '' : counts.suffix}';
+    return '${tick < 0 ? '-' : ''}$whole$rest';
   }
 }
 

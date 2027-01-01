@@ -51,7 +51,7 @@ void main() {
       (day: '2026-12-22', amount: 94285000),
     ], unit: 100);
     expect(line.scale, TickScale.thousands);
-    expect([for (final tick in line.ticks) line.write(tick.value)], ['900k', '920k', '940k']);
+    expect([for (final tick in line.ticks) line.write(tick.value)], ['900', '920', '940']);
     expect(line.nearest(0.45), 1);
     final debt = WorthLine([(day: '2026-01-01', amount: -500000), (day: '2026-02-01', amount: 300000)], unit: 100);
     expect(debt.floor, lessThan(1), reason: 'zero is in sight');
@@ -62,6 +62,6 @@ void main() {
       (day: '2026-01-01', amount: 120000000),
       (day: '2026-02-01', amount: 250000000),
     ], unit: 100);
-    expect([for (final tick in million.ticks) million.write(tick.value)], ['1M', '1.5M', '2M', '2.5M']);
+    expect([for (final tick in million.ticks) million.write(tick.value)], ['1', '1.5', '2', '2.5']);
   });
 }

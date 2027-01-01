@@ -80,11 +80,18 @@ class _CardPageState extends ConsumerState<CardPage> {
       title: context.t('cards.actions.pay'),
       about: now == null
           ? null
-          : context.t(now.least.amount > 0 ? 'cards.pay.text' : 'cards.pay.text_least_paid', {
-              'amount': format(now.amount),
-              'least': format(now.least),
-              'date': cardDay(context.strings, now.dueOn, today: todayOnPhone(ref)),
-            }),
+          : context.t(
+              (now.daysLeft ?? 0) < 0
+                  ? 'cards.pay.text_late'
+                  : now.least.amount > 0
+                  ? 'cards.pay.text'
+                  : 'cards.pay.text_least_paid',
+              {
+                'amount': format(now.amount),
+                'least': format(now.least),
+                'date': cardDay(context.strings, now.dueOn, today: todayOnPhone(ref)),
+              },
+            ),
     );
   }
 

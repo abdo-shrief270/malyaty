@@ -40,6 +40,7 @@ const creditCardsAr = <String, String>{
   'cards.pay.late.many': 'متأخر {count} يومًا',
   'cards.pay.text': 'عليك سداد {amount} قبل {date}، والحد الأدنى {least}. يمكنك سداد أي مبلغ.',
   'cards.pay.text_least_paid': 'باقي {amount} للسداد قبل {date}. يمكنك سداد أي مبلغ.',
+  'cards.pay.text_late': 'كان عليك سداد {amount} قبل {date}. يمكنك سداد أي مبلغ.',
   'cards.pay.no_account': 'لا يوجد حساب آخر تسدد منه البطاقة. أضف حسابك البنكي أولًا.',
   'cards.pay.no_account_ask': 'لا يوجد حساب آخر تسدد منه البطاقة. اطلب ممن يدير الحسابات إضافته.',
 

@@ -51,6 +51,8 @@ void main() {
     for (final words in ['January 2027', '22,000', '19,250', '36,650']) {
       expect(label, contains(words));
     }
+    // The last one ends before its month does.
+    await scrollTo(tester, find.textContaining('Until '));
     await tapKey(tester, 'as-table');
     expect(byKey('forecast-table'), findsNothing);
     semantics.dispose();

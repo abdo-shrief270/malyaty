@@ -47,7 +47,7 @@ void main() {
   group('the grid of a chart', () {
     test('has round numbers with zero and room above', () {
       final grid = ChartGrid([4625000, 2700000], unit: 100);
-      expect([for (final tick in grid.ticks) grid.words(tick)], ['0', '20k', '40k', '60k']);
+      expect([for (final tick in grid.ticks) grid.words(tick)], ['0', '20', '40', '60']);
       expect(grid.at(grid.ticks.last), 0);
       expect(grid.at(0), 1);
     });
@@ -60,7 +60,7 @@ void main() {
       expect(ChartGrid([40000], unit: 100).counts, ChartUnit.one);
       expect(ChartGrid([600000000], unit: 100).counts, ChartUnit.m);
       // Three decimals: the same words for the same money.
-      expect(ChartGrid([46250000], unit: 1000).words(20000000), '20k');
+      expect(ChartGrid([46250000], unit: 1000).words(20000000), '20');
     });
 
     test('nothing at all has lines too', () {

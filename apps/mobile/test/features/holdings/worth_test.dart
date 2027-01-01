@@ -69,7 +69,7 @@ void main() {
   testWidgets('hidden balances are in no corner of the picture', (tester) async {
     final h = OwnedHarness()..hideBalances();
     await h.start(tester, openWorth, small: false);
-    for (final amount in ['941,850', '31,200', '900k', '920k', '943']) {
+    for (final amount in ['941,850', '31,200', '900', '920', '943']) {
       expect(find.textContaining(amount, findRichText: true), findsNothing, reason: amount);
     }
     await tester.tap(byKey('worth-chart'));

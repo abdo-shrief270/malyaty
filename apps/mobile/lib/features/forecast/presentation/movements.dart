@@ -93,7 +93,13 @@ class MovementRow extends ConsumerWidget {
         // Never said of what is recorded: that is in the balance.
         if (!movement.counts && !isDone)
           Text(
-            context.t(movement.worth == null ? 'forecast.movement.no_rate' : 'forecast.movement.aside'),
+            context.t(
+              movement.kind == 'card_installment'
+                  ? 'forecast.movement.on_card'
+                  : movement.worth == null
+                  ? 'forecast.movement.no_rate'
+                  : 'forecast.movement.aside',
+            ),
             style: AppText.caption,
           ),
       ],

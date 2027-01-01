@@ -29,6 +29,12 @@ class CardsScreen extends ConsumerWidget {
 class _Cards extends ConsumerWidget {
   const _Cards({super.key});
 
+  /// Nothing else tells this page about the first card.
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    if (await addAccount(context) == null || !context.mounted) return;
+    await ref.read(cardFeedLoaderProvider.notifier).refresh();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final feed = ref.watch(cardFeedProvider);
@@ -54,7 +60,7 @@ class _Cards extends ConsumerWidget {
                 )
               // An earlier answer does not know about a card that was added since.
               else if (!feed.fromCache)
-                NoCards(onAdd: canAdd ? () => addAccount(context) : null),
+                NoCards(onAdd: canAdd ? () => _add(context, ref) : null),
             ],
           ),
         ),

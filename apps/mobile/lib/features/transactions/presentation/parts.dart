@@ -487,48 +487,53 @@ class PickRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final clears = value != null && onClear != null;
-    return InkWell(
-      onTap: onPick,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.rowMinHeight),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding, vertical: AppSpacing.md),
-          child: Row(
-            children: [
-              if (leading != null)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
-                  child: leading,
-                ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(title, style: AppText.caption),
-                    Text(
-                      value ?? none ?? '',
-                      style: value == null ? AppText.body.copyWith(color: AppColors.muted) : AppText.rowTitle,
-                    ),
-                    if (isPrivate) const PrivateNote(),
-                    if (note != null) Text(note!, style: AppText.caption),
-                    if (error != null) Text(error!, style: AppText.status.copyWith(color: AppColors.danger)),
-                  ],
-                ),
-              ),
-              if (clears)
-                IconButton(
-                  tooltip: clearLabel,
-                  constraints: const BoxConstraints.tightFor(
-                    width: AppSpacing.iconButton,
-                    height: AppSpacing.iconButton,
+    // A button of its own for a screen reader, also where it is the only one of its card.
+    return Semantics(
+      container: true,
+      button: onPick != null,
+      child: InkWell(
+        onTap: onPick,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.rowMinHeight),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding, vertical: AppSpacing.md),
+            child: Row(
+              children: [
+                if (leading != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+                    child: leading,
                   ),
-                  icon: const Icon(LucideIcons.x, size: 20, color: AppColors.muted),
-                  onPressed: onClear,
-                )
-              else if (onPick != null)
-                const Icon(LucideIcons.chevronRightDir, size: 20, color: AppColors.muted),
-            ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, style: AppText.caption),
+                      Text(
+                        value ?? none ?? '',
+                        style: value == null ? AppText.body.copyWith(color: AppColors.muted) : AppText.rowTitle,
+                      ),
+                      if (isPrivate) const PrivateNote(),
+                      if (note != null) Text(note!, style: AppText.caption),
+                      if (error != null) Text(error!, style: AppText.status.copyWith(color: AppColors.danger)),
+                    ],
+                  ),
+                ),
+                if (clears)
+                  IconButton(
+                    tooltip: clearLabel,
+                    constraints: const BoxConstraints.tightFor(
+                      width: AppSpacing.iconButton,
+                      height: AppSpacing.iconButton,
+                    ),
+                    icon: const Icon(LucideIcons.x, size: 20, color: AppColors.muted),
+                    onPressed: onClear,
+                  )
+                else if (onPick != null)
+                  const Icon(LucideIcons.chevronRightDir, size: 20, color: AppColors.muted),
+              ],
+            ),
           ),
         ),
       ),

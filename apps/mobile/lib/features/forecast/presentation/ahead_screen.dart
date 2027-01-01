@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
+import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../projects/projects_feature.dart' show Loaded, isolate, workOwnerProvider;
 import '../../transactions/transactions_feature.dart'
@@ -128,7 +129,9 @@ class _AheadState extends ConsumerState<_Ahead> {
               LoadError(forecast.error!, onRetry: () => ref.invalidate(forecastLoaderProvider(_months)))
             else
               const LoadingBlocks(rows: 3, rowHeight: 112),
-            if (scenarios != null) ...[
+            // Who may only look sees it once there is something to look at.
+            if (scenarios != null &&
+                (ref.watch(canProvider('planning.create')) || (scenarios.value?.value.isNotEmpty ?? true))) ...[
               const SectionGap(),
               ScenarioCard(
                 scenarios: scenarios,
@@ -291,6 +294,18 @@ class _MonthTable extends StatelessWidget {
     return last < 0 ? null : view!.withChanges[last];
   }
 
+  /// The day it ends on, for a month that is not seen to its end.
+  String? _endOf(String month) {
+    final last = forecast.points.lastOrNull?.on;
+    if (last == null || !last.startsWith(month)) return null;
+    return DateTime.parse('${last}T00:00:00Z').add(const Duration(days: 1)).day == 1 ? null : last;
+  }
+
+  String _named(AppStrings strings, String month, {required bool isShort}) => switch (_endOf(month)) {
+    final day? => strings.t('forecast.table.until', {'day': isShort ? words.day(day) : words.longDay(day)}),
+    null => isShort ? words.shortMonth(month) : words.month(month),
+  };
+
   Widget _row(List<Widget> cells) => Padding(
     padding: const EdgeInsetsDirectional.symmetric(vertical: AppSpacing.sm),
     child: Row(
@@ -353,7 +368,7 @@ class _MonthTable extends StatelessWidget {
               key: ValueKey('month-${row.month}'),
               container: true,
               label: [
-                words.month(row.month),
+                _named(strings, row.month, isShort: false),
                 '${heads[1]} ${format(row.moneyIn)}',
                 '${heads[2]} ${format(row.moneyOut)}',
                 '${heads[3]} ${format(row.balance)}',
@@ -361,7 +376,7 @@ class _MonthTable extends StatelessWidget {
               ].join(strings.t('common.list_separator')),
               excludeSemantics: true,
               child: _row([
-                Text(words.shortMonth(row.month), style: AppText.body),
+                Text(_named(strings, row.month, isShort: true), style: AppText.body),
                 figure(row.moneyIn),
                 figure(row.moneyOut),
                 figure(row.balance, isStrong: true),
