@@ -7,6 +7,7 @@ import 'package:malyaty/app/app_strings.dart';
 import 'package:malyaty/app/feature.dart';
 import 'package:malyaty/app/feature_registry.dart';
 import 'package:malyaty/app/shell/home_screen.dart';
+import 'package:malyaty/core/api/json.dart';
 import 'package:malyaty/core/session/session_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -365,6 +366,28 @@ void main() {
               as Map;
       return [next['order'], next['hidden']];
     }
+
+    test('hides and shows the hero, and leaves it in its place', () {
+      Map<String, dynamic> turned(List<String> hidden, Set<String> wanted) => asJson(
+        arrangedPrefs(
+          {
+            'dashboard_layout': {
+              'order': ['a', 'hero', 'b'],
+              'hidden': hidden,
+            },
+          },
+          offered: ['a', 'hero', 'b'],
+          rows: ['b', 'a'],
+          hidden: wanted,
+          hero: 'hero',
+        )['dashboard_layout'],
+      );
+      expect(turned([], {'hero'}), {
+        'order': ['b', 'hero', 'a'],
+        'hidden': ['hero'],
+      });
+      expect(turned(['hero', 'x'], {})['hidden'], ['x']);
+    });
 
     test('is the one that was there when nothing moved', () {
       expect(of([], [], ['a', 'b', 'c'], {'b'}), [
