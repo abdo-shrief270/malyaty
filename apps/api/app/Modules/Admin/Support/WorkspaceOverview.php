@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Support;
 
+use App\Modules\Admin\Http\Resources\UserRef;
 use App\Modules\Entitlements\Models\Plan;
 use App\Modules\Entitlements\Models\UsageCounter;
 use App\Modules\Entitlements\Support\Metrics;
@@ -36,7 +37,7 @@ final class WorkspaceOverview
     /**
      * @return array{
      *     plan: Plan,
-     *     usage: list<array{metric: string, used: int, limit: int|null, period: string|null, resets_on: string|null}>,
+     *     usage: list<array<string, mixed>>,
      *     members: Collection<int, WorkspaceMember>,
      *     modules: list<array{key: string, core: bool, requires: list<string>, required_by: list<string>, workspace_types: list<string>, state: string, reason: string|null, switched_on: bool, enabled_via: string|null, enabled_by: string|null, enabled_at: string|null}>,
      * }
@@ -57,9 +58,9 @@ final class WorkspaceOverview
 
     /**
      * Every metric: the ones the plan lists, as the workspace's own usage page shows them, and then the ones the
-     * plan leaves out, which are counted all the same.
+     * plan leaves out, which are counted all the same. Only here it also says what the plan has and what was given on top.
      *
-     * @return list<array{metric: string, used: int, limit: int|null, period: string|null, resets_on: string|null}>
+     * @return list<array<string, mixed>>
      */
     private function usage(Workspace $workspace): array
     {
@@ -81,7 +82,25 @@ final class WorkspaceOverview
             ];
         }
 
-        return array_map(fn (string $metric): array => $usage[$metric], $this->metrics->sorted(array_keys($usage)));
+        return array_map(fn (string $metric): array => [
+            ...$usage[$metric],
+            'plan_limit' => $this->entitlements->plan()->limit($metric),
+            'allowance' => $this->allowance($metric),
+        ], $this->metrics->sorted(array_keys($usage)));
+    }
+
+    /** @return array<string, mixed>|null the one that runs now */
+    private function allowance(string $metric): ?array
+    {
+        $allowance = $this->entitlements->allowance($metric);
+
+        return $allowance === null ? null : [
+            'amount' => $allowance->amount,
+            'until' => $allowance->until,
+            'reason' => $allowance->reason,
+            'given_by' => $allowance->givenBy === null ? null : UserRef::of($allowance->givenBy),
+            'given_at' => $allowance->updated_at->toIso8601ZuluString(),
+        ];
     }
 
     /**

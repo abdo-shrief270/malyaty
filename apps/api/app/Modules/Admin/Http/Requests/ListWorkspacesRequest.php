@@ -25,12 +25,13 @@ final class ListWorkspacesRequest extends FormRequest
             'filter.plan_id' => ['sometimes', 'string', 'max:26'],
             'filter.owner_id' => ['sometimes', 'string', 'max:26'],
             'filter.member_id' => ['sometimes', 'string', 'max:26'],
+            'filter.near_limit' => ['sometimes', self::flagRule()],
             'sort' => ['sometimes', 'string', self::sortRule(WorkspaceList::SORTS)],
         ];
     }
 
     /**
-     * @return array{search: string|null, type: string|null, closed: bool|null, plan_id: string|null, owner_id: string|null, member_id: string|null, sort: array{0: string, 1: 'asc'|'desc'}|null}
+     * @return array{search: string|null, type: string|null, closed: bool|null, plan_id: string|null, owner_id: string|null, member_id: string|null, near_limit: bool|null, sort: array{0: string, 1: 'asc'|'desc'}|null}
      */
     public function filters(): array
     {
@@ -41,6 +42,7 @@ final class ListWorkspacesRequest extends FormRequest
             'plan_id' => $this->text('plan_id'),
             'owner_id' => $this->text('owner_id'),
             'member_id' => $this->text('member_id'),
+            'near_limit' => $this->flag('near_limit'),
             'sort' => $this->sort(),
         ];
     }

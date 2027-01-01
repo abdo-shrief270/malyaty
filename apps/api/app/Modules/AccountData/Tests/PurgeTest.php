@@ -2,12 +2,25 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Admin\Actions\ChangeUserNote;
 use App\Modules\Admin\Actions\CloseWorkspace;
+use App\Modules\Admin\Actions\GiveAllowance;
+use App\Modules\Admin\Actions\RestoreUser;
+use App\Modules\Admin\Actions\RestoreWorkspace;
+use App\Modules\Admin\Actions\RevokeUserDevice;
 use App\Modules\Admin\Actions\SuspendUser;
+use App\Modules\Admin\Models\Impersonation;
+use App\Modules\Admin\Support\AdminAudit;
 use App\Modules\Ai\Testing\FakeClaude;
+use App\Modules\Announcements\Actions\NoteAnnouncement;
+use App\Modules\Announcements\Models\Announcement;
 use App\Modules\Auth\Models\User;
 use App\Modules\Budgets\Models\BudgetAlert;
 use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Feedback\Actions\AnswerFeedback;
+use App\Modules\Feedback\Actions\SendFeedback;
+use App\Modules\Feedback\Actions\UpdateFeedback;
+use App\Modules\Feedback\Actions\VoteForIdea;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Tenancy\Models\Role;
@@ -62,6 +75,9 @@ it('removes a closed workspace with everything in it after thirty days, and noth
     $other = Tenants::workspace();
     Tenants::member($workspace);
     Tenants::role($workspace, 'Book keeper', ['tenancy.view']);
+    $claude = FakeClaude::install($workspace->owner);
+    $claude->says('Hello');
+    Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->assertCreated();
     foreach ([$workspace, $other] as $one) {
         $account = Accounts::make($one);
         $entry = Transactions::expense($one, $account, 4500, ['lines' => [['category_id' => someCategory($one)->id]]]);
@@ -103,7 +119,8 @@ it('removes a closed workspace with everything in it after thirty days, and noth
 
     expect(mentions($workspace->id))->toBe([])
         ->and(Storage::disk('local')->directories('attachments'))->toBe(["attachments/{$other->id}"])
-        ->and(User::query()->whereKey($workspace->owner_id)->exists())->toBeTrue();
+        ->and(User::query()->whereKey($workspace->owner_id)->exists())->toBeTrue()
+        ->and(DB::table('ai_jobs')->get(['workspace_id', 'cost_micros'])->map(fn (object $call) => (array) $call)->all())->toBe([['workspace_id' => null, 'cost_micros' => 1600]]);
     Transactions::assertBalanced($other);
     assertDuesAddUp($other);
 });
@@ -162,6 +179,7 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     $claude->gives(['headline' => 'Karim Unmistakable, a calm month.', 'points' => [['tone' => 'plain', 'title' => 'Lunch', 'text' => 'You paid for lunch.', 'amount' => null]]]);
     Tenants::as($this, $user, $joined)->postJson('/api/v1/assistant/insights', ['month' => substr($lunch->occurred_on, 0, 7)])->assertOk()->assertJsonPath('data.status', 'done');
     expect(mentions('Karim Unmistakable'))->toHaveKeys(['assistant_conversations', 'assistant_messages', 'assistant_insights', 'forecast_scenarios', 'calendar_feeds']);
+    app(ChangeUserNote::class)->handle($joined->owner, $user, 'Karim Unmistakable likes blue');
     asSomebodyNew();
     signedInBrowser($user);
     fresh()->postJson('/api/v1/me/data-export')->assertStatus(202);
@@ -180,7 +198,9 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     ])->and($row->purged_at)->not->toBeNull()->and($row->trashed())->toBeTrue()
         ->and(Storage::disk('local')->allFiles('exports'))->toBe([])
         ->and(DB::table('user_devices')->where('user_id', $user->id)->exists())->toBeFalse()
-        ->and(DB::table('ai_consents')->count() + DB::table('ai_jobs')->count())->toBe(0);
+        ->and(DB::table('ai_consents')->count())->toBe(0)
+        // What Claude cost stays in the bill, for the chat and for the look at the month, and points at nobody.
+        ->and(DB::table('ai_jobs')->get()->map(fn (object $call) => [$call->user_id, $call->workspace_id, $call->cost_micros])->all())->toBe([[null, null, 1600], [null, null, 1600]]);
 
     // What they recorded for everybody is still there, by nobody in particular.
     Tenants::as($this, $joined->owner, $joined)->getJson("/api/v1/transactions/{$lunch->id}")->assertOk()
@@ -300,6 +320,84 @@ it('keeps the projects, the time and the invoices of a deleted account in the wo
     $owner->getJson("/api/v1/invoices/{$invoice->id}")->assertOk()->assertContract()->assertJsonPath('data.status', 'paid')->assertJsonPath('data.created_by.name', 'Deleted account');
     $owner->getJson("/api/v1/time-entries/{$time->id}")->assertOk()->assertContract()->assertJsonPath('data.user.name', 'Deleted account');
     assertBillingAddsUp($workspace);
+});
+
+it('removes what a deleted account wrote to us, and leaves the ideas everybody sees', function () {
+    $user = User::factory()->create();
+    $workspace = Tenants::workspace();
+    Tenants::member($workspace, user: $user);
+    $admin = User::factory()->create()->forceFill(['super_admin_at' => now()]);
+    $admin->save();
+    $write = fn (User $by, string $title, string $kind = 'idea') => app(SendFeedback::class)->handle($by, ['kind' => $kind, 'title' => $title, 'page' => '/app', 'workspace_id' => $workspace->id], 'web', 'en');
+    $private = $write($user, 'Only for the team', 'bug');
+    $public = $write($user, 'One budget for two');
+    $others = $write($workspace->owner, 'Of somebody else');
+    foreach ([$private, $public, $others] as $item) {
+        app(AnswerFeedback::class)->handle($admin, $item->id, 'Dear Unmistakable');
+        app(UpdateFeedback::class)->handle($admin, $item->id, ['admin_note' => 'Unmistakable wrote again', 'is_public' => $item !== $private]);
+    }
+    foreach ([$public, $others] as $item) {
+        app(VoteForIdea::class)->handle($user, $item->id, wants: true);
+    }
+    app(VoteForIdea::class)->handle($workspace->owner, $public->id, wants: true);
+
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Only for the team'))->toBe([])
+        ->and(DB::table('feedback_items')->orderBy('id')->pluck('id')->all())->toBe([$public->id, $others->id])
+        ->and($public->refresh()->only(['title', 'user_id', 'workspace_id', 'page', 'answer', 'answered_at', 'admin_note']))
+        ->toBe(['title' => 'One budget for two', 'user_id' => null, 'workspace_id' => null, 'page' => null, 'answer' => null, 'answered_at' => null, 'admin_note' => null])
+        ->and($others->refresh()->answer)->toBe('Dear Unmistakable')
+        ->and(DB::table('feedback_votes')->pluck('user_id')->all())->toBe([$workspace->owner_id]);
+});
+
+it('forgets which announcements a deleted account saw', function () {
+    [$user, $other] = User::factory()->count(2)->create();
+    $announcement = Announcement::query()->create(['text_ar' => 'جديد', 'text_en' => 'New', 'published_at' => now()]);
+    foreach ([$user, $other] as $person) {
+        app(NoteAnnouncement::class)->handle($person, $announcement->id, closed: true);
+    }
+
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+    expect(DB::table('announcement_people')->pluck('user_id')->all())->toBe([$other->id]);
+});
+
+it('leaves nothing of what an admin typed about a person or a workspace that is gone', function () {
+    $user = User::factory()->create();
+    $workspace = Tenants::workspace($user);
+    $other = Tenants::workspace();
+    $admin = User::factory()->create()->forceFill(['super_admin_at' => now()]);
+    $admin->save();
+    foreach ([$workspace, $other] as $one) {
+        $device = $one->owner->devices()->create(['platform' => 'web', 'name' => 'Phone of Unmistakable', 'last_seen_at' => now()]);
+        app(RevokeUserDevice::class)->handle($admin, $one->owner, $device);
+        app(GiveAllowance::class)->handle($admin, $one, 'ai_credits', 5, null, 'Unmistakable asked');
+        app(CloseWorkspace::class)->handle($admin, $one, 'Unmistakable owes us');
+        app(RestoreWorkspace::class)->handle($admin, $one->refresh());
+        app(SuspendUser::class)->handle($admin, $one->owner, 'Unmistakable was rude');
+        app(RestoreUser::class)->handle($admin, $one->owner);
+        $acting = Impersonation::query()->create(['admin_id' => $admin->id, 'user_id' => $one->owner_id, 'reason' => 'Unmistakable lost a payment', 'started_at' => now(), 'expires_at' => now(), 'ended_at' => now()]);
+        app(AdminAudit::class)->record($admin, 'impersonation.started', $one->owner, ['impersonation' => $acting->id, 'reason' => 'Unmistakable lost a payment']);
+    }
+    $ofOther = mentions('Unmistakable');
+    expect($ofOther['admin_audit_log'])->toBe(10);
+
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    // Of the others everything is still there.
+    expect(mentions('Unmistakable'))->toBe(array_map(fn (int $count): int => intdiv($count, 2), $ofOther));
+    $entries = fn (string $action) => DB::table('admin_audit_log')->where('action', $action)->whereIn('subject_id', [$user->id, $workspace->id])->sole();
+    expect(json_decode($entries('workspace.allowance_given')->changes, true))->toEqual(['metric' => 'ai_credits', 'amount' => 5, 'until' => null])
+        ->and(json_decode($entries('user.device_revoked')->changes, true))->toBe(['platform' => 'web'])
+        ->and(json_decode($entries('impersonation.started')->changes, true))->toHaveCount(1)
+        ->and(DB::table('admin_audit_log')->where('admin_id', $admin->id)->count())->toBe(14);
 });
 
 it('keeps what others owe for an expense and a loan from a private account that is gone', function () {
@@ -439,26 +537,41 @@ it('has decided for every table what happens to a person in it', function () {
         // Private accounts and what is in them: Actions\ErasePrivateAccounts.
         'accounts.owner_user_id',
         'activity_log.impersonated_by', 'activity_log.user_id', 'admin_audit_log.admin_id',
-        // The record of support access: who, when and why, with no name in it.
+        // The record of support access: who and when. The reason that was typed goes.
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
-        // The chats of a person, and what Claude wrote about their months, hang on `ai_consents`, not on `users`.
+        // What support noted about a person goes with them. Who noted it about somebody else stays, by "Deleted account".
+        'admin_user_notes.updated_by', 'admin_user_notes.user_id',
+        // The chats of a person, and what Claude wrote about their months, hang on `ai_consents`, not on `users`. What Claude cost stays, by nobody and nowhere.
         'ai_consents.user_id', 'ai_jobs.user_id',
+        // Who last changed the limits of Claude. It stays, by "Deleted account".
+        'ai_settings.updated_by',
+        // What we showed a person goes with them. Who wrote it stays, by "Deleted account".
+        'announcement_people.user_id', 'announcements.created_by', 'announcements.updated_by',
         'asset_logs.created_by', 'asset_reminders.created_by',
         'attachments.uploaded_by',
         // What only their own spending reached: gone.
         'budget_alerts.for_user_id',
         'budgets.created_by', 'calendar_feeds.user_id', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id', 'cost_centers.created_by',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'forecast_scenarios.user_id', 'goal_contributions.created_by',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by',
+        // Messages to us go, a public idea stays without them. Votes go.
+        'feedback_items.user_id', 'feedback_votes.user_id',
+        'forecast_scenarios.user_id', 'goal_contributions.created_by',
         'holdings.created_by',
         // Gone, with its estimates and its plan.
         'holdings.owner_user_id',
-        'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by', 'reconciliations.created_by',
-        'savings_goals.created_by', 'scheduled_items.created_by',
+        'invoices.created_by',
+        // Which super-admin stopped a feature. It stays.
+        'module_pauses.paused_by',
+        'onboarding_responses.user_id',
+        'product_events.user_id', 'projects.created_by',
+        'reconciliations.created_by', 'savings_goals.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
         'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'shared_expenses.created_by', 'tags.created_by', 'time_entries.user_id',
         'transaction_templates.created_by', 'transaction_templates.user_id',
         'transactions.approved_by', 'transactions.created_by', 'transactions.owner_user_id',
         'user_devices.user_id', 'user_ui_prefs.user_id',
+        // Which super-admin gave a workspace more. It stays.
+        'workspace_allowances.given_by',
         'workspace_members.invited_by', 'workspace_members.user_id', 'workspace_modules.enabled_by', 'workspaces.owner_id',
         // Nobody else ever saw it: gone.
         'zakat_calculations.owner_user_id', 'zakat_profiles.owner_user_id',
@@ -473,5 +586,6 @@ it('takes every tenant table along with its workspace', function () {
             and not exists (select 1 from pg_constraint k where k.contype = 'f' and k.conrelid = c.table_name::regclass and k.confrelid = 'workspaces'::regclass and k.confdeltype = 'c')
         SQL))->pluck('table_name')->all();
 
-    expect($loose)->toBe([]);
+    // Not a tenant's: they only say where somebody was when they asked Claude or wrote to us, and forget that with the workspace.
+    expect($loose)->toEqualCanonicalizing(['ai_jobs', 'feedback_items']);
 });

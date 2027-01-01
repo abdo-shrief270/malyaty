@@ -3,7 +3,7 @@
 return [
     'yes' => 'نعم',
     'no' => 'لا',
-    'readme' => "هذه نسخة من بياناتك في :app بتاريخ :date.\n\nالملفات profile.csv وdevices.csv وworkspaces.csv تخصك أنت. ولكل مساحة عمل مجلد: مجلد المساحة التي تملكها فيه كل ما تراه فيها، ومجلد مساحة غيرك فيه ما سجلته أنت فقط.\n\nتُفتح الجداول في Excel أو Google Sheets أو Numbers. المعاملة المقسّمة على عدة تصنيفات لها صف لكل تصنيف بالمعرّف نفسه. والملفات التي أرفقتها في مجلد \"files\".\n",
+    'readme' => "هذه نسخة من بياناتك في :app بتاريخ :date.\n\nالملفات profile.csv وdevices.csv وworkspaces.csv تخصك أنت. وما كتبته إلينا والأفكار التي صوّتَّ لها في feedback.csv وfeedback_votes.csv إن وُجدت. ولكل مساحة عمل مجلد: مجلد المساحة التي تملكها فيه كل ما تراه فيها، ومجلد مساحة غيرك فيه ما سجلته أنت فقط.\n\nتُفتح الجداول في Excel أو Google Sheets أو Numbers. المعاملة المقسّمة على عدة تصنيفات لها صف لكل تصنيف بالمعرّف نفسه. والملفات التي أرفقتها في مجلد \"files\".\n",
     'columns' => [
         'account' => 'الحساب', 'amount' => 'المبلغ', 'app_balance' => 'الرصيد في التطبيق', 'archived' => 'مؤرشف', 'balance' => 'الرصيد الآن',
         'base_amount' => 'المبلغ بالعملة الأساسية', 'base_currency' => 'العملة الأساسية', 'category' => 'التصنيف', 'client' => 'عميل',
@@ -25,6 +25,8 @@ return [
         'issued_on' => 'تاريخ الفاتورة', 'minutes' => 'الدقائق', 'month' => 'الشهر', 'number' => 'الرقم', 'paid' => 'المدفوع', 'payment_details' => 'طريقة الدفع',
         'price' => 'السعر', 'project' => 'المشروع', 'quantity' => 'الكمية', 'subtotal' => 'المجموع',
         'tagline' => 'السطر تحت الاسم', 'total' => 'الإجمالي', 'worked_by' => 'عمل عليها',
+        // Messages to us.
+        'answer' => 'الرد', 'answered_at' => 'وقت الرد',
         // Shared expenses.
         'group_label' => 'المجموعة', 'own_part' => 'حصتك', 'shared_expense_id' => 'معرّف المصروف المشترك',
         // Budgets and goals.

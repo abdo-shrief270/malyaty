@@ -25,7 +25,13 @@ final class AdminAudit
 
     public const string PLAN = 'plan';
 
-    public const array SUBJECTS = [self::USER, self::WORKSPACE, self::PLAN];
+    public const string MODULE = 'module';
+
+    public const string FEEDBACK = 'feedback';
+
+    public const string ANNOUNCEMENT = 'announcement';
+
+    public const array SUBJECTS = [self::USER, self::WORKSPACE, self::PLAN, self::MODULE, self::FEEDBACK, self::ANNOUNCEMENT];
 
     public function __construct(private readonly Request $request) {}
 
@@ -33,7 +39,7 @@ final class AdminAudit
      * @param  array<string, mixed>  $changes  a summary of the change; never a secret
      * @param  bool  $fromRequest  false when nobody's browser asked for it (a scheduled job): no address is kept
      */
-    public function record(?User $admin, string $action, User|Workspace|Plan|null $subject = null, array $changes = [], bool $fromRequest = true): AdminAuditLog
+    public function record(?User $admin, string $action, User|Workspace|Plan|AuditSubject|null $subject = null, array $changes = [], bool $fromRequest = true): AdminAuditLog
     {
         $fromRequest = $fromRequest && $admin !== null;
 
@@ -41,12 +47,17 @@ final class AdminAudit
             'admin_id' => $admin?->id,
             'action' => $action,
             'subject_type' => match (true) {
+                $subject instanceof AuditSubject => $subject->type,
                 $subject instanceof User => self::USER,
                 $subject instanceof Workspace => self::WORKSPACE,
                 $subject instanceof Plan => self::PLAN,
                 default => null,
             },
-            'subject_id' => $subject === null ? null : (string) $subject->getKey(),
+            'subject_id' => match (true) {
+                $subject === null => null,
+                $subject instanceof AuditSubject => $subject->id,
+                default => (string) $subject->getKey(),
+            },
             'subject_label' => $subject === null ? null : self::label($subject),
             'changes' => $changes,
             'ip' => $fromRequest ? $this->request->ip() : null,
@@ -55,9 +66,10 @@ final class AdminAudit
     }
 
     /** What the subject is called now, kept so the entry still reads after the subject is gone. */
-    private static function label(Model $subject): string
+    private static function label(Model|AuditSubject $subject): string
     {
         return mb_substr(match (true) {
+            $subject instanceof AuditSubject => $subject->label,
             $subject instanceof User => $subject->email,
             $subject instanceof Workspace => $subject->name,
             $subject instanceof Plan => $subject->key,

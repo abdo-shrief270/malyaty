@@ -16,7 +16,7 @@ paths:
       description: >-
         Stores nothing. `answers` are the ones so far; the response holds them all, with what the text adds or changes. What
         it does not say stays null, and the client asks for it. A user can ask 10 times a minute and 40 times a day. Besides
-        `validation_failed` it can answer `422 ai_refused` or `ai_too_long`. Failures never stop anybody: the buttons work without this.
+        `validation_failed` it can answer `422 ai_refused` or `ai_too_long`, and `503 ai_paused` while Claude is stopped for everybody. Failures never stop anybody: the buttons work without this.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/AcceptLanguage" }

@@ -59,6 +59,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     post:
       operationId: createProject
       summary: Start a project
@@ -93,6 +94,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /projects/profitability:
     parameters:
@@ -117,6 +119,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /projects/{id}:
     parameters:
@@ -134,6 +137,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     patch:
       operationId: updateProject
       summary: Change a project
@@ -178,6 +182,7 @@ paths:
           description: "`project_is_billed`: its client and currency are fixed."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     delete:
       operationId: deleteProject
       summary: Delete a project nothing points at
@@ -194,6 +199,7 @@ paths:
         "409":
           description: "`project_in_use`: something belongs to it. The answer does not say what."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /projects/{id}/profitability:
     parameters:
@@ -214,6 +220,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /projects/{id}/milestones:
     parameters:
@@ -243,6 +250,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /projects/{id}/milestones/{milestone}:
     parameters:
@@ -278,6 +286,7 @@ paths:
           description: "`milestone_is_fixed`: it is paid or on an issued invoice. `milestone_on_invoice`: another `amount` while it is on a draft invoice."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     delete:
       operationId: deleteMilestone
       summary: Delete a planned milestone
@@ -291,6 +300,7 @@ paths:
         "409":
           description: "`milestone_is_fixed`: it is not `planned`, or it is on an invoice, a draft included."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /projects/{id}/milestones/{milestone}/due:
     parameters:
@@ -320,6 +330,7 @@ paths:
         "422":
           description: "`idempotency_key_reused`, or `validation_failed` for a key that is empty or too long."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /projects/{id}/milestones/{milestone}/undo:
     parameters:
@@ -343,6 +354,7 @@ paths:
             `milestone_not_due`: it is planned, or an invoice asks for it. `due_has_payments`: something of it is paid, or a payment
             is waiting.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
 components:
   schemas:

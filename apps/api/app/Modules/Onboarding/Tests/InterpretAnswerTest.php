@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Ai\Models\AiJob;
+use App\Modules\Ai\Models\AiSettings;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
 use App\Modules\Tenancy\Models\Workspace;
@@ -74,6 +75,9 @@ it('says so when Claude does not answer', function () {
 
     $this->claude->says('', 'refusal');
     ($this->interpret)()->assertApiError(422, 'ai_refused')->assertContract();
+
+    AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);
+    ($this->interpret)()->assertApiError(503, 'ai_paused')->assertContract();
 
     config(['services.anthropic.key' => null]);
     ($this->interpret)()->assertApiError(503, 'ai_unavailable');

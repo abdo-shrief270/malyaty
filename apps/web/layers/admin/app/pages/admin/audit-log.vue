@@ -10,13 +10,18 @@ const api = useAdminApi()
 useHead({ title: () => t('admin.nav.audit_log') })
 
 const { filters, active, reset } = useQueryFilters(['admin_id', 'action', 'subject_type', 'subject_id', 'from', 'to'])
-const subjects = ['user', 'workspace', 'plan'] as const
-// The actions of admin.yaml (`AdminAuditEntry.action`), under the subject each one starts with. `<subject>.` asks
+const subjects = ['user', 'workspace', 'plan', 'module', 'feedback', 'announcement'] as const
+// The actions the API writes (lang/en/audit.php of its module Admin has them all), under the subject each one starts with. `<subject>.` asks
 // for all of them.
 const actions = {
-  user: ['suspended', 'restored', 'signed_out_everywhere', 'device_revoked'],
-  workspace: ['plan_changed', 'module_enabled', 'module_disabled', 'closed', 'restored'],
+  user: ['suspended', 'restored', 'signed_out_everywhere', 'device_revoked', 'note_changed'],
+  workspace: ['plan_changed', 'module_enabled', 'module_disabled', 'closed', 'restored', 'allowance_given', 'allowance_removed'],
   plan: ['created', 'updated', 'deleted'],
+  module: ['paused', 'resumed'],
+  feedback: ['updated', 'answered'],
+  ai: ['settings_changed'],
+  announcement: ['created', 'updated', 'deleted'],
+  system: ['task_retried', 'task_removed'],
   impersonation: ['started', 'stopped'],
   super_admin: ['granted', 'revoked'],
 } as const

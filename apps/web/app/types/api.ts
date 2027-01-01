@@ -160,7 +160,8 @@ export interface Activity {
 // --- entitlements.yaml and capabilities.schema.json --------------------------------------------------------------
 
 export type ModuleState = 'enabled' | 'available' | 'hidden' | 'unavailable'
-export type ModuleUnavailableReason = 'plan' | 'workspace_type' | 'role'
+/** `paused`: it would be on for this member, and we stopped it for everybody for now. */
+export type ModuleUnavailableReason = 'plan' | 'workspace_type' | 'role' | 'paused'
 
 export interface CapabilityNavEntry {
   key: string
@@ -189,7 +190,8 @@ export interface Capabilities {
   workspace: { id: string; type: WorkspaceType; base_currency: string; budget_mode: Workspace['budget_mode'] }
   role: string
   permissions: string[]
-  modules: Record<string, { state: ModuleState; reason?: ModuleUnavailableReason }>
+  /** `message`: only with `paused`, what to tell people. */
+  modules: Record<string, { state: ModuleState; reason?: ModuleUnavailableReason; message?: string }>
   nav: CapabilityNavEntry[]
   nav_more: CapabilityNavMoreEntry[]
   widgets: CapabilityWidget[]
@@ -206,6 +208,8 @@ export interface Module {
   workspace_types: WorkspaceType[]
   state: ModuleState
   reason: ModuleUnavailableReason | null
+  /** Only with `paused`: what to tell people, in the request language. */
+  message: string | null
   enabled: boolean
   enabled_via: 'onboarding' | 'manual' | 'auto' | 'suggestion' | null
   hidden: boolean

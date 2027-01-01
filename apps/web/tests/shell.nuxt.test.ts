@@ -150,7 +150,7 @@ describe('workspaces', () => {
     api.workspaces = []
     const view = await open(path, api)
     expect(view.path()).toBe(path)
-    expect(view.get('settings-nav').findAll('[data-settings-key]').map((item) => item.attributes('data-settings-key'))).toEqual(['profile', 'security', 'devices', 'data'])
+    expect(view.get('settings-nav').findAll('[data-settings-key]').map((item) => item.attributes('data-settings-key'))).toEqual(['profile', 'security', 'devices', 'data', 'feedback'])
     expect(view.find('sign-out').exists()).toBe(true)
     await useRouter().push('/en/app/settings/members')
     await settle()

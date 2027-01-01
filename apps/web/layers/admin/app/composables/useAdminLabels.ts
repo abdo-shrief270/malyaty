@@ -39,6 +39,45 @@ export function useAdminLabels() {
   const day = (iso: string | null | undefined): string => formatDate(iso, locale.value)
   const count = (value: number): string => formatCount(value, locale.value)
 
+  /** 61 as `61%`. */
+  const percent = (value: number): string => new Intl.NumberFormat(intlLocale(locale.value), { style: 'percent', numberingSystem: 'latn', maximumFractionDigits: 0 }).format(value / 100)
+
+  /** What Claude costs: millionths of a US dollar as `$41.80`, and a limit, which is a whole number as a rule, as `$60`. */
+  const dollars = (micros: number, { short = false } = {}): string =>
+    // Left to right, also in an Arabic sentence.
+    `\u2066${short ? formatMicros(micros).replace(/\.00$/, '') : formatMicros(micros)}\u2069`
+
+  /** The text for this many: the messages `<key>.one`, `two`, `few`, `many` and `other`, which each language uses as it needs. */
+  function plural(key: string, value: number, values: Record<string, string> = {}): string {
+    const form = new Intl.PluralRules(locale.value).select(value)
+    return t(`${key}.${form === 'zero' ? 'other' : form}`, { ...values, count: count(value) })
+  }
+
+  const inWords = (options: Intl.DateTimeFormatOptions, date: Date): string => new Intl.DateTimeFormat(intlLocale(locale.value), { numberingSystem: 'latn', calendar: 'gregory', ...options }).format(date)
+
+  /** `today`, `yesterday`, `4 Dec`, and `4 Dec 2025` in another year. Both are plain dates. */
+  function nearDay(date: string, today: string): string {
+    const [then, now] = [new Date(`${date}T00:00:00Z`), new Date(`${today}T00:00:00Z`)]
+    const ago = Math.round((now.getTime() - then.getTime()) / 86_400_000)
+    if (ago === 0 || ago === 1) return new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' }).format(-ago, 'day')
+    return inWords({ day: 'numeric', month: shortMonth.value, year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric', timeZone: 'UTC' }, then)
+  }
+  // The short Arabic month is the long one.
+  const shortMonth = computed(() => (locale.value === 'ar' ? 'long' : 'short'))
+
+  /** A day of the panel's numbers (`YYYY-MM-DD`), which are days of the platform. */
+  const recentDay = (date: string): string => nearDay(date, platformDay())
+  /** The same for an axis or a table: always the date. */
+  const dayMonth = (date: string): string => inWords({ day: 'numeric', month: shortMonth.value, timeZone: 'UTC' }, new Date(`${date}T00:00:00Z`))
+  /** A moment in the viewer's zone: `today, 18:05`. */
+  function recent(iso: string): string {
+    const [then, now] = [new Date(iso), new Date()]
+    const plain = (date: Date): string => new Intl.DateTimeFormat('en-CA').format(date)
+    return t('admin.day_time', { day: nearDay(plain(then), plain(now)), time: inWords({ timeStyle: 'short' }, then) })
+  }
+  /** `Thursday, 31 December`: today, as the panel counts it. */
+  const today = (): string => inWords({ weekday: 'long', day: 'numeric', month: 'long', timeZone: PLATFORM_TIME_ZONE }, new Date())
+
   return {
     ...labels,
     isSize,
@@ -53,5 +92,12 @@ export function useAdminLabels() {
     when,
     day,
     count,
+    percent,
+    dollars,
+    plural,
+    recent,
+    recentDay,
+    dayMonth,
+    today,
   }
 }

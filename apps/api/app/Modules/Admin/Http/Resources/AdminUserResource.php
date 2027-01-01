@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Http\Resources;
 
+use App\Modules\Admin\Models\UserNote;
 use App\Modules\Admin\Support\SuperAdmins;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Models\UserDevice;
@@ -25,14 +26,17 @@ final class AdminUserResource extends JsonResource
     /** @var Collection<int, UserDevice>|null */
     private ?Collection $devices = null;
 
+    private ?UserNote $note = null;
+
     /**
-     * The long form, for one user: with their workspaces and the devices that are signed in.
+     * The long form, for one user: with their workspaces, the devices that are signed in and what support noted.
      *
      * @param  Collection<int, WorkspaceMember>  $memberships
      * @param  Collection<int, UserDevice>  $devices
      */
-    public function withDetails(Collection $memberships, Collection $devices): self
+    public function withDetails(Collection $memberships, Collection $devices, ?UserNote $note): self
     {
+        $this->note = $note;
         $this->memberships = $memberships;
         $this->devices = $devices;
 
@@ -91,6 +95,11 @@ final class AdminUserResource extends JsonResource
                 'last_seen_at' => $device->last_seen_at->toIso8601ZuluString(),
                 'created_at' => $device->created_at->toIso8601ZuluString(),
             ])->values()->all();
+            $data['support_note'] = $this->note === null ? null : [
+                'note' => $this->note->note,
+                'updated_by' => $this->note->updatedBy === null ? null : UserRef::of($this->note->updatedBy),
+                'updated_at' => $this->note->updated_at->toIso8601ZuluString(),
+            ];
         }
 
         return $data;
