@@ -98,8 +98,21 @@ describe('one message', () => {
     const view = await open(pathOf(data.ids.pdf), api)
     const badge = () => view.wrapper.get('a[href="/en/admin/feedback"][data-nav-key="feedback"]').text()
     expect(badge()).toContain('3')
-    api.summary = { ...data.summary, counts: { ...data.summary.counts, new: 2 } }
+    api.summary = { ...data.summary, waiting: 2 }
     await choose(view, 'planned')
+    expect(badge()).toContain('2')
+  })
+
+  it('counts there what waits for us, which an answer ends as well', async () => {
+    const api = new AdminFeedbackApi()
+    // One more is new, and was answered.
+    api.summary = { ...data.summary, counts: { ...data.summary.counts, new: 4 } }
+    const view = await open(pathOf(data.ids.pdf), api)
+    const badge = () => view.wrapper.get('[data-nav-key="feedback"]').text()
+    expect(badge()).toContain('3')
+    api.summary = { ...api.summary, waiting: 2 }
+    await area(view, 'answer').setValue('Try again')
+    await submit(view, 'answer-form')
     expect(badge()).toContain('2')
   })
 
@@ -209,6 +222,21 @@ describe('one message', () => {
     await submit(view, 'answer-form')
     expect(api.calls('POST', `${apiOf(data.ids.pdf)}/answer`)).toHaveLength(2)
     expect(view.find('not-emailed').exists()).toBe(false)
+    expect(view.get('send-answer').attributes('disabled')).toBeDefined()
+  })
+
+  it('still says so after the page was loaded again, and takes the same answer', async () => {
+    const api = new AdminFeedbackApi()
+    api.messages = api.messages.map((item) => (item.id === data.ids.dates ? { ...item, answer_emailed: false } : item))
+    const view = await open(pathOf(data.ids.dates), api)
+    expect(view.get('not-emailed').text()).toContain('no email was sent')
+    expect(view.get('answer-form').text()).toContain('Last answered 25 Dec 2026')
+    expect(view.get('answer-form').text()).not.toContain('emailed too')
+    expect(view.get('send-answer').attributes('disabled')).toBeUndefined()
+    await submit(view, 'answer-form')
+    expect(api.calls('POST', `${apiOf(data.ids.dates)}/answer`)[0]!.body).toEqual({ answer: 'Fixed, thank you for telling us.' })
+    expect(view.find('not-emailed').exists()).toBe(false)
+    expect(view.get('answer-form').text()).toContain('emailed too')
     expect(view.get('send-answer').attributes('disabled')).toBeDefined()
   })
 

@@ -7,6 +7,7 @@ const emit = defineEmits<{ sent: [item: FeedbackItem]; lost: [] }>()
 
 const { t } = useI18n()
 const api = useApi()
+const session = useSession()
 const workspaces = useWorkspaces()
 const origin = useFeedbackOrigin()
 const toasts = useToasts()
@@ -59,7 +60,8 @@ async function send(): Promise<void> {
   if (title.value === typed.title) title.value = ''
   if (body.value === typed.body) body.value = ''
   checked.value = false
-  toasts.success(t('feedback.form.sent'))
+  // Our answer is mailed to a confirmed address only.
+  toasts.success(t(session.user.value?.email_verified ? 'feedback.form.sent' : 'feedback.form.sent_unconfirmed'))
   emit('sent', value)
 }
 </script>

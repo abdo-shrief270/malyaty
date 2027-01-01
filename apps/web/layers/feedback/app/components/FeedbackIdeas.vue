@@ -2,7 +2,7 @@
 import type { FeedbackIdea } from '../types/feedback'
 import type { ApiData, ApiPage } from '~/types/api'
 
-// The ideas an admin made public, most wanted first. A tap says "I want it too", another takes that back. An idea stays
+// The ideas an admin made public, most wanted first; one's own among them is marked, and there is nothing to tap on it. A tap says "I want it too", another takes that back. An idea stays
 // where it is when its number changes.
 defineProps<{ readonly?: boolean }>()
 
@@ -43,10 +43,11 @@ defineExpose({ reload: list.reload })
         <li v-for="idea in list.items.value" :key="idea.id" class="flex items-center gap-3 py-3" :data-idea-id="idea.id">
           <div class="min-w-0 flex-1">
             <p class="text-row break-words text-ink"><bdi>{{ idea.title }}</bdi></p>
+            <p v-if="idea.is_mine" class="text-caption text-muted">{{ t('feedback.ideas.mine') }}</p>
             <FeedbackStatusText :status="idea.status" />
             <FeedbackMore v-if="idea.body" :label="t('feedback.more')" :context="idea.title" :text="idea.body" />
           </div>
-          <FeedbackVotes v-if="readonly" :votes="idea.votes" />
+          <FeedbackVotes v-if="readonly || idea.is_mine" :votes="idea.votes" />
           <button
             v-else
             type="button"

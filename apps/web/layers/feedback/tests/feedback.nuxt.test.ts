@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { useRouter } from '#imports'
 import { FakeApi, fail } from '../../../tests/support/fake-api'
-import { impersonation } from '../../../tests/fixtures/data'
+import { impersonation, user } from '../../../tests/fixtures/data'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { holdBack } from '../../admin/tests/support/view'
 import { appPageName } from '../app/utils/feedback'
@@ -42,6 +42,15 @@ describe('writing to us', () => {
     // Nothing is left to be asked about.
     await useRouter().push('/en/app/settings/profile')
     expect(view.path()).toBe('/en/app/settings/profile')
+  })
+
+  it('promises an email only to an address that is confirmed', async () => {
+    const api = withFeedback(new FakeApi({ ...user, email_verified: false }))
+    const view = await open(path, api)
+    await write(view, 'It is slow')
+    expect(view.get('toasts').text()).toContain('When we answer, you read it here.')
+    expect(view.get('toasts').text()).not.toContain('by email.')
+    expect(view.get('toasts').text()).toContain('Confirm your email address')
   })
 
   it('names a page without its language, its query and its ids', () => {
@@ -128,6 +137,18 @@ it('keeps a title in the other language at the start of its row', async () => {
 })
 
 describe('ideas of others', () => {
+  it('marks one of my own, with its votes and nothing to tap', async () => {
+    const api = withFeedback(new FakeApi())
+    api.ideas = [{ ...data.ideas[2]!, is_mine: true }, data.ideas[1]!]
+    const view = await open(path, api)
+    const [mine, other] = view.get('ideas').findAll('[data-idea-id]')
+    expect(mine!.text()).toContain('Your idea')
+    expect(mine!.find('button[data-testid="vote"]').exists()).toBe(false)
+    expect(mine!.get('[data-testid="votes"]').text()).toContain('12')
+    expect(other!.text()).not.toContain('Your idea')
+    expect(other!.find('[data-testid="vote"]').exists()).toBe(true)
+  })
+
   it('takes a vote and takes it back, where the idea is', async () => {
     const api = withFeedback(new FakeApi())
     const view = await open(path, api)
