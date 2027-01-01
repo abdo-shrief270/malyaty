@@ -103,14 +103,14 @@ it('records the principal as money that changes hands and the interest as spendi
     $loan = ($this->add)(borrowed($this->account));
     [$first, $second] = ($this->days)($loan['id']);
     // It waited since it was added, because it is due today.
-    expect($first['transaction']['status'])->toBe('pending')->and(linesOf($this->workspace, $first['transaction']['id']))->toBe([['loan_paid_back_by_me', false, 33002], ['loan_interest', true, 1000]]);
+    expect($first['transaction']['status'])->toBe('pending')->and(recordedIn($this->workspace, $first['transaction']['id']))->toBe([['loan_paid_back_by_me', false, 33002], ['loan_interest', true, 1000]]);
 
     // A late fee is more interest. The principal stays.
     expect(($this->confirm)($first['id'], ['amount' => money(35000)])->assertOk()->json('data'))->toMatchArray(['status' => 'posted', 'principal' => money(33002), 'interest' => money(1000)])
-        ->and(linesOf($this->workspace, $first['transaction']['id']))->toBe([['loan_paid_back_by_me', false, 33002], ['loan_interest', true, 1998]]);
+        ->and(recordedIn($this->workspace, $first['transaction']['id']))->toBe([['loan_paid_back_by_me', false, 33002], ['loan_interest', true, 1998]]);
     ($this->confirm)($second['id'], ['amount' => money(33331)])->assertValidationFailed(['amount']);
     $paid = ($this->confirm)($second['id'], ['amount' => money(33332)])->assertOk()->json('data.transaction.id');
-    expect(linesOf($this->workspace, $paid))->toBe([['loan_paid_back_by_me', false, 33332]])
+    expect(recordedIn($this->workspace, $paid))->toBe([['loan_paid_back_by_me', false, 33332]])
         ->and(($this->show)($loan['id'])['plan'])->toMatchArray(['paid' => 2, 'left' => money(33666), 'is_fixed' => true])
         ->and(balanceOf($this->account))->toBe(10000000 - 35000 - 33332);
 
@@ -125,7 +125,7 @@ it('takes back money that was lent, with the interest as income', function () {
     $loan = ($this->add)(borrowed($this->account, ['direction' => 'inflow', 'title' => 'Lent to a friend', 'posting_mode' => 'auto']));
     [$first] = ($this->days)($loan['id']);
     expect($loan['direction'])->toBe('inflow')->and($first)->toMatchArray(['direction' => 'inflow', 'status' => 'posted'])
-        ->and(linesOf($this->workspace, $first['transaction']['id']))->toBe([['loan_paid_back_to_me', false, 33002], ['loan_interest_earned', true, 1000]])
+        ->and(recordedIn($this->workspace, $first['transaction']['id']))->toBe([['loan_paid_back_to_me', false, 33002], ['loan_interest_earned', true, 1000]])
         ->and(balanceOf($this->account))->toBe(10034002);
 });
 
@@ -141,7 +141,7 @@ it('pays for a purchase in parts, and the whole of it is spent month by month', 
         'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-03-15', 'total_occurrences' => 4]]));
     expect($item['plan'])->toMatchArray(['count' => 4, 'paid' => 1, 'total' => money(100000), 'left' => money(75000), 'loan' => null])
         ->and($item['category']['id'])->toBe($category->id)
-        ->and(linesOf($this->workspace, ($this->days)($item['id'])[0]['transaction']['id']))->toBe([['Furniture', true, 25000]]);
+        ->and(recordedIn($this->workspace, ($this->days)($item['id'])[0]['transaction']['id']))->toBe([['Furniture', true, 25000]]);
 });
 
 it('saves in a gameya and gets the pot in its turn', function () {
@@ -157,8 +157,8 @@ it('saves in a gameya and gets the pot in its turn', function () {
     $ofApril = array_values(array_filter($days, fn (array $day) => $day['due_on'] === '2026-04-15'));
     usort($ofApril, fn (array $a, array $b) => $a['direction'] <=> $b['direction']);
     expect(array_map(fn (array $day) => [$day['direction'], $day['amount']['amount'], $day['status'], $day['interest']], $ofApril))->toBe([['inflow', 100000, 'posted', null], ['outflow', 10000, 'posted', null]])
-        ->and(linesOf($this->workspace, $ofApril[0]['transaction']['id']))->toBe([['gameya_received', false, 100000]])
-        ->and(linesOf($this->workspace, $ofApril[1]['transaction']['id']))->toBe([['gameya_paid', false, 10000]])
+        ->and(recordedIn($this->workspace, $ofApril[0]['transaction']['id']))->toBe([['gameya_received', false, 100000]])
+        ->and(recordedIn($this->workspace, $ofApril[1]['transaction']['id']))->toBe([['gameya_paid', false, 10000]])
         ->and(balanceOf($this->account))->toBe(10000000 - 20000 + 100000);
     // Its turn is in the list of money that comes in.
     expect(($this->client)()->getJson('/api/v1/scheduled-occurrences?filter[direction]=inflow')->assertOk()->json('data.*.id'))->toBe([$ofApril[0]['id']]);
@@ -185,7 +185,7 @@ it('moves a purchase on a card into instalments', function () {
         ->and(paymentsOf($this->workspace, $item['id']))->toBe([['2026-03-15', 33833, 33333, 500, 'open'], ['2026-04-15', 33333, 33333, null, 'open'], ['2026-05-15', 33335, 33335, null, 'open']])
         ->and(stored($this->workspace, $purchase)->status)->toBe('void')->and(balanceOf($card))->toBe(0);
     ($this->confirm)(($this->days)($item['id'])[0]['id'])->assertOk();
-    expect(balanceOf($card))->toBe(-33833)->and(linesOf($this->workspace, ($this->days)($item['id'])[0]['transaction']['id']))->toBe([['Appliances', true, 33333], ['bank_fees', true, 500]]);
+    expect(balanceOf($card))->toBe(-33833)->and(recordedIn($this->workspace, ($this->days)($item['id'])[0]['transaction']['id']))->toBe([['Appliances', true, 33333], ['bank_fees', true, 500]]);
     // It is cancelled by now.
     ($this->client)()->postJson('/api/v1/scheduled-items', [...$body, 'purchase_id' => $purchase])->assertValidationFailed(['purchase_id']);
 
@@ -218,7 +218,7 @@ it('pays all that is left at once, and cancelling that opens all of it', functio
         ->and(stored($this->workspace, $waits['id'])->status)->toBe('void');
     $days = ($this->days)($loan['id']);
     expect(array_map(fn (array $day) => [$day['status'], $day['settled_early'], $day['can']['reopen']], $days))->toBe([['posted', false, false], ['posted', false, false], ['skipped', true, false]])
-        ->and(linesOf($this->workspace, $days[1]['transaction']['id']))->toBe([['loan_paid_back_by_me', false, 66998], ['loan_interest', true, 502]])
+        ->and(recordedIn($this->workspace, $days[1]['transaction']['id']))->toBe([['loan_paid_back_by_me', false, 66998], ['loan_interest', true, 502]])
         ->and(balanceOf($this->account))->toBe(10000000 - 34002 - 67500);
     ($this->client)()->postJson("/api/v1/scheduled-occurrences/{$days[2]['id']}/reopen")->assertApiError(409, 'settled_early')->assertContract();
     ($this->settle)($loan['id'])->assertApiError(409, 'nothing_to_settle');
@@ -243,7 +243,7 @@ it('settles instalments with a discount, also while they are paused', function (
     ($this->settle)($item['id'], ['amount' => money(90000), 'account_id' => $other->id, 'occurred_on' => '2026-03-14'])->assertOk()->assertJsonPath('data.status', 'completed');
     $first = ($this->days)($item['id'])[0];
     expect($first['transaction'])->toMatchArray(['account_id' => $other->id, 'amount' => money(90000), 'occurred_on' => '2026-03-14'])
-        ->and(linesOf($this->workspace, $first['transaction']['id']))->toBe([['Furniture', true, 90000]])->and(balanceOf($other))->toBe(410000);
+        ->and(recordedIn($this->workspace, $first['transaction']['id']))->toBe([['Furniture', true, 90000]])->and(balanceOf($other))->toBe(410000);
 });
 
 it('settles nothing when a rule holds the payment back', function () {

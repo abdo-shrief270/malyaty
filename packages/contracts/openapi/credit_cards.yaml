@@ -268,7 +268,7 @@ components:
       type: object
       required: [limit, statement_day, due_day]
       properties:
-        limit: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "In the currency of the account, as every amount here." }
+        limit: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "More than zero, in the currency of the account, as every amount here." }
         statement_day: { $ref: "#/components/schemas/CardDay" }
         due_day: { $ref: "#/components/schemas/CardDay" }
         min_payment_percent: { allOf: [{ $ref: "#/components/schemas/CardPercent" }], default: "5", description: "The least to pay, of the balance of a statement. More than 0 and at most 100, with two decimals." }

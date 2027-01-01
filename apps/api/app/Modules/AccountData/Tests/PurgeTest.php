@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
@@ -67,7 +68,9 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         receiptOn($this, $one, $one->owner, $entry);
         loanOf($one, contactOf($one), $account);
         splitOf($one, $account, contactOf($one));
-        Features::enable($one, 'projects', 'invoicing', 'time_tracking', 'budgets', 'goals');
+        Features::enable($one, 'projects', 'invoicing', 'time_tracking', 'budgets', 'goals', 'credit_cards');
+        rewardOn($one, cardOf($one, account: ['opening_on' => '2020-01-01']));
+        Tenants::as($this, $one->owner, $one)->postJson('/api/v1/scheduled-items', borrowed($account, ['schedule' => ['frequency' => 'monthly', 'starts_on' => now()->addDay()->toDateString(), 'total_occurrences' => 3]]))->assertCreated();
         putAside($one, goalOf($one), 5, Transactions::income($one, $account, 5));
         planBy($one, 'envelope');
         Tenants::as($this, $one->owner, $one)->putJson('/api/v1/envelopes', ['envelopes' => [['category_id' => someCategory($one)->id, 'amount' => money(1)]]])->assertOk();
@@ -95,6 +98,28 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         ->and(User::query()->whereKey($workspace->owner_id)->exists())->toBeTrue();
     Transactions::assertBalanced($other);
     assertDuesAddUp($other);
+});
+
+it('takes the cards along with a private account', function () {
+    $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
+    $user = Tenants::member($workspace);
+    $hidden = cardOf($workspace, owes: 5000, account: ['visibility' => 'private', 'opening_on' => '2020-01-01', 'name' => 'Unmistakable card'], as: $user);
+    $shared = cardOf($workspace, owes: 5000, account: ['opening_on' => '2020-01-01'], as: $user);
+    rewardOn($workspace, $hidden);
+    rewardOn($workspace, $shared);
+    $bank = Accounts::make($workspace, ['type' => 'bank'], 90000);
+    // Its other side is everybody's, so the account stays without its name.
+    Transactions::transfer($workspace, $bank, $hidden, 5000, as: $user);
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Unmistakable'))->toBe([]);
+    foreach (['credit_cards', 'card_statements', 'card_rewards'] as $table) {
+        expect(Tenants::within($workspace, fn () => DB::table($table)->distinct()->pluck('account_id')->all()))->toBe([$shared->id]);
+    }
+    Transactions::assertBalanced($workspace);
 });
 
 it('leaves what support closed or suspended', function () {

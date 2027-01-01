@@ -46,6 +46,10 @@ final class ErasePrivateAccounts
         $this->shared($workspaceId, $entries);
         DB::table('reconciliations')->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->delete();
 
+        foreach (['card_rewards', 'card_statements', 'credit_cards'] as $ofCards) {
+            DB::table($ofCards)->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->delete();
+        }
+
         // What was hidden after it was chosen for a goal. The contributions of a deleted goal count nowhere.
         DB::table('savings_goals')->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->update(['account_id' => null]);
         DB::table('goal_contributions')->where('workspace_id', $workspaceId)->whereIn('transaction_id', $entries()->select('transactions.id'))

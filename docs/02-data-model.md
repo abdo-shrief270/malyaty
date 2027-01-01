@@ -219,8 +219,8 @@ due_payments [Contacts] T
 ```
 scheduled_items [Scheduled] T SD
   direction enum(inflow,outflow)
-  kind enum(subscription,variable_bill,salary,recurring_income,recurring_expense)
-    -- later: loan, gameya, card_installment
+  kind enum(subscription,variable_bill,salary,recurring_income,recurring_expense,
+    loan,installment,card_installment,gameya)   -- the last four are paid in parts
   title | amount | currency (that of the account)
   account_id fk | category_id? | contact_id?
   visibility | owner_user_id?   -- those of the account
@@ -229,9 +229,19 @@ scheduled_items [Scheduled] T SD
   starts_on | ends_on? | total_occurrences? | generated_until | next_on?
   posting_mode enum(auto,confirm) | paused_on?
   status enum(active,paused,completed) | created_by? fk users
+  -- only for what is paid in parts:
+  total_amount?                 -- without interest and fee: the principal of a loan
+  annual_rate? numeric(7,4) | rate_method? enum(flat,reducing)          -- loan
+  turn? smallint                                                        -- gameya
+  fee_amount?                                                           -- card_installment
+  paid_before smallint          -- payments from before the app, without occurrences
 
 scheduled_occurrences [Scheduled] T
-  scheduled_item_id fk | due_on | amount | currency
+  scheduled_item_id fk | due_on | direction enum(inflow,outflow) | amount | currency
+    -- unique (scheduled_item_id, due_on, direction): the turn of a gameya comes in
+    -- on a day on which a payment goes out
+  principal_amount? | interest_amount?   -- of what is paid in parts; together `amount`
+  settled_with_id?              -- skipped, because that occurrence paid all that was left
   status enum(open,posted,skipped)
     -- upcoming, due and overdue follow from due_on and today; they are not stored
   transaction_id? unique | owner_user_id? | needs_person bool | problem? | tried_on? | announced_at?
@@ -241,7 +251,7 @@ scheduled_occurrences [Scheduled] T
 
 ```
 credit_cards [CreditCards] T
-  account_id fk unique | credit_limit_amount
+  account_id fk unique | currency (that of the account) | limit_amount
   statement_day smallint | due_day smallint
   min_payment_percent numeric(5,2) | monthly_interest_rate numeric(6,4)
   annual_fee_amount | annual_fee_month smallint?
@@ -249,12 +259,15 @@ credit_cards [CreditCards] T
   reward_type enum(none,cashback,points) | reward_rate numeric(6,4)
 
 card_statements [CreditCards] T
-  account_id fk | period_start_on | period_end_on | due_on
-  statement_balance_amount | minimum_due_amount | paid_amount
-  status enum(open,closed,partial,paid,overdue)
+  account_id fk | currency | period_start_on | period_end_on | due_on
+    -- unique (account_id, period_end_on)
+  min_payment_percent numeric(5,2)   -- as agreed on when it was closed
+  settled_balance_amount?       -- what it came to, from when it was paid on
+  due_announced_at?
+    -- balance, minimum, paid and status are read from the transactions
 
 card_rewards [CreditCards] T
-  account_id fk | statement_id? | kind enum(cashback,points)
+  account_id fk | currency | kind enum(cashback,points)
   value bigint | earned_on | note?
 ```
 
@@ -550,6 +563,8 @@ referrals [Feedback]
 | Contact balance | Open `dues` by direction |
 | Project profitability | Income lines minus expense lines with the `project_id`, optionally minus time cost |
 | Card available limit | Limit, balance owed, remaining installment principal |
+| Card statement (balance, minimum, paid, status) | The posted transactions of the card up to the statement day, and what came in after it |
+| What is left of a loan | The principal of its open occurrences |
 | Safe-to-spend | See architecture section 10 |
 | Budget remaining | Budget amount, plus what is carried over, minus the posted expense lines in the period the member may see |
 | Envelope balance | Allocations plus rollover minus spending |

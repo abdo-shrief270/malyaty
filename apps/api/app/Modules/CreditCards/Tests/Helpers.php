@@ -3,6 +3,7 @@
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Auth\Models\User;
+use App\Modules\CreditCards\Actions\AddReward;
 use App\Modules\CreditCards\Actions\CloseStatements;
 use App\Modules\CreditCards\Actions\SaveCard;
 use App\Modules\CreditCards\Models\CardStatement;
@@ -102,4 +103,10 @@ function recountStatements(Workspace $workspace, Account $card, string $today, a
 
         return $found;
     });
+}
+
+/** Seven points, written down. */
+function rewardOn(Workspace $workspace, Account $card): void
+{
+    Tenants::within($workspace, fn () => app(AddReward::class)->handle($card, ['kind' => 'points', 'value' => 7]));
 }

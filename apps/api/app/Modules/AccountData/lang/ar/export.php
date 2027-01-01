@@ -30,5 +30,10 @@ return [
         // Budgets and goals.
         'counts_from' => 'يسري من', 'goal' => 'الهدف', 'percent' => 'النسبة من الدخل', 'period' => 'المدة', 'rollover' => 'يُرحّل المتبقي',
         'saved' => 'المدخر', 'target' => 'المبلغ المستهدف', 'target_on' => 'التاريخ المستهدف',
+        // What is paid in parts, and credit cards.
+        'annual_fee' => 'الرسوم السنوية', 'annual_fee_month' => 'شهر الرسوم السنوية', 'annual_rate' => 'الفائدة السنوية (%)', 'cash_advance_fee_percent' => 'رسوم السحب النقدي (%)',
+        'due_day' => 'يوم السداد', 'fee' => 'الرسوم', 'late_fee' => 'رسوم التأخير', 'limit' => 'الحد الائتماني', 'min_payment_percent' => 'الحد الأدنى للسداد (%)',
+        'monthly_interest_rate' => 'الفائدة الشهرية (%)', 'paid_before' => 'دفعات قبل التطبيق', 'points' => 'النقاط', 'rate_method' => 'طريقة حساب الفائدة',
+        'reward_rate' => 'المكافأة (%)', 'reward_type' => 'نوع المكافأة', 'statement_day' => 'يوم كشف الحساب', 'turn' => 'الدور',
     ],
 ];

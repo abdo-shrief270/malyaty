@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
@@ -230,6 +231,24 @@ it('takes along budgets, envelopes and goals', function () {
         ->and($all['goal_contributions'][0])->toMatchArray(['Goal' => 'Car', 'Amount' => '2.50', 'Note' => 'Bonus', 'Recorded by' => $member->name]);
     $own = tablesOf($workspace, $member, false);
     expect([$own['budgets'], $own['goals'], count($own['goal_contributions'])])->toBe([[], [], 1])->and($own)->not->toHaveKey('envelopes');
+});
+
+it('takes along credit cards with their statements and rewards, and the terms of a loan', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'credit_cards');
+    $member = Tenants::member($workspace);
+    $card = cardOf($workspace, owes: 12345, account: ['opening_on' => '2020-01-01']);
+    rewardOn($workspace, $card);
+    cardOf($workspace, account: ['name' => 'Secret', 'visibility' => 'private'], as: $member);
+    Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/scheduled-items', borrowed($card, ['schedule' => ['frequency' => 'monthly', 'starts_on' => now()->addDays(2)->toDateString(), 'total_occurrences' => 3]]))->assertCreated();
+    app()->setLocale('en');
+    $all = tablesOf($workspace, $workspace->owner, true);
+    expect($all['credit_cards'])->toHaveCount(1)->and($all['credit_cards'][0])->toMatchArray(['Account' => 'Visa', 'Limit' => '50000.00', 'Statement day' => '5', 'Least to pay (%)' => '5.00'])
+        ->and($all['card_statements'])->toHaveCount(1)->and($all['card_statements'][0])->toMatchArray(['Balance on the statement' => '123.45', 'Paid' => '0.00'])
+        ->and($all['card_rewards'][0])->toMatchArray(['Points' => '7', 'Amount' => ''])
+        ->and($all['scheduled_items'][0])->toMatchArray(['Total' => '1000.00', 'Interest a year (%)' => '12.0000', 'Turn' => '']);
+    $own = tablesOf($workspace, $member, false);
+    expect(array_column($own['credit_cards'], 'Account'))->toBe(['Secret'])->and($own['card_rewards'])->toBe([]);
 });
 
 it('leaves out the account and the transaction of a goal that somebody else has hidden', function () {

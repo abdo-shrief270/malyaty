@@ -16,7 +16,7 @@ return [
     'permissions' => ['credit_cards.view', 'credit_cards.manage'],
     'nav' => [
         ['key' => 'cards', 'route' => '/app/cards', 'icon' => 'credit-card',
-         'order' => 40, 'permission' => 'credit_cards.view'],
+         'order' => 55, 'permission' => 'credit_cards.view'],
     ],
     'widgets' => [
         ['key' => 'card_due', 'size' => 'sm', 'permission' => 'credit_cards.view'],
@@ -173,6 +173,9 @@ switch between `essentials` and `freelancer` in its settings.
 | Starting categories | personal set | freelance set: work first, then their own spending | business set |
 | Navigation starts with | the order of the manifests | transactions, invoices, projects, accounts, dues, contacts | the order of the manifests |
 | Home actions | Spent, Received, Moved | Spent, Received, New invoice (Owed to you while `invoicing` is off) | Spent, Received, Moved |
+
+`credit_cards` is on from the first shared card account on, and is offered in
+Features to workspaces that had one before it was built.
 
 The defaults are in `Entitlements\Support\PersonaDefaults` and
 `Categories\Support\DefaultCategories`. What a member arranged for themselves

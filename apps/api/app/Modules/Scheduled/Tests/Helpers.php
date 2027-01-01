@@ -49,7 +49,7 @@ function paymentsOf(Workspace $workspace, ScheduledItem|string $item): array
 }
 
 /** @return list<array{string|null, bool, int}> the key of the system category, whether it counts, and the amount of each line */
-function linesOf(Workspace $workspace, string $transactionId): array
+function recordedIn(Workspace $workspace, string $transactionId): array
 {
     $system = app(SystemCategories::class);
 

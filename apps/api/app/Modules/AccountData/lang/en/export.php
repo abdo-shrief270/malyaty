@@ -30,5 +30,10 @@ return [
         // Budgets and goals.
         'counts_from' => 'Counts from', 'goal' => 'Goal', 'percent' => 'Percent of the income', 'period' => 'Period', 'rollover' => 'Carries over',
         'saved' => 'Saved', 'target' => 'Target', 'target_on' => 'Target date',
+        // What is paid in parts, and credit cards.
+        'annual_fee' => 'Yearly fee', 'annual_fee_month' => 'Month of the yearly fee', 'annual_rate' => 'Interest a year (%)', 'cash_advance_fee_percent' => 'Cash advance fee (%)',
+        'due_day' => 'Day to pay', 'fee' => 'Fee', 'late_fee' => 'Late fee', 'limit' => 'Limit', 'min_payment_percent' => 'Least to pay (%)',
+        'monthly_interest_rate' => 'Interest a month (%)', 'paid_before' => 'Paid before the app', 'points' => 'Points', 'rate_method' => 'How interest is worked out',
+        'reward_rate' => 'Reward (%)', 'reward_type' => 'Kind of reward', 'statement_day' => 'Statement day', 'turn' => 'Turn',
     ],
 ];
