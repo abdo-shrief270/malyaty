@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import Ajv2020 from 'ajv/dist/2020'
 import { errorsOf } from '../../../tests/support/contract'
+import { ids as accountIds } from '../../accounts/tests/fixtures/accounts'
 import * as data from './fixtures/reports'
 
 // The fixtures of this layer's tests follow /packages/contracts/openapi/reports.yaml. The answers of the reports have no schema of
@@ -31,9 +32,14 @@ describe('reports follow the contract', () => {
   it.each<[string, unknown[]]>([
     ['MonthSummaryWidget', [data.monthSummary, data.emptyMonth]],
     ['TopCategoriesWidget', [data.topCategories, data.noCategories]],
+    ['CustomReportAnswer', [data.customSpending, data.customFlow, data.nothingCustom].map((report) => ({ data: report }))],
+    ['ReportExportAnswer', [data.queuedFile, data.readyFile].map((file) => ({ data: file }))],
+    ['CustomReportQuestion', [{ show: 'spending', by: 'category', from: '2026-01-01', to: '2026-12-31', filter: { account_id: accountIds.cash } }]],
   ])('%s', (schema, values) => {
     for (const value of values) expect(errorsOf(schema, value)).toEqual([])
   })
+
+  it('groups', () => expect(errorsOfAnswer('groups', data.groups)).toEqual([]))
 
   it('would notice a field that is not in the contract', () => {
     expect(errorsOfAnswer('trend', { ...data.trend(year), extra: 1 })).not.toEqual([])

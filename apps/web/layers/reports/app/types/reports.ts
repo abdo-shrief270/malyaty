@@ -89,6 +89,62 @@ export interface CashFlowReport {
   buckets: (ReportBucket & CashFlow)[]
 }
 
+// --- the report somebody puts together ----------------------------------------------------------------------------------
+export type CustomShow = 'spending' | 'income' | 'flow'
+
+/** What a report can be grouped by (GET /reports/groups). The API names them, so a new module needs nothing here. */
+export interface ReportGroup {
+  key: string
+  name: string
+}
+
+/** The body of POST /reports/custom. */
+export interface CustomQuestion extends Days {
+  show: CustomShow
+  by: string
+  filter: { account_id?: string }
+}
+
+/** `income` and `expense` are there for `flow` only, and `amount` is what is left of them then. */
+export interface CustomAmounts {
+  amount: Money
+  income: Money | null
+  expense: Money | null
+}
+
+export interface CustomEntry extends CustomAmounts {
+  type: 'record' | 'none' | 'month' | 'others'
+  id: string | null
+  name: string
+  period: Days | null
+  share: number | null
+}
+
+export interface CustomReport {
+  period: Days
+  show: CustomShow
+  by: ReportGroup
+  /** Something can be in several entries: they come to more than the total. */
+  is_overlapping: boolean
+  total: CustomAmounts
+  entries: CustomEntry[]
+  not_counted: { name: string; direction: 'in' | 'out'; amount: Money }[]
+}
+
+export type ReportFileFormat = 'pdf' | 'xlsx' | 'csv'
+
+/** A file that was asked for (POST /reports/export, GET /exports/{id}). */
+export interface ReportExport {
+  id: string
+  report: string
+  format: ReportFileFormat
+  status: 'queued' | 'ready' | 'failed'
+  file_name: string
+  size: number | null
+  created_at: string
+  expires_at: string | null
+}
+
 /** The widget `month_summary`: this month until today, beside the month before until the same day. */
 export interface MonthSummary extends IncomeAndExpense {
   period: Days
