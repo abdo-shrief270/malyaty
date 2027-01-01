@@ -143,9 +143,9 @@ All depend only on Wave 1, except 202, which also follows 201 because
 certificate and deposit payouts are scheduled items. The rest can be in
 progress together (within the concurrency limit).
 
-Of 201 the API and web parts of salaries, other income, expenses, subscriptions
-and variable bills are built, ahead of the launch. Loans with interest, gam'eya,
-card installments, early settlement, reminders and the mobile screens are not.
+Of 201 the salaries, other income, expenses, subscriptions
+and variable bills are built (API, web, phone), ahead of the launch. Loans with interest, gam'eya,
+card installments, early settlement and reminders are not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|

@@ -187,7 +187,8 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
         {{ t('transactions.stale') }}
         <template #action><UiButton variant="secondary" size="sm" @click="retry(record.refresh)">{{ t('states.retry') }}</UiButton></template>
       </UiNotice>
-      <TransactionHolder :transaction="shown" />
+      <!-- Of a cancelled one the API still says to cancel it. -->
+      <TransactionHolder v-if="shown.status !== 'void'" :transaction="shown" />
 
       <div class="grid items-start gap-[22px] lg:grid-cols-2">
         <UiCard as="div">

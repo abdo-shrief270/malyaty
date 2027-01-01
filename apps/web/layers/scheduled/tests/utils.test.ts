@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isSameRhythm, isWholeUpTo, kindsOf, rhythmKey, rhythmOf, startOf, usualRhythms } from '../app/utils/scheduled'
+import { isSameRhythm, isWholeUpTo, kindsOf, numberOf, restOf, rhythmKey, rhythmOf, startOf, usualRhythms } from '../app/utils/scheduled'
+import type { ScheduledItem } from '../app/types/scheduled'
 import * as data from './fixtures/scheduled'
 
 describe('what a form about one day starts with', () => {
@@ -29,6 +30,38 @@ describe('the rhythm', () => {
   it('counts in whole numbers', () => {
     expect([1, 366].every((value) => isWholeUpTo(value, 366))).toBe(true)
     expect([null, 0, 1.5, 367, Number.NaN].some((value) => isWholeUpTo(value, 366))).toBe(false)
+  })
+})
+
+describe('what is still to come', () => {
+  const [rent] = data.items
+  const plan = (changes: Partial<ScheduledItem['schedule']>) => ({ ...rent!.schedule, ...changes })
+  it('is without the days that were recorded ahead, and without those that passed', () => {
+    const answer = { days: ['2027-01-01', '2027-02-01', '2027-03-01'], count: 12, last_on: '2027-09-01' }
+    expect(restOf(answer, plan({ continues_on: '2027-02-01', last_on: '2027-09-01' }))).toEqual({ days: ['2027-02-01', '2027-03-01'], count: 8, last_on: '2027-09-01' })
+  })
+  it('has no number when it goes on', () => {
+    expect(restOf({ days: ['2027-01-01', '2027-02-01'], count: null, last_on: null }, plan({}))).toEqual({ days: ['2027-01-01', '2027-02-01'], count: null, last_on: null })
+  })
+  it('is nothing when the new end is before the next day', () => {
+    expect(restOf({ days: ['2027-01-01'], count: 4, last_on: '2027-01-01' }, plan({ continues_on: '2027-02-01' }))).toEqual({ days: [], count: null, last_on: null })
+  })
+  it('begins after the last day of one that was over', () => {
+    const answer = { days: ['2026-12-31', '2027-01-31', '2027-02-28'], count: 5, last_on: '2027-02-28' }
+    expect(restOf(answer, plan({ starts_on: '2026-10-31', continues_on: null, last_on: '2026-12-31' }))).toEqual({ days: ['2027-01-31', '2027-02-28'], count: 2, last_on: '2027-02-28' })
+  })
+  it('names the next day also when more were recorded than the answer names', () => {
+    const answer = { days: ['2027-01-01', '2027-01-08'], count: 20, last_on: '2027-05-14' }
+    const weekly = plan({ frequency: 'weekly', starts_on: '2027-01-01', continues_on: '2027-01-15', last_on: '2027-05-14' })
+    expect(restOf(answer, weekly)).toEqual({ days: ['2027-01-15'], count: 18, last_on: '2027-05-14' })
+    expect(restOf(answer, { ...weekly, continues_on: null, last_on: '2027-01-08' })).toBeNull()
+  })
+  it('is counted in the steps of each rhythm', () => {
+    expect(numberOf({ frequency: 'custom', interval: 30, starts_on: '2026-12-22' }, '2027-02-20')).toBe(2)
+    expect(numberOf({ frequency: 'weekly', interval: 2, starts_on: '2026-12-22' }, '2027-01-19')).toBe(2)
+    expect(numberOf({ frequency: 'monthly', interval: 3, starts_on: '2026-08-31' }, '2027-02-28')).toBe(2)
+    expect(numberOf({ frequency: 'quarterly', interval: 1, starts_on: '2026-08-31' }, '2027-02-28')).toBe(2)
+    expect(numberOf({ frequency: 'yearly', interval: 1, starts_on: '2024-02-29' }, '2027-02-28')).toBe(3)
   })
 })
 

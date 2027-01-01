@@ -55,8 +55,25 @@ class LeaveGuard extends StatefulWidget {
   State<LeaveGuard> createState() => _LeaveGuardState();
 }
 
+/// Whether some form that is open anywhere in the app holds what is not saved yet, or is being saved.
+bool get isAnythingUnsaved => _LeaveGuardState._open.any((guard) => guard.widget.unsaved || guard.widget.saving);
+
 class _LeaveGuardState extends State<LeaveGuard> {
+  static final _open = <_LeaveGuardState>{};
+
   bool _asking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _open.add(this);
+  }
+
+  @override
+  void dispose() {
+    _open.remove(this);
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(LeaveGuard old) {

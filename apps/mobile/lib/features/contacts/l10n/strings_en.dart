@@ -6,6 +6,7 @@ const Map<String, String> contactsEn = {
   'home.widget.dues_receivable': 'They owe you',
   'home.widget.dues_payable': 'You owe',
   'modules.dues.name': 'Money owed',
+  'modules.dues.description': 'What people owe you and what you owe them.',
 
   // The list of contacts
   'contacts.filter': 'What the list shows',

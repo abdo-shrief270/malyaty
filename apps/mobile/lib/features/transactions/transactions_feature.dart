@@ -8,6 +8,7 @@ import 'l10n/strings_en.dart';
 import 'presentation/entry_form_screen.dart';
 import 'presentation/links.dart';
 import 'presentation/recent_transactions.dart';
+import 'presentation/transactions_providers.dart' show transactionChangesProvider;
 import 'presentation/transactions_screen.dart';
 
 export 'domain/transaction.dart'
@@ -23,7 +24,30 @@ export 'domain/transaction.dart'
         maxDescription,
         maxEntryAmount;
 export 'presentation/entry_form_screen.dart' show addTransaction;
-export 'presentation/parts.dart' show EntryRow, OwnerGuard, PickRow, UnsureNotice, dayName, mayBeRecorded, todayOnPhone;
+export 'presentation/entry_projects.dart' show EntryProjects, entryProjectsDoorProvider;
+export 'presentation/parts.dart'
+    show
+        EntryRow,
+        EyeAction,
+        FieldProblem,
+        FilterChips,
+        FilterChoice,
+        LoadError,
+        Loading,
+        OfflineNotice,
+        OwnerGuard,
+        PickRow,
+        PrivateNote,
+        RecordRow,
+        RoundIcon,
+        Segments,
+        UnsureNotice,
+        dayName,
+        isLost,
+        mayBeRecorded,
+        partError,
+        searchPause,
+        todayOnPhone;
 export 'presentation/rate_part.dart' show RatePart, UnitPrice;
 export 'presentation/transaction_screen.dart';
 export 'presentation/transactions_providers.dart'
@@ -53,6 +77,8 @@ final transactionsFeature = Feature(
     'transaction.transfer': _action(TransactionType.transfer, LucideIcons.arrowLeftRight),
   },
   onStart: addTransactionLinks,
+  // The lists of other features that follow the transactions load again with them.
+  onReturn: (ref) => ref.read(transactionChangesProvider.notifier).reload(),
   icons: const {'arrow-left-right': LucideIcons.arrowLeftRight},
 );
 

@@ -60,4 +60,4 @@ account. Everybody else who wants those holds the account first, which is locked
 ## Later
 
 Loans with interest, gam'eya, card instalments, early settlement, reminders before the day, projects and cost centers on an
-item, an item in another currency than its account, and the mobile screens.
+item, and an item in another currency than its account.
