@@ -16,7 +16,7 @@ return [
     'permissions' => ['credit_cards.view', 'credit_cards.manage'],
     'nav' => [
         ['key' => 'cards', 'route' => '/app/cards', 'icon' => 'credit-card',
-         'order' => 40, 'permission' => 'credit_cards.view'],
+         'order' => 55, 'permission' => 'credit_cards.view'],
     ],
     'widgets' => [
         ['key' => 'card_due', 'size' => 'sm', 'permission' => 'credit_cards.view'],
@@ -25,7 +25,7 @@ return [
     'fields' => [],
     'auto_enable_on' => ['account.created:type=credit_card'],
     'suggest_when' => [],
-    'forecast_contributor' => CardStatementContributor::class,
+    'forecast_contributor' => StatementsContributor::class,
 ];
 ```
 
@@ -59,8 +59,8 @@ Core modules are always on and cannot be disabled: `accounts`, `categories`,
 | budgets | — | both | — | Three full months of data and no budget |
 | goals | — | both | — | Regular transfers to a savings account |
 | forecast | scheduled | both | First scheduled item created | — |
-| planning | forecast | both | — | Three or more debts active |
-| calendar | scheduled | both | — | — |
+| planning | forecast | both | First scheduled item created | Three or more debts active |
+| calendar | scheduled | both | First scheduled item created | — |
 | zakat | holdings | both | — | Gold or savings holdings present near the hawl date |
 | ai_entry | — | both | — | Ten manual entries in a week |
 | assistant | — | both | — | — |
@@ -115,15 +115,17 @@ Module states:
 | enabled | Plan, workspace and role all allow it | In navigation |
 | available | Could be enabled by someone with rights | Faded, in the collapsed "More" section |
 | hidden | Enabled, but this user hid it | Not shown; listed on the features page |
-| unavailable | Plan, workspace type or role forbids it | Not shown |
+| unavailable | Plan, workspace type or role forbids it, or it is on and a super-admin paused it for everybody (`paused`, with a `message`) | Not shown |
 
 The response is cached per user and workspace and invalidated when modules,
-roles, plan or UI prefs change. Clients refetch on workspace switch and when
-the API returns `403 module_disabled`.
+roles, plan, pauses or UI prefs change. Clients refetch on workspace switch and
+when the API returns `403 module_disabled` or `503 module_paused`. A pause stops
+people, not the machine: jobs and records of other modules go on.
 
 ## 4. Onboarding flow
 
-**What works today.** `/app/welcome` on the web asks one question at a time:
+**What works today.** `/app/welcome` on the web and the first page of the phone
+app ask one question at a time:
 what it is for (own money, freelance work, a company and its name), where the
 money is, the main currency, how much is in each place, and then shows
 everything once for approval. Buttons answer at once and need no AI. Whoever
@@ -169,10 +171,13 @@ switch between `essentials` and `freelancer` in its settings.
 
 | | essentials | freelancer | business |
 |---|---|---|---|
-| Modules switched on at the start | assistant, scheduled | assistant, scheduled, multi_currency, projects, invoicing | assistant, scheduled |
+| Modules switched on at the start | assistant, scheduled, budgets, goals, people_ledger, shared_expenses, forecast, calendar, planning | assistant, scheduled, multi_currency, projects, invoicing, budgets, goals, people_ledger, forecast, calendar, planning | assistant, scheduled |
 | Starting categories | personal set | freelance set: work first, then their own spending | business set |
 | Navigation starts with | the order of the manifests | transactions, invoices, projects, accounts, dues, contacts | the order of the manifests |
 | Home actions | Spent, Received, Moved | Spent, Received, New invoice (Owed to you while `invoicing` is off) | Spent, Received, Moved |
+
+`credit_cards` is on from the first shared card account on, and is offered in
+Features to workspaces that had one before it was built.
 
 The defaults are in `Entitlements\Support\PersonaDefaults` and
 `Categories\Support\DefaultCategories`. What a member arranged for themselves
@@ -180,8 +185,9 @@ wins over them. A switch changes navigation and home actions; it leaves modules
 and categories as they are. On web, a new user is taken to `/app/welcome`
 (above); another workspace is made at `/app/workspaces/new`, followed by the
 first accounts (`/app/accounts/start`, which a layer names with
-`registerFirstStep`). The phone app still has these two screens for everybody;
-there a feature names the second one with `Feature.firstStep`.
+`registerFirstStep`). The phone app does the same: `Feature.welcome` for
+somebody without a workspace, the shell's form and `Feature.firstStep` for
+another one.
 
 ### Situation questions
 

@@ -14,6 +14,7 @@ import '../../contacts/contacts_feature.dart' show openContact;
 import '../../currency/currency_feature.dart' show CurrencyRate, Decimal, RateSource, rateSentence;
 import '../domain/transaction.dart';
 import 'entry_form_screen.dart';
+import 'entry_projects.dart';
 import 'many_at_once.dart';
 import 'parts.dart';
 import 'rate_part.dart';
@@ -118,7 +119,10 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
     ref.listen(transactionProvider(widget.id), (before, now) {
       // Gone, or hidden with its account by somebody else: the lists behind this screen still name it.
       if (now.error is NotFoundFailure && before?.error is! NotFoundFailure) {
-        ref.read(transactionChangesProvider.notifier).gone(widget.id);
+        // Not while the providers are at it: the same answer may be loading the lists again right now.
+        scheduleMicrotask(() {
+          if (mounted) ref.read(transactionChangesProvider.notifier).gone(widget.id);
+        });
       }
     });
     final loaded = ref.watch(transactionProvider(widget.id));
@@ -143,7 +147,7 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
     final status = statusName(strings, entry.status);
     return [
       if (stale) OfflineNotice(onRetry: () => unawaited(_reload())),
-      if (entry.heldBy case final reason?) ...[
+      if (entry.heldBy case final reason? when !entry.isCancelled) ...[
         NoticeCard(key: const Key('entry-held'), icon: LucideIcons.link, message: reason),
         const SectionGap(),
       ],
@@ -246,6 +250,15 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
           key: const Key('entry-contact'),
           onTap: ref.watch(canProvider('contacts.view')) ? () => openContact(context, contact.id) : null,
         ),
+      if (ref.watch(entryProjectsProvider) case final projects?)
+        for (final id in entry.projectIds)
+          if (projects.nameOf(ref, id) case final name)
+            fact(
+              'transactions.project',
+              nameOrWhy(context, name),
+              key: ValueKey('entry-project-$id'),
+              onTap: name == '' ? null : () => projects.open(context, id),
+            ),
       if (entry.tags.isNotEmpty)
         fact('transactions.tags', entry.tags.map((tag) => tag.name).join(strings.t('common.list_separator'))),
       if (entry.createdBy case final name?)

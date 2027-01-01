@@ -58,8 +58,15 @@ that way: what it stored of somebody's money would stay on the phone after they 
 
 `layers/ai` knows whether Claude can be used and whether the user agreed (`useClaude()`), and has the box to write in. It is what
 `layers/onboarding` (`/app/welcome`, where somebody without a workspace starts: `registerWelcome()`) and `layers/assistant` (the
-chat at `/app/assistant`) build on. What Claude writes is shown as text, never as HTML, and nothing it prepares is sent on without
-a tap on its card. When the words of the agreement change (`claude.consent`), raise `consent_version` in the API as well.
+chat at `/app/assistant`, and the widgets `ask_assistant` and `month_insight` of the home page) build on. What Claude writes is
+shown as text, never as HTML, and nothing it prepares is sent on without a tap on its card. When the words of the agreement
+change (`claude.consent`), raise `consent_version` in the API as well.
+
+`<ClaudeBox>` takes a photo where its parent says `photos`. `shrinkPhoto()` makes it a JPEG of at most 2,000 pixels first, which
+also drops what the camera wrote into the file. The microphone is the browser's own speech recognition (`useDictation()`): it is
+hidden where there is none (Firefox), and the words only come into the box. The maker of the browser may process the sound, which
+is said once on each device before the microphone opens. A card of the chat links to what was saved by `placeOf()` in
+`layers/assistant/app/utils/assistant.ts`; a kind it does not know has no link.
 
 ## Add a feature layer
 
@@ -106,7 +113,11 @@ export default defineNuxtPlugin(() => {
   under "More" (`nav_more`).
 - A widget gets the props `widgetKey` and `size` (`sm`, `md`, `lg` or `full` on the grid) and loads its own data. Name it
   with the message `dashboard.widgets.<key>` in both languages: that is what the member sees when they arrange the home page.
+- `registerWidgetLooks({ key: { hero: true } })` makes a widget the one number the home page opens with, without a card around
+  it (`safe_to_spend`). `tile` is a stat tile that goes with it, `place` how far up a card stands while the member has no order
+  of their own. Without a hero on the page none of it does anything.
 - A quick action has `to`, or `run()` to open something. The first one is the primary tile.
+- `registerTopLine(component)` puts one line over every page under `/app`. One layer has it: Announcements.
 - `registerFirstStep('/app/accounts/start')` says where a new workspace opens. One layer has it: Accounts.
 - Name the module with the messages `modules.<key>.name` and `.description` (features page, permissions).
 - Paths in a registration have no language prefix. In templates use `localePath('/app/...')`.

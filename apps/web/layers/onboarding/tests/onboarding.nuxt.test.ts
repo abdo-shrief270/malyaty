@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FakeApi, fail, ok } from '../../../tests/support/fake-api'
+import { personal } from '../../../tests/fixtures/data'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { newcomerApi, readAnswers } from './support/onboarding-api'
 
@@ -99,6 +100,35 @@ describe('the first questions, with taps', () => {
     expect(view.wrapper.get('[data-testid^="review-account"]').text().replace(/\s/g, '')).toBe('CashKWD1,500')
   })
 
+  it('asks again for an amount that does not fit the decimals of the new currency', async () => {
+    const view = await open('/en/app/welcome', newcomerApi())
+    await tap(view, 'purpose-personal', 'account-cash', 'account-bank', 'next', 'currency-KWD')
+    const amounts = view.wrapper.findAll('[data-testid="money-input"]')
+    await amounts[0]!.setValue('1.505')
+    await amounts[1]!.setValue('20')
+    await submit(view)
+    expect(step(view)).toBe('review')
+    await tap(view, 'change', 'change-currency', 'currency-EGP')
+    expect(step(view)).toBe('balances')
+    expect(view.wrapper.findAll<HTMLInputElement>('[data-testid="money-input"]').map((field) => field.element.value)).toEqual(['', '20'])
+    // Left empty it is an answer.
+    await submit(view)
+    expect(step(view)).toBe('review')
+  })
+
+  it('asks again for an amount that was left unreadable', async () => {
+    const view = await open('/en/app/welcome', newcomerApi())
+    await tap(view, 'purpose-personal', 'account-cash', 'next', 'currency-EGP')
+    await view.get('money-input').setValue('1500')
+    await submit(view)
+    await view.wrapper.get('[data-testid="change"]').trigger('click')
+    await view.wrapper.get('[data-testid^="change-account-"]').trigger('click')
+    await settle()
+    await view.get('money-input').setValue('15.005')
+    await tap(view, 'back', 'currency-EGP')
+    expect(step(view)).toBe('balances')
+  })
+
   it('does not open a question before the ones it needs', async () => {
     const view = await open('/en/app/welcome?step=review', newcomerApi())
     expect(step(view)).toBe('purpose')
@@ -111,6 +141,38 @@ describe('the first questions, with taps', () => {
     await tap(view, 'purpose-personal', 'next', 'currency-EGP', 'start')
     expect(view.get('form-error').text()).toBe('Too much for one account.')
     expect(view.path()).toContain('step=review')
+  })
+
+  it('never makes two workspaces when an answer gets lost', async () => {
+    const api = newcomerApi()
+    const complete = () => api.calls('POST', '/onboarding/complete')
+    const view = await open('/en/app/welcome', api)
+    await tap(view, 'purpose-personal', 'next', 'currency-EGP')
+    api.on('POST', '/onboarding/complete', fail(504, 'gateway_timeout'))
+    await tap(view, 'start', 'start')
+    expect(complete()).toHaveLength(2)
+    expect(complete()[1]!.headers['idempotency-key']).toBe(complete()[0]!.headers['idempotency-key'])
+
+    // Changed answers wait while the first ones may still be at work.
+    await tap(view, 'change', 'change-currency', 'currency-USD', 'start')
+    expect(complete()).toHaveLength(2)
+    expect(view.get('form-error').text()).toContain('Wait two minutes')
+
+    // The first request did get through.
+    api.workspaces = [{ ...personal }]
+    await tap(view, 'start')
+    expect(complete()).toHaveLength(2)
+    expect(view.path()).toBe('/en/app')
+  })
+
+  it('tries again with a new key when the API said that it failed', async () => {
+    const api = newcomerApi()
+    const view = await open('/en/app/welcome', api)
+    await tap(view, 'purpose-personal', 'next', 'currency-EGP')
+    api.on('POST', '/onboarding/complete', fail(500, 'server_error'))
+    await tap(view, 'start', 'start')
+    const [first, second] = api.calls('POST', '/onboarding/complete')
+    expect(second!.headers['idempotency-key']).not.toBe(first!.headers['idempotency-key'])
   })
 
   it('sends somebody who has a workspace home', async () => {
@@ -159,6 +221,19 @@ describe('the first questions, in own words', () => {
     expect(step(view)).toBe('review')
   })
 
+  it('keeps the currency of an account when that becomes the main one', async () => {
+    const api = newcomerApi({ has_agreed: true })
+    api.on('POST', '/onboarding/interpret', () => ok({ data: { ...readAnswers, currency: null, accounts: [{ type: 'bank', name: 'US dollar account', currency: 'USD', balance: { amount: 60_000, currency: 'USD' } }] } }))
+    const view = await open('/en/app/welcome', api)
+    await type(view, 'freelancer, 600 dollars in the bank')
+    await tap(view, 'currency-USD')
+    expect(step(view)).toBe('review')
+    expect(view.wrapper.get('[data-testid^="review-account"]').text().replace(/\s/g, '')).toContain('USdollaraccount')
+    expect(view.find('review-modules').exists()).toBe(false)
+    await tap(view, 'start')
+    expect(sent(api).body).toMatchObject({ currency: 'USD', accounts: [{ name: 'US dollar account', currency: 'USD', balance: { amount: 60_000, currency: 'USD' } }] })
+  })
+
   it('gives the words back when Claude cannot be asked, and asks again for an agreement that is gone', async () => {
     const api = newcomerApi({ has_agreed: true })
     api.on('POST', '/onboarding/interpret', fail(503, 'ai_unavailable'))
@@ -170,5 +245,17 @@ describe('the first questions, in own words', () => {
     api.on('POST', '/onboarding/interpret', fail(403, 'ai_consent_required'))
     await type(view, 'My salary')
     expect(view.find('claude-consent').exists()).toBe(true)
+  })
+
+  it('says that Claude rests in place of the box, keeps the words, and the buttons go on', async () => {
+    const api = newcomerApi({ has_agreed: true })
+    api.on('POST', '/onboarding/interpret', fail(503, 'ai_paused'))
+    const view = await open('/en/app/welcome', api)
+    await type(view, 'My salary')
+    expect(view.get('claude-paused').text()).toContain('My salary')
+    expect(view.find('claude-box').exists()).toBe(false)
+    expect(view.find('typed-error').exists()).toBe(false)
+    await tap(view, 'purpose-personal', 'next', 'currency-EGP')
+    expect(step(view)).toBe('review')
   })
 })

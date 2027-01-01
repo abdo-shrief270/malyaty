@@ -1,0 +1,379 @@
+# People ledger (WP-203): money lent and borrowed, and who owes what. The module `people_ledger`: on for somebody who starts
+# with the essentials or as a freelancer, off for the others.
+#
+# A loan is a due of kind `loan` (contacts.yaml) and, when an account is named, the transaction that moved the money. It has no
+# table and no id of its own: `/loans/{id}` takes the id of the due. So:
+#   - it is paid back at `POST /dues/{id}/settle`, all of it or a part, like every due;
+#   - its title, day, amount and notes are changed at `PATCH /dues/{id}`. Contact, direction and currency are not, once it has
+#     a transaction (`409 loan_is_recorded`): cancel it and record it again;
+#   - it is in the lists of dues, the balances of contacts and the calendar.
+#
+# Neither income nor spending. The transaction of a loan and what is paid back go to categories that do not count
+# (`is_counted: false` in GET /categories): they move the balance of the account and are in no report but the cash flow
+# (`loans_in`, `loans_out`). With another `category_id` they count as that: do not offer one.
+#
+# WHO SEES IT. A due has no private side: everybody with `dues.view` sees the person, the amount, the title, the day and the
+# notes of a loan, also when the money moved in somebody's private account. They do not see that transaction, its account, or
+# who recorded it, in the activity log neither (`transaction.is_hidden`). Say so where a private account is chosen.
+#
+# Rights: `people_ledger.view`, `.create` and `.delete`, together with those of dues and transactions that each operation names.
+# While the module is off every path here answers `403 module_disabled`; what is recorded stays, is paid back at `/dues`, and
+# keeps its categories.
+openapi: 3.1.0
+info:
+  title: People ledger
+  version: 1.0.0
+paths:
+  /loans:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listLoans
+      summary: What was lent and borrowed
+      description: >-
+        Needs `people_ledger.view` and `dues.view`. Cursor-paginated. `meta.totals` is that of GET /dues, over all loans that match
+        the filters: `receivable` was lent, `payable` was borrowed.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: sort
+          in: query
+          required: false
+          description: "Newest first when it is left out. By `due_on` the ones without a day come last."
+          schema: { type: string, enum: [created_at, "-created_at", due_on, "-due_on"] }
+        - name: "filter[direction]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/LoanDirection" }
+        - name: "filter[contact_id]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[status]"
+          in: query
+          required: false
+          description: "One status of a due, or several with commas between them: `open,partial`."
+          schema: { type: string }
+        - name: "filter[overdue]"
+          in: query
+          required: false
+          description: "`true`: still owed and the day has passed. `false`: all the others."
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Loan" } }
+                  meta:
+                    type: object
+                    required: [next_cursor, totals]
+                    additionalProperties: false
+                    properties:
+                      next_cursor: { type: [string, "null"] }
+                      totals: { $ref: "#/components/schemas/DueTotals" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createLoan
+      summary: Lend or borrow money
+      description: >-
+        Needs `people_ledger.create`, `dues.create` and, with an account, `transactions.create`.
+
+
+        With `account_id` the money moves now: an expense for `lent`, an income for `borrowed`, posted, with the contact, and the
+        due in the currency of the account. Both or nothing: when a rule of the workspace wants an approval for the transaction,
+        nothing is recorded (`409 loan_needs_approval`).
+
+
+        Without `account_id` only the due is noted, in the currency given, for a loan from before the app. NO BALANCE CHANGES then,
+        so `occurred_on`, `category_id`, `description`, `tag_ids` and `fx_typed`, which are about the transaction, answer `422`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [direction, contact_id, amount]
+              properties:
+                direction: { $ref: "#/components/schemas/LoanDirection" }
+                contact_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: A contact of this workspace that is not archived. }
+                amount: { allOf: [{ $ref: "#/components/schemas/DueAmount" }], description: In the currency of the account when there is one. }
+                account_id:
+                  anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }]
+                  description: The account the money left or came into. The caller sees it and it is not archived.
+                due_on: { allOf: [{ $ref: "#/components/schemas/DueOn" }], description: When it is to be paid back. }
+                title:
+                  type: [string, "null"]
+                  maxLength: 150
+                  description: "Of the due. Without one it is called `Money lent` or `Money borrowed` in the language of the workspace."
+                notes: { type: [string, "null"], maxLength: 2000, description: Of the due. Everybody who sees dues reads them. }
+                occurred_on: { type: string, format: date, description: "The day the money moved, not after today. Today when it is left out." }
+                category_id:
+                  type: [string, "null"]
+                  description: >-
+                    Leave it out: the loan gets a category that does not count. With another one, of the kind `expense` for `lent` and
+                    `income` for `borrowed`, it is an expense or an income in every report.
+                description: { type: [string, "null"], maxLength: 500, description: Of the transaction. The title when it is left out. }
+                tag_ids: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Ulid" } }
+                fx_typed:
+                  type: [object, "null"]
+                  description: A rate for the transaction, as in createTransaction.
+                  required: [rate, per]
+                  additionalProperties: false
+                  properties:
+                    rate: { type: string }
+                    per: { type: string }
+      responses:
+        "201":
+          description: Recorded.
+          content: { application/json: { schema: { $ref: "#/components/schemas/LoanResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: >-
+            `loan_needs_approval`: a rule of the workspace would hold the transaction back; nothing is recorded.
+            `idempotency_in_progress`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`, also on `amount` when it is not in the currency of the account. `exchange_rate_missing`
+            (`details.base`, `details.quote`, `details.on`): send `fx_typed`. `amount_out_of_range`, `balance_out_of_range`,
+            `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /loans/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, description: That of the due., schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showLoan
+      summary: One loan, with what was paid back
+      description: Needs `people_ledger.view` and `dues.view`. A due that is no loan is not here (404).
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/LoanResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /loans/{id}/cancel:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, description: That of the due., schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: cancelLoan
+      summary: Cancel a loan with its transaction
+      description: >-
+        For one that was recorded by mistake: the due is cancelled and the transaction too, so the money is back in the account.
+        Needs `people_ledger.delete`, the right to change the due (`dues.update` on one the caller made, or `dues.manage`) and,
+        when there is a transaction, the right to cancel it: see `can.cancel`. When only the due was cancelled at
+        `PATCH /dues/{id}`, this still cancels the transaction. Once more on a cancelled loan it changes nothing.
+
+
+        The transaction of a loan is not cancelled at `/transactions/{id}/void` (`409 transaction_in_use`, module
+        `people_ledger`). It keeps its type, account, amount, currency and contact there; the rest may change.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: [string, "null"], maxLength: 500, description: For the history of the transaction. }
+      responses:
+        "200":
+          description: Cancelled.
+          content: { application/json: { schema: { $ref: "#/components/schemas/LoanResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `due_has_payments`: something was paid back or a payment is waiting; take those payments off first.
+            `loan_transaction_hidden`: the money moved where the caller cannot see it, so somebody who can has to cancel it.
+            `transaction_in_use` (`details.module`): another record needs the transaction as it is. `idempotency_in_progress`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`, `balance_out_of_range` or `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /people-balances:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listPeopleBalances
+      summary: Who owes what
+      description: >-
+        Needs `people_ledger.view` and `dues.view`. Every contact with something open, archived ones too: loans, shared expenses, invoices and whatever else
+        makes dues. A contact who owes and is owed has both sides; they are not set off against each other. Settled and cancelled
+        dues are not in it, so `settled` is what was paid of the ones that are still open.
+
+
+        Cursor-paginated. `-amount`, the default, puts the contact with the most open first: both sides together, in the base
+        currency at today's rates; what has no rate counts as nothing there. When a rate changes while somebody pages, a contact
+        can be seen twice or missed.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: sort
+          in: query
+          required: false
+          schema: { type: string, enum: ["-amount", name], default: "-amount" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/PeopleBalances" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  schemas:
+    LoanDirection:
+      type: string
+      enum: [lent, borrowed]
+      description: "`lent`: the contact owes the workspace, a `receivable`. `borrowed`: the workspace owes the contact, a `payable`."
+    Loan:
+      type: object
+      required: [id, direction, due, transaction, can]
+      additionalProperties: false
+      properties:
+        id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: That of `due`. }
+        direction: { $ref: "#/components/schemas/LoanDirection" }
+        due:
+          allOf: [{ $ref: "#/components/schemas/Due" }]
+          description: "What is owed. `payments`, what was paid back, is only in the answers with one loan."
+        transaction:
+          description: The money that moved. Null for a loan that was noted without an account.
+          anyOf: [{ $ref: "#/components/schemas/LoanTransaction" }, { type: "null" }]
+        can:
+          type: object
+          required: [cancel]
+          additionalProperties: false
+          properties:
+            cancel: { type: boolean, description: "Whether POST /loans/{id}/cancel is open to the caller. False once something is paid back or waiting." }
+    LoanTransaction:
+      type: object
+      required: [is_hidden, transaction_id, account, amount, occurred_on, status]
+      additionalProperties: false
+      properties:
+        is_hidden:
+          type: boolean
+          description: >-
+            True when the caller does not see the transaction: it is in somebody's private account, or their role does not let them
+            see transactions. Everything else is null then.
+        transaction_id: { type: [string, "null"] }
+        account:
+          anyOf:
+            - type: object
+              required: [id, name, type]
+              additionalProperties: false
+              properties:
+                id: { $ref: "#/components/schemas/Ulid" }
+                name: { type: string }
+                type: { type: string }
+            - { type: "null" }
+        amount:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: What moved. The amount of the due can be changed later, this one not.
+        occurred_on: { type: [string, "null"], format: date }
+        status: { type: [string, "null"], enum: [posted, void, null], description: "`void` when the loan is cancelled." }
+    LoanResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/Loan" }
+
+    PeopleBalances:
+      type: object
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/PersonBalance" } }
+        meta:
+          type: object
+          required: [next_cursor, totals]
+          additionalProperties: false
+          properties:
+            next_cursor: { type: [string, "null"] }
+            totals:
+              allOf: [{ $ref: "#/components/schemas/DueTotals" }]
+              description: "Over everybody. `receivable.remaining` is what they owe, `payable.remaining` what is owed to them. Only open dues are counted."
+    PersonBalance:
+      type: object
+      required: [contact, receivable, payable]
+      additionalProperties: false
+      properties:
+        contact:
+          type: object
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+        receivable:
+          anyOf: [{ $ref: "#/components/schemas/PersonBalanceSide" }, { type: "null" }]
+          description: What the contact owes the workspace. Null when that is nothing.
+        payable:
+          anyOf: [{ $ref: "#/components/schemas/PersonBalanceSide" }, { type: "null" }]
+          description: What the workspace owes the contact. Null when that is nothing.
+    PersonBalanceSide:
+      type: object
+      required: [remaining_in_base, is_converted, unconverted_currencies, amounts, due_on, is_overdue, count, dues]
+      additionalProperties: false
+      properties:
+        remaining_in_base: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What is left of `amounts` in the base currency. }
+        is_converted: { $ref: "#/components/schemas/DueIsConverted" }
+        unconverted_currencies: { $ref: "#/components/schemas/DueUnconvertedCurrencies" }
+        amounts:
+          type: array
+          description: One entry for each currency, by its code.
+          items:
+            type: object
+            required: [amount, settled, remaining]
+            additionalProperties: false
+            properties:
+              amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "As it was agreed: lent, borrowed, split or billed." }
+              settled: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What is paid of it. }
+              remaining: { $ref: "#/components/schemas/Money" }
+        due_on: { type: [string, "null"], format: date, description: "The nearest day, which may have passed. Null when none has one." }
+        is_overdue: { type: boolean }
+        count: { type: integer, minimum: 1, description: How many dues are open. }
+        dues:
+          type: array
+          maxItems: 5
+          description: "The first five by their day, the ones without a day last. The others are in GET /dues with `filter[contact_id]`."
+          items:
+            type: object
+            required: [id, kind, title, amount, settled, remaining, due_on, is_overdue]
+            additionalProperties: false
+            properties:
+              id: { $ref: "#/components/schemas/Ulid" }
+              kind: { $ref: "#/components/schemas/DueKind" }
+              title: { type: string }
+              amount: { $ref: "#/components/schemas/Money" }
+              settled: { $ref: "#/components/schemas/Money" }
+              remaining: { $ref: "#/components/schemas/Money" }
+              due_on: { type: [string, "null"], format: date }
+              is_overdue: { type: boolean }
+    PeopleBalancesWidget:
+      allOf: [{ $ref: "#/components/schemas/PeopleBalances" }]
+      description: "The widget `people_balances`: what `GET /people-balances?limit=5` answers. Its `data` is null without `dues.view`."

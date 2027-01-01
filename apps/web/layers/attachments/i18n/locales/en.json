@@ -67,6 +67,7 @@
       "empty": "This file is empty.",
       "too_large": "This file is too large. The largest size is {size}.",
       "type": "This type of file cannot be attached. Use a photo, PDF, Word, Excel, CSV or text file.",
+      "half_date": "Type the whole date, or leave it empty.",
       "gone": "This file is not here any more.",
       "record": "Files cannot be added to this record. It may have been deleted, or you may not see it any more.",
       "quota": "The storage of your plan is full. Delete files you do not need, then try again.",

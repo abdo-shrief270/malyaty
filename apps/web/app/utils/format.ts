@@ -43,7 +43,8 @@ export function formatCount(value: number, locale: string): string {
 export function formatBytes(bytes: number, locale: string): string {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const
   let value = Math.max(0, bytes)
-  let unit = 0
+  // None at all is said in the unit of a small file: nobody counts in bytes.
+  let unit = value === 0 ? 2 : 0
   while (value >= 1024 && unit < units.length - 1) {
     value /= 1024
     unit += 1

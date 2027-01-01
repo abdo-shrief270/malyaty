@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Kernel\Money\Money;
+use App\Modules\Scheduled\Actions\CreateScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Models\Transaction;
@@ -77,8 +79,37 @@ it('records one occurrence once, whoever comes first', function (array $first, a
     'confirming in an account that is being hidden' => [['hide', 'A'], ['confirm', 'D'], 'ok', ['posted']],
 ]);
 
+it('pays a loan off once, whatever else is done with it', function (array $first, array $second, string $answer, array $entries) {
+    $today = now('Africa/Cairo')->toDateString();
+    $loan = Tenants::within($this->workspace, fn () => app(CreateScheduledItem::class)->handle(['kind' => 'loan', 'title' => 'Loan', 'account_id' => $this->a->id,
+        'loan' => ['principal' => Money::of(100000, 'EGP'), 'annual_rate' => '12', 'method' => 'reducing'], 'schedule' => ['frequency' => 'custom', 'starts_on' => $today, 'total_occurrences' => 3]]), as: $this->owner);
+    // The first one waits to be confirmed, the second one has nothing yet.
+    [$day, $later] = Tenants::within($this->workspace, fn () => ScheduledOccurrence::query()->orderBy('due_on')->get()->all());
+    expect(($this->do)(['record', $day->id]))->toBe('ok');
+    $ids = ['D' => $day->id, 'L' => $later->id, 'I' => $loan->id, 'A' => $this->a->id, 'T' => occurrenceOf($this->workspace, $loan, $today)->transaction_id, 'W' => $this->workspace->id];
+    $fill = fn (array $work): array => array_map(fn (mixed $word) => $ids[$word] ?? $word, $work);
+
+    $other = ($this->start)([$fill($first)], 500);
+    expect(($this->do)($fill($second)))->toBe($answer)->and(($this->answers)($other))->toBe(['ok']);
+    expect(Tenants::within($this->workspace, fn () => Transaction::query()->orderBy('id')->get()->map(fn (Transaction $one) => [$one->status, $one->amount->amount])->all()))->toBe($entries);
+})->with([
+    'settling twice' => [['settle', 'I'], ['settle', 'I'], 'occurrence_changed', [['void', 33355], ['posted', 100033]]],
+    'settling while the first is confirmed' => [['confirm', 'D'], ['settle', 'I'], 'occurrence_changed', [['posted', 33355]]],
+    'confirming while it is settled' => [['settle', 'I'], ['confirm', 'D'], 'transaction_is_void', [['void', 33355], ['posted', 100033]]],
+    'settling while a later one is paid' => [['confirm', 'L'], ['settle', 'I'], 'occurrence_changed', [['pending', 33355], ['posted', 33355]]],
+    'paying a later one while it is settled' => [['settle', 'I'], ['confirm', 'L'], 'occurrence_changed', [['void', 33355], ['posted', 100033]]],
+    'settling while one is skipped' => [['skip', 'L'], ['settle', 'I'], 'occurrence_changed', [['pending', 33355]]],
+    'skipping while it is settled' => [['settle', 'I'], ['skip', 'L'], 'occurrence_changed', [['void', 33355], ['posted', 100033]]],
+    'settling what is posted at the transactions' => [['post', 'T'], ['settle', 'I'], 'occurrence_changed', [['posted', 33355]]],
+    'the job while it is settled' => [['settle', 'I'], ['record', 'L'], 'occurrence_changed', [['void', 33355], ['posted', 100033]]],
+    'hiding the account while it is settled' => [['settle', 'I'], ['hide', 'A'], 'ok', [['void', 33355], ['posted', 100033]]],
+    'deleting while it is settled' => [['settle', 'I'], ['forget', 'I'], 'transaction_is_void', [['void', 33355], ['posted', 100033]]],
+]);
+
 it('never lets them wait for each other', function () {
     $items = array_map(fn (int $n) => ($this->daily)($n % 2 ? $this->a : $this->b, $n % 3 ? 'confirm' : 'auto'), range(1, 6));
+    $items[] = Tenants::within($this->workspace, fn () => app(CreateScheduledItem::class)->handle(['kind' => 'loan', 'title' => 'Loan', 'account_id' => $this->b->id,
+        'loan' => ['principal' => Money::of(100000, 'EGP'), 'annual_rate' => '12', 'method' => 'flat'], 'schedule' => ['frequency' => 'custom', 'starts_on' => now('Africa/Cairo')->toDateString(), 'total_occurrences' => 40]]), as: $this->owner);
     expect(($this->do)(['day', $this->workspace->id]))->toBe('ok');
     [$days, $entries] = Tenants::within($this->workspace, fn () => [ScheduledOccurrence::query()->pluck('id')->all(), Transaction::query()->pluck('id')->all()]);
     $plan = function (int $seed) use ($items, $days, $entries): array {
@@ -87,7 +118,7 @@ it('never lets them wait for each other', function () {
 
         return array_map(fn () => match ($random->getInt(0, 9)) {
             0, 1, 2 => ['confirm', $pick($days)],
-            3 => ['skip', $pick($days)],
+            3 => $random->getInt(0, 2) === 0 ? ['settle', $items[6]->id] : ['skip', $pick($days)],
             4 => ['price', $pick($items)->id, $random->getInt(1, 900)],
             5 => ['day', $this->workspace->id],
             6 => ['bulk', array_values(array_unique([$pick($entries), $pick($entries), $pick($entries)]))],

@@ -4,27 +4,48 @@ namespace App\Modules\AccountData\Support;
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Models\Reconciliation;
+use App\Modules\Assistant\Models\Insight;
 use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Attachments\Support\FileName;
 use App\Modules\Attachments\Support\FileType;
 use App\Modules\Auth\Models\User;
+use App\Modules\Budgets\Models\Budget;
+use App\Modules\Budgets\Models\EnvelopeAllocation;
 use App\Modules\Categories\Models\Category;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
+use App\Modules\CostCenters\Models\AssetLog;
+use App\Modules\CostCenters\Models\AssetReminder;
+use App\Modules\CostCenters\Models\CostCenter;
+use App\Modules\CreditCards\Models\CardReward;
+use App\Modules\CreditCards\Models\CardStatement;
+use App\Modules\CreditCards\Models\CreditCard;
+use App\Modules\CreditCards\Support\CardLedger;
+use App\Modules\CreditCards\Support\StatementState;
 use App\Modules\Currency\Models\Currency;
+use App\Modules\Currency\Support\ExchangeRates;
+use App\Modules\Goals\Models\Goal;
+use App\Modules\Goals\Models\GoalContribution;
+use App\Modules\Holdings\Models\Holding;
+use App\Modules\Holdings\Models\MetalPrice;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Invoicing\Models\InvoiceItem;
 use App\Modules\Invoicing\Models\InvoiceSettings;
 use App\Modules\Invoicing\Support\Parties;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Planning\Models\Scenario;
 use App\Modules\Projects\Models\Milestone;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Scheduled\Models\ScheduledItem;
+use App\Modules\SharedExpenses\Models\Share;
+use App\Modules\SharedExpenses\Models\SharedExpense;
 use App\Modules\TimeTracking\Models\TimeEntry;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionLine;
+use App\Modules\Zakat\Models\ZakatCalculation;
+use App\Modules\Zakat\Models\ZakatProfile;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -73,6 +94,9 @@ final class WorkspaceExport
         if ($this->context->can('transactions.view')) {
             $this->transactions($user, $own, $folder);
         }
+        if ($this->context->can('shared_expenses.view') && $this->context->can('transactions.view') && $this->context->can('dues.view')) {
+            $this->sharedExpenses($user, $own, $folder);
+        }
         if ($this->context->can('projects.view')) {
             $this->projects($own, $folder);
         }
@@ -88,20 +112,288 @@ final class WorkspaceExport
         if ($this->context->can('scheduled.view')) {
             $this->scheduled($user, $own, $folder);
         }
+        if ($this->context->can('budgets.view')) {
+            $this->budgets($own, $isOwner, $folder);
+        }
+        if ($this->context->can('goals.view')) {
+            $this->goals($user, $own, $folder);
+        }
+        if ($this->context->can('credit_cards.view')) {
+            $this->cards($user, $own, $folder);
+        }
+        if ($this->context->can('holdings.view')) {
+            $this->holdings($user, $own, $isOwner, $folder);
+        }
+        if ($this->context->can('zakat.view')) {
+            $this->zakat($user, $folder);
+        }
+        if ($this->context->can('cost_centers.view')) {
+            $this->costCenters($user, $own, $folder);
+        }
+        if ($this->context->can('planning.view')) {
+            $this->scenarios($user, $folder);
+        }
         $this->chats($user, $folder);
+        $this->insights($user, $folder);
     }
 
-    /** What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. */
+    /**
+     * What was planned, with a row for each amount a budget had. Envelopes and the parts of the income belong to nobody, so they are
+     * only in the copy of the owner.
+     *
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function budgets(\Closure $own, bool $isOwner, string $folder): void
+    {
+        $csv = $this->csv($folder, 'budgets', ['id', 'kind', 'name', 'period', 'counts_from', 'currency', 'amount', 'percent', 'rollover', 'starts_on', 'ends_on']);
+        // Deleted ones have no budget.
+        $names = [...Project::query()->pluck('name', 'id')->all(), ...CostCenter::query()->pluck('name', 'id')->all()];
+        /** @var Budget $budget */
+        foreach ($own(Budget::query()->with(['amounts', 'category']))->lazyById(500) as $budget) {
+            $name = $budget->scope_key ?? ($budget->isOfCategory() ? $budget->category?->name : $names[(string) $budget->scope_id] ?? $budget->scope_id);
+            $row = fn (string $from, ?string $amount): array => [
+                $budget->id, $budget->scope_type, $name, $budget->period, $from, $budget->currency, $amount, $budget->percent, $budget->rollover, $budget->starts_on, $budget->ends_on,
+            ];
+            if ($budget->scope_type === Budget::GROUP) {
+                $csv->add($row($budget->starts_on, null));
+            }
+            foreach ($budget->amounts as $amount) {
+                $csv->add($row($amount->starts_on, $this->amount($amount->amount, (string) $budget->currency)));
+            }
+        }
+        $csv->close();
+        if (! $isOwner) {
+            return;
+        }
+
+        $base = $this->context->requireWorkspace()->baseCurrency();
+        $csv = $this->csv($folder, 'envelopes', ['id', 'counts_from', 'category', 'currency', 'amount', 'rollover']);
+        $names = Category::query()->pluck('name', 'id');
+        foreach (EnvelopeAllocation::query()->lazyById(500) as $row) {
+            $csv->add([$row->id, $row->month_on, (string) $names->get($row->category_id), $base, $this->amount($row->allocated_amount, $base), $row->rollover]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function goals(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'goals', ['id', 'name', 'status', 'currency', 'target', 'saved', 'target_on', 'account']);
+        /** @var Goal $goal */
+        foreach ($own(Goal::query()->withSaved()->with('account'))->lazyById(500) as $goal) {
+            $csv->add([
+                $goal->id, $goal->name, $goal->status, $goal->currency, $this->amount($goal->target_amount, $goal->currency), $this->amount((int) $goal->saved, $goal->currency),
+                $goal->target_on, $goal->account?->isVisibleTo($user) ? $goal->account->name : null,
+            ]);
+        }
+        $csv->close();
+
+        $csv = $this->csv($folder, 'goal_contributions', ['id', 'goal', 'date', 'currency', 'amount', 'note', 'transaction_id', 'recorded_by']);
+        /** @var GoalContribution $contribution */
+        foreach ($own(GoalContribution::query()->whereHas('goal')->with(['goal', 'transaction', 'creator']))->lazyById(500) as $contribution) {
+            $csv->add([
+                $contribution->id, $contribution->goal->name, $contribution->contributed_on, $contribution->goal->currency, $this->amount($contribution->amount, $contribution->goal->currency),
+                $contribution->note, $contribution->transaction?->isVisibleTo($user) ? $contribution->transaction_id : null, $contribution->creator?->name,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * What the bank agreed on, the statements as the screen shows them, and the rewards. They belong to whom the account belongs to.
+     *
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function cards(User $user, \Closure $own, string $folder): void
+    {
+        /** @var array<string, Account> $accounts */
+        $accounts = $own(Account::query()->visibleTo($user)->where('type', Account::CREDIT_CARD))->get()->keyBy('id')->all();
+        $csv = $this->csv($folder, 'credit_cards', ['account', 'currency', 'limit', 'statement_day', 'due_day', 'min_payment_percent', 'monthly_interest_rate',
+            'annual_fee', 'annual_fee_month', 'late_fee', 'cash_advance_fee_percent', 'reward_type', 'reward_rate']);
+        foreach (CreditCard::query()->whereIn('account_id', array_keys($accounts))->lazyById(500) as $card) {
+            $csv->add([
+                $accounts[$card->account_id]->name, $card->currency, $this->amount($card->limit->amount, $card->currency), $card->statement_day, $card->due_day,
+                $card->min_payment_percent, $card->monthly_interest_rate, $this->amount($card->annual_fee->amount, $card->currency), $card->annual_fee_month,
+                $this->amount($card->late_fee->amount, $card->currency), $card->cash_advance_fee_percent, $card->reward_type, $card->reward_rate,
+            ]);
+        }
+        $csv->close();
+
+        $csv = $this->csv($folder, 'card_statements', ['id', 'account', 'starts_on', 'ends_on', 'due_on', 'currency', 'statement_balance', 'paid', 'status']);
+        $today = app(ExchangeRates::class)->today();
+        foreach ($accounts as $account) {
+            $ledger = CardLedger::read([$account->id => CardLedger::FROM_THE_BEGINNING], $this->context)[$account->id];
+            foreach (CardStatement::query()->where('account_id', $account->id)->orderBy('period_end_on')->get() as $statement) {
+                $state = new StatementState($statement, $ledger, $today);
+                $csv->add([
+                    $statement->id, $account->name, $statement->period_start_on, $statement->period_end_on, $statement->due_on, $account->currency,
+                    $this->amount($state->balance, $account->currency), $this->amount($state->paid, $account->currency), $state->status(),
+                ]);
+            }
+        }
+        $csv->close();
+
+        $csv = $this->csv($folder, 'card_rewards', ['id', 'account', 'date', 'kind', 'currency', 'amount', 'points', 'note']);
+        foreach (CardReward::query()->whereIn('account_id', array_keys($accounts))->lazyById(500) as $reward) {
+            $isMoney = $reward->kind === CreditCard::CASHBACK;
+            $csv->add([
+                $reward->id, $accounts[$reward->account_id]->name, $reward->earned_on, $reward->kind, $isMoney ? $reward->currency : null,
+                $isMoney ? $this->amount($reward->value, $reward->currency) : null, $isMoney ? null : $reward->value, $reward->note,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function holdings(User $user, \Closure $own, bool $isOwner, string $folder): void
+    {
+        $csv = $this->csv($folder, 'holdings', ['id', 'name', 'type', 'currency', 'grams', 'karat', 'purchase_amount', 'purchased_on', 'return_rate', 'payout_frequency', 'payout_amount', 'account', 'matures_on', 'ended_on', 'private']);
+        $valuations = $this->csv($folder, 'holding_valuations', ['id', 'holding', 'date', 'currency', 'amount']);
+        /** @var Holding $holding */
+        foreach ($own(Holding::query()->visibleTo($user)->with(['payoutAccount', 'valuations']))->lazyById(500) as $holding) {
+            $csv->add([
+                $holding->id, $holding->name, $holding->type, $holding->currency, $holding->grams, $holding->karat, $this->money($holding->purchase()), $holding->purchased_on,
+                $holding->return_rate, $holding->payout_frequency, $holding->payout_amount === null ? null : $this->amount($holding->payout_amount, $holding->currency),
+                $holding->payoutAccount?->isVisibleTo($user) ? $holding->payoutAccount->name : null, $holding->matures_on, $holding->ended_on, $holding->isPrivate(),
+            ]);
+            foreach ($holding->valuations as $valuation) {
+                $valuations->add([$valuation->id, $holding->name, $valuation->valued_on, $holding->currency, $this->amount($valuation->amount, $holding->currency)]);
+            }
+        }
+        $csv->close();
+        $valuations->close();
+        if (! $isOwner) {
+            return;
+        }
+
+        $csv = $this->csv($folder, 'metal_prices', ['date', 'metal', 'karat', 'currency', 'price']);
+        foreach (MetalPrice::query()->where('workspace_id', $this->context->requireWorkspace()->workspaceId())->lazyById(500) as $price) {
+            $csv->add([$price->price_on, $price->metal, $price->karat, $price->currency, $price->price_per_gram]);
+        }
+        $csv->close();
+    }
+
+    /** Only ever their own, also in a workspace that is theirs. Most people have none, and then there is no file. */
+    private function zakat(User $user, string $folder): void
+    {
+        $profile = ZakatProfile::query()->of($user->id)->first();
+        if ($profile !== null) {
+            $csv = $this->csv($folder, 'zakat_profile', ['starts_on', 'calendar', 'nisab_basis']);
+            $csv->add([$profile->hawl_starts_on, $profile->calendar, $profile->nisab_basis]);
+            $csv->close();
+        }
+        $calculations = ZakatCalculation::query()->of($user->id);
+        if ($calculations->doesntExist()) {
+            return;
+        }
+        $csv = $this->csv($folder, 'zakat', ['id', 'due_on', 'date', 'calendar', 'nisab_basis', 'currency', 'nisab', 'zakatable', 'zakat', 'paid']);
+        $payments = $this->csv($folder, 'zakat_payments', ['zakat_id', 'date', 'currency', 'amount', 'status', 'transaction_id']);
+        foreach ($calculations->with('payments')->lazyById(500) as $calculation) {
+            $currency = $calculation->currency;
+            $csv->add([
+                $calculation->id, $calculation->due_on, $calculation->calculated_on, $calculation->calendar, $calculation->nisab_basis, $currency,
+                $this->amount($calculation->nisab_amount, $currency), $this->amount($calculation->zakatable_amount, $currency), $this->amount($calculation->due_amount, $currency), $this->money($calculation->paid()),
+            ]);
+            foreach ($calculation->payments as $payment) {
+                $paid = $payment->known();
+                $payments->add([$calculation->id, $paid['paid_on'], $paid['currency'], $this->amount($paid['amount'], $paid['currency']), $paid['status'], $payment->isSeen() ? $payment->transaction_id : null]);
+            }
+        }
+        $csv->close();
+        $payments->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function costCenters(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'cost_centers', ['id', 'type', 'name', 'plate', 'model', 'archived']);
+        /** @var CostCenter $costCenter */
+        foreach ($own(CostCenter::query())->lazyById(500) as $costCenter) {
+            $csv->add([$costCenter->id, $costCenter->type, $costCenter->name, $costCenter->plate, $costCenter->model, $costCenter->is_archived]);
+        }
+        $csv->close();
+
+        $names = CostCenter::query()->pluck('name', 'id');
+        $seesExpenses = $this->context->can('transactions.view');
+        $csv = $this->csv($folder, 'asset_logs', ['id', 'cost_center', 'date', 'odometer', 'fuel_liters', 'full_tank', 'note', 'transaction_id']);
+        /** @var AssetLog $log */
+        foreach ($own(AssetLog::query()->with('transaction'))->lazyById(500) as $log) {
+            $csv->add([
+                $log->id, $names->get($log->cost_center_id), $log->logged_on, $log->odometer, $log->fuel_liters, $log->is_full_tank, $log->note,
+                $seesExpenses && $log->transaction?->isVisibleTo($user) ? $log->transaction_id : null,
+            ]);
+        }
+        $csv->close();
+
+        $csv = $this->csv($folder, 'asset_reminders', ['id', 'cost_center', 'title', 'status', 'due_on', 'due_odometer', 'repeat_months', 'repeat_distance', 'currency', 'amount', 'last_done_on']);
+        /** @var AssetReminder $reminder */
+        foreach ($own(AssetReminder::query())->lazyById(500) as $reminder) {
+            $csv->add([
+                $reminder->id, $names->get($reminder->cost_center_id), $reminder->title, $reminder->status, $reminder->due_on, $reminder->due_odometer, $reminder->repeat_months,
+                $reminder->repeat_distance, $reminder->currency, $this->money($reminder->amount), $reminder->last_done_on,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /** Their own what-if scenarios, with a row for each change. Nobody has those of somebody else. A scheduled item they do not see has no name. */
+    private function scenarios(User $user, string $folder): void
+    {
+        $items = ScheduledItem::query()->visibleTo($user)->pluck('title', 'id');
+        $csv = $this->csv($folder, 'scenarios', ['id', 'name', 'kind', 'title', 'direction', 'starts_on', 'amount', 'currency']);
+        foreach (Scenario::query()->visibleTo($user)->lazyById(500) as $scenario) {
+            foreach ($scenario->adjustments as $one) {
+                $amount = $one['amount'] ?? null;
+                $csv->add([
+                    $scenario->id, $scenario->name, $one['type'], isset($one['item_id']) ? $items->get($one['item_id']) : $one['title'] ?? null, $one['direction'] ?? null, $one['on'] ?? $one['from'] ?? null,
+                    $amount === null ? null : $this->amount($amount['amount'], $amount['currency']), $amount['currency'] ?? null,
+                ]);
+            }
+        }
+        $csv->close();
+    }
+
+    /**
+     * What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. Of a photo only that
+     * there is one: it is kept for some days, and what was saved from it is among the files.
+     */
     private function chats(User $user, string $folder): void
     {
         $messages = DB::table('assistant_messages as m')->join('assistant_conversations as c', 'c.id', '=', 'm.conversation_id')
-            ->where('c.workspace_id', $this->context->requireWorkspace()->workspaceId())->where('c.user_id', $user->id)->where('m.content', '!=', '');
+            ->leftJoin('assistant_photos as p', 'p.message_id', '=', 'm.id')
+            ->where('c.workspace_id', $this->context->requireWorkspace()->workspaceId())->where('c.user_id', $user->id)
+            ->where(fn ($some) => $some->where('m.content', '!=', '')->orWhereNotNull('p.message_id'));
         if ($messages->doesntExist()) {
             return;
         }
         $csv = $this->csv($folder, 'chats', ['id', 'title', 'recorded_at', 'role', 'text']);
-        foreach ($messages->select(['m.id', 'c.id as chat', 'c.title', 'm.created_at', 'm.role', 'm.content'])->lazyById(500, 'm.id', 'id') as $row) {
-            $csv->add([$row->chat, $row->title, Carbon::parse($row->created_at)->toIso8601ZuluString(), $row->role, $row->content]);
+        foreach ($messages->select(['m.id', 'c.id as chat', 'c.title', 'm.created_at', 'm.role', 'm.content', 'p.message_id as photo'])->lazyById(500, 'm.id', 'id') as $row) {
+            $csv->add([$row->chat, $row->title, Carbon::parse($row->created_at)->toIso8601ZuluString(), $row->role, implode(': ', array_filter([$row->photo === null ? '' : (string) __('assistant::chat.photo'), $row->content], fn (string $part) => $part !== ''))]);
+        }
+        $csv->close();
+    }
+
+    /** What Claude wrote about their months: a row for its line and one for each point. Only ever their own, like the chats. */
+    private function insights(User $user, string $folder): void
+    {
+        $insights = Insight::query()->of($user->id)->where('status', Insight::DONE);
+        if ($insights->doesntExist()) {
+            return;
+        }
+        $csv = $this->csv($folder, 'insights', ['month', 'recorded_at', 'title', 'text', 'currency', 'amount']);
+        foreach ($insights->lazyById(500) as $insight) {
+            $about = [$insight->month, $insight->written_at?->toIso8601ZuluString()];
+            $csv->add([...$about, null, $insight->headline, null, null]);
+            foreach ($insight->points ?? [] as $point) {
+                $amount = $point['amount'] === null ? null : Money::fromArray($point['amount']);
+                $csv->add([...$about, $point['title'], $point['text'], $amount?->currency, $this->money($amount)]);
+            }
         }
         $csv->close();
     }
@@ -148,12 +440,14 @@ final class WorkspaceExport
     private function scheduled(User $user, \Closure $own, string $folder): void
     {
         $csv = $this->csv($folder, 'scheduled_items', ['id', 'title', 'kind', 'direction', 'account', 'currency', 'amount', 'frequency', 'interval',
-            'starts_on', 'ends_on', 'total_occurrences', 'next_on', 'posting_mode', 'status', 'private']);
+            'starts_on', 'ends_on', 'total_occurrences', 'next_on', 'posting_mode', 'status', 'private', 'total', 'paid_before', 'annual_rate', 'rate_method', 'turn', 'fee']);
         /** @var ScheduledItem $item */
         foreach ($own(ScheduledItem::query()->visibleTo($user)->with('account'))->lazyById(500) as $item) {
             $csv->add([
                 $item->id, $item->title, $item->kind, $item->direction, $item->account->name, $item->currency, $this->amount($item->amount->amount, $item->currency),
                 $item->frequency, $item->interval, $item->starts_on, $item->ends_on, $item->total_occurrences, $item->next_on, $item->posting_mode, $item->status, $item->isPrivate(),
+                $item->total === null ? null : $this->amount($item->total->amount, $item->currency), $item->total === null ? null : $item->paid_before, $item->annual_rate, $item->rate_method, $item->turn,
+                $item->fee === null ? null : $this->amount($item->fee->amount, $item->currency),
             ]);
         }
         $csv->close();
@@ -248,6 +542,26 @@ final class WorkspaceExport
             }
         }
         $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function sharedExpenses(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'shared_expenses', ['id', 'transaction_id', 'title', 'group_label', 'currency', 'total', 'own_part', 'due_on']);
+        $shares = $this->csv($folder, 'shares', ['shared_expense_id', 'contact', 'due_id', 'currency', 'amount', 'settled']);
+        /** @var SharedExpense $split */
+        foreach ($own(SharedExpense::query()->visibleTo($user)->with(['transaction', 'shares.contact', 'shares.due']))->lazyById(500) as $split) {
+            $total = $split->total();
+            $csv->add([$split->id, $split->transaction_id, $split->title, $split->group_label, $total->currency, $this->money($total), $this->money($split->ownPart()), $split->due_on]);
+            /** @var Share $share */
+            foreach ($split->shares->whereNotNull('contact_id') as $share) {
+                $shares->add([$split->id, $share->contact?->name, $share->due_id, $total->currency, $this->amount($share->amount, $total->currency), $this->money($share->due?->settled)]);
+            }
+        }
+        $csv->close();
+        $shares->close();
     }
 
     /**

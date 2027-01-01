@@ -10,6 +10,7 @@ use App\Modules\Invoicing\Support\Parties;
 use App\Modules\Invoicing\Support\Refused;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Http\Errors\ApiException;
+use Closure;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -43,14 +44,17 @@ final class SendInvoice
         $giveBack = $this->countMail($invoice->workspace_id, $sender);
 
         try {
-            return DB::transaction(function () use ($invoice, $sender, $to, $message, $copyMe): Invoice {
+            return DB::transaction(function () use ($invoice, $sender, $to, $message, $copyMe, $giveBack): Invoice {
+                // Also when a transaction of the caller is taken back later on, as the chat does to see what a send would do.
+                DB::afterRollBack($giveBack);
                 $invoice = $invoice->isDraft() ? $this->issue->handle($invoice) : Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
                 $this->refuseCancelled($invoice);
-                $invoice->fill(['last_sent_at' => now(), 'last_sent_to' => $to, 'sent_count' => $invoice->sent_count + 1]);
+                $count = $invoice->sent_count + 1;
+                $invoice->fill(['last_sent_at' => now(), 'last_sent_to' => $to, 'sent_count' => $count, 'mailed_to' => [...$invoice->mailed_to ?? [], mb_strtolower($to) => $count]]);
                 PrivateQuery::run(fn () => $invoice->save());
                 // Not to which address: the log is read by more people, and longer, than the invoice.
-                $this->activity->record('invoice.emailed', $invoice, ['sent_count' => $invoice->sent_count]);
-                SendInvoiceMail::dispatch($invoice->id, $sender->id, $to, $message, $copyMe)->afterCommit();
+                $this->activity->record('invoice.emailed', $invoice, ['sent_count' => $count]);
+                SendInvoiceMail::dispatch($invoice->id, $sender->id, $to, $message, $copyMe, $count)->afterCommit();
 
                 return $invoice;
             });
@@ -85,15 +89,20 @@ final class SendInvoice
      * Counts a mail towards both limits, before anything is locked. Counting first and looking after keeps two requests at
      * once from both being the last one.
      *
-     * @return callable(): void takes it back
+     * @return Closure(): void takes it back, once however often it is called
      */
-    private function countMail(string $workspaceId, User $sender): callable
+    private function countMail(string $workspaceId, User $sender): Closure
     {
         $limits = [
             "invoice-mails:user:{$sender->id}" => [(int) config('invoicing.mails_per_hour'), 3600],
             "invoice-mails:workspace:{$workspaceId}" => [(int) config('invoicing.mails_per_day'), 86400],
         ];
-        $giveBack = function () use ($limits): void {
+        $isGivenBack = false;
+        $giveBack = function () use ($limits, &$isGivenBack): void {
+            if ($isGivenBack) {
+                return;
+            }
+            $isGivenBack = true;
             foreach ($limits as $key => [, $seconds]) {
                 RateLimiter::decrement($key, $seconds);
             }

@@ -53,6 +53,11 @@ paths:
           in: query
           required: false
           schema: { $ref: "#/components/schemas/TransactionType" }
+        - name: "filter[direction]"
+          in: query
+          required: false
+          description: "Whether the money came in or went out, transfers included: with `filter[account_id]` everything that went off a card."
+          schema: { type: string, enum: [in, out] }
         - name: "filter[status]"
           in: query
           required: false
@@ -82,6 +87,11 @@ paths:
           in: query
           required: false
           description: Transactions with a line for this project.
+          schema: { $ref: "#/components/schemas/Ulid" }
+        - name: "filter[cost_center_id]"
+          in: query
+          required: false
+          description: Transactions with a line for this cost center.
           schema: { $ref: "#/components/schemas/Ulid" }
         - name: "filter[source]"
           in: query
@@ -889,7 +899,8 @@ components:
       description: >-
         What came in and went out, in the base currency from `base_amount`: the posted transactions that match the filters,
         on this page or not, that the caller may see. Transfers are not in it. A transaction that matches by one of its lines
-        counts with its whole amount.
+        counts with its whole amount. This is money that moved, so it includes what was lent or paid back and the others'
+        part of a split expense, which the reports of income and spending leave out.
       required: [income, expense, net]
       additionalProperties: false
       properties:

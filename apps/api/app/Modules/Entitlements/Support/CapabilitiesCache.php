@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
  * Remembers the built capabilities per member and workspace (docs/04-modules-and-onboarding.md §3). A change replaces
  * a stamp instead of hunting for keys: the workspace's stamp when its modules or its plan change, the member's when
  * their UI preferences change. Whatever else the answer is built from (the member's permission keys, the plan as
- * it is now, the manifests of this release) is part of the key, so those changes need no stamp.
+ * it is now, the pauses, the manifests of this release) is part of the key, so those changes need no stamp.
  */
 final class CapabilitiesCache
 {

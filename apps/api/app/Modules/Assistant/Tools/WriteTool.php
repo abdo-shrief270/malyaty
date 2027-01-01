@@ -6,6 +6,9 @@ use App\Modules\Assistant\Support\Card;
 use App\Modules\Assistant\Support\InnerApi;
 use App\Modules\Assistant\Support\Refusal;
 use App\Modules\Assistant\Support\ToolInput;
+use App\Modules\Contacts\Models\Contact;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Tenancy\Models\Workspace;
 
 /**
  * Changes something, only when the member approves it. perform() runs twice: once when Claude asks for it, in a transaction
@@ -29,10 +32,28 @@ abstract class WriteTool extends Tool
         return $input;
     }
 
-    /** Switching a module takes the workspace's row for itself, which has to happen before any other row: see AutoEnableModules. */
-    public function switchesModules(): bool
+    /**
+     * Takes the workspace's row until the transaction ends, for a tool that may switch a module on. Every row that is written shares
+     * that one, so it has to be taken before the first (AutoEnableModules), and after any row that others hold while they write.
+     */
+    final protected static function holdWorkspace(): void
     {
-        return false;
+        Workspace::query()->lockForUpdate()->findOrFail(app(WorkspaceContext::class)->requireId());
+    }
+
+    /** Whoever deletes a contact holds it while they write, so it comes before the workspace. Whether it is there is for the API to say. */
+    final protected static function holdContact(string $id): void
+    {
+        Contact::query()->whereKey($id)->lock('for key share')->first(['id']);
+    }
+
+    /**
+     * The turn of Budgets, before the plan is read. Not the whole row as above: whoever deletes a category or a project holds it and then
+     * writes, and this would keep them waiting while it waits for them.
+     */
+    final protected static function holdPlan(): void
+    {
+        Workspace::query()->lock('for no key update')->findOrFail(app(WorkspaceContext::class)->requireId());
     }
 
     public function definition(): array

@@ -5,6 +5,6 @@ import { readAnswers } from './support/onboarding-api'
 describe('what the tests use follows the contract', () => {
   it('OnboardingAnswers', () => {
     expect(errorsOf('OnboardingAnswers', readAnswers)).toEqual([])
-    expect(errorsOf('AiConsent', { is_available: true, has_agreed: false, agreed_at: null, version: 1 })).toEqual([])
+    expect(errorsOf('AiConsent', { is_available: true, is_paused: false, has_agreed: false, agreed_at: null, version: 1 })).toEqual([])
   })
 })

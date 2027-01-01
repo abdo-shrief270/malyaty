@@ -1,0 +1,284 @@
+<?php
+
+namespace App\Modules\Assistant\Support;
+
+use App\Modules\Currency\Support\ExchangeRates;
+use App\Modules\Kernel\Money\Money;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use Carbon\CarbonImmutable;
+
+/**
+ * What Claude is shown of a month: the reports and lists of our own API, as the member sees them, cut down to what can be worth
+ * a word. Everything that takes arithmetic is worked out here, because Claude may not. A part this member may not see, or whose
+ * feature is off or paused, is left out.
+ *
+ * What somebody called something is under one of the keys of Figures::NAMES.
+ */
+final class MonthFacts
+{
+    /** How many months the trend has, with this one. */
+    private const int MONTHS = 6;
+
+    /** How many of a list. */
+    private const int CATEGORIES = 12;
+
+    private const int CHILDREN = 4;
+
+    private const int ROWS = 12;
+
+    /** How many pages of what was put aside for one goal. */
+    private const int PAGES = 3;
+
+    /** How far ahead what repeats is looked up. */
+    private const int DAYS_AHEAD = 30;
+
+    public function __construct(private readonly WorkspaceContext $context, private readonly ExchangeRates $rates) {}
+
+    /** Whether something was recorded in the month that the member can see. */
+    public function exist(InnerApi $api, string $month): bool
+    {
+        [$first, $last] = self::days($month);
+        $answer = $this->look($api, 'transactions', ['limit' => 1, 'filter' => ['status' => 'posted', 'occurred_on' => ['from' => $first->toDateString(), 'to' => $last->toDateString()]]]);
+
+        return ($answer['data'] ?? []) !== [];
+    }
+
+    /** @return array<string, mixed> with amounts as the API answers them */
+    public function of(InnerApi $api, string $month): array
+    {
+        [$first, $last] = self::days($month);
+        $today = $this->rates->today();
+        $isOver = $last->toDateString() < $today;
+
+        $facts = [
+            'month' => $month,
+            'is_over' => $isOver,
+            ...($isOver ? [] : ['today' => $today, 'days_left' => (int) CarbonImmutable::parse($today)->diffInDays($last)]),
+            'base_currency' => $this->context->requireWorkspace()->baseCurrency(),
+            'spending' => $this->byCategory($api, 'expense', $first, $last),
+            'income' => $this->byCategory($api, 'income', $first, $last),
+            'months' => $this->trend($api, $first, $last),
+            'balances' => $this->balances($api, $first, $last),
+            'budgets' => $this->budgets($api, $month),
+            'goals' => $this->goals($api, $first, $last, $today),
+        ];
+        // These are about now, which says nothing about a month long ago.
+        if ($first >= CarbonImmutable::parse($today)->startOfMonth()->subMonth()) {
+            $facts += ['owed' => $this->owed($api, $today), 'coming_up' => $this->comingUp($api, $today), 'projects' => $this->projects($api)];
+        }
+
+        return $facts;
+    }
+
+    /**
+     * Beside the month before, or the same days of it when this one is not over.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function byCategory(InnerApi $api, string $type, CarbonImmutable $first, CarbonImmutable $last): ?array
+    {
+        $report = $this->look($api, 'reports/by-category', ['type' => $type, 'from' => $first->toDateString(), 'to' => $last->toDateString()])['data'] ?? null;
+        if ($report === null) {
+            return null;
+        }
+        $period = ['from' => $report['previous']['from'], 'to' => $report['previous']['to']];
+        $before = [];
+        foreach ($this->look($api, 'reports/by-category', ['type' => $type, ...$period])['data']['categories'] ?? [] as $entry) {
+            $before[$entry['category']['id'] ?? ''] = $entry['amount'];
+        }
+
+        return [
+            'total' => $report['total'],
+            'compared_with' => $period,
+            ...self::beside($report['total'], $report['previous']['total']),
+            'by_category' => array_map(fn (array $entry): array => [
+                ...($entry['category'] === null ? ['has_no_category' => true] : ['name' => $entry['category']['name']]),
+                'amount' => $entry['amount'],
+                'share' => (int) bcround(bcdiv((string) $entry['share'], '100', 2)).'%',
+                ...self::beside($entry['amount'], $before[$entry['category']['id'] ?? ''] ?? null),
+                'parts' => array_map(fn (array $child): array => ['name' => $child['category']['name'], 'amount' => $child['amount']], array_slice($entry['children'], 0, self::CHILDREN)),
+            ], array_slice($report['categories'], 0, self::CATEGORIES)),
+        ];
+    }
+
+    /**
+     * What it was before and by how much it changed. Nothing when there was nothing: the member may not have been here yet.
+     *
+     * @param  array{amount: int, currency: string}  $now
+     * @param  array{amount: int, currency: string}|null  $before
+     * @return array<string, mixed>
+     */
+    private static function beside(array $now, ?array $before): array
+    {
+        if ($before === null || $before['amount'] <= 0) {
+            return [];
+        }
+        $change = (int) bcround(bcdiv(bcmul(bcsub((string) $now['amount'], (string) $before['amount']), '100'), (string) $before['amount'], 2));
+
+        return ['before' => $before, 'change' => ($change > 0 ? '+' : '').$change.'%'];
+    }
+
+    /** @return list<array<string, mixed>>|null */
+    private function trend(InnerApi $api, CarbonImmutable $first, CarbonImmutable $last): ?array
+    {
+        /** @var list<array<string, mixed>>|null $buckets */
+        $buckets = $this->look($api, 'reports/trend', ['interval' => 'month', 'from' => $first->subMonths(self::MONTHS - 1)->toDateString(), 'to' => $last->toDateString()])['data']['buckets'] ?? null;
+        if ($buckets === null) {
+            return null;
+        }
+
+        // From the first month that has something.
+        return array_values(collect($buckets)->skipUntil(fn (array $one): bool => $one['income']['amount'] !== 0 || $one['expense']['amount'] !== 0)
+            ->map(fn (array $one): array => ['month' => substr($one['from'], 0, 7), 'income' => $one['income'], 'spending' => $one['expense'], 'left' => $one['net']])->all());
+    }
+
+    /** @return array<string, mixed>|null */
+    private function balances(InnerApi $api, CarbonImmutable $first, CarbonImmutable $last): ?array
+    {
+        $flow = $this->look($api, 'reports/cash-flow', ['interval' => 'month', 'from' => $first->toDateString(), 'to' => $last->toDateString()])['data'] ?? null;
+
+        return $flow === null ? null : [
+            'all_accounts_at_the_start' => $flow['totals']['start_balance'],
+            'all_accounts_at_the_end_or_now' => $flow['totals']['end_balance'],
+            'left_out_currencies' => $flow['missing_currencies'],
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function owed(InnerApi $api, string $today): ?array
+    {
+        $open = ['status' => 'open,partial'];
+        $dues = $this->look($api, 'dues', ['limit' => self::ROWS, 'sort' => 'due_on', 'filter' => $open]);
+        $late = $this->look($api, 'dues', ['limit' => 1, 'filter' => [...$open, 'overdue' => '1']]);
+        if ($dues === null || $late === null || $dues['data'] === []) {
+            return null;
+        }
+
+        return [
+            'to_the_user' => ['total' => $dues['meta']['totals']['receivable']['remaining'], 'late' => $late['meta']['totals']['receivable']['remaining']],
+            'by_the_user' => ['total' => $dues['meta']['totals']['payable']['remaining'], 'late' => $late['meta']['totals']['payable']['remaining']],
+            'left_out_currencies' => $dues['meta']['totals']['unconverted_currencies'],
+            'next' => array_map(fn (array $due): array => [
+                'owed' => $due['direction'] === 'receivable' ? 'to_the_user' : 'by_the_user',
+                'contact' => $due['contact']['name'], 'title' => $due['title'], 'amount' => $due['remaining'], 'due_on' => $due['due_on'],
+                // No income and no spending when it is paid.
+                ...(in_array($due['kind'], ['loan', 'shared_expense'], true) ? ['kind' => $due['kind']] : []),
+                ...($due['is_overdue'] ? ['days_late' => (int) CarbonImmutable::parse($due['due_on'])->diffInDays($today)] : []),
+            ], $dues['data']),
+        ];
+    }
+
+    /** @return list<array<string, mixed>>|null what repeats, on its days that are late or near */
+    private function comingUp(InnerApi $api, string $today): ?array
+    {
+        $days = $this->look($api, 'scheduled-occurrences', ['limit' => self::ROWS, 'filter' => [
+            'status' => 'open', 'due_on' => ['to' => CarbonImmutable::parse($today)->addDays(self::DAYS_AHEAD)->toDateString()],
+        ]]);
+
+        return $days === null ? null : array_map(fn (array $day): array => [
+            'title' => $day['item']['title'], 'direction' => $day['item']['direction'], 'amount' => $day['amount'], 'due_on' => $day['due_on'],
+            ...($day['due_on'] < $today ? ['is_late' => true] : []),
+            ...($day['item']['amount_is_estimate'] ? ['amount_is_estimate' => true] : []),
+        ], array_values($days['data']));
+    }
+
+    /** @return list<array<string, mixed>>|null */
+    private function projects(InnerApi $api): ?array
+    {
+        $projects = $this->look($api, 'projects', ['limit' => self::ROWS, 'filter' => ['status' => 'active']]);
+
+        return $projects === null ? null : array_map(fn (array $project): array => [
+            'name' => $project['name'], 'contact' => $project['contact']['name'], 'ends_on' => $project['ends_on'], 'since_the_beginning' => $project['amounts'],
+        ], array_values($projects['data']));
+    }
+
+    /** @return array<string, mixed>|null the plan of the month, with those closest to their end or beyond it first */
+    private function budgets(InnerApi $api, string $month): ?array
+    {
+        try {
+            $plan = MonthBudgets::of($api, $month, withIds: false);
+        } catch (Refusal $e) {
+            return $e->status === 403 ? null : throw $e;
+        }
+        foreach (['categories', 'projects'] as $list) {
+            usort($plan[$list], fn (array $one, array $other): int => [isset($other['over_by']), (int) ($other['used'] ?? 0)] <=> [isset($one['over_by']), (int) ($one['used'] ?? 0)]);
+            $plan[$list] = array_slice($plan[$list], 0, self::CATEGORIES);
+        }
+        unset($plan['month']);
+
+        return $plan['way'] === 'none' && $plan['projects'] === [] ? null : $plan;
+    }
+
+    /** @return list<array<string, mixed>>|null */
+    private function goals(InnerApi $api, CarbonImmutable $first, CarbonImmutable $last, string $today): ?array
+    {
+        $goals = $this->look($api, 'goals', ['limit' => self::ROWS])['data'] ?? null;
+        if ($goals === null) {
+            return null;
+        }
+        // How far they are is about now, as what is owed is.
+        $isRecent = $first >= CarbonImmutable::parse($today)->startOfMonth()->subMonth();
+        $facts = [];
+        foreach ($goals as $goal) {
+            $aside = $this->putAside($api, $goal, $first->toDateString(), $last->toDateString());
+            $isShown = $isRecent && $goal['status'] !== 'archived';
+            if ($isShown || ($aside !== null && ! $aside->isZero())) {
+                $facts[] = ['name' => $goal['name'], ...($aside === null ? [] : ['put_aside' => $aside->toArray()]), ...($isShown ? ['today' => [
+                    'target' => $goal['target'], 'saved' => $goal['saved'], 'still_to_save' => $goal['missing'], 'part_saved' => $goal['percent'].'%', 'is_reached' => $goal['status'] === 'reached',
+                    'needed_on' => $goal['target_on'], 'needed_each_month' => $goal['suggested_monthly'],
+                ]] : [])];
+            }
+        }
+
+        return $facts === [] ? null : $facts;
+    }
+
+    /**
+     * What was put aside for a goal between two days. Null when that is too long ago to be found.
+     *
+     * @param  array<string, mixed>  $goal
+     */
+    private function putAside(InnerApi $api, array $goal, string $from, string $to): ?Money
+    {
+        $sum = Money::zero($goal['target']['currency']);
+        $cursor = null;
+        for ($page = 0; $page < self::PAGES; $page++) {
+            // The latest day first.
+            $answer = $api->get("goals/{$goal['id']}/contributions", ['limit' => 100, ...($cursor === null ? [] : ['cursor' => $cursor])]);
+            foreach ($answer['data'] as $one) {
+                if ($one['contributed_on'] < $from) {
+                    return $sum;
+                }
+                if ($one['counts'] && $one['contributed_on'] <= $to) {
+                    $sum = $sum->plus(Money::fromArray($one['amount']));
+                }
+            }
+            if (($cursor = $answer['meta']['next_cursor'] ?? null) === null) {
+                return $sum;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>|null null for what this member may not see, or a feature that is off or paused
+     */
+    private function look(InnerApi $api, string $path, array $query): ?array
+    {
+        try {
+            return $api->get($path, $query);
+        } catch (Refusal $e) {
+            return $e->status === 403 || ($e->error['code'] ?? null) === 'module_paused' ? null : throw $e;
+        }
+    }
+
+    /** @return array{CarbonImmutable, CarbonImmutable} its first and its last day */
+    private static function days(string $month): array
+    {
+        $first = CarbonImmutable::parse($month.'-01');
+
+        return [$first, $first->endOfMonth()->startOfDay()];
+    }
+}

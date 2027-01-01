@@ -83,7 +83,9 @@ user picks another) and `LOCK_MAX_ATTEMPTS` (wrong PINs before the user is signe
        ),
      ],
      firstStep: (_) => const FirstBalancesScreen(),                 // rarely: what a new workspace fills in first
+     welcome: (_) => const WelcomeScreen(),                         // rarely: the first page without a workspace
      onStart: (ref) => ref.read(oldReportsProvider),                // rarely: what an earlier run left on the phone
+     onReturn: (ref) => ref.invalidate(notificationsProvider),      // rarely: what changed while the app was away
    );
    ```
 
@@ -97,14 +99,22 @@ icon name the shell does not know. The first feature to register a key keeps it.
 `firstStep` is the screen that opens over the home page of a workspace somebody just created (the first accounts). The
 first feature that has one wins. It has to close itself when there is nothing to do, and can always be left for later.
 
+`welcome` is the page of somebody who has no workspace yet (`onboarding`), instead of the shell's form for one. It makes the
+first workspace with its accounts, so no `firstStep` follows it. The form stays for every further workspace.
+
 `onStart` runs once, right after the app's first frame, also when nobody is signed in and before the capabilities are
 there. It is for cleaning up what an earlier run may have left on the phone, and for handing another feature what it shows on
 its own screens (`transactions` gives accounts and contacts their links, so that neither imports it). It calls no API and
 shows nothing. `attachments` deletes with it the files it gave to other apps.
 
+`onReturn` runs when somebody signed in comes back to the app, at most once in five minutes and never while something
+typed is not saved. It loads again what may have changed elsewhere. The capabilities load again without it, and so does
+what follows `transactionChangesProvider`, such as most lists of the home page.
+
 Settings rows and header actions are not named by the capabilities: they show to every member who holds their
-`permission`, or to everybody without one. The API leaves a permission in the capabilities when its module is off, as
-on the web, so the screen behind such a row must still handle `403 module_disabled`.
+`permission`, or to everybody without one. The API leaves a permission in the capabilities when its module is off;
+`Capabilities.can` and `canProvider` say no then, as on the web. A module can be switched off by somebody else at any
+moment, so every screen must still handle `403 module_disabled`.
 
 Rules for a feature:
 
@@ -123,6 +133,8 @@ Rules for a feature:
 - A refusal (`403`) is the last word until the API answers again. A loader that shows its last answer without a
   connection must not bring back what was refused after it, and deletes its copy on the phone.
 - Use `EdgeInsetsDirectional` and `start`/`end`, so Arabic works by itself.
+- A card of Claude can change any record. A feature that keeps answers in a provider adds a line to `recordsChangedProvider`
+  (`features/assistant`), so that they load again after one was approved.
 
 ## Money, uploads and downloads
 
@@ -188,13 +200,16 @@ A field for a code of digits takes `CodeDigitsFormatter`, so pasted spaces and A
 - Android permissions: `open_filex` brings `READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` and
   `READ_MEDIA_AUDIO`, and the manifest removes them (`tools:node="remove"`): the app opens only its own files and picks
   photos with the system's picker. After an update of a package that handles files, look at the merged manifest again.
+- Speaking to Claude (`features/ai`) uses the phone's own speech recognition: `RECORD_AUDIO` with the `<queries>` for the
+  recognition service, and no Bluetooth permission, so a headset's microphone is not used. The sound goes to the phone's
+  recognition alone, which may send it to its maker; the app gets words.
 - Android `FileProvider`: the manifest limits the one of `open_filex` (`com.crazecoder.openfile.FileProvider`) to the
   folder `attachments/opened/` in the cache, with `res/xml/opened_files.xml`. Another app can read only what was opened
   in it.
 - iOS texts in `Info.plist`, each with both languages in one string: `NSFaceIDUsageDescription` for the app lock,
   `NSCameraUsageDescription` for photos of receipts and documents, and `NSPhotoLibraryUsageDescription`, which the App
-  Store asks for because of `image_picker`, although the system's photo picker needs no permission. There is no text for
-  the microphone, because the app records no video.
+  Store asks for because of `image_picker`, although the system's photo picker needs no permission. `NSMicrophoneUsageDescription`
+  and `NSSpeechRecognitionUsageDescription` are for speaking to Claude.
 - Both: `MainActivity.kt` and `AppDelegate.swift` answer the method channel `app/device`, `bootMillis` (time since the
   phone started, sleep included) and `timezone` (its name). The Dart side is `lib/core/device/device_channel.dart`.
 

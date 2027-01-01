@@ -81,6 +81,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     post:
       operationId: createInvoice
       summary: Write a draft
@@ -106,6 +107,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/WorkTaken" }
         "422": { $ref: "#/components/responses/InvoiceInvalid" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /invoices/{id}:
     parameters:
@@ -123,6 +125,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     patch:
       operationId: updateInvoice
       summary: Change a draft
@@ -143,6 +146,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/WorkTaken" }
         "422": { $ref: "#/components/responses/InvoiceInvalid" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     delete:
       operationId: deleteInvoice
       summary: Delete a draft
@@ -156,6 +160,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/InvoiceNotDraft" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /invoices/{id}/issue:
     parameters:
@@ -182,6 +187,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/InvoiceNotIssuable" }
         "422": { $ref: "#/components/responses/InvoiceUnready" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /invoices/{id}/send:
     parameters:
@@ -226,6 +232,7 @@ paths:
           description: "`validation_failed`, on `to` when mail cannot be sent to that address, also when it is that of the client, or when the client has none and none was sent. For a draft also what issueInvoice answers."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /invoices/{id}/pay:
     parameters:
@@ -270,6 +277,7 @@ paths:
         "422":
           description: What `POST /dues/{id}/settle` answers for a payment it records.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /invoices/{id}/void:
     parameters:
@@ -294,6 +302,7 @@ paths:
             `due_has_payments`: something of it is paid, or a payment is waiting; cancel those transactions or take the payments off the
             due first. `invoice_is_draft`: delete it instead. `invoice_is_void`: it is cancelled already.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /invoices/{id}/pdf:
     parameters:
@@ -313,6 +322,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /invoice-settings:
     parameters:
@@ -328,6 +338,7 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceSettingsResponse" } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     patch:
       operationId: updateInvoiceSettings
       summary: Change what is on every invoice
@@ -359,6 +370,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
   /invoice-settings/logo:
     parameters:
@@ -400,6 +412,7 @@ paths:
         "204": { description: There is no logo now. }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
 
 components:
   responses:

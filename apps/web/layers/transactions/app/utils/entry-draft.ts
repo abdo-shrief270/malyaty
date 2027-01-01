@@ -16,6 +16,8 @@ export interface DraftLine {
   note: string
   /** The project it is for. Left out as long as nobody said anything about it, and then the request says nothing either. */
   project?: string | null
+  /** The car or other thing it is for, in the same way. */
+  costCenter?: string | null
 }
 
 /** What somebody fills in about an expense, an income or a transfer, or about the template of one. */
@@ -66,7 +68,7 @@ export function draftOf(transaction: Transaction): EntryDraft {
     to: isTransfer ? (to.account?.id ?? null) : null,
     amount: (isTransfer ? from.amount : transaction.amount)?.amount ?? null,
     received: isTransfer ? (to.amount?.amount ?? null) : null,
-    lines: transaction.lines.map((line) => newLine({ id: line.id, category: line.category?.id ?? null, amount: isSplit ? line.amount.amount : null, note: line.note ?? '', ...(line.project_id ? { project: line.project_id } : {}) })),
+    lines: transaction.lines.map((line) => newLine({ id: line.id, category: line.category?.id ?? null, amount: isSplit ? line.amount.amount : null, note: line.note ?? '', ...(line.project_id ? { project: line.project_id } : {}), ...(line.cost_center_id ? { costCenter: line.cost_center_id } : {}) })),
     description: transaction.description ?? '',
     contact: transaction.contact && { id: transaction.contact.id, name: transaction.contact.name },
     tags: transaction.tags.map(({ id, name }) => ({ id, name })),
@@ -108,7 +110,7 @@ export function draftFrom(transaction: Transaction): EntryDraft {
   }
 }
 
-const ofLine = (line: DraftLine): EntryLineInput => ({ ...(line.id ? { id: line.id } : {}), category_id: line.category, note: line.note.trim() || null, ...(line.project === undefined ? {} : { project_id: line.project }) })
+const ofLine = (line: DraftLine): EntryLineInput => ({ ...(line.id ? { id: line.id } : {}), category_id: line.category, note: line.note.trim() || null, ...(line.project === undefined ? {} : { project_id: line.project }), ...(line.costCenter === undefined ? {} : { cost_center_id: line.costCenter }) })
 
 /** The fields of a request, each said out loud: one that is empty is null. `currency` and `arrives` are those of the accounts. */
 export function entryInput(draft: EntryDraft, currency: string, arrives: string | null): EntryInput {

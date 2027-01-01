@@ -91,9 +91,14 @@ class Capabilities {
   /// True when this is the last answer the device saw, shown because the API could not be reached. Display only.
   final bool fromCache;
 
-  /// Whether the member holds [permission] (`<module>.<action>`). Controls are shown or hidden by this, never by
-  /// the role's name.
-  bool can(String permission) => permissions.contains(permission);
+  /// Whether the member holds [permission] (`<module>.<action>`) and its module is on in the workspace. A role keeps the
+  /// permissions of a module that is switched off, but the API refuses its routes then (`module_disabled`). A module the
+  /// member only hid for themselves still works. Controls are shown or hidden by this, never by the role's name.
+  bool can(String permission) {
+    if (!permissions.contains(permission)) return false;
+    final state = modules[permission.split('.').first]?.state;
+    return state != 'available' && state != 'unavailable';
+  }
 
   /// Whether the optional form field [key] (such as `transaction.project`) is on.
   bool field(String key) => fields[key] ?? false;

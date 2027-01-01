@@ -40,6 +40,16 @@ export interface QuickActionDefinition {
   run?: () => void
 }
 
+/** Where a widget belongs on a home page that has a hero and that the member did not arrange. */
+export interface WidgetLooks {
+  /** The one number the page opens with: above the quick actions, without a card around it, unless the member moved it. */
+  hero?: boolean
+  /** A stat tile that belongs to the hero and stands among the others. It gets no data of its own and goes with the hero. */
+  tile?: Component
+  /** The smaller, the further up. Stat tiles have 10, what takes the full width 20, every other card 50. */
+  place?: number
+}
+
 export interface SettingsSection {
   key: string
   /** `account` is about the signed-in user, `workspace` about the current workspace. */
@@ -59,10 +69,12 @@ export interface SettingsSection {
 const icons = shallowReactive(new Map<string, Component>())
 const nav = shallowReactive(new Map<string, NavDefinition>())
 const widgets = shallowReactive(new Map<string, Component>())
+const widgetLooks = shallowReactive(new Map<string, WidgetLooks>())
 const quickActions = shallowReactive(new Map<string, QuickActionDefinition>())
 const settingsSections = shallowReactive(new Map<string, SettingsSection>())
 let firstStep: string | null = null
 let welcome: string | null = null
+let topLine: Component | null = null
 
 function addAll<T>(registry: Map<string, T>, entries: Record<string, T>): void {
   for (const [key, value] of Object.entries(entries)) registry.set(key, value)
@@ -103,6 +115,15 @@ export function listWidgets(): string[] {
   return [...widgets.keys()]
 }
 
+/** For the few widgets whose place on the home page says something (see WidgetLooks). */
+export function registerWidgetLooks(entries: Record<string, WidgetLooks>): void {
+  addAll(widgetLooks, entries)
+}
+
+export function looksOfWidget(key: string): WidgetLooks {
+  return widgetLooks.get(key) ?? {}
+}
+
 /** Quick actions by key (`transaction.expense`). */
 export function registerQuickActions(entries: Record<string, QuickActionDefinition>): void {
   addAll(quickActions, entries)
@@ -126,6 +147,13 @@ export function registerWelcome(path: string): void {
 
 export const NEW_WORKSPACE_PATH = '/app/workspaces/new'
 export const welcomePath = (): string => welcome ?? NEW_WORKSPACE_PATH
+
+/** What one layer shows at the top of every page under /app, under the impersonation banner. It renders nothing when it has nothing. */
+export function registerTopLine(component: Component): void {
+  topLine = component
+}
+
+export const topLineComponent = (): Component | null => topLine
 
 /** Pages a layer adds under /app/settings (notification preferences, API tokens...). */
 export function registerSettingsSections(sections: SettingsSection[]): void {
@@ -168,8 +196,9 @@ export function resetLayerState(change: StateChange): void {
 
 /** For tests: forget everything that was registered. */
 export function clearRegistries(): void {
-  for (const registry of [icons, nav, widgets, quickActions, settingsSections]) registry.clear()
+  for (const registry of [icons, nav, widgets, widgetLooks, quickActions, settingsSections]) registry.clear()
   firstStep = null
   welcome = null
+  topLine = null
   stateResets.clear()
 }

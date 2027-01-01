@@ -130,15 +130,19 @@ it('asks the database little for each one', function (string $action, array $wit
     $expense = fn () => Transactions::expense($this->workspace, $this->account, 10, ['status' => 'draft']);
     $transfer = fn () => Transactions::transfer($this->workspace, $this->account, $this->bank, 10, ['status' => 'draft'])[0];
 
+    // What the first request reads once, such as the settings of the modules, says nothing about a row.
+    $count($expense, 1);
+
     expect(($count($expense, 12) - $count($expense, 2)) / 10)->toBeLessThanOrEqual($most)
         ->and(($count($transfer, 12) - $count($transfer, 2)) / 10)->toBeLessThanOrEqual($mostForTransfer);
 })->with([
     // Among them for each row: the change, its entry in the log, and what the change names newly. Then what the modules that
-    // use transactions ask under its lock, by an index: two holds, and Contacts whether a changed row pays a due.
-    ['post', [], 6, 7],
-    ['submit', [], 4, 6],
-    ['set_contact', ['contact_id' => fn () => contactOf($this->workspace)->id], 6, 9],
-    ['add_tags', ['tag_ids' => [fn () => tagOf($this->workspace, 'x')->id]], 8, 14],
+    // use transactions ask under its lock, by an index: five holds, Contacts whether a changed row pays a due, and CreditCards
+    // whether money came onto a card. With a status that changes, Zakat asks whether it is a payment.
+    ['post', [], 10, 13],
+    ['submit', [], 8, 11],
+    ['set_contact', ['contact_id' => fn () => contactOf($this->workspace)->id], 9, 12],
+    ['add_tags', ['tag_ids' => [fn () => tagOf($this->workspace, 'x')->id]], 11, 17],
 ]);
 
 it('stops at the largest number of tags', function () {

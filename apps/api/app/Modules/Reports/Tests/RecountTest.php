@@ -40,8 +40,8 @@ it('says what the rows say, to each member', function (int $seed) {
         }
     }
     $food = categoryOf($workspace);
-    $expenses = [null, $food, categoryOf($workspace, 'Restaurants', parent: $food), categoryOf($workspace, 'Market', parent: $food), $old = categoryOf($workspace, 'Old'), categoryOf($workspace, 'Rent')];
-    $incomes = [null, categoryOf($workspace, 'Salary', 'income'), categoryOf($workspace, 'Sales', 'income')];
+    $expenses = [null, $food, categoryOf($workspace, 'Restaurants', parent: $food), categoryOf($workspace, 'Market', parent: $food), $old = categoryOf($workspace, 'Old'), categoryOf($workspace, 'Rent'), handedOver($workspace)];
+    $incomes = [null, categoryOf($workspace, 'Salary', 'income'), categoryOf($workspace, 'Sales', 'income'), handedOver($workspace, 'test_borrowed')];
     [$tag, $contact] = [tagOf($workspace, 'trip'), contactOf($workspace)];
     $days = ['2027-12-15', '2027-12-31', '2028-01-01', '2028-01-31', '2028-02-01', '2028-02-09', '2028-02-10', '2028-02-28', '2028-02-29', '2028-03-01', '2028-03-03', '2028-03-04', '2028-03-15'];
 
@@ -85,7 +85,7 @@ it('says what the rows say, to each member', function (int $seed) {
             ['2027-12-01', '2028-03-15', '2027-08-17', '2027-11-30'],
             ['2028-02-10', '2028-02-10', '2028-02-09', '2028-02-09'],
         ] as [$from, $to, $before, $until]) {
-            foreach ([[], ['account_id' => $pick($visible)[1]->id], ['tag_id' => $tag->id], ['contact_id' => $contact->id], ['category_id' => $food->id], ['category_id' => $expenses[2]->id, 'tag_id' => $tag->id]] as $filters) {
+            foreach ([[], ['account_id' => $pick($visible)[1]->id], ['tag_id' => $tag->id], ['contact_id' => $contact->id], ['category_id' => $food->id], ['category_id' => $expenses[2]->id, 'tag_id' => $tag->id], ['category_id' => $expenses[6]->id]] as $filters) {
                 $period = ['from' => $from, 'to' => $to];
                 foreach (isset($filters['category_id']) ? ['expense'] : ['expense', 'income'] as $type) {
                     $report = reportFor($this, $workspace, $user, 'by-category', [...$period, 'filter' => $filters, 'type' => $type]);

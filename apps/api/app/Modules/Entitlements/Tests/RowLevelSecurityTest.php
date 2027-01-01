@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Entitlements\Models\Plan;
+use App\Modules\Entitlements\Models\WorkspaceAllowance;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Entitlements\Quota;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
@@ -21,6 +22,7 @@ beforeEach(function () {
     foreach ([$this->first, $this->second] as $workspace) {
         Features::enable($workspace, 'fx_ledger');
         Tenants::within($workspace, fn () => app(Quota::class)->consume('ai_credits'));
+        Tenants::within($workspace, fn () => WorkspaceAllowance::query()->create(['metric' => 'ai_credits', 'amount' => 5, 'reason' => 'Asked for it']));
         Tenants::as($this, $workspace->owner, $workspace)->putJson('/api/v1/me/ui-prefs', ['nav_order' => ['home']])->assertOk();
     }
     $this->context = app(WorkspaceContext::class);
@@ -31,7 +33,7 @@ it('has row-level security forced on every tenant table', function (string $tabl
     $flags = DB::selectOne('select relrowsecurity, relforcerowsecurity from pg_class where relname = ?', [$table]);
 
     expect($flags->relrowsecurity)->toBeTrue()->and($flags->relforcerowsecurity)->toBeTrue();
-})->with(['workspace_subscriptions', 'usage_counters', 'workspace_modules', 'user_ui_prefs']);
+})->with(['workspace_subscriptions', 'usage_counters', 'workspace_modules', 'user_ui_prefs', 'workspace_allowances']);
 
 it('shows a workspace only its own rows', function (string $table) {
     expect(DB::table($table)->count())->toBe(0);
@@ -44,7 +46,7 @@ it('shows a workspace only its own rows', function (string $table) {
     });
 
     expect(DB::table($table)->count())->toBe(0);
-})->with(['workspace_subscriptions', 'usage_counters', 'workspace_modules', 'user_ui_prefs']);
+})->with(['workspace_subscriptions', 'usage_counters', 'workspace_modules', 'user_ui_prefs', 'workspace_allowances']);
 
 it('refuses raw writes into another workspace', function () {
     $this->context->runAs($this->first, function () {
@@ -52,7 +54,9 @@ it('refuses raw writes into another workspace', function () {
         expect(DB::table('usage_counters')->where('workspace_id', $this->second->id)->update(['value' => 0]))->toBe(0)
             ->and(DB::table('workspace_modules')->where('workspace_id', $this->second->id)->update(['enabled' => false]))->toBe(0)
             ->and(DB::table('workspace_subscriptions')->where('workspace_id', $this->second->id)->delete())->toBe(0)
-            ->and(DB::table('user_ui_prefs')->where('workspace_id', $this->second->id)->delete())->toBe(0);
+            ->and(DB::table('user_ui_prefs')->where('workspace_id', $this->second->id)->delete())->toBe(0)
+            ->and(DB::table('workspace_allowances')->where('workspace_id', $this->second->id)->update(['amount' => 1]))->toBe(0)
+            ->and(DB::table('workspace_allowances')->where('workspace_id', $this->second->id)->delete())->toBe(0);
 
         expect(fn () => DB::transaction(fn () => DB::table('workspace_modules')->insert([
             'id' => Str::lower((string) Str::ulid()), 'workspace_id' => $this->second->id, 'module_key' => 'fx_projects',
@@ -64,7 +68,8 @@ it('refuses raw writes into another workspace', function () {
         expect(DB::table('usage_counters')->sole()->value)->toBe(1)
             ->and(DB::table('workspace_modules')->where('enabled', true)->count())->toBe(1)
             ->and(DB::table('workspace_subscriptions')->count())->toBe(1)
-            ->and(DB::table('user_ui_prefs')->count())->toBe(1);
+            ->and(DB::table('user_ui_prefs')->count())->toBe(1)
+            ->and(DB::table('workspace_allowances')->sole()->amount)->toBe(5);
     });
 });
 

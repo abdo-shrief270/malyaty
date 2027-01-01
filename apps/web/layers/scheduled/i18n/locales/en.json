@@ -2,7 +2,7 @@
   "scheduled": {
     "title": "Repeating",
     "add": "Add something that repeats",
-    "empty": "Nothing repeats yet. Add your salary, the rent or a bill once, and you see what is coming and record it with one tap.",
+    "empty": "Nothing repeats yet. Add your salary, the rent, a bill, a loan or a gam'eya once, and you see what is coming and record it with one tap.",
     "empty_viewer": "Nothing repeats yet.",
     "added": "Added.",
     "gone": "This is not here any more. It may have been deleted.",
@@ -28,7 +28,11 @@
       "subscription": "Subscription",
       "variable_bill": "Bill that changes",
       "salary": "Salary",
-      "recurring_income": "Other income"
+      "recurring_income": "Other income",
+      "loan": "Loan",
+      "installment": "Paid in parts",
+      "card_installment": "Instalments on a card",
+      "gameya": "Gam'eya"
     },
     "statuses": {
       "active": "Active",
@@ -46,7 +50,8 @@
       "posted": {
         "outflow": "Paid",
         "inflow": "Arrived"
-      }
+      },
+      "settled": "Paid early"
     },
     "rhythm": {
       "weekly": {
@@ -156,13 +161,18 @@
       "not_ahead": "Choose today or an earlier day.",
       "shared": "Everybody who sees this account will see this, with its name.",
       "unsure": "No answer came back, so it may be recorded. Try again as it is: it is not recorded twice.",
-      "save": "Record"
+      "save": "Record",
+      "less": "This payment takes {amount} off what is owed, so it cannot be less than that.",
+      "loan": "If you paid more, such as a late fee, the rest counts as interest.",
+      "fee": "The bank's fee is in it. If you paid more, the rest counts as its fee too.",
+      "card": "If you paid more, the rest counts as the bank's fee."
     },
     "skip": {
       "action": "Skip",
       "title": "Skip {title} on {date}?",
       "text": "Nothing is recorded for this day. The other days stay, and you can bring this one back.",
-      "done": "Skipped."
+      "done": "Skipped.",
+      "text_plan": "Nothing is recorded, and this payment is not counted as owed any more. You can bring it back."
     },
     "reopen": {
       "action": "Bring back",
@@ -179,7 +189,9 @@
     "remove": {
       "title": "Delete {title}?",
       "text": "No more days will come, and what is waiting to be counted is cancelled. What was recorded stays in your transactions.",
-      "done": "Deleted."
+      "done": "Deleted.",
+      "text_debt": "No more days will come, and what is left is not counted as a debt any more. What is waiting to be counted is cancelled, and what was recorded stays in your transactions.",
+      "text_card": "No more days will come, and what is left is not counted as a debt any more. What is waiting to be counted is cancelled, and what was recorded stays in your transactions. If a purchase on this card was turned into these instalments, it stays cancelled: record it again if you still owe it."
     },
     "unsure": {
       "lost": "No answer came back, so it may be added. Try again as it is: it is not added twice. If you want to change something first, look in the list.",
@@ -197,7 +209,10 @@
       "title": "Name",
       "title_hint": {
         "outflow": "For example: Rent, Internet",
-        "inflow": "For example: Salary, Rent of the flat"
+        "inflow": "For example: Salary, Rent of the flat",
+        "loan": "For example: Car loan, Loan from the bank",
+        "parts": "For example: Fridge, School fees",
+        "gameya": "For example: Gam'eya with the family"
       },
       "amount": "Amount each time",
       "estimate": "Usual amount",
@@ -238,6 +253,147 @@
       "all": "See all",
       "empty": "Nothing is coming up in the next month.",
       "more": "More days in this month: {count}"
+    },
+    "settle": {
+      "action": {
+        "outflow": "Pay the rest now",
+        "inflow": "The rest came back"
+      },
+      "title": {
+        "outflow": "{title}: pay the rest now",
+        "inflow": "{title}: the rest came back"
+      },
+      "text": "{amount} is left. It is recorded as one payment, and the payments to come are crossed out.",
+      "text_loan": {
+        "outflow": "{amount} of the loan is left, without the interest of the payments to come. It is recorded as one payment, and those are crossed out.",
+        "inflow": "{amount} of what you lent is left, without the interest of the payments to come. It is recorded at once, and those are crossed out."
+      },
+      "amount": {
+        "outflow": "How much did you pay?",
+        "inflow": "How much did you get?"
+      },
+      "amount_hint": "If it was more than what is left, such as a fee for paying early, the rest counts as interest.",
+      "done": {
+        "outflow": "All of it is paid.",
+        "inflow": "All of it came back."
+      },
+      "with_interest": "With {extra} interest that is due already, it is {amount} today.",
+      "with_fee": "With the bank's fee of {extra}, it is {amount}.",
+      "amount_hint_card": "If it was more, such as a fee for paying early, the rest counts as the bank's fee."
+    },
+    "plan": {
+      "progress": {
+        "outflow": "{paid} of {count} paid",
+        "inflow": "{paid} of {count} came back"
+      },
+      "left": "{amount} left",
+      "turn_on": "your turn on {date}",
+      "turn_of": "{turn} of {count}",
+      "your_turn": "It is your turn",
+      "with_interest": "with {amount} interest",
+      "with_fee": "with the bank's fee of {amount}",
+      "counted": "{count} · {rhythm}",
+      "rate_of": "{rate}% · {method}",
+      "still": {
+        "loan_out": "Still to pay back",
+        "loan_in": "Still to come back to you",
+        "parts": "Still to pay",
+        "gameya": "Still to put in"
+      },
+      "facts": {
+        "each": "Each payment",
+        "count": "Payments",
+        "total_loan_out": "You borrowed",
+        "total_loan_in": "You lent",
+        "total_parts": "In all",
+        "total_gameya": "You put in, in all",
+        "rate": "Interest a year",
+        "fee": "The bank's fee",
+        "turn": "Your turn",
+        "payout": "You get on your turn"
+      },
+      "fixed": "A payment is recorded, waits or was skipped, so the amounts and the days stay as they are. For other terms, delete this and add a new one that says how many payments are paid already.",
+      "way": "Whose money is it?",
+      "ways": {
+        "outflow": "I borrowed it and pay it back",
+        "inflow": "I lent it and get it back"
+      },
+      "principal": {
+        "outflow": "How much did you borrow?",
+        "inflow": "How much did you lend?"
+      },
+      "principal_hint": {
+        "outflow": "The whole loan at its beginning. The money you got is not recorded here: add it on its own if it is not in an account yet.",
+        "inflow": "All of it at the beginning. The money you gave is not recorded here: add it on its own if it is still in your account."
+      },
+      "rate": "Interest a year, in percent",
+      "rate_hint": "For example 18.5. Write 0 if there is none.",
+      "method": "What is the interest on?",
+      "methods": {
+        "reducing": {
+          "title": "On what is left",
+          "hint": "It gets less with each payment, as with most bank loans."
+        },
+        "flat": {
+          "title": "On the whole loan",
+          "hint": "The same with each payment until the end."
+        }
+      },
+      "price": "Whole price (optional)",
+      "price_hint": "We work out the payment from it.",
+      "count": "How many payments in all?",
+      "count_months": "How many months in all?",
+      "count_turns": "How many turns in all?",
+      "before": "How many are paid already?",
+      "before_hint": "They are only counted, not recorded.",
+      "turn": "Which turn is yours?",
+      "turn_hint": "On that day the whole amount comes to you.",
+      "payment": {
+        "monthly": "Each month",
+        "each": "Each payment",
+        "gameya": "You put in each time",
+        "hint": "Change it if you are asked for more."
+      },
+      "first_payment": "First payment",
+      "next_payment": "Next payment",
+      "card_day_hint": "The next ones come on the same day of each month.",
+      "fee": "The bank's fee for it (optional)",
+      "fee_hint": "Taken once, with the first payment.",
+      "purchase": {
+        "from": "What is paid in instalments?",
+        "new": "Something new",
+        "there": "A purchase on this card",
+        "which": "Which purchase?",
+        "none": "There is no purchase on this card that can be paid in instalments.",
+        "what_happens": "The purchase is cancelled, and its payments take its place month by month. Purchases with a project or a cost center cannot be paid like this."
+      },
+      "missing": {
+        "rate": "Write a percentage, or 0. At most four digits after the point.",
+        "before": "Write a whole number that is less than all of them.",
+        "turn": "Write the number of one of the turns.",
+        "purchase": "Choose a purchase.",
+        "currency": "Choose an account in {currency}."
+      },
+      "parts": {
+        "loan": "{principal} off the loan, {interest} interest",
+        "fee": "{principal} and the bank's fee of {interest}"
+      },
+      "preview": {
+        "title": "Every payment",
+        "empty": "Once you have filled in the amounts, every payment shows here.",
+        "total_outflow": "Still to pay, in all",
+        "total_inflow": "Still to come, in all",
+        "total_gameya": "You still put in",
+        "interest": "Of it, interest",
+        "fee": "Of it, the bank's fee",
+        "above": "More than the price",
+        "payout": "Comes to you",
+        "payout_on": "{amount} on {date}",
+        "turn": "Your turn",
+        "all": "Show all",
+        "fewer": "Show fewer",
+        "until": "There are {count} payments to come. The last one is on {date}."
+      }
     }
   },
   "activity": {
@@ -250,7 +406,8 @@
         "resumed": "Restarted something that repeats",
         "visibility_changed": "Changed who sees something that repeats",
         "occurrence_skipped": "Skipped a day of something that repeats",
-        "occurrence_reopened": "Brought back a day of something that repeats"
+        "occurrence_reopened": "Brought back a day of something that repeats",
+        "settled_early": "Paid all that was left at once"
       }
     }
   },

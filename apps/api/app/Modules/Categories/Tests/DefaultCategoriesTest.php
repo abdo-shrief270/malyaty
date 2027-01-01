@@ -17,12 +17,15 @@ const BUILT_IN = [
     'bank_fees', 'card_annual_fee', 'card_interest', 'card_late_fee', 'cash_advance_fee', 'loan_interest', 'reconciliation_expense', 'reconciliation_income',
 ];
 
+/** A new workspace has Scheduled switched on, which makes these with it. */
+const OF_SCHEDULED = ['gameya_paid', 'gameya_received', 'loan_interest_earned', 'loan_paid_back_by_me', 'loan_paid_back_to_me'];
+
 it('gives a new workspace its categories in its language, each complete', function (string $type, string $locale) {
     $user = User::factory()->create();
     $id = $this->actingAs($user, 'sanctum')->postJson('/api/v1/workspaces', ['type' => $type, 'name' => 'Home', 'locale' => $locale])->assertCreated()->json('data.id');
 
     Tenants::within(Workspace::query()->findOrFail($id), function () use ($type, $locale, $user) {
-        $all = Category::query()->get();
+        $all = Category::query()->get()->whereNotIn('system_key', OF_SCHEDULED);
         $names = require dirname(__DIR__)."/lang/{$locale}/defaults.php";
 
         expect($all->whereNotNull('system_key')->pluck('system_key')->sort()->values()->all())->toBe(BUILT_IN)
@@ -119,11 +122,11 @@ it('does not bring back the defaults to people who deleted all of them', functio
 
         return Category::query()->pluck('system_key')->sort()->values()->all();
     });
-    expect($system())->toBe(BUILT_IN);
+    expect($system())->toEqualCanonicalizing([...BUILT_IN, ...OF_SCHEDULED]);
 
     $this->artisan('categories:seed-defaults')->assertSuccessful();
 
-    expect(Tenants::within($workspace, fn () => Category::query()->pluck('system_key')->sort()->values()->all()))->toBe(BUILT_IN);
+    expect(Tenants::within($workspace, fn () => Category::query()->pluck('system_key')->sort()->values()->all()))->toEqualCanonicalizing([...BUILT_IN, ...OF_SCHEDULED]);
 });
 
 it('keeps to the categories people made before the first run, also after they delete them', function () {
@@ -181,6 +184,25 @@ it('takes system categories other modules define', function () {
         ->and(fn () => $system->define(new SystemCategory('deep', 'expense', 'x', 'x', '#525E76', parent: 'card_interest')))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $system->define(new SystemCategory('mixed', 'income', 'x', 'x', '#525E76', parent: 'bank_fees')))->toThrow(InvalidArgumentException::class)
         ->and(fn () => app(EnsureSystemCategory::class)->handle('nothing'))->toThrow(InvalidArgumentException::class);
+});
+
+it('keeps apart the system categories that do not count', function () {
+    $workspace = Tenants::workspace();
+    $system = app(SystemCategories::class);
+    $system->define(new SystemCategory('fake_handed_over', 'expense', 'categories::defaults.taxes', 'receipt', '#525E76', isCounted: false));
+    expect($system->notCounted())->toContain('fake_handed_over')->not->toContain('card_interest', 'bank_fees')
+        ->and(fn () => $system->define(new SystemCategory('mixed', 'expense', 'x', 'x', '#525E76', parent: 'bank_fees', isCounted: false)))->toThrow(InvalidArgumentException::class);
+
+    $lent = Tenants::within($workspace, fn () => app(EnsureSystemCategory::class)->handle('fake_handed_over'));
+    $client = Tenants::as($this, $workspace->owner, $workspace);
+    $client->getJson("/api/v1/categories/{$lent->id}")->assertOk()->assertContract()->assertJsonPath('data.is_counted', false);
+    $own = $client->postJson('/api/v1/categories', ['name' => 'Pets', 'kind' => 'expense'])->assertCreated()->assertJsonPath('data.is_counted', true)->json('data.id');
+
+    // Nothing goes inside it, new or moved, and it goes inside nothing.
+    $client->postJson('/api/v1/categories', ['name' => 'Toys', 'parent_id' => $lent->id])->assertApiError(422, 'validation_failed', ['parent_id'])->assertContract();
+    $client->patchJson("/api/v1/categories/{$own}", ['parent_id' => $lent->id])->assertApiError(422, 'validation_failed', ['parent_id']);
+    $client->patchJson("/api/v1/categories/{$lent->id}", ['parent_id' => $own])->assertApiError(422, 'system_category_is_fixed');
+    $client->patchJson("/api/v1/categories/{$lent->id}", ['name' => 'Handed over'])->assertOk()->assertJsonPath('data.is_counted', false);
 });
 
 it('lets a system category change its name and looks, and nothing else', function () {

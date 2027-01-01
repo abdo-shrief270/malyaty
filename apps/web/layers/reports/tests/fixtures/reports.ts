@@ -83,18 +83,20 @@ export function trend(period: Days, interval: ReportInterval = 'month', of: (ind
 type Moves = Partial<Record<Exclude<keyof CashFlow, 'start_balance' | 'end_balance'>, number>>
 export function cashFlow(period: Days, start: number, of: (index: number, bucket: ReportBucket) => Moves, changes: Partial<CashFlowReport> = {}): CashFlowReport {
   const interval = changes.interval ?? 'month'
-  const flow = (from: number, { opening_balances = 0, income = 0, expense = 0, moved_in = 0, moved_out = 0, rate_difference = 0 }: Moves): CashFlow => ({
+  const flow = (from: number, { opening_balances = 0, income = 0, expense = 0, loans_in = 0, loans_out = 0, moved_in = 0, moved_out = 0, rate_difference = 0 }: Moves): CashFlow => ({
     start_balance: egp(from),
     opening_balances: egp(opening_balances),
     income: egp(income),
     expense: egp(expense),
+    loans_in: egp(loans_in),
+    loans_out: egp(loans_out),
     moved_in: egp(moved_in),
     moved_out: egp(moved_out),
     rate_difference: egp(rate_difference),
-    end_balance: egp(from + opening_balances + income - expense + moved_in - moved_out + rate_difference),
+    end_balance: egp(from + opening_balances + income - expense + loans_in - loans_out + moved_in - moved_out + rate_difference),
   })
   let balance = start
-  const all: Required<Moves> = { opening_balances: 0, income: 0, expense: 0, moved_in: 0, moved_out: 0, rate_difference: 0 }
+  const all: Required<Moves> = { opening_balances: 0, income: 0, expense: 0, loans_in: 0, loans_out: 0, moved_in: 0, moved_out: 0, rate_difference: 0 }
   const buckets = bucketsOf(period, interval).map((bucket, index) => {
     const moves = of(index, bucket)
     for (const key of Object.keys(all) as (keyof Moves)[]) all[key] += moves[key] ?? 0

@@ -5,7 +5,7 @@ import * as data from './fixtures/categories'
 // The fixtures of this layer's tests follow /packages/contracts/openapi/categories.yaml.
 describe('category fixtures follow the contract', () => {
   it.each<[string, unknown[]]>([
-    ['Category', data.categories],
+    ['Category', [...data.categories, ...data.uncounted]],
     ['Tag', data.tags],
   ])('%s', (schema, values) => {
     for (const value of values) expect(errorsOf(schema, value)).toEqual([])

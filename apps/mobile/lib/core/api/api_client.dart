@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File, FileSystemException;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -24,6 +25,15 @@ class UploadFile {
 
   /// The name of the form field.
   final String field;
+
+  /// What is in it, for a picture that has to be made smaller first. Throws a [FileFailure] when it is gone.
+  Future<Uint8List> read() async {
+    try {
+      return _bytes ?? await File(_path!).readAsBytes();
+    } on FileSystemException {
+      throw const FileFailure();
+    }
+  }
 
   Future<http.MultipartFile> _part() async => _bytes != null
       ? http.MultipartFile.fromBytes(field, _bytes, filename: name)
@@ -96,7 +106,8 @@ class ApiClient {
   /// [authenticated] is false for the calls a guest makes (sign in, register, forgot password). [token] is sent
   /// instead of the session's: only sign-out needs it, because the phone forgets the token before the API answers.
   ///
-  /// Every POST that moves money passes an [idempotency] key kept by its form (docs/03-api.md, "Idempotency").
+  /// Every POST that moves money passes an [idempotency] key kept by its form (docs/03-api.md, "Idempotency"). [timeout]
+  /// is for the few answers that take longer to make than the others.
   Future<Json> post(
     String path, {
     Json? body,
@@ -104,6 +115,7 @@ class ApiClient {
     bool authenticated = true,
     String? token,
     IdempotencyKey? idempotency,
+    Duration? timeout,
   }) => _send(
     'POST',
     path,
@@ -112,6 +124,7 @@ class ApiClient {
     authenticated: authenticated,
     token: token,
     idempotency: idempotency,
+    timeout: timeout,
   );
 
   Future<Json> patch(String path, {Json? body, bool workspace = true}) =>
@@ -122,15 +135,17 @@ class ApiClient {
 
   Future<Json> delete(String path, {bool workspace = true}) => _send('DELETE', path, workspace: workspace);
 
-  /// Sends [files] and [fields] as `multipart/form-data` (`POST /attachments`, `POST /imports`).
+  /// Sends [files] and [fields] as `multipart/form-data` (`POST /attachments`, `POST /imports`). [method] is `PUT` where
+  /// the file takes the place of the one that is there (`PUT /invoice-settings/logo`).
   Future<Json> upload(
     String path, {
     required List<UploadFile> files,
     Map<String, String> fields = const {},
     bool workspace = true,
     IdempotencyKey? idempotency,
+    String method = 'POST',
   }) async {
-    final request = http.MultipartRequest('POST', _uri(path, const {}));
+    final request = http.MultipartRequest(method, _uri(path, const {}));
     final token = _addHeaders(request, workspace: workspace);
     request.fields.addAll(fields);
     if (idempotency != null) {
@@ -180,6 +195,7 @@ class ApiClient {
     bool authenticated = true,
     String? token,
     IdempotencyKey? idempotency,
+    Duration? timeout,
   }) async {
     final request = http.Request(method, _uri(path, query));
     final sentToken = _addHeaders(request, workspace: workspace, authenticated: authenticated, token: token);
@@ -189,7 +205,7 @@ class ApiClient {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
-    final answer = _json(await _exchange(request, sentToken, timeout));
+    final answer = _json(await _exchange(request, sentToken, timeout ?? this.timeout));
     idempotency?.renew();
     return answer;
   }

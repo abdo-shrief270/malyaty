@@ -1,0 +1,139 @@
+{
+  "errors": {
+    "codes": {
+      "metal_price_missing": "The price of gold or silver is not known, so this cannot be worked out. Type the price first.",
+      "zakat_has_payments": "Something was paid of this zakat already, so its amount stays. Look at it again, then record what is left.",
+      "zakat_nothing_left": "There is nothing left to pay: all of it is paid, or waits for an approval."
+    }
+  },
+  "activity": {
+    "actions": {
+      "zakat": {
+        "calculated": "Worked out zakat",
+        "paid": "Recorded a zakat payment"
+      },
+      "zakat_profile": {
+        "saved": "Changed how zakat is worked out"
+      }
+    }
+  },
+  "zakat": {
+    "title": "Zakat",
+    "change": "Change what counts",
+    "hero": "Your zakat, as an estimate",
+    "hero_left": "Left of your zakat, as an estimate",
+    "no_figure": "We cannot work it out yet.",
+    "due": "due on {date}",
+    "was_due": "was due on {date}",
+    "all_paid": "You paid all of it.",
+    "some_paid": "You paid {paid} of {due}.",
+    "first": "Say when your year began and what counts for you, and we tell you the day your zakat is due.",
+    "first_viewer": "The day it is due is not known yet.",
+    "start": "Say it now",
+    "how": "How it is worked out",
+    "receivables": "Owed to you",
+    "gold": "Gold, {weight}",
+    "owed": "You owe now",
+    "counts": "Counts for zakat",
+    "part": "{rate}% of it",
+    "kept_on": "As it was on {date}, when you recorded the first payment.",
+    "nisab": {
+      "title": "Nisab",
+      "more_gold": "You have more than the least amount for zakat (nisab): 85 g of 21 karat gold, {amount} today.",
+      "less_gold": "You have less than the least amount for zakat (nisab): 85 g of 21 karat gold, {amount} today. So nothing is due.",
+      "more_silver": "You have more than the least amount for zakat (nisab): 595 g of silver, {amount} today.",
+      "less_silver": "You have less than the least amount for zakat (nisab): 595 g of silver, {amount} today. So nothing is due.",
+      "unknown_gold": "The least amount for zakat (nisab) is the price of 85 g of 21 karat gold, and we do not know the price of gold.",
+      "unknown_silver": "The least amount for zakat (nisab) is the price of 595 g of silver, and we do not know the price of silver."
+    },
+    "paid": "I paid zakat",
+    "paid_rest": "I paid the rest",
+    "paid_part": "Pay a part",
+    "blocked": "Type what is missing above, and you can record that you paid.",
+    "payments": "What you paid of it",
+    "ask": "This is an estimate. Scholars differ on what counts, so ask one you trust.",
+    "only_you": "Only you see your zakat.",
+    "before": {
+      "title": "Before",
+      "paid": "paid {date}",
+      "waits": "{date}, waits for an approval",
+      "payment": "{paid}: {amount}",
+      "left": "{amount} left",
+      "pay_rest": "Record the rest",
+      "nothing_due": "nothing was due"
+    },
+    "pay": {
+      "title": "You paid your zakat",
+      "part_title": "You paid a part of it",
+      "text": "It is recorded as an expense in \"Zakat\". To take it back, cancel that transaction.",
+      "due": "Your zakat is {amount}, as an estimate.",
+      "left": "{amount} is left, as an estimate.",
+      "account": "From which account?",
+      "day": "When?",
+      "amount": "How much?",
+      "foreign": "This account is in {currency}, so type what left it.",
+      "over": "That is more than what is left: {left}.",
+      "seen": "This account is shared, so the others in the workspace see this payment as an expense in \"Zakat\". To keep it to yourself, choose a private account.",
+      "moved": "Prices or balances changed meanwhile, and your zakat is {amount} now. Nothing was recorded yet: look at it, then save again.",
+      "no_rate": "There is no exchange rate for {currencies}. Type one in the settings, or leave it out of what counts.",
+      "save": "Record it",
+      "done": "Recorded. {left} is left.",
+      "done_all": "Recorded. You paid all of your zakat.",
+      "unsure": {
+        "lost": "No answer came back, so the payment may be recorded. Try again as it is: it is not recorded twice. If you want to change something first, look at your zakat.",
+        "running": "The first attempt is still being saved. Wait a moment, then try again as it is: it is not recorded twice.",
+        "stuck": "Something went wrong on our side, and the payment may be recorded. Look at your zakat first. If it is not there, record it as a new one.",
+        "look": "Open your zakat in a new tab",
+        "again": "It is not there, record it"
+      }
+    },
+    "hijri": {
+      "date": "{day} {month} {year}",
+      "both": "{hijri}, {date}",
+      "months": {
+        "1": "Muharram",
+        "2": "Safar",
+        "3": "Rabi al-Awwal",
+        "4": "Rabi al-Thani",
+        "5": "Jumada al-Ula",
+        "6": "Jumada al-Akhirah",
+        "7": "Rajab",
+        "8": "Shaban",
+        "9": "Ramadan",
+        "10": "Shawwal",
+        "11": "Dhu al-Qadah",
+        "12": "Dhu al-Hijjah"
+      }
+    },
+    "setup": {
+      "year": "Your year",
+      "year_text": "Zakat is due once a year has passed: since what you own first reached the least amount, or since you last paid zakat.",
+      "calendar": "Calendar",
+      "hijri": "By the hijri calendar",
+      "gregorian": "By the gregorian calendar",
+      "began": "The day your year began",
+      "day": "Day",
+      "month": "Month",
+      "in_year": "Year",
+      "is_day": "That is {date}.",
+      "rate_hijri": "Your zakat is 2.5% for a hijri year.",
+      "rate_gregorian": "Your zakat is 2.577% for a gregorian year, which is some days longer.",
+      "whole_day": "Choose the day, the month and the year, or none of them.",
+      "no_such_day": "This month has only 29 days. Choose another day.",
+      "nisab_text": "Nothing is due while you have less than this.",
+      "by_gold": "By gold",
+      "by_silver": "By silver",
+      "gold_text": "The price of 85 g of 21 karat gold. This is what most go by.",
+      "silver_text": "The price of 595 g of silver. It is far less, so zakat is due sooner.",
+      "what": "What counts",
+      "what_text": "It changes only your own zakat.",
+      "have": "What you have",
+      "owe": "What you owe, taken off",
+      "usual": "Back to the usual",
+      "nothing": "There is nothing that could count yet.",
+      "no_amount": "its worth is not known",
+      "parts_owed": "{amount} to pay by today",
+      "parts_lent": "{amount} still to come back to you"
+    }
+  }
+}

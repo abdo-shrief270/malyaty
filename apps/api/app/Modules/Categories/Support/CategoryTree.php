@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /** What the Actions that change the tree of categories share. */
 final class CategoryTree
 {
-    public function __construct(private readonly WorkspaceContext $context) {}
+    public function __construct(private readonly WorkspaceContext $context, private readonly SystemCategories $system) {}
 
     /**
      * Two changes at once in a workspace take turns, and each decides on what the one before it left behind: a
@@ -50,6 +50,8 @@ final class CategoryTree
         $problem = match (true) {
             $parent->parent_id !== null => 'parent_is_child',
             $parent->is_archived => 'parent_is_archived',
+            // What is inside it would look like money that does not count, and count.
+            ! $this->system->counts($parent) => 'parent_is_not_counted',
             $kind !== null && $parent->kind !== $kind => 'parent_of_other_kind',
             default => null,
         };

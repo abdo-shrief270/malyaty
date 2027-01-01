@@ -1,0 +1,364 @@
+{
+  "dashboard": {
+    "widgets": {
+      "net_worth": "What you own"
+    }
+  },
+  "errors": {
+    "codes": {
+      "holdings_limit_reached": "You have added 500 things, which is the most there can be. Delete what you no longer need.",
+      "holding_follows_price": "Gold is worth what its weight costs that day, so it takes no estimate. Type the price of gold instead.",
+      "scheduled_limit_reached": "There are too many repeating entries to plan another one. Delete one you no longer need, or save this without planning its payouts."
+    }
+  },
+  "activity": {
+    "actions": {
+      "holding": {
+        "created": "Added something owned",
+        "updated": "Changed something owned",
+        "deleted": "Deleted something owned",
+        "visibility_changed": "Changed who sees something owned",
+        "valued": "Noted a new estimate"
+      },
+      "metal_price": {
+        "overridden": "Typed a price of gold or silver",
+        "override_removed": "Removed a typed price of gold or silver"
+      }
+    }
+  },
+  "worth": {
+    "title": "What you own",
+    "add": "Add something",
+    "to_zakat": "Zakat",
+    "net": "All you own, less what you owe",
+    "owns": "You own",
+    "owes": "You owe",
+    "comma": ", ",
+    "empty": "Add what you own, such as gold, a certificate or a car, and see what all of it comes to after what you owe.",
+    "empty_viewer": "Nothing was added yet.",
+    "owns_nothing": "Nothing was added yet.",
+    "owes_nothing": "You owe nothing.",
+    "widget_empty": "Add what you own to see what all of it comes to.",
+    "accounts": "Accounts and cash",
+    "account_count": {
+      "one": "{count} account",
+      "two": "{count} accounts",
+      "few": "{count} accounts",
+      "many": "{count} accounts",
+      "other": "{count} accounts"
+    },
+    "thing_count": {
+      "one": "{count} thing",
+      "two": "{count} things",
+      "few": "{count} things",
+      "many": "{count} things",
+      "other": "{count} things"
+    },
+    "more_dues": {
+      "one": "{count} more",
+      "two": "{count} more",
+      "few": "{count} more",
+      "many": "{count} more",
+      "other": "{count} more"
+    },
+    "payments_left": {
+      "one": "{count} payment left",
+      "two": "{count} payments left",
+      "few": "{count} payments left",
+      "many": "{count} payments left",
+      "other": "{count} payments left"
+    },
+    "grams": {
+      "one": "{count} g",
+      "two": "{count} g",
+      "few": "{count} g",
+      "many": "{count} g",
+      "other": "{count} g"
+    },
+    "types": {
+      "certificate": "Savings certificate",
+      "deposit": "Bank deposit",
+      "gold": "Gold",
+      "vehicle": "Car",
+      "property": "Home or land",
+      "equipment": "Equipment",
+      "other": "Something else"
+    },
+    "types_many": {
+      "certificate": "Savings certificates",
+      "deposit": "Bank deposits",
+      "gold": "Gold",
+      "vehicle": "Cars",
+      "property": "Homes and land",
+      "equipment": "Equipment",
+      "other": "Other things"
+    },
+    "groups": {
+      "gold": "Gold",
+      "savings": "Certificate or deposit",
+      "vehicle": "Car",
+      "property": "Home or land",
+      "else": "Something else"
+    },
+    "gold": "{weight}, {karat} karat",
+    "gram": {
+      "today": "at today's price, {price} a gram",
+      "older": "at the price of {date}, {price} a gram",
+      "unknown": "the price of gold is not known",
+      "reckoned": "{weight} at {price} a gram for {karat} karat",
+      "reckoned_older": "{weight} at {price} a gram for {karat} karat, the price of {date}"
+    },
+    "pays": {
+      "monthly": "pays {amount} each month",
+      "quarterly": "pays {amount} every three months",
+      "yearly": "pays {amount} each year",
+      "at_end": "pays {amount} at the end"
+    },
+    "until_year": "{pays}, until {year}",
+    "until": "until {date}",
+    "over": "its time ended {date}",
+    "ended_on": "ended {date}",
+    "ended": "sold or ended",
+    "basis": {
+      "estimate_own": "your estimate, {month}",
+      "estimate": "an estimate, {month}",
+      "put": "what was put in, {month}",
+      "purchase": "what was paid, {month}",
+      "estimate_own_undated": "your estimate",
+      "estimate_undated": "an estimate",
+      "put_undated": "what was put in",
+      "purchase_undated": "what was paid"
+    },
+    "due": "due {date}",
+    "by": "by {date}",
+    "was_due": "was due {date}",
+    "on_card": "what you spent on it",
+    "below_zero": "below zero",
+    "smaller": "the smaller ones together",
+    "no_day": "no day was set",
+    "change": {
+      "more": "{amount} more than a year ago",
+      "less": "{amount} less than a year ago",
+      "same": "The same as a year ago"
+    },
+    "private": "Only you can see it",
+    "no_worth": "not known",
+    "about_in": "about",
+    "put": "You put in",
+    "started": "Started",
+    "paid": "You paid",
+    "bought": "Yours since",
+    "rate": "A year",
+    "last_worth": "Last worth",
+    "gone": "This is not here any more. It may have been deleted, or made private.",
+    "no_change": "You can look at this, but not change it.",
+    "chart": {
+      "title": "Over a year",
+      "label": "What you own less what you owe, month by month",
+      "now": "now",
+      "day": "Day",
+      "columns": {
+        "assets": "You own",
+        "liabilities": "You owe",
+        "net": "Left"
+      },
+      "as_line": "Show as a line",
+      "as_table": "Show as a table",
+      "starts": "The line starts once there are a few months to show.",
+      "missing": "Without what is in {currencies}: there is no exchange rate for some of these days.",
+      "point": "{date}: {amount}",
+      "whole": "{currency}",
+      "thousands": "{currency}, thousands",
+      "millions": "{currency}, millions"
+    },
+    "missing": {
+      "price": "Not counted, because the price of gold is not known: {names}.",
+      "price_ask": "Ask the owner to type the price of gold.",
+      "currency": "Not counted, because there is no exchange rate: what you have in {currencies}.",
+      "currency_ask": "Ask the owner to type an exchange rate.",
+      "type_rate": "Type the exchange rate",
+      "accounts": "Your role does not show you the accounts, so they are not counted here.",
+      "dues": "Your role does not show you what is owed, so it is not counted here.",
+      "scheduled": "Your role does not show you loans and what is paid in parts, so they are not counted here."
+    },
+    "price": {
+      "title": "The price of gold",
+      "text": "We take the world price each day. Shops in Egypt sell above it, so you can type the price you know.",
+      "which": "Which price",
+      "gold": "{karat} karat",
+      "silver": "Silver",
+      "unknown": "No price is known yet. Type the one you know.",
+      "unknown_gold": "The price of gold is not known yet. Type it to see what this is worth.",
+      "own": "Now {price} a gram, typed by you or someone in the workspace for {date}.",
+      "feed": "Now {price} a gram, the world price of {date}.",
+      "missing": "Type the price of a gram.",
+      "own_label": "Your price for a gram",
+      "own_hint": "It counts from today until a newer price is known. The other karats keep theirs.",
+      "own_hint_all": "It counts for everybody in the workspace, from today until a newer price is known. The other karats keep theirs.",
+      "take_away": "Use the world price again",
+      "taken_away": "The world price counts again.",
+      "saved": "Your price was saved.",
+      "unsure": "No answer came back, so the price may not be saved. Save again to be sure.",
+      "type": "Type your own price",
+      "type_gold": "Type the price of gold",
+      "type_silver": "Type the price of silver",
+      "is_world": "This is the world price, updated each day. Shops in Egypt sell above it.",
+      "is_own": "This price was typed in your workspace.",
+      "more_than_paid": "{amount} more than what was paid",
+      "less_than_paid": "{amount} less than what was paid"
+    },
+    "value": {
+      "action": "New estimate",
+      "title": "What is {name} worth?",
+      "text": "Your estimate. No account changes.",
+      "amount": "Worth",
+      "day": "On which day",
+      "missing": "Type what it is worth.",
+      "before": "That is before it was yours. Choose a later day.",
+      "after": "That is after it ended. Choose an earlier day.",
+      "save": "Save the estimate",
+      "done": "The estimate was saved.",
+      "unsure": {
+        "lost": "No answer came back, so it may have been saved. Saving again as it is does not note it twice.",
+        "running": "It is still being saved. Wait a moment, then save again: that does not note it twice.",
+        "stuck": "Something went wrong on our side, and it may have been saved. Look at the estimates first.",
+        "look": "Open the estimates in a new tab",
+        "again": "It is not there, save it"
+      }
+    },
+    "estimates": {
+      "title": "Worth over time",
+      "label": "What it was worth, estimate by estimate",
+      "empty": "No estimate was written down yet."
+    },
+    "end": {
+      "action": "Sold or gone",
+      "title": "Is {name} not yours any more?",
+      "text": "From that day on it is not counted. The days before keep it. What it brought is a transaction of its own.",
+      "day": "Since which day?",
+      "before": "That is before it was yours. Choose a later day.",
+      "save": "Save",
+      "done": "It is not counted any more.",
+      "is": "Sold or ended on {date}. It is not counted since then.",
+      "note_income": "Did it bring you money? Record it, so your balance is right.",
+      "to_income": "Record what you got",
+      "change_day": "Change the day",
+      "restore": "It is still mine",
+      "restored": "It is counted again."
+    },
+    "remove": {
+      "action": "Delete it",
+      "ask": "Delete \"{name}\"?",
+      "text": "For what was added by mistake: it leaves every past day too, with its estimates. If you sold it, go back and choose \"Sold or gone\". No transaction changes. This cannot be undone.",
+      "done": "It was deleted."
+    },
+    "list": {
+      "all": "Everything you added",
+      "ended": "Sold or ended",
+      "empty": "There is nothing here.",
+      "ended_empty": "Nothing was sold or ended yet."
+    },
+    "frequencies": {
+      "monthly": "Each month",
+      "quarterly": "Every three months",
+      "yearly": "Each year",
+      "at_end": "Once, at the end"
+    },
+    "payout": {
+      "title": "What it pays",
+      "next": "Next on",
+      "into": "Into",
+      "ends": "Ends on",
+      "unknown": "not known",
+      "planned": "Each payout stands among what is to come, and waits for you to confirm it.",
+      "not_planned": "The payouts are not among what is to come. Plan them, and you confirm each one when it arrives.",
+      "not_planned_viewer": "The payouts are not among what is to come.",
+      "module_off": "To see the payouts among what is to come, switch on \"Repeating\" in the features.",
+      "module_off_ask": "To see the payouts among what is to come, ask the owner to switch on \"Repeating\".",
+      "incomplete": {
+        "amount": "Type the yearly rate or what it pays each time, and the payouts can be planned.",
+        "day": "Say when it started or when it ends, and the payouts can be planned.",
+        "account": "Choose the account it pays into, and the payouts can be planned.",
+        "shared": "Only you see this, but the account it pays into is shared now. Choose one of your private accounts, and the payouts can be planned.",
+        "far": "The next payout is more than ten years away, so it is not planned yet."
+      },
+      "ended": "It has ended, so nothing more is paid. If you got your money back, choose \"Sold or gone\".",
+      "nothing": "You did not say what it pays yet.",
+      "plan": "Plan the payouts",
+      "done": "The payouts are planned.",
+      "open": "Open the plan",
+      "complete": "Complete it",
+      "to_features": "Open the features"
+    },
+    "form": {
+      "new_title": "Add something you own",
+      "edit_title": "Change what you own",
+      "what": "What is it?",
+      "which": "Which one?",
+      "name": "Name",
+      "name_hint": {
+        "gold": "Such as: Mum's necklace",
+        "savings": "Such as: Savings certificate",
+        "vehicle": "Such as: Our car",
+        "property": "Such as: The flat in Tanta",
+        "else": "Such as: My camera"
+      },
+      "grams": "Weight in grams",
+      "karat": "Karat",
+      "paid": "What did you pay?",
+      "if_remembered": "If you remember it",
+      "day": "When?",
+      "worth": "What is it worth today?",
+      "worth_hint": "Your best guess",
+      "currency": "Currency",
+      "currency_stays": "The currency stays as it is.",
+      "put": "What did you put in?",
+      "started": "When did it start?",
+      "ends": "When does it end?",
+      "rate": "Yearly rate, in percent",
+      "rate_hint": "Such as: 18",
+      "frequency": "When does it pay?",
+      "pays_nothing": "I will say it later",
+      "each": "What does it pay each time?",
+      "each_hint": "Leave it empty and we work it out from the rate.",
+      "each_worked": "By the rate it is {amount}. Type it if your bank pays something else.",
+      "account": "Into which account?",
+      "plan": "Put each payout among what is to come",
+      "plan_hint": "It waits for you to confirm it when it arrives.",
+      "zakat": "Count it for zakat",
+      "private": "Only I can see it",
+      "add": "Add it",
+      "not_now": "Not now",
+      "added": "It was added.",
+      "today": "Worth today",
+      "type_weight": "Type the weight to see what it is worth.",
+      "type_put": "Type what you put in.",
+      "type_worth": "Type what you think it is worth.",
+      "as_put": "What you put in",
+      "as_estimated": "Your estimate. You can write a new one at any time.",
+      "estimate_apart": "To change what it is worth, write a new estimate on its page.",
+      "missing_name": "Write a name for it.",
+      "missing_grams": "Type the weight in grams.",
+      "wrong_grams": "Type the weight as a number, such as 12.5.",
+      "missing_worth": "Type what it is worth today.",
+      "missing_put": "Type what you put in.",
+      "missing_currency": "Choose the currency.",
+      "wrong_rate": "Type the rate as a number, such as 18 or 17.5.",
+      "missing_end": "Choose the day it ends: it pays on that day.",
+      "end_passed": "Choose today or a later day.",
+      "end_first": "It has to end after it starts.",
+      "day_to_come": "That day is still to come. Choose today or an earlier day.",
+      "account_currency": "Choose an account in {currency}.",
+      "account_shared": "Only you see this, so choose one of your private accounts.",
+      "account_private": "This account is private, and everybody in the workspace sees this. Choose a shared account.",
+      "unsure_change": "No answer came back, so your changes may not be saved. Save again to be sure."
+    },
+    "unsure": {
+      "lost": "No answer came back, so it may be added. Try again as it is: it is not added twice. If you want to change something first, look in the list.",
+      "running": "The first attempt is still being saved. Wait a moment, then try again as it is: it is not added twice.",
+      "stuck": "Something went wrong on our side, and it may be added. Look in the list first. If it is not there, add it as a new one.",
+      "look": "Open the list in a new tab",
+      "again": "It is not there, add it"
+    }
+  }
+}

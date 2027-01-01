@@ -53,7 +53,7 @@ final class DeleteScheduledItem
      *
      * @return list<Transaction>
      */
-    public function waiting(ScheduledItem $item): array
+    private function waiting(ScheduledItem $item): array
     {
         $ids = $item->occurrences()->where('status', ScheduledOccurrence::OPEN)->whereNotNull('transaction_id')->pluck('transaction_id');
 

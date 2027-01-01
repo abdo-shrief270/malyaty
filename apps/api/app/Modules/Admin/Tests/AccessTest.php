@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Admin\Models\AdminAuditLog;
+use App\Modules\Admin\Support\PanelSections;
 use App\Modules\Admin\Support\SuperAdmins;
 use App\Modules\Auth\Models\User;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -15,9 +16,12 @@ it('answers the session of a super-admin with who they are and what the panel sh
     expect($response->json('data'))->toEqual([
         'user' => ['id' => $admin->id, 'name' => $admin->name, 'email' => $admin->email],
         'two_factor' => ['enabled' => false, 'required' => false, 'recent' => true],
-        'sections' => ['users', 'workspaces', 'plans', 'modules', 'audit_log'],
+        'sections' => app(PanelSections::class)->all(),
         'impersonation' => ['minutes' => 30, 'reason_min_length' => 10, 'reason_max_length' => 500],
     ]);
+    // Other modules bring parts of their own.
+    expect(array_values(array_intersect($response->json('data.sections'), ['users', 'workspaces', 'plans', 'modules', 'audit_log'])))
+        ->toBe(['users', 'workspaces', 'plans', 'modules', 'audit_log']);
 });
 
 it('has every admin route behind the gate, and every change behind a recent second factor', function () {

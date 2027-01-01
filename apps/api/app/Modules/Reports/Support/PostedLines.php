@@ -10,7 +10,8 @@ use Illuminate\Database\Query\JoinClause;
 
 /**
  * What every report on income and expenses adds up: the lines of the posted transactions the acting member may see, in a
- * period, with these filters. Transfers are not in it.
+ * period, with these filters. Transfers are not in it, and neither are the lines of money that only changed hands (NotCounted),
+ * unless their category is the one asked for.
  *
  *     ManyRows::read(fn () => $lines->in($period, $filters)->toBase()
  *         ->groupBy('transaction_lines.project_id')
@@ -23,7 +24,7 @@ use Illuminate\Database\Query\JoinClause;
  */
 final class PostedLines
 {
-    public function __construct(private readonly WorkspaceContext $context) {}
+    public function __construct(private readonly WorkspaceContext $context, private readonly NotCounted $notCounted) {}
 
     /**
      * @return Builder<Transaction>
@@ -55,6 +56,8 @@ final class PostedLines
         }
         if ($filters->categoryIds !== null) {
             $transactions->whereIn('transaction_lines.category_id', $filters->categoryIds);
+        } elseif (($ids = $this->notCounted->ids()) !== []) {
+            $transactions->where(fn (Builder $lines) => $lines->whereNull('transaction_lines.category_id')->orWhereNotIn('transaction_lines.category_id', $ids));
         }
 
         return $transactions;

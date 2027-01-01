@@ -24,6 +24,7 @@ modules.
 | Idempotency | `Idempotency-Key` header accepted on every POST that creates money movement |
 | Errors | `{ "error": { "code", "message", "details" } }`. Validation is `422` with `details.fields` |
 | Module off | Calling a route of a disabled module returns `403 module_disabled` |
+| Module paused | A super-admin stopped it for everybody for now: `503 module_paused` with `details.module` and `details.message` for people |
 | Quota | `429 quota_exceeded` with `details.metric` and `details.resets_on` |
 | Rate limit | 300 requests a minute for each user, or for each address without a sign-in: `429 rate_limited` with `details.retry_after`. Sign-in, codes, emails, uploads and exports have tighter limits of their own. The public API (WP-507) takes its limits from the plan |
 
@@ -94,12 +95,14 @@ exchange-rates             GET /exchange-rates?on=, PUT|DELETE /exchange-rates/o
 ```
 scheduled-items            CRUD + POST /scheduled-items/{id}/pause | /resume
                            POST /scheduled-items/preview   (schedule before saving)
-                           POST /scheduled-items/{id}/early-settle   (later, with loans)
+                           POST /scheduled-items/{id}/early-settle   (loans and instalments)
+                           a `purchase_id` is voided and becomes instalments; deleting the item removes that debt
 scheduled-occurrences      GET (filter by range, status)
                            POST /scheduled-occurrences/{id}/confirm | /skip | /reopen
-credit-cards               GET/PUT /accounts/{id}/card
-card-statements            GET /accounts/{id}/statements, GET /card-statements/{id}
-card-rewards               CRUD under /accounts/{id}/rewards
+credit-cards               GET /cards, GET/PUT /accounts/{id}/card
+                           GET/POST /accounts/{id}/card/suggestions   (fees and interest)
+card-statements            GET /accounts/{id}/statements
+card-rewards               GET, POST /accounts/{id}/rewards, DELETE /accounts/{id}/rewards/{reward}
 ```
 
 ### Net worth and people
@@ -108,10 +111,12 @@ card-rewards               CRUD under /accounts/{id}/rewards
 holdings                   CRUD + POST /holdings/{id}/valuations
 metal-prices               GET /metal-prices?on=, PUT /metal-prices/override
 GET /net-worth             current breakdown
-GET /net-worth/history
-loans                      thin wrapper: POST /loans (creates a due of kind loan + transaction)
-shared-expenses            CRUD
-zakat                      GET/PUT /zakat/profile, POST /zakat/calculate,
+GET /net-worth/history     ?months=12, worked out, no snapshots
+loans                      thin wrapper: GET, POST /loans (creates a due of kind loan + transaction),
+                           GET /loans/{id}, POST /loans/{id}/cancel; paid back at /dues/{id}/settle
+people-balances            GET: who owes what, dues of all kinds together
+shared-expenses            CRUD, of a new expense or one that is recorded
+zakat                      GET /zakat (today's estimate), GET/PUT /zakat/profile, POST /zakat/calculate,
                            GET /zakat/calculations, POST /zakat/calculations/{id}/pay
 ```
 
@@ -130,16 +135,16 @@ time-entries               CRUD
 ### Planning
 
 ```
-cost-centers               CRUD + GET /cost-centers/{id}/summary
-asset-logs                 CRUD under /cost-centers/{id}/logs
-asset-reminders            CRUD under /cost-centers/{id}/reminders + POST .../{id}/done
-budgets                    CRUD + GET /budgets/status?month=
+cost-centers               CRUD + GET /cost-centers/{id}/summary?from=&to=
+asset-logs                 GET POST /cost-centers/{id}/logs   PATCH DELETE .../{log}?cancel_transaction=   (POST can record the expense)
+asset-reminders            GET POST /cost-centers/{id}/reminders   PATCH DELETE .../{reminder} + POST .../done   .../snooze
+budgets                    CRUD + GET /budgets/status?month=   PUT /budgets/category-limits
 envelopes                  GET/PUT /envelopes?month=
 PUT  /workspace/budget-mode
-goals                      CRUD + POST /goals/{id}/contributions
+goals                      CRUD + GET POST /goals/{id}/contributions   DELETE /goals/{id}/contributions/{contribution}
 GET  /dashboard            widget data for the caller's layout
-GET  /forecast?months=     GET /safe-to-spend
-scenarios                  CRUD + GET /scenarios/{id}/forecast
+GET  /forecast?months=&variable=   GET /safe-to-spend   GET/PUT /forecast/settings
+scenarios                  CRUD + GET /scenarios/{id}/forecast   POST /scenarios/preview
 GET  /debt-plan?method=snowball|avalanche&extra=
 GET  /calendar?from=&to=
 calendar-feeds             CRUD; public GET /ics/{token}
@@ -182,8 +187,9 @@ imports                    POST /imports (upload), PUT /imports/{id}/mapping,
 POST /ai/receipt | /ai/text | /ai/voice      each returns a draft transaction
 assistant                  GET|POST /assistant/conversations, GET|DELETE /assistant/conversations/{id},
                            POST /assistant/conversations/{id}/messages,
+                           GET /assistant/messages/{id}/photo,
                            POST /assistant/actions/{id}/confirm|dismiss
-GET  /assistant/insights?month=
+GET|POST /assistant/insights?month=      POST asks for it, with the month in the body
 webhook-endpoints          CRUD + GET /webhook-endpoints/{id}/deliveries,
                            POST /webhook-deliveries/{id}/retry
 api-tokens                 GET, POST, DELETE
@@ -194,8 +200,12 @@ api-tokens                 GET, POST, DELETE
 ```
 notifications              GET, POST /notifications/{id}/read, POST /notifications/read-all
 GET/PUT /notification-preferences
-POST /events               client-side product events (batched)
-feedback                   GET, POST, POST /feedback/{id}/vote
+POST /events               which screens were opened (batched, no workspace header)
+feedback                   GET ?scope=mine|ideas, POST, DELETE /feedback/{id}
+                           POST, DELETE /feedback/{id}/vote
+                           (no workspace header)
+GET  /announcements/current            the line at the top of the app, or null
+                           POST /announcements/{id}/seen | /close   (no workspace header)
 GET  /referral
 ```
 
@@ -208,14 +218,29 @@ recent second factor. The rules are in the head of
 ```
 GET  /admin/session                   may this session use the panel
 admin/users                GET, GET /admin/users/{id}
+                           PUT /admin/users/{id}/note                  { note }
                            POST /admin/users/{id}/suspend | /restore | /sign-out
                            DELETE /admin/users/{id}/devices/{device}
 admin/workspaces           GET, GET /admin/workspaces/{id}
+                           GET /admin/workspaces/near-limit            how many are close to a limit
+                           PUT, DELETE /admin/workspaces/{id}/allowances/{metric}  more than the plan
                            PUT /admin/workspaces/{id}/plan
                            PATCH /admin/workspaces/{id}/modules/{key}  { enabled }
                            POST /admin/workspaces/{id}/close | /restore
 admin/plans                CRUD + GET /admin/plan-options
 GET  /admin/modules        GET /admin/audit-log
+                           POST, DELETE /admin/modules/{key}/pause     stop a feature for everybody
+GET  /admin/growth?days=7|30|90&account_type=all|personal|freelance
+GET  /admin/users/{id}/activity       GET /admin/workspaces/{id}/activity
+admin/feedback             GET, GET /admin/feedback/summary, GET, PATCH /admin/feedback/{id}
+                           (the first two take filter[user_id])  POST /admin/feedback/{id}/answer
+GET  /admin/ai             ?month=2026-12: cost and use of Claude (ai.yaml)
+                           PATCH /admin/ai/settings, GET /admin/users/{id}/ai
+admin/announcements        CRUD, PATCH { ends_now: true } ends one by the server's clock
+GET  /admin/system         queue, emails, files, services and timed work
+                           GET /admin/system/failed-tasks, DELETE /admin/system/failed-tasks/{id}
+                           POST /admin/system/failed-tasks/{id}/retry | /admin/system/failed-tasks/retry (all)
+                           Without `can_retry`: 409 task_not_retryable, and left out of all
 POST /admin/impersonations            act as a user, for support
 GET  /impersonation        DELETE /impersonation    (the user's session, not the panel's)
 ```

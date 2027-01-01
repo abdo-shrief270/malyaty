@@ -3,6 +3,7 @@
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Ai\Models\AiConsent;
 use App\Modules\Ai\Models\AiJob;
+use App\Modules\Ai\Models\AiSettings;
 use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Assistant\Jobs\AnswerMessageJob;
 use App\Modules\Assistant\Models\Conversation;
@@ -96,9 +97,33 @@ it('offers a viewer only what they may do', function () {
 
     $message = say($this, 'I paid 5', $viewer);
 
-    expect(array_column($this->claude->requests[0]['tools'], 'name'))->toBe(['find_transactions', 'money_report', 'list_contacts', 'list_dues', 'list_scheduled', 'list_features', 'show_answer'])
+    expect(array_column($this->claude->requests[0]['tools'], 'name'))->toBe(['find_transactions', 'money_report', 'list_contacts', 'list_dues', 'list_scheduled', 'list_features', 'list_loans', 'list_shared_expenses', 'list_budgets', 'list_goals', 'show_answer'])
         ->and($this->claude->toolResult(1))->toMatchArray(['code' => 'forbidden'])
         ->and($message['actions'])->toBe([]);
+});
+
+it('answers a role that may not look at the workspace', function () {
+    $role = Tenants::role($this->workspace, 'Helper', ['assistant.view', 'accounts.view']);
+    $helper = Tenants::member($this->workspace, $role);
+    AiConsent::query()->create(['user_id' => $helper->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
+    api($this, $helper)->getJson("/api/v1/workspaces/{$this->workspace->id}")->assertApiError(403, 'forbidden');
+    $this->claude->says('Hello');
+
+    expect(say($this, 'Hi', $helper))->toMatchArray(['status' => 'done', 'content' => 'Hello'])
+        ->and($this->claude->requests[0]['messages'][0]['content'][0]['text'])
+        ->toContain('"workspace":{"name":"Test workspace","persona":"essentials","base_currency":"EGP","country":"EG","timezone":"Africa/Cairo"}')
+        ->toContain($this->cash->id)->not->toContain('"categories"');
+});
+
+it('changes the settings for a role that may do that and not look at them', function () {
+    $keeper = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Keeper', ['assistant.view', 'tenancy.manage']));
+    AiConsent::query()->create(['user_id' => $keeper->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
+    $this->claude->calls('change_settings', ['name' => 'Studio']);
+
+    [$action] = say($this, 'Call it Studio', $keeper)['actions'];
+    expect(rows($action['card']))->toBe(['Name' => ['Test workspace', 'Studio']])->and($this->workspace->refresh()->name)->toBe('Test workspace');
+    confirm($this, $action['id'], $keeper)->assertOk();
+    expect($this->workspace->refresh()->name)->toBe('Studio');
 });
 
 it('goes on in the same chat, with what was said before', function () {
@@ -213,6 +238,31 @@ it('answers nobody who left the workspace meanwhile', function () {
         ->and(Tenants::within($this->workspace, fn () => Message::query()->findOrFail($message['id'])->status))->toBe('failed');
 });
 
+it('sends and saves nothing more for a member who leaves while Claude answers', function (bool $isLast) {
+    $member = Tenants::member($this->workspace);
+    AiConsent::query()->create(['user_id' => $member->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
+    $isLast ? $this->claude->says('Unmistakable') : $this->claude->calls('find_transactions');
+    $this->claude->meanwhile = fn () => DB::table('workspace_members')->where('user_id', $member->id)->update(['status' => 'suspended']);
+
+    Queue::fake();
+    $message = say($this, 'Hi', $member);
+    Tenants::within($this->workspace, fn () => app()->call([Queue::pushed(AnswerMessageJob::class)->sole(), 'handle']));
+
+    expect($this->claude->requests)->toHaveCount(1)
+        ->and(Tenants::within($this->workspace, fn () => Message::query()->findOrFail($message['id'])->only(['status', 'content', 'error'])))->toBe(['status' => 'failed', 'content' => '', 'error' => 'unavailable'])
+        ->and(creditsUsed($this))->toBe(0);
+})->with(['before the next question' => false, 'before it is saved' => true]);
+
+it('gives Claude the phone and the email of a contact only when it asks for that one', function () {
+    $contact = api($this)->postJson('/api/v1/contacts', ['name' => 'Delta', 'is_client' => true, 'phone' => '01001234567', 'email' => 'pay@delta.example', 'notes' => 'Behind the station'])->assertCreated()->json('data');
+    $this->claude->calls('list_contacts', ['search' => '0100123'])->calls('list_contacts', ['contact_id' => $contact['id']])->says('Here.');
+    say($this, 'How do I reach Delta?');
+
+    $listed = $this->claude->toolResult(1);
+    expect($listed['data'][0])->toMatchArray(['id' => $contact['id'], 'name' => 'Delta', 'is_client' => true])->not->toHaveKeys(['phone', 'email', 'notes'])
+        ->and($this->claude->toolResult(2)['data'])->toMatchArray(['phone' => '01001234567', 'email' => 'pay@delta.example', 'notes' => 'Behind the station']);
+});
+
 it('is full after sixty messages', function () {
     $this->claude->says('Hi');
     $id = api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->json('data.id');
@@ -254,6 +304,36 @@ it('says when there is no Claude', function () {
 
     api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->assertApiError(503, 'ai_unavailable')->assertContract();
     expect(creditsUsed($this))->toBe(0);
+});
+
+it('takes no message and no credit while Claude is stopped', function () {
+    AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);
+
+    api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->assertApiError(503, 'ai_paused')->assertContract();
+    expect(creditsUsed($this))->toBe(0)->and(Tenants::within($this->workspace, fn () => Message::query()->count()))->toBe(0);
+});
+
+it('answers a message that was sent before as it did, also while Claude is stopped', function () {
+    $this->claude->says('Hello')->says('Still here');
+    $send = fn (string $path, string $text, string $key) => api($this)->withHeader('Idempotency-Key', $key)->postJson("/api/v1/assistant/conversations{$path}", ['text' => $text]);
+    $id = $send('', 'Hi', 'one')->assertCreated()->json('data.id');
+    $send("/{$id}/messages", 'Are you there?', 'two')->assertOk();
+    AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);
+
+    expect($send('', 'Hi', 'one')->assertSuccessful()->assertContract()->json('data.id'))->toBe($id);
+    $send("/{$id}/messages", 'Are you there?', 'two')->assertOk()->assertContract()->assertJsonCount(4, 'data.messages');
+    $send('', 'Something else', 'one')->assertApiError(422, 'idempotency_key_reused');
+    $send('', 'Hi', 'three')->assertApiError(503, 'ai_paused');
+    expect($this->claude->requests)->toHaveCount(2)->and(creditsUsed($this))->toBe(2);
+});
+
+it('gives the credit back when Claude is stopped on the way', function () {
+    $this->claude->calls('list_features');
+    $this->claude->meanwhile = fn () => AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);
+
+    expect(say($this))->toMatchArray(['status' => 'failed', 'error' => 'paused', 'content' => ''])
+        ->and($this->claude->requests)->toHaveCount(1)
+        ->and(creditsUsed($this))->toBe(0);
 });
 
 it('checks the text', function () {

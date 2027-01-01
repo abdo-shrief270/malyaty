@@ -34,7 +34,13 @@ final class ChangeTransaction extends WriteTool
             'contact_id' => self::text('The new contact. Empty to remove it.'),
             'account_id' => self::text('The account it belongs to instead. Not for a transfer.'),
             'date' => self::day('The new day.'),
+            'project_id' => self::text('The project it was for, from `list_projects`. Empty to remove it.'),
         ];
+    }
+
+    public function fieldsOfModules(): array
+    {
+        return ['project_id' => 'projects'];
     }
 
     protected function required(): array
@@ -46,6 +52,9 @@ final class ChangeTransaction extends WriteTool
     {
         $path = 'transactions/'.$input->id('transaction_id');
         $before = $api->get($path)['data'];
+        if (($before['in_use_by']['module'] ?? null) === 'shared_expenses' && ($input->has('amount') || $input->has('account_id') || $input->has('category_id'))) {
+            throw Refusal::input('It is shared with others. The category of the user\'s part is changed with `split_expense`: `list_shared_expenses` finds the split with this `transaction_id`. Its amount and account stay until the split is removed.');
+        }
         $changes = $input->only('description', 'contact_id', 'account_id');
         if ($input->has('date')) {
             $changes['occurred_on'] = $input->text('date');
@@ -54,11 +63,12 @@ final class ChangeTransaction extends WriteTool
             $currency = $input->has('account_id') ? $api->get('accounts/'.$input->id('account_id'))['data']['currency'] : $before['amount']['currency'];
             $changes['amount'] = $input->money('amount', $currency);
         }
-        if ($input->has('category_id')) {
+        $line = [...($input->has('category_id') ? ['category_id' => $input->id('category_id')] : []), ...$input->only('project_id')];
+        if ($line !== []) {
             if (count($before['lines']) > 1) {
-                throw Refusal::input('It is split over several categories. The user can change that on its own page in the app.');
+                throw Refusal::input('It is split over several categories or projects. The user can change that on its own page in the app.');
             }
-            $changes['lines'] = [['id' => $before['lines'][0]['id'] ?? null, 'category_id' => $input->id('category_id'), 'amount' => $changes['amount'] ?? $before['amount']]];
+            $changes['lines'] = [['id' => $before['lines'][0]['id'] ?? null, ...$line, 'amount' => $changes['amount'] ?? $before['amount']]];
         }
         $after = $api->ask('PATCH', $path, $changes)['data'];
 
@@ -72,6 +82,9 @@ final class ChangeTransaction extends WriteTool
             // It follows the account, so another account can show it to everybody.
             ->change('visibility', $before['visibility'], $after['visibility'], 'choice')
             ->links('transaction', $after['id']);
+        if (array_key_exists('project_id', $line)) {
+            $card->change('project', TransactionCards::project($before, $api), TransactionCards::project($after, $api));
+        }
 
         return $card->hasRows() ? $card : throw Refusal::input('Nothing would change: it is like that already.');
     }

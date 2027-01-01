@@ -7,6 +7,8 @@ use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Money\MoneyRule;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Support\ItemInput;
+use App\Modules\Scheduled\Support\LoanParts;
+use App\Modules\Scheduled\Support\Plan;
 use App\Modules\Scheduled\Support\Schedule;
 use App\Modules\Transactions\Support\EntryInput;
 use Illuminate\Foundation\Http\FormRequest;
@@ -30,14 +32,39 @@ final class SaveScheduledItemRequest extends FormRequest
         return [
             'kind' => [$needed, 'bail', 'string', Rule::in(array_keys(ScheduledItem::KINDS))],
             'title' => [$needed, 'bail', 'string', 'max:'.ScheduledItem::MAX_TITLE, EntryInput::LINE],
-            'amount' => [$needed, 'bail', new MoneyRule(allowZero: false)],
-            'amount.currency' => ['bail', 'string', new KnownCurrency],
             'account_id' => [$needed, 'bail', 'string', 'ulid'],
             'category_id' => ['sometimes', 'nullable', 'bail', 'string', 'ulid'],
             'contact_id' => ['sometimes', 'nullable', 'bail', 'string', 'ulid'],
             'posting_mode' => ['filled', Rule::in([ScheduledItem::AUTO, ScheduledItem::CONFIRM])],
             'schedule' => [$needed, 'bail', 'array:frequency,interval,starts_on,ends_on,total_occurrences'],
+            // Any kind but a loan needs an amount (ItemInput).
+            ...self::planRules(),
+            'fee' => ['sometimes', 'nullable', 'bail', new MoneyRule(allowZero: false)],
+            'purchase_id' => $this->isMethod('POST') ? ['filled', 'bail', 'string', 'ulid', 'prohibits:amount'] : ['prohibited'],
             ...self::scheduleRules('schedule.', 'required_with:schedule'),
+        ];
+    }
+
+    /**
+     * The terms of what is paid in parts, for a preview too.
+     *
+     * @return array<string, mixed>
+     */
+    public static function planRules(): array
+    {
+        $money = fn (string $field): array => [$field => ['filled', 'bail', new MoneyRule(allowZero: false)], $field.'.currency' => ['bail', 'string', new KnownCurrency]];
+
+        return [
+            ...$money('amount'),
+            'direction' => ['filled', Rule::in([ScheduledItem::INFLOW, ScheduledItem::OUTFLOW])],
+            'loan' => ['filled', 'bail', 'array:principal,annual_rate,method'],
+            ...$money('loan.principal'),
+            'loan.principal' => ['required_with:loan', 'bail', new MoneyRule(allowZero: false)],
+            'loan.annual_rate' => ['required_with:loan', 'bail', 'string', 'regex:/^\d{1,3}(\.\d{1,4})?$/D'],
+            'loan.method' => ['required_with:loan', Rule::in([LoanParts::FLAT, LoanParts::REDUCING])],
+            'paid_before' => ['filled', 'integer:strict', 'min:0', 'max:'.(Plan::MAX_PAYMENTS - 1)],
+            'turn' => ['filled', 'integer:strict', 'min:1', 'max:'.Plan::MAX_PAYMENTS],
+            ...$money('fee'),
         ];
     }
 
@@ -64,28 +91,34 @@ final class SaveScheduledItemRequest extends FormRequest
      */
     public function fields(): array
     {
-        $data = $this->validated();
+        $data = self::withMoney($this->safe()->except(['purchase_id']));
         foreach (['account_id', 'category_id', 'contact_id'] as $field) {
             if (isset($data[$field])) {
                 $data[$field] = Str::lower($data[$field]);
             }
         }
-        if (isset($data['amount'])) {
-            $data['amount'] = Money::fromArray($data['amount']);
-        }
 
         return $data;
     }
 
-    /**
-     * For a new one, of which the rules made sure that everything needed is there.
-     *
-     * @return array{kind: string, title: string, amount: Money, account_id: string, category_id?: string|null, contact_id?: string|null, posting_mode?: string, schedule: array{frequency: string, interval?: int, starts_on: string, ends_on?: string|null, total_occurrences?: int|null}}
-     */
-    public function newItem(): array
+    public function purchaseId(): ?string
     {
-        /** @var array{kind: string, title: string, amount: Money, account_id: string, schedule: array{frequency: string, starts_on: string}} $data */
-        $data = $this->fields();
+        $id = $this->validated('purchase_id');
+
+        return $id === null ? null : Str::lower($id);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function withMoney(array $data): array
+    {
+        foreach (['amount', 'fee', 'loan.principal'] as $field) {
+            if (($amount = data_get($data, $field)) !== null) {
+                data_set($data, $field, Money::fromArray($amount));
+            }
+        }
 
         return $data;
     }

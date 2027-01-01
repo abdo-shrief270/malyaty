@@ -8,6 +8,7 @@ use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Scheduled\Events\ScheduledDue;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
+use App\Modules\Scheduled\Support\EntryLines;
 use App\Modules\Scheduled\Support\ScheduledBook;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\NotAMember;
@@ -37,6 +38,7 @@ final class ProcessDueOccurrences
         private readonly ScheduledBook $book,
         private readonly RecordOccurrence $record,
         private readonly OnBehalfOf $onBehalfOf,
+        private readonly EntryLines $lines,
     ) {}
 
     /**
@@ -46,6 +48,10 @@ final class ProcessDueOccurrences
     {
         if (! $this->modules->enabled('scheduled')) {
             return;
+        }
+        if ($itemId === null) {
+            // For a workspace that had the module before they were made with it.
+            $this->lines->makeCategories();
         }
         $items = fn (string ...$statuses): Builder => ScheduledItem::query()->whereIn('status', $statuses)->when($itemId, fn (Builder $query) => $query->whereKey($itemId));
         $today = $this->rates->today();
@@ -139,7 +145,7 @@ final class ProcessDueOccurrences
             $e->errorCode === 'exchange_rate_missing' => 'rate_missing',
             in_array('account_id', $fields, true) => 'account_archived',
             in_array('contact_id', $fields, true) => 'contact_archived',
-            in_array('lines.0.category_id', $fields, true) => 'category_archived',
+            preg_grep('/^lines\.\d+\.category_id$/', $fields) !== [] => 'category_archived',
             default => 'other',
         };
     }

@@ -3,7 +3,7 @@
 return [
     'yes' => 'yes',
     'no' => 'no',
-    'readme' => "This is a copy of your :app data from :date.\n\nprofile.csv, devices.csv and workspaces.csv are about you. Each workspace has a folder. The one of a workspace you own holds everything you see in it. The one of somebody else's holds what you recorded there yourself.\n\nThe tables open in Excel, Google Sheets or Numbers. A transaction that is split over several categories has a row for each, with the same id. Files you attached are in the folder \"files\".\n",
+    'readme' => "This is a copy of your :app data from :date.\n\nprofile.csv, devices.csv and workspaces.csv are about you. What you wrote to us and the ideas you voted for are in feedback.csv and feedback_votes.csv, if there are any. Each workspace has a folder. The one of a workspace you own holds everything you see in it. The one of somebody else's holds what you recorded there yourself.\n\nThe tables open in Excel, Google Sheets or Numbers. A transaction that is split over several categories has a row for each, with the same id. Files you attached are in the folder \"files\".\n",
     'columns' => [
         'account' => 'Account', 'amount' => 'Amount', 'app_balance' => 'Balance in the app', 'archived' => 'Archived', 'balance' => 'Balance now',
         'base_amount' => 'Amount in the main currency', 'base_currency' => 'Main currency', 'category' => 'Category', 'client' => 'Client',
@@ -22,8 +22,28 @@ return [
         // Projects, invoices and time.
         'address' => 'Address', 'billable' => 'Billable', 'billing_type' => 'Billing', 'budget' => 'Budget', 'business_name' => 'Name on invoices',
         'contract_amount' => 'Agreed amount', 'discount' => 'Discount', 'hourly_rate' => 'Hourly rate', 'invoice_id' => 'Invoice ID',
-        'issued_on' => 'Date of the invoice', 'minutes' => 'Minutes', 'number' => 'Number', 'paid' => 'Paid', 'payment_details' => 'How to pay',
+        'issued_on' => 'Date of the invoice', 'minutes' => 'Minutes', 'month' => 'Month', 'number' => 'Number', 'paid' => 'Paid', 'payment_details' => 'How to pay',
         'price' => 'Price', 'project' => 'Project', 'quantity' => 'Quantity', 'subtotal' => 'Subtotal',
         'tagline' => 'Line under the name', 'total' => 'Total', 'worked_by' => 'Worked by',
+        // Messages to us.
+        'answer' => 'Answer', 'answered_at' => 'Answered at',
+        // Shared expenses.
+        'group_label' => 'Group', 'own_part' => 'Your part', 'shared_expense_id' => 'Shared expense ID',
+        // Budgets and goals.
+        'counts_from' => 'Counts from', 'goal' => 'Goal', 'percent' => 'Percent of the income', 'period' => 'Period', 'rollover' => 'Carries over',
+        'saved' => 'Saved', 'target' => 'Target', 'target_on' => 'Target date',
+        // What is paid in parts, and credit cards.
+        'annual_fee' => 'Yearly fee', 'annual_fee_month' => 'Month of the yearly fee', 'annual_rate' => 'Interest a year (%)', 'cash_advance_fee_percent' => 'Cash advance fee (%)',
+        'due_day' => 'Day to pay', 'fee' => 'Fee', 'late_fee' => 'Late fee', 'limit' => 'Limit', 'min_payment_percent' => 'Least to pay (%)',
+        'monthly_interest_rate' => 'Interest a month (%)', 'paid_before' => 'Paid before the app', 'points' => 'Points', 'rate_method' => 'How interest is worked out',
+        'reward_rate' => 'Reward (%)', 'reward_type' => 'Kind of reward', 'statement_day' => 'Statement day', 'turn' => 'Turn',
+        // Holdings and zakat.
+        'calendar' => 'Calendar', 'ended_on' => 'Ended on', 'grams' => 'Grams', 'holding' => 'Holding', 'karat' => 'Karat', 'matures_on' => 'Matures on',
+        'metal' => 'Metal', 'nisab' => 'Nisab', 'nisab_basis' => 'Nisab by', 'payout_amount' => 'Payout', 'payout_frequency' => 'Pays out',
+        'purchase_amount' => 'Paid for it', 'purchased_on' => 'Bought on', 'return_rate' => 'Return, percent a year', 'zakat' => 'Zakat (estimate)',
+        'zakat_id' => 'Zakat ID', 'zakatable' => 'What counts',
+        // Cars and other assets.
+        'cost_center' => 'Car or asset', 'due_odometer' => 'Due at the odometer', 'fuel_liters' => 'Litres', 'full_tank' => 'Full tank', 'last_done_on' => 'Done last on',
+        'model' => 'Model', 'odometer' => 'Odometer', 'plate' => 'Plate', 'repeat_distance' => 'Repeats every (km)', 'repeat_months' => 'Repeats every (months)',
     ],
 ];

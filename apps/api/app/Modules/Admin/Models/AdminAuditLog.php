@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * One row of `admin_audit_log`: something a super-admin changed. Written through Support\AdminAudit, never updated.
+ * One row of `admin_audit_log`: something a super-admin changed. Written through Support\AdminAudit, and never
+ * updated but by Operations\Actions\RetryFailedTasks, which corrects its count.
  *
  * @property string $id
  * @property string|null $admin_id

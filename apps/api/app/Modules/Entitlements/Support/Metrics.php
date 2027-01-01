@@ -34,6 +34,9 @@ final class Metrics
         'members' => self::COUNT,
     ];
 
+    /** The metrics whose limit something really checks. Add one here with the first call of Quota for it. */
+    public const array CHECKED = ['ai_credits', 'storage_bytes', 'members'];
+
     /** @var array<string, Closure(): int> */
     private array $counters = [];
 
@@ -75,7 +78,13 @@ final class Metrics
     /** The key of the running period in `usage_counters.period`. Null for a `count` metric, which has no counter. */
     public function period(string $metric, Workspace $workspace): ?string
     {
-        $now = Carbon::now($workspace->workspaceTimezone());
+        return $this->periodIn($metric, $workspace->workspaceTimezone());
+    }
+
+    /** The same for every workspace of a timezone. */
+    public function periodIn(string $metric, string $timezone): ?string
+    {
+        $now = Carbon::now($timezone);
 
         return match ($this->kind($metric)) {
             self::MONTH => $now->format('Y-m'),

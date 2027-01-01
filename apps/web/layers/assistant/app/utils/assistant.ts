@@ -1,15 +1,30 @@
 import type { ActionCard, LinkType } from '../types/assistant'
 
-/** Where the thing a card made or changed is, as a path without the language prefix. */
-const places: Record<LinkType, (id: string) => string> = {
+const places: Record<LinkType, (id: string, card: ActionCard) => string> = {
   transaction: (id) => `/app/transactions/${id}`,
   account: (id) => `/app/accounts/${id}`,
   category: () => '/app/settings/categories',
   contact: (id) => `/app/contacts/${id}`,
   due: (id) => `/app/dues/${id}`,
   scheduled: (id) => `/app/scheduled/${id}`,
+  project: (id) => `/app/projects/${id}`,
+  invoice: (id) => `/app/invoices/${id}`,
+  // Hours have no page of their own: the week they are in.
+  time_entry: (_id, card) => {
+    const day = card.rows.find((row) => row.type === 'date')?.value
+    return typeof day === 'string' ? `/app/time?week=${day}` : '/app/time'
+  },
+  // A budget has no page of its own: the month shows all of them.
+  budget: () => '/app/budgets',
+  goal: (id) => `/app/goals/${id}`,
+  loan: (id) => `/app/people/loans/${id}`,
+  shared_expense: (id) => `/app/shared-expenses/${id}`,
 }
-export const placeOf = (link: ActionCard['link']): string | null => (link ? (places[link.type]?.(link.id) ?? null) : null)
+/** Where the thing a card made or changed is, as a path without the language prefix. Null for a kind this app does not know yet. */
+export const placeOf = (card: ActionCard): string | null => (card.link ? (places[card.link.type]?.(card.link.id, card) ?? null) : null)
+
+/** The words for why an answer did not come. A reason this app does not know yet is an ordinary failure. */
+export const failedKey = (error: string | null): string => `assistant.failed.${error === 'refused' || error === 'too_long' || error === 'paused' ? error : 'unavailable'}`
 
 /** How long to wait before asking again whether Claude is done: answers take some seconds, a few take a minute. */
 export const waitBeforeAsking = (asked: number): number => (asked < 15 ? 1000 : 2500)

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Auth\Actions;
 
+use App\Modules\Auth\Events\AccessRevoked;
 use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,7 @@ final class ResetPassword
                     $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
                     $user->tokens()->delete();
                     $user->devices()->whereNull('revoked_at')->update(['revoked_at' => now(), 'push_token' => null]);
+                    event(new AccessRevoked($user->id));
                 });
             },
         );

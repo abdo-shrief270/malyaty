@@ -1,0 +1,240 @@
+{
+  "budgets": {
+    "title": "Budgets",
+    "change_limits": "Change limits",
+    "change_plan": "Change the plan",
+    "start": "Choose how to plan",
+    "empty": "Plan what you spend each month: a limit for each category, envelopes, or parts of your income.",
+    "empty_member": "This workspace has no spending plan yet.",
+    "none_then": "There was no plan in {month}.",
+    "other_way": "The plan in {month} was: {way}.",
+    "own_numbers": "You see what is shared and what is in your own private accounts, so another member can see other numbers.",
+    "left": "{amount} left",
+    "over": "{amount} over",
+    "all_used": "All used",
+    "spent": "Spent {amount}",
+    "of": "of {amount}",
+    "of_total": "{spent} of {amount}",
+    "carried": "with {amount} from last month",
+    "carried_less": "after {amount} too much last month",
+    "no_category": "No category",
+    "unsure": "No answer came back, so this may have been saved. Save again: it will not count twice.",
+    "month": {
+      "label": "Month",
+      "before": "Month before",
+      "after": "Next month",
+      "now": "This month"
+    },
+    "groups": {
+      "needs": "Needs",
+      "wants": "Wants",
+      "savings": "Savings"
+    },
+    "ways": {
+      "category_limit": {
+        "title": "A limit for each category",
+        "text": "Set the most you want to spend on food, transport and the rest. You are told when you get close."
+      },
+      "envelope": {
+        "title": "Envelopes",
+        "text": "Share out the money you received this month. What is left in an envelope can stay for next month."
+      },
+      "percentage": {
+        "title": "Needs, wants, savings",
+        "text": "Split your income by percent, such as 50, 30 and 20."
+      }
+    },
+    "limits": {
+      "title": "By category",
+      "left_now": "You can still spend",
+      "left_past": "Left from {month}",
+      "left_ahead": "To spend in {month}",
+      "over": "More than your limits by",
+      "of_all": "You spent {spent} of {amount}",
+      "per_day": {
+        "one": "about {amount} for the day that is left",
+        "two": "about {amount} a day for the {count} days left",
+        "few": "about {amount} a day for the {count} days left",
+        "many": "about {amount} a day for the {count} days left",
+        "other": "about {amount} a day for the {count} days left"
+      },
+      "inside": "part of the limit for {name}",
+      "empty": "No category has a limit yet.",
+      "start": "Set the limits",
+      "none_then": "No category had a limit in this month."
+    },
+    "envelopes": {
+      "to_share": "Still to share out",
+      "too_much": "You shared out more than you have by",
+      "about": "You received {income} this month and put {allotted} in envelopes",
+      "about_ahead": "You put {allotted} in the envelopes of {month}",
+      "about_past": "You received {income} in {month} and put {allotted} in envelopes",
+      "from_before": "{amount} came along from the months before",
+      "from_before_less": "{amount} was taken off for the months before",
+      "left_of": "left of {amount}",
+      "over": "taken from what is left",
+      "over_stays": "taken from this envelope next month",
+      "empty": "There are no envelopes in this month.",
+      "start": "Share out your money",
+      "add": "Add",
+      "add_to": "Add money to {name}",
+      "added": "Money added to {name}.",
+      "in_it": "It has {amount} for {month}.",
+      "how_much": "How much to add",
+      "then_left": "Then {amount} is still to share out",
+      "more_than_there": "This is {amount} more than there is to share out",
+      "without": "Spent without an envelope",
+      "without_text": "You spent {amount} in categories without an envelope. It is taken from what you share out the month after."
+    },
+    "percent": {
+      "received": "You received",
+      "about": "here is where it goes this month",
+      "ahead": "{month} has not begun yet.",
+      "about_past": "here is where it went in {month}",
+      "no_income_then": "Nothing was received in this month.",
+      "no_income": "Nothing was received in this month yet. The parts show once you record income.",
+      "of_income": "{percent}% of your income",
+      "to_go": "{amount} to go",
+      "saved": "You did it",
+      "more": "{count} more",
+      "your_goals": "Your goals",
+      "without": "In none of the three",
+      "without_text": "You spent {amount} in categories that are not marked as needs or wants.",
+      "choose_groups": "Mark them in categories",
+      "unconverted": "You also put money aside in currencies without a rate for that day, so it is not counted here: {currencies}."
+    },
+    "alerts": {
+      "title": "Alerts",
+      "near": "Tell me at 80%",
+      "used": "Tell me when it is all used",
+      "carry": "Carry over what is left",
+      "mixed": "They are not all set the same. What you do not touch stays as it is."
+    },
+    "projects": {
+      "title": "Limits for projects",
+      "add_title": "Set a limit for a project",
+      "edit_title": "Limit for {name}",
+      "add": "Set the limit",
+      "change": "Change the limit for {name}",
+      "added": "The project has a limit now.",
+      "empty": "Set the most to spend on a project, each month or in all.",
+      "unnamed": "A project you cannot see",
+      "names_failed": "The names of the projects could not be loaded.",
+      "one": "Project",
+      "missing": "Choose a project.",
+      "period": "For how long",
+      "periods": {
+        "monthly": "Every month",
+        "total": "One amount for a number of days"
+      },
+      "amount": "Most to spend in a month",
+      "amount_total": "Most to spend in all",
+      "from": "First day",
+      "to": "Last day",
+      "days_order": "The last day cannot be before the first one.",
+      "from_now": "A new amount counts from this month on. Earlier months stay as they were.",
+      "unsure_new": "No answer came back, so the limit may have been saved. Save again: if it is there, it is not added twice.",
+      "remove_title": "Delete this limit?",
+      "remove_text": "The limit ends with this month. Earlier months stay as they were, and no transaction changes.",
+      "removed": "The limit was deleted."
+    },
+    "cost_centers": {
+      "title": "Limits for the car and other things",
+      "add_title": "Set a limit for a car or other thing",
+      "edit_title": "Limit for {name}",
+      "add": "Set the limit",
+      "change": "Change the limit for {name}",
+      "added": "It has a limit now.",
+      "empty": "Set the most to spend on a car or another thing, each month or in all.",
+      "unnamed": "Something you cannot see",
+      "names_failed": "The names could not be loaded.",
+      "one": "Car or other thing",
+      "missing": "Choose what the limit is for.",
+      "period": "For how long",
+      "periods": {
+        "monthly": "Every month",
+        "total": "One amount for a number of days"
+      },
+      "amount": "Most to spend in a month",
+      "amount_total": "Most to spend in all",
+      "from": "First day",
+      "to": "Last day",
+      "days_order": "The last day cannot be before the first one.",
+      "from_now": "A new amount counts from this month on. Earlier months stay as they were.",
+      "unsure_new": "No answer came back, so the limit may have been saved. Save again: if it is there, it is not added twice.",
+      "remove_title": "Delete this limit?",
+      "remove_text": "The limit ends with this month. Earlier months stay as they were, and no transaction changes.",
+      "removed": "The limit was deleted."
+    },
+    "setup": {
+      "title": "How do you want to plan?",
+      "title_envelopes": "This month's envelopes",
+      "elsewhere": "The plan is chosen by who manages the budgets of this workspace.",
+      "limits": "Limits for a month",
+      "envelopes": "This month's envelopes",
+      "envelopes_text": "Type what goes in each envelope this month.",
+      "targets": "The parts of your income",
+      "targets_text": "Whole numbers that add up to 100.",
+      "last_month": "Last month you spent {amount}",
+      "last_month_none": "Nothing spent last month",
+      "limit_for": "Limit for {name}",
+      "envelope_for": "Amount in the envelope {name}",
+      "add": "Add a category",
+      "which": "Which category?",
+      "take_out": "Take out {name}",
+      "bring_back": "Bring back",
+      "limits_out": "When you save, the limits of these end from this month on. Earlier months stay as they were.",
+      "envelopes_out": "When you save, this month's money of these goes back to what you share out. An envelope from an earlier month stays, empty.",
+      "stays": "What is left in an envelope stays for next month",
+      "received": "You received {amount} this month",
+      "percent_of": "{name}, percent of your income",
+      "worth": "{amount} of what you received this month",
+      "sum_ok": "That adds up to 100%",
+      "sum_less": "That is {sum}%. {part}% is missing.",
+      "sum_more": "That is {sum}%. {part}% too much.",
+      "whole": "Type a whole number from 0 to 100.",
+      "missing_or_zero": "Type an amount, or 0.",
+      "missing_or_out": "Type an amount, or take this category out.",
+      "nothing": "Type an amount for at least one category.",
+      "check": "Check the fields with a message.",
+      "save": "Save the plan",
+      "saved": "The plan is saved.",
+      "saved_back": "The plan is saved. Limits from before are back with it: {names}.",
+      "half": "The way to plan has changed, but the amounts are not saved yet. Save again.",
+      "change_title": "Change how you plan?",
+      "change_text": "The new way starts this month for everybody in the workspace: {way}. Earlier months stay as they were, and what you planned before is not deleted.",
+      "change": "Start this month"
+    },
+    "widget": {
+      "title": "Budget this month",
+      "left_income": "Left of your income",
+      "over_income": "More than your income by",
+      "empty": "Plan what you spend each month.",
+      "no_rows": "You have set no limits yet."
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "budgets": "Budget this month"
+    }
+  },
+  "errors": {
+    "codes": {
+      "budget_mode": "The workspace plans in another way now, and this belongs to a different one. Reload the page to see the present plan.",
+      "budget_exists": "There is a limit for this in that time already. Change it instead.",
+      "budget_limit_reached": "There are 500 limits for projects and cost centers, and that is the most there can be. Delete one first."
+    }
+  },
+  "activity": {
+    "actions": {
+      "budget": {
+        "created": "Set a spending limit",
+        "updated": "Changed a spending limit",
+        "deleted": "Deleted a spending limit"
+      },
+      "envelopes": {
+        "updated": "Changed the money in envelopes"
+      }
+    }
+  }
+}

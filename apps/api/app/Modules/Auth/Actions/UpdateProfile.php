@@ -2,6 +2,7 @@
 
 namespace App\Modules\Auth\Actions;
 
+use App\Modules\Auth\Events\AccessRevoked;
 use App\Modules\Auth\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,6 +26,7 @@ final class UpdateProfile
                 $others = $user->devices()->whereNull('revoked_at')->when($current, fn ($query) => $query->whereKeyNot($current?->id));
                 $user->tokens()->whereIn('id', (clone $others)->whereNotNull('token_id')->pluck('token_id'))->delete();
                 $others->update(['revoked_at' => now(), 'push_token' => null]);
+                event(new AccessRevoked($user->id));
             }
 
             $user->save();

@@ -1,0 +1,292 @@
+# What if (WP-305, first half): changes a member tries on the forecast. The module `planning`, which needs `forecast`. Nothing here is recorded anywhere.
+#
+# A scenario is a name and a list of changes. It belongs to the member who saved it, and nobody else sees it. The plain numbers are those of `GET /forecast`
+# (forecast.yaml says what counts); a scenario puts its changes on top and answers both.
+#
+# A change that has no effect is ignored and named in `ignored`, and the others still count:
+#   item_missing   the scheduled item was deleted, or the caller does not see it any more
+#   day_passed     the day of a purchase is before today
+#   rate_missing   its currency, or that of the scheduled item, has no exchange rate
+#   not_counted    the scheduled item is in an account whose money does not count, such as a credit card: the forecast has only the payment of the card
+#
+# Rights: `planning.view` reads and tries, `planning.create`, `planning.update` and `planning.delete` are for the caller's own scenarios. What the
+# caller may not see in the forecast is not here either. All but deleting need `forecast.view` and `accounts.view` as well, like the forecast.
+openapi: 3.1.0
+info:
+  title: Planning
+  version: 1.0.0
+paths:
+  /scenarios:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listScenarios
+      summary: The caller's scenarios, each with what it comes to
+      description: Needs `planning.view`. All of them, at most 20, the newest first. `outcome` saves a request for each.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ForecastMonths" }
+        - { $ref: "#/components/parameters/ForecastVariable" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { type: array, items: { $ref: "#/components/schemas/Scenario" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createScenario
+      summary: Keep a scenario
+      description: Needs `planning.create`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, adjustments]
+              properties:
+                name: { type: string, maxLength: 150 }
+                adjustments: { $ref: "#/components/schemas/ScenarioAdjustments" }
+      responses:
+        "201":
+          description: Kept.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScenarioResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`scenario_limit_reached`: the caller has 20 already. `idempotency_in_progress`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`, also for a scheduled item that the caller does not see. `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /scenarios/preview:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: previewScenario
+      summary: Try changes without keeping them
+      description: Needs `planning.view`. Stores nothing. An item that the caller does not see is `item_missing` here and no error.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [adjustments]
+              properties:
+                adjustments: { $ref: "#/components/schemas/ScenarioAdjustments" }
+                months: { type: integer, minimum: 1, maximum: 12, default: 3 }
+                variable: { type: boolean, default: false }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScenarioForecastResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /scenarios/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showScenario
+      summary: One scenario
+      description: Needs `planning.view`. Somebody else's answers as one that does not exist.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScenarioResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateScenario
+      summary: Change a scenario
+      description: Needs `planning.update`. Send only what changes; `adjustments` replaces the whole list. An item it had already may stay in it when it is missing by now.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 150 }
+                adjustments: { $ref: "#/components/schemas/ScenarioAdjustments" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScenarioResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteScenario
+      summary: Delete a scenario
+      description: Needs `planning.delete`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /scenarios/{id}/forecast:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: forecastScenario
+      summary: The forecast with and without a scenario
+      description: Needs `planning.view`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ForecastMonths" }
+        - { $ref: "#/components/parameters/ForecastVariable" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScenarioForecastResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  schemas:
+    ScenarioAdjustments:
+      type: array
+      minItems: 1
+      maxItems: 20
+      description: >-
+        The changes, in this order. Each has a `type`, and exactly the fields of it. Amounts are above zero, in any currency of `GET /currencies`; another one than the base currency counts at the rate
+        of today. One scheduled item is in at most one change.
+      items:
+        anyOf:
+          - type: object
+            description: Buy something once.
+            required: [type, on, amount]
+            additionalProperties: false
+            properties:
+              type: { const: purchase }
+              title: { type: [string, "null"], maxLength: 150 }
+              on: { type: string, format: date }
+              amount: { $ref: "#/components/schemas/Money" }
+          - type: object
+            description: A scheduled item has another amount from a month on.
+            required: [type, item_id, from, amount]
+            additionalProperties: false
+            properties:
+              type: { const: change_item }
+              item_id: { $ref: "#/components/schemas/Ulid" }
+              from: { type: string, description: "The month, `2027-02`. Every day of the item in it and after it." }
+              amount: { $ref: "#/components/schemas/Money", description: "Of each time, as the item has it." }
+          - type: object
+            description: A scheduled item does not happen any more, from today on.
+            required: [type, item_id]
+            additionalProperties: false
+            properties:
+              type: { const: leave_out }
+              item_id: { $ref: "#/components/schemas/Ulid" }
+          - type: object
+            description: Something new every month.
+            required: [type, direction, on, amount]
+            additionalProperties: false
+            properties:
+              type: { const: monthly }
+              title: { type: [string, "null"], maxLength: 150 }
+              direction: { type: string, enum: [in, out] }
+              on: { type: string, format: date, description: "The first day. It repeats on that day of the month, or on the last day of a shorter one. Days before today are over." }
+              amount: { $ref: "#/components/schemas/Money" }
+    Scenario:
+      type: object
+      required: [id, name, adjustments, items, outcome, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        adjustments: { $ref: "#/components/schemas/ScenarioAdjustments" }
+        items:
+          type: array
+          description: The scheduled items it names that the caller sees. One that is not here is missing.
+          items:
+            type: object
+            required: [id, title]
+            additionalProperties: false
+            properties: { id: { $ref: "#/components/schemas/Ulid" }, title: { type: string } }
+        outcome:
+          description: Only in the list. Null everywhere else.
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [lowest, difference, ignored]
+              additionalProperties: false
+              properties:
+                lowest: { $ref: "#/components/schemas/ForecastLowest", description: With the changes. }
+                difference: { $ref: "#/components/schemas/ScenarioDifference" }
+                ignored: { $ref: "#/components/schemas/ScenarioIgnored" }
+        can:
+          type: object
+          required: [update, delete]
+          additionalProperties: false
+          properties: { update: { type: boolean }, delete: { type: boolean } }
+        created_at: { type: string, format: date-time }
+    ScenarioResponse:
+      type: object
+      required: [data]
+      properties: { data: { $ref: "#/components/schemas/Scenario" } }
+    ScenarioDifference:
+      type: object
+      description: With the changes less without them. Below zero when there is less money.
+      required: [lowest, end]
+      additionalProperties: false
+      properties:
+        lowest: { $ref: "#/components/schemas/Money", description: "Of the two lowest balances, which can be on different days." }
+        end: { $ref: "#/components/schemas/Money", description: Of the balances on the last day. }
+    ScenarioIgnored:
+      type: array
+      items:
+        type: object
+        required: [index, reason]
+        additionalProperties: false
+        properties:
+          index: { type: integer, description: "Its place in `adjustments`, from 0." }
+          reason: { type: string, enum: [item_missing, day_passed, rate_missing, not_counted] }
+    ScenarioForecastResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [from, to, points, lowest, lowest_with_changes, difference, everyday, ignored, missing_currencies]
+          additionalProperties: false
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+            points:
+              type: array
+              items:
+                type: object
+                required: [on, balance, with_changes]
+                additionalProperties: false
+                properties: { on: { type: string, format: date }, balance: { $ref: "#/components/schemas/Money" }, with_changes: { $ref: "#/components/schemas/Money" } }
+            lowest: { $ref: "#/components/schemas/ForecastLowest" }
+            lowest_with_changes: { $ref: "#/components/schemas/ForecastLowest" }
+            difference: { $ref: "#/components/schemas/ScenarioDifference" }
+            everyday: { anyOf: [{ $ref: "#/components/schemas/ForecastEveryday" }, { type: "null" }] }
+            ignored: { $ref: "#/components/schemas/ScenarioIgnored" }
+            missing_currencies: { $ref: "#/components/schemas/MissingCurrencies" }

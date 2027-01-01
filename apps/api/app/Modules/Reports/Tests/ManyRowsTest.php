@@ -18,6 +18,8 @@ it('answers quickly over 50,000 transactions, also right after an import', funct
     $accounts = [Accounts::make($workspace), Accounts::make($workspace), Accounts::make($workspace, ['visibility' => 'private'], as: $member), Accounts::make($workspace, ['currency' => 'USD'])];
     $food = categoryOf($workspace);
     $category = categoryOf($workspace, 'Restaurants', parent: $food);
+    // One of the categories the lines are spread over, so some of them do not count.
+    handedOver($workspace);
     [$tag, $contact] = [tagOf($workspace, 'trip'), contactOf($workspace)];
     // Ten a day for thirteen years: a third of them private, one in five a side of a transfer, one in ten in two lines.
     $import = fn () => Tenants::within($workspace, function () use ($workspace, $member, $accounts, $category, $tag, $contact) {

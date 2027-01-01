@@ -2,12 +2,14 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Auth\Models\User;
-use App\Modules\Kernel\Money\Money;
+use App\Modules\Categories\Support\SystemCategories;
 use App\Modules\Scheduled\Actions\CreateScheduledItem;
+use App\Modules\Scheduled\Http\Requests\SaveScheduledItemRequest;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
+use App\Modules\Transactions\Models\TransactionLine;
 use Illuminate\Support\Facades\DB;
 
 require_once __DIR__.'/../../Transactions/Tests/Helpers.php';
@@ -24,9 +26,36 @@ function repeating(Account $account, array $data = []): array
 
 function repeatingItem(Workspace $workspace, Account $account, array $data = [], ?User $by = null): ScheduledItem
 {
-    $data = repeating($account, $data);
+    // A loan says what was borrowed, and not what each payment is.
+    $data = SaveScheduledItemRequest::withMoney(array_diff_key(repeating($account, $data), isset($data['loan']) ? ['amount' => 1] : []));
 
-    return Tenants::within($workspace, fn () => app(CreateScheduledItem::class)->handle([...$data, 'amount' => Money::fromArray($data['amount'])]), as: $by ?? $workspace->owner)->refresh();
+    return Tenants::within($workspace, fn () => app(CreateScheduledItem::class)->handle($data), as: $by ?? $workspace->owner)->refresh();
+}
+
+/** The body of a loan of 1,000.00 at 12% a year, paid back in three months from today: 340.02, 340.02 and 340.03. */
+function borrowed(Account $account, array $data = []): array
+{
+    return [
+        'kind' => 'loan', 'title' => 'Car loan', 'account_id' => $account->id, 'loan' => ['principal' => money(100000, $account->currency), 'annual_rate' => '12', 'method' => 'reducing'],
+        'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-03-15', 'total_occurrences' => 3],
+        ...$data,
+    ];
+}
+
+/** @return list<array{string, int, int|null, int|null, string}> the day, the amount, its parts and the status of each */
+function paymentsOf(Workspace $workspace, ScheduledItem|string $item): array
+{
+    return Tenants::within($workspace, fn () => ScheduledOccurrence::query()->where('scheduled_item_id', $item->id ?? $item)->orderBy('due_on')->orderByDesc('direction')->get()
+        ->map(fn (ScheduledOccurrence $one) => [$one->due_on, $one->amount->amount, $one->principal?->amount, $one->interest?->amount, $one->status])->all());
+}
+
+/** @return list<array{string|null, bool, int}> the key of the system category, whether it counts, and the amount of each line */
+function recordedIn(Workspace $workspace, string $transactionId): array
+{
+    $system = app(SystemCategories::class);
+
+    return Tenants::within($workspace, fn () => TransactionLine::query()->where('transaction_id', $transactionId)->orderBy('position')->with('category')->get()
+        ->map(fn (TransactionLine $line) => [$line->category?->system_key ?? $line->category?->name, $line->category === null || $system->counts($line->category), $line->amount])->all());
 }
 
 /** @return list<array{string, string, bool}> the day, the status and whether there is a transaction, of the first ones */
@@ -53,6 +82,15 @@ function assertScheduleAddsUp(Workspace $workspace): void
         ...DB::select(<<<'SQL'
             select t.id, t.status from transactions t left join scheduled_occurrences o on o.transaction_id = t.id
             where t.workspace_id = ? and t.source = 'scheduled' and t.status <> 'void' and o.id is null
+            SQL, [$workspace->id]),
+        // The parts of a plan that had no payments before add up to it, and what was settled early says by which transaction.
+        ...DB::select(<<<'SQL'
+            select i.id, i.total_amount, sum(o.principal_amount) as parts from scheduled_items i join scheduled_occurrences o on o.scheduled_item_id = i.id
+            where i.workspace_id = ? and i.total_amount is not null and i.paid_before = 0 group by i.id having sum(o.principal_amount) <> i.total_amount
+            SQL, [$workspace->id]),
+        ...DB::select(<<<'SQL'
+            select o.id from scheduled_occurrences o left join scheduled_occurrences by on by.id = o.settled_with_id and by.status = 'posted' and by.scheduled_item_id = o.scheduled_item_id
+            where o.workspace_id = ? and o.settled_with_id is not null and (o.transaction_id is not null or by.id is null)
             SQL, [$workspace->id]),
         // The item knows its next day, is over only when nothing is open, and is private when its account is.
         ...DB::select(<<<'SQL'

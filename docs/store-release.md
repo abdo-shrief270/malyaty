@@ -64,8 +64,8 @@ and the App Store profile from it; later runs reuse them.
    Production access can be requested, so start this early.
 4. **App content**: privacy policy, app access (a synthetic test account), ads (none), content rating, target
    audience, financial features declaration, data safety, government app (no); and the category (Finance) under Store
-   settings. `apps/mobile/store/google-play/README.md` keeps the answers, also what the photos and files people attach mean
-   for data safety.
+   settings. `apps/mobile/store/google-play/README.md` keeps the answers, also what the photos and files people attach, what they
+   send to Claude (Anthropic) and the microphone mean for data safety.
 5. **First upload**: until the app has a published release, Play accepts only `draft` releases from the API. The
    release workflow handles this: when Play refuses a `completed` release it uploads the same bundle again as a
    draft, so a tag still succeeds. Open the draft in Play Console and roll it out (the first one also enrols the app
@@ -86,7 +86,8 @@ and the App Store profile from it; later runs reuse them.
 5. **Store listing** (store `app_store`) sets the category, age rating, texts, copyright, review information and
    screenshots. An iOS release with `submit: app_store_review` does all of it itself before the build and stops at
    once when a `STORE_REVIEW_*` value or a screenshot is missing.
-6. **Not in Apple's API, so by hand once**: App Privacy (Publish; answers in `apps/mobile/store/app-store/README.md`),
+6. **Not in Apple's API, so by hand once**: App Privacy (Publish; answers in `apps/mobile/store/app-store/README.md`,
+   also for what people send to Claude and for the microphone),
    Pricing and Availability, and the Digital Services Act trader status (App Information; needed when the app is
    offered in an EU country). A submission blocked with "unfulfilled compliance requirement" points at one of these.
 
@@ -95,5 +96,9 @@ and the App Store profile from it; later runs reuse them.
 - Register `malyaty.online` and publish the privacy policy, support and marketing pages: both stores open the URLs in
   `apps/mobile/store/listing.json` and the `app-store/*.json` files.
 - Review the listing texts: they are a first draft written from the scope, before product design and branding.
+- **Claude.** Messages and photos go to Anthropic to answer them. That is optional and starts only after the user agrees in
+  the app. The microphone is used by the phone's own speech recognition, and we keep no sound. The answers in both consoles,
+  the privacy policy and the agreement in the app have to say the same: change them together. Google also wants a way to
+  report an offensive AI answer inside the app, which is not built (`apps/mobile/store/google-play/README.md`).
 - Add the screenshots to `apps/mobile/store/` once the screens exist (the icon and the feature graphics are there), then
   run **Store listing** with `dry_run` on to check sizes and limits, and again with it off.

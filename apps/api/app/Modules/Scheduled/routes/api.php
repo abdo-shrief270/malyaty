@@ -13,6 +13,7 @@ Route::middleware('tenant')->group(function (): void {
     Route::delete('scheduled-items/{id}', [ScheduledItemController::class, 'destroy'])->whereUlid('id');
     Route::post('scheduled-items/{id}/pause', [ScheduledItemController::class, 'pause'])->whereUlid('id');
     Route::post('scheduled-items/{id}/resume', [ScheduledItemController::class, 'resume'])->whereUlid('id');
+    Route::post('scheduled-items/{id}/early-settle', [ScheduledItemController::class, 'settle'])->whereUlid('id')->middleware('idempotent');
 
     Route::get('scheduled-occurrences', [ScheduledOccurrenceController::class, 'index']);
     Route::post('scheduled-occurrences/{id}/confirm', [ScheduledOccurrenceController::class, 'confirm'])->whereUlid('id')->middleware('idempotent');

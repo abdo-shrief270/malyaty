@@ -120,6 +120,30 @@ test('a file goes on the amount after it is saved, and the amount is saved once'
   expect(api.calls('POST', '/dues')).toHaveLength(1)
 })
 
+test('an end date that is typed half is asked for, not left out', async ({ page }) => {
+  const api = new ContactsApi()
+  await stubApi(page, api)
+  const sent: string[] = []
+  await page.route(/\/api\/v1\/attachments$/, async (route) => {
+    sent.push(route.request().postData() ?? '')
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ data: attachment('01jfile0000000000000000001', 'contract.pdf', { attachable_id: api.dues.at(-1)!.id }) }) })
+  })
+  await page.goto(`/en/app/dues/new?contact=${ids.mona}&direction=payable`)
+  await page.locator('input[name="title"]').fill('Printing')
+  await page.locator('input[name="amount"]').fill('80')
+  await page.getByTestId('file-input').setInputFiles({ name: 'contract.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+  await page.getByTestId('drafts').locator('select').selectOption('contract')
+  await page.locator('input[name="expires_on"]').pressSequentially('12')
+  await page.getByTestId('due-save').click()
+  const files = page.getByTestId('due-files')
+  await expect(files).toContainText('Type the whole date, or leave it empty.')
+  expect(sent).toHaveLength(0)
+  await files.locator('input[name="expires_on"]').fill('2028-01-31')
+  await files.getByTestId('upload').click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]).toContain('2028-01-31')
+})
+
 test('nothing of the pages is wider than a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const api = new ContactsApi()

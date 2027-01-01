@@ -143,14 +143,15 @@ All depend only on Wave 1, except 202, which also follows 201 because
 certificate and deposit payouts are scheduled items. The rest can be in
 progress together (within the concurrency limit).
 
-Of 201 the API and web parts of salaries, other income, expenses, subscriptions
-and variable bills are built, ahead of the launch. Loans with interest, gam'eya,
-card installments, early settlement, reminders and the mobile screens are not.
+Of 201 the API is built except for reminders, the web for salaries, other
+income, expenses, subscriptions, variable bills, loans, gam'eya and
+instalments, and the phone for the first five of these. The API and web of 202
+and 205 are built. Their mobile screens are not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|
 | 201 | Scheduled items | Every kind, occurrence generation, auto and confirm posting, loan schedules, gam'eya | api, web, mobile | 106 | A7, D-E |
-| 202 | Holdings and net worth | Holdings, valuations, metal prices, gold revaluation, snapshots | api, web, mobile | 106, 201 | A9, D-G |
+| 202 | Holdings and net worth | Holdings, valuations, metal prices, net worth and its history | api, web, mobile | 106, 201 | A9, D-G |
 | 203 | People ledger and shared expenses | Loans, repayments, shared expense splits | api, web, mobile | 106, 108 | A6, D-K |
 | 204 | Projects, invoicing, time | Projects, milestones, invoices with PDF and email, time entries, profitability | api, web, mobile | 106, 108 | D-H |
 | 205 | Cost centers and assets | Cost centers, odometer and fuel logs, reminders | api, web, mobile | 106 | D-I |
@@ -158,6 +159,9 @@ card installments, early settlement, reminders and the mobile screens are not.
 | 207 | Branches and departments | Both dimensions and their foreign keys | api, web, mobile | 106 | D-L |
 
 ### Wave 3 — Cards, forecast, planning
+
+The API of 301, 302, 303 and 306 and the what-if scenarios of 305 are built. The
+debt payoff planner, reminders and the web and mobile parts are not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|
