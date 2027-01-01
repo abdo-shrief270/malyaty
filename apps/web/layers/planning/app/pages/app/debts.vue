@@ -44,7 +44,7 @@ watch(
 
       <section v-if="isEmpty" data-testid="no-debts">
         <p class="text-[2.25rem] leading-[1.3] font-extrabold text-ink lg:text-[2.875rem]">{{ t(plan.leaves_out.length ? 'debts.none_seen' : 'debts.none') }}</p>
-        <p class="text-body text-muted">{{ t('debts.none_text') }}</p>
+        <p class="mt-2 text-body text-muted">{{ t('debts.none_text') }}</p>
       </section>
       <template v-else>
         <UiErrorState v-if="error" :error="error" @retry="retry" />

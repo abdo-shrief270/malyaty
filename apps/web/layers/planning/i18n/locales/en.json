@@ -129,7 +129,7 @@
     },
     "advice": {
       "never_ends": "{name} costs more interest than is paid off, or would take more than 50 years. Pay more each month to end it.",
-      "no_payment": "Nobody has agreed on a day for {name}. Give it a day, or write above how much more you can pay each month.",
+      "no_payment": "Nobody has agreed on a day for {name}. Give it a day, or write below how much more you can pay each month.",
       "card": "We do not know yet what the bank asks for and takes for {name}. Add it, and the plan is complete."
     },
     "set_card": "Add what the bank agreed on",
