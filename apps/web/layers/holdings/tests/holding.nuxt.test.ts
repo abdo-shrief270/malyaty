@@ -94,6 +94,17 @@ describe('something new', () => {
     expect(sent(api)).toMatchObject({ type: 'deposit', visibility: 'private', payout_account_id: ids.savings })
   })
 
+  it('is not private for an account that was chosen for another kind', async () => {
+    const api = new HoldingsApi()
+    const view = await openPage(`${NEW}?type=deposit`, api)
+    await view.fill({ payout_frequency: 'yearly' })
+    await view.account('account', 'Savings')
+    await choose(view, 'group', 'vehicle')
+    await view.fill({ name: 'Car', worth: '10' })
+    await view.submit('holding-form')
+    expect(sent(api)).toEqual({ type: 'vehicle', name: 'Car', worth: egp(1_000), visibility: 'workspace' })
+  })
+
   it('refuses an account in another currency, or one others do not see', async () => {
     const api = new HoldingsApi()
     const view = await openShared(`${NEW}?type=deposit`, api)
@@ -294,7 +305,7 @@ describe('what a certificate pays', () => {
 
   it('is planned, and leads to the plan', async () => {
     const view = await openPage(one(ids.certificate), new HoldingsApi())
-    expect(textOf(view, 'payouts')).toMatch(/pays EGP 4,500 each month Next on 1 Jan 2027 Into Salary Ends on 1 Mar 2028 Each payout stands among what is to come/)
+    expect(textOf(view, 'payouts')).toMatch(/Each month EGP 4,500 Next on 1 Jan 2027 Into Salary Ends on 1 Mar 2028 Each payout stands among what is to come/)
     expect(view.get('to-plan').attributes('href')).toMatch(/^\/en\/app\/scheduled\/01jhad/)
   })
 
@@ -341,6 +352,17 @@ describe('a change', () => {
     await view.submit('holding-form')
     expect(api.calls('PATCH', `/holdings/${ids.certificate}`)[0]!.body).toEqual({ return_rate: '19.5' })
     await arrive(one(ids.certificate))
+  })
+
+  it('plans the payouts once what was missing is there', async () => {
+    const api = new HoldingsApi()
+    api.holdings = [data.holdingOf({ ...data.certificate, payout: { frequency: 'monthly' } })]
+    const view = await openPage(`${one(ids.certificate)}/edit`, api)
+    await view.account('account', 'Salary')
+    await view.submit('holding-form')
+    expect(api.calls('PATCH', `/holdings/${ids.certificate}`)[0]!.body).toEqual({ payout_account_id: ids.bank, plan_payouts: true })
+    await arrive(one(ids.certificate))
+    expect(view.has('to-plan')).toBe(true)
   })
 
   it('asks for no worth: that is an estimate of its own', async () => {

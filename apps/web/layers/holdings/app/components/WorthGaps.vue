@@ -20,7 +20,7 @@ const names = (codes: string[]): string => labels.list(codes.map((code) => curre
     <UiNotice v-if="withoutPrice.length" kind="attention" data-testid="gap-price">
       {{ t('worth.missing.price', { names: labels.list(withoutPrice.map((item) => isolate(item.name))) }) }}
       <template v-if="!canPrice">{{ t('worth.missing.price_ask') }}</template>
-      <template v-if="canPrice" #action><UiButton variant="secondary" size="sm" class="bg-ground!" data-testid="gap-type-price" @click="$emit('typePrice')">{{ t('worth.price.type') }}</UiButton></template>
+      <template v-if="canPrice" #action><UiButton variant="secondary" size="sm" class="bg-ground!" data-testid="gap-type-price" @click="$emit('typePrice')">{{ t('worth.price.type_gold') }}</UiButton></template>
     </UiNotice>
     <UiNotice v-if="currencies.length" kind="attention" data-testid="gap-currency">
       {{ t('worth.missing.currency', { currencies: names(currencies) }) }}

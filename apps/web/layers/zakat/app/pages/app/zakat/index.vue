@@ -132,7 +132,7 @@ async function onPaid(): Promise<void> {
           <div class="flex flex-col gap-[22px]">
             <UiCard :title="t('zakat.nisab.title')" data-testid="nisab">
               <p class="text-body text-ink">{{ nisabText }}</p>
-              <UiButton v-if="!now.nisab && can('holdings.manage')" variant="secondary" class="mt-4 bg-ground!" data-testid="nisab-type-price" @click="priceOpen = true">{{ t('worth.price.type') }}</UiButton>
+              <UiButton v-if="!now.nisab && can('holdings.manage')" variant="secondary" class="mt-4 bg-ground!" data-testid="nisab-type-price" @click="priceOpen = true">{{ t(`worth.price.type_${metal}`) }}</UiButton>
               <p v-else-if="!now.nisab" class="mt-1 text-body text-muted">{{ t('worth.missing.price_ask') }}</p>
               <p v-else-if="isBlocked && now.is_due && canPay" class="mt-2 text-caption text-muted" data-testid="zakat-blocked">{{ t('zakat.blocked') }}</p>
               <div v-if="canPay && toPay?.amount" class="mt-4 flex flex-wrap gap-2.5">

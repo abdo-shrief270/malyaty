@@ -34,7 +34,7 @@ describe('the page', () => {
     expect(lines(view, 'owes')).toEqual([
       ['Fridge in instalments 9 payments left EGP 18,000', `/en/app/dues/${ids.fridge}`],
       ['Credit card due 25 Jan 2027 EGP 8,400', `/en/app/accounts/${ids.card}`],
-      ['Loan from Hany Hany, by 1 Mar 2027 EGP 5,000', `/en/app/dues/${ids.hany}`],
+      ['Loan from Hany by 1 Mar 2027 EGP 5,000', `/en/app/dues/${ids.hany}`],
     ])
   })
 

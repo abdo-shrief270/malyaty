@@ -15,7 +15,7 @@ const api = useWorkspaceApi()
 const { can } = useCapabilities()
 const stillHere = useStillHere()
 const toasts = useToasts()
-const { day, pays } = useHoldingText()
+const { day, money } = useHoldingText()
 const planning = useFormSubmit()
 
 const payout = computed(() => props.holding.payout)
@@ -58,8 +58,8 @@ async function plan(): Promise<void> {
   <UiCard :title="t('worth.payout.title')" data-testid="payouts">
     <dl v-if="payout" class="mb-4 flex flex-col gap-2 text-body">
       <div class="flex flex-wrap justify-between gap-x-4">
-        <dt class="text-muted">{{ t('worth.payout.each') }}</dt>
-        <dd class="text-ink">{{ pays(payout) ?? t('worth.payout.unknown') }}</dd>
+        <dt class="text-muted">{{ t(`worth.frequencies.${payout.frequency}`) }}</dt>
+        <dd class="text-ink">{{ payout.amount ? money(payout.amount) : t('worth.payout.unknown') }}</dd>
       </div>
       <div v-if="payout.next_on" class="flex flex-wrap justify-between gap-x-4">
         <dt class="text-muted">{{ t('worth.payout.next') }}</dt>

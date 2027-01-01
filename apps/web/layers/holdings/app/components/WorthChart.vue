@@ -27,6 +27,11 @@ const written = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const ticks = computed(() => shape.value.ticks.map(({ y, value }) => ({ y, text: written.format(value / scale.value.by) + scale.value.mark })))
 
 const last = computed(() => props.points.length - 1)
+/** Where the last amount stands clear of the line: above it when that came from below, else under it. */
+const lastPlace = computed(() => {
+  const [before, end] = shape.value.places.slice(-2)
+  return end!.y > before!.y ? { top: `calc(${end!.y}% + 10px)` } : { bottom: `calc(${100 - end!.y}% + 12px)` }
+})
 const endsToday = computed(() => props.points[last.value]!.on >= today.value)
 const amountOf = (index: number): string => formatMoney(props.points[index]!.amount, props.currency, locale.value)
 const numberOf = (index: number): string => {
@@ -115,7 +120,7 @@ const spoken = computed(() => {
           aria-hidden="true"
           :style="{ left: `${(shown ?? shape.places[last]!).x}%`, top: `${(shown ?? shape.places[last]!).y}%` }"
         />
-        <span v-if="!shown" class="pointer-events-none absolute end-0 text-caption font-bold whitespace-nowrap tabular-nums text-ink" aria-hidden="true" :style="{ bottom: `calc(${100 - shape.places[last]!.y}% + 12px)` }" data-testid="worth-chart-last">{{ numberOf(last) }}</span>
+        <span v-if="!shown" class="pointer-events-none absolute end-0 text-caption font-bold whitespace-nowrap tabular-nums text-ink" aria-hidden="true" :style="lastPlace" data-testid="worth-chart-last">{{ numberOf(last) }}</span>
         <div
           v-else
           :dir="locale.startsWith('ar') ? 'rtl' : 'ltr'"

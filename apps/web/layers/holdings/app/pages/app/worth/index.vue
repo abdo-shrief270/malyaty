@@ -35,7 +35,7 @@ const owed = (line: OwedLine): string | undefined => {
   if (!can('dues.view')) return undefined
   return line.kind === 'due' && line.id ? localePath(`/app/dues/${line.id}`) : line.kind === 'more' ? localePath('/app/dues') : undefined
 }
-const owedIcon = (line: OwedLine): string => (line.kind === 'account' ? (line.account_type === 'credit_card' ? 'credit-card' : 'wallet') : 'handshake')
+const owedIcon = (line: OwedLine): string => (line.kind === 'account' ? (line.account_type === 'credit_card' ? 'credit-card' : 'wallet') : line.payments_left === null ? 'handshake' : 'credit-card')
 
 const priceOpen = ref(false)
 const afterPrice = (): Promise<void> => keepFocusOn('[data-testid="gap-type-price"]', '[data-testid="add-holding"]')

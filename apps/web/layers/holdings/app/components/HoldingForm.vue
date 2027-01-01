@@ -37,7 +37,7 @@ const fieldsOf = (holding: Holding | null) => ({
   each: holding?.payout?.is_typed ? (holding.payout.amount?.amount ?? null) : null,
   account: holding?.payout?.account?.id ?? (null as string | null),
   ends: holding?.matures_on ?? '',
-  isPlanned: holding?.payout ? !['not_planned'].includes(holding.payout.status) : true,
+  isPlanned: holding?.payout ? holding.payout.status !== 'not_planned' : true,
   /** Null while nobody said so: what the type says counts. */
   counts: holding?.is_zakatable ?? (null as boolean | null),
   isPrivate: holding?.visibility === 'private',
@@ -68,11 +68,11 @@ function choose(next: (typeof holdingGroups)[number]): void {
 onMounted(() => void (can('accounts.view') && accounts.load()))
 const account = computed(() => accounts.find(draft.account))
 const mayHide = computed(() => !props.holding || props.holding.can.change_visibility)
-/** In a workspace of one there is nobody to hide it from, but what pays into a private account is as private as that. */
+/** In a workspace of one there is nobody to hide it from, so it is not asked. */
 const asksPrivate = computed(() => mayHide.value && (!isAlone.value || props.holding?.visibility === 'private'))
-watch([account, () => draft.frequency], () => {
-  if (isAlone.value && mayHide.value && isSaving.value && draft.frequency && account.value) draft.isPrivate = account.value.visibility === 'private'
-})
+const payingInto = computed(() => (isSaving.value && draft.frequency ? account.value : null))
+/** What pays into a private account is as private as that. */
+const isPrivate = computed(() => (asksPrivate.value || !mayHide.value || !payingInto.value ? draft.isPrivate : payingInto.value.visibility === 'private'))
 const canPlan = computed(() => can('scheduled.create') && can('transactions.create'))
 
 const prices = useMetalPrices()
@@ -118,9 +118,9 @@ function ofAmount(amount: number | null, isInvalid: boolean, missing: string | n
   return amount <= 0 ? t('transactions.form.missing.zero') : amount > MAX_ENTRY_AMOUNT ? t('currency.money.large') : null
 }
 function ofAccount(): string | null {
-  if (!draft.frequency || !account.value || draft.account === filled.value.account && draft.isPrivate === filled.value.isPrivate) return null
+  if (!draft.frequency || !account.value || (draft.account === filled.value.account && isPrivate.value === filled.value.isPrivate)) return null
   if (account.value.currency !== currency.value) return t('worth.form.account_currency', { currency: currency.value })
-  return (account.value.visibility === 'private') === draft.isPrivate ? null : t(draft.isPrivate ? 'worth.form.account_shared' : 'worth.form.account_private')
+  return (account.value.visibility === 'private') === isPrivate.value ? null : t(isPrivate.value ? 'worth.form.account_shared' : 'worth.form.account_private')
 }
 const problems = computed(() => {
   const isNew = !props.holding
@@ -166,8 +166,8 @@ const saved = ref(false)
 const isDirty = computed(() => {
   if (saved.value) return false
   const { type: _type, isPrivate: _isPrivate, ...start } = filled.value
-  const { type: _chosen, isPrivate, ...now } = draft
-  return Object.values(invalid).some(Boolean) || Object.keys(changedFields(now, start as typeof now)).length > 0 || (asksPrivate.value && isPrivate !== filled.value.isPrivate)
+  const { type: _chosen, isPrivate: isHidden, ...now } = draft
+  return Object.values(invalid).some(Boolean) || Object.keys(changedFields(now, start as typeof now)).length > 0 || (asksPrivate.value && isHidden !== filled.value.isPrivate)
 })
 const guard = useUnsavedGuard(() => isDirty.value)
 /** No answer came to a change: it may be made. */
@@ -191,7 +191,7 @@ function input(): Partial<HoldingInput> {
         }
       : {}),
     ...(can('zakat.view') && draft.counts !== null ? { is_zakatable: draft.counts } : {}),
-    ...(mayHide.value ? { visibility: draft.isPrivate ? ('private' as const) : ('workspace' as const) } : {}),
+    ...(mayHide.value ? { visibility: isPrivate.value ? ('private' as const) : ('workspace' as const) } : {}),
   }
 }
 function added(): Partial<HoldingInput> {
@@ -215,7 +215,9 @@ function changes(holding: Holding): HoldingChanges {
     visibility: holding.visibility,
   }
   const different = changedFields(input() as typeof before, before) as HoldingChanges
-  return { ...different, ...(asksPlan.value && draft.isPlanned !== filled.value.isPlanned ? { plan_payouts: draft.isPlanned } : {}) }
+  // Also when it could not be planned before, and what was missing for it is typed now.
+  const isNowPossible = draft.isPlanned && holding.payout?.status !== 'planned' && Object.keys(different).length > 0
+  return { ...different, ...(asksPlan.value && (draft.isPlanned !== filled.value.isPlanned || isNowPossible) ? { plan_payouts: draft.isPlanned } : {}) }
 }
 /** Something can be planned at all; without the module its page says what to do. */
 const asksPlan = computed(() => isSaving.value && !!draft.frequency && canPlan.value && (!!draft.account || !!props.holding?.payout?.scheduled_item_id))

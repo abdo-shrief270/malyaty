@@ -108,8 +108,8 @@ async function restore(): Promise<void> {
       </section>
 
       <div v-if="shown.purchase_amount || shown.purchased_on || shown.return_rate" class="grid grid-cols-2 gap-[14px] lg:grid-cols-3" data-testid="holding-tiles">
-        <UiStatTile v-if="shown.purchase_amount" :label="t(isSavingsHolding(shown.type) ? 'worth.form.put' : 'worth.paid')"><UiMoney v-bind="shown.purchase_amount" class="max-w-full flex-wrap" /></UiStatTile>
-        <UiStatTile v-if="shown.purchased_on" :label="t(isSavingsHolding(shown.type) ? 'worth.form.started' : 'worth.bought')"><span class="text-section">{{ day(shown.purchased_on) }}</span></UiStatTile>
+        <UiStatTile v-if="shown.purchase_amount" :label="t(isSavingsHolding(shown.type) ? 'worth.put' : 'worth.paid')"><UiMoney v-bind="shown.purchase_amount" class="max-w-full flex-wrap" /></UiStatTile>
+        <UiStatTile v-if="shown.purchased_on" :label="t(isSavingsHolding(shown.type) ? 'worth.started' : 'worth.bought')"><span class="text-section">{{ day(shown.purchased_on) }}</span></UiStatTile>
         <UiStatTile v-if="shown.return_rate" :label="t('worth.rate')">{{ shown.return_rate }}%</UiStatTile>
       </div>
 

@@ -63,7 +63,8 @@ export function useHoldingText() {
   const owedName = (line: OwedLine): string => line.name ?? counted('worth.more_dues', line.count)
   function owedAbout(line: OwedLine): string {
     const words = [
-      line.person && line.person !== line.name ? isolate(line.person) : null,
+      // "Loan from Hany" says it already.
+      line.person && !line.name?.includes(line.person) ? isolate(line.person) : null,
       line.payments_left === null ? null : counted('worth.payments_left', line.payments_left),
       line.due_on ? t(`worth.${line.due_on < today.value ? 'was_due' : line.kind === 'due' ? 'by' : 'due'}`, { date: day(line.due_on) }) : null,
     ]

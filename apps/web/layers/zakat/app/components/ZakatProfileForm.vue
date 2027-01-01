@@ -132,7 +132,7 @@ async function save(): Promise<void> {
         <CategoryFilterChip v-for="calendar in (['hijri', 'gregorian'] as const)" :key="calendar" :label="t(`zakat.setup.${calendar}`)" :pressed="draft.calendar === calendar" :data-calendar="calendar" @click="go(calendar)" />
       </div>
       <!-- The sentence about all three stands under them; the first one only carries the mark. -->
-      <div v-if="isHijri" role="group" :aria-label="t('zakat.setup.began')" :aria-describedby="dayError ? 'zakat-day-error' : undefined" class="grid max-w-lg grid-cols-[minmax(0,2fr)_minmax(0,3fr)_minmax(0,2fr)] items-start gap-3">
+      <div v-if="isHijri" role="group" :aria-label="t('zakat.setup.began')" :aria-describedby="dayError ? 'zakat-day-error' : undefined" class="grid max-w-lg grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_minmax(0,2fr)]">
         <UiSelect v-model="draft.hijriDay" :label="t('zakat.setup.day')" :options="days" placeholder="-" name="hijri_day" :error="dayError ? ' ' : undefined" />
         <UiSelect v-model="draft.hijriMonth" :label="t('zakat.setup.month')" :options="months" placeholder="-" name="hijri_month" />
         <UiSelect v-model="draft.hijriYear" :label="t('zakat.setup.in_year')" :options="years" placeholder="-" name="hijri_year" />
