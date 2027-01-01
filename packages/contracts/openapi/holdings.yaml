@@ -432,7 +432,7 @@ components:
                   description: >-
                     `planned`: they are among the upcoming entries. `not_planned`: they could be, with `plan_payouts: true`. `incomplete`: the amount, the account or a day to count from is missing, or it has ended. `module_off`: they could be, once the
                     module `scheduled` is switched on (a plan made before is resting).
-                scheduled_item_id: { type: [string, "null"], description: 'For `GET /scheduled/{id}`. Null when it is not planned, and when it is hidden from the caller.' }
+                scheduled_item_id: { type: [string, "null"], description: 'For `GET /scheduled-items/{id}`. Null when it is not planned, and when it is hidden from the caller.' }
         is_zakatable: { type: boolean }
         is_archived: { type: boolean }
         ended_on: { type: [string, "null"], format: date, description: "The day it was sold or ended: it counts in the net worth until the day before. Null while it is not archived." }

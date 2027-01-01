@@ -114,8 +114,8 @@ final class NetWorth
         $accounts = in_array('accounts', $leavesOut, true) ? [] : $this->balances->on($days);
         $holdings = Holding::query()->visibleTo((string) $this->context->userId())->orderBy('id')->get();
         if ($fromTheStart) {
-            $start = $accounts !== [] ? min(array_column($accounts, 'opening_on')) : $holdings->min(fn (Holding $holding): string => $holding->purchased_on ?? $holding->created_at->toDateString());
             $last = (string) array_last($days);
+            $start = ($accounts !== [] ? min(array_column($accounts, 'opening_on')) : $holdings->min(fn (Holding $holding): string => $holding->purchased_on ?? $holding->created_at->toDateString())) ?? $last;
             $days = [...array_filter($days, fn (string $day): bool => $day >= $start && $day !== $last), $last];
         }
         $worth = $this->worth->on($holdings, $days);
