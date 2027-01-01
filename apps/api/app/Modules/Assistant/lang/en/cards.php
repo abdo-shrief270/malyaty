@@ -86,7 +86,6 @@ return [
         'lent_before' => 'They owe you this until it is paid back. No balance changes now.',
         'borrowed_before' => 'You owe them this until you pay it back. No balance changes now.',
         'loan_money_stays' => 'Only what is owed changes. Money that was recorded in an account for this loan stays as it is.',
-        'loan_gone' => 'It is deleted for good. Money that was recorded in an account for this loan stays as it is.',
         'loan_cancelled' => 'Nobody owes this any more, and the account is as if the money had never moved. It stays in your list, marked as cancelled.',
         'loan_cancelled_before' => 'Nobody owes this any more. No balance changes.',
         'paid_back_to_me' => 'This money only comes back to you, so it does not count as income.',
