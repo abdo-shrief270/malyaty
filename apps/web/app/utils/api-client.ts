@@ -48,6 +48,8 @@ export interface ApiClientEvents {
   unauthenticated?: (error: ApiError) => void
   /** 403 module_disabled or 503 module_paused: the capabilities the UI was built from are out of date. */
   moduleDisabled?: (error: ApiError) => void
+  /** A tenant call that changes something went through. Told before its caller goes on. */
+  saved?: () => void
   /** Every failed call, after the events above. */
   error?: (error: ApiError) => void
 }
@@ -242,6 +244,7 @@ export function createApiClients(config: ApiClientConfig): { user: ApiClient; wo
     }
 
     if (response.ok) {
+      if (tenant && method !== 'GET') events.saved?.()
       if (response.status === 204) return undefined as T
       const text = await response.text()
       if (!text) return undefined as T

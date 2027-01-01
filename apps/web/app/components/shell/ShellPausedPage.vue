@@ -9,7 +9,7 @@ const props = defineProps<{ paused: PausedPage; besideForm?: boolean }>()
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const labels = useLabels()
-const { refresh, error } = useCapabilities()
+const { refresh, recheckPaused, error } = useCapabilities()
 
 const title = computed(() => t('paused.title', { name: labels.moduleName(props.paused.module) }))
 useHead({ title })
@@ -27,7 +27,11 @@ async function check(): Promise<void> {
   asking.value = false
   // When it is back, this is gone; without an answer the layout says so.
   isStill.value = !error.value
+  // The button was off meanwhile.
+  await keepFocus('[data-testid="paused-again"]')
 }
+// It can be back for a while: nobody looked since.
+onMounted(() => recheckPaused({ now: true }))
 // The message is in the language it was asked for in.
 watch(locale, () => void refresh({ fresh: true }))
 </script>
@@ -37,7 +41,7 @@ watch(locale, () => void refresh({ fresh: true }))
     <p dir="auto">{{ paused.message ?? t('paused.text') }}</p>
     <p>{{ t('paused.unsaved') }}</p>
     <template #action>
-      <UiButton variant="secondary" size="sm" :loading="asking" @click="check">{{ t('paused.again') }}</UiButton>
+      <UiButton variant="secondary" size="sm" :loading="asking" data-testid="paused-again" @click="check">{{ t('paused.again') }}</UiButton>
       <UiButton variant="secondary" size="sm" :to="localePath('/app')">{{ t('paused.home') }}</UiButton>
       <p role="status" class="self-center text-caption text-muted">{{ isStill ? t('paused.still') : '' }}</p>
     </template>
