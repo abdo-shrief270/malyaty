@@ -100,6 +100,7 @@ class Feature {
     required this.key,
     this.screens = const {},
     this.homeWidgets = const {},
+    this.hero,
     this.quickActions = const {},
     this.settingsSections = const [],
     this.headerActions = const [],
@@ -119,6 +120,10 @@ class Feature {
 
   /// Dashboard widgets by the `key` of a `widgets` entry.
   final Map<String, HomeWidgetBuilder> homeWidgets;
+
+  /// The one of [homeWidgets] that the home screen opens with, wherever the capabilities name it (design system §7). A
+  /// widget registered as `<key>.tile` goes with it: it stands in front of a stat tile that comes next.
+  final String? hero;
 
   /// Quick actions by their key in `quick_actions`, such as `transaction.expense`.
   final Map<String, QuickAction> quickActions;
@@ -159,6 +164,7 @@ class FeatureIndex {
     for (final feature in features) {
       firstStep ??= feature.firstStep;
       welcome ??= feature.welcome;
+      hero ??= feature.hero;
       if (feature.onStart case final start?) starts.add(start);
       if (feature.onReturn case final comeBack?) returns.add(comeBack);
       // The first registration of a key wins, so a later feature cannot take over an earlier one's screen.
@@ -191,6 +197,9 @@ class FeatureIndex {
 
   /// The [Feature.welcome] of somebody without a workspace, if a feature has one.
   WidgetBuilder? welcome;
+
+  /// The [Feature.hero] of the home screen, if a feature has one.
+  String? hero;
 
   /// The features' [Feature.onStart], in the order of the registry.
   final starts = <void Function(WidgetRef ref)>[];

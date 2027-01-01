@@ -4,6 +4,7 @@ import 'package:malyaty/app/settings/accept_invitation_screen.dart';
 import 'package:malyaty/app/settings/data/settings_models.dart';
 import 'package:malyaty/app/shell/shell_nav.dart';
 import 'package:malyaty/core/session/capabilities.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/fixtures.dart';
 import '../support/harness.dart';
@@ -97,6 +98,33 @@ void main() {
     expect((sections[3] as HomeWidgetRow).entries.single.key, 'upcoming');
     expect(buildHomeLayout(Capabilities.fromJson(capabilitiesJson()), features), isEmpty);
     expect(buildHomeLayout(Capabilities.fromJson(fullCapabilitiesJson()), FeatureIndex(const [])), isEmpty);
+  });
+
+  test('the home opens with the hero of the features, and its tile stands before one that comes next', () {
+    Widget nothing(BuildContext context, WidgetEntry entry) => const SizedBox.shrink();
+    final known = FeatureIndex([
+      Feature(
+        key: 'a',
+        hero: 'spend',
+        homeWidgets: {
+          for (final key in ['spend', 'spend.tile', 'balance', 'list']) key: nothing,
+        },
+      ),
+    ]);
+    List<String> layout(Map<String, String> widgets) => [
+      for (final section in buildHomeLayout(
+        Capabilities.fromJson({
+          'widgets': [
+            for (final MapEntry(:key, value: size) in widgets.entries) {'key': key, 'size': size},
+          ],
+        }),
+        known,
+      ))
+        (section as HomeWidgetRow).entries.map((entry) => entry.key).join(' '),
+    ];
+    expect(layout({'balance': 'sm', 'list': 'md', 'spend': 'lg'}), ['spend', 'spend.tile balance', 'list']);
+    expect(layout({'list': 'md', 'spend': 'lg', 'balance': 'sm'}), ['spend', 'list', 'balance']);
+    expect(layout({'list': 'md', 'balance': 'sm'}), ['list', 'balance']);
   });
 
   test('hiding a module keeps the rest of the preferences', () {

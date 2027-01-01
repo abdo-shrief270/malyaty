@@ -80,9 +80,20 @@ class HomeQuickActions extends HomeSection {
 /// The content is whatever the capabilities give, in their order; keys no feature registered are ignored.
 ///
 /// `sm` widgets are stat tiles, two per row; every other size takes the full width. The action tiles come after the
-/// first widget and the stat tiles that follow it directly.
+/// first widget and the stat tiles that follow it directly. The first widget is the hero of the features, when it is
+/// among them ([Feature.hero]).
 List<HomeSection> buildHomeLayout(Capabilities capabilities, FeatureIndex features) {
-  final widgets = capabilities.widgets.where((w) => features.homeWidget(w.key) != null).toList();
+  final known = capabilities.widgets.where((w) => features.homeWidget(w.key) != null).toList();
+  final hero = known.where((w) => w.key == features.hero).firstOrNull;
+  final others = [...known.where((w) => w != hero)];
+  final tile = '${hero?.key}.tile';
+  final widgets = [
+    ?hero,
+    // Alone it would leave half of the row empty.
+    if (hero != null && others.firstOrNull?.size == 'sm' && features.homeWidget(tile) != null)
+      WidgetEntry(key: tile, size: 'sm'),
+    ...others,
+  ];
   final actions = capabilities.quickActions.where((key) => features.quickAction(key) != null).toList();
 
   final rows = <HomeWidgetRow>[];
