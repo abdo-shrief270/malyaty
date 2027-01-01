@@ -4,7 +4,7 @@
 definePageMeta({ layout: 'site' })
 
 const sections = [
-  { key: 'collect', items: ['account', 'money', 'people', 'files', 'chats', 'messages', 'technical', 'use'], after: true },
+  { key: 'collect', items: ['account', 'money', 'people', 'files', 'chats', 'messages', 'technical', 'use', 'cost', 'note'], after: true },
   { key: 'why', items: ['service', 'security', 'improve', 'email'], after: true },
   { key: 'see', items: ['members', 'ideas', 'support', 'providers', 'claude', 'authorities'], after: true },
   { key: 'protect', items: ['transport', 'separate', 'backups', 'two_step'], after: true },

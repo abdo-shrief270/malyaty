@@ -15,6 +15,12 @@ for (const { name, prefix, words } of [
     await page.goto(`${prefix}/admin`)
     await expect(page.getByTestId('attention')).toContainText(words.needs)
 
+    // One digit beside "Messages" sits in a circle.
+    const badge = page.locator('[data-nav-key="feedback"] > span', { hasText: /^3$/ })
+    await page.evaluate(() => document.fonts.ready)
+    const { width, height } = (await badge.boundingBox())!
+    expect([Math.round(width), Math.round(height)]).toEqual([22, 22])
+
     // Time runs from left to right in both languages.
     const bars = page.getByTestId('signups').locator('[data-column]')
     await expect(bars).toHaveCount(30)
