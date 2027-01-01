@@ -58,7 +58,7 @@ function agree(User $user): User
     return $user;
 }
 
-function used(object $test): int
+function messagesCounted(object $test): int
 {
     return api($test)->getJson('/api/v1/me/capabilities')->json('limits.ai_credits.used');
 }
@@ -79,7 +79,7 @@ it('writes about a month from the figures of the reports', function () {
         ->and($answer['points'])->toHaveCount(2)
         ->and($answer['points'][0])->toEqual(['tone' => 'watch', 'title' => 'More on Food', 'text' => 'Food is 25% more than in the first 20 days of February.', 'amount' => ['amount' => 50000, 'currency' => 'EGP']])
         ->and(insight($this)->json('data'))->toBe($answer)
-        ->and(used($this))->toBe(1)
+        ->and(messagesCounted($this))->toBe(1)
         ->and(AiJob::query()->sole()->getAttributes())->toMatchArray(['kind' => 'insight', 'workspace_id' => $this->workspace->id, 'user_id' => $this->owner->id]);
 
     $data = sent($this);
@@ -145,11 +145,11 @@ it('fails when nothing is left of it, and gives the credit back', function () {
 
     $this->claude->says('', 'refusal');
     askInsight($this)->assertJsonPath('data.status', 'failed')->assertJsonPath('data.error', 'refused');
-    expect(used($this))->toBe(0);
+    expect(messagesCounted($this))->toBe(0);
 
     $this->claude->gives(month());
     askInsight($this)->assertJsonPath('data.status', 'done')->assertJsonPath('data.error', null);
-    expect(used($this))->toBe(1);
+    expect(messagesCounted($this))->toBe(1);
 });
 
 it('reads numbers as people write them', function (string $text, bool $isOurs) {
@@ -236,7 +236,7 @@ it('asks nothing for a month without anything posted', function () {
     Transactions::expense($this->workspace, $this->cash, 1000, ['occurred_on' => '2026-03-02', 'status' => 'draft']);
 
     askInsight($this)->assertApiError(409, 'insight_no_data')->assertContract();
-    expect($this->claude->requests)->toBe([])->and(used($this))->toBe(0);
+    expect($this->claude->requests)->toBe([])->and(messagesCounted($this))->toBe(0);
 });
 
 it('needs the agreement, a key and a credit', function () {
@@ -257,7 +257,7 @@ it('takes the place of the one before, which stays when it cannot be asked for',
     $this->claude->gives([...month(), 'headline' => 'First'])->gives([...month(), 'headline' => 'Second']);
     askInsight($this)->assertJsonPath('data.headline', 'First');
     askInsight($this)->assertJsonPath('data.headline', 'Second');
-    expect(used($this))->toBe(2)->and(Tenants::within($this->workspace, fn () => Insight::query()->count()))->toBe(1);
+    expect(messagesCounted($this))->toBe(2)->and(Tenants::within($this->workspace, fn () => Insight::query()->count()))->toBe(1);
 
     Tenants::within($this->workspace, fn () => DB::table('usage_counters')->where('metric', 'ai_credits')->update(['value' => 100]));
     askInsight($this)->assertApiError(429, 'quota_exceeded');
@@ -270,7 +270,7 @@ it('writes one at a time, and a lost one can be asked for again', function () {
     askInsight($this)->assertOk()->assertContract()->assertJsonPath('data.status', 'thinking')->assertJsonPath('data.points', []);
     askInsight($this)->assertOk()->assertJsonPath('data.status', 'thinking');
     $lost = Queue::pushed(WriteInsightJob::class)->sole();
-    expect(used($this))->toBe(1);
+    expect(messagesCounted($this))->toBe(1);
 
     $this->travel(3)->minutes();
     insight($this)->assertContract()->assertJsonPath('data.status', 'failed')->assertJsonPath('data.error', 'unavailable');
@@ -278,7 +278,7 @@ it('writes one at a time, and a lost one can be asked for again', function () {
     // It takes the credit of the lost one, whose job can do nothing any more.
     $lost->failed(null);
     Tenants::within($this->workspace, fn () => app()->call([$lost, 'handle']));
-    expect(used($this))->toBe(1)->and($this->claude->requests)->toBe([]);
+    expect(messagesCounted($this))->toBe(1)->and($this->claude->requests)->toBe([]);
     insight($this)->assertJsonPath('data.status', 'thinking');
 
     // As it comes from the queue.
@@ -286,7 +286,7 @@ it('writes one at a time, and a lost one can be asked for again', function () {
     $job->failed(null);
     $job->failed(null);
     insight($this)->assertJsonPath('data.status', 'failed');
-    expect(used($this))->toBe(0);
+    expect(messagesCounted($this))->toBe(0);
 });
 
 it('sends and saves nothing once the agreement is taken back', function () {
@@ -319,7 +319,7 @@ it('sends and saves nothing for a member who left', function (bool $isBefore) {
 
     expect($this->claude->requests)->toHaveCount($isBefore ? 0 : 1)
         ->and(Tenants::within($this->workspace, fn () => Insight::query()->sole()->only(['status', 'headline', 'points'])))->toBe(['status' => 'failed', 'headline' => null, 'points' => null])
-        ->and(used($this))->toBe(0);
+        ->and(messagesCounted($this))->toBe(0);
 })->with(['before' => true, 'meanwhile' => false]);
 
 it('knows the month in the timezone of the workspace, and how far back it looks', function () {
