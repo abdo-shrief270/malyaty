@@ -164,7 +164,8 @@
       "save": "Record",
       "less": "This payment takes {amount} off what is owed, so it cannot be less than that.",
       "loan": "If you paid more, such as a late fee, the rest counts as interest.",
-      "fee": "The bank's fee is in it."
+      "fee": "The bank's fee is in it. If you paid more, the rest counts as its fee too.",
+      "card": "If you paid more, the rest counts as the bank's fee."
     },
     "skip": {
       "action": "Skip",
@@ -188,7 +189,9 @@
     "remove": {
       "title": "Delete {title}?",
       "text": "No more days will come, and what is waiting to be counted is cancelled. What was recorded stays in your transactions.",
-      "done": "Deleted."
+      "done": "Deleted.",
+      "text_debt": "No more days will come, and what is left is not counted as a debt any more. What is waiting to be counted is cancelled, and what was recorded stays in your transactions.",
+      "text_card": "No more days will come, and what is left is not counted as a debt any more. What is waiting to be counted is cancelled, and what was recorded stays in your transactions. If a purchase on this card was turned into these instalments, it stays cancelled: record it again if you still owe it."
     },
     "unsure": {
       "lost": "No answer came back, so it may be added. Try again as it is: it is not added twice. If you want to change something first, look in the list.",
@@ -273,7 +276,10 @@
       "done": {
         "outflow": "All of it is paid.",
         "inflow": "All of it came back."
-      }
+      },
+      "with_interest": "With {extra} interest that is due already, it is {amount} today.",
+      "with_fee": "With the bank's fee of {extra}, it is {amount}.",
+      "amount_hint_card": "If it was more, such as a fee for paying early, the rest counts as the bank's fee."
     },
     "plan": {
       "progress": {
@@ -359,7 +365,7 @@
         "there": "A purchase on this card",
         "which": "Which purchase?",
         "none": "There is no purchase on this card that can be paid in instalments.",
-        "what_happens": "The purchase is cancelled, and its payments take its place month by month."
+        "what_happens": "The purchase is cancelled, and its payments take its place month by month. Purchases with a project or a cost center cannot be paid like this."
       },
       "missing": {
         "rate": "Write a percentage, or 0. At most four digits after the point.",

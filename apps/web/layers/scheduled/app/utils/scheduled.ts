@@ -44,3 +44,6 @@ export function mayConfirmAhead(coming: ScheduledOccurrence[], occurrence: Sched
 /** Another first day or another rhythm: the days are planned anew. Otherwise only the end can be another. */
 export const isSameRhythm = (item: ScheduledItem, schedule: Rhythm & { day: string }): boolean =>
   schedule.frequency === item.schedule.frequency && schedule.interval === item.schedule.interval && (!schedule.day || schedule.day === item.schedule.continues_on)
+
+/** What a payment takes off a loan or off instalments: it stays when another amount is paid, and the rest is interest or the fee of the bank. */
+export const fixedPartOf = (occurrence: ScheduledOccurrence): Money | null => (occurrence.item.kind === 'gameya' ? null : occurrence.principal)

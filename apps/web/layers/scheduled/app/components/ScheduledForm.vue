@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ApiData, Money } from '~/types/api'
-import type { PlanKind, ScheduledFrequency, ScheduledItem, ScheduledItemInput, ScheduledKind, SchedulePreview, ScheduleInput } from '../types/scheduled'
+import type { PlanKind, PreviewInput, ScheduledFrequency, ScheduledItem, ScheduledItemInput, ScheduledKind, SchedulePreview, ScheduleInput } from '../types/scheduled'
 import type { PlanField } from '../composables/usePlanDraft'
 
 // Adds something that repeats, or changes it (`item`). A change sends only what is different. As long as neither the rhythm
@@ -203,13 +203,15 @@ const refusal = ref<string | null>(null)
 const previewOf = computed(() => {
   if (isFixed.value || problems.value.interval || problems.value.day || problems.value.ends_on || problems.value.times) return ''
   if (!planKind.value) return JSON.stringify(schedule.value)
+  if (Object.values(plan.problems.value).some(Boolean)) return ''
   // `null` says no fee, which a preview has no word for.
-  const { fee, ...terms } = Object.values(plan.problems.value).some(Boolean) ? { fee: null } : planTerms(planKind.value, draft, currency.value)
-  return Object.keys(terms).length ? JSON.stringify({ ...schedule.value, kind: planKind.value, ...terms, ...(fee ? { fee } : {}) }) : ''
+  const { fee, amount, ...terms } = planTerms(planKind.value, draft, currency.value)
+  const whatFor = plan.takesPurchase.value ? { purchase_id: draft.purchase!.id } : amount ? { amount } : {}
+  const body: PreviewInput = { ...schedule.value, kind: planKind.value, ...whatFor, ...terms, ...(fee ? { fee } : {}) }
+  return JSON.stringify(body)
 })
 /** What all payments come to, where that is known: the last one takes what the others leave over. */
 const whole = computed(() => {
-  if (plan.takesPurchase.value) return draft.purchase?.amount.amount ?? null
   const own = props.item?.plan
   return own && !own.loan && draft.amount === props.item!.amount.amount && draft.count === own.count ? own.total.amount : null
 })

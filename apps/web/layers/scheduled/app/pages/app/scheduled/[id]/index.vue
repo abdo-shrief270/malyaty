@@ -201,6 +201,6 @@ async function retry(): Promise<void> {
 
     <OccurrenceDialogs :actions="actions" />
     <ScheduledSettleDialog v-if="shown?.plan" v-model:open="settleOpen" :item="shown" :plan="shown.plan" @settled="onSettled" @behind="onSettleBehind" />
-    <UiConfirmDialog v-model:open="askOpen" :title="t('scheduled.remove.title', { title: isolate(shown?.title) })" :message="t('scheduled.remove.text')" :confirm-label="t('common.delete')" danger :pending="removing.pending.value" :error="removing.error.value" @confirm="remove" />
+    <UiConfirmDialog v-model:open="askOpen" :title="t('scheduled.remove.title', { title: isolate(shown?.title) })" :message="t(`scheduled.remove.${!shown?.can.settle_early ? 'text' : shown.kind === 'card_installment' ? 'text_card' : 'text_debt'}`)" :confirm-label="t('common.delete')" danger :pending="removing.pending.value" :error="removing.error.value" @confirm="remove" />
   </div>
 </template>

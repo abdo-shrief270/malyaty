@@ -44,8 +44,12 @@ watch(currency, (now, before) => {
 /** The item is private, and what goes into a shared account everybody sees, by its name too. */
 const becomesShared = computed(() => account.value?.visibility === 'workspace' && accounts.find(props.occurrence.item.account.id)?.visibility === 'private')
 
-/** Of a loan, or of the first payment with a fee: what it pays off stays, and only the rest can be another. */
-const fixedPart = computed(() => (props.occurrence.interest ? props.occurrence.principal : null))
+const fixedPart = computed(() => fixedPartOf(props.occurrence))
+const hint = computed(() => {
+  const { kind, amount_is_estimate: isEstimate } = props.occurrence.item
+  if (isEstimate) return t('scheduled.confirm.estimate')
+  return kind === 'loan' ? t('scheduled.confirm.loan') : kind === 'card_installment' ? t(props.occurrence.interest ? 'scheduled.confirm.fee' : 'scheduled.confirm.card') : undefined
+})
 const { money } = usePlanText()
 
 const problems = computed(() => ({
@@ -101,7 +105,7 @@ async function save(): Promise<void> {
         v-model:invalid="amountInvalid"
         :currency="currency"
         :label="t('transactions.form.amount')"
-        :hint="occurrence.item.amount_is_estimate ? t('scheduled.confirm.estimate') : fixedPart ? t(occurrence.item.kind === 'loan' ? 'scheduled.confirm.loan' : 'scheduled.confirm.fee') : undefined"
+        :hint="hint"
         name="amount"
         required
         :error="problem('amount', 'amount', 'amount.amount', 'amount.currency')"

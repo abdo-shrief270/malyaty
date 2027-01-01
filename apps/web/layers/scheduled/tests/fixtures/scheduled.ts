@@ -42,7 +42,7 @@ export const items: ScheduledItem[] = [
   item(ids.salary, 'Salary', { kind: 'salary', direction: 'inflow', amount: egp(2_500_000), posting_mode: 'auto', next_on: '2026-12-27', schedule: { ...item('', '').schedule, starts_on: '2026-10-27', continues_on: '2026-12-27' } }),
 ]
 
-const plan = (count: number, paid: number, total: number, left: number, changes: Partial<SchedulePlan> = {}): SchedulePlan => ({ count, paid, paid_before: paid, total: egp(total), left: egp(left), is_fixed: false, loan: null, fee: null, gameya: null, ...changes })
+const plan = (count: number, paid: number, total: number, left: number, changes: Partial<SchedulePlan> = {}): SchedulePlan => ({ count, paid, paid_before: paid, total: egp(total), left: egp(left), to_settle: changes.gameya ? null : egp(left), is_fixed: false, loan: null, fee: null, gameya: null, ...changes })
 const times = (starts: string, count: number, last: string) => ({ frequency: 'monthly' as const, interval: 1, starts_on: starts, ends_on: null, total_occurrences: count, last_on: last, continues_on: starts })
 const settles = { ...everything, settle_early: true }
 

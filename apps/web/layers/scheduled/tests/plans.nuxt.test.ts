@@ -27,6 +27,7 @@ const newForm = async (api: ScheduledApi, kind: string) => {
 }
 const sent = (api: ScheduledApi) => api.calls('POST', '/scheduled-items').at(-1)!.body
 const page = (id: string) => `/en/app/scheduled/${id}`
+const phone = '01jsch00000000000000000070'
 
 describe('a loan', () => {
   it('shows every payment with what pays it off and what is interest, and is added', async () => {
@@ -134,11 +135,26 @@ describe('what is paid in parts', () => {
     await view.wrapper.get(`[data-purchase-id="${bought!.id}"] input`).trigger('change')
     await pause()
     expect(view.field('title')).toBe('Laptop')
+    const asked = api.calls('POST', '/scheduled-items/preview').at(-1)!.body
+    expect(asked).toMatchObject({ kind: 'card_installment', purchase_id: bought!.id, total_occurrences: 3 })
+    expect(asked).not.toHaveProperty('amount')
     // The last one takes what is left over.
     expect(bare(view.wrapper.get('[data-payment="3"]').text())).toContain('333.34')
     await view.submit('scheduled-form')
     expect(sent(api)).toMatchObject({ kind: 'card_installment', title: 'Laptop', purchase_id: bought!.id, schedule: { total_occurrences: 3 } })
     for (const own of ['amount', 'category_id', 'contact_id']) expect(sent(api)).not.toHaveProperty(own)
+  })
+
+  it('does not offer a purchase that says more than a payment can', async () => {
+    const api = new ScheduledApi()
+    const [bought] = api.transactions.filter((one) => one.type === 'expense' && one.status === 'posted')
+    const card = { id: accountIds.card, name: 'Gold card', type: 'credit_card' }
+    api.transactions = [{ ...bought!, account: card, lines: bought!.lines.map((line) => ({ ...line, project_id: ids.moved })) }]
+    const view = await newForm(api, 'installment')
+    await view.account('account', 'Gold card')
+    await choose(view, 'uses_purchase', 'true')
+    expect(view.wrapper.find('[data-purchase-id]').exists()).toBe(false)
+    expect(view.text('scheduled-form')).toContain('There is no purchase on this card')
   })
 
   it('empties the amounts when the account has another currency', async () => {
@@ -252,6 +268,30 @@ describe('the list and the page', () => {
     expect(api.calls('POST', `/scheduled-occurrences/${ids.carNext}/confirm`)[0]!.body).toMatchObject({ amount: egp(470_000) })
   })
 
+  it('take nothing below an instalment either, with interest or without', async () => {
+    const api = ScheduledApi.withPlans()
+    api.occurrences = [data.occurrence(ids.carNext, ids.fridge, '2027-01-15', { principal: egp(200_000) })]
+    const view = await openPage(page(ids.fridge), api)
+    await view.press('occurrence-confirm')
+    await view.fill({ amount: '1500' })
+    await view.submit('confirm-form')
+    expect(bare(view.dialog().text())).toContain('This payment takes EGP 2,000 off what is owed')
+    expect(api.calls('POST', `/scheduled-occurrences/${ids.carNext}/confirm`)).toHaveLength(0)
+  })
+
+  it.each([
+    [ids.rent, 'No more days will come, and what is waiting', 'debt'],
+    [ids.fridge, 'what is left is not counted as a debt any more', 'stays cancelled'],
+    [phone, 'If a purchase on this card was turned into these instalments, it stays cancelled', ''],
+  ])('say before %s is deleted what goes with it', async (id, says, not) => {
+    const api = ScheduledApi.withPlans()
+    api.items = [...api.items, { ...data.plans[1]!, id: phone, kind: 'card_installment' }]
+    const view = await openPage(page(id), api)
+    await view.press('item-delete')
+    expect(view.dialog().text()).toContain(says)
+    if (not) expect(view.dialog().text()).not.toContain(not)
+  })
+
   it('say that a payment that is left out is not owed any more', async () => {
     const view = await openPage(page(ids.car), ScheduledApi.withPlans())
     await view.click(view.wrapper.get(`[data-occurrence-id="${ids.carLater}"] [data-testid="occurrence-skip"]`).element)
@@ -272,11 +312,25 @@ describe('paying all that is left', () => {
     expect(bare(view.dialog().text())).toContain('EGP 58,333.50 of the loan is left, without the interest')
     expect(view.field('amount')).toBe('58,333.50')
     await view.submit('settle-form')
-    expect(api.calls('POST', `/scheduled-items/${ids.car}/early-settle`)[0]!.body).toEqual({ occurred_on: data.today })
+    expect(api.calls('POST', `/scheduled-items/${ids.car}/early-settle`)[0]!.body).toEqual({ amount: egp(5_833_350), occurred_on: data.today })
     expect(view.toasts()).toContain('All of it is paid.')
     expect(view.has('item-settle')).toBe(false)
     expect(text(view, 'past')).toContain('Paid early')
     expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it.each([
+    [ids.car, 'loan' as const, 'With EGP 433.34 interest that is due already, it is EGP 58,766.84 today.', '58,766.84', 5_833_350 + 43_334],
+    [ids.fridge, 'card_installment' as const, "With the bank's fee of EGP 433.34, it is EGP 18,433.34.", '18,433.34', 1_800_000 + 43_334],
+  ])('fills in what it costs today, with what is no part of the debt: %s', async (id, kind, says, filled, amount) => {
+    const api = ScheduledApi.withPlans()
+    api.items = api.items.map((one) => (one.id === id ? { ...one, kind, plan: { ...one.plan!, to_settle: egp(amount) } } : one))
+    const view = await openPage(page(id), api)
+    await view.press('item-settle')
+    expect(bare(view.dialog().text())).toContain(says)
+    expect(view.field('amount')).toBe(filled)
+    await view.submit('settle-form')
+    expect(api.calls('POST', `/scheduled-items/${id}/early-settle`)[0]!.body).toMatchObject({ amount: egp(amount) })
   })
 
   it('takes what was really paid', async () => {

@@ -226,6 +226,7 @@ export class TransactionsApi extends AccountsApi {
     const tests: [string | null, (item: Transaction, value: string) => boolean][] = [
       [get('account_id'), (item, value) => item.account.id === value],
       [get('type'), (item, value) => item.type === value],
+      [get('direction'), (item, value) => item.direction === value],
       [get('category_id'), (item, value) => item.lines.some((line) => line.category && inside(value).includes(line.category.id))],
       [get('uncategorised'), (item, value) => value !== 'true' || item.lines.some((line) => !line.category)],
       [get('tag_id'), (item, value) => item.tags.some((tag) => tag.id === value)],

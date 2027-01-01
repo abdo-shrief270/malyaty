@@ -36,6 +36,8 @@ export interface SchedulePlan {
   /** All of it without interest and fee. */
   total: Money
   left: Money
+  /** What all of it costs today: `left` with interest and fees that are due. Null for a gam'eya, which cannot be settled early. */
+  to_settle: Money | null
   /** A payment was recorded, waits or was skipped: the terms stay as they are. */
   is_fixed: boolean
   loan: LoanInput | null
@@ -73,6 +75,9 @@ export interface PlanTerms {
   turn?: number
   fee?: Money | null
 }
+
+/** What a preview asks for. A purchase is in place of `amount`. */
+export type PreviewInput = ScheduleInput & { kind?: PlanKind; purchase_id?: string } & PlanTerms
 
 export interface ScheduledAccount {
   id: string

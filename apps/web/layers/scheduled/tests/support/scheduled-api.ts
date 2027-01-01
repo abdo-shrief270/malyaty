@@ -45,7 +45,11 @@ export class ScheduledApi extends TransactionsApi {
       this.answers.set(key, answer)
       return answer
     })
-    this.on('POST', '/scheduled-items/preview', ({ body }) => ok({ data: { days: [String(body?.starts_on), '2027-02-01'], count: body?.total_occurrences ?? null, last_on: body?.total_occurrences ? '2027-06-01' : null, plan: body?.kind ? planOf(body as unknown as ScheduledItemInput & ScheduleInput) : null } }))
+    this.on('POST', '/scheduled-items/preview', ({ body }) => {
+      const bought = this.transactions.find((one) => one.id === body?.purchase_id)
+      if (body?.purchase_id && (body.amount || !bought)) return fail(422, 'validation_failed', { purchase_id: ['API message for purchase_id'] })
+      return ok({ data: { days: [String(body?.starts_on), '2027-02-01'], count: body?.total_occurrences ?? null, last_on: body?.total_occurrences ? '2027-06-01' : null, plan: body?.kind ? planOf(body as unknown as ScheduledItemInput & ScheduleInput, bought?.amount.amount) : null } })
+    })
     const one = (answer: (found: ScheduledItem, body: Partial<ScheduledItemInput>) => FakeResponse) => ({ body }: FakeRequest, [id]: string[]) => {
       const found = this.items.find((item) => item.id === id)
       return found ? answer(found, (body ?? {}) as Partial<ScheduledItemInput>) : fail(404, 'not_found')
@@ -66,12 +70,12 @@ export class ScheduledApi extends TransactionsApi {
       let isFirst = true
       this.occurrences = this.occurrences.map((item) => {
         if (item.item.id !== found.id || !item.can.skip) return item
-        const transaction = { id: data.ids.moved, status: 'posted', account_id: found.account.id, amount: (body as SettleInput).amount ?? found.plan!.left, occurred_on: day ?? data.today } as const
+        const transaction = { id: data.ids.moved, status: 'posted', account_id: found.account.id, amount: (body as SettleInput).amount ?? found.plan!.to_settle!, occurred_on: day ?? data.today } as const
         const now: ScheduledOccurrence = { ...item, can: { confirm: false, skip: false, reopen: false }, ...(isFirst ? { status: 'posted', transaction } : { status: 'skipped', settled_early: true }) }
         isFirst = false
         return now
       })
-      return ok({ data: this.put({ ...found, status: 'completed', next_on: null, plan: { ...found.plan!, paid: found.plan!.count, left: { ...found.plan!.left, amount: 0 }, is_fixed: true }, can: { ...found.can, pause: false, settle_early: false } }) })
+      return ok({ data: this.put({ ...found, status: 'completed', next_on: null, plan: { ...found.plan!, paid: found.plan!.count, left: data.egp(0), to_settle: data.egp(0), is_fixed: true }, can: { ...found.can, pause: false, settle_early: false } }) })
     }))
 
     this.on('GET', '/scheduled-occurrences', (request) => {
@@ -127,12 +131,14 @@ export class ScheduledApi extends TransactionsApi {
     const each = bought ? data.egp(Math.floor(bought.amount.amount / count)) : (fields.amount ?? before.amount)
     const made = planOf({ ...days, ...terms, kind, direction: way, amount: each } as ScheduledItemInput & ScheduleInput)
     const total = terms.loan?.principal ?? bought?.amount ?? data.egp(each.amount * count)
+    const left = data.egp(total.amount - Math.floor(total.amount / count) * terms.paid_before)
     const plan: SchedulePlan = {
       count,
       paid: terms.paid_before,
       paid_before: terms.paid_before,
       total,
-      left: data.egp(total.amount - Math.floor(total.amount / count) * terms.paid_before),
+      left,
+      to_settle: kind === 'gameya' ? null : data.egp(left.amount + (terms.fee?.amount ?? 0)),
       is_fixed: false,
       loan: terms.loan ?? null,
       fee: terms.fee ?? null,
@@ -143,9 +149,10 @@ export class ScheduledApi extends TransactionsApi {
 }
 
 /** The payments of these terms, by months, with interest as for the method `flat`. */
-function planOf({ kind, amount, direction = 'outflow', loan, paid_before: before = 0, turn, fee, starts_on: start, total_occurrences: left }: Omit<ScheduledItemInput, 'kind'> & { kind: PlanKind } & ScheduleInput): SchedulePlanPreview {
+function planOf({ kind, amount, direction = 'outflow', loan, paid_before: before = 0, turn, fee, starts_on: start, total_occurrences: left }: Omit<ScheduledItemInput, 'kind'> & { kind: PlanKind } & ScheduleInput, price?: number): SchedulePlanPreview {
   const count = before + (left ?? 1)
-  const principal = loan ? Math.floor(loan.principal.amount / count) : amount!.amount
+  const whole = loan?.principal.amount ?? price
+  const principal = whole ? Math.floor(whole / count) : amount!.amount
   const interest = loan ? Math.floor((principal * Math.round(Number(loan.annual_rate) * 100) * count) / 120_000) : 0
   const dayOf = (at: number): string => {
     // A shorter month has it on its last day.
@@ -156,7 +163,7 @@ function planOf({ kind, amount, direction = 'outflow', loan, paid_before: before
   const payments: PlannedPayment[] = []
   for (let number = before + 1; number <= count; number += 1) {
     const extra = loan ? interest : number === before + 1 ? (fee?.amount ?? 0) : 0
-    const rest = loan && number === count ? loan.principal.amount - principal * count : 0
+    const rest = whole && number === count ? whole - principal * count : 0
     const dueOn = dayOf(number - before - 1)
     payments.push({ number, due_on: dueOn, direction, amount: data.egp(principal + rest + extra), principal: data.egp(principal + rest), interest: extra ? data.egp(extra) : null })
     if (kind === 'gameya' && number === turn) payments.push({ number, due_on: dueOn, direction: 'inflow', amount: data.egp(principal * count), principal: null, interest: null })

@@ -2,7 +2,7 @@
 import type { ApiData } from '~/types/api'
 import type { ScheduledItem, SchedulePlan, SettleInput } from '../types/scheduled'
 
-// All that is left of a loan or of instalments is paid at once: what is left is filled in, and what the bank or the shop really
+// All that is left of a loan or of instalments is paid at once: what it costs today is filled in, and what the bank or the shop really
 // took can be written. The item itself refuses to be settled twice.
 //
 //   settled   it is done, with the item as it is now
@@ -20,7 +20,8 @@ const stillHere = useStillHere()
 const sender = useOncePost({ statusSaysIt: true })
 const id = useId()
 
-const fresh = () => ({ amount: props.plan.left.amount as number | null, account: props.item.account.id as string | null, day: today.value })
+const cost = computed(() => props.plan.to_settle ?? props.plan.left)
+const fresh = () => ({ amount: cost.value.amount as number | null, account: props.item.account.id as string | null, day: today.value })
 const draft = reactive(fresh())
 const filled = shallowRef(fresh())
 const amountInvalid = ref(false)
@@ -51,11 +52,19 @@ const otherError = computed(() => {
   const odd = names.find((name) => !/^(amount(\..+)?|account_id|occurred_on)$/.test(name))
   return odd ? form.fieldError(odd) : names.length ? null : form.error.value
 })
+const text = computed(() => {
+  const isLoan = props.item.kind === 'loan'
+  const left = t(isLoan ? `scheduled.settle.text_loan.${way.value}` : 'scheduled.settle.text', { amount: money(props.plan.left) })
+  // No part of the debt: interest of payments whose day has come, or the fee of the bank.
+  const extra = cost.value.amount - props.plan.left.amount
+  return extra > 0 ? `${left} ${t(isLoan ? 'scheduled.settle.with_interest' : 'scheduled.settle.with_fee', { extra: money({ ...cost.value, amount: extra }), amount: money(cost.value) })}` : left
+})
 const isDirty = computed(() => open.value && (amountInvalid.value || Object.keys(changedFields({ ...draft }, filled.value)).length > 0))
 const guard = useUnsavedGuard(() => isDirty.value)
 
 const input = (): SettleInput => ({
-  ...(draft.amount === props.plan.left.amount ? {} : { amount: { amount: draft.amount!, currency: currency.value } }),
+  // Always the one on screen: what it costs is another tomorrow.
+  amount: { amount: draft.amount!, currency: currency.value },
   ...(draft.account === props.item.account.id ? {} : { account_id: draft.account! }),
   occurred_on: draft.day,
 })
@@ -80,9 +89,9 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <GuardedDialog v-model:open="open" :title="t(`scheduled.settle.title.${way}`, { title: isolate(item.title) })" :description="t(item.kind === 'loan' ? `scheduled.settle.text_loan.${way}` : 'scheduled.settle.text', { amount: money(plan.left) })" :guard="guard" :dirty="isDirty" :pending="form.pending.value">
+  <GuardedDialog v-model:open="open" :title="t(`scheduled.settle.title.${way}`, { title: isolate(item.title) })" :description="text" :guard="guard" :dirty="isDirty" :pending="form.pending.value">
     <form v-if="open" :id="id" ref="element" class="flex flex-col gap-4" novalidate autocomplete="off" data-testid="settle-form" @submit.prevent="save">
-      <MoneyInput v-model="draft.amount" v-model:invalid="amountInvalid" :currency="currency" :label="t(`scheduled.settle.amount.${way}`)" :hint="item.kind === 'loan' ? t('scheduled.settle.amount_hint') : undefined" name="amount" required :error="problem('amount', 'amount', 'amount.amount', 'amount.currency')" />
+      <MoneyInput v-model="draft.amount" v-model:invalid="amountInvalid" :currency="currency" :label="t(`scheduled.settle.amount.${way}`)" :hint="item.kind === 'installment' ? undefined : t(item.kind === 'loan' ? 'scheduled.settle.amount_hint' : 'scheduled.settle.amount_hint_card')" name="amount" required :error="problem('amount', 'amount', 'amount.amount', 'amount.currency')" />
       <AccountPicker v-model="draft.account" :label="t(`scheduled.form.account.${way}`)" required :error="problem('account', 'account_id')" />
       <UiField v-slot="{ id: field, describedBy, invalid }" :label="t('transactions.form.day')" :error="problem('day', 'occurred_on')" required>
         <input
