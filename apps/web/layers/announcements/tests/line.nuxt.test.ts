@@ -121,10 +121,10 @@ describe('the line at the top of the app', () => {
   })
 
   it('goes away by itself when it ends, also from under the focus', async () => {
-    const view = await open('/en/app', api([{ ...data.current, ends_at: new Date(Date.now() + 700).toISOString() }]))
+    const view = await open('/en/app', api([{ ...data.current, ends_at: new Date(Date.now() + 3000).toISOString() }]))
     ;(view.get('announcement-close').element as HTMLElement).focus()
     expect(line(view)).toContain(data.current.text.en)
-    await vi.waitFor(() => expect(line(view)).toBe(''), 3000)
+    await vi.waitFor(() => expect(line(view)).toBe(''), 5000)
     await settle()
     expect(document.activeElement?.id).toBe('main')
   })

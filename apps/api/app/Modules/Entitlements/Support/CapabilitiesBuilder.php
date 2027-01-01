@@ -58,6 +58,9 @@ final class CapabilitiesBuilder
             'role' => $this->context->role(),
             'permissions' => $this->context->permissions(),
             ...$ui,
+            // Cast here, not in what is remembered: the cache gives no objects back.
+            'modules' => (object) $ui['modules'],
+            'fields' => (object) $ui['fields'],
             // Usage moves with every metered call, so it is read fresh.
             'limits' => (object) $limits,
         ];
@@ -129,12 +132,12 @@ final class CapabilitiesBuilder
         }
 
         return [
-            'modules' => (object) $states,
+            'modules' => $states,
             'nav' => array_map(fn (array $entry) => ['key' => $entry['key'], 'route' => $entry['route'], 'icon' => $entry['icon']], $nav),
             'nav_more' => array_map(fn (array $entry) => ['key' => $entry['key'], 'module' => $entry['module']], $navMore),
             'widgets' => $widgets,
             'quick_actions' => array_values(array_unique($quickActions)),
-            'fields' => (object) $fields,
+            'fields' => $fields,
         ];
     }
 
