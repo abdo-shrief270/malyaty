@@ -1,0 +1,144 @@
+{
+  "people": {
+    "title": "People",
+    "split": "Split a cost",
+    "by": "by {date}",
+    "was_by": "late since {date}",
+    "not_counted": "Lent and borrowed money does not count as spending or income in your reports.",
+    "others_see": "Your account stays private. The others in this workspace see who owes what, how much and what for, but not the account.",
+    "sides": {
+      "receivable": "They owe you",
+      "payable": "You owe"
+    },
+    "story": {
+      "lent": "You lent {amount}",
+      "lent_part": "You lent {amount}, paid back {paid}",
+      "borrowed": "You borrowed {amount}",
+      "borrowed_part": "You borrowed {amount}, paid back {paid}",
+      "other_part": "{title}, {paid} paid",
+      "more": {
+        "one": "{count} more",
+        "two": "{count} more",
+        "few": "{count} more",
+        "many": "{count} more",
+        "other": "{count} more"
+      }
+    },
+    "empty": {
+      "all": "Nobody owes you anything, and you owe nobody.",
+      "add": "Nobody owes you anything, and you owe nobody. Did you lend or borrow money? Write it down here.",
+      "further": "Further down the list. Show more."
+    },
+    "widget": {
+      "unseen": "You may not see what is owed in this workspace."
+    },
+    "form": {
+      "not_now": "Not now",
+      "day_ahead": "This day has not come yet. Choose today or an earlier day.",
+      "missing": {
+        "contact": "Choose a person.",
+        "account": "Choose an account."
+      }
+    },
+    "lend": {
+      "open": "I lent or borrowed",
+      "title": "Lent or borrowed",
+      "way": "Lent or borrowed",
+      "ways": {
+        "lent": "I lent money",
+        "borrowed": "I borrowed money"
+      },
+      "who": {
+        "lent": "To whom?",
+        "borrowed": "From whom?"
+      },
+      "amount": "How much?",
+      "account": {
+        "lent": "From which account?",
+        "borrowed": "Into which account?"
+      },
+      "old": "None, it is an old loan",
+      "old_hint": "No balance changes.",
+      "only_old": "No balance changes: you may not record money in an account here.",
+      "day": "When?",
+      "due": "To be paid back by",
+      "note": "Note",
+      "save": "Record it",
+      "done": {
+        "lent": "Recorded. What {name} owes you is in the list.",
+        "borrowed": "Recorded. What you owe {name} is in the list."
+      },
+      "happens": {
+        "title": "What happens",
+        "start": "Fill in how much, and with whom. You see here what changes.",
+        "old": "No balance changes. It is only written down.",
+        "lent": {
+          "account": "{account} goes down by {amount}.",
+          "owed": "{name} owes you {amount} until it is paid back, all at once or in parts.",
+          "owed_unnamed": "You are owed {amount} until it is paid back, all at once or in parts.",
+          "apart": "It does not count as spending."
+        },
+        "borrowed": {
+          "account": "{account} goes up by {amount}.",
+          "owed": "You owe {name} {amount} until you pay it back, all at once or in parts.",
+          "owed_unnamed": "You owe {amount} until you pay it back, all at once or in parts.",
+          "apart": "It does not count as income."
+        }
+      },
+      "unsure": {
+        "lost": "No answer came back, so it may be recorded. Try again as it is: it is not recorded twice. If you want to change something first, look at the list.",
+        "running": "The first attempt is still being saved. Wait a moment, then try again as it is: it is not recorded twice.",
+        "stuck": "Something went wrong on our side, and it may be recorded. Look at the list first. If it is not there, record it as a new one.",
+        "look": "Open the list in a new tab",
+        "again": "It is not there, record it"
+      }
+    },
+    "loan": {
+      "gone": "This loan is not here any more.",
+      "with": "Person",
+      "pay": {
+        "lent": "Paid back",
+        "borrowed": "I paid back"
+      },
+      "amount": {
+        "lent": "You lent",
+        "borrowed": "You borrowed"
+      },
+      "account": {
+        "lent": "From the account",
+        "borrowed": "Into the account"
+      },
+      "no_account": "None: no balance changed",
+      "hidden": "An account you cannot see",
+      "cancel": {
+        "action": "Cancel this loan",
+        "title": "Cancel this loan?",
+        "text": "Do this when it was recorded by mistake. The money goes back in the balance, and nobody owes it any more. This cannot be undone.",
+        "text_old": "Do this when it was written down by mistake. Nobody owes it any more.",
+        "done": "The loan is cancelled.",
+        "not": {
+          "paid": "It cannot be cancelled, because something was paid back or waits to be counted. Take that payment off first.",
+          "hidden": "It cannot be cancelled by you, because the money moved in an account you cannot see. Ask the person who recorded it."
+        }
+      }
+    }
+  },
+  "errors": {
+    "codes": {
+      "loan_needs_approval": "This workspace wants an approval for this amount first, so the loan cannot be recorded this way.",
+      "loan_transaction_hidden": "This money moved in an account you cannot see. Somebody who sees it has to cancel the loan.",
+      "loan_is_recorded": "This loan is recorded in an account, so its person, its direction and its currency stay as they are. Cancel the loan and record it again."
+    }
+  },
+  "modules": {
+    "people_ledger": {
+      "name": "People",
+      "description": "What you lent and borrowed, and who still owes whom."
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "people_balances": "Who owes whom"
+    }
+  }
+}

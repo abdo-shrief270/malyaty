@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/session/session_providers.dart';
 import '../core/theme/app_theme.dart';
+import '../core/widgets/leaving.dart';
 import 'app_strings.dart';
 import 'feature.dart';
 import 'lock/lock_gate.dart';
@@ -26,9 +27,16 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   /// The app was out of sight, not only behind a dialog of the system.
   bool _away = false;
 
+  /// When what the app shows was last asked for: as it opened, and as somebody came back to it.
+  late DateTime _askedAt;
+
+  /// What can have changed elsewhere is asked for again at most this often.
+  static const _freshFor = Duration(minutes: 5);
+
   @override
   void initState() {
     super.initState();
+    _askedAt = ref.read(clockProvider)();
     // Registered before the navigator's own observer, so it hears the back button first.
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -67,8 +75,26 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     if (state == AppLifecycleState.hidden) _away = true;
     if (state != AppLifecycleState.resumed || !_away) return;
     _away = false;
-    if (ref.read(sessionProvider).isSignedIn) unawaited(ref.read(sessionProvider.notifier).refreshQuietly());
+    if (!ref.read(sessionProvider).isSignedIn) return;
+    unawaited(ref.read(sessionProvider.notifier).refreshQuietly());
+    _askAgain();
   }
+
+  /// Loads again what may have changed on the web or by another member while nobody looked. What is on the screen stays
+  /// until the answers are there. Never under something that is being typed: then the next return does it.
+  void _askAgain() {
+    final now = ref.read(clockProvider)();
+    // `abs`: somebody can set the clock of the phone back.
+    if (now.difference(_askedAt).abs() < _freshFor || _isTyping || isAnythingUnsaved) return;
+    _askedAt = now;
+    ref.invalidate(capabilitiesLoaderProvider);
+    for (final comeBack in ref.read(featuresProvider).returns) {
+      comeBack(ref);
+    }
+  }
+
+  static bool get _isTyping =>
+      FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null;
 
   static Route<void> _invitation(String token) =>
       MaterialPageRoute<void>(builder: (_) => AcceptInvitationScreen(initialToken: token));

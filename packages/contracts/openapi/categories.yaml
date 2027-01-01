@@ -305,7 +305,7 @@ components:
   schemas:
     Category:
       type: object
-      required: [id, parent_id, kind, name, icon, color, budget_group, system_key, is_archived, sort, can, created_at]
+      required: [id, parent_id, kind, name, icon, color, budget_group, system_key, is_counted, is_archived, sort, can, created_at]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
@@ -318,6 +318,12 @@ components:
         system_key:
           type: [string, "null"]
           description: "Set on the categories the app itself records in, such as `card_interest`. They cannot be deleted, archived, moved or changed in kind."
+        is_counted:
+          type: boolean
+          description: >-
+            False on the system categories for money that only changes hands: lent, borrowed, paid back or paid for
+            others. What is recorded in one is neither income nor spending in any report. Leave them out of a picker.
+            Nothing can be put inside one (`422` on `parent_id`).
         is_archived: { type: boolean, description: "Kept for what is recorded in it, not offered for new entries." }
         sort: { type: integer, description: Position inside its group. GET /categories is in this order already. }
         can:

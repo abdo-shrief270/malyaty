@@ -14,7 +14,7 @@ final class FindTransactions extends ReadTool
 
     public function description(): string
     {
-        return 'The transactions that fit all the filters, newest first, with totals of all of them. For sums over a period by category or month use `money_report`.';
+        return 'The transactions that fit all the filters, newest first, with totals of all of them: of the money that moved, so also what was lent, borrowed, paid back or paid for others, which is no spending or income. For sums over a period by category or month use `money_report`.';
     }
 
     protected function permissions(): array

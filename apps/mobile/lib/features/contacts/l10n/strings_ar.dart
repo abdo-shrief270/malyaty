@@ -6,6 +6,7 @@ const Map<String, String> contactsAr = {
   'home.widget.dues_receivable': 'لك عند الناس',
   'home.widget.dues_payable': 'عليك للناس',
   'modules.dues.name': 'لك وعليك',
+  'modules.dues.description': 'ما لك عند الناس وما عليك لهم.',
 
   // The list of contacts
   'contacts.filter': 'ماذا تعرض القائمة',
@@ -254,6 +255,7 @@ const Map<String, String> contactsAr = {
   'dues.error.over_used': 'هذا أكثر من الباقي من المعاملة. ربما تسدّد مبلغًا آخر.',
   'dues.error.over_used_left': 'لم يبقَ من المعاملة غير {amount}، وما عداه يسدّد مبلغًا آخر.',
   'dues.error.used_up': 'لم يبقَ شيء من هذه المعاملة، فهي تسدّد مبلغًا آخر.',
+  'dues.error.in_use': 'هذه المعاملة تخص سلفة أو مصروفًا مقسومًا، لذلك لا تصلح لسداد هذا المبلغ. اختر معاملة أخرى.',
   'dues.error.already_linked': 'هذه المعاملة تسدّد هذا المبلغ بالفعل.',
   'dues.error.in_progress': 'ما زال طلبك الأول قيد الحفظ. انتظر قليلًا ثم حاول مرة أخرى.',
   'dues.error.has_payments': 'دُفع جزء من هذا المبلغ أو توجد دفعة في الانتظار، لذلك لا يمكن إلغاؤه أو حذفه، ولا تغيير جهة الاتصال أو العملة أو كونه لك أو عليك.',

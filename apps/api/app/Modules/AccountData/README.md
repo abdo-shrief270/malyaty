@@ -20,8 +20,9 @@ The panel's audit log keeps what was done, without names and without what an adm
 `PurgeWorkspace` deletes the files, then the row; the foreign keys take everything else along. What Claude cost (`ai_jobs`)
 stays, so that the bill of a past month stays true: without the workspace, and without the person once their account goes. `PurgeUser` empties the row
 in `users` and keeps it, because the records in the workspaces of others point at it: they read "Deleted account".
-`ErasePrivateAccounts` removes their private accounts there. A payment of a shared due and a transfer to a shared account
-keep their amount and day, so that nobody else's numbers change.
+`ErasePrivateAccounts` removes their private accounts there. A payment of a shared due, what was put
+aside for a goal and a transfer to a shared account keep their amount and day, so that nobody else's numbers change. The split of an expense from such an account goes with it; what the
+others owe stays, as dues that members change themselves.
 
 After a restore from a backup, run `php artisan account:purge` before the app opens: the backup may still hold people who
 are gone (`infra/deploy/README.md`, "Backups").

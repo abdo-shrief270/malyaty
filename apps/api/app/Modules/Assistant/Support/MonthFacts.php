@@ -3,6 +3,7 @@
 namespace App\Modules\Assistant\Support;
 
 use App\Modules\Currency\Support\ExchangeRates;
+use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use Carbon\CarbonImmutable;
 
@@ -24,6 +25,9 @@ final class MonthFacts
     private const int CHILDREN = 4;
 
     private const int ROWS = 12;
+
+    /** How many pages of what was put aside for one goal. */
+    private const int PAGES = 3;
 
     /** How far ahead what repeats is looked up. */
     private const int DAYS_AHEAD = 30;
@@ -55,6 +59,8 @@ final class MonthFacts
             'income' => $this->byCategory($api, 'income', $first, $last),
             'months' => $this->trend($api, $first, $last),
             'balances' => $this->balances($api, $first, $last),
+            'budgets' => $this->budgets($api, $month),
+            'goals' => $this->goals($api, $first, $last, $today),
         ];
         // These are about now, which says nothing about a month long ago.
         if ($first >= CarbonImmutable::parse($today)->startOfMonth()->subMonth()) {
@@ -155,6 +161,8 @@ final class MonthFacts
             'next' => array_map(fn (array $due): array => [
                 'owed' => $due['direction'] === 'receivable' ? 'to_the_user' : 'by_the_user',
                 'contact' => $due['contact']['name'], 'title' => $due['title'], 'amount' => $due['remaining'], 'due_on' => $due['due_on'],
+                // No income and no spending when it is paid.
+                ...(in_array($due['kind'], ['loan', 'shared_expense'], true) ? ['kind' => $due['kind']] : []),
                 ...($due['is_overdue'] ? ['days_late' => (int) CarbonImmutable::parse($due['due_on'])->diffInDays($today)] : []),
             ], $dues['data']),
         ];
@@ -182,6 +190,75 @@ final class MonthFacts
         return $projects === null ? null : array_map(fn (array $project): array => [
             'name' => $project['name'], 'contact' => $project['contact']['name'], 'ends_on' => $project['ends_on'], 'since_the_beginning' => $project['amounts'],
         ], array_values($projects['data']));
+    }
+
+    /** @return array<string, mixed>|null the plan of the month, with those closest to their end or beyond it first */
+    private function budgets(InnerApi $api, string $month): ?array
+    {
+        try {
+            $plan = MonthBudgets::of($api, $month, withIds: false);
+        } catch (Refusal $e) {
+            return $e->status === 403 ? null : throw $e;
+        }
+        foreach (['categories', 'projects'] as $list) {
+            usort($plan[$list], fn (array $one, array $other): int => [isset($other['over_by']), (int) ($other['used'] ?? 0)] <=> [isset($one['over_by']), (int) ($one['used'] ?? 0)]);
+            $plan[$list] = array_slice($plan[$list], 0, self::CATEGORIES);
+        }
+        unset($plan['month']);
+
+        return $plan['way'] === 'none' && $plan['projects'] === [] ? null : $plan;
+    }
+
+    /** @return list<array<string, mixed>>|null */
+    private function goals(InnerApi $api, CarbonImmutable $first, CarbonImmutable $last, string $today): ?array
+    {
+        $goals = $this->look($api, 'goals', ['limit' => self::ROWS])['data'] ?? null;
+        if ($goals === null) {
+            return null;
+        }
+        // How far they are is about now, as what is owed is.
+        $isRecent = $first >= CarbonImmutable::parse($today)->startOfMonth()->subMonth();
+        $facts = [];
+        foreach ($goals as $goal) {
+            $aside = $this->putAside($api, $goal, $first->toDateString(), $last->toDateString());
+            $isShown = $isRecent && $goal['status'] !== 'archived';
+            if ($isShown || ($aside !== null && ! $aside->isZero())) {
+                $facts[] = ['name' => $goal['name'], ...($aside === null ? [] : ['put_aside' => $aside->toArray()]), ...($isShown ? ['today' => [
+                    'target' => $goal['target'], 'saved' => $goal['saved'], 'still_to_save' => $goal['missing'], 'part_saved' => $goal['percent'].'%', 'is_reached' => $goal['status'] === 'reached',
+                    'needed_on' => $goal['target_on'], 'needed_each_month' => $goal['suggested_monthly'],
+                ]] : [])];
+            }
+        }
+
+        return $facts === [] ? null : $facts;
+    }
+
+    /**
+     * What was put aside for a goal between two days. Null when that is too long ago to be found.
+     *
+     * @param  array<string, mixed>  $goal
+     */
+    private function putAside(InnerApi $api, array $goal, string $from, string $to): ?Money
+    {
+        $sum = Money::zero($goal['target']['currency']);
+        $cursor = null;
+        for ($page = 0; $page < self::PAGES; $page++) {
+            // The latest day first.
+            $answer = $api->get("goals/{$goal['id']}/contributions", ['limit' => 100, ...($cursor === null ? [] : ['cursor' => $cursor])]);
+            foreach ($answer['data'] as $one) {
+                if ($one['contributed_on'] < $from) {
+                    return $sum;
+                }
+                if ($one['counts'] && $one['contributed_on'] <= $to) {
+                    $sum = $sum->plus(Money::fromArray($one['amount']));
+                }
+            }
+            if (($cursor = $answer['meta']['next_cursor'] ?? null) === null) {
+                return $sum;
+            }
+        }
+
+        return null;
     }
 
     /**

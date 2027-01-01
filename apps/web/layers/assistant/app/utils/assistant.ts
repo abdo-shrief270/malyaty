@@ -14,6 +14,11 @@ const places: Record<LinkType, (id: string, card: ActionCard) => string> = {
     const day = card.rows.find((row) => row.type === 'date')?.value
     return typeof day === 'string' ? `/app/time?week=${day}` : '/app/time'
   },
+  // A budget has no page of its own: the month shows all of them.
+  budget: () => '/app/budgets',
+  goal: (id) => `/app/goals/${id}`,
+  loan: (id) => `/app/people/loans/${id}`,
+  shared_expense: (id) => `/app/shared-expenses/${id}`,
 }
 /** Where the thing a card made or changed is, as a path without the language prefix. Null for a kind this app does not know yet. */
 export const placeOf = (card: ActionCard): string | null => (card.link ? (places[card.link.type]?.(card.link.id, card) ?? null) : null)

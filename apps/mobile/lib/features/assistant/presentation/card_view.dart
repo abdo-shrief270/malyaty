@@ -62,6 +62,10 @@ class CardView extends ConsumerWidget {
       ),
       _ => (LucideIcons.circleAlert, AppColors.danger, context.t('assistant.card.failed')),
     };
+    final features = card.featureKeys.map((key) => moduleName(context.strings, key));
+    final name = card.summary == null && features.isNotEmpty
+        ? features.join(context.t('common.list_separator'))
+        : card.name;
     final open = action.status == ActionStatus.done ? linkAction(context, card.link) : null;
     final error = action.error;
     return AppCard(
@@ -89,7 +93,7 @@ class CardView extends ConsumerWidget {
                             style: TextStyle(fontWeight: FontWeight.w600, color: color),
                           ),
                           const TextSpan(text: ' · '),
-                          TextSpan(text: isolated(card.name)),
+                          TextSpan(text: isolated(name)),
                         ],
                       ),
                     ),
@@ -102,7 +106,7 @@ class CardView extends ConsumerWidget {
                   onPressed: open,
                   child: Text(
                     context.t('assistant.card.open'),
-                    semanticsLabel: context.t('assistant.card.open_named', {'name': card.name}),
+                    semanticsLabel: context.t('assistant.card.open_named', {'name': name}),
                   ),
                 ),
             ],

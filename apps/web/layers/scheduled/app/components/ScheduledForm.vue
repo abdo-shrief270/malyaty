@@ -156,7 +156,7 @@ async function toFirstError(): Promise<void> {
 
 // --- the next days, before it is saved ------------------------------------------------------------------------------------
 const preview = shallowRef<SchedulePreview | null>(null)
-const previewOf = computed(() => (problems.value.interval || problems.value.day || problems.value.ends_on || problems.value.times ? '' : JSON.stringify(schedule.value)))
+const previewOf = computed(() => (problems.value.interval || problems.value.day || problems.value.ends_on || problems.value.times ? '' : JSON.stringify({ asked: schedule.value, kept: keepsDays.value ? props.item!.schedule : null })))
 let timer: number | undefined
 let asks = 0
 watch(
@@ -167,8 +167,9 @@ watch(
     if (!body) return void (preview.value = null)
     timer = window.setTimeout(async () => {
       // It only helps: without an answer the form is just as good.
-      const answer = await api.post<ApiData<SchedulePreview>>('/scheduled-items/preview', JSON.parse(body)).catch(() => null)
-      if (ask === asks) preview.value = answer?.data ?? null
+      const { asked, kept } = JSON.parse(body) as { asked: ScheduleInput; kept: ScheduledItem['schedule'] | null }
+      const answer = await api.post<ApiData<SchedulePreview>>('/scheduled-items/preview', asked).catch(() => null)
+      if (ask === asks) preview.value = answer && kept ? restOf(answer.data, kept) : (answer?.data ?? null)
     }, 350)
   },
   { immediate: true },

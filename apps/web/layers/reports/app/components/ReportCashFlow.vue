@@ -17,9 +17,10 @@ const words = useReportWords(props.of)
 const links = useReportLinks()
 const report = useReport<CashFlowReport>('cash-flow', props.of)
 
-const parts = ['opening_balances', 'income', 'expense', 'moved_in', 'moved_out', 'rate_difference'] as const
+const parts = ['opening_balances', 'income', 'expense', 'loans_in', 'loans_out', 'moved_in', 'moved_out', 'rate_difference'] as const
 type Part = (typeof parts)[number]
 const alwaysThere: Part[] = ['income', 'expense']
+const goesOut: Part[] = ['expense', 'loans_out', 'moved_out']
 const isEmpty = (flow: CashFlow): boolean => parts.every((part) => !flow[part].amount)
 const buckets = useBuckets(() => report.data.value, props.of.today, isEmpty)
 
@@ -44,7 +45,7 @@ const sentence = computed(() => {
 })
 
 /** The amount as it adds to the balance: what went out below zero. */
-const signed = (part: Part, money: Money): Money => (part === 'expense' || part === 'moved_out' ? { ...money, amount: -money.amount } : money)
+const signed = (part: Part, money: Money): Money => (goesOut.includes(part) ? { ...money, amount: -money.amount } : money)
 const nameOf = (part: Part): string => t(`reports.cash_flow.${part}${part === 'rate_difference' && isMissing.value ? '_missing' : ''}`)
 
 /** Only income and expenses have a list of just what they are made of: one of transfers has both directions in it. */
@@ -53,7 +54,7 @@ const entries = (part: Part, days: Days): string | undefined => (part === 'incom
 const linesOf = (flow: CashFlow, days: Days, all: boolean) =>
   parts
     .filter((part) => flow[part].amount || (all && alwaysThere.includes(part)))
-    .map((part) => ({ part, name: nameOf(part), money: signed(part, flow[part]), plus: part !== 'rate_difference' && part !== 'expense' && part !== 'moved_out', to: entries(part, days) }))
+    .map((part) => ({ part, name: nameOf(part), money: signed(part, flow[part]), plus: part !== 'rate_difference' && !goesOut.includes(part), to: entries(part, days) }))
 
 // Without a filter only an account that somebody else hides can be on the other side.
 const hasHidden = computed(() => !props.of.narrowed.value.account && !!report.data.value && [report.data.value, ...report.data.value.buckets.map((bucket) => ({ totals: bucket }))].some(({ totals }) => totals.moved_in.amount || totals.moved_out.amount))
@@ -94,7 +95,10 @@ const hasBelow = computed(() => columns.value.some((column) => column.bars.some(
               <dd class="text-amount text-ink"><ReportAmount :money="report.data.value.totals.start_balance" /></dd>
             </div>
             <div v-for="line in linesOf(report.data.value.totals, report.data.value.period, true)" :key="line.part" class="flex min-h-14 flex-wrap items-center justify-between gap-x-4 py-1.5" :data-step="line.part">
-              <dt class="min-w-0 text-body text-ink">{{ line.name }}</dt>
+              <dt class="min-w-0 text-body text-ink">
+                {{ line.name }}
+                <span v-if="line.part === 'loans_in' || line.part === 'loans_out'" class="block text-caption text-muted">{{ t(`reports.cash_flow.${line.part}_hint`) }}</span>
+              </dt>
               <dd class="max-w-full text-amount text-ink"><ReportAmount :money="line.money" :plus="line.plus" :to="line.to" :label="t('reports.trend.link', { name: line.name, bucket: words.days(report.data.value.period), amount: words.money(line.money) })" /></dd>
             </div>
             <div class="flex min-h-14 flex-wrap items-center justify-between gap-x-4 py-1.5" data-step="end_balance">

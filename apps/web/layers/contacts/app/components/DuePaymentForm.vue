@@ -67,6 +67,8 @@ onMounted(() => void accounts.load())
 
 const account = computed(() => accounts.find(draft.account))
 const accountCurrency = computed(() => account.value?.currency ?? null)
+/** What is paid back is neither income nor spending: the API has a category of its own for it. */
+const isApart = computed(() => props.due.kind === 'loan' || props.due.kind === 'shared_expense')
 const asksPaid = computed(() => !!accountCurrency.value && accountCurrency.value !== props.due.amount.currency)
 const takesRate = computed(() => !!accountCurrency.value && accountCurrency.value !== base.value)
 const rate = ref<TypedRate | null>(null)
@@ -335,7 +337,8 @@ function saveAsNew(): void {
         </UiField>
         <UiNotice v-if="isAhead" data-testid="ahead">{{ t('dues.pay.ahead') }}</UiNotice>
       </div>
-      <CategoryPicker v-if="can('categories.view')" v-model="draft.category" :kind="isIncoming ? 'income' : 'expense'" :label="t('dues.pay.category')" :error="form.fieldError('category_id')" />
+      <p v-if="isApart" class="text-body text-muted" data-testid="payment-apart">{{ t(`dues.pay.apart.${due.direction}`) }}</p>
+      <CategoryPicker v-else-if="can('categories.view')" v-model="draft.category" :kind="isIncoming ? 'income' : 'expense'" :label="t('dues.pay.category')" :error="form.fieldError('category_id')" />
       <UiInput v-model="draft.note" :label="t('dues.pay.note')" :hint="t('dues.pay.note_hint', { title: isolate(due.title) })" name="description" autocomplete="off" :maxlength="500" :error="form.fieldError('description')" />
     </div>
 

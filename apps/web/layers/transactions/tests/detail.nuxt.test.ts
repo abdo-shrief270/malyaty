@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { fail } from '../../../tests/support/fake-api'
+import type { Transaction } from '#layers/transactions/app/types/transactions'
+import { fail, ok } from '../../../tests/support/fake-api'
 import { isolateTests, settle } from '../../../tests/support/nuxt'
 import { ids as accountIds } from '../../accounts/tests/fixtures/accounts'
+import { ids as contactIds } from '../../contacts/tests/fixtures/contacts'
 import * as data from './fixtures/transactions'
-import { TransactionsApi, viewer } from './support/transactions-api'
+import { everyKey, TransactionsApi, viewer } from './support/transactions-api'
 import { arrive, holdAnswers, loseAnswers, onFixtureDay, openPage, toShop } from './support/view'
 
 // One transaction, under /app/transactions/<id>.
@@ -16,6 +18,11 @@ const of = (id: string) => `${path}/${id}`
 const only = (...transactions: (typeof data.transactions)[number][]) => {
   const api = new TransactionsApi()
   api.transactions = transactions
+  return api
+}
+const onlyFor = (keys: string[], transaction: Transaction) => {
+  const api = new TransactionsApi([...everyKey, ...keys])
+  api.transactions = [transaction]
   return api
 }
 const find = (id: string) => data.transactions.find((item) => item.id === id)!
@@ -76,13 +83,58 @@ describe('what it shows', () => {
     expect(view.text('worth')).toContain('1 EGP = 0.0205 USD')
   })
 
-  it('says why it was cancelled, where it came from, and what holds it', async () => {
-    const view = await openPage(of(ids.twice), only({ ...find(ids.twice), source: 'template', in_use_by: { module: 'budgets', message: 'A plan needs it.' } }))
+  const held = { in_use_by: { module: 'dues', message: 'It pays an amount owed. Cancel it first.' } }
+  it('says what holds it', async () => {
+    const view = await openPage(of(ids.lunch), only({ ...find(ids.lunch), ...held }))
+    expect(view.text('in-use')).toBe('It pays an amount owed. Cancel it first.')
+  })
+
+  it('says nothing of it once it is cancelled', async () => {
+    const view = await openPage(of(ids.twice), only({ ...find(ids.twice), ...held }))
+    expect(view.text('void-reason')).toContain('Recorded twice')
+    expect(view.has('in-use')).toBe(false)
+  })
+
+  it('says why it was cancelled, and where it came from', async () => {
+    const view = await openPage(of(ids.twice), only({ ...find(ids.twice), source: 'template' }))
     expect(view.text('void-reason')).toContain('Recorded twice')
     expect(view.text('source')).toBe('From a template')
-    expect(view.text('in-use')).toBe('A plan needs it.')
     expect(view.has('do-void')).toBe(false)
     expect(view.has('do-post')).toBe(false)
+  })
+
+  it('leads from the money of a loan or a shared expense to that', async () => {
+    const lent: Transaction = { ...find(ids.lunch), contact: { id: contactIds.ahmed, name: 'Ahmed' }, in_use_by: { module: 'people_ledger', message: 'It belongs to a loan.' } }
+    const api = onlyFor(['people_ledger.view', 'dues.view'], lent)
+    const loan = (own: string, transaction: string | null) => ({ id: own, transaction: transaction && { transaction_id: transaction } })
+    api.on('GET', '/loans', ({ query }) => (query.get('cursor') ? ok({ data: [loan('01jloan2', ids.lunch)], meta: { next_cursor: null } }) : ok({ data: [loan('01jloan1', null)], meta: { next_cursor: 'more' } })))
+    const view = await openPage(of(ids.lunch), api)
+    expect(view.text('in-use')).toContain('It belongs to a loan.')
+    expect(api.calls('GET', '/loans')).toHaveLength(0)
+    await view.press('open-holder')
+    await arrive('/en/app/people/loans/01jloan2')
+    expect(Object.fromEntries(api.calls('GET', '/loans')[0]!.query)).toMatchObject({ 'filter[contact_id]': contactIds.ahmed })
+  })
+
+  it('says so when what holds it is not found', async () => {
+    const api = onlyFor(['shared_expenses.view', 'dues.view'], { ...find(ids.lunch), in_use_by: { module: 'shared_expenses', message: 'It is split.' } })
+    api.on('GET', '/shared-expenses', ok({ data: [], meta: { next_cursor: null } }))
+    const view = await openPage(of(ids.lunch), api)
+    await view.press('open-holder')
+    expect(view.text('holder-error')).toContain('It was not found')
+    expect(Object.fromEntries(api.calls('GET', '/shared-expenses')[0]!.query)).toMatchObject({ 'filter[transaction_id]': ids.lunch })
+  })
+
+  it.each<[string, boolean, Transaction, string[]]>([
+    ['a cost', true, find(ids.lunch), ['shared_expenses.create', 'dues.create']],
+    ['a cost, where splitting does not exist,', false, find(ids.lunch), []],
+    ['money that came in', false, find(ids.salary), ['shared_expenses.create', 'dues.create']],
+    ['what waits', false, find(ids.waiting), ['shared_expenses.create', 'dues.create']],
+    ['what is split already', false, { ...find(ids.lunch), in_use_by: { module: 'shared_expenses', message: 'It is split.' } }, ['shared_expenses.create', 'dues.create']],
+  ])('offers to split what can be split: %s %s', async (_name, isOffered, transaction, keys) => {
+    const view = await openPage(of(transaction.id), onlyFor(keys, transaction))
+    expect(view.has('do-split')).toBe(isOffered)
+    if (isOffered) expect(view.get('do-split').attributes('href')).toBe(`/en/app/shared-expenses/new?transaction=${transaction.id}`)
   })
 
   it('has no actions for a viewer', async () => {

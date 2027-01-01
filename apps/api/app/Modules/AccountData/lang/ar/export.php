@@ -27,5 +27,10 @@ return [
         'tagline' => 'السطر تحت الاسم', 'total' => 'الإجمالي', 'worked_by' => 'عمل عليها',
         // Messages to us.
         'answer' => 'الرد', 'answered_at' => 'وقت الرد',
+        // Shared expenses.
+        'group_label' => 'المجموعة', 'own_part' => 'حصتك', 'shared_expense_id' => 'معرّف المصروف المشترك',
+        // Budgets and goals.
+        'counts_from' => 'يسري من', 'goal' => 'الهدف', 'percent' => 'النسبة من الدخل', 'period' => 'المدة', 'rollover' => 'يُرحّل المتبقي',
+        'saved' => 'المدخر', 'target' => 'المبلغ المستهدف', 'target_on' => 'التاريخ المستهدف',
     ],
 ];

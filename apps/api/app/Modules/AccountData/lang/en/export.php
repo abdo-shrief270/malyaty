@@ -27,5 +27,10 @@ return [
         'tagline' => 'Line under the name', 'total' => 'Total', 'worked_by' => 'Worked by',
         // Messages to us.
         'answer' => 'Answer', 'answered_at' => 'Answered at',
+        // Shared expenses.
+        'group_label' => 'Group', 'own_part' => 'Your part', 'shared_expense_id' => 'Shared expense ID',
+        // Budgets and goals.
+        'counts_from' => 'Counts from', 'goal' => 'Goal', 'percent' => 'Percent of the income', 'period' => 'Period', 'rollover' => 'Carries over',
+        'saved' => 'Saved', 'target' => 'Target', 'target_on' => 'Target date',
     ],
 ];

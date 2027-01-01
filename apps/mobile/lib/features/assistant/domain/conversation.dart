@@ -231,6 +231,12 @@ class ActionCard {
 
   String get name => summary ?? title;
 
+  /// Keys of the features it switches on or off. Such a card has no summary: only the app knows what they are called.
+  List<String> get featureKeys => [
+    for (final row in rows)
+      if (row.type == 'feature' && row.value != null) '${row.value}',
+  ];
+
   bool get hasMoney => amount != null || rows.any((row) => row.type == 'money');
 }
 

@@ -7,7 +7,7 @@ const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const router = useRouter()
-const { can } = useCapabilities()
+const { can, capabilities } = useCapabilities()
 const claude = useClaude()
 const waiting = useAssistantDraft()
 const talk = useChat()
@@ -29,7 +29,9 @@ const isReady = ref(claude.isLoaded.value)
 const chatsOpen = ref(false)
 const box = useTemplateRef<{ focus: () => void }>('box')
 
-const starters = ['spent', 'food', 'owed', 'account'] as const
+/** Who plans their spending is asked about the plan. */
+const hasBudget = computed(() => can('budgets.view') && capabilities.value?.workspace.budget_mode !== 'none')
+const starters = computed(() => ['spent', hasBudget.value ? 'budget' : 'food', 'owed', 'account'] as const)
 const messages = computed(() => chat.value?.messages ?? [])
 const isEmpty = computed(() => !messages.value.length && sending.value === null)
 // Agreed before, and taken back in another tab: the chats are gone then as well.

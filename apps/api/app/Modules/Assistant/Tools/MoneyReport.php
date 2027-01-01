@@ -16,7 +16,7 @@ final class MoneyReport extends ReadTool
 
     public function description(): string
     {
-        return 'Sums of a period in the base currency. "by_category": spending or income by category, with the total of the period before. "over_time": income and spending for each week or month. "cash_flow": what came in and went out, with the balances. Use it for every question about how much, never add up transactions yourself.';
+        return 'Sums of a period in the base currency. "by_category": spending or income by category, with the total of the period before. "over_time": income and spending for each week or month. "cash_flow": what came in and went out, with the balances. Money lent, borrowed or paid back, and what was paid for others, is only in "cash_flow", as `loans_in` and `loans_out`. Use it for every question about how much, never add up transactions yourself.';
     }
 
     protected function permissions(): array

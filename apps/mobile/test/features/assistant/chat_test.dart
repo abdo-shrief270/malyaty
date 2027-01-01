@@ -112,6 +112,24 @@ void main() {
     expect(key('card-dismissed'), findsOneWidget);
   });
 
+  testWidgets('the line that stays names the feature a card switched on', (tester) async {
+    final h = AssistantHarness(language: 'en');
+    await h.openEarlier(tester, [
+      _asked,
+      _card(
+        actionJson(
+          title: 'Switch on',
+          amount: null,
+          summary: null,
+          done: 'Switched on',
+          rows: [rowJson('Feature', 'feature', 'contacts')],
+        ),
+      ),
+    ]);
+    await tapVisible(tester, key('card-confirm'));
+    expect(find.textContaining('Switched on · \u2068Contacts\u2069', findRichText: true), findsOneWidget);
+  });
+
   testWidgets('a dangerous card can be kept, and says what it did', (tester) async {
     final h = AssistantHarness(language: 'en');
     await h.openEarlier(tester, [

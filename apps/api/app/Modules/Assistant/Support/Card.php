@@ -4,6 +4,7 @@ namespace App\Modules\Assistant\Support;
 
 use App\Modules\Assistant\Models\ProposedAction;
 use App\Modules\Kernel\Money\Money;
+use Carbon\CarbonImmutable;
 
 /**
  * What the member sees before they approve, made from what the API answered when it was tried, never from what Claude says.
@@ -26,6 +27,8 @@ final class Card
     private const array VERBS = [
         'remove_expense' => 'remove', 'remove_income' => 'remove', 'remove_transfer' => 'remove', 'skip_scheduled' => 'skip',
         'issue_invoice' => 'issue', 'send_invoice' => 'send', 'cancel_invoice' => 'cancel_invoice', 'feature_on' => 'switch_on', 'feature_off' => 'switch_off',
+        'take_back' => 'remove',
+        'cancel_loan' => 'cancel_loan', 'remove_split' => 'remove_split', 'cancel_split' => 'remove',
     ];
 
     /** @param  string  $title  a key of lang/<locale>/cards.php `titles`. Those with `delete_` say so on the button too */
@@ -92,7 +95,7 @@ final class Card
      * A line of the card. One without a value is left out, and so is a change that changes nothing.
      *
      * @param  string  $label  a key of `labels`
-     * @param  string  $type  `text`; `money` as { amount, currency }; `date` as Y-m-d; `feature`, a key of a module; `rhythm` as [frequency, interval]; `duration` in minutes; or `choice` and `choices`, keys of `choices.<label>`
+     * @param  string  $type  `text`; `money` as { amount, currency }; `date` as Y-m-d; `feature`, a key of a module; `rhythm` as [frequency, interval]; `duration` in minutes; `month` as Y-m; or `choice` and `choices`, keys of `choices.<label>`
      * @param  mixed  $was  the value before
      */
     public function row(string $label, mixed $value, string $type = 'text', mixed $was = null): self
@@ -161,7 +164,7 @@ final class Card
             'note' => $this->data['note'] === null ? null : __('assistant::cards.notes.'.$this->data['note']),
             'rows' => array_map(fn (array $row): array => [
                 'label' => __('assistant::cards.labels.'.$row['label']),
-                'type' => in_array($row['type'], ['choice', 'choices', 'rhythm', 'duration'], true) ? 'text' : $row['type'],
+                'type' => in_array($row['type'], ['choice', 'choices', 'rhythm', 'duration', 'month'], true) ? 'text' : $row['type'],
                 'value' => self::words($row, $row['value']),
                 'was' => self::words($row, $row['was']),
             ], $this->data['rows']),
@@ -180,6 +183,7 @@ final class Card
             $row['type'] === 'choices' && is_array($value) => implode(app()->getLocale() === 'ar' ? '، ' : ', ', array_map($word, $value)),
             $row['type'] === 'rhythm' && is_array($value) => trans_choice('assistant::cards.rhythm.'.$value[0], (int) $value[1]),
             $row['type'] === 'duration' && is_int($value) => self::duration($value),
+            $row['type'] === 'month' && is_string($value) => CarbonImmutable::parse($value.'-01')->settings(['locale' => app()->getLocale()])->translatedFormat('F Y'),
             default => $value,
         };
     }

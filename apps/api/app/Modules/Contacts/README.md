@@ -47,8 +47,9 @@ more than its own amount together; one in another currency than the due pays tha
 |---|---|
 | Pay a due with money that moves now (a bill, a claim) | `Actions\RecordDuePayment::handle($due, ['account_id' => ..., 'occurred_on' => ...])`: all that is left, or `amount`. It records the income or the expense with the contact of the due |
 | Pay it with a transaction that is there (an import, a bank's message) | `Actions\LinkDuePayment::handle($due, $transactionId, $amount)`. The acting member has to see the transaction. It gets the contact of the due, and its only line the project, when it has none and the member may change it. Without an amount: the smaller of what is left of the two, in one currency |
-| It was the wrong due | `Actions\RemoveDuePayment::handle($due, $paymentId)`. The transaction stays as it is, in the balance too |
+| It was the wrong due | `Actions\RemoveDuePayment::handle($due, $paymentId)`. The transaction stays as it is, in the balance too, without the category that linking gave it (`due_payments.gave_category`), if the acting member sees it |
 | The payments of a due | `$due->payments()`, with `$due->waiting()` and `$due->unpaid()`. Somebody who does not see the transaction of one is not told which it is, its account, or who made it: `Http\Resources\DuePaymentResource`. Amount, day, status and `created_at` are for everybody who sees the due |
+| A category for payments nobody chose one for (money that comes back is no income) | `Support\PaymentCategories::register(Due::LOAN, Due::RECEIVABLE, $systemKey)` in `boot()`. A linked transaction gets it when its only line has none and all of it pays the due |
 | A status of your own (`invoices.status`) | Listen to `Events\DueSettledAmountChanged`: every change of what is settled, in the same database transaction. `due.settled` alone says nothing of a part, or of a payment that is taken back |
 
 None of them checks a permission. Look at the `status` of the transaction afterwards: a rule can hold it back.
@@ -63,10 +64,15 @@ None of them checks a permission. Look at the `status` of the transaction afterw
 - **The transaction keeps** type, account, amount, currency and contact while it pays a due (`409 transaction_in_use`,
   module `contacts`). Day, rate, words, categories and tags may change. It can be voided, and a draft be deleted, which
   takes the payment along.
+- **A transaction that makes a debt pays none.** The module that keeps one (the money of a loan, an expense that is split)
+  listens to `eloquent.creating: DuePayment` and refuses it with `409 transaction_in_use`.
 - **The activity log does not say who paid from a private account.** The payment, the change of the due that follows when it
   is posted or voided, and taking it off have no actor when the owner of a private transaction does it. Somebody else who
   takes it off is named. A listener to `DueSettledAmountChanged` that writes an entry of its own must not name the acting
-  member either.
+  member either. A due whose money moved in somebody's private account is changed, cancelled and deleted without an actor,
+  whoever does it: the module of its kind says which with `Support\PrivateMoney::register(Due::LOAN, fn (Due $due) => ...)`
+  in `boot()`. Your own module says so when it makes, changes or cancels a due because of a private transaction:
+  `withoutActor: true`.
 
 ### Lock order
 

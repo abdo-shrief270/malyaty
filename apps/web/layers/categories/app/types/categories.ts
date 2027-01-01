@@ -15,6 +15,8 @@ export interface Category {
   budget_group: BudgetGroup | null
   /** Set on the categories the app itself records in. */
   system_key: string | null
+  /** False where money only changes hands (lent, paid back): neither income nor spending, and no choice in a picker. */
+  is_counted: boolean
   is_archived: boolean
   sort: number
   can: { update: boolean; archive: boolean; delete: boolean }

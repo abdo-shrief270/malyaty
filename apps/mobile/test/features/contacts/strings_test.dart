@@ -56,6 +56,7 @@ void main() {
       'nav.dues',
       for (final direction in DueDirection.values) 'home.widget.dues_${direction.name}',
       'modules.dues.name',
+      'modules.dues.description',
       for (final role in ContactRole.values) ...['contacts.role.${role.name}', 'contacts.only.${role.name}'],
       for (final direction in DueDirection.values)
         for (final key in ['', 'total_', 'total_paid_', 'empty_', 'pay.']) 'dues.$key${direction.name}',
@@ -117,7 +118,7 @@ void main() {
       ).allMatches(route))
         match.group(1)!,
     }.difference({'transaction_id'});
-    expect(codes, hasLength(13));
+    expect(codes, hasLength(14));
     for (final language in ['ar', 'en']) {
       final strings = AppStrings(Locale(language), FeatureIndex(featureRegistry).strings);
       final said = {

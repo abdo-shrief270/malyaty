@@ -21,7 +21,7 @@
     },
     "consent": {
       "title": "Claude reads what you send",
-      "sent": "Your messages and photos go to Anthropic, the company that makes Claude, with the data needed to answer: accounts, amounts, what is owed and what repeats, descriptions, notes, contacts, projects, time and invoices.",
+      "sent": "Your messages and photos go to Anthropic, the company that makes Claude, with the data needed to answer: accounts, amounts, budgets, goals, what is owed and what repeats, loans between people and shared costs, descriptions, notes, contacts, projects, time and invoices.",
       "asks": "Claude cannot save, change or delete anything without you. You approve each step.",
       "undo": "You can stop this and delete your chats in Settings.",
       "more": "More in the privacy policy"

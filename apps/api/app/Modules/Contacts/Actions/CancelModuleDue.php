@@ -13,8 +13,9 @@ final class CancelModuleDue
 {
     public function __construct(private readonly DueBook $dues) {}
 
-    public function handle(Due $due): Due
+    /** @param  bool  $withoutActor  as in CreateModuleDue */
+    public function handle(Due $due, bool $withoutActor = false): Due
     {
-        return $this->dues->change($due->id, fn (Due $due) => $due->status = Due::CANCELLED);
+        return $this->dues->change($due->id, fn (Due $due) => $due->status = Due::CANCELLED, $withoutActor);
     }
 }

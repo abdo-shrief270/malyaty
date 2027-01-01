@@ -151,6 +151,11 @@ async function confirm(): Promise<void> {
 const nameOf = (account: { name: string } | null): string => account?.name ?? t('transactions.hidden_account')
 const canOpen = (account: { id: string } | null): boolean => !!account && !!accounts.find(account.id)
 onMounted(() => void accounts.load())
+/** A cost that others can pay their part of: the API takes one that counts, in one category, that nothing else needs. */
+const canSplit = computed(() => {
+  const transaction = shown.value
+  return !!transaction && can('shared_expenses.create') && can('dues.create') && transaction.can.update && transaction.type === 'expense' && transaction.status === 'posted' && transaction.lines.length === 1 && !transaction.in_use_by
+})
 const hasActions = computed(() => shown.value && (Object.values(shown.value.can).some(Boolean) || can('transactions.create')))
 const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
 </script>
@@ -170,6 +175,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
           <UiButton v-if="shown.can.post" size="sm" :loading="running === 'post'" :disabled="doing.pending.value" data-testid="do-post" @click="run('post')">{{ t('transactions.actions.post') }}</UiButton>
           <UiButton v-if="shown.can.submit" variant="secondary" size="sm" :loading="running === 'submit'" :disabled="doing.pending.value" data-testid="do-submit" @click="run('submit')">{{ t('transactions.actions.submit') }}</UiButton>
           <UiButton v-if="shown.can.update" variant="secondary" size="sm" :to="localePath(`/app/transactions/${id}/edit`)" data-testid="do-edit">{{ t('common.edit') }}</UiButton>
+          <UiButton v-if="canSplit" variant="secondary" size="sm" icon="split" :to="localePath({ path: '/app/shared-expenses/new', query: { transaction: id } })" data-testid="do-split">{{ t('transactions.actions.split') }}</UiButton>
           <UiButton v-if="can('transactions.create')" variant="secondary" size="sm" :to="localePath({ path: '/app/transactions/templates/new', query: { from: id } })" data-testid="do-template">{{ t('transactions.templates.make') }}</UiButton>
           <UiButton v-if="shown.can.void" variant="secondary" size="sm" data-testid="do-void" @click="question('void')">{{ t('transactions.actions.void') }}</UiButton>
           <UiButton v-if="shown.can.delete" variant="secondary" size="sm" data-testid="do-delete" @click="question('remove')">{{ t('transactions.actions.delete') }}</UiButton>
@@ -181,7 +187,8 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
         {{ t('transactions.stale') }}
         <template #action><UiButton variant="secondary" size="sm" @click="retry(record.refresh)">{{ t('states.retry') }}</UiButton></template>
       </UiNotice>
-      <UiNotice v-if="shown.in_use_by" data-testid="in-use">{{ shown.in_use_by.message }}</UiNotice>
+      <!-- Of a cancelled one the API still says to cancel it. -->
+      <TransactionHolder v-if="shown.status !== 'void'" :transaction="shown" />
 
       <div class="grid items-start gap-[22px] lg:grid-cols-2">
         <UiCard as="div">

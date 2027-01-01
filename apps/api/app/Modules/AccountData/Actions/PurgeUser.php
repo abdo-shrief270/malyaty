@@ -38,6 +38,8 @@ final class PurgeUser
             }
             // What Claude cost stays in the bill, and no longer says for whom or where.
             DB::table('ai_jobs')->where('user_id', $userId)->update(['user_id' => null, 'workspace_id' => null]);
+            // What only their own spending reached.
+            DB::table('budget_alerts')->where('for_user_id', $userId)->delete();
             $user->tokens()->delete();
             DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             // Invitations to their address that they never accepted.
