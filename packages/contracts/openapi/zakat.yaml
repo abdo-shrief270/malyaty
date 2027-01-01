@@ -112,11 +112,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
           description: >-
-            `zakat_has_payments`: something was paid of the one for this day already. `metal_price_missing`: no price of gold or silver is known, so there is no nisab. `exchange_rate_missing`: with
-            the `currencies` that cannot be converted. `idempotency_in_progress`.
+            `zakat_has_payments`: something was paid of the one for this day already. `metal_price_missing`: no price of gold or silver is known, for the nisab or for gold that counts. `idempotency_in_progress`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422":
-          description: "`idempotency_key_reused`."
+          description: "`exchange_rate_missing`: something that counts cannot be converted, `details.currencies` says which. Choose that it does not count, or give a rate. `idempotency_key_reused`."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /zakat/calculations:
@@ -169,7 +168,7 @@ paths:
                 account_id: { $ref: "#/components/schemas/Ulid", description: An account the caller sees that is not archived. }
                 amount:
                   $ref: "#/components/schemas/Money"
-                  description: "Above zero, in the currency of the account. Needed when that is not the currency of the workspace; otherwise all that is left when it is left out. Not more than what is left."
+                  description: "Above zero, in the currency of the account. Needed when that is not the currency of the workspace; otherwise all that is left when it is left out. Not more than what is left; in another currency, than it takes to cover that."
                 occurred_on: { type: string, format: date, description: Not after today. Today when it is left out. }
       responses:
         "201":
@@ -253,9 +252,9 @@ components:
         rate_percent: { type: string, enum: ["2.5", "2.577"] }
         due: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Zero below the nisab. Null without one." }
         calendar: { $ref: "#/components/schemas/ZakatCalendar" }
-        due_on: { type: [string, "null"], format: date, description: "The day it is due: the next one, or the last one while it has not been calculated since. Null without `hawl_starts_on`." }
+        due_on: { type: [string, "null"], format: date, description: "The day it is due. The last one that passed while it is not settled (not calculated, or calculated and not paid in full), or else the next one. One that passed more than 30 days before the profile was made is not asked for. Null without `hawl_starts_on`." }
         due_on_hijri: { anyOf: [{ $ref: "#/components/schemas/HijriDate" }, { type: "null" }], description: Also with the gregorian calendar. }
-        calculation: { anyOf: [{ $ref: "#/components/schemas/ZakatCalculation" }, { type: "null" }], description: "The latest one that is kept for `due_on`, or the latest that is not paid in full." }
+        calculation: { anyOf: [{ $ref: "#/components/schemas/ZakatCalculation" }, { type: "null" }], description: "The one that is kept for `due_on`, with what is left to pay. Without a day, the latest one." }
         missing_currencies: { type: array, items: { type: string }, description: Currencies without a rate. What is in them is not counted. }
         without_price: { type: array, items: { type: object, required: [id, name], additionalProperties: false, properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } } }, description: Gold that is not counted because no price is known. }
     ZakatProfile:
