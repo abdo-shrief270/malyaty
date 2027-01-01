@@ -4,13 +4,15 @@ namespace App\Modules\Assistant\Tools;
 
 use App\Modules\Assistant\Support\Card;
 use App\Modules\Assistant\Support\InnerApi;
+use App\Modules\Assistant\Support\MonthBudgets;
 use App\Modules\Assistant\Support\Refusal;
 use App\Modules\Assistant\Support\ToolInput;
 
 final class DeleteRecord extends WriteTool
 {
     private const array PATHS = ['account' => 'accounts', 'category' => 'categories', 'contact' => 'contacts', 'due' => 'dues', 'scheduled' => 'scheduled-items',
-        'project' => 'projects', 'invoice' => 'invoices', 'time_entry' => 'time-entries'];
+        'project' => 'projects', 'invoice' => 'invoices', 'time_entry' => 'time-entries',
+        'budget' => 'budgets', 'goal' => 'goals'];
 
     public function name(): string
     {
@@ -19,12 +21,13 @@ final class DeleteRecord extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares deleting an account, a category, a contact, something owed, something that repeats, a project, an invoice that is still a draft or an entry of time, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead, or a project with its `status`. For a transaction use `remove_transaction`, for an issued invoice `cancel_invoice`.';
+        return 'Prepares deleting an account, a category, a contact, something owed, something that repeats, a project, an invoice that is still a draft or an entry of time, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead, or a project with its `status`. Also takes away a limit of `list_budgets` or a goal. For a transaction use `remove_transaction`, for an issued invoice `cancel_invoice`.';
     }
 
     protected function permissions(): array
     {
-        return ['accounts.delete', 'categories.delete', 'contacts.delete', 'dues.delete', 'scheduled.delete', 'projects.delete', 'invoicing.delete', 'time_tracking.delete'];
+        return ['accounts.delete', 'categories.delete', 'contacts.delete', 'dues.delete', 'scheduled.delete', 'projects.delete', 'invoicing.delete', 'time_tracking.delete',
+            'budgets.delete', 'goals.delete'];
     }
 
     protected function fields(): array
@@ -53,6 +56,16 @@ final class DeleteRecord extends WriteTool
         if ($type === 'invoice') {
             return $card->for($record['contact']['name'])->row('contact', $record['contact']['name'])->row('invoice', $record['number'])->row('project', $record['project']['name'] ?? null)
                 ->row('line', implode(' + ', array_column($record['items'], 'description')));
+        }
+
+        if ($type === 'budget') {
+            $name = $record['category']['name'] ?? MonthBudgets::project($record, $api);
+
+            return $card->note('limit_gone')->for($name)->row($record['category'] === null ? 'project' : 'category', $name)->row('begins_on', $record['period'] === 'total' ? $record['starts_on'] : null, 'date')
+                ->row('ends_on', $record['ends_on'], 'date');
+        }
+        if ($type === 'goal') {
+            return $card->note('goal_gone')->for($record['name'])->row('name', $record['name'])->row('target', $record['target'], 'money')->row('saved', $record['saved'], 'money');
         }
 
         $card->for($record['name'] ?? $record['title'])

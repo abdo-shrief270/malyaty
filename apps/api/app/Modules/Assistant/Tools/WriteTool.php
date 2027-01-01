@@ -47,6 +47,15 @@ abstract class WriteTool extends Tool
         Contact::query()->whereKey($id)->lock('for key share')->first(['id']);
     }
 
+    /**
+     * The turn of Budgets, before the plan is read. Not the whole row as above: whoever deletes a category or a project holds it and then
+     * writes, and this would keep them waiting while it waits for them.
+     */
+    final protected static function holdPlan(): void
+    {
+        Workspace::query()->lock('for no key update')->findOrFail(app(WorkspaceContext::class)->requireId());
+    }
+
     public function definition(): array
     {
         $definition = parent::definition();
