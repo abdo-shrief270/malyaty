@@ -28,7 +28,7 @@ class AiJob extends Model
 
     public const null UPDATED_AT = null;
 
-    public const array KINDS = ['receipt', 'text', 'voice', 'assistant', 'onboarding'];
+    public const array KINDS = ['receipt', 'text', 'voice', 'assistant', 'onboarding', 'insight'];
 
     public const string DONE = 'done';
 

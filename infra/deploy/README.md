@@ -61,7 +61,7 @@ minutes and then counts as failed. Nothing tells you that yet: look at Horizon. 
 for the paid plan.
 
 Notifications and summaries by email are off until somebody asks for them, and take at most `NOTIFICATIONS_DAILY_EMAILS` (40) of a
-day's emails. What is over that is left out, with a line in the log, and is not sent later. It is always in the app.
+day's emails, and at most 3 for one person. What is over that is left out, with a line in the log, and is not sent later. It is always in the app.
 
 ## Notifications on devices
 
@@ -81,7 +81,8 @@ Optional. Without these values the list in the app and the emails work, and push
 2. For iPhones: in the Apple developer account, Keys, make a key with *Apple Push Notifications service*, and upload it in Firebase under
    Project settings, Cloud Messaging.
 3. Project settings, General: the web API key is `FCM_API_KEY`, and each app shows its id, `FCM_ANDROID_APP_ID` and `FCM_IOS_APP_ID`. Cloud Messaging
-   shows the sender id, `FCM_SENDER_ID`. None of these is secret.
+   shows the sender id, `FCM_SENDER_ID`. None of these is secret. Leave `FCM_IOS_APP_ID` empty until an iPhone build with push is
+   in the store (`docs/store-release.md`, "Push on iPhones"): with it the app offers push on iPhones.
 4. Project settings, Service accounts: make a new private key. Put the file in one line into `FCM_SERVICE_ACCOUNT` (`base64 -w0 < file.json`) and
    delete the file. It can send to every phone. Until then the value is `null`.
 

@@ -6,6 +6,7 @@ $env = fn (string $name): ?string => is_string($value = env($name)) && $value !=
 
 return [
     // The hour of the workspace's day in which the reminders of the day are made. In the app they are there at once.
+    // A run that was missed is caught up by the ones of the next two hours; the same for the emails.
     'reminder_hour' => 8,
 
     // Push and email go out from the first hour and before the second, in the timezone of the workspace. The morning's email
@@ -22,6 +23,9 @@ return [
     // All notification emails and summaries of one day (UTC, as the mail plan counts) together. The rest of the plan is for
     // sign-up and password mails, which nobody can do without.
     'daily_emails' => (int) ($env('NOTIFICATIONS_DAILY_EMAILS') ?? 40),
+
+    // And of those, for one person in all their workspaces, so that nobody uses up everybody's.
+    'daily_emails_each' => 3,
 
     // How long a push service keeps a message for a device that is off, in seconds. After half a day "due today" is old.
     'push_ttl' => 43200,

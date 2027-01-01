@@ -5,6 +5,7 @@ import 'l10n/strings_ar.dart';
 import 'l10n/strings_en.dart';
 import 'presentation/attachments_providers.dart';
 
+export 'data/photo_bytes.dart';
 export 'domain/attachment.dart' show Attachment, AttachmentKind, FileLook;
 export 'domain/phone_files.dart';
 export 'presentation/add_files.dart' show AttachmentFilesField;

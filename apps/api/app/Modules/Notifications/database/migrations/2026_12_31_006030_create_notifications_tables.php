@@ -59,6 +59,8 @@ return new class extends Migration
             $table->text('keys')->nullable();
             $table->char('address_hash', 64)->unique();
             $table->char('language', 2);
+            // How long the browser stays signed in without a session. Null when its person did not choose that, and for a phone.
+            $table->timestampTz('remembered_until')->nullable();
             $table->timestampTz('last_used_at')->nullable();
             $table->timestampsTz();
             $table->index('user_id');

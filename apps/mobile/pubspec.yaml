@@ -34,6 +34,7 @@ dependencies:
   # Push (WP-603), behind lib/core/push/push_service.dart. Started with the options of the API: no Gradle plugin, no plist.
   firebase_core: ^5.3.0
   firebase_messaging: ^17.2.0
+  speech_to_text: ^7.5.0 # the phone's own speech recognition, behind lib/features/ai/domain/speech.dart
 
 dev_dependencies:
   flutter_test:

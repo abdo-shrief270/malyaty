@@ -8,7 +8,8 @@
 # Channels: the list in the app has everything and cannot be switched off. `push` and `email` are chosen for each kind. Push and
 # email go out between 9:00 and 21:00 of the workspace. Emails of one morning are one email. A push text never has an amount.
 #
-# Push devices belong to a person, not to a workspace, and end with the session or token that registered them.
+# Push devices belong to a person, not to a workspace, and end with the session or token that registered them. In a browser where
+# the person did not choose to stay signed in, that is when the session has run out (`is_lasting`).
 openapi: 3.1.0
 info:
   title: Notifications
@@ -258,8 +259,9 @@ paths:
       operationId: registerPushDevice
       summary: Get push on this device
       description: >-
-        Needs no workspace. Send it again whenever the address may have changed and each time the app starts: the same address
-        is kept once, and one that another account had moves to the caller. It ends when this session or token ends.
+        Needs no workspace. Send it again when the address, the language or the session changed, and not at every start: a device
+        that somebody removed in the list of another one would come back. The same address is kept once, and one that another
+        account had moves to the caller. It ends when this session or token ends.
         `403 impersonation_forbidden` while support acts as the user, and `403 forbidden` for a token that is no signed-in device.
       security: [{ session: [] }, { token: [] }]
       requestBody:
@@ -407,13 +409,14 @@ components:
                 is_verified: { type: boolean, description: "Without it no email is sent: lead to confirming the address." }
     PushDevice:
       type: object
-      required: [id, kind, name, is_current, created_at, last_used_at]
+      required: [id, kind, name, is_current, is_lasting, created_at, last_used_at]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
         kind: { type: string, enum: [web, fcm] }
         name: { type: string, description: "As in the list of devices: \"Chrome, Android\"." }
         is_current: { type: boolean, description: "This session or token registered it." }
+        is_lasting: { type: boolean, description: "False in a browser where the person did not choose to stay signed in: push comes only while they are signed in, and stops when the session has run out. Say so." }
         created_at: { type: string, format: date-time }
         last_used_at: { type: [string, "null"], format: date-time, description: "When something was last sent to it." }
     PushDeviceResponse:

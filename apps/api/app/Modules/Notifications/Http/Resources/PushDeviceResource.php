@@ -27,6 +27,7 @@ final class PushDeviceResource extends JsonResource
             'kind' => $this->kind,
             'name' => $this->userDevice->name,
             'is_current' => $user instanceof User && CompleteSignIn::currentDevice($request, $user)?->id === $this->user_device_id,
+            'is_lasting' => $this->isLasting(),
             'created_at' => $this->created_at->toIso8601ZuluString(),
             'last_used_at' => $this->last_used_at?->toIso8601ZuluString(),
         ];

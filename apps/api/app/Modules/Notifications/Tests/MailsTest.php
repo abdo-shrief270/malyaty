@@ -17,6 +17,7 @@ use App\Modules\Notifications\Support\StopLink;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
+use Illuminate\Contracts\Queue\Job;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -175,6 +176,68 @@ it('stops at the number of emails for a day, in all workspaces together, and say
     remind($this->workspace);
     ($this->morning)('2027-01-11 07:00:00');
     Mail::assertSentCount(4);
+});
+
+it('gives one person a share of the emails of a day, and not those of the others', function () {
+    Mail::fake();
+    config(['notifications.daily_emails' => 4, 'notifications.daily_emails_each' => 3]);
+    $send = fn ($workspace, User $user) => Tenants::within($workspace, fn () => app()->call([new SendSummary($user->id, 'daily', '2027-01-10'), 'handle']));
+    $workspaces = [$this->workspace, ...array_map(fn () => Tenants::workspace($this->owner, ['base_currency' => 'EGP', 'timezone' => 'Africa/Cairo']), range(1, 4))];
+    foreach ($workspaces as $workspace) {
+        Tenants::within($workspace, fn () => app(CreateDue::class)->handle([...dueData(contactOf($workspace, 'Mona')), 'due_on' => '2027-01-10', 'amount' => Money::of(150050, 'EGP')]), as: $this->owner);
+        setPreference($this->owner, $workspace, ['groups' => [['key' => 'dues', 'email' => true]]]);
+        remind($workspace);
+    }
+    $member = Tenants::member($this->workspace, Role::ADMIN);
+    setPreference($member, $this->workspace, ['groups' => [['key' => 'dues', 'email' => true]]]);
+    remind($this->workspace);
+
+    Carbon::setTestNow('2027-01-10 07:00:00');
+    foreach ($workspaces as $workspace) {
+        $send($workspace, $this->owner);
+    }
+    Mail::assertSentCount(3);
+    // What the owner did not get took nothing away.
+    $send($this->workspace, $member);
+    Mail::assertSentCount(4);
+});
+
+it('counts an email once, also when its first try failed before or after it was counted', function () {
+    config(['notifications.daily_emails' => 1]);
+    foreach ([$this->owner, $other = Tenants::member($this->workspace, Role::ADMIN)] as $user) {
+        setPreference($user, $this->workspace, ['groups' => [['key' => 'dues', 'email' => true]]]);
+    }
+    ($this->due)('2027-01-10');
+    remind($this->workspace);
+    Carbon::setTestNow('2027-01-10 07:00:00');
+    $try = function (User $user, int $attempt): void {
+        Tenants::within($this->workspace, function () use ($user, $attempt): void {
+            $job = new SendSummary($user->id, 'daily', '2027-01-10');
+            $job->setJob(Mockery::mock(Job::class, ['attempts' => $attempt]));
+            app()->call([$job, 'handle']);
+        });
+    };
+    $real = Mail::getFacadeRoot();
+    Mail::shouldReceive('to->send')->once()->andThrow(new TransportException('down'));
+    expect(fn () => $try($this->owner, 1))->toThrow(RuntimeException::class, 'could not be mailed');
+    Mail::swap($real);
+    Mail::fake();
+    // Its first try never came as far as the count.
+    $try($other, 2);
+    Mail::assertNothingSent();
+    $try($this->owner, 2);
+    Mail::assertSentCount(1);
+});
+
+it('does not call an invoice late whose whole payment waits', function () {
+    Mail::fake();
+    [$paid, $open] = array_map(fn (string $name) => invoiceOf($this->workspace, ['contact_id' => contactOf($this->workspace, $name, ['is_client' => true])->id, 'due_on' => '2027-01-20'], 1200000, true), ['Nile', 'Delta']);
+    Carbon::setTestNow('2027-01-22 07:00:00');
+    Tenants::as($this, $this->owner, $this->workspace)->withHeader('Idempotency-Key', 'pay-1')
+        ->postJson("/api/v1/invoices/{$paid->id}/pay", ['account_id' => $this->account->id, 'status' => 'pending'])->assertSuccessful();
+    setPreference($this->owner, $this->workspace, ['digests' => ['weekly' => true]]);
+    ($this->morning)('2027-01-23 07:00:00');
+    Mail::assertSent(SummaryMail::class, fn (SummaryMail $mail) => str_contains($mail->render(), $open->number) && ! str_contains($mail->render(), $paid->number));
 });
 
 it('sends no email at night when the queue was behind', function () {

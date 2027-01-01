@@ -12,7 +12,6 @@ use App\Modules\Notifications\Support\StopLink;
 use App\Modules\Notifications\Support\Summary;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Traits\Localizable;
 use RuntimeException;
@@ -57,8 +56,7 @@ final class SendSummary implements ShouldQueue
                     $this->kind === StopLink::DAILY => $summary->ofDay($user, $this->day),
                     default => $summary->ofPeriod($user, $this->kind, $this->day),
                 };
-                // The place is taken by the first try, also for the ones after it.
-                if ($content === null || ($this->attempts() <= 1 && ! $this->hasRoom())) {
+                if ($content === null || ! MailQuota::take($user->id, "{$this->workspaceId}:{$this->kind}:{$this->day}", ['kind' => $this->kind, 'workspace_id' => (string) $this->workspaceId])) {
                     return;
                 }
                 try {
@@ -69,15 +67,5 @@ final class SendSummary implements ShouldQueue
                 }
             });
         });
-    }
-
-    private function hasRoom(): bool
-    {
-        if (MailQuota::take()) {
-            return true;
-        }
-        Log::warning('A notification email was left out: the emails of the day are used up (NOTIFICATIONS_DAILY_EMAILS).', ['kind' => $this->kind, 'workspace_id' => $this->workspaceId]);
-
-        return false;
     }
 }
