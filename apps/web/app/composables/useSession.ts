@@ -112,11 +112,15 @@ export function useSession() {
 
   /** Signs out and leaves for the sign-in screen with a full page load (see utils/navigation.ts). */
   async function logout(): Promise<void> {
+    const takeBack = await prepareSignOut()
     try {
       await api.post('/auth/logout', undefined, { guest: true, changesSession: true })
     } catch (error) {
       // Already signed out is as good as signed out; anything else must not look like success.
-      if (!isApiError(error) || error.status !== 401) throw error
+      if (!isApiError(error) || error.status !== 401) {
+        takeBack()
+        throw error
+      }
     }
     clear()
     hardNavigate(nuxtApp.$localePath('/auth/sign-in'))

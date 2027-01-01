@@ -60,6 +60,7 @@ const icons = shallowReactive(new Map<string, Component>())
 const nav = shallowReactive(new Map<string, NavDefinition>())
 const widgets = shallowReactive(new Map<string, Component>())
 const quickActions = shallowReactive(new Map<string, QuickActionDefinition>())
+const headerActions = shallowReactive(new Map<string, Component>())
 const settingsSections = shallowReactive(new Map<string, SettingsSection>())
 let firstStep: string | null = null
 let welcome: string | null = null
@@ -110,6 +111,19 @@ export function registerQuickActions(entries: Record<string, QuickActionDefiniti
 
 export function quickActionDefinition(key: string): QuickActionDefinition | undefined {
   return quickActions.get(key)
+}
+
+/**
+ * Small round controls (<UiIconButton>) beside the logo, on every page of the product: at the top of a phone, and of the side
+ * column on a computer. There is room for one or two. Each decides by itself when there is nothing to show. Load it with
+ * `defineAsyncComponent({ loader, suspensible: false })`, or every first page waits for it.
+ */
+export function registerHeaderActions(entries: Record<string, Component>): void {
+  addAll(headerActions, entries)
+}
+
+export function listHeaderActions(): [string, Component][] {
+  return [...headerActions]
 }
 
 /** Where somebody goes who has just made a workspace, as a path without the language prefix; Home when no layer has one. */
@@ -166,10 +180,36 @@ export function resetLayerState(change: StateChange): void {
   for (const reset of stateResets) reset(change)
 }
 
+export interface SignOutStep {
+  /** Runs while the session is still there. It is not waited for longer than a moment, and may fail. */
+  before: () => Promise<unknown>
+  /** Signing out did not go through: puts back what `before` took away. */
+  failed?: () => void
+}
+
+const signOutSteps = new Set<SignOutStep>()
+const SIGN_OUT_PATIENCE = 3000
+
+/** What a layer has to end on this device before somebody signs out, once in its plugin. State goes with registerStateReset(). */
+export function registerSignOutStep(step: SignOutStep): void {
+  signOutSteps.add(step)
+}
+
+/** Called by the shell before it signs out. Never fails; the answer takes it back when signing out did. */
+export async function prepareSignOut(): Promise<() => void> {
+  const steps = [...signOutSteps]
+  await Promise.race([
+    Promise.allSettled(steps.map(async (step) => step.before())),
+    new Promise((resolve) => setTimeout(resolve, SIGN_OUT_PATIENCE)),
+  ])
+  return () => steps.forEach((step) => step.failed?.())
+}
+
 /** For tests: forget everything that was registered. */
 export function clearRegistries(): void {
-  for (const registry of [icons, nav, widgets, quickActions, settingsSections]) registry.clear()
+  for (const registry of [icons, nav, widgets, quickActions, headerActions, settingsSections]) registry.clear()
   firstStep = null
   welcome = null
   stateResets.clear()
+  signOutSteps.clear()
 }
