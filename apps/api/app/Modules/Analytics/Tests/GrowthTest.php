@@ -3,8 +3,11 @@
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Testing\RestrictedDatabaseRole;
+use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
+use App\Modules\Transactions\Actions\PostTransaction;
 use App\Modules\Transactions\Actions\VoidTransaction;
+use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Testing\Transactions;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -93,6 +96,57 @@ it('counts how far the people of the range got', function () {
     ]);
 });
 
+it('counts no transaction that support recorded, nor one that was refused before it counted', function () {
+    $people = array_map(fn () => Tenants::workspace(joinedAt('2026-12-10 12:00')), range(1, 6));
+    [$posted, $cancelled, $approved, $refused, $helped, $both] = $people;
+    $drawers = array_map(fn (Workspace $workspace) => Accounts::make($workspace), $people);
+    $entry = fn (int $of, string $status = 'posted') => Transactions::expense($people[$of], $drawers[$of], data: ['status' => $status]);
+    $within = fn (Workspace $workspace, Closure $work) => Tenants::within($workspace, $work, as: $workspace->owner);
+    $void = fn (Workspace $workspace, Transaction $transaction) => $within($workspace, fn () => app(VoidTransaction::class)->handle($transaction, 'A mistake'));
+
+    $entry(0);
+    // Cancelled by support: it was theirs all the same.
+    $theirs = $entry(1);
+    asSupport($this->admin, fn () => $void($cancelled, $theirs));
+    $waiting = $entry(2, 'pending');
+    $within($approved, fn () => app(PostTransaction::class)->handle($waiting));
+    $void($approved, $waiting);
+    $void($refused, $entry(3, 'pending'));
+    asSupport($this->admin, fn () => $entry(4));
+    $void($helped, asSupport($this->admin, fn () => $entry(4)));
+    asSupport($this->admin, fn () => $entry(5));
+    $entry(5);
+
+    RestrictedDatabaseRole::assume();
+    expect(($this->count)('steps', 'first_transaction'))->toBe(4);
+    $steps = fn (Workspace $workspace): ?string => collect(panel()->getJson("/api/v1/admin/users/{$workspace->owner_id}/activity")->assertOk()->json('data.steps'))->firstWhere('key', 'first_transaction')['at'];
+    expect(array_map(fn (Workspace $workspace) => $steps($workspace) !== null, $people))->toBe([true, true, true, false, false, true]);
+});
+
+it('counts whole days when the clocks go forward at midnight', function () {
+    // 30 April 2027 begins at one o'clock in Cairo.
+    $this->travelTo(CarbonImmutable::parse('2027-04-30 09:00', 'UTC'));
+    asSuperAdmin();
+    DB::table('product_events')->delete();
+    $early = joinedAt('2027-04-01 00:30');
+    joinedAt('2027-04-30 01:30');
+    joinedAt('2027-03-31 23:30');
+    usedApp($early, '2027-04-24');
+    usedModule($early, 'reports', '2027-04-24');
+
+    $growth = ($this->growth)();
+    expect($growth['users']['new'])->toBe(3)->and($growth['users']['new_before'])->toBe(1)
+        ->and(array_filter(array_column($growth['signups'], 'count', 'date')))->toBe(['2027-04-01' => 1, '2027-04-30' => 2])
+        ->and($growth['active']['week'])->toBe(1)->and($growth['modules'])->toBe([['key' => 'reports', 'people' => 1]]);
+
+    // The day itself as the first of the seven.
+    usedApp($early, '2027-04-30');
+    $this->travelTo(CarbonImmutable::parse('2027-05-06 09:00', 'UTC'));
+    $growth = ($this->growth)('days=7');
+    expect($growth['signups'][0])->toBe(['date' => '2027-04-30', 'count' => 2])->and(array_column($growth['signups'], 'date')[6])->toBe('2027-05-06')
+        ->and($growth['active']['week'])->toBe(1);
+});
+
 it('counts who comes back, week by week from Monday to Sunday', function () {
     // The last four weeks with a whole one after them begin on 23 and 30 November, 7 and 14 December.
     $first = joinedAt('2026-11-30 00:00');
@@ -177,6 +231,11 @@ it('answers quickly over 50,000 transactions of 2,000 people', function () {
             select lower('01J' || lpad(n::text, 23, '0')), ?, 'expense', 'out', case when n % 2000 < 500 then 'draft' else 'posted' end, ?, 100, 'EGP', 1, 100, current_date, lower('01J' || lpad((1 + n % 2000)::text, 23, '0')), now(), now()
             from generate_series(1, 50000) n
             SQL, [$workspace->id, $account->id]));
+        // What the log says about them: that each was recorded, those of the last fifty people by support.
+        Tenants::within($workspace, fn () => DB::statement(<<<'SQL'
+            insert into activity_log (id, workspace_id, user_id, impersonation_id, action, subject_type, subject_id, changes, created_at)
+            select id, workspace_id, created_by, case when created_by >= ? then id end, 'transaction.created', 'transaction', id, '{"status":"posted"}', created_at from transactions
+            SQL, ['01j'.str_pad('1951', 23, '0', STR_PAD_LEFT)]));
         // Thirty days of use of each.
         DB::statement(<<<'SQL'
             insert into product_events (id, user_id, name, props, occurred_at, once_key)
@@ -187,7 +246,7 @@ it('answers quickly over 50,000 transactions of 2,000 people', function () {
     DB::beginTransaction();
     $import();
     DB::rollBack();
-    foreach (['users', 'transactions', 'product_events'] as $table) {
+    foreach (['users', 'transactions', 'activity_log', 'product_events'] as $table) {
         DB::statement("analyze {$table}");
     }
     $import();
@@ -203,5 +262,5 @@ it('answers quickly over 50,000 transactions of 2,000 people', function () {
     panel()->getJson('/api/v1/admin/users/01j'.str_pad('1000', 23, '0', STR_PAD_LEFT).'/activity')->assertOk();
     $times['one user'] = (int) round((microtime(true) - $started) * 1000);
 
-    expect(($this->count)('steps', 'first_transaction', 'days=90'))->toBe(1500)->and(array_filter($times, fn (int $milliseconds) => $milliseconds > 1000))->toBe([]);
+    expect(($this->count)('steps', 'first_transaction', 'days=90'))->toBe(1450)->and(array_filter($times, fn (int $milliseconds) => $milliseconds > 1000))->toBe([]);
 });

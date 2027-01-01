@@ -22,6 +22,15 @@ final class Days
         return CarbonImmutable::now(self::timezone())->startOfDay();
     }
 
+    /**
+     * The start of the day so many days later, or earlier. Carbon alone keeps the time: from a day that begins at one,
+     * because the clocks went forward at midnight, every other day would begin at one too.
+     */
+    public static function add(CarbonImmutable $day, int $days): CarbonImmutable
+    {
+        return $day->addDays($days)->startOfDay();
+    }
+
     /** The day of a moment, as Y-m-d. */
     public static function of(DateTimeInterface $moment): string
     {

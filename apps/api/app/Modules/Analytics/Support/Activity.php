@@ -6,10 +6,13 @@ use App\Modules\Admin\Models\Impersonation;
 use App\Modules\Admin\Support\Platform;
 use App\Modules\Analytics\Models\ProductEvent;
 use App\Modules\Auth\Models\User;
+use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Kernel\Modules\ModuleRegistry;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Transactions\Models\Transaction;
+use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,12 +23,32 @@ final class Activity
     /** Somebody with one of these has a workspace to work in: their own, or one they joined. */
     public const array MEMBERSHIPS = [WorkspaceMember::ACTIVE, WorkspaceMember::SUSPENDED];
 
-    /** A transaction with one of these counts, or did until it was cancelled. */
-    public const array RECORDED = [Transaction::POSTED, Transaction::VOID];
-
     private const int DAYS = 30;
 
     public function __construct(private readonly Platform $platform, private readonly ModuleRegistry $modules) {}
+
+    /**
+     * The transactions that are a step of who recorded them: they count, or did until they were cancelled. Only the log
+     * knows two things: that support recorded one while it acted as them, and that one was refused while it still waited.
+     */
+    public static function recorded(): Builder
+    {
+        return self::unless(DB::table('transactions')->whereIn('status', [Transaction::POSTED, Transaction::VOID]), new Transaction, fn (Builder $log) => $log
+            ->where(fn (Builder $entry) => $entry->where('action', 'transaction.created')->whereNotNull('impersonation_id'))
+            ->orWhere(fn (Builder $entry) => $entry->where('action', 'transaction.voided')->whereRaw("changes->'status'->>'old' <> ?", [Transaction::POSTED])));
+    }
+
+    /**
+     * Without the rows that the activity log has such an entry about.
+     *
+     * @param  Closure(Builder): mixed  $entry
+     */
+    private static function unless(Builder $rows, Model $of, Closure $entry): Builder
+    {
+        return $rows->whereNotExists(fn (Builder $log) => $log->from('activity_log')
+            ->whereColumn('activity_log.workspace_id', $of->getTable().'.workspace_id')->whereColumn('activity_log.subject_id', $of->getTable().'.id')
+            ->where('subject_type', $of->getMorphClass())->where($entry));
+    }
 
     /** @return array<string, mixed> as `UserActivity` in the contract */
     public function ofUser(User $user): array
@@ -39,8 +62,9 @@ final class Activity
 
         $facts = (array) $this->platform->across(fn () => DB::query()
             ->selectSub(DB::table('workspace_members')->where('user_id', $user->id)->whereIn('status', self::MEMBERSHIPS)->selectRaw('min(coalesce(joined_at, created_at))'), 'workspace_ready')
-            ->selectSub(DB::table('transactions')->where('created_by', $user->id)->whereIn('status', self::RECORDED)->selectRaw('min(created_at)'), 'first_transaction')
-            ->selectSub(DB::table('invoices')->where('created_by', $user->id)->selectRaw('min(issued_at)'), 'first_invoice')
+            ->selectSub(self::recorded()->where('created_by', $user->id)->selectRaw('min(created_at)'), 'first_transaction')
+            ->selectSub(self::unless(DB::table('invoices')->where('created_by', $user->id), new Invoice, fn (Builder $log) => $log->where('action', 'invoice.issued')->whereNotNull('impersonation_id'))
+                ->selectRaw('min(issued_at)'), 'first_invoice')
             ->first());
         // Only for who writes invoices: the others are not missing a step.
         $facts = array_filter($facts, fn (mixed $at, string $key): bool => $key !== 'first_invoice' || $at !== null, ARRAY_FILTER_USE_BOTH);
@@ -50,7 +74,7 @@ final class Activity
             'last_seen_on' => $seenOn === [] ? null : max($seenOn),
             'last_seen_at' => $seenAt?->toIso8601ZuluString(),
             'days' => array_map(function (int $day) use ($today, $used): array {
-                $date = $today->subDays(self::DAYS - 1 - $day)->toDateString();
+                $date = Days::add($today, $day + 1 - self::DAYS)->toDateString();
 
                 return ['date' => $date, 'used' => in_array($date, $used, true)];
             }, range(0, self::DAYS - 1)),

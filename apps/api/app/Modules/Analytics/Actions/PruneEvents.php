@@ -11,6 +11,6 @@ final class PruneEvents
     /** @return int how many */
     public function handle(): int
     {
-        return ProductEvent::query()->toBase()->where('occurred_at', '<', Days::today()->subDays(ProductEvent::KEPT_DAYS)->utc())->delete();
+        return ProductEvent::query()->toBase()->where('occurred_at', '<', Days::add(Days::today(), -ProductEvent::KEPT_DAYS)->utc())->delete();
     }
 }

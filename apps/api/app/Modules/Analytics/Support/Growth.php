@@ -42,17 +42,17 @@ final class Growth
 
         return Cache::remember("analytics:growth:{$today->toDateString()}:{$days}:{$accountType}", self::CACHED_SECONDS, fn (): array => $this->platform->across(
             fn (): array => ManyRows::read(function () use ($today, $days, $accountType): array {
-                $from = $today->subDays($days - 1);
+                $from = Days::add($today, 1 - $days);
                 $persona = self::PERSONAS[$accountType];
                 $users = $this->users($persona, $from, $days);
-                $week = $this->uses(ProductEvent::APP_USED, $today->subDays(6), $persona)->distinct()->count('user_id');
+                $week = $this->uses(ProductEvent::APP_USED, Days::add($today, -6), $persona)->distinct()->count('user_id');
 
                 return [
                     'users' => $users,
                     'active' => ['week' => $week, 'share' => $users['total'] === 0 ? 0 : (int) round(100 * $week / $users['total'])],
                     'signups' => $this->signups($persona, $from, $days),
                     'steps' => $this->steps($persona, $from),
-                    'modules' => $this->modules($persona, $today->subDays(6)),
+                    'modules' => $this->modules($persona, Days::add($today, -6)),
                     'retention' => $this->retention($persona, $today, self::WEEKS[$days]),
                 ];
             }),
@@ -65,7 +65,7 @@ final class Growth
         $row = (array) $this->people($persona)
             ->selectRaw('count(*) as total')
             ->selectRaw('count(*) filter (where created_at >= ?) as new', [$from->utc()])
-            ->selectRaw('count(*) filter (where created_at >= ? and created_at < ?) as new_before', [$from->subDays($days)->utc(), $from->utc()])
+            ->selectRaw('count(*) filter (where created_at >= ? and created_at < ?) as new_before', [Days::add($from, -$days)->utc(), $from->utc()])
             ->first();
 
         return ['total' => (int) $row['total'], 'new' => (int) $row['new'], 'new_before' => (int) $row['new_before']];
@@ -78,7 +78,7 @@ final class Growth
             ->selectRaw(Days::sql('created_at').' as day, count(*) as people', [Days::timezone()])->groupBy('day')->pluck('people', 'day');
 
         return array_map(function (int $day) use ($from, $counts): array {
-            $date = $from->addDays($day)->toDateString();
+            $date = Days::add($from, $day)->toDateString();
 
             return ['date' => $date, 'count' => (int) ($counts[$date] ?? 0)];
         }, range(0, $days - 1));
@@ -93,7 +93,7 @@ final class Growth
     {
         $ready = DB::table('workspace_members')->select('user_id')->whereIn('status', Activity::MEMBERSHIPS)->distinct();
         // What somebody who signed up in these days did cannot be older than they are.
-        $recorded = DB::table('transactions')->select('created_by')->whereIn('status', Activity::RECORDED)->where('created_at', '>=', $from->utc())->distinct();
+        $recorded = Activity::recorded()->select('created_by')->where('created_at', '>=', $from->utc())->distinct();
         $used = DB::table('product_events')->select('user_id')->selectRaw('max(occurred_at) as last_at')
             ->where('name', ProductEvent::APP_USED)->where('occurred_at', '>=', $from->utc())->groupBy('user_id');
 
@@ -127,8 +127,8 @@ final class Growth
     private function retention(?string $persona, CarbonImmutable $today, int $weeks): array
     {
         $thisWeek = $today->startOfWeek(CarbonImmutable::MONDAY);
-        $end = $thisWeek->subWeek();
-        $first = $end->subWeeks($weeks);
+        $end = Days::add($thisWeek, -7);
+        $first = Days::add($end, -7 * $weeks);
         $joined = $this->people($persona)->where('created_at', '>=', $first->utc())->where('created_at', '<', $end->utc())
             ->select('id')->selectRaw("date_trunc('week', ".Days::sql('created_at').')::date as week', [Days::timezone()]);
         // Each person once for a week they were here in.
@@ -143,14 +143,14 @@ final class Growth
         }
 
         return array_map(function (int $week) use ($first, $thisWeek, $people, $back): array {
-            $start = $first->addWeeks($week);
+            $start = Days::add($first, 7 * $week);
             $date = $start->toDateString();
 
             return [
                 'week_start' => $date,
                 'people' => (int) ($people[$date] ?? 0),
                 'after' => array_map(
-                    fn (int $after): ?int => $start->addWeeks($after)->lessThan($thisWeek) ? $back[$date][$start->addWeeks($after)->toDateString()] ?? 0 : null,
+                    fn (int $after): ?int => Days::add($start, 7 * $after)->lessThan($thisWeek) ? $back[$date][Days::add($start, 7 * $after)->toDateString()] ?? 0 : null,
                     range(1, self::WEEKS_AFTER),
                 ),
             ];

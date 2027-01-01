@@ -13,7 +13,7 @@ can ask for (AccountData). Rows go with the person, with the workspace, and afte
 | Written by | When |
 |---|---|
 | `Http\Middleware\RecordUseOfRequest`, on every API route after the answer | A signed-in request that worked: `app.used`. One that is no `GET`, on a route of a feature module in a workspace: `module.used` too |
-| `POST /events` | A client says that a screen was opened: `module.used` |
+| `POST /events` | A client says that a screen was opened: `module.used`, if the module is on in that workspace |
 
 Never for a super-admin who acts as a user. The cache remembers what was written, so a person costs a query a day and one
 for each module; `once_key` is unique, so a cache that forgets changes nothing.
@@ -21,4 +21,6 @@ for each module; `once_key` is unique, so a cache that forgets changes nothing.
 ## For another module
 
 - Nothing to do to be counted: the middleware sees from the namespace of the controller whose route it is.
-- Something else to count for the panel: use `Support\Days`, so that every number there means the same day.
+- Something else to count for the panel: use `Support\Days`, so that every number there means the same day. Go from day to
+  day with `Days::add()`: in Cairo one day a year has no midnight.
+- What support did while it acted as somebody is not that person's: `Support\Activity::recorded()` asks the activity log.

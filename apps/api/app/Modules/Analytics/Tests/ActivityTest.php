@@ -75,6 +75,25 @@ it('does not take the support that acted as somebody for them', function () {
     expect(($this->activity)("users/{$this->omar->id}"))->toMatchArray(['last_seen_on' => null, 'last_seen_at' => null]);
 });
 
+it('shows thirty days in which the clocks go forward at midnight', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-04-30 09:00', 'UTC'));
+    asSuperAdmin();
+    usedApp($this->omar, '2027-04-01', '2027-04-30');
+    $days = ($this->activity)("users/{$this->omar->id}")['days'];
+    expect($days)->toHaveCount(30)->and($days[0])->toBe(['date' => '2027-04-01', 'used' => true])->and($days[29])->toBe(['date' => '2027-04-30', 'used' => true]);
+});
+
+it('does not take an invoice that support issued for theirs', function () {
+    $workspace = Tenants::workspace($this->omar, ['persona' => 'freelancer']);
+    Features::enable($workspace, 'invoicing');
+    $contact = contactOf($workspace);
+    asSupport(superAdmin(), fn () => invoiceOf($workspace, ['contact_id' => $contact->id], isIssued: true));
+    expect(array_column(($this->activity)("users/{$this->omar->id}")['steps'], 'key'))->not->toContain('first_invoice');
+
+    invoiceOf($workspace, ['contact_id' => $contact->id], isIssued: true);
+    expect(array_column(($this->activity)("users/{$this->omar->id}")['steps'], 'key'))->toContain('first_invoice');
+});
+
 it('finds suspended people and closed workspaces, not who is gone', function () {
     $workspace = Tenants::workspace($this->omar);
     $workspace->delete();

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Analytics\Models\ProductEvent;
+use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Testing\RestrictedDatabaseRole;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\WorkspaceMember;
@@ -110,6 +111,7 @@ describe('what the server writes', function () {
 describe('POST /events', function () {
     it('takes a batch, counts each module once a day and answers 202', function () {
         $here = $this->workspace->id;
+        Features::enable($this->workspace, 'invoicing', 'projects', 'scheduled');
         $response = ($this->send)(
             ['name' => 'screen.opened', 'module' => 'reports', 'workspace_id' => $here, 'occurred_at' => '2026-12-30T22:10:00.000Z'],
             ['name' => 'screen.opened', 'module' => 'reports', 'workspace_id' => $here],
@@ -132,6 +134,27 @@ describe('POST /events', function () {
         $before = count(eventsWritten());
         ($this->send)(['name' => 'screen.opened', 'module' => 'accounts', 'workspace_id' => $here])->assertStatus(202);
         expect(eventsWritten())->toHaveCount($before);
+    });
+
+    it('leaves out a module that is not on in the workspace, and takes the rest', function () {
+        $elsewhere = Tenants::workspace($this->user);
+        Features::enable($elsewhere, 'invoicing');
+        Features::enable($this->workspace, 'projects');
+        Features::disable($this->workspace, 'projects');
+        RestrictedDatabaseRole::assume();
+
+        ($this->send)(
+            ['name' => 'screen.opened', 'module' => 'invoicing', 'workspace_id' => $this->workspace->id],
+            ['name' => 'screen.opened', 'module' => 'projects', 'workspace_id' => $this->workspace->id],
+            ['name' => 'screen.opened', 'module' => 'reports', 'workspace_id' => $this->workspace->id],
+            ['name' => 'screen.opened', 'module' => 'invoicing', 'workspace_id' => $elsewhere->id],
+            // On no workspace's screen: nothing to ask.
+            ['name' => 'screen.opened', 'module' => 'invoicing'],
+        )->assertStatus(202)->assertContract();
+        ($this->send)(['name' => 'screen.opened', 'module' => 'projects', 'workspace_id' => $this->workspace->id])->assertStatus(202)->assertContract();
+
+        $used = array_values(array_filter(eventsWritten($this->user), fn (array $event) => $event[0] === 'module.used'));
+        expect(array_map(fn (array $event) => [$event[2], $event[3]], $used))->toEqualCanonicalizing([[$this->workspace->id, 'reports'], [$elsewhere->id, 'invoicing'], [null, 'invoicing']]);
     });
 
     it('refuses what it does not know, and writes nothing of the batch then', function (array $event, string $field) {
@@ -167,6 +190,7 @@ describe('POST /events', function () {
     })->with([[null], [[]], ['text'], [['a' => ['name' => 'screen.opened', 'module' => 'reports']]], [['text']], [array_fill(0, 51, ['name' => 'screen.opened', 'module' => 'reports'])]]);
 
     it('writes a full batch in one query, and is limited to 60 a minute', function () {
+        Features::enable($this->workspace, 'invoicing');
         $modules = ['accounts', 'transactions', 'reports', 'contacts', 'invoicing'];
         $batch = array_map(fn (int $n) => ['name' => 'screen.opened', 'module' => $modules[$n % 5], 'workspace_id' => $this->workspace->id, 'occurred_at' => now()->subHours($n % 40)->toIso8601ZuluString()], range(0, 49));
         $writes = 0;
@@ -190,6 +214,15 @@ it('removes what is older than 400 days', function () {
 
     $this->artisan('analytics:prune')->assertSuccessful();
     expect(array_column(eventsWritten(), 4))->toBe(['2025-11-26', '2026-12-31']);
+});
+
+it('keeps all of 400 days when the clocks go forward at midnight', function () {
+    // The clocks in Cairo go forward at the start of 28 April 2028: 400 days before it there was one.
+    $this->travelTo(CarbonImmutable::parse('2028-04-28 10:00', 'UTC'));
+    usedApp($this->user, '2027-03-25', '2027-03-24');
+
+    $this->artisan('analytics:prune')->assertSuccessful();
+    expect(array_column(eventsWritten(), 4))->toBe(['2027-03-25']);
 });
 
 it('goes with the workspace', function () {

@@ -20,7 +20,8 @@ paths:
       description: >-
         A user-level route: no workspace header. Send what gathered, at most once a minute or when the app goes to the
         background, and forget it whatever the answer is. The same module, workspace and day count once, so nothing is lost
-        or counted twice by sending again. All of a batch or, with a `422`, nothing of it. A user can send 60 batches a minute. In a session in
+        or counted twice by sending again. A module that is not on in the `workspace_id` beside it is left out without an
+        error, and the rest of the batch is taken. All of a batch or, with a `422`, nothing of it. A user can send 60 batches a minute. In a session in
         which a super-admin acts as a user it answers `403 impersonation_forbidden`: do not send there.
       security: [{ session: [] }, { token: [] }]
       parameters:
@@ -170,7 +171,8 @@ components:
                 enum: [signed_up, email_confirmed, workspace_ready, first_transaction, came_back]
                 description: >-
                   `workspace_ready`: made a workspace or joined one. `first_transaction`: recorded one that counts, or did
-                  until it was cancelled, in any workspace; a draft is none. `came_back`: used the app on a day at least 7
+                  until it was cancelled, in any workspace; a draft is none, nor one that was refused before it counted, nor what an
+                  admin recorded while acting as them. `came_back`: used the app on a day at least 7
                   days after the one they signed up on.
               count: { type: integer }
         modules:
@@ -227,7 +229,7 @@ components:
               used: { type: boolean }
         steps:
           type: array
-          description: "The first steps in this order, as `steps` of Growth means them. `at` is null for one not taken. `first_invoice` is only there for somebody who issued one."
+          description: "The first steps in this order, as `steps` of Growth means them. `at` is null for one not taken. `first_invoice` is only there for somebody who issued one, themselves and not an admin who acted as them."
           items:
             type: object
             required: [key, at]
