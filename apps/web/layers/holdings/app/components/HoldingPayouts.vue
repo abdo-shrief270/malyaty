@@ -15,19 +15,26 @@ const api = useWorkspaceApi()
 const { can } = useCapabilities()
 const stillHere = useStillHere()
 const toasts = useToasts()
-const { day, money } = useHoldingText()
+const { day, money, isOver } = useHoldingText()
+const { today } = useExchangeRates()
 const planning = useFormSubmit()
 
 const payout = computed(() => props.holding.payout)
 const mayPlan = computed(() => props.holding.can.update && can('scheduled.create') && can('transactions.create'))
-/** What is missing to plan it, the first thing first. */
+const isEnded = computed(() => payout.value?.status === 'ended' || isOver(props.holding))
+/** So far ahead nothing is planned. */
+const YEARS_AHEAD = 10
+/** What is missing to plan it, the first thing first. With all of it there, it is private and its account is not any more. */
 const missing = computed(() => {
   const now = payout.value
-  if (!now) return 'nothing'
-  return !now.amount ? 'amount' : !now.next_on ? (props.holding.matures_on || props.holding.purchased_on ? 'over' : 'day') : 'account'
+  if (!now?.amount) return 'amount'
+  if (!now.next_on) return 'day'
+  if (!now.account) return 'account'
+  return now.next_on > addHoldingMonths(today.value, YEARS_AHEAD * 12) ? 'far' : 'shared'
 })
 const sentence = computed(() => {
   const now = payout.value
+  if (isEnded.value) return t('worth.payout.ended')
   if (!now) return t('worth.payout.nothing')
   if (now.status === 'incomplete') return t(`worth.payout.incomplete.${missing.value}`)
   if (now.status === 'module_off') return t(can('entitlements.manage') ? 'worth.payout.module_off' : 'worth.payout.module_off_ask')
@@ -78,13 +85,13 @@ async function plan(): Promise<void> {
       </div>
     </dl>
     <template v-if="!holding.is_archived">
-      <p class="text-body text-muted" :data-payout="payout?.status ?? 'none'">{{ sentence }}</p>
+      <p class="text-body text-muted" :data-payout="isEnded ? 'ended' : (payout?.status ?? 'none')">{{ sentence }}</p>
       <p v-if="planning.error.value" role="alert" class="mt-1 text-body font-semibold text-danger">{{ planning.error.value }}</p>
       <div class="mt-3 empty:hidden">
         <UiButton v-if="payout?.status === 'planned' && payout.scheduled_item_id && can('scheduled.view')" variant="secondary" size="sm" class="bg-ground!" :to="localePath(`/app/scheduled/${payout.scheduled_item_id}`)" data-testid="to-plan">{{ t('worth.payout.open') }}</UiButton>
         <UiButton v-else-if="payout?.status === 'not_planned' && mayPlan" variant="secondary" size="sm" class="bg-ground!" :loading="planning.pending.value" data-testid="plan-payouts" @click="plan">{{ t('worth.payout.plan') }}</UiButton>
         <UiButton v-else-if="payout?.status === 'module_off' && can('entitlements.manage')" variant="secondary" size="sm" class="bg-ground!" :to="localePath('/app/settings/features')" data-testid="to-features">{{ t('worth.payout.to_features') }}</UiButton>
-        <UiButton v-else-if="(!payout || payout.status === 'incomplete') && missing !== 'over' && holding.can.update" variant="secondary" size="sm" class="bg-ground!" :to="localePath(`/app/worth/${holding.id}/edit`)" data-testid="complete">{{ t('worth.payout.complete') }}</UiButton>
+        <UiButton v-else-if="(!payout || payout.status === 'incomplete') && !isEnded && missing !== 'far' && holding.can.update" variant="secondary" size="sm" class="bg-ground!" :to="localePath(`/app/worth/${holding.id}/edit`)" data-testid="complete">{{ t('worth.payout.complete') }}</UiButton>
       </div>
     </template>
   </UiCard>

@@ -32,7 +32,7 @@ describe('the page', () => {
       ['Accounts and cash 4 accounts EGP 46,250', '/en/app/accounts'],
     ])
     expect(lines(view, 'owes')).toEqual([
-      ['Fridge in instalments 9 payments left EGP 18,000', `/en/app/dues/${ids.fridge}`],
+      ['Fridge in instalments The corner shop, 9 payments left, due 5 Jan 2027 EGP 18,000', `/en/app/scheduled/${ids.fridge}`],
       ['Credit card due 25 Jan 2027 EGP 8,400', `/en/app/accounts/${ids.card}`],
       ['Loan from Hany by 1 Mar 2027 EGP 5,000', `/en/app/dues/${ids.hany}`],
     ])
@@ -42,7 +42,7 @@ describe('the page', () => {
     const view = await openPage('/app/worth', new HoldingsApi())
     expect(textOf(view, 'net-worth')).toMatch(/^كل ما تملكه بعد خصم ما عليك.*942,850.*أكثر بـ 31,200 ج\.م من العام الماضي$/)
     expect(textOf(view, 'owns')).toMatch(/تقديرك، أكتوبر 2026.*عائدها 4,500 ج\.م شهريًا، حتى 2028.*40 جرامًا، عيار 21، بسعر اليوم، 6,200 ج\.م للجرام.*4 حسابات/)
-    expect(textOf(view, 'owes')).toMatch(/بقي 9 أقساط.*تستحق 25 يناير 2027.*قبل 1 مارس 2027/)
+    expect(textOf(view, 'owes')).toMatch(/بقي 9 أقساط، تستحق 5 يناير 2027.*تستحق 25 يناير 2027.*قبل 1 مارس 2027/)
   })
 
   it('puts more of a kind together, and leads to them', async () => {
@@ -53,7 +53,7 @@ describe('the page', () => {
   })
 
   it('leads nowhere from what has no page here', async () => {
-    const api = new HoldingsApi(everyKey.filter((key) => !key.startsWith('dues.')))
+    const api = new HoldingsApi(everyKey.filter((key) => !key.startsWith('dues.') && !key.startsWith('scheduled.')))
     api.netWorth = { owes: [data.owes[0]!, data.owedToModule, data.owedToMore], owns: [data.netWorthOf([]).owns[0]!] }
     const view = await openPage(WORTH, api)
     expect(lines(view, 'owes').map(([, to]) => to)).toEqual([null, null, null])
@@ -144,9 +144,15 @@ describe('the line over a year', () => {
     expect(wordsOf(rows[0]!)).toBe('Day 22 Dec 2026 You own EGP 974,250 You owe EGP 31,400 Left EGP 942,850')
   })
 
+  it('says which gold is not in it', async () => {
+    const api = new HoldingsApi()
+    api.netWorth = { without_price: [{ id: ids.gold, name: 'Gold' }] }
+    expect(textOf(await openPage(WORTH, api), 'history-without-price')).toBe('Not counted, because the price of gold is not known: Gold.')
+  })
+
   it('waits for the second month', async () => {
     const api = new HoldingsApi()
-    api.on('GET', '/net-worth/history', () => ok({ data: data.points.slice(-1), meta: { currency: 'EGP', missing_currencies: [] } }))
+    api.on('GET', '/net-worth/history', () => ok({ data: data.points.slice(-1), meta: { currency: 'EGP', missing_currencies: [], without_price: [] } }))
     expect(textOf(await openPage(WORTH, api), 'net-worth-history')).toContain('The line starts once there are a few months to show.')
   })
 })
@@ -182,6 +188,13 @@ describe('what is left out', () => {
     expect(view.wrapper.get('[data-left-out="dues"]').text()).toContain('Your role does not show you what is owed')
   })
 
+  it.each([['/en/app/worth', 'Your role does not show you loans and what is paid in parts'], ['/app/worth', 'دورك لا يعرض لك القروض والأقساط']])('is loans and instalments a role does not show: %s', async (path, words) => {
+    const api = new HoldingsApi()
+    api.netWorth = { leaves_out: ['scheduled'] }
+    const view = await openPage(path, api)
+    expect(view.wrapper.get('[data-left-out="scheduled"]').text()).toContain(words)
+  })
+
   it('is for somebody else to type when it is not theirs', async () => {
     const api = holdingViewer()
     api.netWorth = { without_price: [{ id: ids.gold, name: 'Gold' }], missing_currencies: ['USD'] }
@@ -192,6 +205,14 @@ describe('what is left out', () => {
 })
 
 describe('the widget of the home page', () => {
+  it('says that gold is not counted, also when there is nothing else', async () => {
+    const api = new HoldingsApi()
+    api.netWorth = { net: egp(0), assets: egp(0), liabilities: egp(0), change: null, without_price: [{ id: ids.gold, name: 'Gold' }] }
+    const view = await openPage('/en/app', api)
+    await vi.waitFor(() => expect(view.has('net-worth-widget')).toBe(true))
+    await settle()
+    expect(textOf(view, 'widget-without-price')).toBe('Not counted, because the price of gold is not known: Gold.')
+  })
   it('has the total and leads to the page', async () => {
     const view = await openPage('/en/app', new HoldingsApi())
     await vi.waitFor(() => expect(view.has('net-worth-widget')).toBe(true))
@@ -206,6 +227,11 @@ describe('the lists', () => {
     const view = await openPage(`${WORTH}/list?type=vehicle`, new HoldingsApi())
     expect(view.wrapper.findAll('[data-holding-id]').map((row) => row.attributes('data-holding-id'))).toEqual([ids.car])
     expect(view.wrapper.get('h1').text()).toBe('Cars')
+  })
+  it('has what has come to its end', async () => {
+    const api = new HoldingsApi()
+    api.holdings = [data.holdingOf({ ...data.certificate, matures_on: '2026-12-01', payout: { frequency: 'monthly', account: { id: ids.bank, name: 'Salary' } } })]
+    expect(textOf(await openPage(`${WORTH}/list`, api), 'holdings')).toContain('its time ended 1 Dec 2026')
   })
   it('has what was sold', async () => {
     const view = await openPage(`${WORTH}/list?show=archived`, new HoldingsApi())

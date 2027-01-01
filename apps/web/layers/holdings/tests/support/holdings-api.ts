@@ -22,11 +22,11 @@ export class HoldingsApi extends ProjectsApi {
     if (keys.includes('holdings.view')) this.extend({ nav: [{ key: 'holdings', route: '/app/worth', icon: 'gem' }], widgets: [{ key: 'net_worth', size: 'lg' }] })
     const worth = (): NetWorth => ({ ...data.netWorthOf(this.holdings), ...this.netWorth })
     this.widgetData.net_worth = () => {
-      const { net, assets, liabilities, change, missing_currencies: missing } = worth()
-      return { net, assets, liabilities, change, points: data.points, missing_currencies: missing }
+      const { net, assets, liabilities, change, missing_currencies: missing, without_price: unpriced } = worth()
+      return { net, assets, liabilities, change, points: data.points, missing_currencies: missing, without_price: unpriced }
     }
     this.on('GET', '/net-worth', () => ok({ data: worth() }))
-    this.on('GET', '/net-worth/history', () => ok({ data: data.points, meta: { currency: 'EGP', missing_currencies: worth().missing_currencies } }))
+    this.on('GET', '/net-worth/history', () => ok({ data: data.points, meta: { currency: 'EGP', missing_currencies: worth().missing_currencies, without_price: worth().without_price } }))
 
     this.on('GET', '/holdings', (request) => {
       const [type, archived] = [request.query.get('filter[type]'), request.query.get('filter[is_archived]') === 'true']

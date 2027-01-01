@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { WorthPart } from '../types/holdings'
+
 // What a total leaves out, and what to do about it: a price of gold that is not known, a currency without a rate, and what the role of
 // somebody does not show them. Also for the page of zakat.
 //
 //   typePrice    somebody wants to type the price: open the dialog for it, and load the total again after
-withDefaults(defineProps<{ withoutPrice?: { id: string; name: string }[]; currencies?: string[]; leavesOut?: ('accounts' | 'dues')[] }>(), { withoutPrice: () => [], currencies: () => [], leavesOut: () => [] })
+withDefaults(defineProps<{ withoutPrice?: { id: string; name: string }[]; currencies?: string[]; leavesOut?: WorthPart[] }>(), { withoutPrice: () => [], currencies: () => [], leavesOut: () => [] })
 defineEmits<{ typePrice: [] }>()
 
 const { t, locale } = useI18n()

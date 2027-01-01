@@ -334,6 +334,38 @@ describe('what a certificate pays', () => {
     expect(view.get('complete').attributes('href')).toBe(`${one(ids.certificate)}/edit`)
   })
 
+  it('is over when its last day has passed: nothing is left to complete or to plan', async () => {
+    const view = await openPage(one(ids.certificate), with_({ frequency: 'monthly', account, status: 'planned' }, { matures_on: '2026-12-01' }))
+    expect(textOf(view, 'payouts')).toContain('It has ended, so nothing more is paid. If you got your money back, choose "Sold or gone".')
+    expect(['to-plan', 'plan-payouts', 'complete', 'holding-end'].map(view.has)).toEqual([false, false, false, true])
+  })
+  it('is over when nobody said what it paid', async () => {
+    const view = await openPage(one(ids.certificate), with_(null, { matures_on: '2026-12-01' }))
+    expect(textOf(view, 'payouts')).toContain('It has ended')
+    expect(view.has('complete')).toBe(false)
+  })
+
+  it.each([['/en', 'the account it pays into is shared now. Choose one of your private accounts'], ['', 'أصبح مشتركًا. اختر حسابًا خاصًا بك']])('is not planned into an account that was shared: %s', async (prefix, words) => {
+    const view = await openPage(`${prefix}/app/worth/${ids.certificate}`, with_({ frequency: 'monthly', account }, { visibility: 'private' }))
+    expect(textOf(view, 'payouts')).toContain(words)
+    expect(view.has('complete')).toBe(true)
+  })
+  it('is not planned more than ten years ahead', async () => {
+    const api = with_({ frequency: 'at_end', account }, { matures_on: '2040-01-01' })
+    api.holdings = api.holdings.map((holding) => ({ ...holding, payout: { ...holding.payout!, status: 'incomplete' } }))
+    const view = await openPage(one(ids.certificate), api)
+    expect(textOf(view, 'payouts')).toContain('more than ten years away')
+    expect(view.has('complete')).toBe(false)
+  })
+
+  it('says it when a role may not change what is planned', async () => {
+    const api = with_({ frequency: 'monthly', account, status: 'not_planned' })
+    const view = await openPage(one(ids.certificate), api)
+    api.on('PATCH', '/holdings/*', () => fail(403, 'forbidden'))
+    await view.press('plan-payouts')
+    expect(view.get('payouts').find('[role="alert"]').exists()).toBe(true)
+  })
+
   it('has no button for a viewer', async () => {
     const api = holdingViewer('scheduled.view')
     api.holdings = [{ ...data.holdingOf({ ...data.certificate, payout: { frequency: 'monthly', account, status: 'not_planned' } }), can: data.nothing }]

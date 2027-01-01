@@ -29,13 +29,14 @@ const owned = (line: OwnedLine): string | undefined => {
   if (line.kind === 'accounts') return can('accounts.view') ? localePath('/app/accounts') : undefined
   return localePath(line.holding ? `/app/worth/${line.holding.id}` : `/app/worth/list?type=${line.kind}`)
 }
-/** What another module says has no page that is known here. */
+/** What is of a kind that is not known here leads nowhere. */
 const owed = (line: OwedLine): string | undefined => {
   if (line.kind === 'account') return can('accounts.view') && line.id ? localePath(`/app/accounts/${line.id}`) : undefined
+  if (line.kind === 'scheduled') return can('scheduled.view') && line.id ? localePath(`/app/scheduled/${line.id}`) : undefined
   if (!can('dues.view')) return undefined
   return line.kind === 'due' && line.id ? localePath(`/app/dues/${line.id}`) : line.kind === 'more' ? localePath('/app/dues') : undefined
 }
-const owedIcon = (line: OwedLine): string => (line.kind === 'account' ? (line.account_type === 'credit_card' ? 'credit-card' : 'wallet') : line.payments_left === null ? 'handshake' : 'credit-card')
+const owedIcon = (line: OwedLine): string => (line.kind === 'account' ? (line.account_type === 'credit_card' ? 'credit-card' : 'wallet') : line.kind === 'scheduled' || line.payments_left !== null ? 'credit-card' : 'handshake')
 
 const priceOpen = ref(false)
 const afterPrice = (): Promise<void> => keepFocusOn('[data-testid="gap-type-price"]', '[data-testid="add-holding"]')
