@@ -36,8 +36,9 @@ final readonly class StatementState
     {
         $cameIn = $ledger->cameIn($statement->period_end_on);
         $settled = $statement->settled_balance_amount;
-        // Once paid it stays what it was, for as long as that money is there.
-        $this->isSettled = $settled !== null && $cameIn >= $settled;
+        // Once paid it stays what it was, for as long as that money is there, and the one that had paid the statements before it: its balance has
+        // nothing of them, so what they lack now would be hidden.
+        $this->isSettled = $settled !== null && $cameIn >= $settled && $ledger->cameInUpTo($statement->period_end_on) >= (int) $statement->settled_came_in_amount;
         $this->balance = $this->isSettled ? (int) $settled : $ledger->owedOn($statement->period_end_on);
         $owed = max($this->balance, 0);
         $this->paid = min($owed, $cameIn);
@@ -61,6 +62,12 @@ final readonly class StatementState
             $this->paid > 0 => self::PARTIAL,
             default => self::OPEN,
         };
+    }
+
+    /** What goes with a balance that is remembered now. One that is already keeps what it has. */
+    public function cameInBefore(): int
+    {
+        return $this->isSettled ? (int) $this->statement->settled_came_in_amount : $this->ledger->cameInUpTo($this->statement->period_end_on);
     }
 
     /** The day of the payment that paid the last of it. */

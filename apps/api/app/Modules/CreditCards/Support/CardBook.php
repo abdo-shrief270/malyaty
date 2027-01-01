@@ -64,6 +64,25 @@ final class CardBook
     }
 
     /**
+     * What the bank agreed on was corrected: the last statement, while it is not paid, has the new day to pay and the new least. The ones before it stay.
+     *
+     * @param  Account  $account  held
+     */
+    public function correct(CreditCard $card, Account $account): void
+    {
+        $last = CardStatement::query()->where('account_id', $account->id)->orderByDesc('period_end_on')->first();
+        if ($last === null || $last->settled_balance_amount !== null) {
+            return;
+        }
+        $last->fill(['due_on' => CardDays::firstAfter($last->period_end_on, $card->due_day), 'min_payment_percent' => $card->min_payment_percent]);
+        if ($last->isDirty('due_on')) {
+            // Said of another day.
+            $last->due_announced_at = null;
+        }
+        $last->save();
+    }
+
+    /**
      * Remembers what the statements came to that are paid by now, and forgets it for those whose payment was taken back.
      *
      * @param  Account  $account  held
@@ -80,7 +99,9 @@ final class CardBook
         $states = [];
         foreach ($statements as $statement) {
             $state = $states[] = new StatementState($statement, $ledger, $this->rates->today());
-            $statement->settled_balance_amount = $state->isSettled || $state->isOver() ? $state->balance : null;
+            $isRemembered = $state->isSettled || $state->isOver();
+            $statement->settled_balance_amount = $isRemembered ? $state->balance : null;
+            $statement->settled_came_in_amount = $isRemembered ? $state->cameInBefore() : null;
             if ($statement->isDirty()) {
                 $statement->save();
             }

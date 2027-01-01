@@ -12,7 +12,8 @@
 #             it, a payment always pays the oldest first.
 #
 # Both follow the transactions, whenever they are recorded or changed. Once a statement is paid in full, the app remembers its balance: what is
-# recorded for its days later is in the next statement, and does not open it again. If the payment is voided, the statement follows the transactions again.
+# recorded for its days later is in the next statement, and does not open it again. If the payment is voided, or one that had paid a statement before it, the
+# statement follows the transactions again.
 #
 # A card is seen by whoever sees its account, and a private one by its owner only. `credit_cards.view` reads. Settings and rewards take
 # `credit_cards.manage`, or the right to change the account. Recording a fee takes `transactions.create`. Nothing is ever recorded by itself.
@@ -64,7 +65,8 @@ paths:
       summary: Set what the bank agreed on
       description: >-
         See `can.update`. Replaces all settings; what is not sent has its default. The last statement day that has passed is closed at once, unless the
-        account was opened after it. Other days count from the next statement on: the ones that are closed stay.
+        account was opened after it. Another statement day counts from the next statement on. Another day to pay and another least also change the last
+        statement while it is not paid; the ones before it stay.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -214,6 +216,8 @@ paths:
       summary: Write down a reward
       description: See `can.update` of the card. Money that came in for it is a transaction of its own.
       security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
       requestBody:
         required: true
         content:
@@ -240,7 +244,12 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "409":
+          description: "`idempotency_in_progress`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`. `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /accounts/{id}/rewards/{reward}:
     parameters:
@@ -319,7 +328,7 @@ components:
             - { type: "null" }
         used: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What the card owes now. Zero when more was paid than it owed." }
         kept: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Instalments that are still to come. The bank keeps them from the limit." }
-        available: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "The limit without both. Below zero when the limit is passed. Null without settings." }
+        available: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "The limit without what the card owes and without `kept`. Below zero when the limit is passed, and above it when more was paid than the card owed. Null without settings." }
         to_pay:
           description: Of the last statement, with everything that was left over before it. Null when nothing is left to pay.
           anyOf:
@@ -344,7 +353,7 @@ components:
                 from: { type: string, format: date }
                 closes_on: { type: string, format: date, description: The day of the next statement. }
                 spent: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Everything that went off the card. }
-                estimated_cashback: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Of what was bought, without bank fees and transfers. Null when the card gives none." }
+                estimated_cashback: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Of what was bought less refunds, without bank fees and transfers. Never below zero. Null when the card gives none." }
             - { type: "null" }
         can:
           type: object

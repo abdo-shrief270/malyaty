@@ -155,6 +155,25 @@ it('follows what is recorded late until it is paid, and not after', function () 
     expect(($this->shown)($card)[1])->toBe(['2026-01-05', 10300, 10000, 'partial', null]);
 });
 
+it('shows again what an older payment had paid when that is taken back', function (int $second) {
+    $card = cardOf($this->workspace, owes: 10000);
+    $first = onCard($this->workspace, $card, 10000, '2026-01-10');
+    onCard($this->workspace, $card, -$second, '2026-01-10');
+    ($this->day)('2026-02-05');
+    Carbon::setTestNow('2026-02-06 10:00:00');
+    onCard($this->workspace, $card, $second, '2026-02-06');
+    expect(array_column(($this->shown)($card), 3))->toBe(['paid', 'paid']);
+
+    ($this->void)($first);
+    // The second payment pays the older statement first.
+    $ofFirst = min($second, 10000);
+    expect(($this->shown)($card))->toBe([
+        ['2026-02-05', 10000 + $second, $second, 'partial', null],
+        ['2026-01-05', 10000, $ofFirst, $ofFirst < 10000 ? 'partial' : 'paid', $ofFirst < 10000 ? null : '2026-02-06'],
+    ])->and(($this->client)()->getJson('/api/v1/cards')->json('data.0'))->toMatchArray(['used' => money(10000)])
+        ->and(($this->client)()->getJson('/api/v1/cards')->json('data.0.to_pay.amount'))->toBe(money(10000));
+})->with([5000, 15000]);
+
 it('owes nothing when more was paid', function () {
     $card = cardOf($this->workspace);
     onCard($this->workspace, $card, 500, '2026-01-02');
@@ -189,7 +208,7 @@ it('says the same as a slow recount, whatever is bought, paid, taken back or rec
         expect($shown['used']['amount'])->toBe(max(-balanceOf($card), 0))->and($shown['to_pay']['amount']['amount'] ?? 0)->toBe($last === null ? 0 : max($last[1], 0) - $last[3]);
     }
     ksort($remembered);
-    expect(Tenants::within($this->workspace, fn () => CardStatement::query()->whereNotNull('settled_balance_amount')->orderBy('period_end_on')->pluck('settled_balance_amount', 'period_end_on')->all()))->toBe($remembered);
+    expect(Tenants::within($this->workspace, fn () => CardStatement::query()->whereNotNull('settled_balance_amount')->orderBy('period_end_on')->pluck('settled_balance_amount', 'period_end_on')->all()))->toBe(array_map(fn (array $one): int => $one[0], $remembered));
     Transactions::assertBalanced($this->workspace);
 })->with([1, 2, 3, 4, 5, 6]);
 

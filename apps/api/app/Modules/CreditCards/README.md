@@ -19,18 +19,20 @@ only its settings (`credit_cards`), the days of its statements (`card_statements
   - *status* follows from both and the day to pay. `overdue` is one that is over without even the least paid.
 - **Late entries.** What is recorded, changed or voided on a closed day changes the statement as long as it is not paid. Once it is paid, its balance is remembered
   (`settled_balance_amount`) and stays: what comes later for its days is in the next balance, because that one counts everything up to its own day. So nothing is lost and nothing
-  is counted twice. When the payment is taken back, the memory goes too, and the statement says what the transactions say. `StatementTest` compares all of this with a slow
+  is counted twice. When the payment is taken back, the memory goes too, and the statement says what the transactions say. The same when a payment goes that was there before its day
+  (`settled_came_in_amount`): that one had paid an older statement, whose money this balance would have to say again. `StatementTest` compares all of this with a slow
   recount.
 - **Who remembers.** `Jobs\RememberPaid`, after the commit of whatever put money on the card or took it off, and the daily job. Until then the statement is paid all the same, only
   not fixed yet.
 - **The daily job** (`cards:close`, hourly, for the workspaces where it is `credit_cards.hour`) closes on the statement day itself. That day still counts while it lasts, because the balance is
   read and not stored. It catches up on missed days. An archived card is left out until it is back.
 - **The last day of a short month** stands for a day it does not have (`Support\CardDays`). Other days count from the next statement on, so there is neither a gap nor a day in two
-  statements.
+  statements. Another day to pay or another least changes the last statement too while it is not paid, because it can be a correction; the ones before it stay.
 - **One reading, one moment.** `Support\CardLedger` gets the balance and the days in one query. Everything about a card comes from it.
 - **Suggestions are never recorded by themselves.** For the last statement whose day to pay has passed: the late fee, and a month of interest on what was left on that day. The
   yearly fee in its month. The transaction that is recorded says for what it is (`source_ref`: `card:<kind>:<statement>`, or `card:annual_fee:<account>:<year>`), so each is offered once, and again
   when it is voided.
+- **A suggestion cannot be put away.** It goes when it is recorded, or when the next statement is over (the yearly fee: when its month is).
 - **The cash advance fee is only kept to look up.** So is the rate of a card that gives points.
 
 ## Locks

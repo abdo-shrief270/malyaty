@@ -12,7 +12,7 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
-/** Sets what the bank agreed on, as a whole. The last statement day that has passed is closed right away. */
+/** Sets what the bank agreed on, as a whole. The last statement day that has passed is closed right away, and the last one that is not paid follows. */
 final class SaveCard
 {
     public function __construct(private readonly WorkspaceContext $context, private readonly CardBook $book, private readonly ActivityLogger $activity) {}
@@ -48,6 +48,7 @@ final class SaveCard
             }
             $this->book->close($card, $account);
             $this->book->remember($account);
+            $this->book->correct($card, $account);
         });
     }
 }

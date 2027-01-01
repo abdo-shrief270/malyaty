@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $due_on
  * @property numeric-string $min_payment_percent
  * @property int|null $settled_balance_amount what it came to when it was paid; null while it is not
+ * @property int|null $settled_came_in_amount everything that had come onto the card up to the statement day by then
  * @property Carbon|null $due_announced_at
  */
 class CardStatement extends Model
@@ -33,6 +34,6 @@ class CardStatement extends Model
      */
     protected function casts(): array
     {
-        return ['settled_balance_amount' => 'integer', 'due_announced_at' => 'datetime'];
+        return ['settled_balance_amount' => 'integer', 'settled_came_in_amount' => 'integer', 'due_announced_at' => 'datetime'];
     }
 }

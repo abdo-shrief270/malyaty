@@ -1,11 +1,13 @@
 <?php
 
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\CreditCards\Events\CardPaymentDue;
 use App\Modules\CreditCards\Models\CreditCard;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
@@ -68,14 +70,50 @@ it('sets everything at once, and closes the last statement day right away', func
     $saved = ($this->client)()->putJson("/api/v1/accounts/{$card->id}/card", $all)->assertOk()->assertContract()->json('data');
     expect($saved['settings'])->toEqual($all)->and($saved['to_pay'])->toMatchArray(['amount' => money(5000), 'minimum' => money(363)])->and($saved['open_period']['estimated_cashback'])->toBeNull();
 
-    // Replaced as a whole. What is closed stays as it was.
+    // Replaced as a whole. What is closed keeps its days, and has the new least while it is not paid.
     ($this->client)()->putJson("/api/v1/accounts/{$card->id}/card", cardTerms(data: ['statement_day' => 31]))->assertOk()
-        ->assertJsonPath('data.settings.monthly_interest_rate', '0')->assertJsonPath('data.to_pay.minimum', money(363))->assertJsonPath('data.open_period.closes_on', '2026-01-31');
+        ->assertJsonPath('data.settings.monthly_interest_rate', '0')->assertJsonPath('data.to_pay.minimum', money(250))->assertJsonPath('data.open_period.closes_on', '2026-01-31');
     expect(statementDays($this->workspace, $card))->toBe([['2025-12-06', '2026-01-05', '2026-01-25']])
         ->and(logOf($this->workspace, $card->id)->pluck('action')->all())->toBe(['account.created', 'credit_card.updated', 'credit_card.updated']);
     // Saving the same again is nothing new.
     ($this->client)()->putJson("/api/v1/accounts/{$card->id}/card", cardTerms(data: ['statement_day' => 31]))->assertOk();
     expect(logOf($this->workspace, $card->id))->toHaveCount(3)->and(Tenants::within($this->workspace, fn () => CreditCard::query()->count()))->toBe(1);
+});
+
+it('corrects the day to pay of the last statement while it is not paid, and of no other', function () {
+    $card = cardOf($this->workspace, owes: 10000);
+    Carbon::setTestNow('2026-02-06 10:00:00');
+    Transactions::expense($this->workspace, $card, 2000, ['occurred_on' => '2026-01-20']);
+    closeCards($this->workspace);
+    Carbon::setTestNow('2026-02-23 10:00:00');
+    Event::fake([CardPaymentDue::class]);
+    closeCards($this->workspace);
+    Event::assertDispatchedTimes(CardPaymentDue::class, 1);
+
+    $save = fn (array $data) => ($this->client)()->putJson("/api/v1/accounts/{$card->id}/card", cardTerms(data: $data))->assertOk()->assertContract();
+    $save(['due_day' => 28, 'min_payment_percent' => '10'])->assertJsonPath('data.to_pay.due_on', '2026-02-28')->assertJsonPath('data.to_pay.minimum', money(1200));
+    expect(array_column(statementDays($this->workspace, $card), 2))->toBe(['2026-01-25', '2026-02-28']);
+    // It is said again, for the right day.
+    Carbon::setTestNow('2026-02-25 10:00:00');
+    closeCards($this->workspace);
+    closeCards($this->workspace);
+    Event::assertDispatchedTimes(CardPaymentDue::class, 2);
+
+    onCard($this->workspace, $card, 12000, '2026-02-25');
+    $save(['due_day' => 20]);
+    expect(array_column(statementDays($this->workspace, $card), 2))->toBe(['2026-01-25', '2026-02-28']);
+});
+
+it('takes what shops gave back off the cashback, and shows what was paid too much as available', function () {
+    $card = cardOf($this->workspace, ['reward_type' => 'cashback', 'reward_rate' => '1']);
+    $shown = fn (): array => [($now = ($this->card)($card))['available']['amount'], $now['used']['amount'], $now['open_period']['estimated_cashback']['amount']];
+    onCard($this->workspace, $card, -50000, '2026-01-08');
+    onCard($this->workspace, $card, 20000, '2026-01-09');
+    expect($shown())->toBe([5000000 - 30000, 30000, 300]);
+    Transactions::transfer($this->workspace, Accounts::make($this->workspace, ['type' => 'bank'], 1000000), $card, 40000, ['occurred_on' => '2026-01-09']);
+    expect($shown())->toBe([5010000, 0, 300]);
+    onCard($this->workspace, $card, 90000, '2026-01-10');
+    expect($shown()[2])->toBe(0);
 });
 
 it('refuses settings that make no sense', function (array $data, string $field) {
@@ -151,12 +189,19 @@ it('keeps a log of rewards', function () {
     $page = ($this->client)()->getJson("{$path}?limit=1")->assertOk()->assertContract()->json();
     expect($page['data'])->toBe([$second])->and(($this->client)()->getJson("{$path}?limit=1&cursor={$page['meta']['next_cursor']}")->json('data'))->toBe([$first]);
 
+    // Sent twice, written down once.
+    $once = fn (int $value) => ($this->client)()->withHeader('Idempotency-Key', 'one')->postJson($path, ['kind' => 'points', 'value' => $value])->assertContract();
+    $third = $once(7)->assertCreated()->json('data');
+    expect($once(7)->assertCreated()->json('data'))->toBe($third);
+    $once(8)->assertApiError(422, 'idempotency_key_reused');
+    ($this->client)()->deleteJson("{$path}/{$third['id']}")->assertNoContent();
+
     $other = cardOf($this->workspace);
     ($this->client)()->deleteJson("/api/v1/accounts/{$other->id}/rewards/{$first['id']}")->assertNotFound();
     ($this->client)()->deleteJson("{$path}/".strtoupper($first['id']))->assertNoContent();
     ($this->client)()->deleteJson("{$path}/{$first['id']}")->assertNotFound();
     expect(($this->client)()->getJson($path)->json('data'))->toBe([$second])
-        ->and(logOf($this->workspace, $card->id)->pluck('action')->all())->toBe(['account.created', 'credit_card.updated', 'credit_card.reward_added', 'credit_card.reward_added', 'credit_card.reward_removed']);
+        ->and(logOf($this->workspace, $card->id)->pluck('action')->all())->toBe(['account.created', 'credit_card.updated', 'credit_card.reward_added', 'credit_card.reward_added', 'credit_card.reward_added', 'credit_card.reward_removed', 'credit_card.reward_removed']);
 });
 
 it('is switched on with the first card', function () {

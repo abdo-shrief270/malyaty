@@ -55,7 +55,7 @@ function statementDays(Workspace $workspace, Account $card): array
 /**
  * The statements of a card, worked out slowly and without any code of the app: day after day, one transaction after the other.
  *
- * @param  array<string, int>  $remembered  what the paid ones came to, by statement day, kept from one call to the next
+ * @param  array<string, array{int, int}>  $remembered  what the paid ones came to and what had come in until their day, by statement day, kept from one call to the next
  * @return array<string, array{int, int, int, string, string|null}> balance, minimum, paid, status and the day it was paid, by statement day
  */
 function recountStatements(Workspace $workspace, Account $card, string $today, array &$remembered): array
@@ -67,16 +67,18 @@ function recountStatements(Workspace $workspace, Account $card, string $today, a
         foreach (DB::table('card_statements')->where('account_id', $card->id)->orderBy('period_end_on')->get() as $statement) {
             $owed = -$opening;
             $came = [];
+            $cameBefore = 0;
             foreach ($moves as $move) {
                 if ($move->occurred_on <= $statement->period_end_on) {
                     $owed += $move->direction === 'out' ? $move->amount : -$move->amount;
+                    $cameBefore += $move->direction === 'in' ? $move->amount : 0;
                 } elseif ($move->direction === 'in') {
                     $came[] = [$move->occurred_on, (int) $move->amount];
                 }
             }
             $end = $statement->period_end_on;
-            if (isset($remembered[$end]) && array_sum(array_column($came, 1)) >= $remembered[$end]) {
-                $owed = $remembered[$end];
+            if (isset($remembered[$end]) && array_sum(array_column($came, 1)) >= $remembered[$end][0] && $cameBefore >= $remembered[$end][1]) {
+                $owed = $remembered[$end][0];
             } else {
                 unset($remembered[$end]);
             }
@@ -90,7 +92,7 @@ function recountStatements(Workspace $workspace, Account $card, string $today, a
             }
             $paid = max($owed, 0) - $left;
             if ($left === 0 && $today > ($owed > 0 ? $end : $statement->due_on)) {
-                $remembered[$end] = $owed;
+                $remembered[$end] ??= [$owed, $cameBefore];
             }
             $minimum = (int) ceil(round(max($owed, 0) * $statement->min_payment_percent / 100, 6));
             $found[$end] = [$owed, $minimum, $paid, match (true) {

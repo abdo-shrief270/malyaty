@@ -18,9 +18,10 @@ final readonly class CardLedger
 
     /**
      * @param  int  $balance  that of the account: what is owed is below zero
+     * @param  int  $cameInBefore  up to the first day that is known, which is not among the days
      * @param  array<string, array{int, int}>  $days  what came in and what went out, the first day first
      */
-    private function __construct(private int $balance, private array $days) {}
+    private function __construct(private int $balance, private int $cameInBefore, private array $days) {}
 
     /**
      * In one query, so a payment that comes in meanwhile is either in all of it or in nothing.
@@ -35,8 +36,12 @@ final readonly class CardLedger
         }
         $wanted = implode(', ', array_fill(0, count($since), '(?, ?::date)'));
         $rows = DB::select(<<<SQL
-            select a.id, a.current_balance_amount as balance, t.occurred_on as day, t.came_in, t.went_out
+            select a.id, a.current_balance_amount as balance, before.came_in as came_in_before, t.occurred_on as day, t.came_in, t.went_out
             from (values {$wanted}) as wanted (id, since) join accounts a on a.id = wanted.id and a.workspace_id = ?
+            cross join lateral (
+                select coalesce(sum(amount), 0)::bigint as came_in from transactions
+                where account_id = a.id and status = 'posted' and deleted_at is null and direction = 'in' and occurred_on <= wanted.since
+            ) before
             left join lateral (
                 select occurred_on, coalesce(sum(amount) filter (where direction = 'in'), 0)::bigint as came_in, coalesce(sum(amount) filter (where direction = 'out'), 0)::bigint as went_out
                 from transactions where account_id = a.id and status = 'posted' and deleted_at is null and occurred_on > wanted.since group by occurred_on
@@ -45,9 +50,9 @@ final readonly class CardLedger
 
         $read = [];
         foreach ($rows as $row) {
-            $read[$row->id] ??= [(int) $row->balance, []];
+            $read[$row->id] ??= [(int) $row->balance, (int) $row->came_in_before, []];
             if ($row->day !== null) {
-                $read[$row->id][1][$row->day] = [(int) $row->came_in, (int) $row->went_out];
+                $read[$row->id][2][$row->day] = [(int) $row->came_in, (int) $row->went_out];
             }
         }
 
@@ -70,6 +75,12 @@ final readonly class CardLedger
     public function cameIn(string $after, string $until = self::NO_END): int
     {
         return $this->sum(0, $after, $until);
+    }
+
+    /** Everything that ever came in up to and with a day, not before the first one that is known. */
+    public function cameInUpTo(string $day): int
+    {
+        return $this->cameInBefore + $this->sum(0, self::FROM_THE_BEGINNING, $day);
     }
 
     /** What was bought after a day, with fees and everything else that goes off the card. */

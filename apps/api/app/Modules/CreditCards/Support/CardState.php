@@ -42,9 +42,10 @@ final readonly class CardState
         return $this->money($this->kept);
     }
 
+    /** More than the limit when more was paid than the card owed. */
     public function available(): ?Money
     {
-        return $this->settings === null ? null : $this->settings->limit->minus($this->used())->minus($this->kept());
+        return $this->settings === null ? null : $this->settings->limit->minus($this->money($this->owed()))->minus($this->kept());
     }
 
     /** The last statement while something of it is left. What was left over from the ones before is in it. */

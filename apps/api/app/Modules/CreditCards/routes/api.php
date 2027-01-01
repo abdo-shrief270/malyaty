@@ -14,6 +14,6 @@ Route::middleware('tenant')->group(function (): void {
     Route::get('accounts/{id}/card/suggestions', [CardSuggestionController::class, 'index'])->whereUlid('id');
     Route::post('accounts/{id}/card/suggestions', [CardSuggestionController::class, 'store'])->whereUlid('id')->middleware('idempotent');
     Route::get('accounts/{id}/rewards', [CardRewardController::class, 'index'])->whereUlid('id');
-    Route::post('accounts/{id}/rewards', [CardRewardController::class, 'store'])->whereUlid('id');
+    Route::post('accounts/{id}/rewards', [CardRewardController::class, 'store'])->whereUlid('id')->middleware('idempotent');
     Route::delete('accounts/{id}/rewards/{reward}', [CardRewardController::class, 'destroy'])->whereUlid(['id', 'reward']);
 });
