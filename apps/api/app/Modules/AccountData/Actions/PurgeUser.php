@@ -86,6 +86,8 @@ final class PurgeUser
         DB::table('activity_log')->where('private_to', $user->id)->delete();
         DB::table('activity_log')->where('user_id', $user->id)->update(['ip' => null, 'user_agent' => null]);
         DB::table('activity_log')->whereRaw("lower(changes->>'invited_email') = ?", [mb_strtolower($user->email)])->update(['changes' => DB::raw("changes - 'invited_email'")]);
-        DB::table('admin_audit_log')->where('subject_type', 'user')->where('subject_id', $user->id)->update(['subject_label' => null]);
+        // What an admin typed about them, and what they called their device.
+        DB::table('admin_audit_log')->where('subject_type', 'user')->where('subject_id', $user->id)->update(['subject_label' => null, 'changes' => DB::raw("changes - 'reason' - 'device'")]);
+        DB::table('admin_impersonations')->where('user_id', $user->id)->update(['reason' => '']);
     }
 }

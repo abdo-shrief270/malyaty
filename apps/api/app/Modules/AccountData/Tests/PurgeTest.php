@@ -4,7 +4,13 @@ use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Admin\Actions\ChangeUserNote;
 use App\Modules\Admin\Actions\CloseWorkspace;
+use App\Modules\Admin\Actions\GiveAllowance;
+use App\Modules\Admin\Actions\RestoreUser;
+use App\Modules\Admin\Actions\RestoreWorkspace;
+use App\Modules\Admin\Actions\RevokeUserDevice;
 use App\Modules\Admin\Actions\SuspendUser;
+use App\Modules\Admin\Models\Impersonation;
+use App\Modules\Admin\Support\AdminAudit;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Announcements\Actions\NoteAnnouncement;
 use App\Modules\Announcements\Models\Announcement;
@@ -312,6 +318,40 @@ it('forgets which announcements a deleted account saw', function () {
     expect(DB::table('announcement_people')->pluck('user_id')->all())->toBe([$other->id]);
 });
 
+it('leaves nothing of what an admin typed about a person or a workspace that is gone', function () {
+    $user = User::factory()->create();
+    $workspace = Tenants::workspace($user);
+    $other = Tenants::workspace();
+    $admin = User::factory()->create()->forceFill(['super_admin_at' => now()]);
+    $admin->save();
+    foreach ([$workspace, $other] as $one) {
+        $device = $one->owner->devices()->create(['platform' => 'web', 'name' => 'Phone of Unmistakable', 'last_seen_at' => now()]);
+        app(RevokeUserDevice::class)->handle($admin, $one->owner, $device);
+        app(GiveAllowance::class)->handle($admin, $one, 'ai_credits', 5, null, 'Unmistakable asked');
+        app(CloseWorkspace::class)->handle($admin, $one, 'Unmistakable owes us');
+        app(RestoreWorkspace::class)->handle($admin, $one->refresh());
+        app(SuspendUser::class)->handle($admin, $one->owner, 'Unmistakable was rude');
+        app(RestoreUser::class)->handle($admin, $one->owner);
+        $acting = Impersonation::query()->create(['admin_id' => $admin->id, 'user_id' => $one->owner_id, 'reason' => 'Unmistakable lost a payment', 'started_at' => now(), 'expires_at' => now(), 'ended_at' => now()]);
+        app(AdminAudit::class)->record($admin, 'impersonation.started', $one->owner, ['impersonation' => $acting->id, 'reason' => 'Unmistakable lost a payment']);
+    }
+    $ofOther = mentions('Unmistakable');
+    expect($ofOther['admin_audit_log'])->toBe(10);
+
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    // Of the others everything is still there.
+    expect(mentions('Unmistakable'))->toBe(array_map(fn (int $count): int => intdiv($count, 2), $ofOther));
+    $entries = fn (string $action) => DB::table('admin_audit_log')->where('action', $action)->whereIn('subject_id', [$user->id, $workspace->id])->sole();
+    expect(json_decode($entries('workspace.allowance_given')->changes, true))->toEqual(['metric' => 'ai_credits', 'amount' => 5, 'until' => null])
+        ->and(json_decode($entries('user.device_revoked')->changes, true))->toBe(['platform' => 'web'])
+        ->and(json_decode($entries('impersonation.started')->changes, true))->toHaveCount(1)
+        ->and(DB::table('admin_audit_log')->where('admin_id', $admin->id)->count())->toBe(14);
+});
+
 it('waits for a workspace that is not gone yet', function () {
     $user = User::factory()->create();
     $workspace = Tenants::workspace($user);
@@ -338,7 +378,7 @@ it('has decided for every table what happens to a person in it', function () {
         // Private accounts and what is in them: Actions\ErasePrivateAccounts.
         'accounts.owner_user_id',
         'activity_log.impersonated_by', 'activity_log.user_id', 'admin_audit_log.admin_id',
-        // The record of support access: who, when and why, with no name in it.
+        // The record of support access: who and when. The reason that was typed goes.
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
         // What support noted about a person goes with them. Who noted it about somebody else stays, by "Deleted account".
         'admin_user_notes.updated_by', 'admin_user_notes.user_id',

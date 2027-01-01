@@ -69,6 +69,7 @@ admin_audit_log [Admin]   (global, no updated_at)
   admin_id? fk users (null = console) | action
   subject_type? (user, workspace, plan, module, feedback, announcement) | subject_id? | subject_label?
   changes jsonb | ip? | user_agent?
+                    -- what was typed about a user or a workspace goes with them
 
 admin_impersonations [Admin]   (global, no created_at or updated_at)
   admin_id fk users | user_id fk users | reason text | ip? | user_agent?
@@ -323,6 +324,7 @@ invoices [Invoicing] T
   currency | subtotal_amount | discount_amount | total_amount
   status enum(draft,sent,partial,paid,void) | language enum(ar,en)
   notes? | due_id? | issued_at? | last_sent_at? | last_sent_to? | sent_count int
+  mailed_to jsonb?   -- for each address, the sent_count of the last mail to it
   sender jsonb? | client jsonb?   -- names and addresses as they were when issued
   unique(workspace_id, number)
   -- A draft is deleted for good, an issued one is only ever void. The PDF is
