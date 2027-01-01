@@ -152,8 +152,8 @@ it('sends no summary when nothing happened, and gives each member only what they
     $to = fn (User $user, Closure $check) => Mail::assertSent(SummaryMail::class, function (SummaryMail $mail) use ($user, $check) {
         return $mail->hasTo($user->email) && $check($mail->render());
     });
-    $to($admin, fn (string $html) => str_contains($html, '777') && str_contains($html, 'Gift') && str_contains($html, 'Internet'));
-    $to($this->owner, fn (string $html) => ! str_contains($html, '777') && ! str_contains($html, 'Gift') && str_contains($html, 'Internet'));
+    $to($admin, fn (string $html) => str_contains($html, 'EGP 777') && str_contains($html, 'Gift') && str_contains($html, 'Internet'));
+    $to($this->owner, fn (string $html) => ! str_contains($html, 'EGP 777') && ! str_contains($html, 'Gift') && str_contains($html, 'Internet'));
     $to($limited, fn (string $html) => ! str_contains($html, 'Went out') && str_contains($html, 'Internet'));
 });
 
