@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -178,7 +179,7 @@ it('counts for each member what they may see', function () {
     expect(toldClaude($this, 'list_budgets')['categories'][0])->toMatchArray(['name' => 'Groceries', 'category_id' => $this->food->id, 'planned' => '3000.00 EGP', 'spent' => '87.00 EGP', 'left' => '2913.00 EGP', 'used' => '2%']);
 
     $other = Tenants::member($this->workspace, Role::VIEWER);
-    DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $other->id, 'version' => 1, 'agreed_at' => now()]);
+    DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $other->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
     $this->claude->calls('list_budgets', [])->says('Here it is.');
     say($this, 'Show me', $other);
     expect($this->claude->toolResult(count($this->claude->requests) - 1)['categories'][0]['spent'])->toBe('10.00 EGP');
@@ -197,7 +198,7 @@ it('offers budgets only to who may plan, and only while they are on', function (
 
 it('does not let a member begin a plan for everybody who may only set limits', function () {
     $planner = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Planner', ['assistant.view', 'budgets.view', 'budgets.create']));
-    DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $planner->id, 'version' => 1, 'agreed_at' => now()]);
+    DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $planner->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
     $ask = function () use ($planner): array {
         $this->claude->calls('save_budgets', ['budgets' => [['category_id' => $this->food->id, 'amount' => '5']]])->says('Here it is.');
 

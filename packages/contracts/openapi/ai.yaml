@@ -66,10 +66,11 @@ components:
   schemas:
     AiConsent:
       type: object
-      required: [is_available, has_agreed, agreed_at, version]
+      required: [is_available, has_agreed, agreed_before, agreed_at, version]
       additionalProperties: false
       properties:
         is_available: { type: boolean, description: "False when the server has no key for Claude. Offer nothing that needs it then." }
         has_agreed: { type: boolean, description: "To the current text." }
+        agreed_before: { type: boolean, description: "Not to the current text, but to an older one. Say that it changed. Their chats are still there, and can be deleted by taking the agreement back." }
         agreed_at: { type: [string, "null"], format: date-time }
         version: { type: integer, description: "Of the current text. Send it back when the user agrees." }

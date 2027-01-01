@@ -2,6 +2,7 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Budgets\Jobs\CheckBudgets;
 use App\Modules\Categories\Models\Category;
 use App\Modules\Entitlements\Testing\Features;
@@ -190,7 +191,7 @@ it('shows what others see of a loan from a private account, and nothing of the a
     expect(rows(proposed($this, 'settle_due', ['due_id' => $id, 'account_id' => $box->id])['card']))->toMatchArray(['Who sees it' => 'Others here see the amount, the day and what is left, but not the account']);
 
     $member = Tenants::member($this->workspace, Role::ADMIN);
-    DB::table('ai_consents')->insert(['id' => strtolower((string) str()->ulid()), 'user_id' => $member->id, 'version' => 1, 'agreed_at' => now()]);
+    DB::table('ai_consents')->insert(['id' => strtolower((string) str()->ulid()), 'user_id' => $member->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
     $from = count($this->claude->requests);
     $this->claude->calls('list_loans')->says('One.');
     say($this, 'Loans?', $member);

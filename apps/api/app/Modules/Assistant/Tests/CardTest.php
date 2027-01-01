@@ -2,6 +2,7 @@
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Assistant\Models\ProposedAction;
 use App\Modules\Assistant\Support\Card;
 use App\Modules\Categories\Models\Category;
@@ -126,7 +127,7 @@ it('says why it cannot be done any more, and does nothing', function () {
 
 it('checks the permissions again on the tap', function () {
     $member = Tenants::member($this->workspace);
-    DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $member->id, 'version' => 1, 'agreed_at' => now()]);
+    DB::table('ai_consents')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $member->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
     $this->claude->calls('record_transaction', ['type' => 'expense', 'account_id' => $this->cash->id, 'amount' => '5']);
     $action = say($this, 'I paid 5', $member)['actions'][0];
     DB::table('workspace_members')->where('user_id', $member->id)->update(['role_id' => Role::system(Role::VIEWER)->id]);
