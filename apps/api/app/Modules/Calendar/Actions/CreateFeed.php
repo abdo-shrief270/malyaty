@@ -24,7 +24,7 @@ final class CreateFeed
     {
         // The address would go on working after support has signed out.
         if ($this->impersonation->impersonationId() !== null) {
-            throw ApiException::forbidden('impersonation_forbidden');
+            throw ApiException::forbidden('impersonation_forbidden', __('calendar::errors.impersonation_forbidden'));
         }
 
         return DB::transaction(function () use ($data): array {

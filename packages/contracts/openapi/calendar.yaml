@@ -176,7 +176,7 @@ paths:
       summary: The feed itself, for calendar apps
       description: >-
         No session, token or workspace header: the address says it all. iCalendar (RFC 5545) with an all-day event for each entry, in the language of the member. A year ahead: everything to come. A month back: what
-        was recorded for a scheduled item or paid a due, and what is late. An event keeps its UID when it is recorded.
+        was recorded for a scheduled item or paid a due, and what is late. What a scheduled item plans keeps its UID when it is recorded.
 
 
         Can be kept for an hour (`Cache-Control: private`), and answers `304` to a matching `If-None-Match`.
