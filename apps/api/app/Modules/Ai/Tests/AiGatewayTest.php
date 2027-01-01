@@ -7,6 +7,7 @@ use App\Modules\Ai\Support\AiRequest;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
 use GuzzleHttp\Exception\ConnectTimeoutException;
+use GuzzleHttp\Exception\NetworkException;
 use GuzzleHttp\Exception\NetworkTimeoutException;
 
 beforeEach(function () {
@@ -73,7 +74,8 @@ it('fails in three ways, and never with what was sent', function (Closure $answe
     } catch (AiFailed $e) {
         expect($e->reason)->toBe($reason)->and($e->getMessage())->not->toContain('Said by the test');
     }
-    expect(AiJob::query()->sole())->status->toBe('failed')->error->toBe($noted);
+    // An answer with an error costs nothing. One that is cut off or declined used what it used.
+    expect(AiJob::query()->sole())->status->toBe('failed')->error->toBe($noted)->cost_micros->toBe(is_numeric($noted) ? 0 : 1600);
 })->with([
     'declined' => [fn (FakeClaude $c) => $c->says('', 'refusal'), 'refused', 'refusal'],
     'cut off' => [fn (FakeClaude $c) => $c->says('I was', 'max_tokens'), 'too_long', 'max_tokens'],
@@ -96,11 +98,22 @@ it('knows a timeout from other failures, and does not wait twice for one', funct
 
     expect($this->ask)->toThrow(fn (AiFailed $e) => expect($e->reason)->toBe('unavailable')->and($e->getMessage())->not->toContain('Said by the test'))
         ->and($claude->requests)->toHaveCount($times)
-        ->and(AiJob::query()->sole())->status->toBe('failed')->error->toBe('timeout');
+        ->and(AiJob::query()->sole())->status->toBe('failed')->error->toBe('timeout')
+        // What Claude did until then is paid for, and nobody said how much it was.
+        ->cost_micros->toBeNull();
 })->with([
     'no answer' => [NetworkTimeoutException::class, 1],
     // Found out in seconds, so it is tried again.
     'no connection' => [ConnectTimeoutException::class, 2],
+]);
+
+it('does not know what a call cost that was lost on the way, or timed out over there', function (Closure $answer) {
+    $answer(FakeClaude::install());
+
+    expect($this->ask)->toThrow(AiFailed::class)->and(AiJob::query()->sole()->cost_micros)->toBeNull();
+})->with([
+    'the connection broke' => [fn (FakeClaude $c) => $c->timesOut(NetworkException::class)->timesOut(NetworkException::class)],
+    'gateway timeout' => [fn (FakeClaude $c) => $c->fails(504, 'timeout_error')->fails(504, 'timeout_error')],
 ]);
 
 it('asks nobody without a key', function () {

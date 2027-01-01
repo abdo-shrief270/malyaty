@@ -46,7 +46,7 @@ it('shows what the month cost', function () {
     $data = panel()->getJson('/api/v1/admin/ai')->assertOk()->assertContract()->json('data');
 
     expect($data)->toMatchArray([
-        'settings' => ['is_enabled' => true, 'monthly_limit_micros' => null, 'is_paused' => false, 'paused_because' => null],
+        'settings' => ['is_enabled' => true, 'monthly_limit_micros' => null, 'is_paused' => false, 'paused_because' => null, 'counted_micros' => null],
         'is_configured' => true, 'month' => '2026-12',
         // 2 answered in the chat, 1 at sign-up, 8 without an answer.
         'total' => ['cost_micros' => 3500, 'calls' => 12, 'messages' => 11, 'people' => 2, 'failed' => 8, 'unpriced_calls' => 1],
@@ -79,6 +79,31 @@ it('counts an exchange with Claude as the messages it was', function () {
     signInToWeb($this->admin);
 
     expect(panel()->getJson('/api/v1/admin/ai')->assertOk()->json('data.total'))->toMatchArray(['calls' => 3, 'messages' => 2, 'failed' => 1, 'people' => 1]);
+});
+
+it('says what the limit counts when the price of a call is not known', function () {
+    ($this->job)();
+    ($this->job)(['cost_micros' => null, 'model' => 'claude-new', 'input_tokens' => 1000, 'output_tokens' => 100]);
+    // At $4 and $20 for a million, the dearest in the list.
+    $data = panel()->getJson('/api/v1/admin/ai')->assertOk()->assertContract()->json('data');
+    expect($data['total'])->toMatchArray(['cost_micros' => 1000, 'unpriced_calls' => 1])->and($data['settings']['counted_micros'])->toBe(7000);
+
+    // It is about now, whichever month is shown.
+    expect(panel()->getJson('/api/v1/admin/ai?month=2026-11')->assertOk()->assertContract()->json('data.settings.counted_micros'))->toBe(7000)
+        ->and(panel()->patchJson('/api/v1/admin/ai/settings', ['is_enabled' => true])->assertOk()->assertContract()->json('data.counted_micros'))->toBe(7000);
+});
+
+it('still counts what people and workspaces used that are gone for good', function () {
+    ($this->job)();
+    ($this->job)(['user_id' => null, 'workspace_id' => null, 'cost_micros' => 5000]);
+    ($this->job)(['user_id' => null, 'workspace_id' => null, 'cost_micros' => 0, 'status' => 'failed', 'error' => '529']);
+
+    $data = panel()->getJson('/api/v1/admin/ai')->assertOk()->assertContract()->json('data');
+    expect($data['total'])->toMatchArray(['cost_micros' => 6000, 'calls' => 3, 'people' => 1, 'failed' => 1])
+        ->and($data['days'][3])->toBe(['date' => '2026-12-04', 'cost_micros' => 6000, 'calls' => 3])
+        ->and($data['kinds'])->toBe([['kind' => 'assistant', 'cost_micros' => 6000, 'calls' => 3]])
+        ->and($data['failures'])->toBe([['reason' => 'busy', 'count' => 1]])
+        ->and(array_column($data['workspaces'], 'cost_micros'))->toBe([1000]);
 });
 
 it('lists the ten dearest workspaces with their owner, plan and credits', function () {
@@ -127,9 +152,9 @@ it('changes the settings and keeps what they were in the audit log', function ()
     ($this->job)(['cost_micros' => 2_000_000]);
 
     expect($patch(['monthly_limit_micros' => 1_500_000])->assertOk()->assertContract()->json('data'))
-        ->toBe(['is_enabled' => true, 'monthly_limit_micros' => 1_500_000, 'is_paused' => true, 'paused_because' => 'limit']);
+        ->toBe(['is_enabled' => true, 'monthly_limit_micros' => 1_500_000, 'is_paused' => true, 'paused_because' => 'limit', 'counted_micros' => null]);
     expect($patch(['is_enabled' => false, 'monthly_limit_micros' => null])->assertOk()->assertContract()->json('data'))
-        ->toBe(['is_enabled' => false, 'monthly_limit_micros' => null, 'is_paused' => true, 'paused_because' => 'off']);
+        ->toBe(['is_enabled' => false, 'monthly_limit_micros' => null, 'is_paused' => true, 'paused_because' => 'off', 'counted_micros' => null]);
     // Nothing new, nothing to keep.
     $patch(['is_enabled' => false])->assertOk();
     $patch([])->assertOk();

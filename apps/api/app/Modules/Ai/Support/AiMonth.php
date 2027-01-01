@@ -35,9 +35,20 @@ final readonly class AiMonth
             ->where('created_at', '<', $this->start->copy()->addMonth()->utc());
     }
 
-    public function spent(): int
+    /**
+     * What it cost as far as it is known, and what the limit counts: a call without a price at the dearest one in the list,
+     * so that a new model cannot run past the limit unseen. One that says nothing of what it used adds nothing.
+     *
+     * @return array{known: int, counted: int} millionths of a US dollar
+     */
+    public function spent(): array
     {
-        return (int) $this->jobs()->sum('cost_micros');
+        $row = $this->jobs()->toBase()->selectRaw('sum(cost_micros) as known, sum(input_tokens) filter (where cost_micros is null) as input, sum(output_tokens) filter (where cost_micros is null) as output')->first();
+        $prices = array_values((array) config('ai.prices'));
+        $dearest = fn (int $kind): float => max([0.0, ...array_column($prices, $kind)]);
+        $known = (int) $row?->known;
+
+        return ['known' => $known, 'counted' => $known + (int) ceil((int) $row?->input * $dearest(0) + (int) $row?->output * $dearest(1))];
     }
 
     /** @return list<string> its days up to today */

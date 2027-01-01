@@ -112,7 +112,7 @@ final class AiReport
         foreach ($rows as $row) {
             $workspace = $workspaces->get($row->workspace_id);
             $plan = $this->plans->find($planIds->get($row->workspace_id));
-            // Removed for good since the first query, with its calls.
+            // Removed for good since the first query.
             if ($workspace?->owner === null) {
                 continue;
             }

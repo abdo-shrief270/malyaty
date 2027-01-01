@@ -44,7 +44,7 @@ final class AdminAiController
         return new JsonResponse(['data' => $this->settings()]);
     }
 
-    /** @return array{is_enabled: bool, monthly_limit_micros: int|null, is_paused: bool, paused_because: string|null} */
+    /** @return array{is_enabled: bool, monthly_limit_micros: int|null, is_paused: bool, paused_because: string|null, counted_micros: int|null} */
     private function settings(): array
     {
         $settings = AiSettings::current();
@@ -55,6 +55,7 @@ final class AdminAiController
             'monthly_limit_micros' => $settings->monthly_limit_micros,
             'is_paused' => $because !== null,
             'paused_because' => $because,
+            'counted_micros' => $this->budget->countedInstead(),
         ];
     }
 }

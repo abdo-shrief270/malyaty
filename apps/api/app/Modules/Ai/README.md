@@ -25,7 +25,12 @@ A super-admin sees the cost and stops Claude in the panel (`/admin/ai`, `Support
 the month (`ai_settings`, one row). `Support\AiBudget` decides. `AiConsents::ensure()` asks it first, and `AiGateway` again before
 every call: then `AiFailed::PAUSED` ends the job as any other failure, and the credit goes back. The setting is read fresh, the
 sum of the month may be a minute old, calls on their way finish. After each call `AiBudget::watch()` adds up the month and
-writes to the super-admins at 80% and at the limit, once each for a month and a limit.
+writes to the super-admins at 80% and at the limit, once each for a month and a limit. While Claude is stopped its refusals are
+not in the error log.
+
+`cost_micros` is null when nobody knows the cost: a model that has no price in `config/ai.php`, or a call that timed out. The
+limit counts such a call at the dearest price in the list, from its tokens; the report keeps to what is known and says both. So
+add the price with the model. An `ai_jobs` row outlives the person and the workspace, without either of them (AccountData).
 
 A month here is one in the platform's timezone. A module whose calls take no `ai_credits`, as `onboarding`, is named in
 `AiReport::total()`, which counts messages from credits.

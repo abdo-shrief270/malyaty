@@ -38,9 +38,17 @@ final class AiBudget
             return null;
         }
         $month = AiMonth::current();
-        $spent = (int) Cache::remember(self::cacheKey($month), self::REMEMBERED, fn (): int => $month->spent());
+        $spent = (int) Cache::remember(self::cacheKey($month), self::REMEMBERED, fn (): int => $month->spent()['counted']);
 
         return $spent >= $settings->monthly_limit_micros ? self::LIMIT : null;
+    }
+
+    /** What the limit counts for the running month, when it is more than what is known to have been spent. */
+    public function countedInstead(): ?int
+    {
+        ['known' => $known, 'counted' => $counted] = AiMonth::current()->spent();
+
+        return $counted === $known ? null : $counted;
     }
 
     /** @throws AiFailed */
@@ -63,7 +71,7 @@ final class AiBudget
                 return;
             }
             $month = AiMonth::current();
-            $spent = $month->spent();
+            $spent = $month->spent()['counted'];
             Cache::put(self::cacheKey($month), $spent, self::REMEMBERED);
 
             $isReached = $spent >= $limit;

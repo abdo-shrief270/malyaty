@@ -11,6 +11,7 @@ use App\Modules\Ai\Support\AiGateway;
 use App\Modules\Ai\Support\AiRequest;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Process;
@@ -69,6 +70,36 @@ it('stops at the limit, and starts again with the month in Cairo', function () {
     expect(($this->because)())->toBe('limit');
     $this->travelTo('2026-12-31 22:00:00');
     expect(($this->because)())->toBeNull()->and(($this->ask)()->text)->toBe('In January');
+});
+
+it('counts a call whose price it does not know at the dearest price it does', function () {
+    ($this->change)(['monthly_limit_micros' => 1_000_000]);
+    config(['ai.model' => 'claude-brand-new', 'ai.prices' => ['claude-a' => [5.0, 15.0, 0.20], 'claude-b' => [4.0, 20.0, 0.20]]]);
+    FakeClaude::install()->says('1')->says('2');
+    $call = fn (array $with) => AiJob::query()->create(['user_id' => $this->user->id, 'kind' => 'assistant', 'status' => 'done', 'model' => 'claude-brand-new', 'created_at' => now(), ...$with]);
+
+    // 100,000 × $5 and 15,000 × $20 for a million, beside 190,000 that are known.
+    $call(['input_tokens' => 100_000, 'output_tokens' => 15_000]);
+    ($this->spend)(190_000);
+    // Nobody knows what this one used.
+    $call(['status' => 'failed', 'error' => 'timeout']);
+    // 1,100 × $5 and 50 × $20: 6,500 for each.
+    ($this->ask)();
+    expect(($this->because)())->toBeNull()->and([($this->sent)(false), ($this->sent)(true)])->toBe([1, 0]);
+
+    ($this->spend)(3_000);
+    expect(($this->ask)()->text)->toBe('2')->and(($this->because)())->toBe('limit')->and([($this->sent)(false), ($this->sent)(true)])->toBe([1, 1]);
+    Notification::assertSentTo($this->admin, AiLimitEmail::class, fn (AiLimitEmail $email) => $email->isReached && $email->spentMicros === 1_006_000);
+
+    config(['ai.prices' => []]);
+    app(AiBudget::class)->watch();
+    expect(($this->because)())->toBeNull();
+});
+
+it('is no fault for the error log that Claude is stopped', function () {
+    $isLogged = fn (string $reason): array => array_map(app(ExceptionHandler::class)->shouldReport(...), [new AiFailed($reason), (new AiFailed($reason))->toApi()]);
+
+    expect($isLogged(AiFailed::PAUSED))->toBe([false, false])->and($isLogged(AiFailed::UNAVAILABLE))->toBe([true, true]);
 });
 
 it('writes to the super-admins once at 80% and once at the limit', function () {

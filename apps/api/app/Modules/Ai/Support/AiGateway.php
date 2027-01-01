@@ -53,7 +53,9 @@ final class AiGateway
                 $e instanceof AiFailed, $e->getPrevious() instanceof ConnectTimeoutException => self::TIMEOUT,
                 default => class_basename($e),
             };
-            $this->note($request, null, $error);
+            // An answer with an error is free. Without one, or when it took too long over there, nobody says what was used.
+            $isFree = $e instanceof APIStatusException && ! in_array($e->status, [408, 504], true);
+            $this->note($request, null, $error, $isFree ? 0 : null);
             // Without the error itself, whose message can repeat what was sent.
             report(new AiFailed(AiFailed::UNAVAILABLE, 'The Claude API answered: '.$error.($e instanceof APIStatusException ? ' '.$e->getType() : '')));
 
@@ -135,7 +137,8 @@ final class AiGateway
         return new AiReply(implode("\n\n", array_filter($text, fn (string $part) => $part !== '')), $message->content, $calls);
     }
 
-    private function note(AiRequest $request, ?BetaMessage $message, ?string $error): void
+    /** @param  int|null  $cost  of a call without an answer */
+    private function note(AiRequest $request, ?BetaMessage $message, ?string $error, ?int $cost = null): void
     {
         $usage = $message?->usage;
         $model = $message === null ? (string) config('ai.model') : $message->model;
@@ -155,7 +158,7 @@ final class AiGateway
                 'input_tokens' => $input + $written + $read,
                 'output_tokens' => $output,
                 // Dollars for a million tokens are millionths of a dollar for one. Writing to the cache costs a quarter more.
-                'cost_micros' => is_array($prices) ? (int) round($input * $prices[0] + $written * $prices[0] * 1.25 + $read * $prices[2] + $output * $prices[1]) : null,
+                'cost_micros' => $message !== null && is_array($prices) ? (int) round($input * $prices[0] + $written * $prices[0] * 1.25 + $read * $prices[2] + $output * $prices[1]) : $cost,
                 'error' => $error === null ? null : mb_substr($error, 0, 100),
             ]);
         } catch (Throwable $e) {

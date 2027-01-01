@@ -7,7 +7,8 @@
 #
 # A super-admin sees what Claude costs and can stop it (`/admin/*` here, with the rules in the head of admin.yaml). It stops
 # when it is switched off, or when the calls of the running month cost what the limit says. Calls on their way finish, so a
-# month can end a little above the limit. At 80% and at the limit each super-admin gets one email. Amounts are millionths of
+# month can end a little above the limit. A call whose price is not known counts for the limit at the dearest price that is
+# (`counted_micros`), and nothing when it is not known what it used. At 80% and at the limit each super-admin gets one email. Amounts are millionths of
 # a US dollar and an estimate: the bill is in the Claude Console. Months and days are those of the platform's timezone
 # (`product.defaults.timezone`, Africa/Cairo), not UTC. Nothing here says what anybody asked or was answered.
 openapi: 3.1.0
@@ -154,13 +155,18 @@ components:
         version: { type: integer, description: "Of the current text. Send it back when the user agrees." }
     AdminAiSettings:
       type: object
-      required: [is_enabled, monthly_limit_micros, is_paused, paused_because]
+      required: [is_enabled, monthly_limit_micros, is_paused, paused_because, counted_micros]
       additionalProperties: false
       properties:
         is_enabled: { type: boolean, description: "False: a super-admin switched Claude off." }
         monthly_limit_micros: { type: [integer, "null"], description: "What it may cost in a month, in millionths of a US dollar. Null is no limit." }
         is_paused: { type: boolean, description: "Claude answers nobody now." }
         paused_because: { type: [string, "null"], enum: ["off", limit, null] }
+        counted_micros:
+          type: [integer, "null"]
+          description: >-
+            What the limit and its emails count for the running month, when that is more than its `total.cost_micros`: calls
+            without a known price count there at the dearest one the server knows. Null when the two are the same.
     AdminAi:
       type: object
       required: [settings, is_configured, month, total, days, kinds, failures, workspaces]
@@ -181,10 +187,10 @@ components:
               description: >-
                 What people wrote to Claude: messages in the chat, and answers typed while signing up. Counted from the credits
                 they took and the calls that failed, not from the texts, so that a deleted chat still counts. Close to exact:
-                credits follow the month in the timezone of each workspace.
-            people: { type: integer }
+                credits follow the month in the timezone of each workspace, and go with a workspace that is removed for good.
+            people: { type: integer, description: "Without those whose account was removed for good. Their calls and what they cost are in all the other numbers." }
             failed: { type: integer, description: "Calls that brought no answer. Each of them is one message without an answer." }
-            unpriced_calls: { type: integer, description: "Calls to a model whose price the server does not know. They are missing in every cost here." }
+            unpriced_calls: { type: integer, description: "Calls whose cost is not known: to a model whose price the server does not have, or timed out. They are missing in every cost here; see `settings.counted_micros`." }
         days:
           type: array
           description: "Every day of the month up to today, also those without a call."
@@ -219,7 +225,7 @@ components:
               count: { type: integer }
         workspaces:
           type: array
-          description: "The ten dearest, closed ones too."
+          description: "The ten dearest, closed ones too, until they are removed for good."
           maxItems: 10
           items:
             type: object
