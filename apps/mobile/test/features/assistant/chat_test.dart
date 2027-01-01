@@ -298,6 +298,13 @@ void main() {
     expect(h.api.lastBody('POST /assistant/conversations/C1/messages'), {'text': 'I paid 500 for internet'});
   });
 
+  testWidgets('says that Claude was stopped for everybody', (tester) async {
+    final h = AssistantHarness();
+    await h.openEarlier(tester, [_asked, messageJson('M2', status: 'failed', error: 'paused')]);
+    expect(find.text(a('assistant.failed.paused')), findsOneWidget);
+    expect(find.text(a('assistant.failed.unavailable')), findsNothing);
+  });
+
   testWidgets('what Claude refused is not asked again, and a chat that got too long is left', (tester) async {
     final h = AssistantHarness();
     await h.openEarlier(tester, [_asked, messageJson('M2', status: 'failed', error: 'refused')]);
