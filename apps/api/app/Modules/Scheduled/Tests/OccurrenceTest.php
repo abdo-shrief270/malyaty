@@ -1,8 +1,10 @@
 <?php
 
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Scheduled\Actions\ProcessDueOccurrences;
 use App\Modules\Scheduled\Events\ScheduledDue;
 use App\Modules\Scheduled\Events\ScheduledPosted;
+use App\Modules\Scheduled\Events\ScheduledTried;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Tenancy\Models\WorkspaceMember;
@@ -166,6 +168,18 @@ it('waits when a rule holds it back', function () {
     $item = repeatingItem($this->workspace, $this->account, ['posting_mode' => 'auto', 'schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-15']]);
     expect(daysOf($this->workspace, $item, 1))->toBe([['2026-03-15', 'open', true]]);
     ($this->do)($item, '2026-03-15', 'confirm')->assertOk()->assertJsonPath('data.status', 'due')->assertJsonPath('data.transaction.status', 'pending');
+});
+
+it('says nothing of a try when somebody recorded it meanwhile', function () {
+    $item = repeatingItem($this->workspace, $this->account, ['posting_mode' => 'confirm', 'schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-20']]);
+    $occurrence = occurrenceOf($this->workspace, $item, '2026-03-20');
+    Event::fake([ScheduledTried::class]);
+    $fails = fn () => Tenants::within($this->workspace, fn () => (fn () => $this->note($occurrence->id, 'other', '2026-03-20'))->call(app(ProcessDueOccurrences::class)));
+    $fails();
+    Event::assertDispatchedTimes(ScheduledTried::class, 1);
+    ($this->do)($item, '2026-03-20', 'confirm')->assertOk();
+    $fails();
+    Event::assertDispatchedTimes(ScheduledTried::class, 1);
 });
 
 it('says why it could not record one, tries again, and stops nothing else', function () {

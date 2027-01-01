@@ -11,6 +11,7 @@ use App\Modules\Contacts\Events\DueSettledAmountChanged;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Support\ContactUsage;
+use App\Modules\Contacts\Support\DueHolds;
 use App\Modules\Contacts\Support\DueMovement;
 use App\Modules\Contacts\Support\EntryContacts;
 use App\Modules\Contacts\Support\PrivateMoney;
@@ -83,6 +84,20 @@ it('lets members change and delete a loan and a bill that have no record of thei
     ($this->client)()->patchJson("/api/v1/dues/{$due->id}", ['title' => 'Of Ahmed'])->assertOk()->assertContract()->assertJsonPath('data.kind', $kind)->assertJsonPath('data.can.update', true);
     ($this->client)()->deleteJson("/api/v1/dues/{$due->id}")->assertNoContent();
 })->with(['loan', 'vendor_bill']);
+
+it('does not delete a due that a module needs, and says what it says', function () {
+    $make = fn (string $title): string => ($this->client)()->postJson('/api/v1/dues', dueData($this->contact, data: ['title' => $title]))->assertJsonPath('data.can.delete', true)->json('data.id');
+    [$held, $free] = [$make('Held'), $make('Free')];
+    app(DueHolds::class)->register('fake_ledger', fn (array $dues): array => array_fill_keys(array_intersect(array_column($dues, 'id'), [$held]), 'Cancel the bill.'));
+    app(DueHolds::class)->register('fake_projects', fn (array $dues): array => []);
+
+    $list = ($this->client)()->getJson('/api/v1/dues')->assertOk()->assertContract()->json('data');
+    expect(array_column(array_column($list, 'can', 'id'), 'delete'))->toBe([true, false]);
+    ($this->client)()->deleteJson("/api/v1/dues/{$held}")->assertApiError(409, 'due_in_use')->assertContract()
+        ->assertJsonPath('error.message', 'Cancel the bill.')->assertJsonPath('error.details', ['module' => 'fake_ledger']);
+    ($this->client)()->getJson("/api/v1/dues/{$held}")->assertOk()->assertJsonPath('data.can', ['update' => true, 'cancel' => true, 'delete' => false, 'settle' => true]);
+    ($this->client)()->deleteJson("/api/v1/dues/{$free}")->assertNoContent();
+});
 
 it('tells the module that made the due about every payment, in the same transaction', function () {
     $due = ($this->invoice)(10000);

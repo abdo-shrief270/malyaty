@@ -81,15 +81,15 @@ export function useWorkspaces() {
   }
 
   /**
-   * Runs a change of workspace and opens Home. The page that was open belongs to the workspace before, so it goes
+   * Runs a change of workspace and opens Home, or `instead` in place of the page that is open. The page that was open belongs to the workspace before, so it goes
    * off the screen first: rendered again with the new capabilities, it would ask for its record in the wrong place.
    */
-  async function goHome(action: () => Promise<void>): Promise<void> {
+  async function goHome(action: () => Promise<void>, instead?: string): Promise<void> {
     moving.value = true
     try {
       await action()
       const home = nuxtApp.$localePath(currentId.value ? '/app' : welcomePath())
-      await nuxtApp.runWithContext(() => navigateTo(home))
+      await nuxtApp.runWithContext(() => (instead ? navigateTo(instead, { replace: true }) : navigateTo(home)))
     } finally {
       moving.value = false
     }
@@ -162,9 +162,12 @@ export function useWorkspaces() {
     await capabilities.refresh()
   }
 
-  /** Switches to another workspace and opens its Home. */
-  async function open(id: string): Promise<void> {
-    if (id !== currentId.value) await goHome(() => switchTo(id))
+  /**
+   * Switches to another workspace and opens its Home. With `instead`, a path with its language prefix, that page of the
+   * workspace takes the place of the one that is open. Only for a workspace of the list.
+   */
+  async function open(id: string, instead?: string): Promise<void> {
+    if (id !== currentId.value) await goHome(() => switchTo(id), instead)
   }
 
   /** Adds a workspace to the list or replaces the copy it has (after a rename, after accepting an invitation). */

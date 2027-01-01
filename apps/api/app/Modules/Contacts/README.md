@@ -31,8 +31,9 @@ through these Actions and never to the table:
 | The dues of a record | `Due::query()->ofOrigin($invoice)` |
 
 A due with an origin is not changed or deleted at `/dues` (`409 due_has_origin`): your endpoints do that. Only a loan and
-a vendor's bill may have none, because a bill has no table of its own; members then change and delete it at `/dues`, and
-what else belongs to it (its transaction) is not followed.
+a vendor's bill may have none, because a bill has no table of its own; members then change and delete it at `/dues`. What
+else belongs to it (its transaction) is not followed, so your module says while it may not be deleted: `Support\DueHolds`
+in `boot()`. That answers `409 due_in_use` with your sentence, and `can.delete: false`.
 
 None of these checks a permission. All of them keep the rules below, write the activity log and raise the events. They
 answer `422 validation_failed` on `amount` and `contact_id`, and `409 due_has_payments`: declare what your endpoint can

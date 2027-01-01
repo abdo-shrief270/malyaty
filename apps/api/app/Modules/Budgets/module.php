@@ -6,7 +6,7 @@ use App\Modules\Budgets\BudgetsServiceProvider;
 // (WP-206). README.md says what counts and how the numbers are made.
 return [
     'key' => 'budgets',
-    'requires' => ['tenancy', 'entitlements', 'categories', 'transactions', 'reports', 'dashboard'],
+    'requires' => ['tenancy', 'entitlements', 'categories', 'transactions', 'reports', 'dashboard', 'notifications'],
     'permissions' => [
         'budgets.view',
         'budgets.create',

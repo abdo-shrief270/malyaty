@@ -143,7 +143,7 @@ All depend only on Wave 1, except 202, which also follows 201 because
 certificate and deposit payouts are scheduled items. The rest can be in
 progress together (within the concurrency limit).
 
-Of 201 the API is built except for reminders, the web for salaries, other
+Of 201 the API is built, with reminders since 603, the web for salaries, other
 income, expenses, subscriptions, variable bills, loans, gam'eya and
 instalments, and the phone for the first five of these. The API and web of 202
 and 205 are built. Their mobile screens are not.

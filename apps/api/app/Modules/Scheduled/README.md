@@ -82,9 +82,9 @@ account. Everybody else who wants those holds the account first, which is locked
 | What is coming (forecast, calendar) | `ScheduledOccurrence::query()->visibleTo($user)->unrecorded()->expected()`. What waits with a transaction is left out, because that has a day of its own. Go by the `direction` of the occurrence |
 | What is still owed on loans and instalments (net worth, a debt plan) | `Support\OpenDebt::of($userId)`: for each item what is left, what is to pay by today, its rate, the next payment and the last day. `::owedOn($userId, $days)`: what was left on days that passed |
 | What instalments keep of the limit of a card | `Support\OpenDebt::keptOnCards($accountIds)` |
-| Tell somebody (WP-603) | `Events\ScheduledDue` and `Events\ScheduledPosted`, once for each occurrence, after the commit, with ids. Nobody listens yet |
+| Tell somebody | Done by `Support\ScheduledNotifications`. `Events\ScheduledDue` and `Events\ScheduledPosted` come once for each occurrence, `Events\ScheduledTried` each time the app itself tried to record one; after the commit, with ids |
 
 ## Later
 
-Reminders before the day, projects and cost centers on an item, an item in another currency than its account, and a rate that
+Projects and cost centers on an item, an item in another currency than its account, and a rate that
 changes during a loan. On the phone: loans, instalments and gam'eya.

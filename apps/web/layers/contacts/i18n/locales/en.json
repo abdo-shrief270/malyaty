@@ -204,6 +204,7 @@
       "add": "Add",
       "shared": "Everybody in this workspace who may see money owed will see this.",
       "fixed": "Something was paid of this amount or waits to be counted, so its contact, its currency and who owes whom are fixed.",
+      "recorded_loan": "This loan is recorded in an account, so its person, its direction and its currency stay as they are. A new amount changes only what is owed: the transaction and the balance of the account stay as they are. If the amount was recorded wrong, cancel the loan and record it again.",
       "direction": "Who owes whom?",
       "contact": "Who is it with?",
       "title": "What is it for?",

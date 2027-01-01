@@ -12,8 +12,8 @@ use App\Modules\Transactions\Support\TransactionHold;
 
 /**
  * The due of a loan and the transaction that moved its money keep saying the same. The hold keeps the transaction from being
- * cancelled alone; which fields stay is decided by the events of the two models, as in Contacts\Listeners\KeepPayingTransaction.
- * A due that is deleted at `/dues` lets its transaction go.
+ * cancelled alone, and the one of the due keeps that from being deleted alone; which fields stay is decided by the events of the
+ * two models, as in Contacts\Listeners\KeepPayingTransaction.
  */
 final class KeepLoanTogether
 {
@@ -39,6 +39,22 @@ final class KeepLoanTogether
             array_keys(array_intersect($dues, $standing)),
             new TransactionHold(__('people_ledger::errors.transaction_of_loan'), allows: [TransactionHold::DETAILS, TransactionHold::CHANGE]),
         );
+    }
+
+    /**
+     * For DueHolds: while the money of a loan counts, the loan is cancelled with it and not deleted without it.
+     *
+     * @param  list<Due>  $dues
+     * @return array<string, string>
+     */
+    public static function holdsDues(array $dues): array
+    {
+        $loans = array_filter($dues, fn (Due $due): bool => $due->kind === Due::LOAN);
+        $recorded = $loans === [] ? [] : Transaction::query()->where('source', Transaction::MANUAL)->where('status', '<>', Transaction::VOID)
+            ->whereIn('source_ref', array_map(fn (Due $due): string => Loans::reference($due->id), array_values($loans)))->get(['id', 'source', 'source_ref'])
+            ->map(Loans::dueIdOf(...))->all();
+
+        return array_fill_keys(array_filter($recorded), __('people_ledger::errors.due_of_loan'));
     }
 
     public function updatingTransaction(Transaction $transaction): void

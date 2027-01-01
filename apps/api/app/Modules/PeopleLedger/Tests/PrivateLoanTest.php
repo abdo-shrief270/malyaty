@@ -105,15 +105,17 @@ it('names nobody when the due of the loan is changed, cancelled, opened again or
         ($this->client)($this->lender)->patchJson($url, $change)->assertOk();
         ($this->expectNobodyNamed)();
     }
+    ($this->client)($this->lender)->postJson("/api/v1/loans/{$this->loan['id']}/cancel")->assertOk();
     ($this->client)($this->lender)->deleteJson($url)->assertNoContent();
     ($this->expectNobodyNamed)();
     $rows = logOf($this->workspace, $this->loan['id']);
-    expect($rows->pluck('action')->all())->toBe(['due.created', 'due.updated', 'due.updated', 'due.updated', 'due.deleted'])
+    expect($rows->pluck('action')->all())->toBe(['due.created', 'due.updated', 'due.updated', 'due.updated', 'due.updated', 'due.deleted'])
         ->and($rows->flatMap(fn (ActivityLog $row) => [$row->user_id, $row->ip, $row->user_agent])->filter()->all())->toBe([]);
 
     // Of a loan from a shared account everybody may know.
     $shared = loanOf($this->workspace, $this->contact, Accounts::make($this->workspace), as: $this->lender);
     ($this->client)($this->lender)->patchJson("/api/v1/dues/{$shared->id}", ['title' => 'x'])->assertOk();
+    ($this->client)($this->lender)->postJson("/api/v1/loans/{$shared->id}/cancel")->assertOk();
     ($this->client)($this->lender)->deleteJson("/api/v1/dues/{$shared->id}")->assertNoContent();
     expect(logOf($this->workspace, $shared->id)->pluck('user_id')->unique()->all())->toBe([$this->lender->id]);
 });

@@ -5,7 +5,9 @@ namespace App\Modules\Scheduled\Actions;
 use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Kernel\Entitlements\ModuleGate;
 use App\Modules\Kernel\Http\Errors\ApiException;
+use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Scheduled\Events\ScheduledDue;
+use App\Modules\Scheduled\Events\ScheduledTried;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Scheduled\Support\EntryLines;
@@ -38,6 +40,7 @@ final class ProcessDueOccurrences
         private readonly ScheduledBook $book,
         private readonly RecordOccurrence $record,
         private readonly OnBehalfOf $onBehalfOf,
+        private readonly WorkspaceContext $context,
         private readonly EntryLines $lines,
     ) {}
 
@@ -117,6 +120,7 @@ final class ProcessDueOccurrences
                 // On a shared account it goes on for the workspace. A private one is nobody else's to touch.
                 $item->isPrivate() ? throw $e : $record();
             }
+            event(new ScheduledTried($occurrence->workspace_id, $id));
         } catch (ApiException $e) {
             if ($e->errorCode !== 'occurrence_changed') {
                 $this->note($id, self::problem($e), $today);
@@ -133,7 +137,10 @@ final class ProcessDueOccurrences
     {
         DB::transaction(function () use ($id, $problem, $today): void {
             $this->book->takeTurn();
-            ScheduledOccurrence::query()->unrecorded()->whereKey($id)->update(['problem' => $problem, 'tried_on' => $today]);
+            // None when somebody recorded, skipped or deleted it meanwhile: then there is nothing to tell.
+            if (ScheduledOccurrence::query()->unrecorded()->whereKey($id)->update(['problem' => $problem, 'tried_on' => $today]) === 1) {
+                event(new ScheduledTried($this->context->requireId(), $id));
+            }
         });
     }
 

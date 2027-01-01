@@ -133,6 +133,19 @@ describe('workspaces', () => {
     expect(recordCalls(api)).toEqual([data.ids.personal])
   })
 
+  it('opens a page of another workspace in place of the one that is open', async () => {
+    const api = new FakeApi()
+    const view = await openRecord(api)
+    const asked = vi.spyOn(useRouter(), 'replace')
+    await useWorkspaces().open(data.ids.shop, '/en/app/settings/members')
+    await settle()
+    expect(asked).toHaveBeenCalledOnce()
+    expect(view.path()).toBe('/en/app/settings/members')
+    expect(view.get('current-workspace').text()).toBe('Al Noor Shop')
+    expect(recordCalls(api)).toEqual([data.ids.personal])
+    expect(api.calls('GET', '/members').map((call) => call.headers['x-workspace-id'])).toEqual([data.ids.shop])
+  })
+
   it('takes the record off the screen when the API refuses the workspace, twice at once', async () => {
     const api = new FakeApi()
     const view = await openRecord(api)

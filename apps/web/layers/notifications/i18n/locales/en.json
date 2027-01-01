@@ -1,0 +1,85 @@
+{
+  "notifications": {
+    "title": "Notifications",
+    "bell": "Notifications, not read: {count}",
+    "today": "Today",
+    "earlier": "Earlier",
+    "yesterday": "Yesterday",
+    "unread": "Not read:",
+    "read_all": "Mark all as read",
+    "read_all_failed": "We got no answer, so some may still be marked as not read.",
+    "empty": "Nothing yet. What is due, late or recorded by itself shows up here.",
+    "not_member": "This notification is from a workspace you are not in any more.",
+    "push": {
+      "offer": "Get reminders on this device",
+      "no_amounts": "Amounts are never shown on a locked screen",
+      "turn_on": "Turn on",
+      "dismiss": "Not now",
+      "on": "Reminders come to this device now.",
+      "not_lasting": "Reminders stop here when your sign-in ends. Tick “Keep me signed in” next time.",
+      "failed": "The browser did not let us turn it on. Try again, or use another browser.",
+      "install": "On an iPhone or iPad this works only in the installed app. Put it on your home screen, open it there and turn it on.",
+      "unsupported": "This browser cannot show reminders. Try another one, or choose email.",
+      "blocked": {
+        "title": "Reminders are blocked here",
+        "browser": "The browser blocks notifications from this site. Open the settings beside the address, allow notifications, then come back.",
+        "apple": "Open Settings on your device, then Notifications, choose {app} and allow them."
+      }
+    },
+    "preferences": {
+      "action": "Choose what you get",
+      "what": "What to tell you",
+      "about": "What",
+      "in_app": "Everything is also in the app.",
+      "for_workspace": "These choices are for {name}.",
+      "push": "Device",
+      "email": "Email",
+      "unverified": "No email goes out until you confirm your address.",
+      "verify": "Confirm your address",
+      "unsure": "We got no answer, so the change may not be saved. Check what is chosen.",
+      "when": "When",
+      "remind_me": "Remind me",
+      "days": {
+        "1": "1 day before",
+        "2": "2 days before",
+        "3": "3 days before",
+        "7": "7 days before"
+      },
+      "hours": "Between {from} and {to}",
+      "clock": {
+        "morning": "{time} in the morning",
+        "afternoon": "{time} in the afternoon",
+        "evening": "{time} in the evening"
+      },
+      "digests": {
+        "title": "Summary by email",
+        "weekly": "Every week",
+        "monthly": "Every month",
+        "text": "What came in, what went out, what is coming"
+      }
+    },
+    "devices": {
+      "title": "Your devices",
+      "this_phone": "This phone",
+      "this_computer": "This computer",
+      "since": "since {date}",
+      "send": "Send a try",
+      "sent": "On its way. It can take a moment.",
+      "too_many": "That is enough tries for now. Try again in an hour.",
+      "remove": "Remove",
+      "removed": "No more reminders on that device.",
+      "of": "{action}: {name}"
+    }
+  },
+  "errors": {
+    "codes": {
+      "push_unavailable": "Reminders on devices are not available right now."
+    }
+  },
+  "modules": {
+    "notifications": {
+      "name": "Notifications",
+      "description": "What is due, late or recorded, in the app, on your devices and by email."
+    }
+  }
+}
