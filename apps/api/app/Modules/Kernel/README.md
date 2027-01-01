@@ -24,6 +24,7 @@ small kernel package, it is not made from another work package.
 | A link into the web app, in an email | `Support\WebLink::to('/invites/'.$token, $locale)`: opens the page in the language of the email |
 | A queued job or email that must not be run again days later | `Queue\GoesStale`: for how many minutes a super-admin can try it again after it failed |
 | A PDF | `Pdf\PdfRenderer::render($template, $data, $files)`: a Typst template of your module, in Arabic or English. What people typed goes in the data, never in the template |
+| What people type | `Support\TypedText`: rules for one line or for several, without the control characters that PostgreSQL refuses |
 | Text in a query string | Always valid UTF-8 without NUL bytes: anything else is answered with `422 validation_failed` before a controller sees it |
 | A JSON body | An object, a list, or nothing at all. A body that is sent as JSON and is neither is answered with `422 validation_failed` on `body` before a controller sees it: an endpoint whose fields are all optional would otherwise act as if nothing had been said |
 | Module on or off, plan limits | `Entitlements\ModuleGate` and `Entitlements\Quota`. The loader already puts `module:<key>` on the routes of a module that can be switched off |

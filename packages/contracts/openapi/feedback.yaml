@@ -214,7 +214,7 @@ paths:
               properties:
                 status: { $ref: "#/components/schemas/FeedbackStatus" }
                 is_public: { type: boolean, description: "Show the idea to everybody. Its votes stay while it is hidden. True is a validation error for anything but an idea." }
-                admin_note: { type: [string, "null"], maxLength: 2000, description: Only admins see it. }
+                admin_note: { type: [string, "null"], maxLength: 2000, description: "Plain text, over several lines. No other control character. Only admins see it." }
       responses:
         "200": { $ref: "#/components/responses/AdminFeedbackDetail" }
         "401": { $ref: "#/components/responses/Unauthenticated" }

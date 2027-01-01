@@ -69,7 +69,7 @@ it('refuses what cannot be paused, and forged input', function () {
     foreach ([['message' => 'Hi'], ['message' => ['fr' => 'Salut']]] as $body) {
         panel()->postJson('/api/v1/admin/modules/scheduled/pause', $body)->assertValidationFailed(['message'])->assertContract();
     }
-    foreach ([['x'], str_repeat('x', 201), 5] as $text) {
+    foreach ([['x'], str_repeat('x', 201), 5, "a\0b", "a\x07b", "Two\nlines", "Two\u{2028}lines"] as $text) {
         panel()->postJson('/api/v1/admin/modules/scheduled/pause', ['message' => ['ar' => $text]])->assertValidationFailed(['message.ar']);
     }
     expect(ModulePause::query()->count())->toBe(0);

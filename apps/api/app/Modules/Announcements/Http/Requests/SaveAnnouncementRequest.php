@@ -3,6 +3,7 @@
 namespace App\Modules\Announcements\Http\Requests;
 
 use App\Modules\Announcements\Models\Announcement;
+use App\Modules\Kernel\Support\TypedText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -10,9 +11,6 @@ use Illuminate\Validation\Rule;
 /** POST and PATCH: only what is sent changes. What the fields must be together is checked in SaveAnnouncement. */
 final class SaveAnnouncementRequest extends FormRequest
 {
-    /** One line of plain text: no control characters and no line breaks of any kind. */
-    private const string LINE = 'regex:/\A[^\p{Cc}\p{Zl}\p{Zp}]+\z/u';
-
     /** A page of the app and nothing else: no address elsewhere, no `//`, no `..`, no query. */
     private const string PAGE = 'regex:~\A/app(?:/[A-Za-z0-9-]+)+\z~';
 
@@ -24,7 +22,7 @@ final class SaveAnnouncementRequest extends FormRequest
      */
     public function rules(): array
     {
-        $text = ['sometimes', 'nullable', 'bail', 'string', 'max:200', self::LINE];
+        $text = ['sometimes', 'nullable', 'bail', 'string', 'max:200', TypedText::LINE];
         $moment = ['sometimes', 'nullable', 'bail', 'string', self::MOMENT, 'date', 'after:2020-01-01', 'before:2100-01-01'];
 
         return [

@@ -121,7 +121,7 @@ paths:
               type: object
               required: [note]
               properties:
-                note: { type: [string, "null"], maxLength: 2000, description: Null or an empty text removes it. }
+                note: { type: [string, "null"], maxLength: 2000, description: "Plain text, over several lines. No other control character. Null or an empty text removes it." }
       responses:
         "200":
           description: ok
@@ -410,7 +410,7 @@ paths:
               properties:
                 amount: { type: integer, minimum: 1, maximum: 1000000000000000, description: "How much more, in the unit of the metric. For `ai_credits` that is each month." }
                 until: { type: [string, "null"], format: date, description: "The last day it counts, in the workspace's timezone, today at the earliest. Null: until it is taken back." }
-                reason: { type: string, maxLength: 200, description: Only super-admins see it. }
+                reason: { type: string, maxLength: 200, description: One line. Only super-admins see it. }
       responses:
         "200":
           description: ok
@@ -632,7 +632,7 @@ paths:
               properties:
                 message:
                   type: [object, "null"]
-                  description: "What people read. A language left out has the standard sentence."
+                  description: "What people read, on one line. A language left out has the standard sentence."
                   additionalProperties: false
                   properties:
                     ar: { type: [string, "null"], maxLength: 200 }
@@ -1179,7 +1179,7 @@ components:
                 id: { type: string }
                 label: { type: [string, "null"], description: "What the subject was called at the time: an email address, a workspace name, the key of a plan or a module, the title of a message." }
             - type: "null"
-        changes: { type: object, description: "A summary of the change, never a secret. For an impersonation: `reason`, `expires_at`, and at the stop `ended` (`stopped`, `expired` or `session_ended`). For an allowance: `metric`, `amount`, `until`, and `reason` when it was given." }
+        changes: { type: object, description: "A summary of the change, never a secret. For an impersonation: `reason`, `expires_at`, and at the stop `ended` (`stopped`, `expired` or `session_ended`). For an allowance: `metric`, `amount`, `until`, and `reason` when it was given. What was typed about a person or a workspace goes when they are removed for good." }
         ip: { type: [string, "null"] }
         user_agent: { type: [string, "null"] }
         created_at: { type: string, format: date-time }

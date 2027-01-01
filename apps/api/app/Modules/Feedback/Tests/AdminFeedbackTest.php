@@ -157,10 +157,11 @@ it('changes the status, who sees it and the note, and logs what changed without 
     panel()->patchJson($url)->assertOk();
     expect(AdminAuditLog::query()->where('action', 'feedback.updated')->count())->toBe(1);
 
+    panel()->patchJson($url, ['admin_note' => "One\nTwo"])->assertOk()->assertJsonPath('data.admin_note', "One\nTwo");
     panel()->patchJson($url, ['admin_note' => ''])->assertOk()->assertJsonPath('data.admin_note', null)->assertJsonPath('data.status', 'planned');
     panel()->getJson('/api/v1/admin/audit-log?filter[subject_type]=feedback')->assertOk()->assertContract()->assertJsonPath('data.0.summary', __('admin::audit.actions.feedback.updated'));
 
-    foreach ([['status' => 'closed'], ['status' => null], ['is_public' => 'maybe'], ['is_public' => null], ['admin_note' => str_repeat('a', 2001)]] as $data) {
+    foreach ([['status' => 'closed'], ['status' => null], ['is_public' => 'maybe'], ['is_public' => null], ['admin_note' => str_repeat('a', 2001)], ['admin_note' => "a\0b"], ['admin_note' => "a\tb"]] as $data) {
         panel()->patchJson($url, $data)->assertValidationFailed([array_key_first($data)])->assertContract();
     }
 });

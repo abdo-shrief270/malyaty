@@ -71,7 +71,7 @@ it('refuses what makes no sense', function () {
     foreach (['2026-12-30', '31/12/2026', '2026-02-30', 'soon', ['2027-01-01'], 20270101] as $until) {
         ($this->give)(['until' => $until])->assertValidationFailed(['until'])->assertContract();
     }
-    foreach (['', '  ', null, str_repeat('x', 201), ['x']] as $reason) {
+    foreach (['', '  ', null, str_repeat('x', 201), ['x'], "a\0b", "Two\nlines", "a\tb"] as $reason) {
         ($this->give)(['reason' => $reason])->assertValidationFailed(['reason']);
     }
     panel()->putJson(($this->url)(), ['amount' => 5, 'reason' => 'x'])->assertValidationFailed(['until']);

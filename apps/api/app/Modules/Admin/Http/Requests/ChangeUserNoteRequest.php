@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Http\Requests;
 
+use App\Modules\Kernel\Support\TypedText;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class ChangeUserNoteRequest extends FormRequest
@@ -11,7 +12,7 @@ final class ChangeUserNoteRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['note' => ['present', 'nullable', 'string', 'max:2000']];
+        return ['note' => ['present', 'nullable', 'bail', 'string', 'max:2000', TypedText::LINES]];
     }
 
     public function note(): ?string

@@ -1,11 +1,19 @@
 <?php
 
-namespace App\Modules\Feedback\Support;
+namespace App\Modules\Kernel\Support;
 
-/** Rules for what people type: valid UTF-8 without control characters, on one line or over several. */
+/**
+ * Rules for what people type: valid UTF-8 without control characters, which PostgreSQL refuses or a screen would not show.
+ * Put `bail` and `string` before them.
+ */
 final class TypedText
 {
-    public const string LINE = 'regex:/\A\P{Cc}+\z/u';
+    /** On one line. */
+    public const string LINE = 'regex:/\A[^\p{Cc}\p{Zl}\p{Zp}]+\z/u';
 
-    public const string TEXT = 'regex:/\A[^\p{Cc}\t\n\r]*+(?:[\t\n\r][^\p{Cc}\t\n\r]*+)*+\z/u';
+    /** Over several lines, and nothing but line breaks between them. */
+    public const string LINES = 'regex:/\A[^\p{Cc}]*+(?:[\n\r]++[^\p{Cc}]*+)*+\z/u';
+
+    /** The same with tabs, for what users paste. */
+    public const string TEXT = 'regex:/\A[^\p{Cc}]*+(?:[\t\n\r]++[^\p{Cc}]*+)*+\z/u';
 }

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Http\Requests;
 
+use App\Modules\Kernel\Support\TypedText;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class PauseModuleRequest extends FormRequest
@@ -13,8 +14,8 @@ final class PauseModuleRequest extends FormRequest
     {
         return [
             'message' => ['sometimes', 'nullable', 'array:ar,en'],
-            'message.ar' => ['sometimes', 'nullable', 'string', 'max:200'],
-            'message.en' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'message.ar' => ['sometimes', 'nullable', 'bail', 'string', 'max:200', TypedText::LINE],
+            'message.en' => ['sometimes', 'nullable', 'bail', 'string', 'max:200', TypedText::LINE],
         ];
     }
 

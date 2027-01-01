@@ -3,7 +3,7 @@
 namespace App\Modules\Feedback\Http\Requests;
 
 use App\Modules\Feedback\Models\FeedbackItem;
-use App\Modules\Feedback\Support\TypedText;
+use App\Modules\Kernel\Support\TypedText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
