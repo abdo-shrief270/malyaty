@@ -69,7 +69,8 @@ it('writes about a month from the figures of the reports', function () {
     Transactions::expense($this->workspace, $this->cash, 9900, ['occurred_on' => '2026-02-25']);
     Transactions::expense($this->workspace, $this->cash, 50000, ['occurred_on' => '2026-03-04', 'lines' => [['category_id' => $food->id]]]);
     Transactions::income($this->workspace, $this->cash, 120050, ['occurred_on' => '2026-03-01']);
-    $this->claude->gives(month(['tone' => 'watch', 'title' => 'More on Food', 'text' => 'Food is 25% more than in the first 20 days of February.', 'amount' => '500.00 EGP'], []));
+    // "500 EGP" is how somebody writes "500.00 EGP".
+    $this->claude->gives(month(['tone' => 'watch', 'title' => 'More on Food', 'text' => 'Food is 25% more than in the first 20 days of February.', 'amount' => '500 EGP'], []));
 
     insight($this)->assertOk()->assertContract()->assertExactJson(['data' => ['month' => '2026-03', 'status' => 'none', 'error' => null, 'headline' => null, 'points' => [], 'written_at' => null]]);
     $answer = askInsight($this)->assertOk()->assertContract()->json('data');

@@ -51,10 +51,15 @@ final class Figures
         usort($this->names, fn (string $one, string $other): int => mb_strlen($other) <=> mb_strlen($one));
     }
 
-    /** An amount written as it was given, such as "1500.50 EGP". */
+    /** An amount written as it was given, such as "1500.50 EGP", or "1500 EGP" for "1500.00 EGP". */
     public function find(mixed $amount): ?Money
     {
-        return is_string($amount) ? $this->amounts[str_replace(',', '', trim($amount))] ?? null : null;
+        return is_string($amount) ? $this->amounts[self::withoutZeros(str_replace(',', '', trim($amount)))] ?? null : null;
+    }
+
+    private static function withoutZeros(string $amount): string
+    {
+        return (string) preg_replace('/\.0+(?=\s|$)/', '', $amount);
     }
 
     /** Whether every number in a text was given, with the currency it is given with here. */
@@ -113,7 +118,7 @@ final class Figures
             if (is_array($value) && count($value) === 2 && is_int($value['amount'] ?? null) && is_string($value['currency'] ?? null)) {
                 $money = Money::fromArray($value);
                 $written = $this->money->write($money);
-                $this->amounts["{$written} {$money->currency}"] = $money;
+                $this->amounts[self::withoutZeros("{$written} {$money->currency}")] = $money;
                 $this->add($written, $money->currency);
             } elseif (is_array($value)) {
                 $this->collect($value);
