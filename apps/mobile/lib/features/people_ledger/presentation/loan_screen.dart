@@ -228,7 +228,7 @@ class _LoanScreenState extends ConsumerState<LoanScreen> {
       if (due.canUpdate)
         AppButton(
           key: const Key('loan-edit'),
-          label: context.t('dues.edit'),
+          label: context.t('transactions.edit'),
           kind: AppButtonKind.secondary,
           icon: LucideIcons.pencil,
           onPressed: _busy ? null : () => _edit(loan),

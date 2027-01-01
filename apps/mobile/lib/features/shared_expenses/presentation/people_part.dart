@@ -172,7 +172,7 @@ class PeoplePart extends ConsumerWidget {
             ),
           ),
         if (typesAmount && !isHidden)
-          Padding(
+          _InCard(
             padding: inset,
             child: AmountField(
               key: ValueKey('amount-$id'),
@@ -185,7 +185,7 @@ class PeoplePart extends ConsumerWidget {
             ),
           )
         else if (typesPercent)
-          Padding(
+          _InCard(
             padding: inset,
             child: _PercentField(
               key: ValueKey('percent-$id'),
@@ -204,6 +204,24 @@ class PeoplePart extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// A field in a card: it has the colour of the page there, or nobody would see where it is.
+class _InCard extends StatelessWidget {
+  const _InCard({required this.padding, required this.child});
+
+  final EdgeInsetsGeometry padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: padding,
+    child: Theme(
+      data: Theme.of(context)
+          .copyWith(inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(fillColor: AppColors.ground)),
+      child: child,
+    ),
+  );
 }
 
 class _Wrong extends StatelessWidget {

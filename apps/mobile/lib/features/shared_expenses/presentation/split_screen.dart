@@ -253,7 +253,8 @@ class _ShareRow extends ConsumerWidget {
       children: [
         row,
         Padding(
-          padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm, bottom: AppSpacing.xs),
+          // Under the name: after the avatar.
+          padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm + 40 + AppSpacing.md, bottom: AppSpacing.xs),
           child: Semantics(
             label: strings.t('splits.pay_of', {'name': isolate(name)}),
             excludeSemantics: true,
