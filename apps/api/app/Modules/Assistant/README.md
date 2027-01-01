@@ -32,13 +32,14 @@ saved all the same.
 ## A look at a month
 
 `AskInsight` takes one `ai_credits` and queues `WriteInsightJob`; there is one row for each member and month, and asking again
-writes over it. `Support\MonthFacts` collects the reports, what is owed, what comes up and the projects through
+writes over it. `Support\MonthFacts` collects the reports, budgets, goals, what is owed, what comes up and the projects through
 `Support\InnerApi`, so two members get what each of them may see, and nobody reads somebody else's.
 
 Claude may not work anything out. What needs arithmetic, such as "+25%", is in the facts, and `Support\Figures` looks up every
 number it wrote: a point with one that was not given is left out. So is one with an amount in words ("five thousand", "خمسمية"), in
 short ("5k") or with another currency than its own (`Support\CurrencyWords`). To show Claude more, add it to `MonthFacts`, without ids, and
 names under one of the keys in `Figures::NAMES`.
+A budget for a number of days is not among the budgets of a month, because what is spent of it is not that month's.
 
 `ask_id` is new each time. A job of an earlier time finds nothing to write to, and nothing to give back.
 
@@ -61,6 +62,19 @@ paid with its due. When a card says something else than before, its `revision` g
 
 A tool that may switch a module on takes the workspace's row (`WriteTool::holdWorkspace()`) before it writes anything, but after
 the rows that others hold while they write: a contact, a project. `Tests/CardConcurrencyTest.php` has the cases.
+
+`save_budgets` takes the turn of Budgets first (`WriteTool::holdPlan()`), because it adds to what it reads: Claude may not work out a sum,
+so it says `add` and `take`. It never leaves a way of planning by accident, only when the user asked for another (`way`), and the card
+names what comes back from an earlier time in it. `put_aside` reads the goal without holding it: accounts and transactions
+come before a goal. It can record the transfer too. Accounts that are private are refused, because everybody sees goals.
+A transaction that is removed takes what was put aside from it out of its goal; `GoalCards` shows that on the card. Cards about plans and
+goals say that everybody in the workspace sees them, also in one with a single member: others may join.
+
+Loans and shared expenses (`SaveLoan`, `SplitExpense`): what is lent, borrowed, paid back or paid for others is neither income nor
+spending, and the card says so. So `SettleDue` takes no category for it, and the categories of it are marked in what Claude reads. Claude does not
+divide: the share it leaves open gets the rest in `SplitExpense`, which takes the way from what the shares have and refuses a mix, and `ListSharedExpenses` adds up. Both are taken back with `DeleteRecord`.
+What is owed is seen by everybody, also when the money is in a private account; then the card tells what the others see, and a recorded expense is not split without a title, because its description would be shown. These
+tools switch no module on, so they leave the workspace's row alone and take the order of locks of their module.
 
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only

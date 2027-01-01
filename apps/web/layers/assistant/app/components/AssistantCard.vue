@@ -10,7 +10,12 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const headingId = useId()
 const card = computed(() => props.action.card)
-const name = computed(() => card.value.summary ?? card.value.title)
+const labels = useLabels()
+// A card about features has no name of its own, since the API does not know what a client calls them.
+const name = computed(() => {
+  const features = card.value.rows.flatMap((row) => (row.type === 'feature' && typeof row.value === 'string' ? [labels.moduleName(row.value)] : []))
+  return card.value.summary ?? (labels.list(features) || card.value.title)
+})
 const place = computed(() => placeOf(card.value))
 // The API may name an icon this app does not have yet.
 const icon = computed(() => (resolveIcon(card.value.icon) ? card.value.icon : 'message-circle'))
