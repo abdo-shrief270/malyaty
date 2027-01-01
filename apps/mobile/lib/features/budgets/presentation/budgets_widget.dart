@@ -24,11 +24,16 @@ class BudgetsWidget extends ConsumerWidget {
     final loaded = ref.watch(budgetsWidgetProvider);
     // The API has nothing for it: the member may not see it any more.
     if (loaded.hasValue && loaded.value == null) return const SizedBox.shrink();
-    // Without the projects nobody could say which one it is.
-    final seesProjects = ref.watch(canProvider('projects.view'));
+    final seesProjects = seesScope(ref, LimitScope.project);
+    final seesCostCenters = seesScope(ref, LimitScope.costCenter);
     List<WidgetRow> rowsOf(WidgetPlan plan) => [
       for (final row in plan.rows)
-        if (seesProjects || row.type != PlanRowType.project) row,
+        if (switch (row.type) {
+          PlanRowType.project => seesProjects,
+          PlanRowType.costCenter => seesCostCenters,
+          _ => true,
+        })
+          row,
     ];
     bool isEmpty(WidgetPlan plan) => plan.mode == BudgetMode.none && rowsOf(plan).isEmpty;
     final hasPlan = loaded.value != null && !isEmpty(loaded.value!);
@@ -135,14 +140,16 @@ class _Row extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final WidgetRow(:usage, :isSavings) = row;
     final marked = !isSavings && usage.standing.isMarked;
+    String nameOf(LimitScope scope) => switch (scopeNameOf(ref, scope, row.id)) {
+      (:final name?, isLoading: _, failed: _) => name,
+      (name: _, isLoading: true, failed: _) => '…',
+      _ => context.t('budgets.${scope.words}.unnamed'),
+    };
     final name = switch (row.type) {
       PlanRowType.category => row.category?.name ?? context.t('budgets.no_category'),
       PlanRowType.group => context.t('budgets.groups.${row.id}'),
-      PlanRowType.project => switch (projectNameOf(ref, row.id)) {
-        (:final name?, isLoading: _, failed: _) => name,
-        (name: _, isLoading: true, failed: _) => '…',
-        _ => context.t('budgets.projects.unnamed'),
-      },
+      PlanRowType.project => nameOf(LimitScope.project),
+      PlanRowType.costCenter => nameOf(LimitScope.costCenter),
     };
     final left = !isSavings
         ? leftText(context, ref, usage)

@@ -51,6 +51,19 @@ void main() {
       for (final month in MonthIs.values) 'budgets.limits.left_${month.name}',
       for (final group in BudgetGroup.values) 'budgets.groups.${group.name}',
       for (final period in BudgetPeriod.values) 'budgets.projects.periods.${period.name}',
+      for (final scope in LimitScope.values)
+        for (final part in const [
+          'title',
+          'add_title',
+          'added',
+          'empty',
+          'unnamed',
+          'names_failed',
+          'one',
+          'missing',
+          'pick',
+        ])
+          'budgets.${scope.words}.$part',
       for (final way in BudgetMode.ways)
         for (final part in ['title', 'text']) 'budgets.ways.${way.api}.$part',
       ...budgetCodes.values,

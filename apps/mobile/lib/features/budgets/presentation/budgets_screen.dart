@@ -15,7 +15,7 @@ import '../domain/plan_month.dart';
 import 'budgets_providers.dart';
 import 'parts.dart';
 import 'plan_ways.dart';
-import 'project_limits.dart';
+import 'scope_limits.dart';
 import 'setup_screen.dart';
 
 /// Opens the plan of the month that runs as a page. It needs `budgets.view`.
@@ -107,7 +107,8 @@ class _BudgetsState extends ConsumerState<_Budgets> {
         MonthPlan(mode: BudgetMode.parts, :final parts?) => PartsPlan(plan, parts, monthIs: monthIs),
         _ => _NoPlan(month: plan.month, monthIs: monthIs, onNow: () => _show(now)),
       },
-      if (ref.watch(canProvider('projects.view'))) ProjectLimits(plan, now: now, onShow: _show),
+      for (final scope in LimitScope.values)
+        if (seesScope(ref, scope)) ScopeLimits(plan, scope: scope, now: now, onShow: _show),
       // Everybody has the same plan, but not the same accounts.
       if ((capabilities?.limits['members']?.used ?? 1) > 1 && (hasPlan || plan.budgets.isNotEmpty)) ...[
         const SectionGap(),
