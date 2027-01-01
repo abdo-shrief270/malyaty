@@ -16,6 +16,7 @@ use App\Modules\Transactions\Testing\Transactions;
 
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../Reports/Tests/Helpers.php';
+require_once __DIR__.'/../../PeopleLedger/Tests/Helpers.php';
 require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 
 beforeEach(function () {
@@ -129,7 +130,7 @@ it('compares with a year ago, as far back as there was something', function () {
     // The widget says the same.
     expect(widgetFor($this, $this->workspace, $this->workspace->owner, 'net_worth'))->toBe([
         'net' => money(230000), 'assets' => money(230000), 'liabilities' => money(0), 'change' => ['amount' => money(130000), 'since' => '2025-10-15'],
-        'points' => ($this->history)()['data'], 'missing_currencies' => [],
+        'points' => ($this->history)()['data'], 'missing_currencies' => [], 'without_price' => [],
     ]);
     // Sold: from that day on it does not count.
     changeHolding($this->workspace, $car, ['is_archived' => true, 'ended_on' => '2026-08-15']);
@@ -175,10 +176,30 @@ it('converts at the rate of each day and names what it cannot', function () {
     holdingOf($this->workspace, ['worth' => Money::of(5, 'KWD')]);
     $gold = holdingOf($this->workspace, ['type' => 'gold', 'name' => 'Ring']);
     expect(($this->netWorth)())->toMatchArray(['net' => money(50500), 'change' => null, 'missing_currencies' => ['GBP', 'KWD'], 'without_price' => [['id' => $gold->id, 'name' => 'Ring']]])
-        ->and(($this->history)()['meta'])->toBe(['currency' => 'EGP', 'missing_currencies' => ['GBP', 'KWD']]);
+        ->and(($this->history)()['meta'])->toBe(['currency' => 'EGP', 'missing_currencies' => ['GBP', 'KWD'], 'without_price' => [['id' => $gold->id, 'name' => 'Ring']]]);
 });
 
 it('uses the day it is in the workspace', function () {
     $this->travelTo('2026-10-15 22:30:00');
     expect(($this->netWorth)()['on'])->toBe('2026-10-16');
+});
+
+it('owes borrowed money from the day it came in', function () {
+    $account = Accounts::make($this->workspace, ['opening_on' => '2026-01-01'], 100000);
+    $member = Tenants::member($this->workspace);
+    $hidden = Accounts::make($this->workspace, ['visibility' => 'private', 'opening_on' => '2026-01-01'], 0, $member);
+    loanOf($this->workspace, contactOf($this->workspace), $account, 30000, 'borrowed', ['occurred_on' => '2026-06-10']);
+    loanOf($this->workspace, contactOf($this->workspace), $hidden, 4000, 'borrowed', ['occurred_on' => '2026-07-10'], $member);
+    $net = fn ($user = null): array => collect(($this->history)($user)['data'])->pluck('net.amount', 'on')->only(['2026-05-15', '2026-06-15', '2026-07-15', '2026-10-15'])->all();
+    expect($net($member))->toBe(['2026-05-15' => 100000, '2026-06-15' => 100000, '2026-07-15' => 100000, '2026-10-15' => 100000])
+        // The others do not see that money, only the due, from the day it was written down.
+        ->and($net())->toBe(['2026-05-15' => 100000, '2026-06-15' => 100000, '2026-07-15' => 100000, '2026-10-15' => 96000]);
+});
+
+it('says which gold is not in the chart', function () {
+    $gold = holdingOf($this->workspace, ['type' => 'gold', 'name' => 'Ring', 'purchased_on' => '2026-05-01']);
+    $ring = [['id' => $gold->id, 'name' => 'Ring']];
+    expect(($this->history)()['meta']['without_price'])->toBe($ring)->and(widgetFor($this, $this->workspace, $this->workspace->owner, 'net_worth')['without_price'])->toBe($ring);
+    Metals::own($this->workspace, '2026-09-01', 620000);
+    expect(($this->history)()['meta']['without_price'])->toBe([]);
 });

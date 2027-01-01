@@ -23,6 +23,7 @@ final class NetWorthWidget implements WidgetSource
             'change' => $this->netWorth->change($positions),
             'points' => array_map(fn (Position $position): array => $position->point(), $positions),
             'missing_currencies' => NetWorth::missing($positions),
+            'without_price' => NetWorth::withoutPrice($positions),
         ];
     }
 }

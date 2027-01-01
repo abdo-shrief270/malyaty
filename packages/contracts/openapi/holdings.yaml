@@ -352,10 +352,14 @@ paths:
                   data: { type: array, items: { $ref: "#/components/schemas/NetWorthPoint" } }
                   meta:
                     type: object
-                    required: [currency, missing_currencies]
+                    required: [currency, missing_currencies, without_price]
                     properties:
                       currency: { type: string }
                       missing_currencies: { type: array, items: { type: string }, description: Currencies without a rate on one of the days. Their amounts are left out of that point. }
+                      without_price:
+                        type: array
+                        items: { type: object, required: [id, name], additionalProperties: false, properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } } }
+                        description: Gold that is left out because no price is known.
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
@@ -539,7 +543,7 @@ components:
     NetWorthWidget:
       type: object
       description: "The widget `net_worth` of `GET /dashboard`."
-      required: [net, assets, liabilities, change, points, missing_currencies]
+      required: [net, assets, liabilities, change, points, missing_currencies, without_price]
       additionalProperties: false
       properties:
         net: { $ref: "#/components/schemas/Money" }
@@ -548,3 +552,7 @@ components:
         change: { $ref: "#/components/schemas/NetWorthChange" }
         points: { type: array, items: { $ref: "#/components/schemas/NetWorthPoint" }, description: "The last twelve months, as `GET /net-worth/history`." }
         missing_currencies: { type: array, items: { type: string } }
+        without_price:
+          type: array
+          items: { type: object, required: [id, name], additionalProperties: false, properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } } }
+          description: Gold that is left out because no price is known.
