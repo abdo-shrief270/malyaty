@@ -63,6 +63,32 @@ describe('who owes whom', () => {
     expect(view.text('converted')).toContain("today's rates")
   })
 
+  const sar = (amount: number) => ({ amount, currency: 'SAR' })
+  const inRiyals = (directions: string[], api = new PeopleApi()) => {
+    api.contactsApi.dues = api.contactsApi.dues.filter((due) => due.kind === 'loan' && directions.includes(due.direction)).map((due) => ({ ...due, amount: sar(75_000), remaining: sar(75_000), settled: sar(0), waiting: sar(0), status: 'open' }))
+    return api
+  }
+
+  it('says that there is no total where nothing has a rate, and no zero', async () => {
+    const view = await openPage(path, inRiyals(['receivable', 'payable']))
+    expect(view.text('people-totals')).toBe('They owe you No total: no exchange rate for SAR You owe No total: no exchange rate for SAR')
+    expect(view.has('unconverted')).toBe(false)
+    expect(view.person(ids.karim)).toContain('SAR 750')
+  })
+
+  it('keeps the zero of who owes nobody', async () => {
+    const view = await openPage(path, inRiyals(['receivable']))
+    expect(view.text('people-totals')).toBe('They owe you No total: no exchange rate for SAR You owe EGP 0')
+  })
+
+  it('keeps a total that is only a part, and says what is missing', async () => {
+    const api = new PeopleApi()
+    api.contactsApi.dues = [...api.contactsApi.dues, { ...api.contactsApi.dues[0]!, id: '01jx9', amount: sar(75_000), remaining: sar(75_000), settled: sar(0) }]
+    const view = await openPage(path, api)
+    expect(view.text('people-totals')).toBe('They owe you EGP 3,900 You owe EGP 5,000')
+    expect(view.text('unconverted')).toContain('Not in the total: SAR')
+  })
+
   it('goes on when there are more, and gives the focus to the first new one', async () => {
     const api = new PeopleApi()
     const [loan] = api.contactsApi.dues
