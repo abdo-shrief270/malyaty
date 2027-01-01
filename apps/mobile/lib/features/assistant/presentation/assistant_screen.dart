@@ -19,6 +19,7 @@ import 'assistant_providers.dart';
 import 'card_view.dart';
 import 'chat.dart';
 import 'chats_screen.dart';
+import 'report.dart';
 
 /// Opens a new chat that begins with [first].
 Future<void> openAssistant(BuildContext context, Outgoing first) => Navigator.of(context).push(
@@ -292,6 +293,8 @@ class _AssistantState extends ConsumerState<_Assistant> with InFront {
               child: Text(message.content, style: AppText.body, textDirection: writtenDirection(message.content)),
             ),
           if (message.figure case final figure?) FigureView(figure, key: ValueKey('figure-${message.id}')),
+          if (message.content.isNotEmpty)
+            ReportAnswer((messageId: message.id, month: null), key: ValueKey('report-${message.id}')),
           for (final action in message.actions)
             KeyedSubtree(
               key: ValueKey('action-${action.id}'),

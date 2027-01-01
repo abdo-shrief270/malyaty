@@ -52,7 +52,8 @@ The Play API cannot set these:
   answer (amounts, descriptions, contacts) goes with them, so remember Anthropic when you add the rows for financial and
   personal info. The names of the types were checked with Google's help page on 31 December 2026.
 - **AI-generated content policy:** an app in which chatting with an AI is central must let people report an offensive answer
-  without leaving the app. The chat has no such button yet: decide about it before the first submission.
+  without leaving the app. "Report" under each answer does that, and the report arrives at
+  `/admin/feedback`. Google expects the reports to be read and acted on.
 - **Photo and video permissions declaration:** not needed. The app asks for no photo, storage or camera permission: it
   uses the system's photo picker and camera app. `AndroidManifest.xml` removes the ones a package brings. If Play
   Console asks all the same, a permission came back: look at the merged manifest.

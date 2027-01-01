@@ -132,6 +132,6 @@ until a build with these steps is in the stores** (`infra/deploy/README.md`, "No
 - **Claude.** Messages and photos go to Anthropic to answer them. That is optional and starts only after the user agrees in
   the app. The microphone is used by the phone's own speech recognition, and we keep no sound. The answers in both consoles,
   the privacy policy and the agreement in the app have to say the same: change them together. Google also wants a way to
-  report an offensive AI answer inside the app, which is not built (`apps/mobile/store/google-play/README.md`).
+  report an offensive AI answer inside the app: "Report" under each answer (`apps/mobile/store/google-play/README.md`).
 - Add the screenshots to `apps/mobile/store/` once the screens exist (the icon and the feature graphics are there), then
   run **Store listing** with `dry_run` on to check sizes and limits, and again with it off.

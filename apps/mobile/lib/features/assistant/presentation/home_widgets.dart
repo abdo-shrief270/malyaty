@@ -11,6 +11,7 @@ import '../domain/insight.dart';
 import 'assistant_box.dart';
 import 'assistant_providers.dart';
 import 'assistant_screen.dart';
+import 'report.dart';
 import 'waiting.dart';
 
 /// The `ask_assistant` widget: a box to write to Claude in, which opens the chat with it.
@@ -214,6 +215,7 @@ class _MonthInsightState extends ConsumerState<_MonthInsight> with InFront {
             ].join(' '),
             style: AppText.caption,
           ),
+          ReportAnswer((messageId: null, month: insight.month), key: const Key('insight-report')),
         ],
       },
       if (failure is QuotaExceededFailure)

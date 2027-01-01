@@ -49,6 +49,7 @@ export class AssistantApi extends TransactionsApi {
       this.chats = this.chats.filter((chat) => chat.id !== id)
       return noContent()
     })
+    this.on('POST', '/assistant/reports', () => noContent())
     // A browser test puts a real picture in front of this one.
     this.on('GET', '/assistant/messages/*/photo', () => ok('a picture'))
     this.on('GET', '/assistant/insights', () => {

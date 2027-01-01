@@ -174,6 +174,7 @@ function onDeleted(id: string): void {
           <template v-else>
             <p v-if="message.content" class="max-w-[520px] text-body break-words whitespace-pre-wrap" dir="auto" data-testid="answer">{{ message.content }}</p>
             <AssistantFigure v-if="message.figure" :figure="message.figure" />
+            <AssistantReport v-if="message.content" :about="{ message_id: message.id }" />
             <AssistantCard
               v-for="action in message.actions"
               :key="action.id"

@@ -70,6 +70,17 @@ class AssistantApi {
   Future<Insight> askInsight(String month) async =>
       Insight.fromJson(_data(await _api.post(_insights, body: {'month': month})));
 
+  /// Tells us that Claude wrote something offensive or wrong. Its words go along.
+  Future<void> report(Reported about, {required ReportReason reason, String note = ''}) => _api.post(
+    '/assistant/reports',
+    body: {
+      'message_id': ?about.messageId,
+      'month': ?about.month,
+      'reason': reason.name,
+      if (note.isNotEmpty) 'note': note,
+    },
+  );
+
   static Json _data(Json json) => asJson(json['data']);
 }
 

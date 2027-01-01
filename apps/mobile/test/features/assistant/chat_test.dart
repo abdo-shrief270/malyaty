@@ -318,6 +318,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final language in ['ar', 'en']) {
+    testWidgets('tells us about a bad answer, and says first what goes along ($language, a small phone)', (
+      tester,
+    ) async {
+      final h = AssistantHarness(language: language);
+      await h.openEarlier(tester, [_asked, messageJson('M2', content: 'You are bad with money.')], small: true);
+      await tapVisible(tester, key('report'));
+      expect(find.text(a('assistant.report.along', language: language)), findsOneWidget);
+      await tapVisible(tester, key('reason-wrong'));
+      await tester.enterText(key('report-note'), ' It was 900. ');
+      h.api.fails('POST /assistant/reports', 429, 'rate_limited');
+      await tapVisible(tester, key('report-send'));
+      expect(find.text(a('assistant.report.too_many', language: language)), findsOneWidget);
+      h.api.noContent('POST /assistant/reports');
+      await tapVisible(tester, key('report-send'));
+      expect(h.api.lastBody('POST /assistant/reports'), {'message_id': 'M2', 'reason': 'wrong', 'note': 'It was 900.'});
+      expect(key('report-form'), findsNothing);
+      expect(key('reported'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the messages of the plan are used up', (tester) async {
     final h = AssistantHarness(language: 'en');
     await h.open(tester);

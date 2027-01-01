@@ -74,6 +74,7 @@ watch(isAsking, (asking) => {
               </li>
             </ul>
             <p class="text-caption text-muted">{{ t('assistant.insight.written', { date: formatDate(written.written_at, locale, current?.timezone) }) }}</p>
+            <AssistantReport :key="written.written_at ?? ''" :about="{ month }" />
           </template>
           <p v-else-if="failed" role="alert" class="text-body" data-testid="insight-failed">{{ t(failed) }}</p>
           <p v-else-if="!claude.isPaused.value" class="text-body text-muted">{{ t('assistant.insight.text') }}</p>

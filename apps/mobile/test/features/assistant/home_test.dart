@@ -79,6 +79,7 @@ void main() {
       expect(key('claude-thinking'), findsNothing);
       await scrollTo(tester, find.text('Rent'));
       expect(find.text('Less on food'), findsOneWidget);
+      await scrollTo(tester, key('insight-report'));
       final asked = h.api.sent(_show).length;
       expect(h.api.sent(_show).last.url.queryParameters['month'], '2026-12');
       await askAgain(tester, times: 3);
@@ -87,6 +88,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('tells us about what was written about a month', (tester) async {
+    final h = await _home(tester);
+    _set(h, insightJson(status: 'done', points: _points));
+    h.api.json(_ask, {'data': insightJson(status: 'done', points: _points)});
+    await tapVisible(tester, key('insight-ask'));
+    h.api.noContent('POST /assistant/reports');
+    await tapVisible(tester, key('report'));
+    await tapVisible(tester, key('report-send'));
+    expect(h.api.lastBody('POST /assistant/reports'), {'month': '2026-12', 'reason': 'offensive'});
+    expect(key('reported'), findsOneWidget);
+  });
 
   testWidgets('asks for the agreement first', (tester) async {
     final h = await _home(tester, agreed: false);

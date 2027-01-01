@@ -43,6 +43,11 @@ A budget for a number of days is not among the budgets of a month, because what 
 
 `ask_id` is new each time. A job of an earlier time finds nothing to write to, and nothing to give back.
 
+## Reporting an answer
+
+`ReportAnswer` sends what Claude wrote in one answer, or about a month, to us as a message of the module `Feedback`, where the panel
+shows it. Google Play asks for this. Only Claude's words go along, never what the member wrote before, and the apps say so first.
+
 ## Tools
 
 A tool (`Tools/`) never touches a model or an Action of another module. It calls the routes of our own API through

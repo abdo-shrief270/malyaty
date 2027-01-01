@@ -65,4 +65,15 @@ const Map<String, String> assistantAr = {
   'assistant.insight.note': 'قد يخطئ Claude.',
   'assistant.insight.no_data': 'لا يوجد شيء مسجّل في {month} بعد، فلا يوجد ما يُراجع.',
   'assistant.insight.refused': 'لا يستطيع Claude المساعدة في هذا.',
+  'assistant.report.open': 'إبلاغ',
+  'assistant.report.title': 'الإبلاغ عمّا كتبه Claude',
+  'assistant.report.offensive': 'مسيء أو مؤذٍ',
+  'assistant.report.wrong': 'خاطئ',
+  'assistant.report.other': 'شيء آخر',
+  'assistant.report.note': 'هل تريد إضافة شيء؟ (اختياري)',
+  'assistant.report.along':
+      'يصل إلينا ما كتبه Claude هنا بما فيه من أسماء ومبالغ، ونقرؤه. ولا يصل إلينا شيء آخر من محادثاتك.',
+  'assistant.report.send': 'إرسال',
+  'assistant.report.sent': 'تم الإبلاغ. شكرًا لك.',
+  'assistant.report.too_many': 'أرسلت إلينا أكبر عدد من الرسائل المسموح به في يوم واحد. أبلغ عن هذا الرد غدًا.',
 };

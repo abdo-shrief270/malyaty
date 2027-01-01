@@ -7,4 +7,11 @@ return [
     'photo' => 'Photo',
     // When its line about a month has a number that is not ours.
     'insight_headline' => 'This is what stands out in the month.',
+    // A message to us about something Claude wrote. Both the member and the admins read it.
+    'report' => [
+        'offensive' => 'Claude wrote something offensive or harmful',
+        'wrong' => 'Claude wrote something wrong',
+        'other' => 'About an answer of Claude',
+        'claude_wrote' => 'Claude wrote:',
+    ],
 ];
