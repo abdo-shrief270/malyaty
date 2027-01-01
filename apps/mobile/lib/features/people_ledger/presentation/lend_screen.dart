@@ -173,12 +173,13 @@ class _LendScreenState extends ConsumerState<LendScreen> with MoneyFrom {
       }
       setState(() {
         _busy = false;
-        _unsure = mayBeRecorded(failure)
-            ? (failure: failure, isStuck: _once.isStuck(failure, ref.read(clockProvider)()))
-            : null;
+        // Said until it is known: what an earlier try recorded is there, whatever became of this one.
+        if (mayBeRecorded(failure)) {
+          _unsure = (failure: failure, isStuck: _once.isStuck(failure, ref.read(clockProvider)()));
+        }
         if (failure.code == 'exchange_rate_missing') rateIsMissing();
       });
-      if (_unsure != null) return scrollToTop(context);
+      if (mayBeRecorded(failure)) return scrollToTop(context);
       // Somebody put the account away meanwhile.
       if (partError(failure, 'account_id') != null) ref.read(accountsLoaderProvider.notifier).balancesChanged();
       _show(_atField(failure));
