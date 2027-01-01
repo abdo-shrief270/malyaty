@@ -242,7 +242,7 @@ components:
       properties:
         amount: { $ref: "#/components/schemas/Money", description: "`in_accounts` less `goes_out`. Below zero when what is there is not enough." }
         in_accounts: { $ref: "#/components/schemas/Money" }
-        goes_out: { $ref: "#/components/schemas/Money", description: What is to be paid until `until.on`, with that day. What may come in before is not counted. Not below zero. }
+        goes_out: { $ref: "#/components/schemas/Money", description: "What is to be paid until `until.on`, with that day. What may come in before is not counted. Not below zero." }
         groups:
           type: array
           description: What `goes_out` is made of, always in this order. A group with nothing in it is left out.
