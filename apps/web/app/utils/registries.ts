@@ -115,7 +115,8 @@ export function quickActionDefinition(key: string): QuickActionDefinition | unde
 
 /**
  * Small round controls (<UiIconButton>) beside the logo, on every page of the product: at the top of a phone, and of the side
- * column on a computer. There is room for one or two. Each decides by itself when there is nothing to show.
+ * column on a computer. There is room for one or two. Each decides by itself when there is nothing to show. Load it with
+ * `defineAsyncComponent({ loader, suspensible: false })`, or every first page waits for it.
  */
 export function registerHeaderActions(entries: Record<string, Component>): void {
   addAll(headerActions, entries)

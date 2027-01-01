@@ -95,7 +95,7 @@ export default defineNuxtPlugin(() => {
   registerNav({ cards: { label: 'cards.nav', group: 'cards.group', badge: () => 3 } })
   registerWidgets({ card_due: defineAsyncComponent(() => import('../components/CardDueWidget.vue')) })
   registerQuickActions({ 'card.payment': { label: 'cards.pay', icon: 'credit-card', to: '/app/cards/pay' } })
-  registerHeaderActions({ cards: defineAsyncComponent(() => import('../components/CardsButton.vue')) })
+  registerHeaderActions({ cards: defineAsyncComponent({ loader: () => import('../components/CardsButton.vue'), suspensible: false }) })
   registerSettingsSections([{ key: 'cards', group: 'workspace', label: 'cards.nav', to: '/app/settings/cards', permission: 'cards.manage', order: 70 }])
 })
 ```
