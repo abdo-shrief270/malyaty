@@ -6,6 +6,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Notifications\Support\Days;
+use App\Modules\Notifications\Support\Name;
 use App\Modules\Notifications\Support\NotificationType;
 use App\Modules\Notifications\Support\Reminder;
 use App\Modules\Notifications\Support\Said;
@@ -71,7 +72,7 @@ final class InvoiceNotifications
 
     private static function late(Invoice $invoice, string $on, string $day): Said
     {
-        return self::said($invoice, 'late', __('invoicing::notifications.was_due', ['name' => $invoice->contact->name, 'when' => Days::say($on, $day)]), Said::ATTENTION);
+        return self::said($invoice, 'late', __('invoicing::notifications.was_due', ['name' => Name::in($invoice->contact->name), 'when' => Days::say($on, $day)]), Said::ATTENTION);
     }
 
     private static function paid(Invoice $invoice): Said
@@ -84,8 +85,8 @@ final class InvoiceNotifications
         $isUnpaid = in_array($invoice->status, Invoice::UNPAID, true);
 
         return new Said(
-            __("invoicing::notifications.{$key}", ['number' => $invoice->number]),
-            __('invoicing::notifications.name', ['number' => $invoice->number, 'name' => $invoice->contact->name]),
+            __("invoicing::notifications.{$key}", ['number' => Name::in((string) $invoice->number)]),
+            __('invoicing::notifications.name', ['number' => Name::in((string) $invoice->number), 'name' => Name::in($invoice->contact->name)]),
             'file-text',
             $body,
             $isUnpaid && $invoice->due !== null ? $invoice->due->unpaid() : $invoice->total,

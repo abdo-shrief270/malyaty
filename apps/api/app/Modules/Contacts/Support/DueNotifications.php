@@ -5,6 +5,7 @@ namespace App\Modules\Contacts\Support;
 use App\Modules\Auth\Models\User;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Notifications\Support\Days;
+use App\Modules\Notifications\Support\Name;
 use App\Modules\Notifications\Support\NotificationType;
 use App\Modules\Notifications\Support\Reminder;
 use App\Modules\Notifications\Support\Said;
@@ -60,7 +61,7 @@ final class DueNotifications
         $isLate = $on < $day;
 
         return new Said(
-            __("contacts::notifications.{$due->direction}.".($isLate ? 'late' : 'soon'), ['name' => $due->contact->name, 'when' => Days::say($on, $day)]),
+            __("contacts::notifications.{$due->direction}.".($isLate ? 'late' : 'soon'), ['name' => Name::in($due->contact->name), 'when' => Days::say($on, $day)]),
             $due->contact->name,
             'hand-coins',
             $due->title,

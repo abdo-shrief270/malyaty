@@ -9,6 +9,7 @@ use App\Modules\Kernel\Money\Money;
 use App\Modules\Notifications\Jobs\MakeWorkspaceReminders;
 use App\Modules\Notifications\Jobs\QueueWorkspaceMails;
 use App\Modules\Notifications\Models\Notification;
+use App\Modules\Notifications\Support\Name;
 use App\Modules\Scheduled\Actions\ProcessDueOccurrences;
 use App\Modules\Scheduled\Actions\SkipOccurrence;
 use App\Modules\Tenancy\Models\Role;
@@ -53,7 +54,7 @@ it('tells about a bill as many days before as the member chose, and once', funct
     $row = listFor($this->owner, $this->workspace)[0];
     expect($row)->toMatchArray(['title' => 'Rent is due tomorrow', 'body' => 'You will be asked about it that day', 'icon' => 'calendar-clock', 'tone' => 'neutral', 'amount' => ['amount' => 500000, 'currency' => 'EGP']])
         ->and($row['target']['kind'])->toBe('scheduled_item')
-        ->and(listFor($this->owner, $this->workspace, 'ar')[0]['title'])->toBe('Rent مستحق غدًا');
+        ->and(listFor($this->owner, $this->workspace, 'ar')[0]['title'])->toBe("\u{2068}Rent\u{2069} مستحق غدًا");
 });
 
 it('tells when something waits for an answer, and not what the app records by itself', function () {
@@ -106,6 +107,21 @@ it('tells about money owed in both directions, before and after the day, once ea
     Tenants::within($this->workspace, fn () => app(UpdateDue::class)->handle(Due::query()->findOrFail($receivable->id), ['due_on' => '2027-01-14']), as: $this->owner);
     remind($this->workspace);
     expect(toldTo($this->workspace, $this->owner))->toBe(['due.late', 'due.soon', 'due.late', 'due.soon']);
+});
+
+it('keeps a name of the other script from turning the sentence around', function () {
+    ($this->due)('2027-01-11', ['contact_id' => contactOf($this->workspace, 'أحمد علي')->id]);
+    remind($this->workspace);
+    $title = fn (string $language): string => listFor($this->owner, $this->workspace, $language)[0]['title'];
+    expect($title('en'))->toBe("\u{2068}أحمد علي\u{2069} owes you, due tomorrow")->and($title('ar'))->toBe('لك عند أحمد علي، يستحق غدًا');
+
+    $in = function (string $language, string $name): string {
+        app()->setLocale($language);
+
+        return Name::in($name);
+    };
+    expect($in('en', 'Nile Studio, 2'))->toBe('Nile Studio, 2')->and($in('en', 'Rent (إيجار)'))->toBe("\u{2068}Rent (إيجار)\u{2069}")
+        ->and($in('ar', 'شقة 12'))->toBe('شقة 12')->and($in('ar', 'Internet'))->toBe("\u{2068}Internet\u{2069}")->and($in('ar', 'ضمان.png'))->toBe("\u{2068}ضمان.png\u{2069}");
 });
 
 it('tells about a late invoice once and never about its due', function () {

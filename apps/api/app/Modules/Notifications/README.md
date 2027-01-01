@@ -11,6 +11,7 @@ One file with the kinds, its texts, and a line in the provider. `Contacts\Suppor
 1. `module.php`: add `'notifications'` to `requires`.
 2. `lang/ar/notifications.php` and `lang/en/notifications.php`: `groups.<group>.name` and `.description` for the row of the
    settings, and your sentences. **No amount in them**: they show on a locked phone. The amount goes into `Said::$amount`.
+   What somebody typed goes into a sentence through `Support\Name::in()`, so that an Arabic name does not turn an English one around.
 3. In `boot()` of the provider:
 
    ```php

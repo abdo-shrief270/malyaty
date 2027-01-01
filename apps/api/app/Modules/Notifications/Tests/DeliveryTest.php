@@ -58,7 +58,7 @@ it('waits for the morning, then sends to each device in its language, without an
     $data = ['id' => $id, 'workspace_id' => $this->workspace->id, 'kind' => 'due', 'target_id' => $due->id];
     expect(pushed())->toBe([
         ['token' => $phone->address, 'title' => 'Mona owes you, due tomorrow', 'body' => 'Dinner', 'data' => $data],
-        ['token' => $tablet->address, 'title' => 'لك عند Mona، يستحق غدًا', 'body' => 'Dinner', 'data' => $data],
+        ['token' => $tablet->address, 'title' => "لك عند \u{2068}Mona\u{2069}، يستحق غدًا", 'body' => 'Dinner', 'data' => $data],
     ])->and(($this->deliverAt)())->toBeNull()->and($phone->refresh()->last_used_at)->not->toBeNull();
     Http::assertSent(fn ($request) => ! str_contains((string) $request->body(), '1500') && ! str_contains((string) $request->body(), 'EGP'));
 });
@@ -213,7 +213,7 @@ it('tells who sees the record that a paper ends soon', function () {
     deliverWaiting($this->workspace);
     expect(pushed())->toHaveCount(1)
         ->and(pushed()[0])->toMatchArray(['token' => $phone->address, 'title' => 'A warranty ends in 14 days', 'body' => 'fridge.pdf, January 24'])
-        ->and(listFor($member, $this->workspace, 'ar')[0])->toMatchArray(['title' => 'ضمان ينتهي بعد 14 يومًا', 'body' => 'fridge.pdf، 24 يناير', 'target' => ['kind' => 'fx_record', 'id' => $shared->id], 'amount' => null]);
+        ->and(listFor($member, $this->workspace, 'ar')[0])->toMatchArray(['title' => 'ضمان ينتهي بعد 14 يومًا', 'body' => "\u{2068}fridge.pdf\u{2069}، 24 يناير", 'target' => ['kind' => 'fx_record', 'id' => $shared->id], 'amount' => null]);
 });
 
 it('takes the mark of a paper back when telling fails, and sends nothing', function () {

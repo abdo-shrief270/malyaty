@@ -5,6 +5,7 @@ namespace App\Modules\Attachments\Support;
 use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Auth\Models\User;
 use App\Modules\Notifications\Support\Days;
+use App\Modules\Notifications\Support\Name;
 use App\Modules\Notifications\Support\NotificationType;
 use App\Modules\Notifications\Support\Said;
 use Illuminate\Support\Facades\Gate;
@@ -37,7 +38,7 @@ final class AttachmentNotifications
     {
         $title = __("attachments::notifications.ends.{$attachment->kind}", ['when' => Days::say($on, $day)]);
 
-        return new Said($title, $attachment->original_name, 'paperclip', __('attachments::notifications.file', ['name' => $attachment->original_name, 'date' => Days::date($on, $day)]),
+        return new Said($title, $attachment->original_name, 'paperclip', __('attachments::notifications.file', ['name' => Name::in($attachment->original_name), 'date' => Days::date($on, $day)]),
             target: ['kind' => $attachment->attachable_type, 'id' => $attachment->attachable_id]);
     }
 }

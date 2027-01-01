@@ -4,6 +4,7 @@ namespace App\Modules\Scheduled\Support;
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Notifications\Support\Days;
+use App\Modules\Notifications\Support\Name;
 use App\Modules\Notifications\Support\NotificationType;
 use App\Modules\Notifications\Support\Reminder;
 use App\Modules\Notifications\Support\Said;
@@ -79,7 +80,7 @@ final class ScheduledNotifications
 
     private static function soon(ScheduledOccurrence $occurrence, string $on, string $day): Said
     {
-        return self::said($occurrence, __('scheduled::notifications.is_due', ['name' => $occurrence->item->title, 'when' => Days::say($on, $day)]),
+        return self::said($occurrence, __('scheduled::notifications.is_due', ['name' => Name::in($occurrence->item->title), 'when' => Days::say($on, $day)]),
             __('scheduled::notifications.'.($occurrence->item->posting_mode === ScheduledItem::AUTO ? 'by_itself' : 'asks')));
     }
 
@@ -87,10 +88,10 @@ final class ScheduledNotifications
     {
         $item = $occurrence->item;
         if ($occurrence->isOpen() && $occurrence->problem !== null) {
-            return self::said($occurrence, __('scheduled::notifications.not_recorded', ['name' => $item->title]), __("scheduled::notifications.problem.{$occurrence->problem}"), Said::ATTENTION);
+            return self::said($occurrence, __('scheduled::notifications.not_recorded', ['name' => Name::in($item->title)]), __("scheduled::notifications.problem.{$occurrence->problem}"), Said::ATTENTION);
         }
 
-        return self::said($occurrence, __('scheduled::notifications.is_due', ['name' => $item->title, 'when' => Days::say($on, $day)]),
+        return self::said($occurrence, __('scheduled::notifications.is_due', ['name' => Name::in($item->title), 'when' => Days::say($on, $day)]),
             __("scheduled::notifications.tap.{$item->direction}"), pushBody: __("scheduled::notifications.open.{$item->direction}"));
     }
 
@@ -98,8 +99,8 @@ final class ScheduledNotifications
     {
         $item = $occurrence->item;
 
-        return self::said($occurrence, __('scheduled::notifications.recorded', ['name' => $item->title]),
-            __("scheduled::notifications.account.{$item->direction}", ['account' => $item->account->name]), $item->direction === ScheduledItem::INFLOW ? Said::POSITIVE : Said::NEUTRAL);
+        return self::said($occurrence, __('scheduled::notifications.recorded', ['name' => Name::in($item->title)]),
+            __("scheduled::notifications.account.{$item->direction}", ['account' => Name::in($item->account->name)]), $item->direction === ScheduledItem::INFLOW ? Said::POSITIVE : Said::NEUTRAL);
     }
 
     private static function said(ScheduledOccurrence $occurrence, string $title, string $body, string $tone = Said::NEUTRAL, ?string $pushBody = null): Said
