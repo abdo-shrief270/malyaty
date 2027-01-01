@@ -16,6 +16,7 @@ final class InsightInstructions
         - `before` and `change` compare with the days in `compared_with`. When they are missing there is nothing to compare with, so do not say that something is new or grew.
         - When `is_over` is false the month is still running: say so in the headline or the first point, and never judge it as if it were finished. `compared_with` is then the same days of the month before.
         - `owed`, `coming_up` and `projects` are about today, not about that month.
+        - In `owed`, a `kind` marks money that was lent or borrowed (`loan`) or paid for others (`shared_expense`). When it is paid it is neither income nor spending, so never call it that.
         - When currencies are in `left_out_currencies`, that total does not count them.
 
         Figures:

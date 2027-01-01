@@ -62,6 +62,12 @@ paid with its due. When a card says something else than before, its `revision` g
 A tool that may switch a module on takes the workspace's row (`WriteTool::holdWorkspace()`) before it writes anything, but after
 the rows that others hold while they write: a contact, a project. `Tests/CardConcurrencyTest.php` has the cases.
 
+Loans and shared expenses (`SaveLoan`, `SplitExpense`): what is lent, borrowed, paid back or paid for others is neither income nor
+spending, and the card says so. So `SettleDue` takes no category for it, and the categories of it are marked in what Claude reads. Claude does not
+divide: the share it leaves open gets the rest in `SplitExpense`, and `ListSharedExpenses` adds up. Both are taken back with `DeleteRecord`.
+What is owed is seen by everybody, also when the money is in a private account; then the card tells what the others see. These
+tools switch no module on, so they leave the workspace's row alone and take the order of locks of their module.
+
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only
 through `POST /attachments`: while a card is prepared nothing is written to the disk (`FileStore::withoutWriting`), and after the tap
