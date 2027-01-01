@@ -36,7 +36,13 @@ final class NetWorthFile implements ReportFile
         }
         $this->context->authorize('holdings.view');
 
-        return ['months' => (int) ($data['months'] ?? 12)];
+        $parts = $this->netWorth->parts();
+        // The file goes with the right to see any part of it, and with the module of that part.
+        if (array_diff($data['parts'] ?? [], $parts) !== []) {
+            throw ApiException::forbidden();
+        }
+
+        return ['months' => (int) ($data['months'] ?? 12), 'parts' => $parts];
     }
 
     public function name(array $question): string

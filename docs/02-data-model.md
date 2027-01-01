@@ -552,7 +552,7 @@ personal_access_tokens [ApiTokens]   (Sanctum table, extended)
 exports [Reports] T
   user_id fk | report ('custom', 'net_worth') | params jsonb   -- the question; rights are asked again when it is made and given away
   format enum(pdf,xlsx,csv) | locale | name
-  status enum(queued,ready,failed) | disk? | path? | size? | expires_at?   -- a day; no attachment: it is only for whoever asked
+  status enum(queued,ready,failed) | disk? | path? | size? | expires_at?   -- a day; no attachment: it is only for whoever asked. disk and path are set before there is a file; failed too when an account or a holding was made private by somebody else
 ```
 
 ## O. Engagement

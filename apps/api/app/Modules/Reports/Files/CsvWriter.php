@@ -6,8 +6,8 @@ use App\Modules\Kernel\Money\Money;
 use RuntimeException;
 
 /**
- * UTF-8 with a mark that says so, without which Excel garbles Arabic. The first line names the columns, so other programs read it too; what was lent
- * and borrowed comes after an empty line.
+ * UTF-8 with a mark that says so, without which Excel garbles Arabic. The first line names the columns, so other programs read it too; what there is to
+ * know about them, and what was lent and borrowed, come after empty lines.
  */
 final class CsvWriter
 {
@@ -22,10 +22,13 @@ final class CsvWriter
         if ($table->total !== null) {
             $lines[] = array_map(fn (string|int|Money|null $cell, int $at): string => $this->cell($cell, $at === 0 ? null : $table->columns[$at]), $table->total, array_keys($table->total));
         }
+        if ($table->note !== null) {
+            $lines = [...$lines, [], [CsvLine::text($table->note)]];
+        }
         if ($table->handedOver !== []) {
             $lines = [...$lines, [], [__('reports::custom.handed_title'), __('reports::custom.handed_note')]];
             foreach ($table->handedOver as [$name, $amount]) {
-                $lines[] = [self::text($name), $this->words->decimal($amount)];
+                $lines[] = [CsvLine::text($name), $this->words->decimal($amount)];
             }
         }
 
@@ -35,7 +38,7 @@ final class CsvWriter
         }
         fwrite($file, "\u{FEFF}");
         foreach ($lines as $line) {
-            $line === [] ? fwrite($file, "\n") : fputcsv($file, $line, ',', '"', '');
+            CsvLine::write($file, $line);
         }
         rewind($file);
         $csv = (string) stream_get_contents($file);
@@ -52,13 +55,7 @@ final class CsvWriter
             is_int($cell) => Words::percent($cell),
             $column?->kind === Kind::Month => substr($cell, 0, 7),
             $column?->kind === Kind::Day => $cell,
-            default => self::text($cell),
+            default => CsvLine::text($cell),
         };
-    }
-
-    /** With an apostrophe in front where a spreadsheet would run it. */
-    private static function text(string $text): string
-    {
-        return Words::looksLikeFormula($text) ? "'{$text}" : $text;
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Accounts\Actions\UpdateAccount;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Activity\ActivityLog;
@@ -18,8 +19,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Contacts/Tests/Helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -54,10 +57,31 @@ it('makes a CSV that opens in Excel and runs nothing', function () {
     expect(reportFileFor($this, $this->workspace, $this->owner, [...$this->year, 'show' => 'flow', 'by' => 'month', 'to' => '2026-02-28', 'format' => 'csv']))
         ->toStartWith("\u{FEFF}Month,\"Money in (EGP)\",\"Money out (EGP)\",\"Left (EGP)\"\n2026-01,0.00,0.00,0.00\n2026-02,0.00,129903.55,-129903.55\nTotal,0.00,129903.55,-129903.55\n");
     // Whatever a name starts with.
-    foreach (['+1', '-2+3', '@x', "\t=1", '＝1', ' =1'] as $name) {
+    foreach (['+1', '-2+3', '@x', '＝1', ' =1'] as $name) {
         Tenants::within($this->workspace, fn () => DB::table('accounts')->where('id', $this->cash->id)->update(['name' => $name]));
         expect(reportFileFor($this, $this->workspace, $this->owner, [...$this->year, 'by' => 'account', 'format' => 'csv']))->toContain("'{$name}");
     }
+});
+
+it('runs nothing either where the lines are split at something else than a comma', function (string $name, string $written) {
+    Tenants::within($this->workspace, fn () => DB::table('accounts')->where('id', $this->cash->id)->update(['name' => $name]));
+    $file = reportFileFor($this, $this->workspace, $this->owner, [...$this->year, 'by' => 'account', 'format' => 'csv']);
+    expect($file)->toContain("\n{$written},129903.55,100.00\n");
+    // As a spreadsheet does that splits at semicolons or tabs: a quote inside of a field is a letter to it.
+    foreach (preg_split('/[;\t\r\n]/', str_replace("\u{FEFF}", '', $file)) as $part) {
+        expect($part)->not->toMatch('/^[\s"]*[=+\-@]/');
+    }
+})->with([
+    'a semicolon' => ["x;=cmd|'/Ccalc'!A0", "\"x;'=cmd|'/Ccalc'!A0\""],
+    'without a formula' => ['rent;water', '"rent;water"'],
+    'a tab and a line break' => ["\t=1\n+2", "\"'\t'=1\n'+2\""],
+    'a quote before it' => ['x; "=1+1"', "\"x;' \"\"=1+1\"\"\""],
+]);
+
+it('says in every format what there is to know about the rows', function () {
+    $tag = tagOf($this->workspace, 'trip');
+    $file = reportFileFor($this, $this->workspace, $this->owner, [...$this->year, 'by' => 'tag', 'format' => 'csv']);
+    expect($tag->name)->toBe('trip')->and($file)->toContain("Total,129903.55,100.00\n\n\"".__('reports::custom.overlapping')."\"\n\n\"Lent and borrowed\"");
 });
 
 it('makes a workbook with real numbers and days', function () {
@@ -286,4 +310,157 @@ it('saves net worth over time as a file', function () {
         ->and(count($points))->toBe(3);
     expect(reportFileFor($this, $this->workspace, $this->owner, [...$question, 'format' => 'pdf'], 'ar'))->toStartWith('%PDF-')
         ->and(reportSheet(reportFileFor($this, $this->workspace, $this->owner, [...$question, 'format' => 'xlsx']))[0][4]['A'][1])->toBe(9);
+});
+
+/** What a PDF is made of: all of its text, as the template gets it. */
+function pdfDataFor(Closure $make): string
+{
+    $at = sys_get_temp_dir().'/typst-'.Str::random(12);
+    file_put_contents($at, "#!/bin/sh\ncp data.json {$at}.json\nprintf '%%PDF-' > out.pdf\n");
+    chmod($at, 0700);
+    config(['kernel.pdf.typst' => $at]);
+    try {
+        $make();
+
+        return (string) file_get_contents("{$at}.json");
+    } finally {
+        array_map(unlink(...), glob("{$at}*") ?: []);
+    }
+}
+
+it('shows nothing private of somebody else in a PDF', function () {
+    $member = Tenants::member($this->workspace);
+    $hidden = Accounts::make($this->workspace, ['name' => 'Hidden box', 'visibility' => 'private'], as: $this->owner);
+    Transactions::expense($this->workspace, $hidden, 7777700, ['occurred_on' => '2026-02-01', 'lines' => [['category_id' => categoryOf($this->workspace, 'Jewels')->id]]]);
+    foreach (['category' => ['Jewels', '77,777'], 'account' => ['Hidden box', '77,777']] as $by => $private) {
+        $make = fn ($user): string => pdfDataFor(fn () => reportFileFor($this, $this->workspace, $user, [...$this->year, 'by' => $by, 'format' => 'pdf']));
+        $theirs = $make($member);
+        expect($theirs)->toContain('129,903.55');
+        foreach ($private as $word) {
+            expect($theirs)->not->toContain($word);
+        }
+        expect($make($this->owner))->toContain($by === 'category' ? 'Jewels' : 'Hidden box')->toContain('207,680.55');
+    }
+});
+
+it('takes the files of the others back when an account turns private', function () {
+    $member = Tenants::member($this->workspace);
+    $ready = ($this->ask)('csv', ['by' => 'account'], $member)->json('data.id');
+    $own = ($this->ask)('csv', ['by' => 'account'])->json('data.id');
+    $elsewhere = Tenants::workspace($member);
+    $other = Tenants::as($this, $member, $elsewhere)->postJson('/api/v1/reports/export', ['report' => 'custom', 'format' => 'csv', ...$this->year])->json('data.id');
+    Queue::fake();
+    $queued = ($this->ask)('xlsx', ['by' => 'account'], $member)->json('data.id');
+    expect(($this->files)())->toHaveCount(3);
+
+    // What is undone takes nothing back.
+    Tenants::within($this->workspace, function () {
+        DB::beginTransaction();
+        app(UpdateAccount::class)->handle($this->cash, ['visibility' => 'private']);
+        DB::rollBack();
+    }, as: $this->owner);
+    expect(($this->files)())->toHaveCount(3);
+    ($this->as)($member)->getJson("/api/v1/exports/{$ready}")->assertJsonPath('data.status', 'ready');
+
+    Tenants::within($this->workspace, fn () => app(UpdateAccount::class)->handle($this->cash->refresh(), ['visibility' => 'private']), as: $this->owner);
+    foreach ([$ready, $queued] as $id) {
+        ($this->as)($member)->getJson("/api/v1/exports/{$id}")->assertOk()->assertContract()->assertJsonPath('data.status', 'failed')->assertJsonPath('data.size', null);
+        ($this->as)($member)->getJson("/api/v1/exports/{$id}/download")->assertApiError(409, 'export_not_ready');
+    }
+    Tenants::within($this->workspace, fn () => app()->call([Queue::pushed(BuildExportJob::class)->last(), 'handle']));
+    expect(($this->files)())->toHaveCount(2);
+    ($this->as)()->getJson("/api/v1/exports/{$own}/download")->assertOk();
+    Tenants::as($this, $member, $elsewhere)->getJson("/api/v1/exports/{$other}/download")->assertOk();
+
+    // The rows are still counted, also after the night.
+    config(['reports.exports.per_day' => 3]);
+    $this->artisan('reports:prune-exports')->assertSuccessful();
+    ($this->ask)('pdf', [], $member)->assertApiError(429, 'rate_limited');
+
+    // Shared again it takes nothing back.
+    Tenants::within($this->workspace, fn () => app(UpdateAccount::class)->handle($this->cash->refresh(), ['visibility' => 'workspace']), as: $this->owner);
+    ($this->as)()->getJson("/api/v1/exports/{$own}/download")->assertOk();
+});
+
+it('gives up a file whose account turned private while it was made', function () {
+    $member = Tenants::member($this->workspace);
+    Queue::fake();
+    // After the lines were read, and before the file is stored.
+    app(ReportGroups::class)->register(new ReportGroup('test_hides', 'reports::custom.groups.tag', 'reports::custom.none.tag', 'transactions.account_id', function (array $ids): array {
+        $context = app(WorkspaceContext::class);
+        [$maker, $owner] = [(string) $context->userId(), $this->owner];
+        Tenants::within($this->workspace, fn () => app(UpdateAccount::class)->handle($this->cash->refresh(), ['visibility' => 'private']), as: $owner);
+        expect($maker)->not->toBe($owner->id);
+
+        return array_fill_keys($ids, 'Cash');
+    }));
+    $id = ($this->ask)('csv', ['by' => 'test_hides'], $member)->assertStatus(202)->json('data.id');
+    Tenants::within($this->workspace, fn () => app()->call([Queue::pushed(BuildExportJob::class)->sole(), 'handle']));
+    expect(($this->files)())->toBe([])->and(Tenants::within($this->workspace, fn () => ReportExport::query()->findOrFail($id)->status))->toBe('failed');
+});
+
+it('lets nobody ask for a file while an account is turning private', function (Closure $takes) {
+    config(['database.connections.aside' => config('database.connections.pgsql')]);
+    $free = fn (): bool => DB::connection('aside')->scalar('select pg_try_advisory_xact_lock(hashtextextended(?, 0))', ["exports:{$this->workspace->id}"]);
+    expect($free())->toBeTrue();
+    // The transaction of the test is not over, as theirs is not at that moment.
+    Tenants::within($this->workspace, fn () => $takes->call($this), as: $this->owner);
+    expect($free())->toBeFalse();
+    DB::purge('aside');
+})->with([
+    'asking' => fn () => app(RequestExport::class)->handle('custom', $this->year, Format::Csv),
+    'turning' => fn () => app(UpdateAccount::class)->handle($this->cash, ['visibility' => 'private']),
+]);
+
+it('leaves no file that no row knows', function () {
+    Queue::fake();
+    $id = ($this->ask)()->json('data.id');
+    $run = fn () => Tenants::within($this->workspace, fn () => app()->call([Queue::pushed(BuildExportJob::class)->sole(), 'handle']));
+    // The worker is killed right after the file was written: no line of ours runs any more.
+    $real = Storage::disk('local');
+    $paths = [];
+    $dies = true;
+    $disk = Mockery::mock($real)->makePartial();
+    $disk->shouldReceive('put')->andReturnUsing(function (string $path, string $content) use ($real, &$paths, &$dies): bool {
+        $paths[] = $path;
+        $real->put($path, $content);
+
+        return $dies ? throw new Error('killed') : true;
+    });
+    Storage::set('local', $disk);
+    expect($run)->toThrow(Error::class, 'killed');
+    expect(Tenants::within($this->workspace, fn () => ReportExport::query()->findOrFail($id)->only(['status', 'path'])))->toBe(['status' => 'queued', 'path' => $paths[0]]);
+
+    // The second try writes to the same place.
+    $dies = false;
+    $run();
+    expect($paths)->toHaveCount(2)->and(array_unique($paths))->toHaveCount(1)->and(($this->files)())->toBe([$paths[0]]);
+    ($this->as)()->get("/api/v1/exports/{$id}/download")->assertOk();
+
+    // Given up for good, the half of it goes too.
+    Queue::fake();
+    $dies = true;
+    ($this->ask)('csv', ['by' => 'month']);
+    expect($run)->toThrow(Error::class);
+    expect(($this->files)())->toHaveCount(2);
+    app(WorkspaceContext::class)->forget();
+    Queue::pushed(BuildExportJob::class)->sole()->failed(null);
+    expect(($this->files)())->toBe([$paths[0]]);
+});
+
+it('names nothing it is narrowed down by that they may not see', function () {
+    $contact = contactOf($this->workspace, 'Dr. Secret');
+    $tag = tagOf($this->workspace, 'operation');
+    $filter = ['account_id' => $this->cash->id, 'contact_id' => $contact->id, 'tag_id' => $tag->id, 'category_id' => categoryOf($this->workspace, 'Rent')->id];
+    $member = Tenants::member($this->workspace, $role = Tenants::role($this->workspace, 'Reader', ['reports.view']));
+    $make = fn ($user): string => pdfDataFor(fn () => reportFileFor($this, $this->workspace, $user, [...$this->year, 'by' => 'month', 'filter' => $filter, 'format' => 'pdf']));
+    expect($make($member))->not->toContain('Cash')->not->toContain('Secret')->not->toContain('operation')->not->toContain('Rent')->toContain('January 1, 2026')
+        ->and($make($this->owner))->toContain('Cash')->toContain('Dr. Secret')->toContain('operation')->toContain('Rent');
+
+    // And one that names them is not given away when they may not see them any more.
+    $one = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Accounts', ['reports.view', 'accounts.view']));
+    $id = ($this->ask)('csv', ['by' => 'month', 'filter' => ['account_id' => $this->cash->id]], $one)->json('data.id');
+    ($this->as)($one)->getJson("/api/v1/exports/{$id}/download")->assertOk();
+    Tenants::within($this->workspace, fn () => WorkspaceMember::query()->where('user_id', $one->id)->update(['role_id' => $role->id]));
+    ($this->as)($one)->getJson("/api/v1/exports/{$id}/download")->assertApiError(403, 'forbidden');
 });

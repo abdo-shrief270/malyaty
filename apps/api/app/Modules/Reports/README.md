@@ -60,6 +60,13 @@ asked for, made and downloaded) and a `ReportTable`, which the three writers tur
 folder of the workspace on the attachments disk, and `reports:prune-exports` deletes it at night after 24 hours. Limits are in
 `config/reports.php`.
 
+What is in a file goes with the right to see it. `question()` keeps what the file says (`named`, and `parts` of net worth) and refuses
+when one of these is not the member's to see any more. When an account or a holding turns private, `Actions\WithdrawExports` takes the
+files of the others back inside the same transaction, also the one that is being made: `Support\ExportTurns` and the row of the export
+keep the two apart. The path is on the row before the file is on the disk, so none is ever left that no row knows.
+
+A CSV is safe as well where a spreadsheet splits it at semicolons: every line goes through `Files\CsvLine`, those of AccountData too.
+
 A cell that somebody typed is `Kind::Text`, and the writers keep a spreadsheet from running it. Amounts are never floats, in
 Excel neither: they are written as decimal text into the XML.
 
