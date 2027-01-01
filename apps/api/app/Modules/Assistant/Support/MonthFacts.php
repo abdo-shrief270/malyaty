@@ -65,6 +65,7 @@ final class MonthFacts
         // These are about now, which says nothing about a month long ago.
         if ($first >= CarbonImmutable::parse($today)->startOfMonth()->subMonth()) {
             $facts += ['owed' => $this->owed($api, $today), 'coming_up' => $this->comingUp($api, $today), 'projects' => $this->projects($api)];
+            $facts += ['credit_cards' => $this->creditCards($api, $today)];
         }
 
         return $facts;
@@ -176,10 +177,24 @@ final class MonthFacts
         ]]);
 
         return $days === null ? null : array_map(fn (array $day): array => [
-            'title' => $day['item']['title'], 'direction' => $day['item']['direction'], 'amount' => $day['amount'], 'due_on' => $day['due_on'],
+            'title' => $day['item']['title'], 'direction' => $day['direction'], 'amount' => $day['amount'], 'due_on' => $day['due_on'],
             ...($day['due_on'] < $today ? ['is_late' => true] : []),
             ...($day['item']['amount_is_estimate'] ? ['amount_is_estimate' => true] : []),
+            // Neither spending nor income, apart from the interest of a loan.
+            ...(in_array($day['item']['kind'], ['loan', 'gameya'], true) ? ['kind' => $day['item']['kind']] : []),
         ], array_values($days['data']));
+    }
+
+    /** @return list<array<string, mixed>>|null those with something to pay of the last statement */
+    private function creditCards(InnerApi $api, string $today): ?array
+    {
+        $cards = array_filter($this->look($api, 'cards', [])['data'] ?? [], fn (array $card): bool => $card['to_pay'] !== null);
+
+        return $cards === [] ? null : array_map(fn (array $card): array => [
+            'name' => $card['account']['name'], 'to_pay' => $card['to_pay']['amount'], 'due_on' => $card['to_pay']['due_on'],
+            ...($card['to_pay']['minimum']['amount'] === 0 ? [] : ['least' => $card['to_pay']['minimum']]),
+            ...($card['to_pay']['due_on'] < $today ? ['is_late' => true] : []),
+        ], array_slice(array_values($cards), 0, self::ROWS));
     }
 
     /** @return list<array<string, mixed>>|null */

@@ -18,7 +18,7 @@ final class SaveScheduled extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares something that repeats, such as a salary, the rent, a subscription or a bill, or a change of one when `scheduled_id` is passed. Use it when the user says that something happens every month or the like. A new one needs kind, title, amount, account, frequency and first day. What was paid already is a transaction of its own.';
+        return 'Prepares something that repeats, such as a salary, the rent, a subscription or a bill, or a change of one when `scheduled_id` is passed. With a fixed number of payments it is `save_plan`; of one of those this changes only the name, the account, the category, the contact, and whether it records itself or is paused. Use it when the user says that something happens every month or the like. A new one needs kind, title, amount, account, frequency and first day. What was paid already is a transaction of its own.';
     }
 
     protected function module(): string
@@ -58,8 +58,13 @@ final class SaveScheduled extends WriteTool
         if ($id !== null && $before !== null && $input->flag('is_paused') !== null) {
             $after = $api->ask('POST', "scheduled-items/{$id}/".($input->flag('is_paused') === true ? 'pause' : 'resume'))['data'];
 
-            return Card::of('change_scheduled', 'pencil')->for($after['title'])->amount($after['amount'], $after['direction'] === 'inflow' ? 1 : 0)->links('scheduled', $after['id'])
+            $card = Card::of('change_scheduled', 'pencil')->for($after['title'])->amount($after['amount'], $after['direction'] === 'inflow' ? 1 : 0)->links('scheduled', $after['id'])
                 ->row('for', $after['title'])->change('state', $before['status'], $after['status'], 'choice');
+
+            return $after['plan'] !== null && $after['status'] === 'paused' ? $card->note('pause_keeps_debt') : $card;
+        }
+        if (isset($before['plan']) && $input->only('kind', 'amount', ...self::SCHEDULE) !== []) {
+            throw Refusal::input('This is paid in parts, so its amounts and its days belong together. Change them with `save_plan`.');
         }
 
         $fields = $input->only('kind', 'title', 'account_id', 'category_id', 'contact_id');

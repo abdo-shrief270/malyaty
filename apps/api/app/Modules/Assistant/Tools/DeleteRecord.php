@@ -12,7 +12,7 @@ final class DeleteRecord extends WriteTool
 {
     private const array PATHS = ['account' => 'accounts', 'category' => 'categories', 'contact' => 'contacts', 'due' => 'dues', 'scheduled' => 'scheduled-items',
         'project' => 'projects', 'invoice' => 'invoices', 'time_entry' => 'time-entries', 'loan' => 'loans', 'shared_expense' => 'shared-expenses',
-        'budget' => 'budgets', 'goal' => 'goals'];
+        'budget' => 'budgets', 'goal' => 'goals', 'credit_card_reward' => 'accounts'];
 
     public function name(): string
     {
@@ -27,13 +27,14 @@ final class DeleteRecord extends WriteTool
     protected function permissions(): array
     {
         return ['accounts.delete', 'categories.delete', 'contacts.delete', 'dues.delete', 'scheduled.delete', 'projects.delete', 'invoicing.delete', 'time_tracking.delete',
-            'people_ledger.delete', 'shared_expenses.delete', 'budgets.delete', 'goals.delete'];
+            'people_ledger.delete', 'shared_expenses.delete', 'budgets.delete', 'goals.delete', 'credit_cards.manage'];
     }
 
     protected function fields(): array
     {
         return ['type' => self::choice(array_keys(self::PATHS)), 'id' => self::text('Its id.'),
-            'with_expense' => self::flag('Only for a `shared_expense`: true to take back the expense too, when it was never paid.')];
+            'with_expense' => self::flag('Only for a `shared_expense`: true to take back the expense too, when it was never paid.'),
+            'account_id' => self::text('Only for a `credit_card_reward`, a note in `list_credit_cards`: its card.')];
     }
 
     protected function required(): array
@@ -44,6 +45,9 @@ final class DeleteRecord extends WriteTool
     public function perform(ToolInput $input, InnerApi $api): Card
     {
         $type = $input->text('type') ?? '';
+        if ($type === 'credit_card_reward') {
+            return AddCreditCardReward::delete($input, $api);
+        }
         $path = (self::PATHS[$type] ?? throw Refusal::input('`type` is not one of these.')).'/'.$input->id('id');
         $record = $api->get($path)['data'];
         if ($type === 'loan') {
@@ -56,6 +60,8 @@ final class DeleteRecord extends WriteTool
         if ($isLoan && $record['status'] !== 'cancelled' && self::hasMoney($record['id'], $api)) {
             throw Refusal::input('The money of this loan is recorded in an account, and would stay there. Use the type `loan`, which takes back both.');
         }
+        // What is still to come of instalments is kept from the limit of their card.
+        $bankCard = ($record['kind'] ?? null) === 'card_installment' ? BankCards::one($api, $record['account']['id']) : null;
         $api->ask('DELETE', $path);
 
         $card = Card::of("delete_{$type}", 'trash-2')->danger(match (true) {
@@ -81,6 +87,10 @@ final class DeleteRecord extends WriteTool
         }
         if ($type === 'goal') {
             return $card->note('goal_gone')->for($record['name'])->row('name', $record['name'])->row('target', $record['target'], 'money')->row('saved', $record['saved'], 'money');
+        }
+
+        if (isset($record['plan'])) {
+            return PlanCards::deleted($card, $record, $api, $bankCard);
         }
 
         $card->for($record['name'] ?? $record['title'])

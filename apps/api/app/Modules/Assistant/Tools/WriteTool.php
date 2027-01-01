@@ -2,6 +2,7 @@
 
 namespace App\Modules\Assistant\Tools;
 
+use App\Modules\Accounts\Models\Account;
 use App\Modules\Assistant\Support\Card;
 use App\Modules\Assistant\Support\InnerApi;
 use App\Modules\Assistant\Support\Refusal;
@@ -54,6 +55,12 @@ abstract class WriteTool extends Tool
     final protected static function holdPlan(): void
     {
         Workspace::query()->lock('for no key update')->findOrFail(app(WorkspaceContext::class)->requireId());
+    }
+
+    /** As CreditCards holds one while it writes: before the settings of a card are read, which are then written as a whole. Whether it is there is for the API to say. */
+    final protected static function holdAccount(string $id): void
+    {
+        Account::query()->whereKey($id)->lock('for no key update')->first(['id']);
     }
 
     public function definition(): array

@@ -42,10 +42,17 @@ final class RemoveTransaction extends WriteTool
         $goals = $transaction['status'] === 'posted' ? GoalCards::all($api) : [];
         $isDraft ? $api->ask('DELETE', $path) : $api->ask('POST', $path.'/void', $input->only('reason'));
 
-        $paysDue = ($transaction['in_use_by']['module'] ?? null) === 'contacts';
+        $usedBy = $transaction['in_use_by']['module'] ?? null;
+        // A payment of a loan or of instalments. One that only waited is skipped, and one that counted is open again.
+        $paysDue = $usedBy === 'contacts' || ($usedBy === 'scheduled' && $transaction['status'] === 'posted');
 
         $card = Card::of("remove_{$transaction['type']}", 'x')->for(TransactionCards::summary($transaction))->amount($transaction['amount'])
-            ->danger($isDraft ? 'gone' : ($paysDue ? 'owed_again' : 'stays_cancelled'))
+            ->danger(match (true) {
+                $isDraft => 'gone',
+                $paysDue => 'owed_again',
+                $usedBy === 'scheduled' => 'payment_skipped',
+                default => 'stays_cancelled',
+            })
             ->row('what', $transaction['description'] ?? TransactionCards::categories($transaction));
         if ($transaction['type'] === 'transfer') {
             [$from, $to] = TransactionCards::ends($transaction);
