@@ -110,7 +110,9 @@
     },
     "widget": {
       "title": "Your goals",
-      "empty": "Say what you want to save for."
+      "empty": "Say what you want to save for.",
+      "reached": "You reached every goal. What do you want to save for next?",
+      "reached_viewer": "Every goal is reached."
     }
   },
   "dashboard": {
