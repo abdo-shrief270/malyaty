@@ -193,6 +193,32 @@ void main() {
       expect(find.text(t('dues.loan_amount_help')), findsOneWidget);
     });
 
+    testWidgets('what was wrong in that form is said until it is corrected', (tester) async {
+      await PeopleHarness().start(tester, (context) => openDue(context, 'l1'));
+      await tapKey(tester, 'due-edit');
+      await fill(tester, 'due-amount', '0');
+      await tapKey(tester, 'due-save');
+      expect(find.text(t('dues.amount_positive')), findsOneWidget);
+      await fill(tester, 'due-amount', '5');
+      expect(find.text(t('dues.amount_positive')), findsNothing);
+    });
+
+    testWidgets('an amount owed of a shared cost says that the shared costs have to be switched on', (tester) async {
+      final app = PeopleHarness();
+      final due = app.dues.firstWhere((due) => due['id'] == 's1-mona');
+      app.api
+        ..json('GET /dues/s1-mona', {'data': due})
+        ..json('GET /me/capabilities', {
+          ...app.capabilities('01WSHOME'),
+          'modules': {
+            'shared_expenses': {'state': 'available'},
+          },
+        });
+      await app.start(tester, (context) => openDue(context, 's1-mona'));
+      final first = t('features.switch_on_first', params: {'module': t('modules.shared_expenses.name')});
+      expect(inside('due-origin', first), findsOneWidget);
+    });
+
     testWidgets('whoever may change nothing is not told how', (tester) async {
       final app = await held(tester, permissions: lookingRights);
       expect(inside('entry-held', t('transactions.holder.of_other')), findsOneWidget);
