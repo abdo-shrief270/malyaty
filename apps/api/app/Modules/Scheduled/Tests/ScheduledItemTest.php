@@ -275,7 +275,7 @@ it('is only for members of the workspace, by their role', function () {
 
 it('answers nothing while the module is off, and still follows the transactions', function () {
     $item = repeatingItem($this->workspace, $this->account, ['schedule' => ['frequency' => 'weekly', 'starts_on' => '2026-03-15']]);
-    Features::disable($this->workspace, 'scheduled');
+    Features::disable($this->workspace, 'planning', 'forecast', 'calendar', 'scheduled');
     ($this->client)()->getJson('/api/v1/scheduled-items')->assertApiError(403, 'module_disabled');
     $entry = Tenants::within($this->workspace, fn () => Transaction::query()->sole());
     ($this->client)()->postJson("/api/v1/transactions/{$entry->id}/post")->assertOk();

@@ -36,6 +36,10 @@ final class PurgeUser
             foreach (['ai_consents', 'ai_jobs', 'onboarding_responses', 'data_exports', 'user_devices', 'user_ui_prefs', 'transaction_templates', 'workspace_members', 'sessions'] as $table) {
                 DB::table($table)->where('user_id', $userId)->delete();
             }
+            // What only they have ever seen.
+            foreach (['calendar_feeds', 'forecast_scenarios'] as $table) {
+                DB::table($table)->where('user_id', $userId)->delete();
+            }
             // What only their own spending reached.
             DB::table('budget_alerts')->where('for_user_id', $userId)->delete();
             $user->tokens()->delete();

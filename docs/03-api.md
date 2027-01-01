@@ -141,8 +141,8 @@ envelopes                  GET/PUT /envelopes?month=
 PUT  /workspace/budget-mode
 goals                      CRUD + GET POST /goals/{id}/contributions   DELETE /goals/{id}/contributions/{contribution}
 GET  /dashboard            widget data for the caller's layout
-GET  /forecast?months=     GET /safe-to-spend
-scenarios                  CRUD + GET /scenarios/{id}/forecast
+GET  /forecast?months=&variable=   GET /safe-to-spend   GET/PUT /forecast/settings
+scenarios                  CRUD + GET /scenarios/{id}/forecast   POST /scenarios/preview
 GET  /debt-plan?method=snowball|avalanche&extra=
 GET  /calendar?from=&to=
 calendar-feeds             CRUD; public GET /ics/{token}

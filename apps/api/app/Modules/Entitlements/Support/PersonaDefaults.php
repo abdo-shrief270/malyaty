@@ -13,8 +13,8 @@ final class PersonaDefaults
 {
     /** Modules that are switched on when the workspace is made. */
     private const array MODULES = [
-        'essentials' => ['assistant', 'scheduled', 'budgets', 'goals', 'people_ledger', 'shared_expenses'],
-        'freelancer' => ['assistant', 'scheduled', 'multi_currency', 'projects', 'invoicing', 'budgets', 'goals', 'people_ledger'],
+        'essentials' => ['assistant', 'scheduled', 'budgets', 'goals', 'people_ledger', 'shared_expenses', 'forecast', 'calendar', 'planning'],
+        'freelancer' => ['assistant', 'scheduled', 'multi_currency', 'projects', 'invoicing', 'budgets', 'goals', 'people_ledger', 'forecast', 'calendar', 'planning'],
         'business' => ['assistant', 'scheduled'],
     ];
 

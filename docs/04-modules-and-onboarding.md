@@ -59,8 +59,8 @@ Core modules are always on and cannot be disabled: `accounts`, `categories`,
 | budgets | — | both | — | Three full months of data and no budget |
 | goals | — | both | — | Regular transfers to a savings account |
 | forecast | scheduled | both | First scheduled item created | — |
-| planning | forecast | both | — | Three or more debts active |
-| calendar | scheduled | both | — | — |
+| planning | forecast | both | First scheduled item created | Three or more debts active |
+| calendar | scheduled | both | First scheduled item created | — |
 | zakat | holdings | both | — | Gold or savings holdings present near the hawl date |
 | ai_entry | — | both | — | Ten manual entries in a week |
 | assistant | — | both | — | — |
@@ -169,7 +169,7 @@ switch between `essentials` and `freelancer` in its settings.
 
 | | essentials | freelancer | business |
 |---|---|---|---|
-| Modules switched on at the start | assistant, scheduled, budgets, goals, people_ledger, shared_expenses | assistant, scheduled, multi_currency, projects, invoicing, budgets, goals, people_ledger | assistant, scheduled |
+| Modules switched on at the start | assistant, scheduled, budgets, goals, people_ledger, shared_expenses, forecast, calendar, planning | assistant, scheduled, multi_currency, projects, invoicing, budgets, goals, people_ledger, forecast, calendar, planning | assistant, scheduled |
 | Starting categories | personal set | freelance set: work first, then their own spending | business set |
 | Navigation starts with | the order of the manifests | transactions, invoices, projects, accounts, dues, contacts | the order of the manifests |
 | Home actions | Spent, Received, Moved | Spent, Received, New invoice (Owed to you while `invoicing` is off) | Spent, Received, Moved |

@@ -19,16 +19,16 @@ it('starts a freelancer with projects, invoices and more than one currency', fun
         ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 6))->toBe(['dashboard', 'transactions', 'invoices', 'projects', 'accounts', 'dues'])
         ->and(array_slice(array_column($answer->json('widgets'), 'key'), 0, 4))->toBe(['account_balances', 'budgets', 'dues_receivable', 'dues_payable'])
         ->and(array_column($answer->json('widgets'), 'key'))->toContain('invoices_unpaid')
-        ->and(array_unique(array_map(fn (string $module) => $answer->json("modules.{$module}.state"), ['assistant', 'multi_currency', 'projects', 'invoicing', 'scheduled', 'budgets', 'goals', 'people_ledger'])))->toBe(['enabled'])
+        ->and(array_unique(array_map(fn (string $module) => $answer->json("modules.{$module}.state"), ['assistant', 'multi_currency', 'projects', 'invoicing', 'scheduled', 'budgets', 'goals', 'people_ledger', 'forecast', 'calendar', 'planning'])))->toBe(['enabled'])
         ->and($answer->json('modules.time_tracking.state'))->toBe('available')->and($answer->json('modules.shared_expenses.state'))->toBe('available');
-    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->pluck('enabled_via')->all())->toBe(array_fill(0, 8, 'onboarding')));
+    Tenants::within($this->freelancer, fn () => expect(WorkspaceModule::query()->pluck('enabled_via')->all())->toBe(array_fill(0, 11, 'onboarding')));
 });
 
 it('starts everybody else with the three things that move money', function (string $type, string $planning, array $people) {
     $answer = ($this->capabilities)(Tenants::workspace(null, ['type' => $type]));
 
     expect($answer->json('quick_actions'))->toBe(['transaction.expense', 'transaction.income', 'transaction.transfer'])
-        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 5))->toBe(['dashboard', 'transactions', 'scheduled', ...$planning === 'enabled' ? ['budgets', 'goals'] : ['accounts', 'contacts']])
+        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 5))->toBe(['dashboard', 'transactions', 'scheduled', ...$planning === 'enabled' ? ['calendar', 'forecast'] : ['accounts', 'contacts']])
         ->and(array_column($answer->json('widgets'), 'key'))->toContain('dues_receivable', 'dues_payable')
         ->and($answer->json('modules.scheduled.state'))->toBe('enabled')
         ->and([$answer->json('modules.budgets.state'), $answer->json('modules.goals.state')])->toBe([$planning, $planning])

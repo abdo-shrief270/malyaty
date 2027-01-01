@@ -72,6 +72,7 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         rewardOn($one, cardOf($one, account: ['opening_on' => '2020-01-01']));
         Tenants::as($this, $one->owner, $one)->postJson('/api/v1/scheduled-items', borrowed($account, ['schedule' => ['frequency' => 'monthly', 'starts_on' => now()->addDay()->toDateString(), 'total_occurrences' => 3]]))->assertCreated();
         putAside($one, goalOf($one), 5, Transactions::income($one, $account, 5));
+        plansOf($this, $one, $one->owner);
         planBy($one, 'envelope');
         Tenants::as($this, $one->owner, $one)->putJson('/api/v1/envelopes', ['envelopes' => [['category_id' => someCategory($one)->id, 'amount' => money(1)]]])->assertOk();
         planBy($one, 'category_limit');
@@ -147,10 +148,11 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     $shared = Accounts::make($joined);
     $lunch = Transactions::expense($joined, $shared, 4500, ['description' => 'Lunch for everybody'], as: $user);
     receiptOn($this, $joined, $user, $lunch);
+    plansOf($this, $joined, $user, 'Boat of Karim Unmistakable');
     $claude = FakeClaude::install($user);
     $claude->says('Karim Unmistakable, you spent 45.');
     Tenants::as($this, $user, $joined)->postJson('/api/v1/assistant/conversations', ['text' => 'I am Karim Unmistakable'])->assertCreated();
-    expect(mentions('Karim Unmistakable'))->toHaveKeys(['assistant_conversations', 'assistant_messages']);
+    expect(mentions('Karim Unmistakable'))->toHaveKeys(['assistant_conversations', 'assistant_messages', 'forecast_scenarios', 'calendar_feeds']);
     asSomebodyNew();
     signedInBrowser($user);
     fresh()->postJson('/api/v1/me/data-export')->assertStatus(202);
@@ -387,8 +389,8 @@ it('has decided for every table what happens to a person in it', function () {
         'attachments.uploaded_by',
         // What only their own spending reached: gone.
         'budget_alerts.for_user_id',
-        'budgets.created_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'goal_contributions.created_by', 'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by', 'reconciliations.created_by',
+        'budgets.created_by', 'calendar_feeds.user_id', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'forecast_scenarios.user_id', 'goal_contributions.created_by', 'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by', 'reconciliations.created_by',
         'savings_goals.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
         'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'shared_expenses.created_by', 'tags.created_by', 'time_entries.user_id',
