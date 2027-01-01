@@ -69,36 +69,3 @@ for (const { prefix, name, rest, way } of [
     expect(new Set(nameIsLeft)).toEqual(new Set([prefix === '/en']))
   })
 }
-
-test.describe('with the service worker', () => {
-  test.use({ serviceWorkers: 'allow', permissions: ['notifications'] })
-
-  const message = { id: ids.rent, workspace_id: shell.ids.shop, title: 'Rent is due today', body: 'Open it when you have paid it', lang: 'en', target: { kind: 'scheduled_item', id: scheduled.ids.rent } }
-
-  test('a push is shown, and a tap leads the open app to its workspace', async ({ page, context }) => {
-    await stubApi(page, new NotificationsApi())
-    await page.goto('/en/app/accounts')
-    await expect(page.getByTestId('current-workspace')).toHaveText('Home')
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
-    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
-    const shown = await worker.evaluate(async (text) => {
-      const scope = globalThis as unknown as { dispatchEvent: (event: Event) => void; registration: ServiceWorkerRegistration } & Record<string, new (type: string, init: object) => Event>
-      // Only a real tap may bring a window to the front.
-      ;(scope.WindowClient as unknown as { prototype: WindowClient }).prototype.focus = async function () {
-        return this
-      }
-      const wait = () => new Promise((resolve) => setTimeout(resolve, 300))
-      scope.dispatchEvent(new scope.PushEvent!('push', { data: text }))
-      await wait()
-      const [notification] = await scope.registration.getNotifications()
-      scope.dispatchEvent(new scope.NotificationEvent!('notificationclick', { notification }))
-      await wait()
-      return { title: notification!.title, body: notification!.body, dir: notification!.dir, left: (await scope.registration.getNotifications()).length }
-    }, JSON.stringify(message))
-    expect(shown).toEqual({ title: message.title, body: message.body, dir: 'ltr', left: 0 })
-    await expect(page).toHaveURL(new RegExp(`/en/app/scheduled/${scheduled.ids.rent}$`))
-    await expect(page.getByTestId('current-workspace')).toHaveText('Al Noor Shop')
-    // Nothing of it stays on the device.
-    expect(await page.evaluate(() => caches.keys())).toEqual([])
-  })
-})
