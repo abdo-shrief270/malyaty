@@ -244,7 +244,12 @@ class _Lines extends StatelessWidget {
             Expanded(
               child: Semantics(header: true, child: Text(title, style: AppText.sectionTitle)),
             ),
-            Flexible(child: MoneyText(total, style: AppText.statFigure)),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: MoneyText(total, style: AppText.statFigure),
+              ),
+            ),
           ],
         ),
       ),

@@ -83,7 +83,7 @@ class _WorthChartState extends ConsumerState<WorthChart> {
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.touch),
           child: Align(
-            alignment: AlignmentDirectional.centerStart,
+            alignment: AlignmentDirectional.topStart,
             child: ExcludeSemantics(
               child: _at == null
                   ? Text(

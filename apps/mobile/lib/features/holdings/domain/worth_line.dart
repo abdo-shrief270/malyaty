@@ -30,7 +30,7 @@ class WorthLine {
     // A line that hardly moves is not blown up to a mountain, and one that does not move at all still has a place.
     final spread = [most - least, most.abs() * 0.02, 1.0].reduce(math.max);
     final low = least >= 0 ? math.max(0.0, least - spread * 0.25) : least - spread * 0.25;
-    final high = most + spread * 0.35;
+    final high = most + spread * 0.1;
     double yOf(double value) => 1 - (value - low) / (high - low);
     final days = [for (final point in points) DateTime.parse('${point.day}T00:00:00Z').millisecondsSinceEpoch];
     final wide = days.last - days.first;
