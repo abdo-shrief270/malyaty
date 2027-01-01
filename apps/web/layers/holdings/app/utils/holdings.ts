@@ -1,4 +1,7 @@
 import type { Money } from '~/types/api'
+import { divide, readNumber } from '../../../currency/app/utils/decimals'
+import { daysBetween } from '../../../projects/app/utils/work'
+import { MAX_ENTRY_AMOUNT } from '../../../transactions/app/utils/transactions'
 import type { HoldingType, PayoutFrequency } from '../types/holdings'
 
 // What a holding is and comes to, by the rules in /packages/contracts/openapi/holdings.yaml. What is worked out here is only shown while

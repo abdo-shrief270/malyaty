@@ -38,9 +38,15 @@ const owed = (line: OwedLine): string | undefined => {
 const owedIcon = (line: OwedLine): string => (line.kind === 'account' ? (line.account_type === 'credit_card' ? 'credit-card' : 'wallet') : 'handshake')
 
 const priceOpen = ref(false)
+const afterPrice = (): Promise<void> => keepFocusOn('[data-testid="gap-type-price"]', '[data-testid="add-holding"]')
 watch(priceOpen, (isOpen) => {
-  if (!isOpen) void keepFocusOn('[data-testid="gap-type-price"]', '[data-testid="add-holding"]')
+  if (!isOpen) void afterPrice()
 })
+async function onPriced(): Promise<void> {
+  await refresh()
+  // What was said to be missing is gone, and the button in it.
+  await afterPrice()
+}
 </script>
 
 <template>
@@ -90,6 +96,6 @@ watch(priceOpen, (isOpen) => {
     <p v-if="canView && now" class="mt-5">
       <NuxtLink :to="localePath('/app/worth/list?show=archived')" class="inline-flex min-h-11 items-center text-button text-primary hover:text-primary-strong" data-testid="to-ended">{{ t('worth.list.ended') }}</NuxtLink>
     </p>
-    <MetalPriceDialog v-if="canView" v-model:open="priceOpen" @saved="refresh" />
+    <MetalPriceDialog v-if="canView" v-model:open="priceOpen" @saved="onPriced" />
   </div>
 </template>
