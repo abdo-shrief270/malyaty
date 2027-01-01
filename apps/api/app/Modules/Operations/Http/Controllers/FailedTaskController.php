@@ -28,7 +28,7 @@ final class FailedTaskController
 
     public function retryAll(Request $request, RetryFailedTasks $retry): JsonResponse
     {
-        return new JsonResponse(['data' => ['retried' => $retry->all($this->admin($request)), 'left' => FailedTask::query()->count()]]);
+        return new JsonResponse(['data' => $retry->all($this->admin($request))]);
     }
 
     public function destroy(Request $request, string $id, RemoveFailedTask $remove): Response

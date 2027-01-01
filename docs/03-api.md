@@ -235,6 +235,7 @@ admin/announcements        CRUD
 GET  /admin/system         queue, emails, files, services and timed work
                            GET /admin/system/failed-tasks, DELETE /admin/system/failed-tasks/{id}
                            POST /admin/system/failed-tasks/{id}/retry | /admin/system/failed-tasks/retry (all)
+                           Without `can_retry`: 409 task_not_retryable, and left out of all
 POST /admin/impersonations            act as a user, for support
 GET  /impersonation        DELETE /impersonation    (the user's session, not the panel's)
 ```

@@ -247,6 +247,40 @@ it('says so when the copy could not be made', function () {
     fresh()->getJson('/api/v1/me/data-export')->assertOk()->assertContract()->assertJsonPath('data.status', 'failed');
 });
 
+it('makes it after all when the failed task is tried again, also days later', function () {
+    $user = signedInBrowser();
+    $export = DataExport::query()->create(['user_id' => $user->id, 'status' => 'queued']);
+    $job = new BuildDataExportJob($export->id);
+    $job->failed(null);
+    $this->travel(3)->days();
+
+    // While it is made it is under way again.
+    $seen = [];
+    User::retrieved(function () use ($export, &$seen): void {
+        $seen[] = $export->refresh()->state();
+        count($seen) === 1 && throw new RuntimeException('Again');
+    });
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class);
+    $job->failed(null);
+    expect($export->refresh()->status)->toBe('failed');
+
+    app()->call([$job, 'handle']);
+    expect($export->refresh()->status)->toBe('ready')->and(array_slice($seen, 0, 2))->toBe(['queued', 'queued']);
+    Notification::assertSentToTimes($user, DataExportReady::class, 1);
+    // One that is ready is not made again.
+    app()->call([$job, 'handle']);
+    Notification::assertSentToTimes($user, DataExportReady::class, 1);
+});
+
+it('says nothing of a copy that another one replaced while it was made', function () {
+    $user = signedInBrowser();
+    $export = DataExport::query()->create(['user_id' => $user->id, 'status' => 'queued']);
+    User::retrieved(fn () => DataExport::query()->delete());
+    app()->call([new BuildDataExportJob($export->id), 'handle']);
+    Notification::assertNothingSent();
+    expect(Storage::disk('local')->allFiles('exports'))->toBe([]);
+});
+
 it('is limited to three an hour', function () {
     signedInBrowser();
     foreach ([1, 2, 3] as $ignored) {

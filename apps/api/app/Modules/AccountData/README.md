@@ -25,7 +25,8 @@ are gone (`infra/deploy/README.md`, "Backups").
 
 ## The copy
 
-`POST /me/data-export` queues `BuildDataExportJob` on the `long` queue, which has its own Horizon worker. The zip lies on the
+`POST /me/data-export` queues `BuildDataExportJob` on the `long` queue, which has its own Horizon worker. One that
+failed can be tried again from the system page of the panel, also days later. The zip lies on the
 attachments disk under `exports/` for seven days and is opened with a signed link of five minutes. Of a workspace the user
 owns it holds everything they see there; of somebody else's only what they recorded themselves. `WorkspaceExport` reads
 through `visibleTo`, the policies and the permissions of the role. What belongs to the person and to no workspace is in

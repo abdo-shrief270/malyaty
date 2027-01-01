@@ -54,13 +54,15 @@ final class BuildDataExport
             App::setLocale($user->locale);
             $this->collect($user, $folder.'/data');
             $this->zip($folder.'/data', $folder.'/export.zip');
-            $this->store($export, $user, $folder.'/export.zip');
+            $isKept = $this->store($export, $user, $folder.'/export.zip');
         } finally {
             App::setLocale($locale);
             $this->files->deleteDirectory($folder);
         }
 
-        $user->notify(new DataExportReady(WebLink::to('/app/settings/data', $user->locale)));
+        if ($isKept) {
+            $user->notify(new DataExportReady(WebLink::to('/app/settings/data', $user->locale)));
+        }
     }
 
     private function collect(User $user, string $folder): void
@@ -143,7 +145,8 @@ final class BuildDataExport
         }
     }
 
-    private function store(DataExport $export, User $user, string $path): void
+    /** @return bool false when nobody waits for it any more */
+    private function store(DataExport $export, User $user, string $path): bool
     {
         $disk = (string) config('attachments.disk');
         $folder = config('account_data.directory').'/'.$user->id;
@@ -152,7 +155,7 @@ final class BuildDataExport
             throw new RuntimeException("The disk [{$disk}] did not store an export.");
         }
 
-        // Only if it is still wanted: the account may be gone by now, and the file must not outlive it.
+        // Only if it is still wanted: the account may be gone by now, or another copy asked for, and the file must not outlive it.
         $isKept = DataExport::query()->whereKey($export->id)->whereHas('user')->update([
             'status' => DataExport::READY, 'disk' => $disk, 'path' => "{$folder}/{$name}", 'size' => (int) filesize($path),
             'ready_at' => now(), 'expires_at' => now()->addDays((int) config('account_data.export_days')),
@@ -160,6 +163,8 @@ final class BuildDataExport
         if ($isKept === 0) {
             StoredFiles::delete($disk, "{$folder}/{$name}");
         }
+
+        return $isKept === 1;
     }
 
     /**

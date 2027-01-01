@@ -6,6 +6,7 @@ use App\Modules\Ai\Support\AiFailed;
 use App\Modules\Assistant\Actions\AnswerMessage;
 use App\Modules\Assistant\Actions\GiveUpMessage;
 use App\Modules\Kernel\Concerns\WorkspaceAware;
+use App\Modules\Kernel\Queue\GoesStale;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Kernel\Tenancy\WorkspaceResolver;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -13,7 +14,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /** Claude answers a message. Once: a second try could cost twice, and somebody is waiting. */
-final class AnswerMessageJob implements ShouldQueue
+final class AnswerMessageJob implements GoesStale, ShouldQueue
 {
     use Queueable;
     use WorkspaceAware;
@@ -26,6 +27,12 @@ final class AnswerMessageJob implements ShouldQueue
     public function __construct(public readonly string $messageId, public readonly string $userId, public readonly string $language)
     {
         $this->captureWorkspace();
+    }
+
+    /** The credit is back and the person was told that no answer came. They ask again themselves. */
+    public static function freshFor(): int
+    {
+        return 0;
     }
 
     public function handle(AnswerMessage $answer): void

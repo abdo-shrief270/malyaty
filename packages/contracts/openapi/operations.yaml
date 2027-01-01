@@ -64,8 +64,8 @@ paths:
       operationId: adminRetryFailedTasks
       summary: Try all of them again
       description: >-
-        The newest 200 at most. They leave the list and go into the queue; one that fails again comes back. One line in the audit
-        log, `system.task_retried` with the count.
+        Those with `can_retry`, the newest 200 at most. They leave the list and go into the queue; one that fails again comes back.
+        One line in the audit log, `system.task_retried` with the count.
       security: [{ session: [] }]
       responses:
         "200":
@@ -78,11 +78,12 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [retried, left]
+                    required: [retried, left, skipped]
                     additionalProperties: false
                     properties:
                       retried: { type: integer, description: How many were put into the queue. }
-                      left: { type: integer, description: "How many are still in the list: more than 200, or the queue did not take them." }
+                      left: { type: integer, description: "How many could be tried again and are still in the list: there were more than 200, or the queue did not take them." }
+                      skipped: { type: integer, description: How many were left out because they cannot be run again. They stay in the list until they are removed. }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdminForbidden" }
 
@@ -101,6 +102,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdminForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`task_not_retryable`: `can_retry` is false. Nothing is queued."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /admin/system/failed-tasks/{id}:
     parameters:
@@ -211,7 +215,7 @@ components:
 
     FailedTask:
       type: object
-      required: [id, key, failed_at, attempts, reason, exception]
+      required: [id, key, failed_at, attempts, reason, exception, can_retry]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -225,3 +229,8 @@ components:
         attempts: { type: [integer, "null"], description: How often it was tried. Null when the queue did not say. }
         reason: { type: string, enum: [timeout, mail, network, too_many_attempts, other] }
         exception: { type: [string, "null"], description: "The name of the class that was thrown, without its message." }
+        can_retry:
+          type: boolean
+          description: >-
+            False when running it again would do nothing by now, or harm: an answer of Claude whose credit is back, an email with a
+            link that expired. An email can be true today and false tomorrow. Such a task can only be removed.

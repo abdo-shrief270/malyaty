@@ -3,6 +3,7 @@
 namespace App\Modules\Operations\Models;
 
 use App\Modules\Currency\Feeds\RateFeedUnavailable;
+use App\Modules\Kernel\Queue\GoesStale;
 use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
@@ -74,6 +75,17 @@ class FailedTask extends Model
         $payload = $this->decoded();
 
         return is_int($payload['attempts'] ?? null) ? min($payload['attempts'] + 1, (int) ($payload['maxTries'] ?? PHP_INT_MAX)) : null;
+    }
+
+    /** False when running it again would do nothing by now, or harm: its class says so (GoesStale). */
+    public function canRetry(): bool
+    {
+        $payload = $this->decoded();
+        $queuedAt = is_int($payload['createdAt'] ?? null) ? Carbon::createFromTimestamp($payload['createdAt']) : $this->failed_at;
+
+        // The job, and the notification that it carries.
+        return array_all([$payload['data']['commandName'] ?? null, $payload['displayName'] ?? null], fn (mixed $class): bool => ! is_string($class)
+            || ! is_a($class, GoesStale::class, true) || $queuedAt->copy()->addMinutes($class::freshFor())->isFuture());
     }
 
     /** What was thrown first, without its message. */

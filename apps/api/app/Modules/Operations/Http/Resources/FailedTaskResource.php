@@ -25,6 +25,7 @@ final class FailedTaskResource extends JsonResource
             'attempts' => $this->resource->attempts(),
             'reason' => $this->resource->reason(),
             'exception' => $this->resource->exceptionName(),
+            'can_retry' => $this->resource->canRetry(),
         ];
     }
 }
