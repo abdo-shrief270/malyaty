@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRouter } from '#imports'
-import { fail } from '../../../tests/support/fake-api'
+import { fail, ok } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { RIGHT_CODE } from '../../admin/tests/support/admin-api'
 import { click, confirm, dialog, holdBack, type View } from '../../admin/tests/support/view'
@@ -147,6 +147,30 @@ describe('the announcements in the panel', () => {
     expect(api.calls('PATCH', `${LIST}/${data.ids.work}`).at(-1)!.body).toEqual({ ends_at: '2026-12-31T15:00:00.000Z' })
     expect(row(view, data.ids.work).text()).toContain('Ended')
     expect(row(view, data.ids.work).find('[data-testid="end"]').exists()).toBe(false)
+  })
+
+  it('says that it ended only when it did: the clock of this device can be wrong', async () => {
+    const api = new AdminAnnouncementsApi()
+    const work = api.announcements.find((item) => item.id === data.ids.work)!
+    const path = `${LIST}/${data.ids.work}`
+    // The clock here is ten minutes ahead.
+    api.on('PATCH', path, ({ body }) => ok({ data: { ...work, ends_at: body!.ends_at as string, state: 'showing' } }))
+    const view = await open(page, api)
+    await press(view, data.ids.work, 'end')
+    expect(view.get('toasts').text()).toBe('')
+    expect(view.get('list-error').text()).toContain('It has not ended yet')
+    expect(row(view, data.ids.work).text()).toContain('Showing')
+    expect(row(view, data.ids.work).find('[data-testid="end"]').exists()).toBe(true)
+    // Or behind, and it began only just now.
+    api.on('PATCH', path, fail(422, 'validation_failed', { fields: { ends_at: ['It must end after it starts.'] } }))
+    await press(view, data.ids.work, 'end')
+    expect(view.get('list-error').text()).toContain('It has not ended yet')
+    // Somebody made it a draft meanwhile.
+    api.on('PATCH', path, ok({ data: { ...work, is_published: false, state: 'draft' } }))
+    await press(view, data.ids.work, 'end')
+    expect(view.find('list-error').exists()).toBe(false)
+    expect(view.get('toasts').text()).toContain('It is a draft now. Nobody sees it.')
+    expect(row(view, data.ids.work).text()).toContain('Draft')
   })
 
   it('deletes one after asking, and what is being typed in it stays as a new one', async () => {

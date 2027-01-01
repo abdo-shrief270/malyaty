@@ -190,6 +190,20 @@ describe('the line at the top of the app', () => {
     expect(line(view)).toContain(data.plain.text.en)
   })
 
+  it('waits for the next page when the answer comes later than a second after this one was shown', async () => {
+    const fake = api([])
+    const view = await open('/en/app', fake)
+    const answer = laterAndLate()
+    fake.showing = [data.plain]
+    await go('/en/app/settings/security')
+    const now = performance.now.bind(performance)
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + 1100)
+    await answer()
+    expect(line(view)).toBe('')
+    await go('/en/app/settings/profile')
+    expect(line(view)).toContain(data.plain.text.en)
+  })
+
   it('is seen by a super-admin who acts as the user, without the button and without a word to the API', async () => {
     const fake = api()
     fake.headers = { 'X-Impersonation': 'active', 'X-Impersonation-Expires-At': impersonation.expires_at }

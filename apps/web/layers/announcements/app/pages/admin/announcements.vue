@@ -76,11 +76,7 @@ function problems(publish: boolean): Partial<Draft> {
   if (publish && !ar) wrong.text_ar = t('announcements.admin.errors.text')
   if (publish && !en) wrong.text_en = t('announcements.admin.errors.text')
   if (!publish && !ar && !en) wrong.text_ar = t('announcements.admin.errors.any_text')
-  // A moment of which only a part was typed is empty to the page; the browser knows.
-  for (const key of ['starts_at', 'ends_at'] as const) {
-    const field = form.value?.querySelector<HTMLInputElement>(`input[name="${key}"]`)
-    if (field?.validity?.badInput) wrong[key] = t('announcements.admin.errors.moment')
-  }
+  for (const key of ['starts_at', 'ends_at'] as const) if (isDateHalfTyped(form.value, key)) wrong[key] = t('announcements.admin.errors.moment')
   const [from, until] = [fromMomentField(draft.starts_at), fromMomentField(draft.ends_at)]
   if (!wrong.ends_at && until && from && until <= from) wrong.ends_at = t('announcements.admin.errors.order')
   else if (!wrong.ends_at && publish && until && (!isPublished.value || changed.value.includes('ends_at')) && until <= new Date().toISOString()) wrong.ends_at = t('announcements.admin.errors.past')
@@ -170,17 +166,19 @@ async function stop(): Promise<void> {
 
 const end = useAdminAction()
 const ending = ref<string | null>(null)
-const endLost = ref(false)
+/** What became of it when it did not end, or nobody knows. */
+const endFailure = ref<string | null>(null)
 async function endNow(item: AdminAnnouncement): Promise<void> {
   if (busy.value) return
   ending.value = item.id
-  endLost.value = false
+  endFailure.value = null
+  let isLost = false
   const giveBack = rowPlace('data-announcement-id', item.id, 'main')
   const { ok, value } = await end.run(async () => {
     try {
       return await api.patch<ApiData<AdminAnnouncement>>(`/announcements/${item.id}`, { ends_at: new Date().toISOString() })
     } catch (cause) {
-      endLost.value = isAnswerLost(cause)
+      isLost = isAnswerLost(cause)
       throw cause
     }
   }, t('announcements.admin.about.end'))
@@ -188,8 +186,14 @@ async function endNow(item: AdminAnnouncement): Promise<void> {
   if (ok) {
     replace(value.data)
     if (editing.value?.id === item.id) adopt(value.data)
-    toasts.success(t('announcements.admin.done.ended'))
-  } else if (endLost.value || end.errorCode.value === 'not_found') await list.reload()
+    // The moment is the one of this device, and the API goes by its own clock. Or somebody changed it meanwhile.
+    if (value.data.state === 'ended') toasts.success(t('announcements.admin.done.ended'))
+    else if (value.data.state === 'draft') toasts.success(t('announcements.admin.done.is_draft'))
+    else endFailure.value = t('announcements.admin.not_ended')
+  } else {
+    endFailure.value = isLost ? t('announcements.admin.end_lost') : end.fieldError('ends_at') ? t('announcements.admin.not_ended') : end.error.value
+    if (isLost || end.errorCode.value === 'not_found') await list.reload()
+  }
   await giveBack()
 }
 
@@ -301,7 +305,7 @@ const isPublished = computed(() => editing.value?.is_published ?? false)
         </section>
 
         <UiCard :title="t('announcements.admin.before')">
-          <UiNotice v-if="endLost || end.error.value" kind="danger" class="mb-3 bg-ground!" data-testid="list-error">{{ endLost ? t('announcements.admin.end_lost') : end.error.value }}</UiNotice>
+          <UiNotice v-if="endFailure" kind="danger" class="mb-3 bg-ground!" data-testid="list-error">{{ endFailure }}</UiNotice>
           <UiAsync :pending="list.pending.value" :error="list.error.value" :empty="!list.items.value.length" :empty-message="t('announcements.admin.empty')" @retry="list.reload()">
             <UiList data-testid="announcements">
               <AdminAnnouncementRow v-for="item in list.items.value" :key="item.id" :item="item" :busy="busy" :ending="ending === item.id" @change="change(item)" @end="endNow(item)" @remove="askToRemove(item)" />

@@ -18,6 +18,12 @@ const fresh = (): LineState => ({ shown: null, next: undefined, askedAt: null, c
 let isUsed = false
 export const notePageUse = (): void => void (isUsed = true)
 
+// An answer that is later than this changes a page that somebody is reading.
+const WITH_THE_PAGE = 1000
+let shownAt = 0
+/** The page that is open came on the screen now. */
+export const notePageShown = (): void => void (shownAt = performance.now())
+
 const isTyping = (): boolean => document.activeElement?.matches('input, textarea, select, [contenteditable]') ?? false
 
 const isOver = (item: Announcement): boolean => item.ends_at !== null && Date.parse(item.ends_at) <= Date.now()
@@ -25,7 +31,7 @@ const isOver = (item: Announcement): boolean => item.ends_at !== null && Date.pa
 /**
  * The announcement at the top of the app. It is asked for once in a visit and again after an hour of use, and nothing waits for
  * it or hears when it fails. It changes the top of the page only together with the page: an answer that comes when the page is in
- * use waits for the next one, so nothing moves under a finger or what is being typed.
+ * use, or was there for a second, waits for the next one, so nothing moves under a finger, an eye or what is being typed.
  */
 export function useAnnouncementLine() {
   const api = useApi()
@@ -48,7 +54,7 @@ export function useAnnouncementLine() {
       const { data } = await api.get<ApiData<Announcement | null>>('/announcements/current', { guest: true })
       // Somebody else signed in meanwhile.
       if (state.value !== line) return
-      if (isUsed || isTyping()) line.next = data
+      if (isUsed || isTyping() || performance.now() - shownAt > WITH_THE_PAGE) line.next = data
       else show(data)
     } catch {
       // No line is better than a message about it.
@@ -58,6 +64,7 @@ export function useAnnouncementLine() {
   /** Another page is there: nobody has touched it yet. */
   function turnPage(): void {
     isUsed = false
+    notePageShown()
     if (state.value.next !== undefined) show(state.value.next)
   }
 

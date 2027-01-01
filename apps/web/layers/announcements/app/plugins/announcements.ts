@@ -25,5 +25,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.$router.afterEach((to, from) => {
     if (to.path !== from.path) line().turnPage()
   })
+  // The first page of a visit is there only when the app is.
+  nuxtApp.hook('app:suspense:resolve', notePageShown)
   for (const event of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(event, notePageUse, { capture: true, passive: true })
 })
