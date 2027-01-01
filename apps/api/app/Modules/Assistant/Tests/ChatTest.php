@@ -264,6 +264,20 @@ it('takes no message and no credit while Claude is stopped', function () {
     expect(creditsUsed($this))->toBe(0)->and(Tenants::within($this->workspace, fn () => Message::query()->count()))->toBe(0);
 });
 
+it('answers a message that was sent before as it did, also while Claude is stopped', function () {
+    $this->claude->says('Hello')->says('Still here');
+    $send = fn (string $path, string $text, string $key) => api($this)->withHeader('Idempotency-Key', $key)->postJson("/api/v1/assistant/conversations{$path}", ['text' => $text]);
+    $id = $send('', 'Hi', 'one')->assertCreated()->json('data.id');
+    $send("/{$id}/messages", 'Are you there?', 'two')->assertOk();
+    AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);
+
+    expect($send('', 'Hi', 'one')->assertSuccessful()->assertContract()->json('data.id'))->toBe($id);
+    $send("/{$id}/messages", 'Are you there?', 'two')->assertOk()->assertContract()->assertJsonCount(4, 'data.messages');
+    $send('', 'Something else', 'one')->assertApiError(422, 'idempotency_key_reused');
+    $send('', 'Hi', 'three')->assertApiError(503, 'ai_paused');
+    expect($this->claude->requests)->toHaveCount(2)->and(creditsUsed($this))->toBe(2);
+});
+
 it('gives the credit back when Claude is stopped on the way', function () {
     $this->claude->calls('list_features');
     $this->claude->meanwhile = fn () => AiSettings::query()->create(['id' => 1, 'is_enabled' => false]);

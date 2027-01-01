@@ -25,8 +25,13 @@ final class SendMessage
 
     public function handle(string $userId, ?Conversation $conversation, string $text, ?string $key = null): Conversation
     {
-        $this->consents->ensure($userId);
         $key = $key === null ? null : hash('sha256', implode('|', [$userId, $conversation->id ?? 'new', $key]));
+        // First: what is saved already needs no Claude, which may have been stopped since.
+        $before = $this->sentBefore($key, $text);
+        if ($before !== null) {
+            return $before;
+        }
+        $this->consents->ensure($userId);
 
         try {
             [$conversation, $answer] = $this->save($userId, $conversation, $text, $key);
