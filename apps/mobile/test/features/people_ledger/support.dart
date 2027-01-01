@@ -709,7 +709,8 @@ String words(String key) => find
     .evaluate()
     .map((element) => (element.widget as RichText).text.toPlainText())
     .join('\n')
-    .replaceAll(RegExp('[\u2066-\u2069]'), '');
+    .replaceAll(RegExp('[\u2066-\u2069]'), '')
+    .replaceAll('\u00A0', ' ');
 
 /// The app goes away and comes back later.
 Future<void> leave(WidgetTester tester) => tester.pumpWidget(const SizedBox());
