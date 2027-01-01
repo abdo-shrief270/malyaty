@@ -6,6 +6,10 @@ import '../../ai/ai_feature.dart' show claudeProvider;
 import '../../attachments/attachments_feature.dart' show attachmentSourceProvider, fileCopiesProvider;
 import '../../categories/categories_feature.dart' show categoriesLoaderProvider;
 import '../../contacts/contacts_feature.dart' show contactsChangesProvider;
+import '../../invoicing/invoicing_feature.dart' show invoicesChangesProvider;
+import '../../projects/projects_feature.dart' show projectChangesProvider;
+import '../../scheduled/scheduled_feature.dart' show scheduledChangesProvider;
+import '../../time_tracking/time_tracking_feature.dart' show timeChangesProvider;
 import '../../transactions/transactions_feature.dart' show transactionChangesProvider;
 import '../data/assistant_api.dart';
 import '../data/phone_photos.dart';
@@ -35,6 +39,10 @@ final recordsChangedProvider = Provider<void Function()>(
   (ref) => () {
     ref.read(transactionChangesProvider.notifier).reload();
     ref.read(contactsChangesProvider.notifier).reload();
+    ref.read(projectChangesProvider.notifier).reload();
+    ref.read(timeChangesProvider.notifier).reload();
+    ref.read(invoicesChangesProvider.notifier).reload();
+    ref.read(scheduledChangesProvider.notifier).reload();
     ref.read(accountsLoaderProvider.notifier).balancesChanged();
     ref
       ..invalidate(categoriesLoaderProvider)

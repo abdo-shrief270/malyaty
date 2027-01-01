@@ -10,6 +10,10 @@ import '../../../core/privacy/balance_visibility.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../accounts/accounts_feature.dart' show AccountScreen;
 import '../../contacts/contacts_feature.dart' show openContact, openDue;
+import '../../invoicing/invoicing_feature.dart' show openInvoice;
+import '../../projects/projects_feature.dart' show openProject;
+import '../../scheduled/scheduled_feature.dart' show openScheduledItem;
+import '../../time_tracking/time_tracking_feature.dart' show openTime;
 import '../../transactions/transactions_feature.dart' show openTransaction;
 import '../domain/conversation.dart';
 
@@ -22,6 +26,11 @@ VoidCallback? linkAction(BuildContext context, RecordLink? link) => switch (link
   ).push(MaterialPageRoute<void>(builder: (_) => AccountScreen(id: id))),
   (type: 'contact', :final id) => () => openContact(context, id),
   (type: 'due', :final id) => () => openDue(context, id),
+  (type: 'project', :final id) => () => openProject(context, id),
+  (type: 'invoice', :final id) => () => openInvoice(context, id),
+  (type: 'scheduled', :final id) => () => openScheduledItem(context, id),
+  // Hours have no page of their own, only the list.
+  (type: 'time_entry', id: _) => () => openTime(context),
   _ => null,
 };
 
