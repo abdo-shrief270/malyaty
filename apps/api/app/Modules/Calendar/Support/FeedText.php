@@ -23,7 +23,7 @@ final class FeedText
         $isDue = $this->recorded->paying($recorded);
 
         $events = [];
-        foreach ($outlook->movements as $movement) {
+        foreach ($outlook->coming() as $movement) {
             // What is left of this month's part of a goal is wanted today, and tomorrow on the next day.
             $on = $movement->group === Movement::GOALS ? substr($movement->plannedOn, 0, 7).'-01' : $movement->plannedOn;
             $part = $movement->group === Movement::DUES ? CalendarFeed::DUES : ($movement->comesIn() ? CalendarFeed::IN : CalendarFeed::OUT);

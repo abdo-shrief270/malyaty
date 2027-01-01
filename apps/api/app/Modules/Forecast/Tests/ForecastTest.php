@@ -147,13 +147,31 @@ it('leaves out what a role may not see', function () {
     owed($this->workspace, 'payable', 200, '2026-12-26');
     Transactions::expense($this->workspace, $this->bank, 30, ['status' => 'pending', 'occurred_on' => '2026-12-14']);
     foreach ([[['scheduled.view'], 1000], [['dues.view', 'contacts.view'], 200], [['transactions.view'], 30], [[], 0]] as $i => [$permissions, $sum]) {
-        $user = Tenants::member($this->workspace, Tenants::role($this->workspace, "Role {$i}", ['forecast.view', ...$permissions]));
+        $user = Tenants::member($this->workspace, Tenants::role($this->workspace, "Role {$i}", ['forecast.view', 'accounts.view', ...$permissions]));
         expect(($this->client)($user)->getJson('/api/v1/safe-to-spend')->assertOk()->json('data.goes_out'))->toBe(money($sum));
     }
     $none = Tenants::member($this->workspace, Tenants::role($this->workspace, 'None', ['scheduled.view']));
     foreach (['safe-to-spend', 'forecast', 'forecast/settings'] as $url) {
         ($this->client)($none)->getJson("/api/v1/{$url}")->assertApiError(403, 'forbidden')->assertContract();
     }
+});
+
+it('tells no balance and no spending to a role that may not see them', function () {
+    Transactions::expense($this->workspace, $this->bank, 91000, ['occurred_on' => '2026-10-01']);
+    $balance = (string) Tenants::within($this->workspace, fn () => $this->bank->refresh()->current_balance_amount);
+    $blind = Tenants::member($this->workspace, Tenants::role($this->workspace, 'No accounts', ['forecast.view', 'transactions.view', 'scheduled.view', 'calendar.view']));
+    foreach (['safe-to-spend', 'forecast'] as $url) {
+        ($this->client)($blind)->getJson("/api/v1/{$url}")->assertApiError(403, 'forbidden')->assertContract();
+    }
+    ($this->client)($blind)->getJson('/api/v1/forecast/settings')->assertOk();
+    $dashboard = ($this->client)($blind)->getJson('/api/v1/dashboard')->assertOk()->assertContract();
+    expect(array_column($dashboard->json('widgets'), 'data', 'key'))->toMatchArray(['safe_to_spend' => null, 'forecast_chart' => null])
+        ->and($dashboard->getContent())->not->toContain($balance);
+
+    // With the accounts, and without what the average is made of.
+    $half = Tenants::member($this->workspace, Tenants::role($this->workspace, 'No transactions', ['forecast.view', 'accounts.view']));
+    expect(($this->forecast)('variable=1', $half)['everyday'])->toBeNull()->and(($this->forecast)('variable=1')['everyday']['per_day'])->toBe(money(1000))
+        ->and(($this->forecast)('variable=1', $half)['points'])->toBe(($this->forecast)('', $half)['points']);
 });
 
 it('has widgets, and nothing when it is off', function () {

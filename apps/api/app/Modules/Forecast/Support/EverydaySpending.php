@@ -23,10 +23,13 @@ final class EverydaySpending
     public function __construct(private readonly PostedLines $lines, private readonly WorkspaceContext $context) {}
 
     /**
-     * @return array{per_day: int, from: string, to: string}
+     * @return array{per_day: int, from: string, to: string}|null null for a role that may not see the transactions
      */
-    public function of(Outlook $outlook): array
+    public function of(Outlook $outlook): ?array
     {
+        if (! $this->context->can('transactions.view')) {
+            return null;
+        }
         $month = CarbonImmutable::parse($outlook->today, 'UTC')->startOfMonth();
         $period = new Period($month->subMonths(self::MONTHS)->toDateString(), $month->subDay()->toDateString());
         $cards = Account::query()->visibleTo((string) $this->context->userId())->where('type', Account::CREDIT_CARD)->pluck('id')->all();
