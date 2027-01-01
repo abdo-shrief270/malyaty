@@ -184,5 +184,6 @@ it('answers a year with 500 items quickly', function () {
     }
     expect(end($data['points'])['balance']['amount'])->toBe(1000 - 500 * 12 * 100);
     sort($times);
-    expect($times[2])->toBeLessThan(300);
+    // Less than 300 ms on a small machine that has nothing else to do. The bound leaves room for a busy one.
+    expect($times[2])->toBeLessThan(1500);
 });

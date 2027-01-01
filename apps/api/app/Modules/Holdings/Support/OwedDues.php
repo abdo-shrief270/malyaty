@@ -6,6 +6,7 @@ use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Transactions\Models\Transaction;
+use App\Modules\Transactions\Support\ManyRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -29,15 +30,15 @@ final class OwedDues
             ->join('transactions', 'transactions.id', '=', 'due_payments.transaction_id')
             ->where('transactions.status', Transaction::POSTED)
             ->whereNull('transactions.deleted_at');
-        $paid = (clone $payments)->whereIn('due_payments.due_id', $this->dues($days[0])->select('dues.id'))
+        $paid = ManyRows::read(fn () => $payments->whereIn('due_payments.due_id', $this->dues($days[0])->select('dues.id'))
             ->groupBy('due_payments.due_id', 'transactions.occurred_on')
             ->selectRaw('due_payments.due_id, transactions.occurred_on, sum(due_payments.amount)::bigint as amount')
             ->orderBy('transactions.occurred_on')
-            ->get()->groupBy('due_id');
+            ->get())->groupBy('due_id');
         $zone = $this->context->requireWorkspace()->workspaceTimezone();
 
         $owed = [];
-        foreach ($this->dues($days[0])->with('contact')->orderBy('dues.id')->get() as $due) {
+        foreach (ManyRows::read(fn () => $this->dues($days[0])->with('contact')->orderBy('dues.id')->get()) as $due) {
             $of = ($paid[$due->id] ?? collect())->all();
             $since = min(Carbon::parse($due->created_at)->setTimezone($zone)->toDateString(), $of[0]->occurred_on ?? '9999-12-31');
             $left = [];

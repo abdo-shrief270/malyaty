@@ -3,6 +3,7 @@
 namespace App\Modules\Transactions\Http\Requests;
 
 use App\Modules\Categories\Models\Category;
+use App\Modules\Categories\Models\Taggable;
 use App\Modules\Currency\Rules\KnownCurrency;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionLine;
@@ -84,7 +85,8 @@ final class ListTransactionsRequest extends FormRequest
             in_array($uncategorised, ['true', '1'], true) ? $transactions->where($without) : $transactions->whereNot($without);
         }
         if (($tagId = $this->validated('filter.tag_id')) !== null) {
-            $transactions->taggedWith([Str::lower($tagId)]);
+            // Not taggedWith(), which joins the tags and is slow with many links: see PostedLines of Reports.
+            $transactions->whereIn('id', Taggable::query()->select('taggable_id')->where('taggable_type', (new Transaction)->getMorphClass())->where('tag_id', Str::lower($tagId)));
         }
         foreach (['project_id', 'cost_center_id'] as $dimension) {
             if (($value = $this->validated("filter.{$dimension}")) !== null) {
