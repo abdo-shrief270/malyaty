@@ -273,7 +273,7 @@ describe('the timed work', function () {
         event(new ScheduledTaskFailed($task, new RuntimeException('Secret')));
 
         $timed = array_column(($this->system)()['timed'], null, 'key');
-        expect(array_keys($timed))->toBe(['account:purge', 'admin:close-expired-impersonations', 'analytics:prune', 'asset-reminders:announce', 'assistant:prune-photos', 'auth:clear-resets', 'cards:close', 'fetch_exchange_rates', 'fetch_metal_prices', 'model:prune', 'queue:prune-failed', 'scheduled:process', 'transactions:check-balances'])
+        expect(array_keys($timed))->toBe(['account:purge', 'admin:close-expired-impersonations', 'analytics:prune', 'asset-reminders:announce', 'assistant:prune-photos', 'auth:clear-resets', 'cards:close', 'fetch_exchange_rates', 'fetch_metal_prices', 'model:prune', 'queue:prune-failed', 'reports:prune-exports', 'scheduled:process', 'transactions:check-balances'])
             ->and($timed['account:purge'])->toBe(['key' => 'account:purge', 'every' => 'day', 'last_run_at' => '2026-12-31T22:30:00Z', 'last_result' => 'ok', 'next_run_at' => '2027-01-01T03:30:00Z'])
             ->and($timed['fetch_exchange_rates'])->toMatchArray(['every' => 'day', 'last_run_at' => '2026-12-31T22:31:00Z', 'last_result' => 'failed'])
             ->and($timed['scheduled:process'])->toBe(['key' => 'scheduled:process', 'every' => 'hour', 'last_run_at' => null, 'last_result' => null, 'next_run_at' => '2026-12-31T23:00:00Z'])

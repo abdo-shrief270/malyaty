@@ -117,6 +117,7 @@
     "tasks": {
       "send_invoice_mail": "إرسال فاتورة بالبريد",
       "build_data_export_job": "تجهيز نسخة من بيانات شخص",
+      "build_export_job": "إعداد ملف تقرير",
       "fetch_exchange_rates": "جلب أسعار الصرف",
       "answer_message_job": "الرد على رسالة إلى Claude",
       "write_insight_job": "الكتابة عن شهر بواسطة Claude",
@@ -152,6 +153,7 @@
       "asset_reminders_announce": "تذكيرات صيانة السيارة ومواعيدها",
       "transactions_check_balances": "مراجعة أرصدة الحسابات",
       "analytics_prune": "مسح أعداد الاستخدام القديمة",
+      "reports_prune_exports": "حذف ملفات التقارير القديمة",
       "assistant_prune_photos": "حذف الصور القديمة من المحادثات مع Claude",
       "admin_close_expired_impersonations": "إنهاء جلسات الدعم التي انتهى وقتها",
       "auth_clear_resets": "مسح روابط كلمة المرور القديمة",

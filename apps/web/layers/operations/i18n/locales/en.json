@@ -117,6 +117,7 @@
     "tasks": {
       "send_invoice_mail": "Send an invoice by email",
       "build_data_export_job": "Prepare a copy of somebody's data",
+      "build_export_job": "Make the file of a report",
       "fetch_exchange_rates": "Fetch the exchange rates",
       "answer_message_job": "Answer a message to Claude",
       "write_insight_job": "Write about a month with Claude",
@@ -152,6 +153,7 @@
       "asset_reminders_announce": "Reminders of a car's service and dates",
       "transactions_check_balances": "Check the account balances",
       "analytics_prune": "Clear old usage counts",
+      "reports_prune_exports": "Remove old files of reports",
       "assistant_prune_photos": "Remove old photos from the chats with Claude",
       "admin_close_expired_impersonations": "End support sessions that ran out",
       "auth_clear_resets": "Clear old links for a new password",
