@@ -30,5 +30,10 @@ return [
         // Budgets and goals.
         'counts_from' => 'Counts from', 'goal' => 'Goal', 'percent' => 'Percent of the income', 'period' => 'Period', 'rollover' => 'Carries over',
         'saved' => 'Saved', 'target' => 'Target', 'target_on' => 'Target date',
+        // Holdings and zakat.
+        'calendar' => 'Calendar', 'ended_on' => 'Ended on', 'grams' => 'Grams', 'holding' => 'Holding', 'karat' => 'Karat', 'matures_on' => 'Matures on',
+        'metal' => 'Metal', 'nisab' => 'Nisab', 'nisab_basis' => 'Nisab by', 'payout_amount' => 'Payout', 'payout_frequency' => 'Pays out',
+        'purchase_amount' => 'Paid for it', 'purchased_on' => 'Bought on', 'return_rate' => 'Return, percent a year', 'zakat' => 'Zakat (estimate)',
+        'zakat_id' => 'Zakat ID', 'zakatable' => 'What counts',
     ],
 ];

@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Removes the private accounts a user has in the workspaces of others, with everything recorded in them.
  *
- * Four kinds of private transactions are also part of something shared: one that pays a due, one recorded for a repeating
- * item of everybody, one that was put aside for a goal, and one whose other side is on an account of somebody else. Without
+ * Five kinds of private transactions are also part of something of others: one that pays a due or the zakat of somebody else, one recorded for a
+ * repeating item of everybody, one that was put aside for a goal, and one whose other side is on an account of somebody else. Without
  * them the due would no longer be paid and the transfer would come from nowhere. Of those the amount and the day stay, which the others see already, on an
  * account without a name that nobody can open; what it was for goes.
  *
@@ -38,6 +38,8 @@ final class ErasePrivateAccounts
     {
         $accounts = fn (): Builder => DB::table('accounts')->where('workspace_id', $workspaceId)->where('owner_user_id', $userId);
         $entries = fn (): Builder => DB::table('transactions')->where('transactions.workspace_id', $workspaceId)->whereIn('transactions.account_id', $accounts()->select('id'));
+        // A certificate of everybody that paid into an account which was hidden later. A holding is locked before its account.
+        DB::table('holdings')->where('workspace_id', $workspaceId)->whereIn('payout_account_id', $accounts()->select('id'))->update(['payout_account_id' => null]);
         $accounts()->orderBy('id')->lockForUpdate()->pluck('id');
 
         $this->deleteFiles($workspaceId, $entries);
@@ -54,6 +56,7 @@ final class ErasePrivateAccounts
         $entries()
             ->whereNotExists(fn (Builder $part) => $part->from('goal_contributions')->whereColumn('goal_contributions.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $payment) => $payment->from('due_payments')->whereColumn('due_payments.transaction_id', 'transactions.id'))
+            ->whereNotExists(fn (Builder $zakat) => $zakat->from('zakat_payments')->whereColumn('zakat_payments.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $day) => $day->from('scheduled_occurrences')->whereColumn('scheduled_occurrences.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $side) => $side->from('transactions as other')
                 ->whereColumn('other.transfer_group_id', 'transactions.transfer_group_id')

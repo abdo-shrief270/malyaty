@@ -30,5 +30,10 @@ return [
         // Budgets and goals.
         'counts_from' => 'يسري من', 'goal' => 'الهدف', 'percent' => 'النسبة من الدخل', 'period' => 'المدة', 'rollover' => 'يُرحّل المتبقي',
         'saved' => 'المدخر', 'target' => 'المبلغ المستهدف', 'target_on' => 'التاريخ المستهدف',
+        // Holdings and zakat.
+        'calendar' => 'التقويم', 'ended_on' => 'تاريخ الانتهاء', 'grams' => 'الوزن بالجرام', 'holding' => 'الممتلك', 'karat' => 'العيار', 'matures_on' => 'تاريخ الاستحقاق النهائي',
+        'metal' => 'المعدن', 'nisab' => 'النصاب', 'nisab_basis' => 'أساس النصاب', 'payout_amount' => 'العائد الدوري', 'payout_frequency' => 'دورية العائد',
+        'purchase_amount' => 'ثمن الشراء', 'purchased_on' => 'تاريخ الشراء', 'return_rate' => 'العائد السنوي بالمئة', 'zakat' => 'الزكاة (تقدير)',
+        'zakat_id' => 'معرّف الزكاة', 'zakatable' => 'المال المحسوب',
     ],
 ];

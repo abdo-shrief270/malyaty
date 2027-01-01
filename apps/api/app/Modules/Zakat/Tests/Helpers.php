@@ -1,11 +1,18 @@
 <?php
 
+use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Auth\Models\User;
 use App\Modules\Contacts\Actions\CreateDue;
 use App\Modules\Contacts\Models\Due;
+use App\Modules\Holdings\Testing\Metals;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
+use App\Modules\Zakat\Actions\CalculateZakat;
+use App\Modules\Zakat\Actions\PayZakat;
+use App\Modules\Zakat\Actions\SaveZakatProfile;
+use App\Modules\Zakat\Models\ZakatCalculation;
 
 require_once __DIR__.'/../../Holdings/Tests/Helpers.php';
 
@@ -28,4 +35,16 @@ function wealthOfTheScreen(Workspace $workspace): void
     dueOf($workspace, 'payable', 500000, ['title' => 'Loan from Hany', 'due_on' => '2027-03-01']);
     // In more than a year, so not owed now.
     dueOf($workspace, 'payable', 700000, ['due_on' => '2028-06-01']);
+}
+
+/** A member who has more than enough worked out their zakat and paid some of it. */
+function zakatPaid(Workspace $workspace, User $by, Account $account, int $amount): ZakatCalculation
+{
+    Metals::own($workspace, now()->toDateString(), 1);
+
+    return Tenants::within($workspace, function () use ($account, $amount): ZakatCalculation {
+        app(SaveZakatProfile::class)->handle(['calendar' => 'gregorian', 'hawl_starts_on' => now()->subYear()->toDateString()]);
+
+        return app(PayZakat::class)->handle(app(CalculateZakat::class)->handle(), ['account_id' => $account->id, 'amount' => Money::of($amount, $account->currency)]);
+    }, as: $by);
 }

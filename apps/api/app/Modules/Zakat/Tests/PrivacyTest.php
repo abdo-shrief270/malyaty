@@ -106,10 +106,13 @@ it('is not there while it is switched off, and comes back with everything', func
 });
 
 it('has its category from the moment it is switched on', function () {
-    $company = Tenants::workspace(attributes: ['type' => 'company']);
-    $there = fn () => Tenants::within($company, fn () => Category::query()->where('system_key', 'zakat')->count());
+    $workspace = Tenants::workspace();
+    $there = fn () => Tenants::within($workspace, fn () => Category::query()->where('system_key', 'zakat')->count());
+    expect($there())->toBe(1);
+    // One from before, where they had deleted it.
+    DB::table('categories')->where('workspace_id', $workspace->id)->where('system_key', 'zakat')->delete();
+    ($this->client)($workspace->owner, $workspace)->patchJson('/api/v1/modules/holdings', ['enabled' => true])->assertOk();
     expect($there())->toBe(0);
-    ($this->client)($company->owner, $company)->patchJson('/api/v1/modules/holdings', ['enabled' => true])->assertOk();
-    ($this->client)($company->owner, $company)->patchJson('/api/v1/modules/zakat', ['enabled' => true])->assertOk();
+    ($this->client)($workspace->owner, $workspace)->patchJson('/api/v1/modules/zakat', ['enabled' => true])->assertOk();
     expect($there())->toBe(1);
 });

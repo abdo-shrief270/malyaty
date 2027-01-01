@@ -25,6 +25,7 @@ require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
 require_once __DIR__.'/../../SharedExpenses/Tests/Helpers.php';
+require_once __DIR__.'/../../Zakat/Tests/Helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -74,6 +75,9 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         planBy($one, 'category_limit');
         Tenants::as($this, $one->owner, $one)->putJson('/api/v1/budgets/category-limits', ['limits' => [['category_id' => someCategory($one)->id, 'amount' => money(1)]]])->assertOk();
         Transactions::expense($one, $account, 5, ['lines' => [['category_id' => someCategory($one)->id]]]);
+        Features::enable($one, 'holdings', 'zakat');
+        holdingOf($one, ['type' => 'certificate', 'return_rate' => '12', 'payout_frequency' => 'monthly', 'matures_on' => '2040-01-01', 'payout_account_id' => $account->id]);
+        zakatPaid($one, $one->owner, $account, 5);
         $project = projectOf($one);
         invoiceOf($one, ['project_id' => $project->id, 'items' => [['description' => 'x', 'milestone_id' => milestoneOf($one, $project)->id], ['description' => 'x', 'time_entry_ids' => [timeOf($one, $project)->id], 'unit_amount' => Money::of(5, 'EGP')]]], isIssued: true);
     }
@@ -341,6 +345,32 @@ it('waits for a workspace that is not gone yet', function () {
     expect(User::withTrashed()->find($user->id)->purged_at)->toBeNull()->and($workspace->refresh()->trashed())->toBeFalse();
 });
 
+it('removes the private holdings and the zakat of a deleted account, and nothing of the others', function () {
+    $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'holdings', 'scheduled', 'zakat');
+    $user = Tenants::member($workspace, 'admin', User::factory()->create(['name' => 'Karim Unmistakable', 'locale' => 'en']));
+    [$safe, $later] = [privateAccount($workspace, $user, 'Unmistakable safe'), Accounts::make($workspace, as: $user)];
+    $pays = ['type' => 'certificate', 'return_rate' => '12', 'payout_frequency' => 'monthly', 'matures_on' => '2040-01-01'];
+    $hidden = holdingOf($workspace, [...$pays, 'name' => 'Unmistakable certificate', 'visibility' => 'private', 'payout_account_id' => $safe->id], $user);
+    valueHolding($workspace, $hidden, 5, '2026-01-01', $user);
+    $shared = holdingOf($workspace, [...$pays, 'name' => 'Certificate of everybody', 'payout_account_id' => $later->id], $user);
+    zakatPaid($workspace, $user, $safe, 500);
+    $owners = zakatPaid($workspace, $workspace->owner, $later, 700);
+    // Hidden after it was chosen, and after somebody else paid from it.
+    Tenants::as($this, $user, $workspace)->patchJson("/api/v1/accounts/{$later->id}", ['visibility' => 'private'])->assertOk();
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Unmistakable'))->toBe([])->and(mentions($hidden->id))->toBe([])
+        ->and(DB::table('zakat_calculations')->pluck('owner_user_id')->all())->toBe([$workspace->owner_id]);
+    $owner = Tenants::as($this, $workspace->owner, $workspace);
+    $owner->getJson("/api/v1/holdings/{$shared->id}")->assertOk()->assertContract()->assertJsonPath('data.payout_account', null)->assertJsonPath('data.worth.amount', money(30000000));
+    $owner->getJson('/api/v1/zakat/calculations')->assertOk()->assertContract()->assertJsonPath('data.0.id', $owners->id)->assertJsonPath('data.0.paid', money(700))->assertJsonPath('data.0.payments.0.account', null);
+    Transactions::assertBalanced($workspace);
+});
+
 it('has decided for every table what happens to a person in it', function () {
     // A new table with a person in it fails here: decide in Actions\PurgeUser what becomes of its rows, then add it.
     $columns = collect(DB::select(<<<'SQL'
@@ -363,7 +393,11 @@ it('has decided for every table what happens to a person in it', function () {
         // What only their own spending reached: gone.
         'budget_alerts.for_user_id',
         'budgets.created_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'goal_contributions.created_by', 'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by', 'reconciliations.created_by',
+        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'goal_contributions.created_by',
+        'holdings.created_by',
+        // Gone, with its estimates and its plan.
+        'holdings.owner_user_id',
+        'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by', 'reconciliations.created_by',
         'savings_goals.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
         'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'shared_expenses.created_by', 'tags.created_by', 'time_entries.user_id',
@@ -371,6 +405,8 @@ it('has decided for every table what happens to a person in it', function () {
         'transactions.approved_by', 'transactions.created_by', 'transactions.owner_user_id',
         'user_devices.user_id', 'user_ui_prefs.user_id',
         'workspace_members.invited_by', 'workspace_members.user_id', 'workspace_modules.enabled_by', 'workspaces.owner_id',
+        // Nobody else ever saw it: gone.
+        'zakat_calculations.owner_user_id', 'zakat_profiles.owner_user_id',
     ]);
 });
 
