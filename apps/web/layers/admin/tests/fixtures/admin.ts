@@ -323,7 +323,7 @@ export const failedTasks = {
   meta: { next_cursor: '1', total: 2 },
 }
 export const claude = {
-  settings: { is_enabled: true, monthly_limit_micros: 60_000_000 as number | null, is_paused: false, paused_because: null as 'off' | 'limit' | null },
+  settings: { is_enabled: true, monthly_limit_micros: 60_000_000 as number | null, is_paused: false, paused_because: null as 'off' | 'limit' | null, counted_micros: null as number | null },
   is_configured: true,
   month: '2026-12',
   total: { cost_micros: 41_800_000, calls: 4120, messages: 3460, people: 286, failed: 45, unpriced_calls: 0 },

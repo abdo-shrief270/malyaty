@@ -21,7 +21,7 @@ export interface NearLimit {
 
 /** GET /admin/ai */
 export interface ClaudeNow {
-  settings: { is_enabled: boolean; monthly_limit_micros: number | null; is_paused: boolean; paused_because: 'off' | 'limit' | null }
+  settings: { is_enabled: boolean; monthly_limit_micros: number | null; is_paused: boolean; paused_because: 'off' | 'limit' | null; /** What the limit counts, when it is more than the total. */ counted_micros: number | null }
   total: { cost_micros: number }
 }
 

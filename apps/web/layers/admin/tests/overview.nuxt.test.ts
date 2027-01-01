@@ -27,6 +27,14 @@ describe('the overview', () => {
     expect(view.get('chart-mark').text()).toBe('16')
   })
 
+  it('shows what the limit of Claude counts, and no cost as nothing', async () => {
+    let view = await open('/en/admin', new AdminApi().read('/admin/ai', () => claudeAt({ counted_micros: 57_000_000 })))
+    expect(text(view, 'claude-tile')).toContain('$57.00')
+    view.wrapper.unmount()
+    view = await open('/en/admin', new AdminApi().read('/admin/ai', () => claudeAt({}, 3000)))
+    expect(text(view, 'claude-tile')).toContain('$0.003')
+  })
+
   it('keeps the range in the address', async () => {
     const api = new AdminApi()
     const view = await open('/en/admin?days=90', api)
@@ -99,6 +107,7 @@ describe('needs you', () => {
 
   it.each([
     ['is near its limit', claudeAt({}, 59_999_000), 'Claude used 99% of its limit'],
+    ['is near its limit by what the limit counts', claudeAt({ counted_micros: 59_999_000 }), 'Claude used 99% of its limit'],
     ['stopped at its limit', claudeAt({ is_paused: true, paused_because: 'limit' }, 60_100_000), 'Claude reached its limit'],
     ['is switched off', claudeAt({ is_enabled: false, is_paused: true, paused_because: 'off' }), 'Claude is switched off'],
   ])('says that Claude %s', async (_name, answer, words) => {

@@ -22,34 +22,51 @@ watch(month, () => void keepFocus('[data-testid="month"] button:not(:disabled)')
 
 // The settings are of now, whichever month is shown, and stay on screen while another one loads.
 const settings = shallowRef<AdminAiSettings | null>(null)
-const spent = ref<number | null>(null)
+/** What the running month cost, by the newest answer that says so. */
+const runningCost = ref<number | null>(null)
+/** What the limit counts of it, which is more when the price of some requests is not known. */
+const spent = computed(() => settings.value?.counted_micros ?? runningCost.value)
 let changes = 0
 function setSettings(next: AdminAiSettings): void {
   changes += 1
   settings.value = next
 }
 
-const load = useLoad(
-  async () => {
-    const before = changes
-    const { data } = await api.get<ApiData<AdminAi>>('/ai', { query: { month: isRunning.value ? undefined : month.value } })
-    // The API's calendar counts, also when a month began since the page opened.
-    if (isRunning.value) running.value = data.month
-    // Something was changed meanwhile, and the answer may be of before.
-    if (before === changes) settings.value = data.settings
-    if (data.month === running.value) spent.value = data.total.cost_micros
-    return data
-  },
-  { watch: [() => filters.month] },
-)
+// Only the latest question may change what the page knows, and by what it asked: another month may be open when it is answered.
+let asked = 0
+async function read(wanted: string | null): Promise<AdminAi> {
+  const call = ++asked
+  const before = changes
+  const { data } = await api.get<ApiData<AdminAi>>('/ai', { query: { month: wanted ?? undefined } })
+  if (call !== asked) return data
+  // The API's calendar counts, also when a month began since the page opened.
+  if (wanted === null) running.value = data.month
+  // Something was changed meanwhile, and the answer may be of before.
+  if (before === changes) settings.value = data.settings
+  if (data.month === running.value) runningCost.value = data.total.cost_micros
+  return data
+}
+const load = useLoad(() => read(isRunning.value ? null : month.value), { watch: [() => filters.month] })
 const ai = load.data
+/** For a new limit: what it is measured against, asked for when the running month is not the one on the screen. */
+async function askSpent(): Promise<number | null> {
+  if (ai.value?.month === running.value && !load.pending.value && !load.error.value) return spent.value
+  try {
+    const now = await read(null)
+    return now.settings.counted_micros ?? now.total.cost_micros
+  } catch {
+    return null
+  }
+}
 /** The end of a pause by the limit: a new month. */
 const nextMonth = computed(() => formatAiDay(`${monthBeside(running.value, 1)}-01`, locale.value, { day: 'numeric', month: 'long' }))
 
 // --- figures ------------------------------------------------------------------------------------------------------------
 const total = computed(() => ai.value?.total)
 const limit = computed(() => (isRunning.value ? (settings.value?.monthly_limit_micros ?? null) : null))
-const usedOfLimit = computed(() => (limit.value ? Math.min(100, Math.round(((total.value?.cost_micros ?? 0) / limit.value) * 100)) : 0))
+/** The month on the screen. In the running one it is what its limit counts. */
+const cost = computed(() => (isRunning.value ? spent.value : null) ?? total.value?.cost_micros ?? 0)
+const usedOfLimit = computed(() => (limit.value ? Math.min(100, Math.round((cost.value / limit.value) * 100)) : 0))
 const share = (part: number, whole: number): string => new Intl.NumberFormat(intlLocale(locale.value), { style: 'percent', numberingSystem: 'latn', maximumFractionDigits: 1 }).format(whole ? part / whole : 0)
 const perMessage = computed(() => (total.value?.messages ? formatMicros(Math.round(total.value.cost_micros / total.value.messages)) : null))
 
@@ -84,18 +101,18 @@ const isRtl = computed(() => locale.value === 'ar')
       <UiErrorState v-else-if="load.error.value || !ai" :error="load.error.value" @retry="load.reload()" />
       <div v-else class="flex min-w-0 flex-col gap-1" data-testid="ai-total">
         <p class="text-body text-muted">{{ isRunning ? t('claude.admin.spent') : t('claude.admin.spent_in', { month: formatAiMonth(ai.month, locale) }) }}</p>
-        <p class="text-hero text-ink max-lg:text-[2.75rem]"><span class="ltr-run">{{ formatMicros(ai.total.cost_micros) }}</span></p>
+        <p class="text-hero text-ink max-lg:text-[2.75rem]"><span class="ltr-run">{{ formatMicros(cost) }}</span></p>
         <p class="text-body text-muted">
-          <template v-if="limit">{{ t('claude.admin.of_limit', { limit: isolate(`$${plainMicros(limit)}`) }) }} </template>
+          <template v-if="limit">{{ t('claude.admin.of_limit', { limit: labels.dollars(limit, { short: true }) }) }} </template>
           <template v-else-if="isRunning && settings">{{ t('claude.admin.no_limit') }} </template>
           {{ t('claude.admin.estimate') }}
         </p>
         <div v-if="limit" role="progressbar" class="mt-2 h-2 max-w-[520px] overflow-hidden rounded-full bg-line" :aria-label="t('claude.admin.limit_used')" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="usedOfLimit">
           <div class="h-full rounded-full" :class="usedOfLimit >= 80 ? 'bg-attention' : 'bg-primary'" :style="{ width: `${usedOfLimit}%` }" />
         </div>
-        <p v-if="ai.total.unpriced_calls" class="mt-2 text-caption font-semibold text-attention" data-testid="unpriced">{{ t('claude.admin.unpriced', { count: labels.count(ai.total.unpriced_calls) }) }}</p>
+        <p v-if="ai.total.unpriced_calls" class="mt-2 text-caption font-semibold text-attention" data-testid="unpriced">{{ t(`claude.admin.unpriced${isRunning && settings?.counted_micros ? '_counted' : ''}`, { count: labels.count(ai.total.unpriced_calls) }) }}</p>
       </div>
-      <AiLimits v-if="settings" :settings="settings" :spent="spent" @changed="setSettings" @lost="load.reload()" />
+      <AiLimits v-if="settings" :settings="settings" :ask-spent="askSpent" @changed="setSettings" @lost="load.reload()" />
     </div>
 
     <template v-if="load.pending.value">

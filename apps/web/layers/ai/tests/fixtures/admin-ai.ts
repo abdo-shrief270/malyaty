@@ -14,7 +14,7 @@ const workspace = (n: number, name: string, owner: string, used: number, cost: n
 })
 
 export const december: AdminAi = {
-  settings: { is_enabled: true, monthly_limit_micros: 60_000_000, is_paused: false, paused_because: null },
+  settings: { is_enabled: true, monthly_limit_micros: 60_000_000, is_paused: false, paused_because: null, counted_micros: null },
   is_configured: true,
   month: '2026-12',
   total: { cost_micros: 41_800_000, calls: 6920, messages: 3460, people: 286, failed: 45, unpriced_calls: 0 },

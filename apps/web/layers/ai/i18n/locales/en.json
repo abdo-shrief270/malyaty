@@ -47,7 +47,8 @@
       "no_limit": "There is no limit.",
       "limit_used": "How much of the limit is used",
       "estimate": "An estimate: the exact bill is in the Claude Console.",
-      "unpriced": "Requests to a model whose price we do not know: {count}. They are missing in every cost here.",
+      "unpriced": "Requests whose cost we do not know: {count}. We have no price for the model, or Claude did not answer in time. They are missing in every cost here.",
+      "unpriced_counted": "Requests whose cost we do not know: {count}. We have no price for the model, or Claude did not answer in time. The amount above and the limit count them, where we know what they used, at the dearest price we have. The costs below leave them out.",
       "empty": "Nobody used Claude in this month.",
       "limits": {
         "title": "Limits for the whole app",
@@ -70,6 +71,7 @@
         "none_done": "Claude has no limit now.",
         "low_title": "Stop Claude now?",
         "low_text": "This month already cost {spent}, so Claude stops for everybody as soon as you save this limit.",
+        "low_unknown": "We could not see what this month cost until now. If it is this much already, Claude stops for everybody as soon as you save this limit.",
         "low_action": "Save and stop"
       },
       "tiles": {

@@ -63,7 +63,7 @@ export function useAttention() {
         const { settings, total } = load.data.value
         if (!settings.is_enabled) return line(t('admin.attention.claude_off'), t('admin.attention.claude_off_text'))
         const limit = settings.monthly_limit_micros
-        const used = limit ? total.cost_micros / limit : 0
+        const used = limit ? (settings.counted_micros ?? total.cost_micros) / limit : 0
         if (settings.is_paused || used >= 1) return line(t('admin.attention.claude_limit'), t('admin.attention.claude_limit_text'))
         // Never "100%" before it is.
         return used >= CLAUDE_NEAR_LIMIT ? line(t('admin.attention.claude_near', { percent: labels.percent(Math.floor(used * 100)) }), t('admin.attention.claude_near_text')) : []

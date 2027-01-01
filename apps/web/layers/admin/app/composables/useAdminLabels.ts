@@ -43,11 +43,9 @@ export function useAdminLabels() {
   const percent = (value: number): string => new Intl.NumberFormat(intlLocale(locale.value), { style: 'percent', numberingSystem: 'latn', maximumFractionDigits: 0 }).format(value / 100)
 
   /** What Claude costs: millionths of a US dollar as `$41.80`, and a limit, which is a whole number as a rule, as `$60`. */
-  function dollars(micros: number, { short = false } = {}): string {
-    const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: short ? 'stripIfInteger' : 'auto' }).format(micros / 1_000_000)
+  const dollars = (micros: number, { short = false } = {}): string =>
     // Left to right, also in an Arabic sentence.
-    return `\u2066${amount}\u2069`
-  }
+    `\u2066${short ? formatMicros(micros).replace(/\.00$/, '') : formatMicros(micros)}\u2069`
 
   /** The text for this many: the messages `<key>.one`, `two`, `few`, `many` and `other`, which each language uses as it needs. */
   function plural(key: string, value: number, values: Record<string, string> = {}): string {
