@@ -83,14 +83,27 @@ it('pages by votes, and refuses a query it does not understand', function () {
 it('counts what waits', function () {
     asSuperAdmin();
     panel()->getJson('/api/v1/admin/feedback/summary')->assertOk()->assertContract()
-        ->assertExactJson(['data' => ['counts' => ['new' => 0, 'planned' => 0, 'done' => 0, 'declined' => 0], 'newest_new' => null]]);
+        ->assertExactJson(['data' => ['counts' => ['new' => 0, 'planned' => 0, 'done' => 0, 'declined' => 0], 'waiting' => 0, 'newest_new' => null]]);
 
     messageOf(null, ['created_at' => now()->subHour()]);
     $newest = messageOf(null, ['title' => 'The newest']);
     messageOf(null, ['status' => 'done', 'created_at' => now()->addHour()]);
     panel()->getJson('/api/v1/admin/feedback/summary')->assertOk()->assertContract()->assertExactJson(['data' => [
-        'counts' => ['new' => 2, 'planned' => 0, 'done' => 1, 'declined' => 0], 'newest_new' => ['id' => $newest->id, 'title' => 'The newest', 'kind' => 'bug'],
+        'counts' => ['new' => 2, 'planned' => 0, 'done' => 1, 'declined' => 0], 'waiting' => 2, 'newest_new' => ['id' => $newest->id, 'title' => 'The newest', 'kind' => 'bug'],
     ]]);
+});
+
+it('does not wait for what was answered, and leaves its status', function () {
+    $waits = messageOf(null, ['title' => 'Waits', 'created_at' => now()->subHour()]);
+    $answered = messageOf();
+    $nobodys = ideaOf();
+    $nobodys->forceFill(['user_id' => null])->save();
+    asSuperAdmin();
+    panel()->postJson("/api/v1/admin/feedback/{$answered->id}/answer", ['answer' => 'Thank you'])->assertOk();
+
+    expect(panel()->getJson('/api/v1/admin/feedback/summary')->assertOk()->assertContract()->json('data'))->toBe([
+        'counts' => ['new' => 3, 'planned' => 0, 'done' => 0, 'declined' => 0], 'waiting' => 1, 'newest_new' => ['id' => $waits->id, 'title' => 'Waits', 'kind' => 'bug'],
+    ]);
 });
 
 it('lists and counts the messages of one person', function () {
@@ -104,9 +117,9 @@ it('lists and counts the messages of one person', function () {
 
     expect($ids($mona->id))->toBe([$idea->id, $bug->id])
         ->and($ids($mona->id, '&filter[status]=new'))->toBe([$bug->id])
-        ->and($summary($mona->id))->toBe(['counts' => ['new' => 1, 'planned' => 1, 'done' => 0, 'declined' => 0], 'newest_new' => ['id' => $bug->id, 'title' => 'It does not open', 'kind' => 'bug']]);
+        ->and($summary($mona->id))->toBe(['counts' => ['new' => 1, 'planned' => 1, 'done' => 0, 'declined' => 0], 'waiting' => 1, 'newest_new' => ['id' => $bug->id, 'title' => 'It does not open', 'kind' => 'bug']]);
     foreach ([$silent->id, '01jabcdefghjkmnpqrstvwxyz0', 'x'] as $nobody) {
-        expect($ids($nobody))->toBe([])->and($summary($nobody))->toBe(['counts' => ['new' => 0, 'planned' => 0, 'done' => 0, 'declined' => 0], 'newest_new' => null]);
+        expect($ids($nobody))->toBe([])->and($summary($nobody))->toBe(['counts' => ['new' => 0, 'planned' => 0, 'done' => 0, 'declined' => 0], 'waiting' => 0, 'newest_new' => null]);
     }
     foreach (['', '/summary'] as $path) {
         foreach (['filter[user_id][]=x', 'filter[user_id]='.str_repeat('a', 27), 'filter[user_id]=a%00b'] as $query) {
@@ -246,4 +259,33 @@ it('keeps an answer to somebody who is suspended, gone or without a confirmed ad
     foreach (['', '   ', null, ['x'], str_repeat('a', 2001), "a\0b"] as $answer) {
         panel()->postJson("/api/v1/admin/feedback/{$gone->id}/answer", ['answer' => $answer])->assertValidationFailed(['answer'])->assertContract();
     }
+});
+
+it('mails the same answer later when it could not be mailed at first, and never twice', function () {
+    Notification::fake();
+    $item = messageOf(User::factory()->unverified()->create());
+    asSuperAdmin();
+    $emailed = fn () => panel()->getJson('/api/v1/admin/feedback/'.$item->id)->assertOk()->assertContract()->json('data.answer_emailed');
+    $send = fn (string $answer) => panel()->postJson("/api/v1/admin/feedback/{$item->id}/answer", ['answer' => $answer])->assertOk()->assertContract()->json();
+    expect($emailed())->toBeNull();
+
+    $first = $send('Thank you');
+    expect([$first['meta']['emailed'], $first['data']['answer_emailed'], $emailed()])->toBe([false, false, false]);
+    $this->travel(1)->hours();
+    // It still cannot be: nothing happens.
+    expect($send('Thank you')['meta']['emailed'])->toBeFalse()->and(AdminAuditLog::query()->where('action', 'feedback.answered')->count())->toBe(1);
+
+    $item->user->forceFill(['email_verified_at' => now()])->save();
+    $second = $send('Thank you');
+    expect([$second['meta']['emailed'], $second['data']['answer_emailed'], $emailed()])->toBe([true, true, true])
+        // They could read it all along.
+        ->and($second['data']['answered_at'])->toBe($first['data']['answered_at'])
+        ->and(lastAudit('feedback.answered')->changes)->toBe(['emailed' => true]);
+    expect($send('Thank you')['meta']['emailed'])->toBeTrue();
+    Notification::assertSentToTimes($item->user, FeedbackAnswered::class, 1);
+    expect(AdminAuditLog::query()->where('action', 'feedback.answered')->count())->toBe(2);
+
+    // It is about the last answer.
+    $item->user->delete();
+    expect($send('And more')['data']['answer_emailed'])->toBeFalse();
 });

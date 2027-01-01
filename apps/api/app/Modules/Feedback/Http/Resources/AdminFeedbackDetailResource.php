@@ -20,6 +20,7 @@ final class AdminFeedbackDetailResource extends AdminFeedbackResource
             'platform' => $this->platform,
             'locale' => $this->locale,
             'answer' => $this->answer,
+            'answer_emailed' => $this->answer_emailed,
             'admin_note' => $this->admin_note,
         ];
     }

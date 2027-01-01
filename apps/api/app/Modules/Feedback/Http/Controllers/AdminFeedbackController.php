@@ -24,16 +24,17 @@ final class AdminFeedbackController
         return CursorPage::respond($list->all($request->filters()), $request, AdminFeedbackResource::class);
     }
 
-    /** What waits for an admin, of everybody or of one person: how many messages in each status, and the newest one nobody sorted yet. */
+    /** What waits for an admin, of everybody or of one person: how many messages in each status, and the newest one nobody looked at yet. */
     public function summary(ListFeedbackRequest $request): JsonResponse
     {
         $userId = $request->filters()['user_id'];
         $items = FeedbackItem::query()->when($userId !== null, fn (Builder $query) => $query->where('user_id', $userId));
         $counts = $items->clone()->toBase()->selectRaw('status, count(*) as items')->groupBy('status')->pluck('items', 'status');
-        $newest = $items->where('status', FeedbackItem::NEW)->orderByDesc('created_at')->orderByDesc('id')->first(['id', 'title', 'kind']);
+        $newest = $items->clone()->waiting()->orderByDesc('created_at')->orderByDesc('id')->first(['id', 'title', 'kind']);
 
         return new JsonResponse(['data' => [
             'counts' => array_map(fn (string $status): int => (int) $counts->get($status, 0), array_combine(FeedbackItem::STATUSES, FeedbackItem::STATUSES)),
+            'waiting' => $items->waiting()->count(),
             'newest_new' => $newest?->only(['id', 'title', 'kind']),
         ]]);
     }

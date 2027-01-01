@@ -122,7 +122,7 @@ it('shows everybody the public ideas only, most wanted first, and not whose they
     $response = appOf($reader)->getJson('/api/v1/feedback?scope=ideas')->assertOk()->assertContract();
     expect($response->json('data.*.id'))->toBe([$many->id, $alsoFew->id, $few->id])
         ->and($response->json('data.0'))->toBe([
-            'id' => $many->id, 'kind' => 'idea', 'title' => $many->title, 'body' => 'We share a salary.', 'status' => 'planned', 'votes' => 3, 'has_voted' => false,
+            'id' => $many->id, 'kind' => 'idea', 'title' => $many->title, 'body' => 'We share a salary.', 'status' => 'planned', 'votes' => 3, 'has_voted' => false, 'is_mine' => false,
         ]);
     foreach (['Secret', 'secret', 'Karim', 'karim@', $author->id, $workspace->id, $hidden->id] as $private) {
         expect($response->getContent())->not->toContain($private);

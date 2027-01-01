@@ -144,7 +144,7 @@ paths:
   /admin/feedback/summary:
     get:
       operationId: adminFeedbackSummary
-      summary: How many messages there are in each status, and the newest that is new
+      summary: How many messages there are in each status, and what waits for an admin
       security: [{ session: [] }]
       parameters:
         - { name: "filter[user_id]", in: query, required: false, description: "Only the messages this user sent. One that is not there has none.", schema: { $ref: "#/components/schemas/Ulid" } }
@@ -159,7 +159,7 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [counts, newest_new]
+                    required: [counts, waiting, newest_new]
                     additionalProperties: false
                     properties:
                       counts:
@@ -171,8 +171,14 @@ paths:
                           planned: { type: integer }
                           done: { type: integer }
                           declined: { type: integer }
+                      waiting:
+                        type: integer
+                        description: >-
+                          Messages with the status `new` that were never answered: what an admin has to look at. An answer alone does not
+                          change the status, so this can be less than `counts.new`. The idea of somebody whose account is gone does not
+                          wait: there is nobody to answer.
                       newest_new:
-                        description: Null when no message is new.
+                        description: The newest of those that wait. Null when none does.
                         oneOf:
                           - type: object
                             required: [id, title, kind]
@@ -230,7 +236,8 @@ paths:
       summary: Answer the sender
       description: >-
         They read it in the app and get it by email, in their language, if they confirmed their address. Another answer takes the place of the last one and is
-        mailed too. The status does not change by it. In the audit log as `feedback.answered`, without the text.
+        mailed too. The same text again is mailed now if it was not (`answer_emailed` false) and now can be; otherwise it changes nothing and nothing
+        is mailed twice. The status does not change by it. In the audit log as `feedback.answered`, without the text.
       security: [{ session: [] }]
       requestBody:
         required: true
@@ -255,7 +262,7 @@ paths:
                     type: object
                     required: [emailed]
                     properties:
-                      emailed: { type: boolean, description: "False when nobody was written to: the sender is suspended or gone, or never confirmed their email address, which may not be theirs then. Except for who is gone, they still read it in the app." }
+                      emailed: { type: boolean, description: "As `data.answer_emailed`. False when nobody was written to: the sender is suspended or gone, or never confirmed their email address, which may not be theirs then. Except for who is gone, they still read it in the app." }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdminForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -303,8 +310,8 @@ components:
         created_at: { type: string, format: date-time }
     FeedbackIdea:
       type: object
-      description: An idea as everybody sees it. Nothing says whose it is.
-      required: [id, kind, title, body, status, votes, has_voted]
+      description: An idea as everybody sees it. Nothing says whose it is, but to the one who wrote it.
+      required: [id, kind, title, body, status, votes, has_voted, is_mine]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
@@ -314,6 +321,7 @@ components:
         status: { $ref: "#/components/schemas/FeedbackStatus" }
         votes: { type: integer }
         has_voted: { type: boolean, description: The user did. }
+        is_mine: { type: boolean, description: The user wrote it. }
     AdminFeedback:
       type: object
       required: [id, kind, title, status, is_public, votes, user, answered_at, created_at]
@@ -333,7 +341,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/AdminFeedback"
         - type: object
-          required: [body, workspace, page, platform, locale, answer, admin_note]
+          required: [body, workspace, page, platform, locale, answer, answer_emailed, admin_note]
           properties:
             body: { type: [string, "null"] }
             workspace:
@@ -350,4 +358,9 @@ components:
             platform: { type: string, enum: [web, android, ios] }
             locale: { type: string, enum: [ar, en], description: The language the app was in. }
             answer: { type: [string, "null"] }
+            answer_emailed:
+              type: [boolean, "null"]
+              description: >-
+                Whether this answer was mailed to the sender. Null without an answer. When it is false, send the same text again once it can be
+                mailed. True says that the email went into the queue: one that failed there is among the failed tasks.
             admin_note: { type: [string, "null"] }

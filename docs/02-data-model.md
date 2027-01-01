@@ -550,7 +550,8 @@ announcements [Announcements]   (global)
   text_ar? | text_en? (both once it is published) | audience enum(all,personal,freelance,company)
   opens? (a page of the app) | starts_at? | ends_at? | published_at? (null: a draft)
   created_by? fk users | updated_by? fk users
-  -- draft, planned, showing or ended is worked out, never stored
+  -- draft, planned, showing or ended is worked out, never stored. ends_at is before
+  -- starts_at only for one that was ended while it was planned
 
 announcement_people [Announcements]   (global, no timestamps)
   announcement_id fk | user_id fk | seen_at | closed_at? | unique(announcement_id, user_id)
@@ -561,7 +562,7 @@ feedback_items [Feedback]   (global)
   kind enum(bug,idea,other) | title | body?
   status enum(new,planned,done,declined) | is_public bool (ideas only)
   page? (the name of the page, no ids) | platform enum(web,android,ios)
-  locale | answer? | answered_at? | admin_note?
+  locale | answer? | answered_at? | answer_emailed bool? (null: no answer) | admin_note?
 
 feedback_votes [Feedback]   (global, no updated_at)
   item_id fk | user_id fk | unique(item_id, user_id)

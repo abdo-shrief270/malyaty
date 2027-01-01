@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string $locale
  * @property string|null $answer
  * @property Carbon|null $answered_at
+ * @property bool|null $answer_emailed whether this answer was mailed; null without one
  * @property string|null $admin_note for admins only: never in an answer to a user
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -47,7 +48,7 @@ class FeedbackItem extends Model
     public const array STATUSES = [self::NEW, 'planned', 'done', 'declined'];
 
     protected $fillable = [
-        'user_id', 'workspace_id', 'kind', 'title', 'body', 'status', 'is_public', 'page', 'platform', 'locale', 'answer', 'answered_at', 'admin_note',
+        'user_id', 'workspace_id', 'kind', 'title', 'body', 'status', 'is_public', 'page', 'platform', 'locale', 'answer', 'answered_at', 'answer_emailed', 'admin_note',
     ];
 
     protected $attributes = ['status' => self::NEW, 'is_public' => false];
@@ -57,7 +58,7 @@ class FeedbackItem extends Model
      */
     protected function casts(): array
     {
-        return ['is_public' => 'boolean', 'answered_at' => 'datetime'];
+        return ['is_public' => 'boolean', 'answered_at' => 'datetime', 'answer_emailed' => 'boolean'];
     }
 
     /**
@@ -94,5 +95,15 @@ class FeedbackItem extends Model
     public function scopeShared(Builder $query): void
     {
         $query->where('is_public', true);
+    }
+
+    /**
+     * What an admin has to look at: nobody sorted or answered it, and there is somebody to answer.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWaiting(Builder $query): void
+    {
+        $query->where('status', self::NEW)->whereNull('answered_at')->whereNotNull('user_id');
     }
 }

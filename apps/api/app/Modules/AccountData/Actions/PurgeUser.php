@@ -73,7 +73,7 @@ final class PurgeUser
     {
         DB::table('feedback_votes')->where('user_id', $userId)->delete();
         DB::table('feedback_items')->where('user_id', $userId)->where('is_public', true)->update([
-            'user_id' => null, 'workspace_id' => null, 'page' => null, 'answer' => null, 'answered_at' => null, 'admin_note' => null,
+            'user_id' => null, 'workspace_id' => null, 'page' => null, 'answer' => null, 'answered_at' => null, 'answer_emailed' => null, 'admin_note' => null,
         ]);
         $private = DB::table('feedback_items')->where('user_id', $userId);
         DB::table('admin_audit_log')->where('subject_type', 'feedback')->whereIn('subject_id', $private->clone()->select('id'))->update(['subject_label' => null]);
