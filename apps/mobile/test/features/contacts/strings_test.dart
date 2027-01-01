@@ -93,13 +93,19 @@ void main() {
     expect(codes.toSet(), {'contact_in_use', 'due_has_payments', 'due_has_origin'});
     for (final language in ['ar', 'en']) {
       final said = {
-        for (final code in {...codes, 'idempotency_in_progress', 'idempotency_key_reused'})
+        for (final code in {
+          ...codes,
+          'loan_is_recorded',
+          'loan_is_taken_back',
+          'idempotency_in_progress',
+          'idempotency_key_reused',
+        })
           contactsFailureMessage(
             AppStrings(Locale(language), const {'ar': contactsAr, 'en': contactsEn}),
             ConflictFailure(code: code, message: 'From the API.'),
           ),
       };
-      expect(said, hasLength(5));
+      expect(said, hasLength(7));
       expect(said, isNot(contains('From the API.')));
     }
   });

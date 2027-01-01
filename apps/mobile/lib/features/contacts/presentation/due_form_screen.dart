@@ -35,6 +35,14 @@ Future<Due?> addDue(
   ),
 );
 
+/// Opens the form that changes [due], as far as its `can.update` allows it. [fixed] says why the contact, who owes and the
+/// currency stay as they are, where more than its payments holds them. Returns the due once it is saved, or null.
+Future<Due?> changeDue(BuildContext context, Due due, {String? fixed}) => Navigator.of(context).push(
+  MaterialPageRoute<Due>(
+    builder: (_) => DueFormScreen(due: due, fixed: fixed),
+  ),
+);
+
 /// The key of one due that is being recorded. The shell's key ends with every answer that could be read as JSON; this
 /// one stays also after an answer without a due in it, so that "try again" can never record it twice. The form closes
 /// after a success, and the next due has a key of its own.
@@ -45,7 +53,7 @@ class _DueKey extends IdempotencyKey {
 
 /// A new due, or changing [due]. Once something is paid or waits, the contact, the currency and who owes are fixed.
 class DueFormScreen extends StatelessWidget {
-  const DueFormScreen({super.key, this.due, this.direction = DueDirection.receivable, this.contact});
+  const DueFormScreen({super.key, this.due, this.direction = DueDirection.receivable, this.contact, this.fixed});
 
   /// Null for a new one.
   final Due? due;
@@ -54,18 +62,22 @@ class DueFormScreen extends StatelessWidget {
   final DueDirection direction;
   final ContactSummary? contact;
 
+  /// Why the contact, who owes and the currency are fixed, where more than the payments holds them.
+  final String? fixed;
+
   @override
   Widget build(BuildContext context) => OwnerGuard(
-    child: _Form(due: due, direction: direction, contact: contact),
+    child: _Form(due: due, direction: direction, contact: contact, fixed: fixed),
   );
 }
 
 class _Form extends ConsumerStatefulWidget {
-  const _Form({required this.due, required this.direction, required this.contact});
+  const _Form({required this.due, required this.direction, required this.contact, required this.fixed});
 
   final Due? due;
   final DueDirection direction;
   final ContactSummary? contact;
+  final String? fixed;
 
   @override
   ConsumerState<_Form> createState() => _FormState();
@@ -217,7 +229,8 @@ class _FormState extends ConsumerState<_Form> {
     // The field learns from it how many decimals a currency has.
     ref.watch(currenciesProvider);
     final due = widget.due;
-    final fixed = due?.hasPayments ?? false;
+    final why = widget.fixed ?? ((due?.hasPayments ?? false) ? context.t('dues.fixed_help') : null);
+    final fixed = why != null;
     void changed([String? _]) => setState(() {});
     return LeaveGuard(
       unsaved: _amountTouched || _files.isNotEmpty || !mapEquals(_now(), _before),
@@ -235,7 +248,7 @@ class _FormState extends ConsumerState<_Form> {
         ),
         children: [
           if (fixed) ...[
-            NoticeCard(message: context.t('dues.fixed_help')),
+            NoticeCard(message: why),
             const SizedBox(height: AppSpacing.md),
             Text(dueSentence(context.strings, due!), style: AppText.rowTitle),
           ] else ...[

@@ -144,6 +144,8 @@ const Map<String, String> contactsEn = {
   'dues.notes': 'Notes',
   'dues.origin': 'Where it came from',
   'dues.origin_help': 'This amount comes from another record and is changed there.',
+  'dues.origin.loan':
+      'This is a loan. How it was recorded is on its own page, and you can cancel it there if it was a mistake.',
   'dues.kind.other': 'Something else',
   'dues.kind.loan': 'Loan',
   'dues.kind.shared_expense': 'Shared expense',
@@ -265,6 +267,8 @@ const Map<String, String> contactsEn = {
   'dues.error.already_linked': 'This transaction pays this amount already.',
   'dues.error.in_progress': 'Your first request is still being saved. Wait a moment and try again.',
   'dues.error.has_payments': 'Part of this amount is paid, or a payment waits. So it cannot be cancelled or deleted, and the contact, the currency and who owes stay as they are.',
+  'dues.error.loan_is_recorded': 'This loan is recorded in an account, so its person, its direction and its currency stay as they are. Cancel the loan and record it again.',
+  'dues.error.loan_is_taken_back': 'The transaction of this loan is cancelled, so the loan stays cancelled. If the money did move, record the loan again.',
   'dues.error.has_origin': 'This amount comes from another record. Change it there.',
 
   // What the activity log says was done

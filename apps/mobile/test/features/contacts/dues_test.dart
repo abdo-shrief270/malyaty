@@ -284,6 +284,33 @@ void main() {
       }
     });
 
+    testWidgets('a loan names its own page where a feature knows the way, and is changed here all the same', (
+      tester,
+    ) async {
+      for (final knows in [true, false]) {
+        final h = ContactsHarness();
+        h.owed = [dueJson('d9', kind: 'loan')];
+        h.knowsDue('d9');
+        final opened = <String>[];
+        if (knows) {
+          h.container.read(dueOriginsProvider.notifier).add('loan', (
+            labelKey: 'dues.kind.loan',
+            permission: 'dues.view',
+            open: (_, id) => opened.add(id),
+          ));
+        }
+        await h.start(tester, (c) => openDue(c, 'd9'));
+        expect(find.text(t('dues.origin.loan')), knows ? findsOneWidget : findsNothing);
+        expect(byKey('due-origin'), knows ? findsOneWidget : findsNothing);
+        if (knows) {
+          await tester.tap(find.descendant(of: byKey('due-origin'), matching: find.byType(TextButton)));
+          expect(opened, ['d9']);
+        }
+        await scrollTo(tester, byKey('due-edit'));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     for (final (status, direction, sentence) in [
       ('settled', 'receivable', 'dues.you_got'),
       ('cancelled', 'receivable', 'dues.you_got'),
@@ -569,6 +596,17 @@ void main() {
       await tapVisible(tester, byKey('due-save'));
       await scrollTo(tester, find.textContaining('أقل من المدفوع'));
       expect(h.api.sent('PATCH /dues/d2'), isEmpty);
+    });
+
+    testWidgets('a feature that holds more than the payments do says why the rest is fixed', (tester) async {
+      final h = ContactsHarness()..knowsDue('d1');
+      await h.start(tester, (c) => changeDue(c, Due.fromJson(h.owed.first), fixed: 'لأنها مسجلة'));
+      expect(find.text('لأنها مسجلة'), findsOneWidget);
+      expect(byKey('direction-payable'), findsNothing);
+      expect(byKey('due-contact'), findsNothing);
+      await fill(tester, 'due-title', 'للسيارة');
+      await tapVisible(tester, byKey('due-save'));
+      expect(h.api.lastBody('PATCH /dues/d1'), {'title': 'للسيارة'});
     });
 
     testWidgets('leaving asks first, also when an amount was only begun', (tester) async {
