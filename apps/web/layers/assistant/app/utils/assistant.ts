@@ -19,6 +19,13 @@ const places: Record<LinkType, (id: string, card: ActionCard) => string> = {
   goal: (id) => `/app/goals/${id}`,
   loan: (id) => `/app/people/loans/${id}`,
   shared_expense: (id) => `/app/shared-expenses/${id}`,
+  // By the id of its account.
+  card: (id) => `/app/cards/${id}`,
+  // The page of what is ahead holds all of them, and there is one zakat.
+  scenario: () => '/app/ahead',
+  holding: (id) => `/app/worth/${id}`,
+  zakat: () => '/app/zakat',
+  cost_center: (id) => `/app/assets/${id}`,
 }
 /** Where the thing a card made or changed is, as a path without the language prefix. Null for a kind this app does not know yet. */
 export const placeOf = (card: ActionCard): string | null => (card.link ? (places[card.link.type]?.(card.link.id, card) ?? null) : null)

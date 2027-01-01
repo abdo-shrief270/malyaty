@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings, Claude: the agreement, and taking it back.
+// Settings, Claude: the agreement, and taking it back. Who agreed to an older text can do that too: their chats are still there.
 const { t, locale } = useI18n()
 const claude = useClaude()
 const toasts = useToasts()
@@ -38,8 +38,9 @@ async function stop(): Promise<void> {
       <UiButton variant="secondary" icon="trash" data-testid="claude-stop" @click="asking = true">{{ t('claude.settings.stop') }}</UiButton>
     </UiCard>
     <template v-else>
-      <p class="mb-3 text-body">{{ t('claude.settings.not_agreed') }}</p>
+      <p v-if="!claude.agreedBefore.value" class="mb-3 text-body">{{ t('claude.settings.not_agreed') }}</p>
       <ClaudeConsent :agree-label="t('claude.settings.agree')" :refuse-label="t('claude.settings.back')" @refused="$router.back()" />
+      <UiButton v-if="claude.agreedBefore.value" variant="secondary" icon="trash" class="mt-5" data-testid="claude-stop" @click="asking = true">{{ t('claude.settings.stop') }}</UiButton>
     </template>
     <UiConfirmDialog
       v-model:open="asking"

@@ -1,6 +1,12 @@
 import type { ApiData } from '~/types/api'
 import type { AiConsent } from '../types/ai'
 
+/**
+ * Which text `claude.consent.*` is: the `consent_version` of the API. Raise it together with the words. A page that was open
+ * while a newer text came does not have it, and nobody agrees to what they did not read.
+ */
+export const CLAUDE_TEXT_VERSION = 2
+
 let loading: Promise<void> | null = null
 // Counts the changes of user: an answer for the user before is not kept.
 let users = 0
@@ -35,6 +41,9 @@ export function useClaude() {
   const isLoaded = computed(() => consent.value !== null)
   const isAvailable = computed(() => consent.value?.is_available === true)
   const hasAgreed = computed(() => consent.value?.has_agreed === true)
+  /** To an older text only: what Claude gets has changed since, and their chats are still there. */
+  const agreedBefore = computed(() => consent.value?.agreed_before === true && !hasAgreed.value)
+  const isTextKnown = computed(() => (consent.value?.version ?? 0) <= CLAUDE_TEXT_VERSION)
 
   /** Does not throw. Without an answer Claude counts as not available: everything has another way. */
   function load(force = false): Promise<void> {
@@ -53,8 +62,14 @@ export function useClaude() {
 
   async function agree(): Promise<void> {
     if (!consent.value) await load()
-    const { data } = await api().put<ApiData<AiConsent>>('/me/ai/consent', { version: consent.value?.version })
-    consent.value = data
+    try {
+      const { data } = await api().put<ApiData<AiConsent>>('/me/ai/consent', { version: consent.value?.version })
+      consent.value = data
+    } catch (cause) {
+      // There is a newer text.
+      if (isApiError(cause) && cause.status === 409) await load(true)
+      throw cause
+    }
   }
 
   /** Takes it back, which deletes every chat of the user. */
@@ -68,5 +83,5 @@ export function useClaude() {
     if (consent.value) consent.value = { ...consent.value, has_agreed: false }
   }
 
-  return { consent, isLoaded, isAvailable, hasAgreed, load, agree, withdraw, forget }
+  return { consent, isLoaded, isAvailable, hasAgreed, agreedBefore, isTextKnown, load, agree, withdraw, forget }
 }

@@ -1,4 +1,6 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type FakeApi, fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
@@ -46,13 +48,26 @@ describe('the agreement', () => {
     await vi.waitFor(() => expect(view.path()).toBe(path))
     await appears(view, 'claude-consent')
     expect(view.get('claude-bubble').text()).toBe('I paid 500 for internet')
-    expect(view.get('claude-consent').text()).toContain('budgets, goals, what is owed and what repeats, loans between people and shared costs')
+    expect(view.get('claude-consent').text()).toContain('budgets, goals, what is owed and what repeats, loans between people and shared costs, credit cards and instalments, what you own, your car and its costs')
+    expect(view.get('claude-consent').text()).toContain('What your zakat comes to goes only when you ask about it.')
+    expect(view.find('consent-again').exists()).toBe(false)
     expect(writes(api)).toEqual([])
 
     await view.get('agree').trigger('click')
     await settle()
     expect(writes(api)).toEqual(['PUT /me/ai/consent', 'POST /assistant/conversations'])
     await appears(view, 'card')
+  })
+
+  it('is asked for again when its words are new, and the chat is there afterwards', async () => {
+    const api = new AssistantApi({ agreed_before: true })
+    const view = await open(`${path}?chat=${data.ids.older}`, api)
+    expect(view.get('consent-again').text()).toContain('Your chats are still here')
+    expect(view.find('answer').exists()).toBe(false)
+    await view.get('agree').trigger('click')
+    await settle()
+    expect(view.get('answer').text()).toBe('Delta owes you 9,000.')
+    expect(writes(api)).toEqual(['PUT /me/ai/consent'])
   })
 
   it('leads home whoever does not agree', async () => {
@@ -284,6 +299,16 @@ describe('the chat', () => {
     expect(starters()).toContain(food)
   })
 
+  it('asks what can be spent where the app looks ahead', async () => {
+    const api = new AssistantApi()
+    for (const [id, before] of Object.entries(api.capabilities)) api.capabilities[id] = { ...before, permissions: [...before.permissions, 'forecast.view'], modules: { ...before.modules, forecast: { state: 'enabled' } } }
+    const view = await open(path, api)
+    expect(view.get('assistant-empty').findAll('button')).toHaveLength(4)
+    await view.get('starter-left').trigger('click')
+    await settle()
+    expect(api.calls('POST', '/assistant/conversations')[0]!.body).toEqual({ text: 'How much can I spend until my next income?' })
+  })
+
   it('says so when the month is used up, and leads to the form', async () => {
     const api = new AssistantApi()
     api.on('POST', '/assistant/conversations', fail(429, 'quota_exceeded', { metric: 'ai_credits', resets_on: '2027-01-01' }))
@@ -478,8 +503,11 @@ describe('the month', () => {
 
 describe('a card of a newer API', () => {
   it('has an icon for every one the cards of today name', () => {
-    const names = 'arrow-down-left arrow-left-right arrow-up-right briefcase calendar-clock clock file-text flag hand-coins layout-grid mail pencil plus scale send settings skip-forward trash-2 user-plus wallet x chart-pie mail-open target handshake split archive piggy-bank'
+    const names = 'arrow-down-left arrow-left-right arrow-up-right briefcase calendar-clock clock file-text flag hand-coins layout-grid mail pencil plus scale send settings skip-forward trash-2 user-plus wallet x chart-pie mail-open target handshake split archive piggy-bank credit-card landmark users-round trending-up flask-conical gem coins house car fuel wrench bell heart-handshake package droplet id-card receipt calendar-days percent gift'
     expect(names.split(' ').filter((name) => !resolveIcon(name))).toEqual([])
+    // Also when this is the only layer: those of the others may be gone.
+    const own = ['../app/plugins/assistant.ts', '../../ai/app/plugins/ai.ts', '../../../app/plugins/shell.ts'].map((file) => readFileSync(join(import.meta.dirname, file), 'utf8')).join('\n')
+    expect(names.split(' ').filter((name) => !new RegExp(`(?<![\\w-])'?${name}'?: [A-Z]`).test(own))).toEqual([])
   })
 
   it('links to what this app has a page for, and never breaks the chat', async () => {
@@ -487,11 +515,12 @@ describe('a card of a newer API', () => {
     const strange = { label: 'Mood', type: 'mood', value: 7, was: { happy: true } } as unknown as typeof day
     const links = {
       project: '/en/app/projects/ID', invoice: '/en/app/invoices/ID', time_entry: '/en/app/time?week=2026-12-02',
-      budget: '/en/app/budgets', goal: '/en/app/goals/ID', loan: '/en/app/people/loans/ID', shared_expense: '/en/app/shared-expenses/ID', spaceship: null,
+      budget: '/en/app/budgets', goal: '/en/app/goals/ID', loan: '/en/app/people/loans/ID', shared_expense: '/en/app/shared-expenses/ID',
+      card: '/en/app/cards/ID', scenario: '/en/app/ahead', holding: '/en/app/worth/ID', zakat: '/en/app/zakat', cost_center: '/en/app/assets/ID', spaceship: null,
     }
     const cards = Object.keys(links).map((type, n) => ({ ...data.action(data.id(60 + n), { rows: [day], link: { type: type as 'project', id: 'ID' } }, 'done') }))
     const api = new AssistantApi()
-    api.chats = [{ ...data.older, messages: [data.message({ content: 'Done.', actions: [...cards, data.action(data.id(70), { icon: 'rocket', rows: [strange] })] })] }]
+    api.chats = [{ ...data.older, messages: [data.message({ content: 'Done.', actions: [...cards, data.action(data.id(80), { icon: 'rocket', rows: [strange] })] })] }]
     const view = await open(`${path}?chat=${data.ids.older}`, api)
     const found = view.wrapper.findAll('[data-testid="card-done"]').map((item) => item.find('a').exists() ? item.get('a').attributes('href') : null)
     expect(found).toEqual(Object.values(links))

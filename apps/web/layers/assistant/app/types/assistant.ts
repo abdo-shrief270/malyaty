@@ -11,7 +11,7 @@ export interface CardRow {
   was: string | Money | null
 }
 
-export type LinkType = 'transaction' | 'account' | 'category' | 'contact' | 'due' | 'scheduled' | 'project' | 'invoice' | 'time_entry' | 'budget' | 'goal' | 'loan' | 'shared_expense'
+export type LinkType = 'transaction' | 'account' | 'category' | 'contact' | 'due' | 'scheduled' | 'project' | 'invoice' | 'time_entry' | 'budget' | 'goal' | 'loan' | 'shared_expense' | 'card' | 'scenario' | 'holding' | 'zakat' | 'cost_center'
 
 export interface ActionCard {
   title: string

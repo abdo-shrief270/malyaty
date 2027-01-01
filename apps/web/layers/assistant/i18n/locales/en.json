@@ -20,6 +20,7 @@
       "food": "How much did I spend on food this month?",
       "budget": "How is my budget going this month?",
       "owed": "Who owes me money?",
+      "left": "How much can I spend until my next income?",
       "account": "Add a savings account with 10,000"
     },
     "card": {

@@ -21,9 +21,12 @@
     },
     "consent": {
       "title": "Claude reads what you send",
-      "sent": "Your messages and photos go to Anthropic, the company that makes Claude, with the data needed to answer: accounts, amounts, budgets, goals, what is owed and what repeats, loans between people and shared costs, descriptions, notes, contacts, projects, time and invoices.",
+      "sent": "Your messages and photos go to Anthropic, the company that makes Claude, with the data needed to answer: accounts, amounts, budgets, goals, what is owed and what repeats, loans between people and shared costs, credit cards and instalments, what you own, your car and its costs, descriptions, notes, contacts, projects, time and invoices. What your zakat comes to goes only when you ask about it.",
       "asks": "Claude cannot save, change or delete anything without you. You approve each step.",
       "undo": "You can stop this and delete your chats in Settings.",
+      "again": "Claude can help with more now, so what it gets has changed since you agreed. Nothing is sent until you agree again. Your chats are still here.",
+      "old_page": "There is a newer text than the one on this page. Load the page again to read it.",
+      "reload": "Load the page again",
       "more": "More in the privacy policy"
     },
     "settings": {
