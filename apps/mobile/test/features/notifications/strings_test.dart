@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malyaty/app/app_strings.dart';
+import 'package:malyaty/app/feature.dart';
 import 'package:malyaty/app/feature_registry.dart';
 import 'package:malyaty/features/notifications/domain/app_notification.dart';
 import 'package:malyaty/features/notifications/domain/preferences.dart';
@@ -11,7 +12,7 @@ import 'package:malyaty/features/notifications/l10n/strings_en.dart';
 import 'package:malyaty/features/notifications/notifications_feature.dart';
 import 'package:malyaty/features/notifications/presentation/parts.dart';
 import 'package:malyaty/features/notifications/presentation/targets.dart';
-import 'package:material_ui/material_ui.dart' show Locale;
+import 'package:material_ui/material_ui.dart' show Locale, SizedBox;
 
 void main() {
   test('the feature is registered, and asks for no permission', () {
@@ -77,12 +78,16 @@ void main() {
     expect(contract, contains('enum: [${NotificationPreferences.daysToChoose.join(', ')}]'));
     final kinds = RegExp(r'kind: \{ type: string, description: "([^"]+) Ignore').firstMatch(contract)!.group(1)!;
     final named = RegExp('`([a-z_]+)`').allMatches(kinds).map((m) => m.group(1)!).toList();
-    expect(named, hasLength(7));
+    expect(named, hasLength(8));
+    final features = FeatureIndex([
+      Feature(key: 'budgets', screens: {'budgets': (_) => const SizedBox()}),
+    ]);
     for (final kind in named) {
-      expect(targetOf(kind, 'id'), isNotNull, reason: kind);
+      expect(targetOf(features, kind, 'id'), isNotNull, reason: kind);
     }
-    expect(targetOf('rocket', 'id'), isNull);
-    expect(targetOf('due', null), isNull);
+    expect(targetOf(features, 'rocket', 'id'), isNull);
+    expect(targetOf(features, 'due', null), isNull);
+    expect(targetOf(FeatureIndex(const []), 'budget_month', '2026-12'), isNull);
   });
 
   test('hours and moments as people say them', () {

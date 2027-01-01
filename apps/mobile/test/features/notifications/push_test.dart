@@ -369,6 +369,20 @@ void main() {
       expect(find.byType(InvoiceScreen), findsOneWidget);
     });
 
+    testWidgets('on a limit opens the budgets, and the list while there is no screen for them', (tester) async {
+      const message = PushMessage(id: 'n5', workspaceId: '01WSHOME', kind: 'budget_month', targetId: '2026-12');
+      for (final hasScreen in [false, true]) {
+        final app = NoticesHarness(budgets: hasScreen)..turnedOnBefore();
+        await app.pump(tester);
+        app.push.tap(message);
+        await tester.pumpAndSettle();
+        expect(find.text('the budgets'), hasScreen ? findsOneWidget : findsNothing);
+        expect(find.byType(NotificationsScreen), hasScreen ? findsNothing : findsOneWidget);
+        expect(app.sent('POST /notifications/n5/read'), 1);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('with nothing to open, or a kind it does not know, shows the list', (tester) async {
       final app = NoticesHarness()..turnedOnBefore();
       await app.pump(tester);

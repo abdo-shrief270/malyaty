@@ -40,9 +40,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   void _reload() => ref.invalidate(notificationFeedLoaderProvider);
 
+  Future<void> Function(BuildContext context)? _targetOf(AppNotification item) =>
+      targetOf(ref.read(featuresProvider), item.target?.kind, item.target?.id);
+
   Future<void> _open(AppNotification item) async {
     final messages = LateMessages(context);
-    final open = targetOf(item.target?.kind, item.target?.id);
+    final open = _targetOf(item);
     final marking = ref.read(notificationMarksProvider).read(item);
     if (open != null) {
       // When it cannot be marked it shows again as unread: what was asked for is on the screen.
@@ -86,9 +89,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           item: item,
           icon: _iconOf(item.icon),
           when: momentWords(context.strings, item.createdAt, now),
-          onTap: item.isRead && targetOf(item.target?.kind, item.target?.id) == null
-              ? null
-              : () => unawaited(_open(item)),
+          onTap: item.isRead && _targetOf(item) == null ? null : () => unawaited(_open(item)),
         ),
     ],
   );

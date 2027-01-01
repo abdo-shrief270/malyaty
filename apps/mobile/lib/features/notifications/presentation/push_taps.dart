@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_navigator.dart';
 import '../../../app/app_strings.dart';
+import '../../../app/feature.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
@@ -89,7 +90,7 @@ class PushTaps with WidgetsBindingObserver {
     final navigator = _ref.read(appNavigatorProvider).currentState;
     if (!_ref.mounted || !_isReady || navigator == null || !navigator.mounted) return;
     if (message.id case final id?) unawaited(_ref.read(notificationMarksProvider).readById(id));
-    final open = targetOf(message.kind, message.targetId) ?? openNotifications;
+    final open = targetOf(_ref.read(featuresProvider), message.kind, message.targetId) ?? openNotifications;
     unawaited(open(navigator.context));
   }
 

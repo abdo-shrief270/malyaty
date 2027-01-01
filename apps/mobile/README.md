@@ -107,7 +107,9 @@ first workspace with its accounts, so no `firstStep` follows it. The form stays 
 there. It is for cleaning up what an earlier run may have left on the phone, and for handing another feature what it shows on
 its own screens (`transactions` gives accounts and contacts their links, so that neither imports it). It calls no API and
 shows nothing. `attachments` deletes with it the files it gave to other apps. `notifications` starts what waits for no screen: push
-on this phone, and opening what a tapped push is about once somebody is signed in and the app lock is open.
+on this phone, and opening what a tapped push is about once somebody is signed in and the app lock is open. What a notification
+about a budget opens is the screen that some feature registers for the nav key `budgets` (`presentation/targets.dart`); without one a
+tap in the list only marks it as read, and a tap on a push opens the list.
 
 `onReturn` runs when somebody signed in comes back to the app, at most once in five minutes and never while something
 typed is not saved. It loads again what may have changed elsewhere. The capabilities load again without it, and so does

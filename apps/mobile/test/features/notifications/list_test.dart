@@ -179,6 +179,40 @@ void main() {
       expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
     });
 
+    testWidgets('a limit opens the budgets once there is a screen for them, and is only marked until then', (
+      tester,
+    ) async {
+      Map<String, dynamic> notice() => noticeJson(
+        'budget',
+        'استُخدم 80% من حد البقالة',
+        body: 'المصروف في ديسمبر',
+        icon: 'gauge',
+        amount: 480000,
+        target: ('budget_month', '2026-12'),
+      );
+      final without = NoticesHarness(budgets: false)..notices = [notice()];
+      without.notices.forEach(without.knowsNotice);
+      await without.openNotices(tester);
+      expect(inside('notification-budget', '4,800'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.gauge), findsOneWidget);
+      await tapKey(tester, 'notification-budget');
+      expect(byKey('notification-budget').hitTestable(), findsOneWidget);
+      expect(dotOf('budget'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+
+      final app = NoticesHarness(budgets: true)..notices = [notice()];
+      app.notices.forEach(app.knowsNotice);
+      await app.openNotices(tester);
+      await tapKey(tester, 'notification-budget');
+      expect(find.text('the budgets'), findsOneWidget);
+      expect(app.sent('POST /notifications/budget/read'), 1);
+      // What is open belongs to the workspace it was opened in.
+      app.switchWorkspace('01WSSHOP');
+      await tester.pumpAndSettle();
+      expect(find.text('the budgets'), findsNothing);
+      expect(bell, findsOneWidget);
+    });
+
     testWidgets('every kind of the contract opens, and an unknown one is only marked', (tester) async {
       final app = NoticesHarness()
         ..notices = [

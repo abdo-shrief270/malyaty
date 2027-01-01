@@ -175,7 +175,7 @@ const pushIsOn =
 
 /// The harness with an API that remembers what was read, what was chosen and the devices.
 class NoticesHarness extends EntriesHarness {
-  NoticesHarness({super.language, super.permissions}) {
+  NoticesHarness({super.language, super.permissions, this.budgets}) {
     api
       ..on(
         'GET /notifications/summary',
@@ -217,6 +217,9 @@ class NoticesHarness extends EntriesHarness {
   }
 
   final push = FakePush();
+
+  /// Whether the app has a screen for the budgets. Null leaves it to the registry.
+  final bool? budgets;
   Map<String, dynamic>? fcm = fcmJson;
   Map<String, dynamic>? web = {'public_key': 'a-public-key'};
 
@@ -335,7 +338,17 @@ class NoticesHarness extends EntriesHarness {
       clockProvider.overrideWithValue(() => now),
       bootClockProvider.overrideWithValue(bootClock),
       deviceTimezoneProvider.overrideWithValue(timezone),
-      featuresProvider.overrideWithValue(FeatureIndex(features)),
+      featuresProvider.overrideWithValue(
+        FeatureIndex([
+          for (final feature in features)
+            if (budgets == null || !feature.screens.containsKey('budgets')) feature,
+          if (budgets ?? false)
+            Feature(
+              key: 'budgets',
+              screens: {'budgets': (_) => const Scaffold(body: Text('the budgets'))},
+            ),
+        ]),
+      ),
       pushServiceProvider.overrideWithValue(push),
     ],
   );
