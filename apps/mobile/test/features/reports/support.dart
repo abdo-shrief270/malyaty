@@ -123,6 +123,8 @@ Map<String, dynamic> flow({
   int opening = 0,
   int income = 900000,
   int expense = 650000,
+  int loansIn = 0,
+  int loansOut = 0,
   int movedIn = 0,
   int movedOut = 0,
   int rate = 0,
@@ -131,10 +133,12 @@ Map<String, dynamic> flow({
   'opening_balances': money(opening),
   'income': money(income),
   'expense': money(expense),
+  'loans_in': money(loansIn),
+  'loans_out': money(loansOut),
   'moved_in': money(movedIn),
   'moved_out': money(movedOut),
   'rate_difference': money(rate),
-  'end_balance': money(start + opening + income - expense + movedIn - movedOut + rate),
+  'end_balance': money(start + opening + income - expense + loansIn - loansOut + movedIn - movedOut + rate),
 };
 
 Map<String, dynamic> cashFlowJson({
