@@ -16,8 +16,13 @@
 #   people_balances       PeopleBalancesWidget          (people_ledger.yaml)
 #   time_week             TimeWeekWidget                (time_tracking.yaml)
 #   upcoming              UpcomingWidget                (scheduled.yaml)
+#   card_due              CardDueWidget                 (credit_cards.yaml)
 #   budgets               BudgetsWidget                 (budgets.yaml)
 #   goals                 GoalsWidget                   (goals.yaml)
+#   safe_to_spend         SafeToSpend                   (forecast.yaml)
+#   forecast_chart        Forecast                      (forecast.yaml)
+#   net_worth             NetWorthWidget                (holdings.yaml)
+#   asset_reminders       AssetRemindersWidget          (cost_centers.yaml)
 #
 # Ignore a key you do not know: the API can have a widget before a client does.
 openapi: 3.1.0

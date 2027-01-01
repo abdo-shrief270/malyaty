@@ -235,8 +235,8 @@ due_payments [Contacts] T
 ```
 scheduled_items [Scheduled] T SD
   direction enum(inflow,outflow)
-  kind enum(subscription,variable_bill,salary,recurring_income,recurring_expense)
-    -- later: loan, gameya, card_installment
+  kind enum(subscription,variable_bill,salary,recurring_income,recurring_expense,
+    loan,installment,card_installment,gameya)   -- the last four are paid in parts
   title | amount | currency (that of the account)
   account_id fk | category_id? | contact_id?
   visibility | owner_user_id?   -- those of the account
@@ -245,9 +245,19 @@ scheduled_items [Scheduled] T SD
   starts_on | ends_on? | total_occurrences? | generated_until | next_on?
   posting_mode enum(auto,confirm) | paused_on?
   status enum(active,paused,completed) | created_by? fk users
+  -- only for what is paid in parts:
+  total_amount?                 -- without interest and fee: the principal of a loan
+  annual_rate? numeric(7,4) | rate_method? enum(flat,reducing)          -- loan
+  turn? smallint                                                        -- gameya
+  fee_amount?                                                           -- card_installment
+  paid_before smallint          -- payments from before the app, without occurrences
 
 scheduled_occurrences [Scheduled] T
-  scheduled_item_id fk | due_on | amount | currency
+  scheduled_item_id fk | due_on | direction enum(inflow,outflow) | amount | currency
+    -- unique (scheduled_item_id, due_on, direction): the turn of a gameya comes in
+    -- on a day on which a payment goes out
+  principal_amount? | interest_amount?   -- of what is paid in parts; together `amount`
+  settled_with_id?              -- skipped, because that occurrence paid all that was left
   status enum(open,posted,skipped)
     -- upcoming, due and overdue follow from due_on and today; they are not stored
   transaction_id? unique | owner_user_id? | needs_person bool | problem? | tried_on? | announced_at?
@@ -257,7 +267,7 @@ scheduled_occurrences [Scheduled] T
 
 ```
 credit_cards [CreditCards] T
-  account_id fk unique | credit_limit_amount
+  account_id fk unique | currency (that of the account) | limit_amount
   statement_day smallint | due_day smallint
   min_payment_percent numeric(5,2) | monthly_interest_rate numeric(6,4)
   annual_fee_amount | annual_fee_month smallint?
@@ -265,12 +275,16 @@ credit_cards [CreditCards] T
   reward_type enum(none,cashback,points) | reward_rate numeric(6,4)
 
 card_statements [CreditCards] T
-  account_id fk | period_start_on | period_end_on | due_on
-  statement_balance_amount | minimum_due_amount | paid_amount
-  status enum(open,closed,partial,paid,overdue)
+  account_id fk | currency | period_start_on | period_end_on | due_on
+    -- unique (account_id, period_end_on)
+  min_payment_percent numeric(5,2)   -- as agreed on when it was closed, or corrected while it is the last and not paid
+  settled_balance_amount?       -- what it came to, from when it was paid on
+  settled_came_in_amount?       -- what had come onto the card until then; with less, both are forgotten
+  due_announced_at?
+    -- balance, minimum, paid and status are read from the transactions
 
 card_rewards [CreditCards] T
-  account_id fk | statement_id? | kind enum(cashback,points)
+  account_id fk | currency | kind enum(cashback,points)
   value bigint | earned_on | note?
 ```
 
@@ -279,25 +293,25 @@ card_rewards [CreditCards] T
 ```
 holdings [Holdings] T SD
   type enum(certificate,deposit,gold,vehicle,property,equipment,other)
-  name | currency | quantity numeric(14,4)? | unit? | karat smallint?
-  purchase_amount | purchased_on? | current_amount
-  valuation_method enum(manual,metal_price,fixed_return)
-  return_rate numeric(6,4)? | payout_frequency? | payout_account_id?
+  name | currency | grams numeric(14,4)? | karat smallint?
+  purchase_amount? | purchased_on?
+  return_rate numeric(7,4)? | payout_frequency enum(monthly,quarterly,yearly,at_end)?
+  payout_amount? (typed, else worked out) | payout_account_id?
   matures_on? | scheduled_item_id?
   visibility enum(workspace,private) | owner_user_id?
-  is_zakatable bool | is_archived bool
+  is_zakatable bool | ended_on? (archived, and its last day) | created_by?
+  -- what it is worth is worked out (docs/01 §9), never stored
 
 holding_valuations [Holdings] T
-  holding_id fk | valued_on | amount | source enum(manual,auto)
+  holding_id fk | valued_on | amount
+  unique(holding_id, valued_on)
 
 metal_prices [Holdings]
   workspace_id? (null = global feed row) | price_on | metal enum(gold,silver)
-  karat smallint | currency | price_per_gram_amount | source
+  karat smallint | currency | price_per_gram numeric(20,8) | source
+  -- in major units, like a rate: a gram of silver is too cheap for cents
   unique(workspace_id, price_on, metal, karat, currency)
 
-net_worth_snapshots [Holdings] T
-  snapshot_on | assets_amount | liabilities_amount | breakdown jsonb
-  -- amounts in workspace base currency
 ```
 
 ## H. Freelance
@@ -351,17 +365,20 @@ time_entries [TimeTracking] T
 ```
 cost_centers [CostCenters] T SD
   type enum(vehicle,property,equipment,general) | name
-  holding_id? | meta jsonb (plate, model, distance unit...) | is_archived bool
+  plate? | model? | is_archived bool | created_by?
+  -- Distances are kilometres. `holding_id` comes with holdings.
 
-asset_logs [CostCenters] T
+asset_logs [CostCenters] T   -- litres, an odometer or both
   cost_center_id fk | logged_on | odometer int?
-  fuel_liters numeric(8,2)? | is_full_tank bool? | transaction_id? | note?
+  fuel_liters numeric(8,2)? | is_full_tank bool | note? | created_by?
+  transaction_id? unique   -- the expense; its amount is that of its lines with this cost center
 
-asset_reminders [CostCenters] T
+asset_reminders [CostCenters] T   -- due_on, due_odometer or both
   cost_center_id fk | title | due_on? | due_odometer int?
   repeat_months int? | repeat_distance int?
+  amount? + currency? (only shown) | scheduled_item_id?
   last_done_on? | last_done_odometer int?
-  status enum(active,done,snoozed)
+  status enum(active,done) | snoozed_until? | announced_at? | created_by?
 ```
 
 ## J. Budgets and goals
@@ -448,20 +465,31 @@ account of type `custody`.
 ## M. Planning
 
 ```
+forecast_settings [Forecast] T
+  card_payment enum(full,minimum) | with_goals bool | unique(workspace_id)
+
 forecast_scenarios [Planning] T
-  user_id fk | name | adjustments jsonb
+  user_id fk (whose own it is) | name | adjustments jsonb
 
 zakat_profiles [Zakat] T
-  nisab_basis enum(gold,silver) | hawl_starts_on
-  calendar enum(hijri,gregorian) | rules jsonb (which accounts/holdings count)
-  unique(workspace_id)
+  owner_user_id fk | nisab_basis enum(gold,silver) | hawl_starts_on?
+  calendar enum(hijri,gregorian)
+  rules jsonb (accounts/holdings/dues that count against the default)
+  unique(workspace_id, owner_user_id)  -- each member's own, seen by nobody else
 
 zakat_calculations [Zakat] T
-  calculated_on | zakatable_amount | nisab_amount | due_amount
-  breakdown jsonb | paid_transaction_id?
+  owner_user_id fk | calculated_on | due_on | calendar | nisab_basis | currency
+  zakatable_amount | nisab_amount | due_amount | breakdown jsonb
+  unique(workspace_id, owner_user_id, due_on)
+
+zakat_payments [Zakat] T
+  calculation_id fk | transaction_id fk unique
+  amount | currency | base_amount | paid_on | status (as the member saw it last)
+  -- counts while the transaction is posted
 
 calendar_feeds [Calendar] T
-  user_id fk | token unique | include jsonb | revoked_at?
+  user_id fk | member_id fk (goes with the membership) | name
+  include jsonb | shows_amounts bool | token_hash unique
 ```
 
 ## N. Ingestion and integrations
@@ -605,8 +633,11 @@ referrals [Feedback]
 | Contact balance | Open `dues` by direction |
 | Project profitability | Income lines minus expense lines with the `project_id`, optionally minus time cost |
 | Card available limit | Limit, balance owed, remaining installment principal |
+| Card statement (balance, minimum, paid, status) | The posted transactions of the card up to the statement day, and what came in after it |
+| What is left of a loan | The principal of its open occurrences |
 | Safe-to-spend | See architecture section 10 |
 | Budget remaining | Budget amount, plus what is carried over, minus the posted expense lines in the period the member may see |
 | Envelope balance | Allocations plus rollover minus spending |
-| Fuel consumption, cost per km | `asset_logs` between full tanks |
+| Fuel consumption, cost per km | Litres and money between two full tanks over the distance between them, for all such stretches that end in the period. The money only over stretches of which the reader sees all of it |
 | Goal progress | Sum of `goal_contributions`, without those whose transaction is no longer posted |
+| State of an asset reminder | From today and the last odometer of its cost center: coming, due, late, or snoozed until its day |

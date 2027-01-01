@@ -1,0 +1,273 @@
+{
+  "cost_centers": {
+    "nav": "Car",
+    "title": "Car and other things",
+    "add": "Add a car or something else",
+    "add_another": "Add something else",
+    "added": "{name} was added.",
+    "empty": "There is nothing here yet. Add your car, your home or anything else that costs money to run, and see what it takes.",
+    "empty_viewer": "There is nothing here yet.",
+    "gone": "This is not here any more. It may have been deleted.",
+    "no_change": "You may not change this.",
+    "other_cost": "Other cost",
+    "add_cost": "Add a cost",
+    "not_now": "Not now",
+    "close": "Close",
+    "km": "{count} km",
+    "litres": {
+      "one": "{count} litre",
+      "two": "{count} litres",
+      "few": "{count} litres",
+      "many": "{count} litres",
+      "other": "{count} litres"
+    },
+    "odometer": "Odometer",
+    "types": {
+      "vehicle": "Car",
+      "property": "Home",
+      "equipment": "Equipment",
+      "general": "Something else"
+    },
+    "cost": {
+      "title": {
+        "car": "It cost you this year",
+        "other": "It cost you this year"
+      },
+      "each_month": {
+        "car": "lately about {amount} a month, fuel and repairs included",
+        "other": "lately about {amount} a month"
+      },
+      "this_month": {
+        "car": "all of it this month, fuel and repairs included",
+        "other": "all of it this month"
+      },
+      "none": "No cost is recorded for it this year.",
+      "where": "Where it went",
+      "where_empty": "What you record for it shows here, by category."
+    },
+    "fuel": {
+      "per_100": "Fuel for 100 km",
+      "per_km": "Fuel for one km",
+      "no_odometer": "Not written down yet",
+      "missing": {
+        "too_few_full_tanks": "Shows after two full tanks with the odometer",
+        "no_distance": "Shows once you drive between two full tanks",
+        "no_fuel_money": "Shows once you write down what the fuel cost"
+      }
+    },
+    "log": {
+      "action": "Fuel or odometer",
+      "title": "Fuel",
+      "all": "Fuel and odometer",
+      "edit_title": "Change: {what}",
+      "empty": "No fuel is written down yet.",
+      "empty_all": "Nothing is written down yet.",
+      "for": "For what?",
+      "litres": "Litres",
+      "paid": "You paid",
+      "odometer": "Odometer, km",
+      "from": "From",
+      "since": "{distance} since the last time",
+      "was_more": "It was at {distance} the last time",
+      "full": "I filled the tank",
+      "was_full": "full tank",
+      "record": "Record {amount}",
+      "done": "It is written down.",
+      "waiting": "Waits for approval",
+      "part_of": "part of {total}",
+      "more": "More: day, category, note",
+      "more_plain": "More: day, note",
+      "day": "Day",
+      "category_hint": "Leave it empty for fuel: it goes under the category for fuel.",
+      "note": "Note",
+      "note_hint": "Everybody in the workspace can read it.",
+      "expense": "{amount} is recorded as an expense. Its amount and its day are changed there.",
+      "expense_part": "{amount} of an expense of {total} is for this. Its amounts and its day are changed there.",
+      "expense_link": "Open the expense",
+      "missing": {
+        "cost_center": "Choose what it is for.",
+        "both": "Write the litres, the odometer or both.",
+        "litres": "Write the litres as a number, with at most two decimals.",
+        "odometer": "Write whole kilometres, in digits only.",
+        "day_to_come": "Choose today or an earlier day."
+      },
+      "below": "It was at {distance} on {date} already. Write at least that.",
+      "above": "It was only at {distance} on {date}. Write at most that.",
+      "unsure": {
+        "lost": "No answer came back, so it may be written down. Try again as it is: it is not recorded twice. If you want to change something first, look in the list.",
+        "running": "The first attempt is still being saved. Wait a moment, then try again as it is: it is not recorded twice.",
+        "stuck": "Something went wrong on our side, and it may be written down. Look in the list first. If it is not there, record it as a new one.",
+        "look": "Open the list in a new tab",
+        "again": "It is not there, record it"
+      },
+      "remove": {
+        "title": "Delete this entry?",
+        "text": "It no longer counts in the fuel and the odometer. This cannot be undone.",
+        "text_expense": "It no longer counts in the fuel and the odometer. Its expense stays recorded. This cannot be undone.",
+        "cancel": "Cancel the expense of {amount} too",
+        "cancel_hint": "Without this it stays recorded.",
+        "cancel_hint_part": "All of it is cancelled, not only the {amount} that are for this. Without this it stays recorded.",
+        "done": "The entry was deleted.",
+        "done_expense": "The entry was deleted, and its expense is cancelled."
+      }
+    },
+    "reminder": {
+      "title": "Remember",
+      "add": "Add",
+      "added": "We will remember it.",
+      "empty": "Nothing to remember yet.",
+      "empty_car": "Nothing to remember yet. Add the oil change, the licence or the insurance.",
+      "at": "at {distance}",
+      "either": "{date} or {distance}",
+      "in_distance": "in {distance}",
+      "distance_late": "{distance} late",
+      "reached": "now",
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "in_days": {
+        "one": "in {count} day",
+        "two": "in {count} days",
+        "few": "in {count} days",
+        "many": "in {count} days",
+        "other": "in {count} days"
+      },
+      "days_late": {
+        "one": "{count} day late",
+        "two": "{count} days late",
+        "few": "{count} days late",
+        "many": "{count} days late",
+        "other": "{count} days late"
+      },
+      "snoozed": "put off until {date}",
+      "is_done": "Done",
+      "every_months": {
+        "one": "every month",
+        "two": "every {count} months",
+        "few": "every {count} months",
+        "many": "every {count} months",
+        "other": "every {count} months"
+      },
+      "every_distance": "every {distance}",
+      "show_done": "Show what is done",
+      "hide_done": "Hide what is done",
+      "none_done": "Nothing is done yet. What repeats comes back by itself and is not listed here.",
+      "unsure": "No answer came back, so it may not be saved. Save again: it does not count twice.",
+      "facts": {
+        "when": "When",
+        "left": "Time left",
+        "repeats": "Repeats",
+        "amount": "What it may cost",
+        "last": "Last done",
+        "paid_by": "Paid by"
+      },
+      "done": {
+        "action": "It was done",
+        "text": "No money is recorded here. If it cost you something, add that as a cost.",
+        "day": "When was it done?",
+        "odometer_hint": "Leave it empty if it is still at {distance}.",
+        "needs_odometer": "Write the odometer, so that the next time can be worked out.",
+        "save": "Mark as done",
+        "done": "Done.",
+        "next": "Done. The next time: {when}."
+      },
+      "later": {
+        "action": "Later",
+        "text": "It rests until that day, and then comes back as it was.",
+        "day": "Remind me again on",
+        "after_today": "Choose a day after today.",
+        "save": "Put it off",
+        "done": "It was put off."
+      },
+      "form": {
+        "add_title": "Remember something",
+        "edit_title": "Change this reminder",
+        "text": "Choose a day, an odometer, or both: then whichever comes first counts.",
+        "title": "What",
+        "title_hint_car": "Such as: Oil change",
+        "title_hint": "Such as: Check the gas heater",
+        "missing_title": "Write what to remember.",
+        "day": "On this day",
+        "missing_when": "Choose a day, write an odometer, or both.",
+        "again": "Then again",
+        "once": "Only once",
+        "odometer": "At this odometer, km",
+        "distance": "Then again every, km",
+        "distance_hint": "Leave it empty for only once.",
+        "amount": "What it may cost",
+        "amount_hint": "Only to remember. Nothing is recorded.",
+        "add": "Add",
+        "unsure_new": "No answer came back, so it may have been added. Look at the list behind this before you try again."
+      },
+      "remove": {
+        "title": "Delete \"{title}\"?",
+        "text": "We will not remind you of it any more. This cannot be undone.",
+        "done": "The reminder was deleted."
+      }
+    },
+    "form": {
+      "type": "What is it?",
+      "name": "Name",
+      "name_hint": {
+        "vehicle": "Such as: Car",
+        "property": "Such as: Flat in Nasr City",
+        "equipment": "Such as: Generator",
+        "general": "Such as: Summer house"
+      },
+      "missing_name": "Write a name.",
+      "model": "Model",
+      "model_hint": {
+        "vehicle": "Such as: Hyundai Elantra 2020",
+        "other": "Such as its make and year."
+      },
+      "plate": "Plate number",
+      "add": "Add it",
+      "edit_title": "Edit {name}",
+      "unsure_new": "No answer came back, so it may have been added. Look in the list before you try again."
+    },
+    "archive": {
+      "title": "Archived",
+      "empty": "Nothing is archived.",
+      "is": "This is archived. Bring it back to record something for it.",
+      "action": "Archive it",
+      "ask": "Archive \"{name}\"?",
+      "text": "It keeps its records and takes no new ones, and its reminders rest. You can bring it back at any time.",
+      "done": "It was archived.",
+      "restore": "Bring it back",
+      "restored": "It is back."
+    },
+    "remove": {
+      "ask": "Delete \"{name}\"?",
+      "text": "This works only while nothing is recorded for it. Otherwise archive it. It cannot be undone.",
+      "done": "It was deleted."
+    },
+    "picker": {
+      "choose": "Choose",
+      "none": "None",
+      "failed": "The list could not be loaded."
+    },
+    "widget": {
+      "empty": "Nothing to remember right now.",
+      "more": {
+        "one": "and {count} more",
+        "two": "and {count} more",
+        "few": "and {count} more",
+        "many": "and {count} more",
+        "other": "and {count} more"
+      }
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "asset_reminders": "Reminders for the car and other things"
+    }
+  },
+  "errors": {
+    "codes": {
+      "cost_center_in_use": "Something is recorded for this, so it cannot be deleted. Archive it instead.",
+      "cost_center_is_archived": "This is archived now. Bring it back to record something for it.",
+      "reminder_limit_reached": "There are 50 reminders here, and that is the most there can be. Delete one that is done first.",
+      "reminder_is_done": "This is done already.",
+      "transaction_has_log": "This expense belongs to another entry already."
+    }
+  }
+}

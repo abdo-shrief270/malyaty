@@ -374,7 +374,7 @@ it('keeps what repeats: adds it, records a day, pauses and stops it', function (
 });
 
 it('does not know what repeats when that is switched off', function () {
-    Tenants::within($this->workspace, fn () => app(SwitchModule::class)->disable('scheduled'), $this->owner);
+    Tenants::within($this->workspace, fn () => array_map(app(SwitchModule::class)->disable(...), ['planning', 'forecast', 'calendar', 'scheduled']), $this->owner);
     $this->claude->says('Shall I switch it on?');
     say($this, 'My rent is 300 every month');
 

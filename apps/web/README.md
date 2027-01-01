@@ -113,6 +113,9 @@ export default defineNuxtPlugin(() => {
   under "More" (`nav_more`).
 - A widget gets the props `widgetKey` and `size` (`sm`, `md`, `lg` or `full` on the grid) and loads its own data. Name it
   with the message `dashboard.widgets.<key>` in both languages: that is what the member sees when they arrange the home page.
+- `registerWidgetLooks({ key: { hero: true } })` makes a widget the one number the home page opens with, without a card around
+  it (`safe_to_spend`). `tile` is a stat tile that goes with it, `place` how far up a card stands while the member has no order
+  of their own. Without a hero on the page none of it does anything.
 - A quick action has `to`, or `run()` to open something. The first one is the primary tile.
 - `registerTopLine(component)` puts one line over every page under `/app`. One layer has it: Announcements.
 - `registerFirstStep('/app/accounts/start')` says where a new workspace opens. One layer has it: Accounts.

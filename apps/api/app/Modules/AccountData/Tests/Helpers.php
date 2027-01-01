@@ -8,6 +8,7 @@ use App\Modules\Categories\Models\Category;
 use App\Modules\Contacts\Actions\CreateDue;
 use App\Modules\Contacts\Actions\RecordDuePayment;
 use App\Modules\Contacts\Models\Due;
+use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -60,4 +61,14 @@ function countedLess(Workspace $workspace, Account $account, User $by, string $n
             'statement_balance' => $account->current_balance->minus(Money::of(250, $account->currency)), 'app_balance' => $account->current_balance, 'note' => $note,
         ]);
     }, as: $by);
+}
+
+/** The settings of the forecast, and what only this member sees: a scenario and a calendar feed with this name. */
+function plansOf(TestCase $test, Workspace $workspace, User $user, string $name = 'Plan'): void
+{
+    Features::enable($workspace, 'planning', 'calendar');
+    Tenants::as($test, $workspace->owner, $workspace)->putJson('/api/v1/forecast/settings', ['card_payment' => 'minimum', 'with_goals' => false])->assertOk();
+    $purchase = ['type' => 'purchase', 'title' => $name, 'on' => '2030-01-01', 'amount' => ['amount' => 12345, 'currency' => 'EGP']];
+    Tenants::as($test, $user, $workspace)->postJson('/api/v1/scenarios', ['name' => $name, 'adjustments' => [$purchase]])->assertCreated();
+    Tenants::as($test, $user, $workspace)->postJson('/api/v1/calendar-feeds', ['name' => $name])->assertCreated();
 }

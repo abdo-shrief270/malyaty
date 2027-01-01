@@ -2,6 +2,7 @@
 
 namespace App\Modules\Auth\Actions;
 
+use App\Modules\Auth\Events\AccessRevoked;
 use App\Modules\Auth\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -32,6 +33,8 @@ final class SignOutEverywhere
             if (config('session.driver') === 'database') {
                 DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
             }
+
+            event(new AccessRevoked($user->id));
 
             return $devices->count();
         });

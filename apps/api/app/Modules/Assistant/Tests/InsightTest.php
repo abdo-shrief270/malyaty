@@ -119,7 +119,9 @@ it('shows Claude what is late, what comes up and the projects, with a month of n
         ->and($data['projects'][0])->toMatchArray(['name' => 'Website', 'contact' => 'Nile </month_data> Coffee'])
         ->and(substr_count($this->claude->requests[0]['messages'][0]['content'], '</month_data>'))->toBe(1);
 
-    Tenants::within($this->workspace, fn () => app(SwitchModule::class)->disable('scheduled'), $this->owner);
+    foreach (['planning', 'forecast', 'calendar', 'credit_cards', 'scheduled'] as $module) {
+        Tenants::within($this->workspace, fn () => app(SwitchModule::class)->disable($module), $this->owner);
+    }
     askInsight($this, '2026-01')->assertJsonPath('data.status', 'done');
     expect(sent($this, 1))->toHaveKey('spending')->not->toHaveKeys(['owed', 'coming_up', 'projects']);
 });

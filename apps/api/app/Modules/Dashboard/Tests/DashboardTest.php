@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Exceptions;
 beforeEach(function () {
     $this->workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP', 'timezone' => 'Africa/Cairo']);
     // On from the start, and with widgets of their own tests.
-    Features::disable($this->workspace, 'budgets', 'goals');
+    Features::disable($this->workspace, 'budgets', 'goals', 'planning', 'forecast');
     $this->client = fn ($user = null) => Tenants::as($this, $user ?? $this->workspace->owner, $this->workspace);
     $this->widgets = fn (string $query = '', $user = null): array => ($this->client)($user)->getJson('/api/v1/dashboard'.$query)->assertOk()->assertContract()->json('widgets');
     // Widgets of a module that comes later.

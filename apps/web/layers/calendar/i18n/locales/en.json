@@ -1,0 +1,88 @@
+{
+  "calendar": {
+    "title": "Calendar",
+    "close": "Close",
+    "to_phone": "Add to my phone calendar",
+    "still_in": "Still to come in",
+    "still_out": "Still to go out",
+    "next": "Next",
+    "days_of": "Days of {month}",
+    "more": "{count} more",
+    "done": "done",
+    "late": "late",
+    "nothing": "nothing",
+    "entries": {
+      "one": "{count} entry",
+      "two": "{count} entries",
+      "few": "{count} entries",
+      "many": "{count} entries",
+      "other": "{count} entries"
+    },
+    "day_empty": "Nothing on this day.",
+    "day_more": "{count} more on this day.",
+    "day_see": "See them all",
+    "whole_month": "The whole month",
+    "empty": "Nothing in {month}. Your salary, your rent and your bills appear here once you add them.",
+    "empty_viewer": "Nothing in {month}.",
+    "rest_done": "Nothing more is coming this month.",
+    "add": "Add something that repeats",
+    "month": {
+      "label": "Month",
+      "before": "The month before",
+      "after": "The month after",
+      "now": "This month"
+    },
+    "phone": {
+      "title": "Add to my phone calendar",
+      "text": "Your phone calendar then shows what you pay and receive, and keeps itself up to date. It only reads: nothing can be changed from there.",
+      "name": "Name in your calendar",
+      "include": "What to show",
+      "in": "What comes in",
+      "out": "What goes out",
+      "dues": "What people owe you and what you owe",
+      "amounts": "Show the amounts",
+      "amounts_why": "Off at first: the company that runs your calendar app, and whoever gets the address, would read them.",
+      "make": "Make the address",
+      "missing_include": "Choose at least one.",
+      "missing_name": "Give it a name.",
+      "ready": {
+        "title": "Your address is ready",
+        "text": "We show it only now. Keep it to yourself: whoever has it can read this calendar.",
+        "label": "Address of the calendar",
+        "open": "Open in my calendar",
+        "copy": "Copy the address",
+        "copied": "Copied.",
+        "not_copied": "We could not copy it. Select it and copy it yourself.",
+        "how": "If nothing opens, copy it and add it in your calendar app as a calendar from the internet (\"subscribe\", \"from URL\").",
+        "done": "I have it"
+      },
+      "list": "Addresses you made",
+      "none": "You made none yet.",
+      "password": "When you change your password, all of them stop working and you make new ones.",
+      "shows": "Shows {what}",
+      "with_amounts": "with amounts",
+      "without_amounts": "without amounts",
+      "made": "made {date}",
+      "short": {
+        "in": "money in",
+        "out": "money out",
+        "dues": "dues"
+      },
+      "revoke": "Switch off",
+      "revoke_of": "Switch off: {name}",
+      "revoke_title": "Switch off \"{name}\"?",
+      "revoke_text": "Its address stops working, and your phone calendar gets no more news. You can make a new one at any time.",
+      "revoked": "Switched off.",
+      "lost": "No answer came back. If \"{name}\" is in the list below, its address was made, but it cannot be shown any more: switch it off and make a new one."
+    }
+  },
+  "activity": {
+    "actions": {
+      "calendar_feed": {
+        "created": "Made an address for a phone calendar",
+        "updated": "Changed an address for a phone calendar",
+        "deleted": "Switched off an address for a phone calendar"
+      }
+    }
+  }
+}

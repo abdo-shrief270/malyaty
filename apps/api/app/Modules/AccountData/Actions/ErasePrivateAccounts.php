@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Removes the private accounts a user has in the workspaces of others, with everything recorded in them.
  *
- * Four kinds of private transactions are also part of something shared: one that pays a due, one recorded for a repeating
- * item of everybody, one that was put aside for a goal, and one whose other side is on an account of somebody else. Without
+ * Five kinds of private transactions are also part of something of others: one that pays a due or the zakat of somebody else, one recorded for a
+ * repeating item of everybody, one that was put aside for a goal, and one whose other side is on an account of somebody else. Without
  * them the due would no longer be paid and the transfer would come from nowhere. Of those the amount and the day stay, which the others see already, on an
  * account without a name that nobody can open; what it was for goes.
  *
@@ -38,6 +38,8 @@ final class ErasePrivateAccounts
     {
         $accounts = fn (): Builder => DB::table('accounts')->where('workspace_id', $workspaceId)->where('owner_user_id', $userId);
         $entries = fn (): Builder => DB::table('transactions')->where('transactions.workspace_id', $workspaceId)->whereIn('transactions.account_id', $accounts()->select('id'));
+        // A certificate of everybody that paid into an account which was hidden later. A holding is locked before its account.
+        DB::table('holdings')->where('workspace_id', $workspaceId)->whereIn('payout_account_id', $accounts()->select('id'))->update(['payout_account_id' => null]);
         $accounts()->orderBy('id')->lockForUpdate()->pluck('id');
 
         $this->deleteFiles($workspaceId, $entries);
@@ -46,14 +48,22 @@ final class ErasePrivateAccounts
         $this->shared($workspaceId, $entries);
         DB::table('reconciliations')->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->delete();
 
+        foreach (['card_rewards', 'card_statements', 'credit_cards'] as $ofCards) {
+            DB::table($ofCards)->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->delete();
+        }
+
         // What was hidden after it was chosen for a goal. The contributions of a deleted goal count nowhere.
         DB::table('savings_goals')->where('workspace_id', $workspaceId)->whereIn('account_id', $accounts()->select('id'))->update(['account_id' => null]);
         DB::table('goal_contributions')->where('workspace_id', $workspaceId)->whereIn('transaction_id', $entries()->select('transactions.id'))
             ->whereIn('goal_id', DB::table('savings_goals')->where('workspace_id', $workspaceId)->whereNotNull('deleted_at')->select('id'))->delete();
 
+        // What was filled in and when is everybody's and stays, without the money, which the others never saw.
+        DB::table('asset_logs')->where('workspace_id', $workspaceId)->whereIn('transaction_id', $entries()->select('transactions.id'))->update(['transaction_id' => null]);
+
         $entries()
             ->whereNotExists(fn (Builder $part) => $part->from('goal_contributions')->whereColumn('goal_contributions.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $payment) => $payment->from('due_payments')->whereColumn('due_payments.transaction_id', 'transactions.id'))
+            ->whereNotExists(fn (Builder $zakat) => $zakat->from('zakat_payments')->whereColumn('zakat_payments.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $day) => $day->from('scheduled_occurrences')->whereColumn('scheduled_occurrences.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $side) => $side->from('transactions as other')
                 ->whereColumn('other.transfer_group_id', 'transactions.transfer_group_id')
@@ -95,7 +105,10 @@ final class ErasePrivateAccounts
         $ofItems(fn (Builder $items) => $items->whereNotNull('deleted_at'))->whereIn('transaction_id', $entries()->select('transactions.id'))->delete();
         // It was not confirmed yet, and now nobody could: the others decide about the day again.
         $days()->where('status', 'open')->whereIn('transaction_id', $entries()->select('transactions.id'))->update(['transaction_id' => null, 'needs_person' => true]);
-        DB::table('scheduled_items')->where('workspace_id', $workspaceId)->where('owner_user_id', $userId)->delete();
+        $theirs = DB::table('scheduled_items')->where('workspace_id', $workspaceId)->where('owner_user_id', $userId);
+        // From when it was still shared.
+        DB::table('asset_reminders')->where('workspace_id', $workspaceId)->whereIn('scheduled_item_id', $theirs->clone()->select('id'))->update(['scheduled_item_id' => null]);
+        $theirs->delete();
     }
 
     /**

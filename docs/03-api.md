@@ -95,12 +95,14 @@ exchange-rates             GET /exchange-rates?on=, PUT|DELETE /exchange-rates/o
 ```
 scheduled-items            CRUD + POST /scheduled-items/{id}/pause | /resume
                            POST /scheduled-items/preview   (schedule before saving)
-                           POST /scheduled-items/{id}/early-settle   (later, with loans)
+                           POST /scheduled-items/{id}/early-settle   (loans and instalments)
+                           a `purchase_id` is voided and becomes instalments; deleting the item removes that debt
 scheduled-occurrences      GET (filter by range, status)
                            POST /scheduled-occurrences/{id}/confirm | /skip | /reopen
-credit-cards               GET/PUT /accounts/{id}/card
-card-statements            GET /accounts/{id}/statements, GET /card-statements/{id}
-card-rewards               CRUD under /accounts/{id}/rewards
+credit-cards               GET /cards, GET/PUT /accounts/{id}/card
+                           GET/POST /accounts/{id}/card/suggestions   (fees and interest)
+card-statements            GET /accounts/{id}/statements
+card-rewards               GET, POST /accounts/{id}/rewards, DELETE /accounts/{id}/rewards/{reward}
 ```
 
 ### Net worth and people
@@ -109,12 +111,12 @@ card-rewards               CRUD under /accounts/{id}/rewards
 holdings                   CRUD + POST /holdings/{id}/valuations
 metal-prices               GET /metal-prices?on=, PUT /metal-prices/override
 GET /net-worth             current breakdown
-GET /net-worth/history
+GET /net-worth/history     ?months=12, worked out, no snapshots
 loans                      thin wrapper: GET, POST /loans (creates a due of kind loan + transaction),
                            GET /loans/{id}, POST /loans/{id}/cancel; paid back at /dues/{id}/settle
 people-balances            GET: who owes what, dues of all kinds together
 shared-expenses            CRUD, of a new expense or one that is recorded
-zakat                      GET/PUT /zakat/profile, POST /zakat/calculate,
+zakat                      GET /zakat (today's estimate), GET/PUT /zakat/profile, POST /zakat/calculate,
                            GET /zakat/calculations, POST /zakat/calculations/{id}/pay
 ```
 
@@ -133,16 +135,16 @@ time-entries               CRUD
 ### Planning
 
 ```
-cost-centers               CRUD + GET /cost-centers/{id}/summary
-asset-logs                 CRUD under /cost-centers/{id}/logs
-asset-reminders            CRUD under /cost-centers/{id}/reminders + POST .../{id}/done
+cost-centers               CRUD + GET /cost-centers/{id}/summary?from=&to=
+asset-logs                 GET POST /cost-centers/{id}/logs   PATCH DELETE .../{log}?cancel_transaction=   (POST can record the expense)
+asset-reminders            GET POST /cost-centers/{id}/reminders   PATCH DELETE .../{reminder} + POST .../done   .../snooze
 budgets                    CRUD + GET /budgets/status?month=   PUT /budgets/category-limits
 envelopes                  GET/PUT /envelopes?month=
 PUT  /workspace/budget-mode
 goals                      CRUD + GET POST /goals/{id}/contributions   DELETE /goals/{id}/contributions/{contribution}
 GET  /dashboard            widget data for the caller's layout
-GET  /forecast?months=     GET /safe-to-spend
-scenarios                  CRUD + GET /scenarios/{id}/forecast
+GET  /forecast?months=&variable=   GET /safe-to-spend   GET/PUT /forecast/settings
+scenarios                  CRUD + GET /scenarios/{id}/forecast   POST /scenarios/preview
 GET  /debt-plan?method=snowball|avalanche&extra=
 GET  /calendar?from=&to=
 calendar-feeds             CRUD; public GET /ics/{token}

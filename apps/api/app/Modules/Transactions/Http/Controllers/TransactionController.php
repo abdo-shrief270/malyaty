@@ -18,6 +18,7 @@ use App\Modules\Transactions\Http\Requests\VoidTransactionRequest;
 use App\Modules\Transactions\Http\Resources\TransactionResource;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\EntryInput;
+use App\Modules\Transactions\Support\ManyRows;
 use App\Modules\Transactions\Support\TransactionTotals;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,12 +35,13 @@ final class TransactionController
 
         $transactions = $request->filter(Transaction::query()->visibleTo((string) $this->context->userId()));
 
-        return CursorPage::respond(
+        // The page too: with a filter over the lines or tags it reads as many rows as the sums.
+        return ManyRows::read(fn () => CursorPage::respond(
             TransactionResource::load(clone $transactions)->orderByDesc('occurred_on'),
             $request,
             TransactionResource::class,
             ['totals' => $totals->of($transactions)],
-        );
+        ));
     }
 
     public function show(string $id): TransactionResource

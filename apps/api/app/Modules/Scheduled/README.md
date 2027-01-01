@@ -1,7 +1,7 @@
 # Scheduled
 
-What repeats: a salary, rent, subscriptions, other income and expenses, and bills whose amount changes (WP-201, the first
-part). The endpoints are in `/packages/contracts/openapi/scheduled.yaml`. Module `scheduled`, not core: it is on for a workspace that is
+What repeats: a salary, rent, subscriptions, other income and expenses, bills whose amount changes, and what is paid in parts:
+loans, instalments and a gam'eya (WP-201). The endpoints are in `/packages/contracts/openapi/scheduled.yaml`. Module `scheduled`, not core: it is on for a workspace that is
 made now (`Entitlements\Support\PersonaDefaults`), and everybody else switches it on in Features.
 
 **Item** (`scheduled_items`): what, how much, from or into which account, and a `Schedule`. **Occurrence**
@@ -34,6 +34,30 @@ made now (`Entitlements\Support\PersonaDefaults`), and everybody else switches i
 - **Only the plan is here.** Changing an amount changes the days nothing was recorded for. Deleting an item cancels what still
   waits and leaves what was recorded.
 
+## What is paid in parts
+
+`ScheduledItem::PLANS`: `loan`, `installment`, `card_installment`, `gameya`. Each has an end, and `Support\Plan` knows every payment from the terms
+alone. The preview shows them and saving writes them, all at once and not 18 months ahead, so both say the same.
+
+- **Whole minor units, and the parts add up** (`Support\LoanParts`, BcMath). `flat`: interest on the whole principal for the whole time, and both are
+  spread evenly. `reducing`: equal payments, each with the interest of what is left, rounded half up. The last payment takes the rest. A period is a part
+  of a year: 12 months, 52 weeks, 365 days. A rate for which rounding would decide the payments is refused.
+- **What counts.** The principal of a loan is money that changes hands: it is in the categories of PeopleLedger that do not count (they are there while
+  that module is off, too), and the interest is a line of its own that does. A gam'eya is saving, in and out, in `gameya_paid` and `gameya_received`, which
+  do not count either. All of these categories are made when the module is switched on (or by the daily job, for who had it before): one that appeared with the first payment would
+  tell the others of a loan or a gam'eya in a private account. Instalments are spending, month by month, in the category of the item, and the fee of the bank is a second line.
+- **The terms are fixed from the first payment on** that is recorded, waits or was skipped. Before that a change makes all days anew. Somebody who pays
+  another amount pays more interest, or more to the bank, never more principal, and never less than it: that is so for loans and instalments. The transaction
+  of such a payment keeps its amount (a `TransactionHold`): the amount is given when it is confirmed.
+- **Owed is what is open.** `Actions\SettleEarly` records one transaction for all of it, on the first open payment; the others are skipped with
+  `settled_with_id`. Without an amount it is `plan.to_settle`: what is left, with the interest of payments whose day has come and the fee of a card. Cancelling that transaction opens all of them. A payment that somebody skips is not owed here any more.
+- **A pause does not skip what is owed.** After it those days are overdue.
+- **The direction is that of the occurrence**, not of the item: the turn of a gam'eya comes in while the item goes out.
+- **A purchase on a card can become instalments** (`purchase_id`): it is cancelled and its amount is divided (`Support\Purchase`). One with a project, a cost center or a department is
+  refused, because a payment has none, and one that is split over categories needs one that is chosen. **Deleting the item removes the debt**: what was not paid by then is owed nowhere
+  any more, and the purchase stays cancelled. Record it again by hand.
+- **Money that was borrowed** and arrives is not recorded: that transaction is added by hand.
+
 ## Lock order
 
 1. accounts, transactions, and the contact, category and tags of a transaction, inside `TransactionBook::together()`
@@ -43,7 +67,8 @@ made now (`Entitlements\Support\PersonaDefaults`), and everybody else switches i
 
 So an occurrence is read **without** the turn before its transaction is made, and looked at again in `ScheduledBook::tie()`. If
 something was different: `409 occurrence_changed`, and nothing is recorded. After `takeTurn()` lock no account and no transaction.
-Whoever takes back more than one transaction locks them all first (`Actions\DeleteScheduledItem`).
+Whoever takes back more than one transaction locks them all first (`Actions\DeleteScheduledItem`). `Actions\SettleEarly` also records its own before it cancels those that wait, because the first
+one that is cancelled takes the turn. A system category that may be missing all the same is asked for before all of this (`Support\EntryLines`).
 One exception: when an account is hidden or shared, `FollowAccount` has the turn while Transactions changes the transactions of that
 account. Everybody else who wants those holds the account first, which is locked then.
 
@@ -54,10 +79,12 @@ account. Everybody else who wants those holds the account first, which is locked
 | Need | Use |
 |---|---|
 | Something that repeats (a certificate's payouts) | `Actions\CreateScheduledItem::handle([...])`, as the body of `POST /scheduled-items` with a `Money`. It checks no permission |
-| What is coming (forecast, calendar) | `ScheduledOccurrence::query()->visibleTo($user)->unrecorded()->expected()`. What waits with a transaction is left out, because that has a day of its own |
+| What is coming (forecast, calendar) | `ScheduledOccurrence::query()->visibleTo($user)->unrecorded()->expected()`. What waits with a transaction is left out, because that has a day of its own. Go by the `direction` of the occurrence |
+| What is still owed on loans and instalments (net worth, a debt plan) | `Support\OpenDebt::of($userId)`: for each item what is left, what is to pay by today, its rate, the next payment and the last day. `::owedOn($userId, $days)`: what was left on days that passed |
+| What instalments keep of the limit of a card | `Support\OpenDebt::keptOnCards($accountIds)` |
 | Tell somebody (WP-603) | `Events\ScheduledDue` and `Events\ScheduledPosted`, once for each occurrence, after the commit, with ids. Nobody listens yet |
 
 ## Later
 
-Loans with interest, gam'eya, card instalments, early settlement, reminders before the day, projects and cost centers on an
-item, and an item in another currency than its account.
+Reminders before the day, projects and cost centers on an item, an item in another currency than its account, and a rate that
+changes during a loan.

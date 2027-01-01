@@ -1,0 +1,416 @@
+# Credit cards (WP-301): what the bank agreed on, statements, what is still to pay, and what the bank adds to it.
+#
+# A card is an account of the type `credit_card`; its settings are optional. A purchase is an expense on it and paying it is a transfer to
+# it, both in transactions.yaml. Instalments are scheduled items of the kind `card_installment` (scheduled.yaml): read those of a
+# card with `GET /scheduled-items?filter[kind]=card_installment&filter[account_id]=`.
+#
+# The app closes a statement on the statement day in the timezone of the workspace. It adds up like this:
+#
+#   balance   everything the card owes at the end of the statement day, what was left over from before included. Instalments are in it
+#             once their payment is recorded.
+#   paid      everything that came onto the card after that day (transfers, refunds), up to the balance. As a balance includes the ones before
+#             it, a payment always pays the oldest first.
+#
+# Both follow the transactions, whenever they are recorded or changed. Once a statement is paid in full, the app remembers its balance: what is
+# recorded for its days later is in the next statement, and does not open it again. If the payment is voided, or one that had paid a statement before it, the
+# statement follows the transactions again.
+#
+# A card is seen by whoever sees its account, and a private one by its owner only. `credit_cards.view` reads. Settings and rewards take
+# `credit_cards.manage`, or the right to change the account. Recording a fee takes `transactions.create`. Nothing is ever recorded by itself.
+openapi: 3.1.0
+info:
+  title: Credit cards
+  version: 1.0.0
+paths:
+  /cards:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listCards
+      summary: The cards of the caller, with what is to pay and what is left of the limit
+      description: Needs `credit_cards.view`. All of them, in the order of the accounts, without the archived ones.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Card" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /accounts/{id}/card:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, description: The account., schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showCard
+      summary: One card
+      description: Needs `credit_cards.view`. `404` for an account that is no credit card. An archived one is still shown.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CardResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: saveCard
+      summary: Set what the bank agreed on
+      description: >-
+        See `can.update`. Replaces all settings; what is not sent has its default. The last statement day that has passed is closed at once, unless the
+        account was opened after it. Another statement day counts from the next statement on. Another day to pay and another least also change the last
+        statement while it is not paid; the ones before it stay.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CardSettingsInput" } } }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CardResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /accounts/{id}/statements:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, description: The account., schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: listCardStatements
+      summary: The statements of a card
+      description: >-
+        Needs `credit_cards.view`. Cursor-paginated, the newest first. What was bought since the last one is at
+        `GET /transactions` with the account and the days of `open_period`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/CardStatement" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /accounts/{id}/card/suggestions:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, description: The account., schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: listCardSuggestions
+      summary: What the bank has probably added
+      description: >-
+        Needs `credit_cards.view`. Worked out from the settings, for the last statement whose day to pay has passed: a `late_fee` when less than the least was
+        paid by that day, and `interest` for a month on what was left then. An `annual_fee` in its month. One that is recorded is not
+        suggested again, unless its transaction is voided.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/CardSuggestion" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      operationId: recordCardSuggestion
+      summary: Record one of them
+      description: Needs `credit_cards.view` and `transactions.create`. An expense on the card, in the system category for it. Once for each statement and kind.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { $ref: "#/components/schemas/CardSuggestionKind" }
+                statement_id: { type: [string, "null"], description: "That of the suggestion. Needed for `late_fee` and `interest`." }
+                amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What the bank really took. The suggested amount when it is not sent." }
+                occurred_on: { type: string, format: date, description: "Not after today, which it is when it is not sent." }
+      responses:
+        "201":
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [transaction_id, status]
+                    additionalProperties: false
+                    properties:
+                      transaction_id: { $ref: "#/components/schemas/Ulid" }
+                      status: { type: string, enum: [posted, pending], description: "`pending` when a rule of the workspace holds it back." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `suggestion_gone`: it is recorded already, or is not suggested any more. `idempotency_in_progress`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`. `exchange_rate_missing` (`details.base`, `details.quote`, `details.on`). `balance_out_of_range`. `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /accounts/{id}/rewards:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, description: The account., schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: listCardRewards
+      summary: The rewards a card gave
+      description: Needs `credit_cards.view`. Cursor-paginated, the newest day first. A log only, it moves no money.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/CardReward" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: addCardReward
+      summary: Write down a reward
+      description: See `can.update` of the card. Money that came in for it is a transaction of its own.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, value]
+              properties:
+                kind: { $ref: "#/components/schemas/CardRewardKind" }
+                value: { type: integer, minimum: 1, maximum: 999999999999999, description: "Minor units of the card's currency for `cashback`, a number of points for `points`." }
+                earned_on: { type: string, format: date, description: "Not after today, which it is when it is not sent." }
+                note: { type: [string, "null"], maxLength: 200 }
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: "#/components/schemas/CardReward" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`idempotency_in_progress`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`. `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /accounts/{id}/rewards/{reward}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, description: The account., schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: reward, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    delete:
+      operationId: removeCardReward
+      summary: Take a reward off the log
+      description: See `can.update` of the card.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    CardPercent: { type: string, pattern: '^\d{1,3}(\.\d{1,4})?$', description: "Percent, as a decimal string." }
+    CardRewardKind: { type: string, enum: [cashback, points] }
+    CardSuggestionKind: { type: string, enum: [late_fee, interest, annual_fee] }
+    CardDay: { type: integer, minimum: 1, maximum: 31, description: "Of the month. A shorter month has its last day." }
+    CardSettingsInput:
+      type: object
+      required: [limit, statement_day, due_day]
+      properties:
+        limit: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "More than zero, in the currency of the account, as every amount here." }
+        statement_day: { $ref: "#/components/schemas/CardDay" }
+        due_day: { $ref: "#/components/schemas/CardDay" }
+        min_payment_percent: { allOf: [{ $ref: "#/components/schemas/CardPercent" }], default: "5", description: "The least to pay, of the balance of a statement. More than 0 and at most 100, with two decimals." }
+        monthly_interest_rate: { allOf: [{ $ref: "#/components/schemas/CardPercent" }], default: "0", description: "At most 99.9999." }
+        annual_fee: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Zero when it is not sent. One above zero needs `annual_fee_month`." }
+        annual_fee_month: { type: [integer, "null"], minimum: 1, maximum: 12 }
+        late_fee: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Zero when it is not sent. }
+        cash_advance_fee_percent: { allOf: [{ $ref: "#/components/schemas/CardPercent" }], default: "0", description: "To look up. At most 100, with two decimals." }
+        reward_type: { type: string, enum: [none, cashback, points], default: none }
+        reward_rate: { allOf: [{ $ref: "#/components/schemas/CardPercent" }], default: "0", description: "For `cashback` percent of what is spent. At most 99.9999." }
+    CardSettings:
+      type: object
+      required: [limit, statement_day, due_day, min_payment_percent, monthly_interest_rate, annual_fee, annual_fee_month, late_fee, cash_advance_fee_percent, reward_type, reward_rate]
+      additionalProperties: false
+      properties:
+        limit: { $ref: "#/components/schemas/Money" }
+        statement_day: { $ref: "#/components/schemas/CardDay" }
+        due_day: { $ref: "#/components/schemas/CardDay" }
+        min_payment_percent: { $ref: "#/components/schemas/CardPercent" }
+        monthly_interest_rate: { $ref: "#/components/schemas/CardPercent" }
+        annual_fee: { $ref: "#/components/schemas/Money" }
+        annual_fee_month: { type: [integer, "null"] }
+        late_fee: { $ref: "#/components/schemas/Money" }
+        cash_advance_fee_percent: { $ref: "#/components/schemas/CardPercent" }
+        reward_type: { type: string, enum: [none, cashback, points] }
+        reward_rate: { $ref: "#/components/schemas/CardPercent" }
+    Card:
+      type: object
+      required: [account, settings, used, kept, available, to_pay, overdue, open_period, can]
+      additionalProperties: false
+      properties:
+        account:
+          type: object
+          required: [id, name, institution, last_four, currency, visibility, is_archived]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+            institution: { type: [string, "null"] }
+            last_four: { type: [string, "null"] }
+            currency: { type: string }
+            visibility: { type: string, enum: [workspace, private] }
+            is_archived: { type: boolean }
+        settings:
+          description: Null until somebody sets them. There are no statements then, and nothing to pay is known.
+          anyOf:
+            - { $ref: "#/components/schemas/CardSettings" }
+            - { type: "null" }
+        used: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What the card owes now. Zero when more was paid than it owed." }
+        kept: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Instalments that are still to come. The bank keeps them from the limit." }
+        available: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "The limit without what the card owes and without `kept`. Below zero when the limit is passed, and above it when more was paid than the card owed. Null without settings." }
+        to_pay:
+          description: Of the last statement, with everything that was left over before it. Null when nothing is left to pay.
+          anyOf:
+            - type: object
+              required: [statement_id, amount, minimum, due_on, days_left]
+              additionalProperties: false
+              properties:
+                statement_id: { $ref: "#/components/schemas/Ulid" }
+                amount: { $ref: "#/components/schemas/Money" }
+                minimum: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "The least that can be paid. Zero when that much was paid already." }
+                due_on: { type: string, format: date }
+                days_left: { type: integer, description: "0 today, below zero when the day has passed." }
+            - { type: "null" }
+        overdue: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "What is left of a statement that is `overdue`. It is a part of `to_pay`." }
+        open_period:
+          description: Since the last statement. Null without settings.
+          anyOf:
+            - type: object
+              required: [from, closes_on, spent, estimated_cashback]
+              additionalProperties: false
+              properties:
+                from: { type: string, format: date }
+                closes_on: { type: string, format: date, description: The day of the next statement. }
+                spent: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Everything that went off the card. }
+                estimated_cashback: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Of what was bought less refunds, without bank fees and transfers. Never below zero. Null when the card gives none." }
+            - { type: "null" }
+        can:
+          type: object
+          required: [update, pay, buy, record_fee]
+          additionalProperties: false
+          properties:
+            update: { type: boolean, description: "The settings and the rewards. An archived card has to be restored before its settings change." }
+            pay: { type: boolean, description: "Record a transfer to it." }
+            buy: { type: boolean, description: "Record a purchase on it. Instalments take `scheduled.create` as well." }
+            record_fee: { type: boolean }
+    CardResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/Card" }
+    CardStatement:
+      type: object
+      required: [id, period_start_on, period_end_on, due_on, balance, minimum, paid, left, status, paid_on]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        period_start_on: { type: string, format: date }
+        period_end_on: { type: string, format: date, description: The statement day. }
+        due_on: { type: string, format: date }
+        balance: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What the card owed at the end of that day. Below zero when more was paid than it owed." }
+        minimum: { $ref: "#/components/schemas/Money" }
+        paid: { $ref: "#/components/schemas/Money" }
+        left: { $ref: "#/components/schemas/Money" }
+        status:
+          type: string
+          enum: [open, partial, paid, overdue]
+          description: "`overdue`: the day to pay has passed and not even the least was paid. With the least paid it is `partial`. One with nothing to pay is `paid`."
+        paid_on: { type: [string, "null"], format: date, description: The day of the payment that paid the last of it. }
+    CardSuggestion:
+      type: object
+      required: [kind, statement_id, amount]
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/CardSuggestionKind" }
+        statement_id: { type: [string, "null"], description: Null for the `annual_fee`. }
+        amount: { $ref: "#/components/schemas/Money" }
+    CardReward:
+      type: object
+      required: [id, kind, value, earned_on, note]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        kind: { $ref: "#/components/schemas/CardRewardKind" }
+        value: { type: integer, description: "Minor units for `cashback`, points for `points`." }
+        earned_on: { type: string, format: date }
+        note: { type: [string, "null"] }
+    CardDueWidget:
+      type: object
+      description: "The data of the widget `card_due`: cards with something to pay, the first day first."
+      required: [cards, count]
+      additionalProperties: false
+      properties:
+        cards: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/Card" } }
+        count: { type: integer, description: "How many there are, also the ones that are not in the list." }

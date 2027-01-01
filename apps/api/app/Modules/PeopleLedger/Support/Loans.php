@@ -57,6 +57,23 @@ final class Loans
     }
 
     /**
+     * The days on which the money moved, of the loans whose money a member sees.
+     *
+     * @param  list<string>  $dueIds
+     * @return array<string, string> Y-m-d by the id of the due
+     */
+    public static function daysOf(string $userId, array $dueIds): array
+    {
+        $ids = array_combine(array_map(self::reference(...), $dueIds), $dueIds);
+        $days = [];
+        foreach (Transaction::query()->visibleTo($userId)->where('source', Transaction::MANUAL)->whereIn('source_ref', array_keys($ids))->toBase()->get(['source_ref', 'occurred_on']) as $row) {
+            $days[$ids[$row->source_ref]] = (string) $row->occurred_on;
+        }
+
+        return $days;
+    }
+
+    /**
      * Reads the transactions of all these loans at once, for transactionOf().
      *
      * @param  iterable<Due>  $loans

@@ -43,7 +43,7 @@ it('says the type of the account too', function () {
         ['account.created:type=credit_card', 'account.created:type=bank,currency=foreign', 'account.created:type=bank,currency=base'],
     ));
 
-    expect(($this->post)(['type' => 'credit_card']))->toBe(['fx_cards'])
+    expect(($this->post)(['type' => 'credit_card']))->toEqualCanonicalizing(['credit_cards', 'fx_cards'])
         ->and(($this->post)(['type' => 'bank']))->toBe(['fx_base_banks'])
         ->and(($this->post)(['type' => 'bank', 'currency' => 'USD']))->toEqualCanonicalizing(['multi_currency', 'fx_foreign_banks']);
 });
