@@ -27,7 +27,10 @@ class SafeToSpendHero extends ConsumerWidget {
     final accounts = ref.watch(accountsProvider).value;
     // With nothing to count, a zero would say that there is no money.
     if (accounts != null && !accounts.fromCache && accounts.inUse.isEmpty) return const _NoAccount();
-    void retry() => ref.invalidate(safeLoaderProvider);
+    // The chart beside it is from the same moment.
+    void retry() => ref
+      ..invalidate(safeLoaderProvider)
+      ..invalidate(forecastLoaderProvider);
     return switch (ref.watch(safeProvider)) {
       AsyncValue(value: final answer?) => _Spend(answer, onRetry: retry),
       AsyncValue(:final error?) => LoadError(error, onRetry: retry),

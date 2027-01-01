@@ -361,7 +361,7 @@ class _MonthTable extends StatelessWidget {
               ].join(strings.t('common.list_separator')),
               excludeSemantics: true,
               child: _row([
-                Text(words.month(row.month), style: AppText.body),
+                Text(words.shortMonth(row.month), style: AppText.body),
                 figure(row.moneyIn),
                 figure(row.moneyOut),
                 figure(row.balance, isStrong: true),

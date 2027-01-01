@@ -403,7 +403,7 @@ class _ChartPainter extends CustomPainter {
     final places = [
       for (final mark in marks) Offset(x(mark.index, plot), _y((mark.isSecond ? second! : first)[mark.index], plot)),
     ];
-    final taken = <Rect>[];
+    final taken = <Rect>[for (final place in places) Rect.fromCircle(center: place, radius: 6)];
     for (final (index, mark) in marks.indexed) {
       final place = places[index];
       final words = mark.text;
@@ -414,10 +414,11 @@ class _ChartPainter extends CustomPainter {
         size.width - text.width,
       );
       Rect at(double top) => Rect.fromLTWH(left, top, text.width, text.height);
-      // Under the lowest day there is nothing of its own line. Where there is no room, or the words of the other one are,
-      // it goes up.
+      // Under the lowest day there is nothing of its own line. Where there is no room, or the dot or the words of the other
+      // one are, it goes further down, or up.
       final spots = [
-        if (!mark.isSecond || marks.length == 1 || place.dy >= places.first.dy) at(place.dy + 6),
+        if (!mark.isSecond || marks.length == 1 || place.dy >= places.first.dy)
+          for (var down = 0; down <= 1; down++) at(place.dy + 6 + down * text.height),
         for (var up = 1; up <= 3; up++) at(place.dy - 6 - up * text.height),
       ];
       final spot = spots.firstWhere(

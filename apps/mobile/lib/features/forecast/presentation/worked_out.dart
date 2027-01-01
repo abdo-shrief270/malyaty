@@ -125,7 +125,10 @@ class _Line extends StatelessWidget {
                 child: Text(label, style: isSum ? AppText.rowTitle : AppText.body.copyWith(color: AppColors.muted)),
               ),
               const SizedBox(width: AppSpacing.md),
-              Flexible(flex: 2, child: MoneyText(amount)),
+              Expanded(
+                flex: 2,
+                child: Align(alignment: AlignmentDirectional.centerEnd, child: MoneyText(amount)),
+              ),
             ],
           ),
         ),

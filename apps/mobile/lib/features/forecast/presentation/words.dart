@@ -108,8 +108,13 @@ class AheadWords {
   }
 
   /// `February`, with its year when that is another one. [month] is `YYYY-MM`.
-  String month(String month) {
-    final name = strings.t('month.${int.parse(month.substring(5, 7))}');
+  String month(String month) => _month(month, 'month');
+
+  /// `Feb`, where there is little room.
+  String shortMonth(String month) => _month(month, 'date.month');
+
+  String _month(String month, String months) {
+    final name = strings.t('$months.${int.parse(month.substring(5, 7))}');
     return month.startsWith(today.substring(0, 4)) ? name : '$name ${month.substring(0, 4)}';
   }
 
