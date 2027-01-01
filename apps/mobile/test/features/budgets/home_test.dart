@@ -79,6 +79,7 @@ void main() {
     h.container.read(budgetChangesProvider.notifier).reload();
     await tester.pumpAndSettle();
     expect(byKey('home-budget-project-shop'), findsOneWidget);
+    expect(byKey('home-budget-costCenter-c'), findsNothing, reason: 'there are no cost centers here');
     expect(find.text(t('budgets.projects.unnamed')), findsNothing);
   });
 

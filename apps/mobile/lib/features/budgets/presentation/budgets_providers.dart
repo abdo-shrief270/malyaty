@@ -4,6 +4,7 @@ import '../../../core/api/api_failure.dart';
 import '../../../core/api/json.dart';
 import '../../../core/session/session_providers.dart';
 import '../../categories/categories_feature.dart' show CategoryList, categoriesProvider;
+import '../../cost_centers/cost_centers_feature.dart' show costCenterChangesProvider, costCenterProvider;
 import '../../currency/currency_feature.dart' show isoDay;
 import '../../goals/goals_feature.dart' show goalChangesProvider;
 import '../../projects/projects_feature.dart'
@@ -57,8 +58,9 @@ void _followPlan(Ref ref) {
     ..listen(transactionChangesProvider, (_, _) => again())
     // What is put aside counts as savings.
     ..listen(goalChangesProvider, (_, _) => again())
-    // The limit of a project that is deleted goes with it.
+    // The limit of what is deleted goes with it.
     ..listen(projectChangesProvider, (_, _) => again())
+    ..listen(costCenterChangesProvider, (_, _) => again())
     ..listen(categoriesProvider, weak: true, (before, now) {
       final (last, next) = (before?.value, now.value);
       if (last != null && next != null && _categoriesAsShown(last) != _categoriesAsShown(next)) again();
@@ -142,17 +144,28 @@ final monthPlanProvider = Provider.autoDispose.family<AsyncValue<Loaded<MonthPla
 );
 
 // ---------------------------------------------------------------------------------------------------------------
-// The names of projects
+// The names of projects, cars and other things
 
-/// What a project is called: [name] is null for one the member cannot see, and while it loads. [failed] when it could not
-/// be asked for.
-({String? name, bool isLoading, bool failed}) projectNameOf(WidgetRef ref, String id) {
-  if (!ref.watch(canProvider('projects.view'))) return (name: null, isLoading: false, failed: false);
-  final project = ref.watch(projectProvider(id));
-  final error = project.hasValue ? null : project.error;
+/// Whether the member sees what such a limit is for. Without that nobody could say which one it is.
+bool seesScope(WidgetRef ref, LimitScope scope) => ref.watch(
+  canProvider(switch (scope) {
+    LimitScope.project => 'projects.view',
+    LimitScope.costCenter => 'cost_centers.view',
+  }),
+);
+
+/// What the thing a limit is for is called: [name] is null for one the member cannot see, and while it loads. [failed] when
+/// it could not be asked for.
+({String? name, bool isLoading, bool failed}) scopeNameOf(WidgetRef ref, LimitScope scope, String id) {
+  if (!seesScope(ref, scope)) return (name: null, isLoading: false, failed: false);
+  final AsyncValue<String> found = switch (scope) {
+    LimitScope.project => ref.watch(projectProvider(id)).whenData((loaded) => loaded.value.name),
+    LimitScope.costCenter => ref.watch(costCenterProvider(id)).whenData((loaded) => loaded.value.name),
+  };
+  final error = found.hasValue ? null : found.error;
   return (
-    name: project.value?.value.name,
-    isLoading: !project.hasValue && error == null,
+    name: found.value,
+    isLoading: !found.hasValue && error == null,
     failed: error != null && error is! NotFoundFailure && error is! ForbiddenFailure,
   );
 }

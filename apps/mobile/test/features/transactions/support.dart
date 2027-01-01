@@ -71,6 +71,7 @@ Map<String, dynamic> lineJson(
   String? note,
   String? currency,
   String? project,
+  String? costCenter,
 }) => {
   'id': id,
   'position': 0,
@@ -79,7 +80,7 @@ Map<String, dynamic> lineJson(
   'base_amount': money(amount),
   'project_id': project,
   'department_id': null,
-  'cost_center_id': null,
+  'cost_center_id': costCenter,
   'note': note,
 };
 

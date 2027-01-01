@@ -59,7 +59,8 @@ void toTheTop(BuildContext context) {
   }
 }
 
-/// The way to what was spent between two days: in a category, without one, or on a project. Null when the member may not
+/// The way to what was spent between two days: in a category, without one, on a project or on a
+/// car or another thing. Null when the member may not
 /// see transactions.
 VoidCallback? spentLink(
   BuildContext context,
@@ -67,6 +68,7 @@ VoidCallback? spentLink(
   ({String from, String to}) days, {
   PlanCategory? category,
   Named? project,
+  Named? costCenter,
 }) => !ref.watch(canProvider('transactions.view'))
     ? null
     : () => unawaited(
@@ -76,8 +78,9 @@ VoidCallback? spentLink(
             type: TransactionType.expense,
             status: TransactionStatus.recorded,
             category: category == null ? null : (id: category.id, name: category.name),
-            withoutCategory: category == null && project == null,
+            withoutCategory: category == null && project == null && costCenter == null,
             project: project,
+            costCenter: costCenter,
             from: days.from,
             to: days.to,
           ),

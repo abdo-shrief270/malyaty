@@ -26,6 +26,7 @@ export 'domain/transaction.dart'
 export 'presentation/entry_form_screen.dart' show addTransaction, moveMoneyInto;
 export 'presentation/entry_links.dart'
     show EntryHolder, EntryPart, EntrySplitter, entryHoldersProvider, entrySplitterProvider;
+export 'presentation/entry_cost_centers.dart' show entryCostCentersDoorProvider, pickedCostCentersProvider;
 export 'presentation/entry_projects.dart' show EntryProjects, entryProjectsDoorProvider;
 export 'presentation/parts.dart'
     show

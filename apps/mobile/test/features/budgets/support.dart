@@ -188,10 +188,11 @@ class BudgetHarness extends WorkHarness {
     String? to,
     bool rollover = false,
     List<int> thresholds = const [80, 100],
+    String scope = 'project',
   }) => {
     ...limit(project, amount, rollover: rollover, thresholds: thresholds),
     'id': id,
-    'scope_type': 'project',
+    'scope_type': scope,
     'category': null,
     'period': to == null ? 'monthly' : 'total',
     'starts_on': from ?? '$thisMonth-01',
@@ -365,6 +366,7 @@ class BudgetHarness extends WorkHarness {
         to: body['ends_on'] as String?,
         rollover: body['rollover'] as bool,
         thresholds: (body['alert_thresholds'] as List).cast(),
+        scope: body['scope_type'] as String,
       ),
     ];
     _knowsLimit(id);

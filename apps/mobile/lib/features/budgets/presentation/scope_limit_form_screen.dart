@@ -8,6 +8,7 @@ import '../../../core/api/api_failure.dart';
 import '../../../core/api/json.dart';
 import '../../../core/privacy/balance_visibility.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../cost_centers/cost_centers_feature.dart' show pickCostCenter;
 import '../../currency/currency_feature.dart' show AmountField, currenciesProvider, pickDay;
 import '../../projects/projects_feature.dart'
     show
@@ -30,25 +31,34 @@ import 'alert_switches.dart';
 import 'budgets_providers.dart';
 import 'parts.dart';
 
-/// Opens the form for a limit of a project, in the [currency] of the workspace. Gives the new limit. It needs
+/// Opens the form for a limit of what [scope] says, in the [currency] of the workspace. Gives the new limit. It needs
 /// `budgets.create`. [now] is the month that runs in the workspace: a limit for every month begins with it.
-Future<Budget?> addProjectLimit(BuildContext context, {required String currency, required String now}) =>
-    _open(context, _LimitForm(currency: currency, month: now));
-
-/// Changes [budget] of the project called [name], or deletes it. [month] is the one it was opened from.
-Future<Budget?> changeProjectLimit(
+Future<Budget?> addScopeLimit(
   BuildContext context,
+  LimitScope scope, {
+  required String currency,
+  required String now,
+}) => _open(context, _LimitForm(scope: scope, currency: currency, month: now));
+
+/// Changes [budget] of what is called [name], or deletes it. [month] is the one it was opened from.
+Future<Budget?> changeScopeLimit(
+  BuildContext context,
+  LimitScope scope,
   Budget budget, {
   required String month,
   required String name,
-}) => _open(context, _LimitForm(currency: budget.amount.currency, budget: budget, month: month, name: name));
+}) => _open(
+  context,
+  _LimitForm(scope: scope, currency: budget.amount.currency, budget: budget, month: month, name: name),
+);
 
 Future<Budget?> _open(BuildContext context, _LimitForm form) =>
     Navigator.of(context).push(MaterialPageRoute<Budget>(builder: (_) => OwnerGuard(child: form)));
 
 class _LimitForm extends ConsumerStatefulWidget {
-  const _LimitForm({required this.currency, required this.month, this.budget, this.name = ''});
+  const _LimitForm({required this.scope, required this.currency, required this.month, this.budget, this.name = ''});
 
+  final LimitScope scope;
   final String currency;
   final Budget? budget;
 
@@ -63,7 +73,7 @@ class _LimitForm extends ConsumerStatefulWidget {
 class _LimitFormState extends ConsumerState<_LimitForm> {
   /// The limit as the phone knows it: a try that got no answer brings a newer one.
   late Budget? _budget = widget.budget;
-  Named? _project;
+  Named? _for;
   late BudgetPeriod _period = widget.budget?.period ?? BudgetPeriod.monthly;
   late Money? _amount = widget.budget?.amount;
   late String? _from = _isTotal ? widget.budget?.startsOn : null;
@@ -86,7 +96,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
   static const _days = {'starts_on', 'ends_on'};
 
   bool get _isTotal => _period == BudgetPeriod.total;
-  Object get _typed => (_project, _period, _amount, _from, _to, _near, _used, _carry);
+  Object get _typed => (_for, _period, _amount, _from, _to, _near, _used, _carry);
 
   @override
   void initState() {
@@ -109,8 +119,8 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
   }
 
   Json get _new => {
-    'scope_type': 'project',
-    'scope_id': _project!.id,
+    'scope_type': widget.scope.api,
+    'scope_id': _for!.id,
     'period': _period.name,
     'amount': _amount!.toJson(),
     'rollover': !_isTotal && _carry,
@@ -130,14 +140,14 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
     };
   }
 
-  /// After a try that got no answer: two limits for one project never share a day, so one that is just like this is this
+  /// After a try that got no answer: two limits for one thing never share a day, so one that is just like this is this
   /// one.
   Future<Budget?> _findSaved(BudgetsApi api, Json wanted) async {
     try {
       return (await api.limits())
           .where(
             (budget) =>
-                budget.isProject &&
+                budget.scope == widget.scope.api &&
                 budget.scopeId == wanted['scope_id'] &&
                 budget.period.name == wanted['period'] &&
                 mapEquals(budget.amount.toJson(), asJson(wanted['amount'])) &&
@@ -154,14 +164,18 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
   /// The limit as the API has it now. [known] is false when it gave no answer, and then nobody knows whether it is there.
   Future<({bool known, Budget? budget})> _latest(ProviderContainer container) async {
     final plan = await planNow(container, widget.month);
-    final budget = plan?.projects.map((item) => item.budget).where((one) => one.id == _budget!.id).firstOrNull;
+    final budget = plan
+        ?.limitsFor(widget.scope)
+        .map((item) => item.budget)
+        .where((one) => one.id == _budget!.id)
+        .firstOrNull;
     return (known: plan != null, budget: budget);
   }
 
   Map<String, String> _missing() {
     final day = context.t('budgets.projects.pick_day');
     return {
-      if (_budget == null && _project == null) 'scope_id': context.t('budgets.projects.missing'),
+      if (_budget == null && _for == null) 'scope_id': context.t('budgets.${widget.scope.words}.missing'),
       'amount': ?(_unreadable ? context.t('amount.number') : amountProblem(context.strings, _amount)),
       if (_isTotal) ...{
         if (_from == null) 'starts_on': day,
@@ -194,7 +208,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
     bool isHere() => container.read(workOwnerProvider) == owner;
     void done(Budget saved) {
       if (!isHere()) return;
-      messages.say(messages.strings.t(budget == null ? 'budgets.projects.added' : 'common.saved'));
+      messages.say(messages.strings.t(budget == null ? 'budgets.${widget.scope.words}.added' : 'common.saved'));
       if (mounted) closePage(context, saved);
     }
 
@@ -270,9 +284,17 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
     }
   }
 
-  Future<void> _pickProject() async {
-    final picked = await pickProject(context, currentId: _project?.id);
-    if (picked != null && mounted) _change(const {'scope_id'}, () => _project = (id: picked.id, name: picked.name));
+  Future<void> _pick() async {
+    final Named? picked;
+    switch (widget.scope) {
+      case LimitScope.project:
+        final project = await pickProject(context, currentId: _for?.id);
+        picked = project == null ? null : (id: project.id, name: project.name);
+      case LimitScope.costCenter:
+        final costCenter = await pickCostCenter(context, currentId: _for?.id);
+        picked = costCenter == null ? null : (id: costCenter.id, name: costCenter.name);
+    }
+    if (picked != null && mounted) _change(const {'scope_id'}, () => _for = picked);
   }
 
   Future<void> _pickDay({required bool isFirst}) async {
@@ -299,7 +321,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
       saving: _busy != null,
       child: AppPage(
         title: budget == null
-            ? context.t('budgets.projects.add_title')
+            ? context.t('budgets.${widget.scope.words}.add_title')
             : context.t('budgets.projects.edit_title', {'name': isolate(widget.name)}),
         bottom: Column(
           mainAxisSize: MainAxisSize.min,
@@ -311,7 +333,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
               WorkError(_error, fields: _fields, tried: WorkTried.save, codes: budgetCodes),
             if (mayChange)
               AppButton(
-                key: const Key('project-limit-save'),
+                key: Key('${widget.scope.key}-save'),
                 label: context.t(budget == null ? 'budgets.projects.add' : 'common.save'),
                 loading: _busy == 'save',
                 onPressed: _busy == null ? _save : null,
@@ -327,7 +349,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
               if (budget?.canDelete ?? false) ...[
                 const SectionGap(factor: 1.5),
                 AppButton(
-                  key: const Key('project-limit-delete'),
+                  key: Key('${widget.scope.key}-delete'),
                   label: context.t('budgets.projects.remove'),
                   kind: AppButtonKind.danger,
                   icon: LucideIcons.trash2,
@@ -354,12 +376,12 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
         AppListCard(
           children: [
             PickRow(
-              key: const Key('limit-project'),
-              title: context.t('budgets.projects.project'),
-              value: _project?.name,
-              none: context.t('budgets.projects.pick_project'),
+              key: Key('limit-${widget.scope.api}'),
+              title: context.t('budgets.${widget.scope.words}.one'),
+              value: _for?.name,
+              none: context.t('budgets.${widget.scope.words}.pick'),
               error: partError(_error, 'scope_id'),
-              onPick: _pickProject,
+              onPick: _pick,
             ),
           ],
         ),

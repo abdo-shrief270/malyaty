@@ -197,8 +197,19 @@ class Budget {
   final bool canUpdate;
   final bool canDelete;
 
-  bool get isProject => scope == 'project';
   bool get isTotal => period == BudgetPeriod.total;
+}
+
+/// What a limit beside the plan can be for. [words] is where its sentences are, and [key] what its widgets begin with.
+enum LimitScope {
+  project('project', words: 'projects', key: 'project-limit'),
+  costCenter('cost_center', words: 'cost_centers', key: 'cost-center-limit');
+
+  const LimitScope(this.api, {required this.words, required this.key});
+
+  final String api;
+  final String words;
+  final String key;
 }
 
 /// A limit with what became of it in a month.
@@ -375,14 +386,14 @@ class MonthPlan {
       if (item.budget.category != null) item,
   ];
 
-  List<BudgetMonth> get projects => [
+  List<BudgetMonth> limitsFor(LimitScope scope) => [
     for (final item in budgets)
-      if (item.budget.isProject) item,
+      if (item.budget.scope == scope.api) item,
   ];
 }
 
 /// What one of the rows of the home widget is about.
-enum PlanRowType { category, group, project }
+enum PlanRowType { category, group, project, costCenter }
 
 /// A row of the home widget: a part of the plan that is close to its end.
 class WidgetRow {
@@ -408,11 +419,11 @@ class WidgetPlan {
     perDay: moneyOrNull(json['per_day']),
     rows: [
       for (final item in asJsonList(json['rows']))
-        // A cost center has no page that says what it is called.
         if (const {
               'category': PlanRowType.category,
               'budget_group': PlanRowType.group,
               'project': PlanRowType.project,
+              'cost_center': PlanRowType.costCenter,
             }[item['type']]
             case final type?)
           WidgetRow(
