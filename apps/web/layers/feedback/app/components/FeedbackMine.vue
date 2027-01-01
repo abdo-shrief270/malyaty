@@ -58,7 +58,7 @@ defineExpose({
         <li v-for="item in list.items.value" :key="item.id" class="flex flex-col gap-1.5 py-3" :data-feedback-id="item.id">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="text-row break-words text-ink" dir="auto">{{ item.title }}</p>
+              <p class="text-row break-words text-ink"><bdi>{{ item.title }}</bdi></p>
               <p class="text-caption text-muted">
                 {{ t(`feedback.kinds.${item.kind}`) }} · {{ formatDate(item.created_at, locale) }}<template v-if="item.is_public"> · {{ t('feedback.mine.public', { count: formatCount(item.votes, locale) }) }}</template>
               </p>

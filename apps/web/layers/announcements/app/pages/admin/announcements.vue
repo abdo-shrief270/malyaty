@@ -112,6 +112,7 @@ async function send(publish: boolean): Promise<void> {
   }
   // Only what was changed: the seconds of a moment, for one, are not in the form.
   const body = { ...(item ? Object.fromEntries(changed.value.map((key) => [key, all[key]])) : all), ...(publish === item?.is_published ? {} : { is_published: publish }) }
+  const sent = { ...draft }
   sending.value = publish ? 'publish' : 'draft'
   let missing = false
   const { ok, value } = await save.run(async () => {
@@ -128,7 +129,7 @@ async function send(publish: boolean): Promise<void> {
   if (ok) {
     if (item) replace(value.data)
     else list.items.value = [value.data, ...list.items.value]
-    open(null)
+    done(value.data, sent)
     toasts.success(t(`announcements.admin.done.${!publish ? 'draft' : item?.is_published ? 'saved' : value.data.state === 'planned' ? 'planned' : 'published'}`))
   } else if (missing) {
     without(item!.id)
@@ -138,6 +139,13 @@ async function send(publish: boolean): Promise<void> {
     const now = found(item?.id)
     if (now) adopt(now)
   }
+}
+/** The form is free for the next one, unless it was typed on while it was sent: that is a change of what is saved now. */
+function done(saved: AdminAnnouncement, sent: Draft): void {
+  if (keys.every((key) => draft[key] === sent[key])) return open(null)
+  const now = typed(saved)
+  for (const key of keys) if (draft[key] === sent[key]) draft[key] = now[key]
+  editing.value = saved
 }
 /** What was typed stays, as a new one. */
 function adoptNothing(): void {
@@ -305,7 +313,7 @@ const isPublished = computed(() => editing.value?.is_published ?? false)
     </div>
 
     <UiConfirmDialog v-model:open="removing" :title="t('announcements.admin.delete_title')" :message="t('announcements.admin.delete_text')" :confirm-label="t('announcements.admin.delete')" danger :pending="remove.pending.value" :error="removeError" @confirm="removeIt">
-      <p class="text-body font-semibold break-words text-ink" dir="auto">{{ toRemove ? announcementText(toRemove, locale) : '' }}</p>
+      <p class="text-body font-semibold break-words text-ink"><bdi>{{ toRemove ? announcementText(toRemove, locale) : '' }}</bdi></p>
     </UiConfirmDialog>
     <UnsavedQuestion :guard="guard" />
   </div>

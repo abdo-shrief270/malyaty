@@ -42,6 +42,7 @@ async function send(): Promise<void> {
     element.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
     return
   }
+  const typed = { title: title.value, body: body.value }
   const { ok, value } = await form.run(async () => {
     try {
       const sent = { kind: kind.value, title: title.value.trim(), body: body.value.trim() || null, page: origin.value, workspace_id: workspaces.currentId.value }
@@ -54,8 +55,9 @@ async function send(): Promise<void> {
   // It may be there all the same: the list tells.
   if (isLost.value) emit('lost')
   if (!ok) return
-  title.value = ''
-  body.value = ''
+  // What was typed meanwhile stays.
+  if (title.value === typed.title) title.value = ''
+  if (body.value === typed.body) body.value = ''
   checked.value = false
   toasts.success(t('feedback.form.sent'))
   emit('sent', value)

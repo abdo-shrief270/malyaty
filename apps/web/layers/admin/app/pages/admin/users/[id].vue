@@ -119,7 +119,7 @@ const workspaceColumns = computed(() => [
       <div v-else class="flex flex-col gap-[22px]">
         <UiPageHeader :title="user.name" class="!mb-0">
           <template #actions>
-            <UiButton variant="secondary" icon="mail" :to="`mailto:${user.email}`" data-testid="write">{{ t('admin.users.write', { name: shortName }) }}</UiButton>
+            <UiButton variant="secondary" icon="mail" :to="emailHref(user.email)" data-testid="write">{{ t('admin.users.write', { name: shortName }) }}</UiButton>
             <UiButton v-if="user.can.impersonate" icon="circle-user" data-testid="impersonate" @click="askImpersonate">{{ t('admin.impersonate.action', { name: shortName }) }}</UiButton>
           </template>
         </UiPageHeader>

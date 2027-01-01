@@ -6,7 +6,7 @@ import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { noActivity } from '../../analytics/tests/fixtures/analytics'
 import * as admin from './fixtures/admin'
 import { AdminApi, RIGHT_CODE } from './support/admin-api'
-import { click, confirm, dialog, plain, type View } from './support/view'
+import { click, confirm, dialog, holdBack, plain, type View } from './support/view'
 
 const { hardNavigate } = vi.hoisted(() => ({ hardNavigate: vi.fn() }))
 mockNuxtImport('hardNavigate', () => hardNavigate)
@@ -93,6 +93,18 @@ describe('the support note', () => {
     expect(toasts(view)).toContain('Note saved.')
   })
 
+  it('takes nothing away that was typed while it was saved', async () => {
+    const view = await open(saraPath, new AdminApi())
+    await field(view).setValue('Mostly here')
+    const letThrough = holdBack('PUT', `${saraApi}/note`)
+    await save(view)
+    // What was there before, typed again on purpose.
+    await field(view).setValue('Asked for a logo on the invoice.')
+    await letThrough()
+    expect((field(view).element as HTMLTextAreaElement).value).toBe('Asked for a logo on the invoice.')
+    expect(view.get('save-note').attributes('disabled')).toBeUndefined()
+  })
+
   it('removes it when it is saved empty', async () => {
     const api = new AdminApi()
     const view = await open(saraPath, api)
@@ -151,6 +163,13 @@ describe('what a user does', () => {
     expect(view.get('first-steps').get('[data-step="first_transaction"]').text()).toBe('First transactionNot yet')
     expect(view.get('write').attributes('href')).toBe('mailto:sara@example.com')
     expect(plain(view.get('write').text())).toBe('Write to Sara')
+  })
+
+  it('writes to the address as it is, whatever is in it', async () => {
+    const api = new AdminApi()
+    api.users = api.users.map((user) => (user.id === admin.ids.sara ? { ...user, email: 'sara?bcc=all&100%@example.com' } : user))
+    const view = await open(saraPath, api)
+    expect(view.get('write').attributes('href')).toBe('mailto:sara%3Fbcc%3Dall%26100%25@example.com')
   })
 
   it('has words for somebody who was never here', async () => {

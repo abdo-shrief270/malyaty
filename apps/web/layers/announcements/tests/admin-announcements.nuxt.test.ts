@@ -3,7 +3,7 @@ import { useRouter } from '#imports'
 import { fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { RIGHT_CODE } from '../../admin/tests/support/admin-api'
-import { click, confirm, dialog, type View } from '../../admin/tests/support/view'
+import { click, confirm, dialog, holdBack, type View } from '../../admin/tests/support/view'
 import * as data from './fixtures/announcements'
 import { AdminAnnouncementsApi } from './support/announcements-api'
 
@@ -33,6 +33,9 @@ describe('the announcements in the panel', () => {
     expect(flat(row(view, data.ids.planned).text())).toContain('Freelance accounts · 1 Jan 2027')
     // A draft that is there in one language only is called by that.
     expect(row(view, data.ids.draft).text()).toContain('التقارير أسرع الآن')
+    // At the start of its row, as the others.
+    expect(row(view, data.ids.draft).get('p bdi').text()).toBe('التقارير أسرع الآن')
+    expect(row(view, data.ids.draft).find('[dir="auto"]').exists()).toBe(false)
     expect(row(view, data.ids.draft).text()).not.toContain('seen by')
     expect(row(view, data.ids.work).find('[data-testid="end"]').exists()).toBe(true)
     expect(row(view, data.ids.planned).find('[data-testid="end"]').exists()).toBe(false)
@@ -104,6 +107,24 @@ describe('the announcements in the panel', () => {
     await click(view, 'save-draft')
     expect(api.calls('PATCH', `${LIST}/${data.ids.work}`)[1]!.body).toEqual({ is_published: false })
     expect(row(view, data.ids.work).text()).toContain('Draft')
+  })
+
+  it('keeps what is typed while it is saved, as a change of what was saved', async () => {
+    const api = new AdminAnnouncementsApi()
+    const view = await open(page, api)
+    await field(view, 'text_en').setValue('Hello')
+    await field(view, 'audience').setValue('freelance')
+    const letThrough = holdBack('POST', LIST)
+    await click(view, 'save-draft')
+    await field(view, 'text_en').setValue('Hello again')
+    await letThrough()
+    expect(valueOf(view, 'text_en')).toBe('Hello again')
+    expect(valueOf(view, 'audience')).toBe('freelance')
+    await click(view, 'save-draft')
+    expect(api.calls('POST', LIST)).toHaveLength(1)
+    const [saved] = api.announcements
+    expect(api.calls('PATCH', `${LIST}/${saved!.id}`)[0]!.body).toEqual({ text_en: 'Hello again' })
+    expect(valueOf(view, 'text_en')).toBe('')
   })
 
   it('asks before another one takes the place of what was typed', async () => {

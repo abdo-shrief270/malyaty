@@ -3,6 +3,7 @@ import { useRouter } from '#imports'
 import { FakeApi, fail } from '../../../tests/support/fake-api'
 import { impersonation } from '../../../tests/fixtures/data'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
+import { holdBack } from '../../admin/tests/support/view'
 import { appPageName } from '../app/utils/feedback'
 import * as data from './fixtures/feedback'
 import { withFeedback } from './support/feedback-api'
@@ -83,6 +84,18 @@ describe('writing to us', () => {
     expect((view.wrapper.get('input[name="title"]').element as HTMLInputElement).value).toBe('Lost on the way')
   })
 
+  it('empties only what was sent', async () => {
+    const api = withFeedback(new FakeApi())
+    const view = await open(path, api)
+    const letThrough = holdBack('POST', '/feedback')
+    await write(view, 'It is slow', 'On my phone.')
+    await view.wrapper.get('input[name="title"]').setValue('Another thing')
+    await letThrough()
+    expect((view.wrapper.get('input[name="title"]').element as HTMLInputElement).value).toBe('Another thing')
+    expect((view.wrapper.get('textarea[name="body"]').element as HTMLTextAreaElement).value).toBe('')
+    expect(view.get('mine').text()).toContain('It is slow')
+  })
+
   it('asks before typed words go away', async () => {
     const view = await open(path, withFeedback(new FakeApi()))
     await view.wrapper.get('input[name="title"]').setValue('Half a tho')
@@ -100,6 +113,18 @@ describe('writing to us', () => {
     for (const none of ['feedback-form', 'vote', 'delete']) expect(view.find(none).exists()).toBe(false)
     expect(view.get('ideas').text()).toContain('Import from my bank file')
   })
+})
+
+it('keeps a title in the other language at the start of its row', async () => {
+  const api = withFeedback(new FakeApi())
+  api.ideas = [{ ...data.ideas[0]!, title: 'ميزانية مشتركة' }]
+  api.mine = [{ ...data.mine[0]!, title: 'التواريخ مقطوعة' }]
+  const view = await open(path, api)
+  for (const [list, title] of [['ideas', 'ميزانية مشتركة'], ['mine', 'التواريخ مقطوعة']] as const) {
+    const block = view.get(list).get('li p')
+    expect(block.get('bdi').text()).toBe(title)
+    expect(block.attributes('dir')).toBeUndefined()
+  }
 })
 
 describe('ideas of others', () => {
