@@ -238,8 +238,7 @@
         "closed": "Closed"
       },
       "plan": {
-        "title": "Plan and usage",
-        "current": "On the plan {plan}",
+        "title": "Plan of {name}",
         "change_to": "Change to",
         "choose": "Choose a plan",
         "action": "Change the plan",
@@ -247,7 +246,8 @@
         "confirm_title": "Put {name} on the plan {plan}?",
         "confirm_text": "It takes effect at once. Features the new plan does not include go off until a plan includes them again. No data is deleted.",
         "done": "{name} is on the plan {plan} now.",
-        "same": "{name} was on the plan {plan} already."
+        "same": "{name} was on the plan {plan} already.",
+        "name": "{plan} plan"
       },
       "modules": {
         "text": "What the workspace uses. Turning a feature off hides it for every member and never deletes its data.",

@@ -94,7 +94,7 @@ export function useAttention() {
         const { workspaces = 0, metrics = [] } = load.data.value ?? {}
         if (!workspaces) return []
         // Of what: `Messages to Claude: 3 · Storage: 1`. One workspace can be close to more than one.
-        const caption = metrics.map((row) => t('admin.audit.value', { name: labels.metricName(row.metric), value: labels.count(row.workspaces) })).join(' · ')
+        const caption = metrics.map((row) => t('admin.audit.value', { name: isolate(labels.metricName(row.metric)), value: labels.count(row.workspaces) })).join(' · ')
         return [{ key: 'limits', icon: Gauge, title: labels.plural('admin.attention.limits', workspaces), caption, to: linkTo('workspaces') && localePath({ path: ADMIN_SECTION_PATHS.workspaces, query: { near_limit: 'true' } }) }]
       },
     }

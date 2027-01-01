@@ -54,7 +54,7 @@ describe('workspaces', () => {
     expect(plain(dialog(view).text())).toContain('Put متجر النور on the plan Pro?')
     await confirm(view)
     expect(api.calls('PUT', `${at}/plan`)[0]?.body).toEqual({ plan_id: admin.ids.pro })
-    expect(plain(view.wrapper.text())).toContain('On the plan Pro')
+    expect(plain(view.wrapper.text())).toContain('Pro plan')
   })
 
   it('says when the owner closed it, and until when it can come back', async () => {

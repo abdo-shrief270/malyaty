@@ -19,6 +19,8 @@ const rows = computed(() => record.data.value?.data ?? [])
 const total = computed(() => record.data.value?.meta.workspaces ?? 0)
 // The API gives no list of all plans here. A core feature is in every one of them.
 const plans = computed(() => [...new Set(rows.value.flatMap((module) => module.plans))])
+// The one the admin reads first.
+const languages = computed<Locale[]>(() => (locale.value === 'ar' ? ['ar', 'en'] : ['en', 'ar']))
 const paused = computed(() => rows.value.filter((module) => module.pause))
 
 // Who used what is counted by another part of the API, so the page is there without it too.
@@ -133,7 +135,7 @@ async function resume(module: AdminModule): Promise<void> {
         <li v-for="module in paused" :key="module.key" class="flex flex-col items-start gap-1.5 py-4 first:pt-0" :data-paused="module.key">
           <p class="text-row font-semibold text-ink">{{ labels.moduleName(module.key) }}</p>
           <p class="text-caption text-muted">{{ module.pause!.by ? t('admin.modules.paused_by', { when: labels.recent(module.pause!.since), name: isolate(module.pause!.by.name) }) : t('admin.modules.paused_since', { when: labels.recent(module.pause!.since) }) }}</p>
-          <p v-for="language in (['ar', 'en'] as const)" :key="language" class="w-full text-body break-words text-ink" :lang="language" :dir="language === 'ar' ? 'rtl' : 'ltr'">{{ module.pause!.message[language] }}</p>
+          <p v-for="language in languages" :key="language" class="w-full text-body break-words text-ink"><span class="text-caption text-muted">{{ t(`admin.modules.words.${language}`) }}: </span><bdi :lang="language">{{ module.pause!.message[language] }}</bdi></p>
           <UiButton variant="secondary" size="sm" class="mt-1 bg-ground!" :disabled="busy !== null" :data-testid="`words-${module.key}`" @click="ask(module)">{{ t('admin.modules.words.change') }}<span class="sr-only">: {{ labels.moduleName(module.key) }}</span></UiButton>
         </li>
       </ul>

@@ -5,5 +5,7 @@
 export function isAnswerLost(error: unknown): boolean {
   // Not from the API at all: its answer broke off, or was empty.
   if (!isApiError(error)) return true
+  // A refusal with a 503: the feature is paused, and nothing was done.
+  if (error.is('module_paused')) return false
   return error.is('network_error', 'invalid_response') || error.status >= 500
 }

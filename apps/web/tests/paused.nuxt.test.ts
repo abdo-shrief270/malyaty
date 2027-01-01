@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { useCapabilities, useRouter, useUnsavedGuard, useWorkspaceApi } from '#imports'
+import { isAnswerLost, useCapabilities, useRouter, useUnsavedGuard, useWorkspaceApi } from '#imports'
 import * as data from './fixtures/data'
 import { fail, FakeApi } from './support/fake-api'
 import { addMessages, isolateTests, open, settle } from './support/nuxt'
@@ -105,5 +105,14 @@ describe('a page of a paused feature', () => {
     const api = start({ ...data.pausedCapabilities, modules: { ...data.pausedCapabilities.modules, fx_ledger: { state: 'unavailable', reason: 'plan' } } })
     const view = await open('/en/app/fx-paused', api)
     expect(view.find('paused-page').exists()).toBe(false)
+  })
+
+  it('is a refusal, not an answer that got lost: nothing was saved', async () => {
+    const api = start()
+    await open('/en/app/fx-paused', api)
+    api.on('POST', '/fx', fail(503, 'module_paused')).on('POST', '/fy', fail(503, 'server_error'))
+    const lost = (path: string) => useWorkspaceApi().post(path).then(() => false, isAnswerLost)
+    expect(await lost('/fx')).toBe(false)
+    expect(await lost('/fy')).toBe(true)
   })
 })

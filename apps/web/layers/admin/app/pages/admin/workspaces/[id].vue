@@ -167,7 +167,7 @@ const memberKind = (member: AdminWorkspaceMember) => (member.status === 'active'
 
         <div class="grid items-start gap-[22px] xl:grid-cols-[3fr_2fr]">
           <div class="flex min-w-0 flex-col gap-[22px]">
-            <UiCard :title="t('admin.workspaces.plan.current', { plan: isolate(workspace.plan.name) })">
+            <UiCard :title="t('admin.workspaces.plan.name', { plan: isolate(workspace.plan.name) })">
               <template #action>
                 <UiButton variant="secondary" size="sm" class="bg-ground!" :aria-expanded="planEditing" data-testid="change-plan-open" @click="planEditing = !planEditing">{{ t('admin.workspaces.plan.action') }}</UiButton>
               </template>

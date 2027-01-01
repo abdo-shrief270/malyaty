@@ -87,7 +87,7 @@ onMounted(() => element.value?.querySelector<HTMLElement>(row.value?.allowance ?
 <template>
   <UiCard :title="t('admin.workspaces.give.title')" :description="t('admin.workspaces.give.text')" data-testid="give">
     <form ref="element" class="flex flex-col gap-3.5" novalidate autocomplete="off" @submit.prevent="give">
-      <div class="grid items-start gap-3.5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr]">
+      <div class="grid items-start gap-3.5 sm:grid-cols-2 lg:grid-cols-[5fr_4fr_4fr]">
         <UiSelect v-model="metric" name="metric" :label="t('admin.workspaces.give.what')" :options="metricOptions" :disabled="change.pending.value" />
         <div class="flex items-start gap-2">
           <UiInput v-model="draft.amount" class="min-w-0 flex-1" name="amount" inputmode="decimal" dir="ltr" required :label="amountLabel" :error="problemOf('amount')" />
