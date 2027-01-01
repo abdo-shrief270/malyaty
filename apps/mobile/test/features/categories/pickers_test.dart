@@ -60,10 +60,7 @@ void main() {
           tester,
           (context) => pickCategory(context, kind: CategoryKind.expense, currentId: current),
           prepare: (api) => api.json('GET /categories', {
-            'data': [
-              categoryJson('food', 'الطعام'),
-              categoryJson('lent', 'سلف', system: 'lent', counted: false),
-            ],
+            'data': [categoryJson('food', 'الطعام'), categoryJson('lent', 'سلف', system: 'lent', counted: false)],
           }),
         );
         expect(row('food'), findsOneWidget);
