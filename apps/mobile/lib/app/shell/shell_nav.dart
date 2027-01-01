@@ -86,12 +86,11 @@ List<HomeSection> buildHomeLayout(Capabilities capabilities, FeatureIndex featur
   final known = capabilities.widgets.where((w) => features.homeWidget(w.key) != null).toList();
   final hero = known.where((w) => w.key == features.hero).firstOrNull;
   final others = [...known.where((w) => w != hero)];
-  final tile = '${hero?.key}.tile';
   final widgets = [
     ?hero,
     // Alone it would leave half of the row empty.
-    if (hero != null && others.firstOrNull?.size == 'sm' && features.homeWidget(tile) != null)
-      WidgetEntry(key: tile, size: 'sm'),
+    if (hero != null && others.firstOrNull?.size == 'sm' && features.homeWidget(FeatureIndex.heroTileKey) != null)
+      const WidgetEntry(key: FeatureIndex.heroTileKey, size: 'sm'),
     ...others,
   ];
   final actions = capabilities.quickActions.where((key) => features.quickAction(key) != null).toList();

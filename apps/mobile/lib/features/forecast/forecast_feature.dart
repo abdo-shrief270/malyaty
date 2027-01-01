@@ -22,9 +22,9 @@ final forecastFeature = Feature(
   strings: const {'ar': forecastAr, 'en': forecastEn},
   screens: {'forecast': (_) => const AheadScreen()},
   hero: 'safe_to_spend',
+  heroTile: (_, _) => const ToPayTile(),
   homeWidgets: {
     'safe_to_spend': (_, _) => const SafeToSpendHero(),
-    'safe_to_spend.tile': (_, _) => const ToPayTile(),
     'forecast_chart': (_, _) => const ForecastChartCard(),
   },
 );

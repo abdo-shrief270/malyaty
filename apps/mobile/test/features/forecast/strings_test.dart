@@ -58,8 +58,7 @@ void main() {
     expect(groups, contains('gameya'));
     final made = {
       'nav.forecast',
-      for (final widget in forecastFeature.homeWidgets.keys)
-        if (!widget.contains('.')) 'home.widget.$widget',
+      for (final widget in forecastFeature.homeWidgets.keys) 'home.widget.$widget',
       for (final span in [3, 6, 12]) 'forecast.spans.$span',
       for (final unit in ChartUnit.values) 'forecast.chart.unit.${unit.name}',
       for (final preset in ['purchase', 'monthly', 'repeating']) 'planning.presets.$preset',

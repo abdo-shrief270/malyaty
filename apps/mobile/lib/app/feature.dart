@@ -101,6 +101,7 @@ class Feature {
     this.screens = const {},
     this.homeWidgets = const {},
     this.hero,
+    this.heroTile,
     this.quickActions = const {},
     this.settingsSections = const [],
     this.headerActions = const [],
@@ -121,9 +122,12 @@ class Feature {
   /// Dashboard widgets by the `key` of a `widgets` entry.
   final Map<String, HomeWidgetBuilder> homeWidgets;
 
-  /// The one of [homeWidgets] that the home screen opens with, wherever the capabilities name it (design system §7). A
-  /// widget registered as `<key>.tile` goes with it: it stands in front of a stat tile that comes next.
+  /// The one of [homeWidgets] that the home screen opens with, wherever the capabilities name it (design system §7).
   final String? hero;
+
+  /// A stat tile that goes with [hero]: it stands in front of one that comes next. It comes and goes with the hero, so
+  /// nobody arranges it by itself.
+  final HomeWidgetBuilder? heroTile;
 
   /// Quick actions by their key in `quick_actions`, such as `transaction.expense`.
   final Map<String, QuickAction> quickActions;
@@ -164,7 +168,10 @@ class FeatureIndex {
     for (final feature in features) {
       firstStep ??= feature.firstStep;
       welcome ??= feature.welcome;
-      hero ??= feature.hero;
+      if (hero == null && feature.hero != null) {
+        hero = feature.hero;
+        if (feature.heroTile case final tile?) _homeWidgets[heroTileKey] = tile;
+      }
       if (feature.onStart case final start?) starts.add(start);
       if (feature.onReturn case final comeBack?) returns.add(comeBack);
       // The first registration of a key wins, so a later feature cannot take over an earlier one's screen.
@@ -200,6 +207,9 @@ class FeatureIndex {
 
   /// The [Feature.hero] of the home screen, if a feature has one.
   String? hero;
+
+  /// What [homeWidget] has the [Feature.heroTile] under. No key of the API has a space.
+  static const heroTileKey = 'hero tile';
 
   /// The features' [Feature.onStart], in the order of the registry.
   final starts = <void Function(WidgetRef ref)>[];

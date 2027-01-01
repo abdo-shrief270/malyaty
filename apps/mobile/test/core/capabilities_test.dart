@@ -106,8 +106,9 @@ void main() {
       Feature(
         key: 'a',
         hero: 'spend',
+        heroTile: nothing,
         homeWidgets: {
-          for (final key in ['spend', 'spend.tile', 'balance', 'list']) key: nothing,
+          for (final key in ['spend', 'balance', 'list']) key: nothing,
         },
       ),
     ]);
@@ -122,7 +123,11 @@ void main() {
       ))
         (section as HomeWidgetRow).entries.map((entry) => entry.key).join(' '),
     ];
-    expect(layout({'balance': 'sm', 'list': 'md', 'spend': 'lg'}), ['spend', 'spend.tile balance', 'list']);
+    expect(layout({'balance': 'sm', 'list': 'md', 'spend': 'lg'}), [
+      'spend',
+      '${FeatureIndex.heroTileKey} balance',
+      'list',
+    ]);
     expect(layout({'list': 'md', 'spend': 'lg', 'balance': 'sm'}), ['spend', 'list', 'balance']);
     expect(layout({'list': 'md', 'balance': 'sm'}), ['list', 'balance']);
   });
