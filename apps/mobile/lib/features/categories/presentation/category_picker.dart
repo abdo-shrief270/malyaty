@@ -17,8 +17,8 @@ import 'parts.dart';
 typedef CategoryPick = ({Category? category});
 
 /// Picks one category of [kind] in a sheet: a search, the children under their parents, and a new one for whoever may
-/// add categories. [currentId] is marked, and stays in the list when it is archived; other archived ones are not
-/// offered. Returns null when the sheet was closed without a choice.
+/// add categories. [currentId] is marked, and stays in the list when it is archived; other archived ones, and the ones
+/// for money that only changes hands, are not offered. Returns null when the sheet was closed without a choice.
 Future<CategoryPick?> pickCategory(
   BuildContext context, {
   required CategoryKind kind,
@@ -105,7 +105,7 @@ class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
         ),
       for (final node in list.tree(
         widget.kind,
-        where: (category) => !category.isArchived || category.id == widget.currentId,
+        where: (category) => (!category.isArchived && category.isCounted) || category.id == widget.currentId,
         query: query,
       )) ...[
         _row(context, list, node.category, standsAlone: true),

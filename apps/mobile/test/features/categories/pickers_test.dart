@@ -54,6 +54,24 @@ void main() {
       });
     }
 
+    testWidgets('a category for money that only changes hands is not offered', (tester) async {
+      for (final current in [null, 'lent']) {
+        await open<CategoryPick>(
+          tester,
+          (context) => pickCategory(context, kind: CategoryKind.expense, currentId: current),
+          prepare: (api) => api.json('GET /categories', {
+            'data': [
+              categoryJson('food', 'الطعام'),
+              categoryJson('lent', 'سلف', system: 'lent', counted: false),
+            ],
+          }),
+        );
+        expect(row('food'), findsOneWidget);
+        expect(row('lent'), current == null ? findsNothing : findsOneWidget, reason: 'only where it is the choice');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('none, when it is offered', (tester) async {
       final (_, result) = await open<CategoryPick>(
         tester,

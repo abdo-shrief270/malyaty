@@ -19,6 +19,7 @@ class Category {
     this.color,
     this.budgetGroup,
     this.systemKey,
+    this.isCounted = true,
     this.isArchived = false,
     this.canUpdate = false,
     this.canArchive = false,
@@ -36,6 +37,7 @@ class Category {
       color: asStringOrNull(json['color']),
       budgetGroup: BudgetGroup.values.asNameMap()[json['budget_group']],
       systemKey: asStringOrNull(json['system_key']),
+      isCounted: asBool(json['is_counted'], true),
       isArchived: asBool(json['is_archived']),
       canUpdate: asBool(can['update']),
       canArchive: asBool(can['archive']),
@@ -59,6 +61,10 @@ class Category {
 
   /// Set on the categories the app itself records in. Only their name and looks change here.
   final String? systemKey;
+
+  /// False for money that only changes hands, such as what was lent: neither income nor spending in any report. No
+  /// picker offers such a category.
+  final bool isCounted;
   final bool isArchived;
 
   /// Also decides about restoring it.
