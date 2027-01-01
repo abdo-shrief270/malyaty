@@ -77,7 +77,11 @@ async function remove(device: PushDevice): Promise<void> {
               <UiButton v-else size="sm" data-testid="push-install" @click="install">{{ t('install.action') }}</UiButton>
             </template>
           </UiListRow>
-          <UiListRow v-for="device in list" :key="device.id" :title="nameOf(device)" :caption="factOf(device)" :data-push-device="device.id">
+          <UiListRow v-for="device in list" :key="device.id" :title="nameOf(device)" :data-push-device="device.id">
+            <template #caption>
+              {{ factOf(device) }}
+              <span v-if="device.is_current && !device.is_lasting" class="block" data-testid="push-not-lasting">{{ t('notifications.push.not_lasting') }}</span>
+            </template>
             <template #end>
               <UiButton variant="link" size="sm" :disabled="busy !== null" :aria-label="t('notifications.devices.of', { action: t('notifications.devices.send'), name: nameOf(device) })" data-testid="push-test" @click="send(device)">{{ t('notifications.devices.send') }}</UiButton>
               <UiIconButton icon="trash" :label="t('notifications.devices.of', { action: t('notifications.devices.remove'), name: nameOf(device) })" :disabled="busy !== null" data-testid="push-remove" @click="remove(device)" />

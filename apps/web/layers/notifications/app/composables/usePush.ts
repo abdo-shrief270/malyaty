@@ -75,7 +75,7 @@ export function usePush() {
   }
 
   /** Tells the API where this browser is reached, and remembers it. */
-  async function register(current: PushSubscription, owner: string): Promise<void> {
+  async function register(current: PushSubscription, owner: string): Promise<PushDevice> {
     const { endpoint, keys } = current.toJSON()
     const spoken = language()
     const { data } = await api()
@@ -84,9 +84,10 @@ export function usePush() {
         // Signed out on the way: what was subscribed goes again.
         if (!isStill(owner)) await current.unsubscribe()
       })
-    if (!isStill(owner)) return
+    if (!isStill(owner)) return data
     // The API has one address for each session: the one before is gone there.
     writePushMark({ user: owner, device: data.id, endpoint: current.endpoint, language: spoken })
+    return data
   }
 
   async function removeAtApi(device: string): Promise<void> {
@@ -117,8 +118,9 @@ export function usePush() {
       await forget()
       return removeAtApi(mark.device)
     }
-    // Removed in the list of another device: that is what they want.
-    if (!mark.renew && !(await api().get<ApiData<PushDevice[]>>('/push-devices')).data.some(({ id }) => id === mark.device)) return forget()
+    // Removed in the list of another device: that is what they want. With a new address it may only be the API that found the old
+    // one gone.
+    if (!mark.renew && current?.endpoint === mark.endpoint && !(await api().get<ApiData<PushDevice[]>>('/push-devices')).data.some(({ id }) => id === mark.device)) return forget()
     const key = (await loadConfig()).web?.public_key
     if (!key || !isStill(owner)) return
     if (current && keyText(current.options.applicationServerKey) !== key) {
@@ -162,26 +164,29 @@ export function usePush() {
     if (owner === user.value?.id) status.value = found
   }
 
-  /** Only after a tap, and with nothing before it: the browser asks only then. Throws when it did not work. */
-  async function turnOn(): Promise<void> {
+  /**
+   * Only after a tap, and with nothing before it: the browser asks only then. Answers this device as the API has it, or null when
+   * it is not on. Throws when it did not work.
+   */
+  async function turnOn(): Promise<PushDevice | null> {
     const owner = user.value?.id
     const key = config.value?.web?.public_key
-    if (!owner || !key) return
+    if (!owner || !key) return null
     const permission = await Notification.requestPermission()
     if (permission === 'denied') status.value = 'blocked'
-    if (permission !== 'granted') return
-    await inLine(async () => {
-      if (!isStill(owner)) return
+    if (permission !== 'granted') return null
+    return inLine(async () => {
+      if (!isStill(owner)) return null
       // A new address each time: the one there is may be somebody else's, or dead.
       await (await subscription())?.unsubscribe()
       const current = await subscribe(key)
-      try {
-        await register(current, owner)
-      } catch (cause) {
+      const device = await register(current, owner).catch(async (cause: unknown) => {
         await current.unsubscribe().catch(() => undefined)
         throw cause
-      }
+      })
+      if (!isStill(owner)) return null
       status.value = 'on'
+      return device
     })
   }
 

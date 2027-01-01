@@ -16,6 +16,7 @@
       "turn_on": "Turn on",
       "dismiss": "Not now",
       "on": "Reminders come to this device now.",
+      "not_lasting": "Reminders stop here when your sign-in ends. Tick “Keep me signed in” next time.",
       "failed": "The browser did not let us turn it on. Try again, or use another browser.",
       "install": "On an iPhone or iPad this works only in the installed app. Put it on your home screen, open it there and turn it on.",
       "unsupported": "This browser cannot show reminders. Try another one, or choose email.",

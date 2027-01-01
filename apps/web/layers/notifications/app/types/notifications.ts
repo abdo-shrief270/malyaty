@@ -59,6 +59,8 @@ export interface PushDevice {
   kind: 'web' | 'fcm'
   name: string
   is_current: boolean
+  /** False in a browser where the person did not choose to stay signed in: push ends with the session. */
+  is_lasting: boolean
   created_at: string
   last_used_at: string | null
 }

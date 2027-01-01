@@ -103,7 +103,7 @@ export const publicKey = `B${'Ab-_'.repeat(21)}Ag`
 export const pushConfig: PushConfig = { web: { public_key: publicKey }, fcm: null }
 export const nothingSetUp: PushConfig = { web: null, fcm: null }
 
-export const thisComputer: PushDevice = { id: ids.computer, kind: 'web', name: 'Chrome, Windows', is_current: true, created_at: '2026-12-20T08:00:00Z', last_used_at: null }
-export const phone: PushDevice = { id: ids.phone, kind: 'fcm', name: 'Pixel 9, Android', is_current: false, created_at: '2026-12-02T08:00:00Z', last_used_at: '2026-12-22T07:00:00Z' }
+export const thisComputer: PushDevice = { id: ids.computer, kind: 'web', name: 'Chrome, Windows', is_current: true, is_lasting: true, created_at: '2026-12-20T08:00:00Z', last_used_at: null }
+export const phone: PushDevice = { id: ids.phone, kind: 'fcm', name: 'Pixel 9, Android', is_current: false, is_lasting: true, created_at: '2026-12-02T08:00:00Z', last_used_at: '2026-12-22T07:00:00Z' }
 
 export const user = shell.user

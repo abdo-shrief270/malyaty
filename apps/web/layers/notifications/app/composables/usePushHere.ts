@@ -24,9 +24,9 @@ export function usePushHere() {
     if (pending.value) return false
     pending.value = true
     try {
-      await push.turnOn()
-      if (push.status.value !== 'on') return false
-      toasts.success(t('notifications.push.on'))
+      const device = await push.turnOn()
+      if (!device) return false
+      toasts.success(device.is_lasting ? t('notifications.push.on') : `${t('notifications.push.on')} ${t('notifications.push.not_lasting')}`)
       return true
     } catch (cause) {
       if (isApiError(cause) && cause.is('push_unavailable')) push.status.value = 'none'

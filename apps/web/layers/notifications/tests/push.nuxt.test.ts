@@ -2,7 +2,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePush, usePushReset, useSession } from '#imports'
 import * as shell from '../../../tests/fixtures/data'
-import { fail } from '../../../tests/support/fake-api'
+import { fail, ok } from '../../../tests/support/fake-api'
 import { isolateTests, settle } from '../../../tests/support/nuxt'
 import { go, loseAnswers, onFixtureDay, openPage } from '../../transactions/tests/support/view'
 import * as data from './fixtures/notifications'
@@ -163,6 +163,15 @@ describe('at the start', () => {
     expect(registered(api)).toMatchObject([{ endpoint: 'https://push.example/2' }])
   })
 
+  it('tells the API a new address although it has dropped the old one', async () => {
+    const api = new NotificationsApi()
+    wasOn(api, { endpoint: 'https://push.example/before' })
+    api.devices[shell.ids.user] = [data.phone]
+    await openPage('/en/app/accounts', api)
+    expect(browser.current).not.toBeNull()
+    expect(registered(api)).toHaveLength(1)
+  })
+
   it('ends it here when it was removed on another device', async () => {
     const api = new NotificationsApi()
     wasOn(api)
@@ -278,6 +287,26 @@ describe('the devices', () => {
     api.on('POST', '/push-devices/*/test', fail(429, 'rate_limited', { retry_after: 2400 }))
     await view.click(device(view, data.ids.phone).get('[data-testid="push-test"]').element)
     expect(view.toasts()).toContain('Try again in an hour.')
+  })
+
+  it.each([
+    ['', 'Reminders stop here when your sign-in ends. Tick “Keep me signed in” next time.'],
+    ['ar', 'تتوقف التذكيرات هنا عندما ينتهي تسجيل دخولك. اختر «أبقني مسجّلًا» في المرة القادمة.'],
+  ])('says it where push is on only while they are signed in %s', async (language, sentence) => {
+    const api = new NotificationsApi()
+    wasOn(api, language ? { language } : {})
+    api.devices[shell.ids.user] = [{ ...data.thisComputer, is_lasting: false }, { ...data.phone, kind: 'web', is_lasting: false }]
+    const view = await openPage(language ? '/app/settings/notifications' : settings, api)
+    expect(device(view, data.ids.computer).text()).toContain(sentence)
+    expect(device(view, data.ids.phone).text()).not.toContain(sentence)
+  })
+
+  it('says it when it is turned on, too', async () => {
+    const api = new NotificationsApi()
+    api.on('POST', '/push-devices', () => ok({ data: { ...data.thisComputer, is_lasting: false } }))
+    const view = await openPage(settings, api)
+    await view.press('push-on')
+    expect(view.toasts()).toContain('Reminders come to this device now. Reminders stop here when your sign-in ends.')
   })
 
   it('removes another one, and this one in the browser too', async () => {
