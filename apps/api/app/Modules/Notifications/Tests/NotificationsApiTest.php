@@ -150,9 +150,9 @@ it('changes only what is named, for this member in this workspace', function () 
         expect($others['days_before'])->toBe(1)->and($others['digests']['weekly'])->toBeFalse();
     }
 
-    // The log says that it changed and not what somebody wants to hear about in words of its own.
+    // The log says that it changed and not what: that is nobody else's business.
     $log = Tenants::within($this->workspace, fn () => ActivityLog::query()->where('action', 'notification_preferences.updated')->orderBy('id')->get());
-    expect($log)->toHaveCount(2)->and($log[1]->changes)->toBe(['changed' => ['dues', 'reminders.days_before']])->and($log[1]->user_id)->toBe($this->owner->id);
+    expect($log)->toHaveCount(2)->and($log[1]->changes)->toBe([])->and($log[1]->subject_type)->toBe('notification_preference')->and($log[1]->user_id)->toBe($this->owner->id);
     $put(['days_before' => 3, 'groups' => [['key' => 'dues', 'email' => true]]])->assertOk();
     expect(Tenants::within($this->workspace, fn () => ActivityLog::query()->where('action', 'notification_preferences.updated')->count()))->toBe(2);
 });

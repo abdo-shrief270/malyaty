@@ -131,8 +131,10 @@ final class ProcessDueOccurrences
     {
         DB::transaction(function () use ($id, $problem, $today): void {
             $this->book->takeTurn();
-            ScheduledOccurrence::query()->unrecorded()->whereKey($id)->update(['problem' => $problem, 'tried_on' => $today]);
-            event(new ScheduledTried($this->context->requireId(), $id));
+            // None when somebody recorded, skipped or deleted it meanwhile: then there is nothing to tell.
+            if (ScheduledOccurrence::query()->unrecorded()->whereKey($id)->update(['problem' => $problem, 'tried_on' => $today]) === 1) {
+                event(new ScheduledTried($this->context->requireId(), $id));
+            }
         });
     }
 

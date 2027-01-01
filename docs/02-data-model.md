@@ -525,6 +525,7 @@ notification_preferences [Notifications] T
 push_devices [Notifications]   (of a user, in no workspace)
   user_id fk | user_device_id fk unique | kind enum(web,fcm)
   address, keys? (encrypted) | address_hash unique | language | last_used_at?
+  remembered_until? (a browser whose person stays signed in; without it push stops with the session)
 
 product_events [Analytics]   (global, append-only, no updated_at)
   user_id? | workspace_id? | name | props jsonb | occurred_at

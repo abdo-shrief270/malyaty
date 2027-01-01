@@ -105,6 +105,59 @@ it('ends with signing out', function () {
     expect(PushDevice::query()->live()->count())->toBe(0)->and(PushDevice::query()->ended()->count())->toBe(1);
 });
 
+it('stops with a session that ran out, where the person did not stay signed in', function () {
+    Carbon::setTestNow('2027-01-10 08:00:00');
+    $user = signInToWeb(User::factory()->create());
+    panel()->postJson('/api/v1/push-devices', webDevice())->assertOk()->assertContract()->assertJsonPath('data.is_lasting', false);
+    Carbon::setTestNow(now()->addMinutes(config('session.lifetime'))->subSecond());
+    expect(PushDevice::query()->live()->count())->toBe(1);
+
+    Carbon::setTestNow(now()->addMinutes(2));
+    expect(PushDevice::query()->live()->count())->toBe(0);
+    signInToWeb($user);
+    expect(panel()->getJson('/api/v1/push-devices')->assertOk()->json('data'))->toBe([]);
+    // `last_seen_at` is some minutes behind, so the session may go on: then push does too.
+    $this->artisan('notifications:run')->assertSuccessful();
+    expect(PushDevice::query()->count())->toBe(1);
+    Carbon::setTestNow(now()->addMinutes(10));
+    $this->artisan('notifications:run')->assertSuccessful();
+    expect(PushDevice::query()->count())->toBe(0);
+});
+
+it('goes on without a session as long as the browser stays signed in', function () {
+    Carbon::setTestNow('2027-01-10 08:00:00');
+    $user = User::factory()->create();
+    adminNewVisitor();
+    $name = Auth::guard('web')->getRecallerName();
+    $cookie = panel()->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'password', 'remember' => true])->assertOk()->getCookie($name)->getValue();
+    $lasting = fn () => panel()->withCredentials()->withCookie($name, $cookie);
+    $body = webDevice();
+    $lasting()->postJson('/api/v1/push-devices', $body)->assertOk()->assertContract()->assertJsonPath('data.is_lasting', true);
+
+    Carbon::setTestNow('2027-06-10 08:00:00');
+    $this->artisan('notifications:run')->assertSuccessful();
+    expect(PushDevice::query()->live()->count())->toBe(1);
+    // The cookie ends after 400 days, and nobody can come back with it.
+    Carbon::setTestNow('2028-02-15 08:00:00');
+    expect(PushDevice::query()->live()->count())->toBe(0);
+
+    // The same browser, signed in only for now.
+    Carbon::setTestNow('2027-06-10 08:00:00');
+    $this->defaultCookies = [];
+    signInToWeb($user);
+    panel()->postJson('/api/v1/push-devices', $body)->assertOk()->assertJsonPath('data.is_lasting', false);
+    Carbon::setTestNow('2027-06-11 08:00:00');
+    expect(PushDevice::query()->live()->count())->toBe(0);
+});
+
+it('lasts on a phone until its token ends', function () {
+    Carbon::setTestNow('2027-01-10 08:00:00');
+    $token = deviceTokenOf(User::factory()->create());
+    adminNewVisitor()->withToken($token)->postJson('/api/v1/push-devices', ['kind' => 'fcm', 'token' => 'phone-token', 'language' => 'en'])->assertOk()->assertContract()->assertJsonPath('data.is_lasting', true);
+    Carbon::setTestNow('2029-01-10 08:00:00');
+    expect(PushDevice::query()->live()->count())->toBe(1);
+});
+
 it('is nobody else\'s', function () {
     $stranger = signInToWeb(User::factory()->create());
     $phone = phoneOf(User::factory()->create());

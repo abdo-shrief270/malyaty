@@ -52,13 +52,15 @@ The clients need a target `kind` they know (the contract lists them) and nothing
 ## What runs when
 
 `notifications:run` is scheduled every hour. In the workspaces where it is 8:00 it makes the reminders and deletes what is older than 90
-days; where it is 9:00 it queues the emails. `--all` makes the reminders of every workspace now.
+days; where it is 9:00 and somebody has an email on it queues the emails. The runs of the next two hours do the same, for when one
+was missed: a reminder and an email of a day are made once. `--all` makes the reminders of every workspace now.
 
 ## Email
 
 Off until a member asks. One email for all of a morning, and summaries of the week (on Saturday, as the reports count it) and of the
 month (on the 1st) about the one that ended. Only to confirmed addresses. All of them together stop at
-`NOTIFICATIONS_DAILY_EMAILS` (40) for a day in UTC: what is over that is dropped from email only, with a line in the log.
+`NOTIFICATIONS_DAILY_EMAILS` (40) for a day in UTC, and one person's in all their workspaces at `daily_emails_each` (3): what is over that is dropped from
+email only, with a line in the log. A second try of the same email is not counted again.
 Each has a signed link (`Support\StopLink`) to `/emails/stop` on the API's address, which stops that kind and nothing else, and headers for
 the button of the mail program.
 
@@ -67,6 +69,10 @@ the button of the mail program.
 `push_devices` belong to a person and to the session or token that registered them, and end with it: always read them through
 `live()`. The address and the keys are encrypted. An address that the service calls gone is deleted; all other trouble is tried
 again. Exceptions never name an address or a text.
+
+On a shared computer the next person must not read the last one's bills. So a browser keeps push without a session only while its
+person stays signed in there (the "remember me" cookie, `remembered_until`). Otherwise push stops when the session has run out, which
+nothing announces: it shows in `last_seen_at`. `is_lasting` tells the client.
 
 - **Browsers** (`Push\WebPush`): VAPID keys from `php artisan notifications:keys`. Only the push services in
   `Push\WebPushAddress` are called, without following a redirect.

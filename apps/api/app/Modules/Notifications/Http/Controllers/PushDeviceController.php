@@ -4,6 +4,7 @@ namespace App\Modules\Notifications\Http\Controllers;
 
 use App\Modules\Auth\Actions\CompleteSignIn;
 use App\Modules\Auth\Models\User;
+use App\Modules\Auth\Support\RememberCookie;
 use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Notifications\Actions\RegisterPushDevice;
 use App\Modules\Notifications\Http\Requests\RegisterPushDeviceRequest;
@@ -46,7 +47,9 @@ final class PushDeviceController
             throw ApiException::conflict('push_unavailable', __('notifications::errors.push_unavailable'));
         }
 
-        return (new PushDeviceResource($register->handle($user, $device, $fields)))->response()->setStatusCode(200);
+        $isRemembered = RememberCookie::device($request, $user)?->is($device) === true;
+
+        return (new PushDeviceResource($register->handle($user, $device, $fields, $isRemembered)))->response()->setStatusCode(200);
     }
 
     public function destroy(Request $request, string $id): Response

@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Where a person gets push. It ends with the session or token that registered it, so always read it through `live()`: signing
- * out only marks that one, and the row here is cleared away later.
+ * out only marks that one, a session runs out without a word, and the row here is cleared away later.
  *
  * @property string $id
  * @property string $user_id
@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property array{p256dh: string, auth: string}|null $keys
  * @property string $address_hash
  * @property string $language
+ * @property Carbon|null $remembered_until how long the browser stays signed in without a session; null when nobody chose that
  * @property Carbon|null $last_used_at
  * @property Carbon $created_at
  * @property-read UserDevice $userDevice
@@ -43,7 +44,13 @@ class PushDevice extends Model
      */
     protected function casts(): array
     {
-        return ['address' => 'encrypted', 'keys' => 'encrypted:array', 'last_used_at' => 'datetime'];
+        return ['address' => 'encrypted', 'keys' => 'encrypted:array', 'remembered_until' => 'datetime', 'last_used_at' => 'datetime'];
+    }
+
+    /** Whether push goes on when nobody used the app for hours. Else it is only for as long as the session. */
+    public function isLasting(): bool
+    {
+        return $this->userDevice->platform !== 'web' || $this->remembered_until?->isFuture() === true;
     }
 
     public static function hash(string $address): string
@@ -66,26 +73,40 @@ class PushDevice extends Model
      */
     public function scopeLive(Builder $query): void
     {
-        $query->whereIn('user_device_id', self::standing());
+        self::standing($query, now()->subMinutes(self::sessionMinutes()));
     }
 
     /**
+     * Those that will never be live again. `last_seen_at` is written only every few minutes (TrackDevice), so a session may still
+     * go on for a little after it seems to have run out.
+     *
      * @param  Builder<static>  $query
      */
     public function scopeEnded(Builder $query): void
     {
-        $query->whereNotIn('user_device_id', self::standing());
+        $standing = static::query();
+        self::standing($standing, now()->subMinutes(self::sessionMinutes() + 10));
+        $query->whereNotIn('id', $standing->select('id'));
+    }
+
+    private static function sessionMinutes(): int
+    {
+        return (int) config('session.lifetime');
     }
 
     /**
      * Asked of the row each time, because many of them are signed out in one statement that no listener hears. A phone whose
-     * token was deleted has none; a browser never had one.
+     * token was deleted has none. A browser never had one: it stands while it stays signed in, or else while its session does.
      *
-     * @return Builder<UserDevice>
+     * @param  Builder<static>  $query
      */
-    private static function standing(): Builder
+    private static function standing(Builder $query, Carbon $seenSince): void
     {
-        return UserDevice::query()->select('id')->whereNull('revoked_at')
-            ->where(fn (Builder $any) => $any->where('platform', 'web')->orWhereNotNull('token_id'));
+        $devices = fn (): Builder => UserDevice::query()->select('id')->whereNull('revoked_at');
+        $query->where(fn (Builder $any) => $any
+            ->whereIn('user_device_id', $devices()->where('platform', '!=', 'web')->whereNotNull('token_id'))
+            ->orWhereIn('user_device_id', $devices()->where('platform', 'web')->where('last_seen_at', '>', $seenSince))
+            ->orWhere(fn (Builder $remembered) => $remembered->where('remembered_until', '>', now())
+                ->whereIn('user_device_id', $devices()->where('platform', 'web'))));
     }
 }

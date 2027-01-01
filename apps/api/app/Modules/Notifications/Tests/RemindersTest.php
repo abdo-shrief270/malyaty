@@ -14,6 +14,7 @@ use App\Modules\Scheduled\Actions\SkipOccurrence;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Testing\Tenants;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 
@@ -225,10 +226,6 @@ it('runs for each workspace in its own morning', function () {
     Queue::assertPushedTimes(MakeWorkspaceReminders::class, 1);
     Queue::assertPushed(MakeWorkspaceReminders::class, fn ($job) => $job->workspaceId === $this->workspace->id);
 
-    Carbon::setTestNow('2027-01-10 07:00:00');
-    $this->artisan('notifications:run')->assertSuccessful();
-    Queue::assertPushed(QueueWorkspaceMails::class, fn ($job) => $job->workspaceId === $this->workspace->id);
-
     // 8:30 there, and it is still the 10th in Tokyo's 24 hours before.
     Carbon::setTestNow('2027-01-10 03:00:00');
     $this->artisan('notifications:run')->assertSuccessful();
@@ -236,6 +233,36 @@ it('runs for each workspace in its own morning', function () {
     Carbon::setTestNow('2027-01-10 23:00:00');
     $this->artisan('notifications:run')->assertSuccessful();
     Queue::assertPushed(MakeWorkspaceReminders::class, fn ($job) => $job->workspaceId === $tokyo->id);
+});
+
+it('catches up in the next two hours when a run was missed', function () {
+    Queue::fake();
+    setPreference($this->owner, $this->workspace, ['digests' => ['weekly' => true]]);
+    $queued = [];
+    foreach (range(5, 11) as $hour) {
+        Carbon::setTestNow(Carbon::parse('2027-01-10 00:00:00', 'Africa/Cairo')->setHour($hour + 2)->utc());
+        $before = [Queue::pushed(MakeWorkspaceReminders::class)->count(), Queue::pushed(QueueWorkspaceMails::class)->count()];
+        $this->artisan('notifications:run')->assertSuccessful();
+        $queued[$hour + 2] = [Queue::pushed(MakeWorkspaceReminders::class)->count() - $before[0], Queue::pushed(QueueWorkspaceMails::class)->count() - $before[1]];
+    }
+    expect($queued)->toBe([7 => [0, 0], 8 => [1, 0], 9 => [1, 1], 10 => [1, 1], 11 => [0, 1], 12 => [0, 0], 13 => [0, 0]]);
+
+    // A run that died holds up the next one for half an hour and not for a day.
+    $event = collect(app(Schedule::class)->events())->sole(fn ($event) => str_contains((string) $event->command, 'notifications:run'));
+    expect($event->withoutOverlapping)->toBeTrue()->and($event->expiresAt)->toBe(30);
+});
+
+it('queues emails only where somebody wants some', function () {
+    Queue::fake();
+    $other = Tenants::workspace(attributes: ['timezone' => 'Africa/Cairo']);
+    $off = Tenants::workspace(attributes: ['timezone' => 'Africa/Cairo']);
+    setPreference($off->owner, $off, ['digests' => ['weekly' => true]]);
+    setPreference($off->owner, $off, ['digests' => ['weekly' => false], 'groups' => [['key' => 'dues', 'push' => false]], 'days_before' => 2]);
+    setPreference(Tenants::member($this->workspace, Role::ADMIN), $this->workspace, ['groups' => [['key' => 'dues', 'email' => true]]]);
+    Carbon::setTestNow('2027-01-10 07:00:00');
+    $this->artisan('notifications:run')->assertSuccessful();
+    expect(Queue::pushed(QueueWorkspaceMails::class)->pluck('workspaceId')->all())->toBe([$this->workspace->id])
+        ->and(Queue::pushed(MakeWorkspaceReminders::class)->pluck('workspaceId')->all())->toContain($other->id, $off->id);
 });
 
 it('counts days by the calendar of the workspace', function () {

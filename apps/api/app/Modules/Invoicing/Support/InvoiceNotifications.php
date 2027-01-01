@@ -3,11 +3,13 @@
 namespace App\Modules\Invoicing\Support;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Contacts\Models\Due;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Notifications\Support\Days;
 use App\Modules\Notifications\Support\NotificationType;
 use App\Modules\Notifications\Support\Reminder;
 use App\Modules\Notifications\Support\Said;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 
 /** What is told about invoices, to whoever may change them. */
@@ -28,7 +30,7 @@ final class InvoiceNotifications
             texts: 'invoicing::notifications',
             subject: 'invoice',
             permission: 'invoicing.view',
-            load: fn (array $ids) => Invoice::query()->with(['contact', 'due'])->whereKey($ids)->get(),
+            load: fn (array $ids) => Invoice::query()->with(['contact', 'due' => self::withWaiting(...)])->whereKey($ids)->get(),
             say: $say,
             isFor: fn (Invoice $invoice, string $on, string $today, User $user): bool => $isFor($invoice, $on, $today) && Gate::forUser($user)->allows('update', $invoice),
             module: 'invoicing',
@@ -38,9 +40,8 @@ final class InvoiceNotifications
         );
 
         return [
-            // A payment that is recorded and waits is no reason to remind the client.
             $type(self::LATE, self::late(...), fn (Invoice $invoice, string $on, string $today): bool => $invoice->due_on === $on
-                && $invoice->isOverdue($today) && ($invoice->due?->unpaid()->isPositive() ?? true), Reminder::after(self::overdue(...))),
+                && $invoice->isOverdue($today) && self::isUnpaid($invoice), Reminder::after(self::overdue(...))),
             $type(self::PAID, self::paid(...), fn (Invoice $invoice): bool => $invoice->status === Invoice::PAID),
         ];
     }
@@ -50,7 +51,22 @@ final class InvoiceNotifications
      */
     private static function overdue(string $from, string $to): array
     {
-        return Invoice::query()->whereIn('status', Invoice::UNPAID)->whereBetween('due_on', [$from, $to])->pluck('due_on', 'id')->all();
+        return Invoice::query()->whereIn('status', Invoice::UNPAID)->whereBetween('due_on', [$from, $to])->with(['due' => self::withWaiting(...)])->get()
+            ->filter(self::isUnpaid(...))->mapWithKeys(fn (Invoice $invoice): array => [$invoice->id => (string) $invoice->due_on])->all();
+    }
+
+    /** A payment that is recorded and waits is no reason to remind the client. */
+    private static function isUnpaid(Invoice $invoice): bool
+    {
+        return $invoice->due?->unpaid()->isPositive() ?? true;
+    }
+
+    /**
+     * @param  Relation<Due, Invoice, *>  $due
+     */
+    private static function withWaiting(Relation $due): void
+    {
+        $due->getQuery()->withWaiting();
     }
 
     private static function late(Invoice $invoice, string $on, string $day): Said
