@@ -161,6 +161,41 @@ class InvoiceDraft {
     return left < 0 ? 0 : left;
   }
 
+  /// The same digits in another [currency], whose decimals go [from] the ones of this one [to] others. False when the
+  /// discount has decimals the other one does not know: it is 0 then, and somebody has to write it again.
+  bool moveTo(String currency, {required int from, required int to}) {
+    final kept = withExponent(discount, from: from, to: to);
+    this.currency = currency;
+    discount = kept ?? 0;
+    lines = [
+      for (final line in lines)
+        line.price == null ? line : line.withPrice(withExponent(line.price!, from: from, to: to)),
+    ];
+    return kept != null;
+  }
+
+  static String _contentOf(List<DraftLine> lines) => jsonEncode([for (final line in lines) line.content]);
+
+  /// Takes over what is different in the newest version of the invoice: from [before], what the form was filled with, to
+  /// [now]. What the person changed stays. Lines and a discount belong to a project and a currency, and follow only
+  /// while these are the same.
+  void follow(InvoiceDraft before, InvoiceDraft now) {
+    if ((contact?.id, project?.id, currency) == (before.contact?.id, before.project?.id, before.currency)) {
+      contact = now.contact;
+      project = now.project;
+      currency = now.currency;
+    }
+    if ((project?.id, currency) == (now.project?.id, now.currency)) {
+      final mine = _contentOf(lines);
+      if (mine == _contentOf(before.lines) && mine != _contentOf(now.lines)) lines = now.lines;
+      if (discount == before.discount) discount = now.discount;
+    }
+    if (issuedOn == before.issuedOn) issuedOn = now.issuedOn;
+    if (dueOn == before.dueOn) dueOn = now.dueOn;
+    if (language == before.language) language = now.language;
+    if (notes.trim() == before.notes.trim()) notes = now.notes;
+  }
+
   /// How many time entries still fit.
   int get timeRoom => maxInvoiceTime - lines.fold(0, (sum, line) => sum + line.timeEntryIds.length);
 

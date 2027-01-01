@@ -8,7 +8,7 @@ import 'presentation/rates_screen.dart';
 export 'domain/currency.dart' show Currency, CurrencyList;
 export 'domain/decimal.dart';
 export 'domain/rate.dart' show CurrencyRate, RateSource, formatRate;
-export 'domain/typed_number.dart' show typedDecimal;
+export 'domain/typed_number.dart' show amountToType, typedDecimal;
 export 'presentation/amount_field.dart';
 export 'presentation/currency_picker.dart';
 export 'presentation/currency_providers.dart'

@@ -10,7 +10,7 @@ import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../contacts/contacts_feature.dart' show ContactRole, ContactSummary, pickContact;
-import '../../currency/currency_feature.dart' show AmountField, currenciesProvider, pickCurrency, pickDay;
+import '../../currency/currency_feature.dart' show AmountField, amountToType, currenciesProvider, pickCurrency, pickDay;
 import '../../projects/projects_feature.dart'
     show Milestone, Project, duration, isolate, pickProject, workOwnerProvider;
 import '../../time_tracking/time_tracking_feature.dart' show TimeEntry;
@@ -115,6 +115,7 @@ class _Form extends ConsumerStatefulWidget {
 }
 
 class _FormState extends ConsumerState<_Form> {
+  /// The newest version of the draft that is changed: what was typed is compared with it.
   late FullInvoice? _invoice = widget.page.invoice;
   late final InvoiceDraft _draft;
   late final TextEditingController _notes;
@@ -131,6 +132,12 @@ class _FormState extends ConsumerState<_Form> {
   /// The client with what is printed of them.
   InvoiceClient? _client;
   bool _discountIsWrong = false;
+
+  /// What was typed as a discount and is none in the currency it is in now.
+  String? _discountText;
+
+  /// Counts the discounts that came from somewhere else than its field, which starts over with each.
+  int _discounts = 0;
   bool _takenOff = false;
 
   /// The API said that some of the work is on another invoice.
@@ -188,17 +195,43 @@ class _FormState extends ConsumerState<_Form> {
   void _setCurrency(String currency) {
     if (currency == _draft.currency) return;
     final (from, to) = (_exponent(_draft.currency), _exponent(currency));
-    _draft
-      ..currency = currency
-      ..discount = withExponent(_draft.discount, from: from, to: to) ?? 0
-      ..lines = [
-        for (final line in _draft.lines)
-          line.price == null ? line : line.withPrice(withExponent(line.price!, from: from, to: to)),
-      ];
+    final discount = _draft.discount;
+    if (_draft.moveTo(currency, from: from, to: to)) return;
+    // It is not taken away without a word: it is shown as it was typed, with what is wrong about it.
+    _discountText = amountToType(discount, exponent: from);
+    _discountIsWrong = true;
+    _more = true;
   }
 
-  /// Lines of one project cannot go on an invoice for another.
+  /// Takes over what somebody else changed in the meantime. What was entered here stays.
+  void _follow(FullInvoice invoice) {
+    final last = _invoice;
+    if (last == null || identical(last, invoice)) return;
+    final (before, now) = (InvoiceDraft.of(last), InvoiceDraft.of(invoice));
+    _invoice = invoice;
+    _filled = now.content;
+    _draft.notes = _notes.text;
+    final (contact, project, discount) = (_draft.contact?.id, _draft.project?.id, _draft.discount);
+    if (_draft.currency == before.currency && contact == before.contact?.id && project == before.project?.id) {
+      // Amounts are compared in one currency.
+      if (now.currency != before.currency) {
+        before.moveTo(now.currency, from: _exponent(before.currency), to: _exponent(now.currency));
+        _setCurrency(now.currency);
+      }
+      _projectClient = now.project == null ? null : now.contact?.id;
+    }
+    _draft.follow(before, now);
+    // What is typed there is no amount yet, but it is typed.
+    if (_discountIsWrong) _draft.discount = 0;
+    if (_draft.discount != discount) _discounts++;
+    if (_draft.project?.id != project && !identical(_draft.lines, now.lines)) _dropWork();
+    if (_notes.text != _draft.notes) _notes.text = _draft.notes;
+    if (_draft.contact?.id == invoice.contact.id) _client = invoice.to;
+  }
+
+  /// Lines of one project cannot go on an invoice for another, also not those it was opened for.
   void _dropWork() {
+    _isStarting = false;
     final kept = [
       for (final line in _draft.lines)
         if (!line.isWork) line,
@@ -316,9 +349,10 @@ class _FormState extends ConsumerState<_Form> {
   }
 
   Future<void> _edit(int at) async {
+    final line = _draft.lines[at];
     final edited = await editLine(
       context,
-      line: _draft.lines[at],
+      line: line,
       number: at + 1,
       currency: _draft.currency,
       isNew: false,
@@ -326,9 +360,12 @@ class _FormState extends ConsumerState<_Form> {
     );
     if (edited == null || !mounted) return;
     setState(() {
+      // Somebody else may have changed the lines since: what was written here is not put over another one.
+      final isThere = _draft.lines.any((other) => identical(other, line));
       _draft.lines = [
-        for (final (index, line) in _draft.lines.indexed)
-          if (index != at) line else ?edited.line,
+        for (final other in _draft.lines)
+          if (!identical(other, line)) other else ?edited.line,
+        if (!isThere) ?edited.line,
       ];
       _clear();
     });
@@ -440,8 +477,11 @@ class _FormState extends ConsumerState<_Form> {
     unawaited(_save(_tried ?? Next.keep));
   }
 
+  /// The stages and hours it was opened for are on their way. When they do not come, it is written by hand.
+  bool get _isWaiting => _isStarting && _workQuery != null && !ref.read(workToBillProvider(_workQuery!)).hasError;
+
   Future<void> _save(Next next) async {
-    if (_busy != null || _isStarting) return;
+    if (_busy != null || _isWaiting) return;
     _draft.notes = _notes.text;
     _tried = next;
     final problems = _problems(next);
@@ -493,7 +533,7 @@ class _FormState extends ConsumerState<_Form> {
           );
           return closePage(context);
         }
-        if (now != null) _invoice = now;
+        if (now != null) _follow(now);
       }
       setState(() => _busy = null);
       if (invoice == null && mayBeRecorded(failure)) {
@@ -546,7 +586,9 @@ class _FormState extends ConsumerState<_Form> {
       });
     }
     if (_invoice case final invoice?) {
-      ref.listen(invoiceProvider(invoice.id), (_, now) => _invoice = now.value?.value ?? _invoice);
+      ref.listen(invoiceProvider(invoice.id), (_, now) {
+        if (now.value case final newest?) setState(() => _follow(newest.value));
+      });
     }
     _draft.notes = _notes.text;
     return LeaveGuard(
@@ -696,7 +738,11 @@ class _FormState extends ConsumerState<_Form> {
       const SectionGap(),
       ..._lines(context, work, loaded),
       const SizedBox(height: AppSpacing.sm),
-      MoreDetails(key: const Key('form-more'), isOpen: _more, onTap: () => setState(() => _more = !_more)),
+      MoreDetails(
+        key: const Key('form-more'),
+        isOpen: _more,
+        onTap: () => setState(() => _more = _discountIsWrong || !_more),
+      ),
       if (_more) ..._rare(context),
     ];
   }
@@ -835,18 +881,22 @@ class _FormState extends ConsumerState<_Form> {
     ),
     FieldProblem(partError(_error, 'language')),
     const SizedBox(height: AppSpacing.lg),
-    AmountField(
-      key: const Key('form-discount'),
-      label: context.t('invoices.form.discount'),
-      currency: _draft.currency,
-      initialAmount: _draft.discount == 0 ? null : _draft.discount,
-      emptyIsZero: true,
-      error: partError(_error, 'discount'),
-      onChanged: (amount) => setState(() {
-        _draft.discount = amount?.amount ?? 0;
-        _discountIsWrong = amount == null;
-        if (partError(_error, 'discount') != null) _clear();
-      }),
+    KeyedSubtree(
+      key: ValueKey(_discounts),
+      child: AmountField(
+        key: const Key('form-discount'),
+        label: context.t('invoices.form.discount'),
+        currency: _draft.currency,
+        initialAmount: _draft.discount == 0 ? null : _draft.discount,
+        initialText: _discountIsWrong ? _discountText : null,
+        emptyIsZero: true,
+        error: partError(_error, 'discount'),
+        onChanged: (amount) => setState(() {
+          _draft.discount = amount?.amount ?? 0;
+          _discountIsWrong = amount == null;
+          if (partError(_error, 'discount') != null) _clear();
+        }),
+      ),
     ),
     const SizedBox(height: AppSpacing.lg),
     LongField(
