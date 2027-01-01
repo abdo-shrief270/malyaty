@@ -49,7 +49,9 @@ it('prepares money that is borrowed, and a loan from before without an account',
 
     $old = proposed($this, 'save_loan', ['direction' => 'lent', 'contact_id' => $this->ahmed['id'], 'amount' => '70', 'currency' => 'USD']);
     expect($old['card'])->toMatchArray(['amount' => ['amount' => 7000, 'currency' => 'USD'], 'note' => 'They owe you this until it is paid back. No balance changes now.'])
-        ->and(rows($old['card']))->toBe(['To' => 'Ahmed', 'For' => 'Money lent']);
+        ->and(rows($old['card']))->toBe(['To' => 'Ahmed', 'For' => 'Money lent'])
+        // No money comes in, so no plus.
+        ->and(proposed($this, 'save_loan', ['direction' => 'borrowed', 'contact_id' => $this->ahmed['id'], 'amount' => '70'])['card'])->toMatchArray(['sign' => 0, 'note' => 'You owe them this until you pay it back. No balance changes now.']);
     confirm($this, $old['id'])->assertOk();
     expect(($this->cashNow)())->toBe(120000)->and(transactionsOf($this))->toBe(1)
         // About the money that moved, and none did.
@@ -117,6 +119,18 @@ it('changes what is owed of a loan, and leaves its money where it is', function 
         ->and(proposed($this, 'save_due', ['due_id' => $loan['id'], 'is_cancelled' => true])['card']['note'])->toContain('stays as it is');
 });
 
+it('says what a goal loses when the loan or the split that paid for it is taken back', function () {
+    Features::enable($this->workspace, 'goals', 'shared_expenses');
+    $goal = made($this, 'goals', ['name' => 'Car', 'target' => egp(30000)]);
+    $loan = ($this->lent)(50000, ['direction' => 'borrowed']);
+    made($this, "goals/{$goal['id']}/contributions", ['amount' => egp(30000), 'transaction_id' => $loan['transaction']['transaction_id']]);
+    $cancel = proposed($this, 'delete_record', ['type' => 'loan', 'id' => $loan['id']]);
+    expect(rows($cancel['card']))->toMatchArray(['Goal' => 'Car', 'You have saved' => [egp(30000), egp(0)], 'Status' => ['Reached', 'Saving for it']])
+        ->and(read($this, "goals/{$goal['id']}")['saved'])->toBe(egp(30000));
+    confirm($this, $cancel['id'])->assertOk();
+    expect(read($this, "goals/{$goal['id']}")['saved'])->toBe(egp(0));
+});
+
 it('cancels a loan with its money', function () {
     $loan = ($this->lent)();
     expect(toldClaude($this, 'delete_record', ['type' => 'due', 'id' => $loan['id']])['message'])->toContain('Use the type `loan`')
@@ -169,9 +183,11 @@ it('asks again when the loan is paid back before the tap', function () {
 it('shows what others see of a loan from a private account, and nothing of the account to them', function () {
     $box = Accounts::make($this->workspace, ['name' => 'Hidden box', 'visibility' => 'private'], 90000, as: $this->owner);
     $action = proposed($this, 'save_loan', ['direction' => 'lent', 'contact_id' => $this->ahmed['id'], 'amount' => '43.21', 'account_id' => $box->id]);
-    expect(rows($action['card']))->toMatchArray(['From the account' => 'Hidden box', 'Who sees it' => 'Others here see who owes what, but not the account']);
+    expect(rows($action['card']))->toMatchArray(['From the account' => 'Hidden box', 'Who sees it' => 'Others here see the person, the amount, what it is for and when it is to be paid back, but not the account'])
+        ->and(rows(proposed($this, 'save_loan', ['direction' => 'lent', 'contact_id' => $this->ahmed['id'], 'amount' => '5', 'account_id' => $box->id, 'notes' => 'Keep it quiet'])['card'])['Who sees it'])
+        ->toBe('Others here see the person, the amount, what it is for, when it is to be paid back and the notes, but not the account');
     $id = confirm($this, $action['id'])->assertOk()->json('data.card.link.id');
-    expect(rows(proposed($this, 'settle_due', ['due_id' => $id, 'account_id' => $box->id])['card']))->toMatchArray(['Who sees it' => 'Others here see who owes what, but not the account']);
+    expect(rows(proposed($this, 'settle_due', ['due_id' => $id, 'account_id' => $box->id])['card']))->toMatchArray(['Who sees it' => 'Others here see the amount, the day and what is left, but not the account']);
 
     $member = Tenants::member($this->workspace, Role::ADMIN);
     DB::table('ai_consents')->insert(['id' => strtolower((string) str()->ulid()), 'user_id' => $member->id, 'version' => 1, 'agreed_at' => now()]);

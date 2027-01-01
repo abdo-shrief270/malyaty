@@ -109,23 +109,26 @@ final class DeleteRecord extends WriteTool
     /** @param  array<string, mixed>  $before */
     private static function loan(array $before, InnerApi $api): Card
     {
+        // What was put aside from its money leaves the goal with it.
+        $goals = ($before['transaction']['status'] ?? null) === 'posted' ? GoalCards::all($api) : [];
         $loan = $api->ask('POST', "loans/{$before['id']}/cancel")['data'];
         if ([$loan['due']['status'], $loan['transaction']['status'] ?? null] === [$before['due']['status'], $before['transaction']['status'] ?? null]) {
             throw Refusal::input('Nothing would change: it is cancelled already.');
         }
         $isLent = $loan['direction'] === 'lent';
 
-        return Card::of('cancel_loan', 'x')->for($loan['due']['contact']['name'])->amount($loan['transaction']['amount'] ?? $loan['due']['amount'])
+        return GoalCards::changed(Card::of('cancel_loan', 'x')->for($loan['due']['contact']['name'])->amount($loan['transaction']['amount'] ?? $loan['due']['amount'])
             ->danger($loan['transaction'] === null ? 'loan_cancelled_before' : 'loan_cancelled')
             ->row($isLent ? 'to' : 'from', $loan['due']['contact']['name'])
             ->row($isLent ? 'from_account' : 'into_account', $loan['transaction']['account']['name'] ?? null)
             ->row('for', $loan['due']['title'])
-            ->row('date', $loan['transaction']['occurred_on'] ?? null, 'date');
+            ->row('date', $loan['transaction']['occurred_on'] ?? null, 'date'), $goals, $api);
     }
 
     /** @param  array<string, mixed>  $split */
     private static function sharedExpense(array $split, bool $withExpense, InnerApi $api): Card
     {
+        $goals = $withExpense ? GoalCards::all($api) : [];
         $api->ask('DELETE', "shared-expenses/{$split['id']}".($withExpense ? '?cancel_transaction=1' : ''));
 
         $card = Card::of($withExpense ? 'cancel_split' : 'remove_split', 'x')->for($split['title'])->amount($split['total'])->danger($withExpense ? 'split_cancelled' : 'split_removed')
@@ -142,6 +145,6 @@ final class DeleteRecord extends WriteTool
             $card->row('owes_nothing', $share['contact']['name']);
         }
 
-        return $card;
+        return GoalCards::changed($card, $goals, $api);
     }
 }
