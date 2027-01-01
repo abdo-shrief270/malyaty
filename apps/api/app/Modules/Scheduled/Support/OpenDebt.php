@@ -40,6 +40,22 @@ final class OpenDebt
     }
 
     /**
+     * Every open payment of what the member owes, the first day first. A payment that waits to be confirmed is open.
+     *
+     * @return list<array{item: ScheduledItem, payments: non-empty-list<array{on: string, principal: int, interest: int}>}>
+     */
+    public function payments(string $userId): array
+    {
+        $items = ScheduledItem::query()->visibleTo($userId)->whereIn('kind', ScheduledItem::DEBTS)->where('direction', ScheduledItem::OUTFLOW)->where('status', '<>', ScheduledItem::COMPLETED)->get()->keyBy('id');
+        $payments = [];
+        foreach ($this->open($items->modelKeys())->orderBy('due_on')->toBase()->get(['scheduled_item_id', 'due_on', 'principal_amount', 'interest_amount']) as $one) {
+            $payments[$one->scheduled_item_id][] = ['on' => $one->due_on, 'principal' => (int) $one->principal_amount, 'interest' => (int) $one->interest_amount];
+        }
+
+        return array_map(fn (string $id, array $of): array => ['item' => $items[$id], 'payments' => $of], array_keys($payments), $payments);
+    }
+
+    /**
      * What they still owed at the end of some days on what the member sees now, by the day of each transaction. A debt is there from the day it was written down, or
      * from its first payment when that is of an earlier one. What was skipped was never owed.
      *
