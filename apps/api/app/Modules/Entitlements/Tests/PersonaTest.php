@@ -29,12 +29,13 @@ it('starts everybody else with the three things that move money', function (stri
     $answer = ($this->capabilities)(Tenants::workspace(null, ['type' => $type]));
 
     expect($answer->json('quick_actions'))->toBe(['transaction.expense', 'transaction.income', 'transaction.transfer'])
-        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 5))->toBe(['dashboard', 'transactions', 'scheduled', ...$planning === 'enabled' ? ['calendar', 'forecast'] : ['accounts', 'contacts']])
+        ->and(array_slice(array_column($answer->json('nav'), 'key'), 0, 5))->toBe(['dashboard', 'transactions', 'scheduled', ...$planning === 'enabled' ? ['calendar', 'forecast'] : ['accounts', 'departments']])
         ->and(array_column($answer->json('widgets'), 'key'))->toContain('dues_receivable', 'dues_payable')
         ->and($answer->json('modules.scheduled.state'))->toBe('enabled')
         ->and([$answer->json('modules.budgets.state'), $answer->json('modules.goals.state')])->toBe([$planning, $planning])
         ->and([$answer->json('modules.people_ledger.state'), $answer->json('modules.shared_expenses.state')])->toBe($people)
-        ->and($answer->json('modules.multi_currency.state'))->toBe('available')->and($answer->json('modules.cost_centers.state'))->toBe('available');
+        ->and($answer->json('modules.multi_currency.state'))->toBe('available')->and($answer->json('modules.cost_centers.state'))->toBe('available')
+        ->and([$answer->json('modules.branches.state'), $answer->json('modules.departments.state')])->toBe($type === 'business' ? ['available', 'enabled'] : ['unavailable', 'unavailable']);
 })->with([['personal', 'enabled', ['enabled', 'enabled']], ['business', 'available', ['available', 'unavailable']]]);
 
 it('leaves what a member chose', function () {

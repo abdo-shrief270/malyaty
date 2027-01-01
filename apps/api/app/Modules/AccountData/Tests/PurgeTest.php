@@ -20,9 +20,11 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Branches/Tests/Helpers.php';
 require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
 require_once __DIR__.'/../../CostCenters/Tests/Helpers.php';
+require_once __DIR__.'/../../Departments/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
@@ -365,6 +367,40 @@ it('keeps the goals and budgets of a deleted account, and forgets what only it h
     Transactions::assertBalanced($workspace);
 });
 
+it('removes a closed company with its branches and departments', function () {
+    $workspace = Tenants::workspace(attributes: ['type' => 'business', 'base_currency' => 'EGP']);
+    Features::enable($workspace, 'branches', 'departments');
+    [$branch, $part, $account] = [companyBranch($workspace), companyDepartment($workspace, 'Marketing', companyDepartment($workspace)), Accounts::make($workspace)];
+    Tenants::as($this, $workspace->owner, $workspace)->putJson("/api/v1/branches/{$branch->id}/accounts", ['account_ids' => [$account->id]])->assertOk();
+    Transactions::expense($workspace, $account, 5, ['branch_id' => $branch->id, 'lines' => [['department_id' => $part->id]]]);
+    Tenants::as($this, $workspace->owner, $workspace)->deleteJson("/api/v1/workspaces/{$workspace->id}")->assertNoContent();
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+    expect(mentions($workspace->id))->toBe([]);
+});
+
+it('leaves no branch or department on what stays of a private account', function () {
+    $workspace = Tenants::workspace(attributes: ['type' => 'business', 'base_currency' => 'EGP']);
+    Features::enable($workspace, 'branches', 'departments');
+    $user = Tenants::member($workspace, user: User::factory()->create(['name' => 'Karim Unmistakable']));
+    [$branch, $department, $jar] = [companyBranch($workspace, by: $user), companyDepartment($workspace, by: $user), privateAccount($workspace, $user)];
+    Tenants::as($this, $user, $workspace)->putJson("/api/v1/branches/{$branch->id}/accounts", ['account_ids' => [$jar->id]])->assertOk();
+    Transactions::expense($workspace, $jar, 5, ['branch_id' => $branch->id, 'lines' => [['department_id' => $department->id]]], as: $user);
+    // It stays without its details, because the shared account got it.
+    Transactions::transfer($workspace, $jar, Accounts::make($workspace), 100, ['branch_id' => $branch->id], as: $user);
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    $left = Tenants::within($workspace, fn () => [
+        DB::table('accounts')->where('id', $jar->id)->whereNotNull('branch_id')->count(), DB::table('transactions')->where('account_id', $jar->id)->pluck('branch_id')->all(),
+        DB::table('transaction_lines')->whereNotNull('department_id')->count(), DB::table('branches')->pluck('name')->all(), DB::table('departments')->pluck('name')->all(),
+    ]);
+    expect(mentions('Unmistakable'))->toBe([])->and($left)->toBe([0, [null], 0, ['Downtown'], ['Sales']]);
+    Transactions::assertBalanced($workspace);
+});
+
 it('keeps what a deleted account wrote down about a shared car, without the money from a private account', function () {
     $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
     Features::enable($workspace, 'cost_centers', 'scheduled');
@@ -445,10 +481,11 @@ it('has decided for every table what happens to a person in it', function () {
         'ai_consents.user_id', 'ai_jobs.user_id',
         'asset_logs.created_by', 'asset_reminders.created_by',
         'attachments.uploaded_by',
+        'branches.created_by',
         // What only their own spending reached: gone.
         'budget_alerts.for_user_id',
         'budgets.created_by', 'calendar_feeds.user_id', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id', 'cost_centers.created_by',
-        'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'forecast_scenarios.user_id', 'goal_contributions.created_by',
+        'data_exports.user_id', 'departments.created_by', 'due_payments.created_by', 'dues.created_by', 'forecast_scenarios.user_id', 'goal_contributions.created_by',
         'holdings.created_by',
         // Gone, with its estimates and its plan.
         'holdings.owner_user_id',

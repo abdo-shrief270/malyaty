@@ -43,5 +43,7 @@ return [
         // Cars and other assets.
         'cost_center' => 'السيارة أو الأصل', 'due_odometer' => 'مستحق عند قراءة العداد', 'fuel_liters' => 'اللترات', 'full_tank' => 'خزان ممتلئ', 'last_done_on' => 'آخر مرة تم فيها',
         'model' => 'الطراز', 'odometer' => 'العداد', 'plate' => 'رقم اللوحة', 'repeat_distance' => 'يتكرر كل (كم)', 'repeat_months' => 'يتكرر كل (أشهر)',
+        // Branches and departments.
+        'branch' => 'الفرع', 'code' => 'الرمز', 'department' => 'القسم',
     ],
 ];
