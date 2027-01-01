@@ -1,4 +1,4 @@
-// What if (WP-302): changes somebody tries on the page Ahead. Nothing in it is recorded.
+// What if (WP-302), changes somebody tries on the page Ahead, and the debt plan (WP-305). Nothing in them is recorded.
 export default defineNuxtConfig({
   i18n: {
     locales: [

@@ -93,5 +93,54 @@
         "deleted": "Deleted something to try"
       }
     }
+  },
+  "debts": {
+    "title": "Debt plan",
+    "nothing_by": "You will owe nothing by",
+    "owed_now": "You owe now",
+    "owed": "You owe {amount} now.",
+    "with_extra_card": "With {extra} more a month, your card is paid by {month}.",
+    "with_extra": "With {extra} more a month, {name} is paid by {month}.",
+    "loan_from": "Loan from {name}",
+    "owed_to": "{title}, {name}",
+    "rate": {
+      "month": "{name}, {percent}% a month",
+      "year": "{name}, {percent}% a year"
+    },
+    "your_plan": "Your plan",
+    "extra": "How much more can you pay each month?",
+    "which_first": "Which one first?",
+    "methods": {
+      "avalanche": "The most expensive",
+      "snowball": "The smallest"
+    },
+    "methods_text": "The most expensive first costs you the least. The smallest first gets rid of one sooner.",
+    "interest": {
+      "plan": "Interest with this plan",
+      "least": "Paying only the least",
+      "kept": "You keep",
+      "endless": "It never ends"
+    },
+    "ends": "When each one ends",
+    "done_in": "done in {month}",
+    "problem": {
+      "never_ends": "does not end like this",
+      "no_payment": "no day yet"
+    },
+    "advice": {
+      "never_ends": "{name} costs more interest than is paid off, or would take more than 50 years. Pay more each month to end it.",
+      "no_payment": "Nobody has agreed on a day for {name}. Give it a day, or write above how much more you can pay each month.",
+      "card": "We do not know yet what the bank asks for and takes for {name}. Add it, and the plan is complete."
+    },
+    "set_card": "Add what the bank agreed on",
+    "none": "You owe nothing.",
+    "none_seen": "No debts that you can see.",
+    "none_text": "Cards, loans, instalments and money you borrowed appear here, with the month in which they are paid.",
+    "without_rate": "There is no exchange rate for {names}, so it is not in the plan.",
+    "leaves_out": {
+      "credit_cards": "You cannot see the cards here, so they are not in the plan.",
+      "scheduled": "You cannot see loans and instalments here, so they are not in the plan.",
+      "dues": "You cannot see what is owed to people here, so it is not in the plan."
+    }
   }
 }
