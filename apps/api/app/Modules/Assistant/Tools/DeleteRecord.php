@@ -80,6 +80,7 @@ final class DeleteRecord extends WriteTool
         }
         // What is still to come of instalments is kept from the limit of their card.
         $bankCard = ($record['kind'] ?? null) === 'card_installment' ? BankCards::one($api, $record['account']['id']) : null;
+        $holding = $type === 'scheduled' && $record['direction'] === 'inflow' ? HoldingCards::paying($record['id'], $api) : null;
         $api->ask('DELETE', $path);
 
         $card = Card::of("delete_{$type}", 'trash-2')->danger(match (true) {
@@ -114,6 +115,9 @@ final class DeleteRecord extends WriteTool
             return PlanCards::deleted($card, $record, $api, $bankCard);
         }
 
+        if ($type === 'scheduled' && $holding !== null) {
+            $card->note('payouts_gone')->row('pays_out', $holding);
+        }
         $card->for($record['name'] ?? $record['title'])
             ->row(isset($record['title']) ? 'for' : 'name', $record['name'] ?? $record['title'])
             ->row('contact', in_array($type, ['due', 'project'], true) ? $record['contact']['name'] : null);
@@ -131,7 +135,7 @@ final class DeleteRecord extends WriteTool
         try {
             $transaction = $api->get("loans/{$id}")['data']['transaction'];
         } catch (Refusal $e) {
-            return $e->status === 403 ? false : throw $e;
+            return $e->isOutOfReach() ? false : throw $e;
         }
 
         return $transaction !== null && $transaction['status'] !== 'void';

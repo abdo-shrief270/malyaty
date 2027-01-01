@@ -44,7 +44,8 @@ final class RemoveTransaction extends WriteTool
         $isDraft ? $api->ask('DELETE', $path) : $api->ask('POST', $path.'/void', $input->only('reason'));
 
         $usedBy = $transaction['in_use_by']['module'] ?? null;
-        // A payment of a loan or of instalments. One that only waited is skipped, and one that counted is open again.
+        // A payment of a loan or of instalments. One that only waited is skipped, and one that counted is open again, as the day of a salary,
+        // of a bill and of a gam'eya is, which nothing holds.
         $paysDue = $usedBy === 'contacts' || ($usedBy === 'scheduled' && $transaction['status'] === 'posted');
 
         $card = Card::of("remove_{$transaction['type']}", 'x')->for(TransactionCards::summary($transaction))->amount($transaction['amount'])
@@ -52,6 +53,7 @@ final class RemoveTransaction extends WriteTool
                 $isDraft => 'gone',
                 $paysDue => 'owed_again',
                 $usedBy === 'scheduled' => 'payment_skipped',
+                $transaction['source'] === 'scheduled' && $transaction['status'] === 'posted' => 'planned_again',
                 default => 'stays_cancelled',
             })
             ->row('what', $transaction['description'] ?? TransactionCards::categories($transaction));

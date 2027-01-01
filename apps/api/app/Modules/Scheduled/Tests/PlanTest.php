@@ -172,6 +172,21 @@ it('saves in a gameya and gets the pot in its turn', function () {
     expect($late['plan']['gameya'])->toBe(['turn' => 1, 'turn_on' => null, 'payout' => money(40000)])->and(paymentsOf($this->workspace, $late['id']))->toHaveCount(2);
 });
 
+it('divides a whole price over the payments, and the last one takes the rest', function () {
+    $body = ['kind' => 'installment', 'title' => 'Sofa', 'account_id' => $this->account->id, 'total' => money(1000000), 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-02-01', 'total_occurrences' => 3]];
+    $item = ($this->add)($body);
+    expect($item['amount'])->toBe(money(333333))->and($item['plan']['total'])->toBe(money(1000000));
+    $seen = ($this->client)()->postJson('/api/v1/scheduled-items/preview', ['kind' => 'installment', 'total' => money(1000000), ...$body['schedule']])->assertOk()->json('data.plan.payments');
+    expect(array_column($seen, 'amount'))->toBe([money(333333), money(333333), money(333334)]);
+
+    $changed = ($this->client)()->patchJson("/api/v1/scheduled-items/{$item['id']}", ['total' => money(1100000)])->assertOk()->json('data');
+    expect($changed['plan']['total'])->toBe(money(1100000))->and($changed['amount'])->toBe(money(366666));
+
+    foreach ([['kind' => 'gameya', 'turn' => 1], ['kind' => 'subscription'], ['total' => ['amount' => 1000000, 'currency' => 'USD']], ['amount' => money(5)], ['total' => money(0)]] as $wrong) {
+        ($this->client)()->postJson('/api/v1/scheduled-items', [...$body, ...$wrong])->assertValidationFailed(['total']);
+    }
+});
+
 it('moves a purchase on a card into instalments', function () {
     $card = Accounts::make($this->workspace, ['type' => 'credit_card', 'name' => 'Visa']);
     $category = categoryOf($this->workspace, 'Appliances');

@@ -88,6 +88,14 @@ it('divides a price itself, and counts what was paid before', function () {
     $id = confirm($this, $fridge['id'])->assertOk()->json('data.card.link.id');
     expect(read($this, "scheduled-items/{$id}")['plan'])->toMatchArray(['count' => 12, 'paid' => 3, 'left' => egp(900000)]);
 
+    // What cannot be divided is paid at the end, and not lost.
+    $sofa = proposed($this, 'save_plan', ['kind' => 'installment', 'title' => 'Sofa', 'account_id' => $this->cash->id, 'total' => '10000', 'payments' => 3, 'next_on' => '2027-02-01']);
+    expect($sofa['card']['amount'])->toBe(egp(1000000))->and(rows($sofa['card'])['Each payment'])->toBe(egp(333333));
+    $sofa = confirm($this, $sofa['id'])->assertOk()->json('data.card.link.id');
+    expect(read($this, "scheduled-items/{$sofa}")['plan']['left'])->toBe(egp(1000000));
+    $change = proposed($this, 'save_plan', ['plan_id' => $sofa, 'total' => '11000']);
+    expect($change['card']['amount'])->toBe(egp(1100000))->and(rows($change['card'])['Each payment'])->toBe([egp(333333), egp(366666)]);
+
     $circle = proposed($this, 'save_plan', ['kind' => 'gameya', 'title' => 'Family', 'account_id' => $this->cash->id, 'amount' => '500', 'payments' => 10, 'turn' => 4, 'next_on' => '2027-02-01']);
     expect($circle['card'])->toMatchArray(['title' => "Gam'eya", 'icon' => 'users-round', 'amount' => egp(500000)])->and($circle['card']['note'])->toContain('This is saving')
         ->and(rows($circle['card']))->toMatchArray(['Your turn' => '4 / 10', 'You get it on' => '2027-05-01', 'Each payment' => egp(50000)])->not->toHaveKeys(['Category', 'Still to pay, in all']);
@@ -126,6 +134,15 @@ it('turns a purchase on a card into instalments, and says what goes', function (
     $stop = proposed($this, 'delete_record', ['type' => 'scheduled', 'id' => $id]);
     expect($stop['card'])->toMatchArray(['is_danger' => true])->and($stop['card']['note'])->toContain('it stays cancelled')
         ->and(rows($stop['card']))->toBe(['For' => 'Laptop', 'Payments made' => '0 / 3', 'Still owed' => egp(1000000), 'You can still use' => [egp(4000000), egp(5000000)]]);
+});
+
+it('says that a day is open again when what was recorded for it is taken back', function () {
+    $circle = made($this, 'scheduled-items', ['kind' => 'gameya', 'title' => 'Family', 'account_id' => $this->cash->id, 'amount' => egp(50000), 'turn' => 4,
+        'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-01-15', 'total_occurrences' => 5]]);
+    confirm($this, proposed($this, 'settle_scheduled', ['day_id' => openDays($this, $circle)[0]['id']])['id'])->assertOk();
+    $paid = array_find(read($this, 'transactions'), fn (array $one): bool => $one['source'] === 'scheduled');
+
+    expect(proposed($this, 'remove_transaction', ['transaction_id' => $paid['id'], 'reason' => 'Mistake'])['card']['note'])->toBe('It stays in your list, marked as cancelled. While it is still planned, its day is open again.');
 });
 
 it('says what of a payment is spending and what is not', function () {

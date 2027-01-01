@@ -41,7 +41,7 @@ final class SavePlan extends WriteTool
             'kind' => self::choice(PlanCards::KINDS, '`installment` is paid to a shop or a school, `card_installment` is on a credit card.'),
             'title' => self::text('What it is, in a few words.'),
             'account_id' => self::text('Where it is paid from, or the credit card.'),
-            'total' => self::amount('What was borrowed, or the whole price, which is divided over the payments.'),
+            'total' => self::amount('What was borrowed, or the whole price, which is divided over the payments. The last one takes the rest.'),
             'amount' => self::amount('Each payment, when the user says that instead of `total`. Never for a `loan`.'),
             'payments' => ['type' => 'integer', 'description' => 'How many there are in all, with those that are paid already.'],
             'paid_before' => ['type' => 'integer', 'description' => 'How many of them were paid before. They are only counted.'],
@@ -126,8 +126,8 @@ final class SavePlan extends WriteTool
             throw Refusal::input('Pass only one of `amount`, `total` and `purchase_id`.');
         }
         if ($input->has('total')) {
-            $total = $input->money('total', $currency)->toArray();
-            $terms['amount'] = ['amount' => intdiv($total['amount'], $count), 'currency' => $currency];
+            // The last payment takes what is left over.
+            $terms['total'] = $input->money('total', $currency);
         } elseif ($input->has('amount')) {
             $terms['amount'] = $input->money('amount', $currency);
         }
@@ -221,7 +221,7 @@ final class SavePlan extends WriteTool
                 ...array_filter(array_intersect_key($item['schedule'], array_flip(['frequency', 'interval', 'starts_on', 'ends_on', 'total_occurrences'])), fn (mixed $value): bool => $value !== null),
             ])['data']['plan'];
         } catch (Refusal $e) {
-            return $e->status === 403 ? null : throw $e;
+            return $e->isOutOfReach() ? null : throw $e;
         }
     }
 

@@ -15,7 +15,7 @@ final class BankCards
         try {
             return $api->get("accounts/{$accountId}/card")['data'];
         } catch (Refusal $e) {
-            return in_array($e->status, [403, 404], true) ? null : throw $e;
+            return $e->isOutOfReach() || $e->status === 404 ? null : throw $e;
         }
     }
 

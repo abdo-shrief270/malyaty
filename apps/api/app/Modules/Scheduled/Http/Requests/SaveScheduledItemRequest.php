@@ -40,7 +40,7 @@ final class SaveScheduledItemRequest extends FormRequest
             // Any kind but a loan needs an amount (ItemInput).
             ...self::planRules(),
             'fee' => ['sometimes', 'nullable', 'bail', new MoneyRule(allowZero: false)],
-            'purchase_id' => $this->isMethod('POST') ? ['filled', 'bail', 'string', 'ulid', 'prohibits:amount'] : ['prohibited'],
+            'purchase_id' => $this->isMethod('POST') ? ['filled', 'bail', 'string', 'ulid', 'prohibits:amount,total'] : ['prohibited'],
             ...self::scheduleRules('schedule.', 'required_with:schedule'),
         ];
     }
@@ -56,6 +56,8 @@ final class SaveScheduledItemRequest extends FormRequest
 
         return [
             ...$money('amount'),
+            ...$money('total'),
+            'total' => ['filled', 'bail', new MoneyRule(allowZero: false), 'prohibits:amount'],
             'direction' => ['filled', Rule::in([ScheduledItem::INFLOW, ScheduledItem::OUTFLOW])],
             'loan' => ['filled', 'bail', 'array:principal,annual_rate,method'],
             ...$money('loan.principal'),
@@ -114,7 +116,7 @@ final class SaveScheduledItemRequest extends FormRequest
      */
     public static function withMoney(array $data): array
     {
-        foreach (['amount', 'fee', 'loan.principal'] as $field) {
+        foreach (['amount', 'total', 'fee', 'loan.principal'] as $field) {
             if (($amount = data_get($data, $field)) !== null) {
                 data_set($data, $field, Money::fromArray($amount));
             }

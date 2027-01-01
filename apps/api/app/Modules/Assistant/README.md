@@ -85,10 +85,12 @@ Cars and other things (`ListAssets`, `SaveAsset`, `LogAsset`, `SaveAssetReminder
 the card comes from both. Everybody sees the entry, also when the money is in a private account; then the card tells what the others see. An odometer can make a reminder due, or not due any more,
 which stands on the card. Claude may not add, so "in 10,000 km" is `due_after_km`, and the tool counts on from the last reading. These switch no module on and take no lock of their own: one call of the API does all of it in its own order.
 The names of cars are in the context, because a wash is said without asking for the car.
+A tool that only wants to say more with something of another module asks `Refusal::isOutOfReach()`: the module can be off, paused by the admins (`503 module_paused`) or not this member's to see, and none of that
+may stop a message, a card or an insight.
 What is owned (`SaveHolding`, `ShowWorth`): nothing of it is money in an account, and the card says so. `HoldingCards` reads what a certificate has planned in `scheduled` before and
 after, because somebody may have changed the plan on its own, and names the payouts that are cancelled while they wait.
-Zakat is its member's alone and about their faith. So Claude gets it only from `ShowZakat`, when they ask: never put it in `MonthFacts`, `Instructions::context()` or an answer of another tool. `MonthFacts` leaves out the
-line of its category too, and `ShowWorth` whether something counts for it. A card can name it (`ZakatCards`), because what stands on a card is not sent to Claude, only what it passed itself, in the same chat. The choices of what counts are written as a whole, so `SaveZakat` takes the turn of
+Zakat is its member's alone and about their faith. So Claude gets it only from `ShowZakat`, when they ask: never put it in `MonthFacts`, `Instructions::context()` or an answer of another tool. `MonthFacts` leaves out its
+category too, also where the module is off or paused: no line, no budget, and not in the sum of the category above it, only in what the month came to. `ShowWorth` leaves out whether something counts for it. A card can name it (`ZakatCards`), because what stands on a card is not sent to Claude, only what it passed itself, in the same chat. The choices of what counts are written as a whole, so `SaveZakat` takes the turn of
 the member before it reads them; it locks nothing after that but their zakat. `PayZakat` keeps no zakat on the way, because that turn comes after the account.
 Looking ahead (`LookAhead`, `WhatIsComing`, `WhatIf`, `SaveScenario`): Claude may not compare, so an answer says by itself what is not enough and by how much (`AheadView`). `what_if` looks a
 month past the last change unless another time is asked for, because the forecast drops what comes after its end without a word. It saves nothing and makes no card. A scenario is its member's own, so its card and what Claude reads name only what they see. The card does

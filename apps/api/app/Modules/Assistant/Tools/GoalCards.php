@@ -48,7 +48,7 @@ final class GoalCards
                 $goals += array_column($answer['data'], null, 'id');
             } while (($cursor = $answer['meta']['next_cursor'] ?? null) !== null);
         } catch (Refusal $e) {
-            return $e->status === 403 ? [] : throw $e;
+            return $e->isOutOfReach() ? [] : throw $e;
         }
 
         return $goals;

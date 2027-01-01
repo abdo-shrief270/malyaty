@@ -34,6 +34,24 @@ final class HoldingCards
         return isset($holding['payout']['scheduled_item_id']);
     }
 
+    /** The name of the certificate or deposit whose payouts these are, when there is one that the member may see. */
+    public static function paying(string $itemId, InnerApi $api): ?string
+    {
+        try {
+            foreach (['certificate', 'deposit'] as $type) {
+                foreach ($api->get('holdings', ['filter' => ['type' => $type]])['data'] as $holding) {
+                    if (($holding['payout']['scheduled_item_id'] ?? null) === $itemId) {
+                        return $holding['name'];
+                    }
+                }
+            }
+        } catch (Refusal $e) {
+            return $e->isOutOfReach() ? null : throw $e;
+        }
+
+        return null;
+    }
+
     /**
      * The plan of its payouts, when there is one that the member may see.
      *
@@ -51,7 +69,7 @@ final class HoldingCards
             $days = $api->get('scheduled-occurrences', ['limit' => 100, 'filter' => ['scheduled_item_id' => $id, 'status' => 'open', 'due_on' => ['to' => app(ExchangeRates::class)->today()]]])['data'];
         } catch (Refusal $e) {
             // Not theirs to see, or `scheduled` is off: the holding says all there is.
-            return $e->status === 403 ? null : throw $e;
+            return $e->isOutOfReach() ? null : throw $e;
         }
 
         return ['item' => $item, 'waiting' => array_column($days, 'due_on', 'id')];

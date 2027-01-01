@@ -19,7 +19,7 @@ final class Assets
         try {
             return $api->get("cost-centers/{$id}/summary", $period)['data'];
         } catch (Refusal $e) {
-            return $e->status === 403 ? null : throw $e;
+            return $e->isOutOfReach() ? null : throw $e;
         }
     }
 

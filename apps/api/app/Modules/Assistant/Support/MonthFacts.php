@@ -2,6 +2,7 @@
 
 namespace App\Modules\Assistant\Support;
 
+use App\Modules\Categories\Models\Category;
 use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
@@ -91,11 +92,11 @@ final class MonthFacts
             return null;
         }
         $period = ['from' => $report['previous']['from'], 'to' => $report['previous']['to']];
+        $zakat = $type === 'expense' ? self::zakatCategories() : [];
         $before = [];
-        foreach ($this->look($api, 'reports/by-category', ['type' => $type, ...$period])['data']['categories'] ?? [] as $entry) {
+        foreach (self::withoutZakat($this->look($api, 'reports/by-category', ['type' => $type, ...$period])['data']['categories'] ?? [], $zakat) as $entry) {
             $before[$entry['category']['id'] ?? ''] = $entry['amount'];
         }
-        $zakat = $type === 'expense' ? $this->zakatCategory($api) : null;
 
         return [
             'total' => $report['total'],
@@ -106,28 +107,51 @@ final class MonthFacts
                 'amount' => $entry['amount'],
                 'share' => (int) bcround(bcdiv((string) $entry['share'], '100', 2)).'%',
                 ...self::beside($entry['amount'], $before[$entry['category']['id'] ?? ''] ?? null),
-                'parts' => array_map(fn (array $child): array => ['name' => $child['category']['name'], 'amount' => $child['amount']], array_slice(array_values(array_filter($entry['children'], fn (array $child): bool => $child['category']['id'] !== $zakat)), 0, self::CHILDREN)),
-            ], array_slice(array_values(array_filter($report['categories'], fn (array $entry): bool => $entry['category'] === null || $entry['category']['id'] !== $zakat)), 0, self::CATEGORIES)),
+                'parts' => array_map(fn (array $child): array => ['name' => $child['category']['name'], 'amount' => $child['amount']], array_slice($entry['children'], 0, self::CHILDREN)),
+            ], array_slice(self::withoutZakat($report['categories'], $zakat), 0, self::CATEGORIES)),
         ];
     }
 
-    /** Zakat is about faith: nobody asked for a word about it here. It stays in the total, without a line of its own. */
-    private function zakatCategory(InnerApi $api): ?string
+    /**
+     * Zakat is about faith, and nobody asked for a word about it here. It stays in the total, and is nowhere else: not by itself, and not
+     * in the sum of what it is a part of.
+     *
+     * @param  list<array<string, mixed>>  $categories  from the report
+     * @param  list<string>  $zakat
+     * @return list<array<string, mixed>>
+     */
+    private static function withoutZakat(array $categories, array $zakat): array
     {
-        if ($this->look($api, 'zakat/profile', []) === null) {
-            return null;
-        }
-        $cursor = null;
-        do {
-            $answer = $this->look($api, 'categories', ['limit' => 100, 'filter' => ['kind' => 'expense'], ...($cursor === null ? [] : ['cursor' => $cursor])]);
-            foreach ($answer['data'] ?? [] as $category) {
-                if ($category['system_key'] === 'zakat_paid') {
-                    return $category['id'];
-                }
+        $isZakat = fn (array $entry): bool => in_array($entry['category']['id'] ?? null, $zakat, true);
+        $kept = [];
+        foreach ($categories as $entry) {
+            $parts = array_filter($entry['children'], $isZakat);
+            foreach ($parts as $part) {
+                $entry['amount'] = Money::fromArray($entry['amount'])->minus(Money::fromArray($part['amount']))->toArray();
+                $entry['share'] -= $part['share'];
             }
-        } while (($cursor = $answer['meta']['next_cursor'] ?? null) !== null);
+            if (! $isZakat($entry) && ($parts === [] || $entry['amount']['amount'] !== 0)) {
+                $kept[] = [...$entry, 'children' => array_values(array_diff_key($entry['children'], $parts))];
+            }
+        }
 
-        return null;
+        usort($kept, fn (array $one, array $other): int => $other['amount']['amount'] <=> $one['amount']['amount']);
+
+        return $kept;
+    }
+
+    /**
+     * The category zakat is paid in, and the one that waits to become it: who never switched zakat on has that one, and it means the same.
+     * Not by our API, which tells neither of them to everybody.
+     *
+     * @param  bool  $withParents  where the sum of what they are a part of would say how much it is
+     * @return list<string>
+     */
+    private static function zakatCategories(bool $withParents = false): array
+    {
+        $own = Category::query()->where('system_key', 'zakat_paid')->orWhere('default_key', 'zakat')->get(['id', 'parent_id']);
+
+        return array_values([...$own->pluck('id')->all(), ...Category::query()->whereIn('parent_id', $own->pluck('id'))->pluck('id')->all(), ...$withParents ? $own->pluck('parent_id')->filter()->all() : []]);
     }
 
     /**
@@ -313,9 +337,9 @@ final class MonthFacts
     private function budgets(InnerApi $api, string $month): ?array
     {
         try {
-            $plan = MonthBudgets::of($api, $month, withIds: false);
+            $plan = MonthBudgets::of($api, $month, withIds: false, without: self::zakatCategories(withParents: true));
         } catch (Refusal $e) {
-            return $e->status === 403 ? null : throw $e;
+            return $e->isOutOfReach() ? null : throw $e;
         }
         foreach (['categories', 'projects'] as $list) {
             usort($plan[$list], fn (array $one, array $other): int => [isset($other['over_by']), (int) ($other['used'] ?? 0)] <=> [isset($one['over_by']), (int) ($one['used'] ?? 0)]);
@@ -387,7 +411,7 @@ final class MonthFacts
         try {
             return $api->get($path, $query);
         } catch (Refusal $e) {
-            return $e->status === 403 || ($e->error['code'] ?? null) === 'module_paused' ? null : throw $e;
+            return $e->isOutOfReach() ? null : throw $e;
         }
     }
 

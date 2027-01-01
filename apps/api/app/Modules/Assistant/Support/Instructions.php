@@ -106,7 +106,7 @@ final class Instructions
         try {
             $assets = $api->get('cost-centers', ['limit' => 50, 'filter' => ['is_archived' => 'false']])['data'];
         } catch (Refusal $e) {
-            return $e->status === 403 ? null : throw $e;
+            return $e->isOutOfReach() ? null : throw $e;
         }
 
         return array_map(fn (array $one): array => ['id' => $one['id'], 'name' => $one['name'], 'type' => $one['type']], array_values($assets));

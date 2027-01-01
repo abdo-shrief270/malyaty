@@ -128,6 +128,10 @@ it('ends and deletes one with the payouts that wait', function () {
         ->and(rows($end['card']))->toMatchArray(['Not yours since' => '2027-02-15', 'What it pays' => ['Planned as income, and waits until you confirm it', 'Pays nothing any more'], 'Cancels the waiting payout of' => '2027-02-20']);
     worthWords($this, $end);
 
+    $payouts = proposed($this, 'delete_record', ['type' => 'scheduled', 'id' => $holding['payout']['scheduled_item_id']]);
+    expect($payouts['card']['note'])->toContain('These are the payouts of something you own, which stays.')->and(rows($payouts['card'])['The payouts of'])->toBe('Platinum');
+    worthWords($this, $payouts);
+
     $delete = proposed($this, 'delete_record', ['type' => 'holding', 'id' => $holding['id']]);
     expect($delete['card'])->toMatchArray(['title' => 'Delete this from what you own?', 'button' => 'Delete', 'is_danger' => true, 'amount' => egp(30000000)])
         ->and(rows($delete['card']))->toBe(['Name' => 'Platinum', 'What it is' => 'Savings certificate', 'Pays each time' => egp(450000), 'Cancels the waiting payout of' => '2027-02-20'])

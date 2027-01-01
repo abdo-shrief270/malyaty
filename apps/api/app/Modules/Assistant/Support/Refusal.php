@@ -21,6 +21,12 @@ final class Refusal extends RuntimeException
         return new self(422, ['code' => 'invalid_input', 'message' => $message]);
     }
 
+    /** Whether the member may not see it, or its feature is off or paused: for who only wanted to say more with it, and can do without. */
+    public function isOutOfReach(): bool
+    {
+        return $this->status === 403 || ($this->error['code'] ?? null) === 'module_paused';
+    }
+
     /** What a person can be told: the first thing that is wrong with a field, or the message. */
     public function toPeople(): string
     {

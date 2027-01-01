@@ -32,7 +32,7 @@ final class AssetCards
         try {
             return $ids === [] ? null : implode(' + ', array_map(fn (string $id): string => $api->get("cost-centers/{$id}")['data']['name'], $ids));
         } catch (Refusal $e) {
-            return $e->status === 403 ? null : throw $e;
+            return $e->isOutOfReach() ? null : throw $e;
         }
     }
 

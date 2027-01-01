@@ -88,7 +88,7 @@ paths:
                 - type: object
                   required: [kind, title, account_id, schedule]
                   properties:
-                    purchase_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Only for a `card_installment`, in place of `amount`: a posted expense on that card. Its category and contact are taken over when none are sent. Refused are one with a project, a cost center or a department, and one that is split over categories when no `category_id` is sent." }
+                    purchase_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Only for a `card_installment`, in place of `amount` and `total`: a posted expense on that card. Its category and contact are taken over when none are sent. Refused are one with a project, a cost center or a department, and one that is split over categories when no `category_id` is sent." }
       responses:
         "201":
           description: Added.
@@ -126,6 +126,7 @@ paths:
                   properties:
                     kind: { type: string, enum: [loan, installment, card_installment, gameya] }
                     amount: { $ref: "#/components/schemas/Money" }
+                    total: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "As in `POST /scheduled-items`, in place of `amount`." }
                     direction: { $ref: "#/components/schemas/ScheduledDirection" }
                     loan: { $ref: "#/components/schemas/LoanInput" }
                     paid_before: { type: integer, minimum: 0, maximum: 599 }
@@ -194,7 +195,7 @@ paths:
         Moving a private item to a shared account shares what comes. What was recorded or skipped until then stays with its owner.
 
 
-        Of what is paid in parts the terms (`amount`, `loan`, `turn`, `fee`, `paid_before`, `direction`, `schedule`) can change only while nothing was
+        Of what is paid in parts the terms (`amount`, `total`, `loan`, `turn`, `fee`, `paid_before`, `direction`, `schedule`) can change only while nothing was
         recorded or skipped (`plan.is_fixed`), and the days are then made anew. Its `kind` never changes. For other terms, delete it and add one with
         `paid_before`.
       security: [{ session: [] }, { token: [] }]
@@ -490,11 +491,12 @@ components:
           description: "`flat`: interest on the whole principal for the whole time, spread evenly. `reducing`: equal payments, with interest on what is left. The last payment takes what rounding leaves over."
     ScheduledItemInput:
       type: object
-      description: "`amount` is needed for every kind but a `loan`, whose payment is worked out."
+      description: "`amount` or `total` is needed for every kind but a `loan`, whose payment is worked out."
       properties:
         kind: { $ref: "#/components/schemas/ScheduledKind" }
         title: { type: string, maxLength: 150, description: Also the description of its transactions. }
         amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "For each time, more than zero, in the currency of the account. Not for a `loan`." }
+        total: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Only for an `installment` and a `card_installment`, in place of `amount`: what all payments are together, those of `paid_before` included. It is divided over them, and the last one takes the rest." }
         direction: { allOf: [{ $ref: "#/components/schemas/ScheduledDirection" }], description: "Only a `loan` has a choice: `outflow` pays back what was borrowed, and is meant when it is not sent, `inflow` gets back what was lent." }
         loan: { allOf: [{ $ref: "#/components/schemas/LoanInput" }], description: Needed for a `loan` and only for one. Replaced as a whole. }
         paid_before: { type: integer, minimum: 0, maximum: 599, default: 0, description: "Only with a `plan`: how many were paid before the app was used. No transactions are made for them. Together with those of `schedule` at most 600." }
