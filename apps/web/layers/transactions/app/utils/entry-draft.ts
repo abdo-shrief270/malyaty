@@ -22,6 +22,11 @@ export interface DraftLine {
   department?: string | null
 }
 
+/** What else a part belongs to. */
+const belongsTo = ['project', 'costCenter', 'department'] as const
+/** Of a line that is saved: one it does not have is left out. */
+const unitsOf = (line: EntryLineInput): Partial<DraftLine> => ({ ...(line.project_id ? { project: line.project_id } : {}), ...(line.cost_center_id ? { costCenter: line.cost_center_id } : {}), ...(line.department_id ? { department: line.department_id } : {}) })
+
 /** What somebody fills in about an expense, an income or a transfer, or about the template of one. */
 export interface EntryDraft {
   type: TransactionType
@@ -74,8 +79,9 @@ export function draftOf(transaction: Transaction): EntryDraft {
     to: isTransfer ? (to.account?.id ?? null) : null,
     amount: (isTransfer ? from.amount : transaction.amount)?.amount ?? null,
     received: isTransfer ? (to.amount?.amount ?? null) : null,
-    lines: transaction.lines.map((line) => newLine({ id: line.id, category: line.category?.id ?? null, amount: isSplit ? line.amount.amount : null, note: line.note ?? '', ...(line.project_id ? { project: line.project_id } : {}), ...(line.cost_center_id ? { costCenter: line.cost_center_id } : {}), ...(line.department_id ? { department: line.department_id } : {}) })),
-    ...(transaction.branch_id ? { branch: transaction.branch_id } : {}),
+    lines: transaction.lines.map((line) => newLine({ id: line.id, category: line.category?.id ?? null, amount: isSplit ? line.amount.amount : null, note: line.note ?? '', ...unitsOf(line) })),
+    // Also that there is none: what somebody else took away must not stay here.
+    branch: transaction.branch_id,
     description: transaction.description ?? '',
     contact: transaction.contact && { id: transaction.contact.id, name: transaction.contact.name },
     tags: transaction.tags.map(({ id, name }) => ({ id, name })),
@@ -91,7 +97,8 @@ export function draftOfTemplate(payload: TemplatePayload, contact: ContactSummar
     to: payload.to_account_id ?? null,
     amount: payload.amount?.amount ?? null,
     received: payload.received?.amount ?? null,
-    lines: payload.lines?.length ? payload.lines.map((line) => newLine({ category: line.category_id ?? null, amount: isSplit ? (line.amount?.amount ?? null) : null, note: line.note ?? '' })) : [newLine()],
+    lines: payload.lines?.length ? payload.lines.map((line) => newLine({ category: line.category_id ?? null, amount: isSplit ? (line.amount?.amount ?? null) : null, note: line.note ?? '', ...unitsOf(line) })) : [newLine()],
+    ...(payload.branch_id ? { branch: payload.branch_id } : {}),
     description: payload.description ?? '',
     contact,
     tags,
@@ -138,14 +145,15 @@ export function entryInput(draft: EntryDraft, currency: string, arrives: string 
 }
 
 /**
- * What is sent to use a template: the contact and the tags only when they are others than its own. The template has them
- * already, and who uses it need not be able to see or name them.
+ * What is sent to use a template: the contact, the branch and the tags only when they are others than its own. The template has
+ * them already, and who uses it need not be able to see or name them.
  */
 export function withoutUntouched(input: EntryInput, payload: TemplatePayload): EntryInput {
-  const { contact_id: contact, tag_ids: tags, ...rest } = input
+  const { contact_id: contact, branch_id: branch, tag_ids: tags, ...rest } = input
   return {
     ...rest,
     ...((contact ?? null) === (payload.contact_id ?? null) ? {} : { contact_id: contact }),
+    ...((branch ?? null) === (payload.branch_id ?? null) ? {} : { branch_id: branch }),
     ...(sameDraft(tags ?? [], payload.tag_ids ?? []) ? {} : { tag_ids: tags }),
   }
 }
@@ -174,6 +182,20 @@ export const kindOf = (type: TransactionType): CategoryKind | null => (type === 
 const said = (value: unknown): string => JSON.stringify(value, (name, inner: unknown) => (name === 'key' || name === 'proposedBranch' ? undefined : inner))
 export const copyDraft = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 export const sameDraft = (a: unknown, b: unknown): boolean => said(a) === said(b)
+
+/** What was not touched in `draft` since it was `filled` becomes what the record says `now`, so that saving does not put back what somebody else changed. */
+export function followDraft(draft: EntryDraft, filled: EntryDraft, now: EntryDraft): void {
+  const byId = (lines: DraftLine[]) => new Map(lines.map((line) => [line.id, line]))
+  const [were, are] = [byId(filled.lines), byId(now.lines)]
+  for (const name of Object.keys(now) as (keyof EntryDraft)[]) {
+    if (sameDraft(draft[name], filled[name])) Object.assign(draft, { [name]: copyDraft(now[name]) })
+  }
+  // A part is sent whole when something in it was touched.
+  for (const line of draft.lines) {
+    const [was, is] = [were.get(line.id), are.get(line.id)]
+    if (line.id && was && is) for (const unit of belongsTo) if (line[unit] === was[unit]) line[unit] = is[unit]
+  }
+}
 
 /** What of a change goes to the API: money and accounts of a transfer together, since each says something about the others. */
 export function entryChanges(now: EntryInput, saved: EntryInput): Partial<EntryInput> {

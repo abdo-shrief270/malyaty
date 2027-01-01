@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fail } from '../../../tests/support/fake-api'
 import { isolateTests } from '../../../tests/support/nuxt'
+import { ids as accountIds } from '../../accounts/tests/fixtures/accounts'
 import { closed, egp, ids as unitIds, oldShop } from '../../branches/tests/fixtures/branches'
 import { BranchesApi, everyKey } from '../../branches/tests/support/branches-api'
+import { ids as projectIds } from '../../projects/tests/fixtures/projects'
 import type { EntryInput } from '../app/types/transactions'
 import { transaction } from './fixtures/transactions'
 import { onFixtureDay, openPage, type Page } from './support/view'
@@ -123,6 +125,33 @@ describe('a record that has them', () => {
     expect(api.calls('PATCH', `/transactions/${unitIds.inMaadi}`)[0]!.body).toMatchObject({ branch_id: null, lines: [{ department_id: null }] })
   })
 
+  it('does not put back what somebody else took away meanwhile', async () => {
+    const api = withUnits(new BranchesApi())
+    api.transactions = api.transactions.map((one) => (one.id === unitIds.inMaadi ? { ...one, lines: one.lines.map((line) => ({ ...line, project_id: projectIds.website })) } : one))
+    const way = `/transactions/${unitIds.inMaadi}`
+    let isFirst = true
+    const answer = api.handle.bind(api)
+    api.handle = (method, url, ...rest) => {
+      if (method === 'PATCH' && isFirst) {
+        isFirst = false
+        const before = api.transactions
+        answer(method, url, ...rest)
+        api.transactions = before.map((one) => (one.id === unitIds.inMaadi ? { ...one, branch_id: null, lines: one.lines.map((line) => ({ ...line, project_id: null })) } : one))
+        return { status: 409, headers: {}, body: { error: { code: 'transaction_needs_approval', message: '', details: {} } } }
+      }
+      return answer(method, url, ...rest)
+    }
+    const view = await openPage(`/en/app${way}/edit`, api)
+    // A touched part is sent whole: what nobody touched in it must not be old.
+    await field(view, 'department').setValue(unitIds.office)
+    await save(view)
+    await view.fill({ amount: '700' })
+    await save(view)
+    const last = api.calls('PATCH', way).at(-1)!.body as EntryInput
+    expect(last).not.toHaveProperty('branch_id')
+    expect(api.transactions.find((one) => one.id === unitIds.inMaadi)).toMatchObject({ branch_id: null, lines: [{ department_id: unitIds.office, project_id: null }] })
+  })
+
   it('keeps an archived one among the choices', async () => {
     const api = withUnits(new BranchesApi())
     api.branches = api.branches.map((one) => ({ ...one, is_archived: true }))
@@ -141,6 +170,53 @@ describe('a record that has them', () => {
     await save(view)
     expect(api.calls('PATCH', `/transactions/${unitIds.inMaadi}`)[0]!.body).toEqual({ amount: egp(70_000) })
     expect([...api.calls('GET', '/branches'), ...api.calls('GET', '/departments')]).toEqual([])
+  })
+})
+
+describe('a template that has them', () => {
+  const rent = (api: BranchesApi, changes = {}) => {
+    const payload = { type: 'expense' as const, account_id: accountIds.wallet, amount: egp(4_500), branch_id: unitIds.maadi, lines: [{ department_id: unitIds.marketing, project_id: projectIds.website }], ...changes }
+    api.templates = [{ ...api.templates[0]!, payload }]
+    return `/en/app/transactions/new?template=${api.templates[0]!.id}`
+  }
+
+  it('records them, and not the branch of the account', async () => {
+    const api = new BranchesApi()
+    const view = await openPage(rent(api), api)
+    expect([chosen(view), chosen(view, 'department')]).toEqual([unitIds.maadi, unitIds.marketing])
+    await save(view)
+    const { body } = api.calls('POST', `/templates/${api.templates[0]!.id}/use`)[0]!
+    // It has the branch already, as it has its contact.
+    expect(body).not.toHaveProperty('branch_id')
+    expect(body).toMatchObject({ lines: [{ department_id: unitIds.marketing }] })
+    expect(api.transactions.some((one) => one.source === 'template' && one.branch_id === unitIds.maadi)).toBe(true)
+  })
+
+  it('can be used for no branch', async () => {
+    const api = new BranchesApi()
+    const view = await openPage(rent(api), api)
+    await field(view, 'branch').setValue('')
+    await save(view)
+    expect(api.calls('POST', `/templates/${api.templates[0]!.id}/use`)[0]!.body).toMatchObject({ branch_id: null })
+  })
+
+  it('is used without them where the features are off, which the API would refuse', async () => {
+    const api = off()
+    const view = await openPage(rent(api), api)
+    await save(view)
+    const { body } = api.calls('POST', `/templates/${api.templates[0]!.id}/use`)[0]!
+    expect(body).toMatchObject({ branch_id: null, lines: [{}] })
+    expect((body as EntryInput).lines![0]).not.toHaveProperty('department_id')
+  })
+
+  it('keeps them when something else of it changes', async () => {
+    const api = new BranchesApi()
+    rent(api)
+    const { id } = api.templates[0]!
+    const view = await openPage(`/en/app/transactions/templates/${id}`, api)
+    await view.fill({ amount: '50' })
+    await view.submit('template-form')
+    expect(api.calls('PATCH', `/templates/${id}`)[0]!.body).toMatchObject({ payload: { branch_id: unitIds.maadi, lines: [{ department_id: unitIds.marketing, project_id: projectIds.website }] } })
   })
 })
 
