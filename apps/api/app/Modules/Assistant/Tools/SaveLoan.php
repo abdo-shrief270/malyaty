@@ -72,7 +72,7 @@ final class SaveLoan extends WriteTool
         ])['data'];
 
         $isLent = $loan['direction'] === 'lent';
-        $card = Card::of($loan['direction'], 'handshake')->for($loan['due']['contact']['name'])->amount($loan['due']['amount'], $isLent ? 0 : 1)
+        $card = Card::of($loan['direction'], 'handshake')->for($loan['due']['contact']['name'])->amount($loan['due']['amount'], $isLent || $account === null ? 0 : 1)
             ->note($loan['direction'].($account === null ? '_before' : ''))->links('loan', $loan['id'])
             ->row($isLent ? 'to' : 'from', $loan['due']['contact']['name'])
             ->row($isLent ? 'from_account' : 'into_account', $loan['transaction']['account']['name'] ?? null)
@@ -80,7 +80,12 @@ final class SaveLoan extends WriteTool
             ->row('date', $loan['transaction']['occurred_on'] ?? null, 'date')
             ->row('pay_back_on', $loan['due']['due_on'], 'date')
             ->row('notes', $loan['due']['notes'])
-            ->row('visibility', ($account['visibility'] ?? null) === 'private' ? 'owed_only' : null, 'choice');
+            // The money is hidden with its account, the loan is not.
+            ->row('visibility', match (true) {
+                ($account['visibility'] ?? null) !== 'private' => null,
+                $loan['due']['notes'] === null => 'owed_only',
+                default => 'owed_and_notes',
+            }, 'choice');
 
         return ReceiptPhoto::attach($card, $input, $api, $loan['transaction']['transaction_id'] ?? null);
     }

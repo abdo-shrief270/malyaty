@@ -87,7 +87,7 @@ final class SettleDue extends WriteTool
             ->row('date', $transaction['occurred_on'], 'date')
             ->row('still_owed', $rest['amount'] === 0 ? null : $rest, 'money')
             // The transaction is hidden with its account. That so much was paid on that day is not.
-            ->row('visibility', $transaction['visibility'] === 'private' ? 'owed_only' : null, 'choice')
+            ->row('visibility', $transaction['visibility'] === 'private' ? 'paid_only' : null, 'choice')
             ->row('status', $transaction['status'] === 'posted' ? null : $transaction['status'], 'choice')
             ->links('due', $after['id']);
         $follower = self::FOLLOWERS[$before['kind']] ?? null;

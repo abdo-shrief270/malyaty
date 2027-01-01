@@ -42,9 +42,9 @@ final class SplitExpense extends WriteTool
             'account_id' => self::text('The account a new expense was paid from. When the user does not say, take the one they usually use, and say so in `say`.'),
             'amount' => self::amount('All that was paid for a new expense, in the currency of the account.'),
             'date' => self::day('The day of a new expense. Today when left out.'),
-            'title' => self::text('What it was, in a few of the user\'s own words. The others\' parts are called like that too. A new one needs it.'),
+            'title' => self::text('What it was, in a few of the user\'s own words. The others\' parts are called like that too, where everybody in the workspace sees them, also when the account is private. A new one needs it, and so does a recorded one that is private.'),
             'category_id' => self::text('The category of the user\'s own part, of the kind `expense`. That of the recorded expense when left out.'),
-            'split_method' => self::choice(['equal', 'exact', 'percent'], '`equal` when left out: the app divides it. `exact` with an amount for each share, `percent` with a percentage.'),
+            'split_method' => self::choice(['equal', 'exact', 'percent'], '`exact` with an amount for each share, `percent` with a percentage, never both. When left out it is what the shares have, and `equal` for a new one whose shares have neither: the app divides it.'),
             'shares' => ['type' => 'array', 'maxItems' => 50, 'description' => 'Everybody who shares it, with the user\'s own part as the one without `contact_id`. Leave that one out only when the user said that they pay no part themselves. Never divide: with `exact` and `percent` one share may go without its amount or percentage, and gets the rest. For a change these take the place of all shares, so name those that stay too.', 'items' => ['type' => 'object', 'properties' => [
                 'contact_id' => self::text('From `list_contacts`. Prepare a new contact first when they are not there, and wait until it is saved. Leave it out for the user.'),
                 'amount' => self::amount('Their part, with `exact`.'),
@@ -81,6 +81,10 @@ final class SplitExpense extends WriteTool
                 $total = $input->money('amount', $account['currency']);
                 $fields += ['account_id' => $account['id'], 'amount' => $total, 'occurred_on' => $input->text('date')];
             } else {
+                // What they owe is called like the title, and everybody sees that.
+                if ($recorded['visibility'] === 'private' && $input->text('title') === null) {
+                    throw Refusal::input('This expense is private, and everybody in the workspace sees the title of what is owed. Pass a `title` that the others may read. Ask the user when they did not say what to call it; do not take the description of the expense by yourself.');
+                }
                 $total = Money::fromArray($recorded['amount']);
                 $fields += ['transaction_id' => $recorded['id'], 'title' => $recorded['description']];
             }
@@ -160,17 +164,29 @@ final class SplitExpense extends WriteTool
      * The shares as the API takes them. It divides, checks the sum and says what is wrong; here only the share that was left
      * open gets what is left, because Claude may not work it out.
      *
+     * @param  string  $method  when neither the input nor its shares say one
      * @return array{split_method: string, shares: list<array<string, mixed>>}
      */
     private static function division(ToolInput $input, string $method, Money $total): array
     {
-        $method = $input->text('split_method') ?? $method;
         $wanted = is_array($input->values['shares'] ?? null) ? array_values($input->values['shares']) : [];
         if ($wanted === []) {
             throw Refusal::input('`shares` is missing: everybody who shares it, the user too.');
         }
         $shares = array_map(fn (mixed $values): ToolInput => new ToolInput(is_array($values) ? $values : []), $wanted);
-        $field = ['exact' => 'amount', 'percent' => 'percent'][$method] ?? null;
+        // Never equal parts for somebody who said an amount.
+        $named = $input->text('split_method');
+        $fields = ['exact' => 'amount', 'percent' => 'percent'];
+        $passed = array_filter($fields, fn (string $field): bool => array_any($shares, fn (ToolInput $share): bool => $share->has($field)));
+        if (count($passed) > 1) {
+            throw Refusal::input('The shares have an `amount` and a `percent`: pass one of them for all shares, not both.');
+        }
+        $meant = array_key_first($passed);
+        if ($named !== null && $meant !== null && $named !== $meant) {
+            throw Refusal::input("`split_method` `{$named}` does not go with `{$passed[$meant]}` in the shares. Leave one of them out.");
+        }
+        $method = $named ?? $meant ?? $method;
+        $field = $fields[$method] ?? null;
         $parts = array_map(fn (ToolInput $share): ?int => match (true) {
             $field === null || ! $share->has($field) => null,
             $field === 'amount' => $share->money('amount', $total->currency)->amount,

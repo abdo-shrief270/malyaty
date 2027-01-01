@@ -48,7 +48,7 @@ it('prepares a new expense that is shared, saves nothing, and saves it on the ta
         ->and(($this->cashNow)())->toBe(90000)->and(($this->spent)())->toBe(3334)->and(read($this, 'dues'))->toHaveCount(2);
 });
 
-it('gives the share that was left open what is left', function (string $method, array $shares, array $parts) {
+it('gives the share that was left open what is left', function (?string $method, array $shares, array $parts) {
     $ids = ['ahmed' => $this->ahmed, 'mona' => $this->mona];
     $action = proposed($this, 'split_expense', ['account_id' => $this->cash->id, 'amount' => '100', 'title' => 'Dinner', 'split_method' => $method,
         'shares' => array_map(fn (array $share): array => isset($share['contact_id']) ? [...$share, 'contact_id' => $ids[$share['contact_id']]] : $share, $shares)]);
@@ -60,6 +60,8 @@ it('gives the share that was left open what is left', function (string $method, 
     'nobody, by amount' => ['exact', [['contact_id' => 'ahmed', 'amount' => '60'], ['contact_id' => 'mona', 'amount' => '40']], [0, 6000, 4000]],
     'the user, by percent' => ['percent', [[], ['contact_id' => 'ahmed', 'percent' => '33.33'], ['contact_id' => 'mona', 'percent' => '16.5%']], [5017, 3333, 1650]],
     'nobody, by percent' => ['percent', [['percent' => 50], ['contact_id' => 'ahmed', 'percent' => '50']], [5000, 5000]],
+    'by amount, which only the shares say' => [null, [[], ['contact_id' => 'ahmed', 'amount' => '30']], [7000, 3000]],
+    'by percent, which only the shares say' => [null, [['percent' => '75'], ['contact_id' => 'ahmed']], [7500, 2500]],
 ]);
 
 it('tells Claude what is wrong with shares', function (array $input, string $says) {
@@ -73,6 +75,10 @@ it('tells Claude what is wrong with shares', function (array $input, string $say
     'no number' => [['split_method' => 'percent', 'shares' => [[], ['contact_id' => 'AHMED', 'percent' => 'half']]], 'at most two decimals'],
     'a sum that is not the whole' => [['split_method' => 'exact', 'shares' => [['amount' => '10'], ['contact_id' => 'AHMED', 'amount' => '20']]], 'have to add up'],
     'nothing for somebody' => [['split_method' => 'exact', 'shares' => [['amount' => '100'], ['contact_id' => 'AHMED']]], 'comes to nothing'],
+    'amounts and percentages' => [['shares' => [['amount' => '70'], ['contact_id' => 'AHMED', 'percent' => '30']]], 'not both'],
+    'amounts and percentages, with a method' => [['split_method' => 'exact', 'shares' => [['amount' => '70'], ['contact_id' => 'AHMED', 'percent' => '30']]], 'not both'],
+    'equal parts with an amount' => [['split_method' => 'equal', 'shares' => [[], ['contact_id' => 'AHMED', 'amount' => '30']]], 'does not go with'],
+    'by percent with an amount' => [['split_method' => 'percent', 'shares' => [[], ['contact_id' => 'AHMED', 'amount' => '30']]], 'does not go with'],
     'the user alone' => [['shares' => [[]]], 'at least one person'],
     'the same person twice' => [['shares' => [['contact_id' => 'AHMED'], ['contact_id' => 'AHMED']]], 'in the list already'],
 ]);
@@ -115,6 +121,9 @@ it('changes a split', function () {
     $more = proposed($this, 'split_expense', ['shared_expense_id' => $split['id'], 'shares' => [[], ['contact_id' => $this->mona, 'amount' => '45']]]);
     expect(($this->lines)($more['card']))->toBe([['Your part', egp(8000), egp(5500)], ['Owes you', 'Mona'], ['Their part', egp(2000), egp(4500)]])
         ->and(toldClaude($this, 'split_expense', ['shared_expense_id' => $split['id'], 'title' => 'Lunch'])['message'])->toContain('Nothing would change');
+    // And what is passed says another way without the word for it.
+    $percent = proposed($this, 'split_expense', ['shared_expense_id' => $split['id'], 'shares' => [[], ['contact_id' => $this->mona, 'percent' => '45']]]);
+    expect(($this->lines)($percent['card']))->toBe([['How it is shared', 'By amount', 'By percent'], ['Your part', egp(8000), egp(5500)], ['Owes you', 'Mona'], ['Their part', egp(2000), egp(4500)]]);
 });
 
 it('removes a split, or the expense too', function () {
@@ -167,7 +176,7 @@ it('tells Claude about shared expenses with the sums it may not work out', funct
 it('keeps a split of a private account from the others, and says what they see', function () {
     $box = Accounts::make($this->workspace, ['name' => 'Hidden box', 'visibility' => 'private'], 90000, as: $this->owner);
     $action = proposed($this, 'split_expense', ['account_id' => $box->id, 'amount' => '77.70', 'title' => 'Surprise', 'shares' => [[], ['contact_id' => $this->ahmed]]]);
-    expect(rows($action['card']))->toMatchArray(['Who sees it' => 'Others here see who owes what, but not the account']);
+    expect(rows($action['card']))->toMatchArray(['Who sees it' => 'Others here see the person, the amount, what it is for and when it is to be paid back, but not the account']);
     $id = confirm($this, $action['id'])->assertOk()->json('data.card.link.id');
     $transactionId = read($this, "shared-expenses/{$id}")['transaction']['id'];
 
@@ -182,6 +191,21 @@ it('keeps a split of a private account from the others, and says what they see',
         expect($this->claude->toolResult($from + $call)['code'])->toBe('not_found');
     }
     expect(json_encode(array_slice($this->claude->requests, $from)))->not->toContain('Hidden box')->not->toContain('77.70')->not->toContain('Surprise');
+});
+
+it('does not show the others what a private expense is called, only the title that was given for them', function () {
+    $box = Accounts::make($this->workspace, ['name' => 'Hidden box', 'visibility' => 'private'], 90000, as: $this->owner);
+    $expense = made($this, 'transactions', ['type' => 'expense', 'account_id' => $box->id, 'amount' => egp(8000), 'description' => 'Ring for Mona', 'occurred_on' => '2026-12-20', 'lines' => [['category_id' => $this->food['id']]]]);
+    $shares = [[], ['contact_id' => $this->ahmed]];
+    expect(toldClaude($this, 'split_expense', ['transaction_id' => $expense['id'], 'shares' => $shares]))->toMatchArray(['code' => 'invalid_input'])
+        ->and(toldClaude($this, 'split_expense', ['transaction_id' => $expense['id'], 'shares' => $shares, 'title' => ''])['message'])->toContain('`title`')->toContain('private');
+
+    $action = proposed($this, 'split_expense', ['transaction_id' => $expense['id'], 'shares' => $shares, 'title' => 'A present']);
+    expect(rows($action['card']))->toMatchArray(['For' => 'A present', 'What' => 'Ring for Mona', 'Who sees it' => 'Others here see the person, the amount, what it is for and when it is to be paid back, but not the account']);
+    confirm($this, $action['id'])->assertOk();
+    $member = Tenants::member($this->workspace, Role::ADMIN);
+    $seen = api($this, $member)->getJson('/api/v1/dues')->assertOk();
+    expect($seen->json('data.0.title'))->toBe('A present')->and($seen->content())->not->toContain('Ring');
 });
 
 it('attaches the photo of the bill, and that of a transfer to the loan', function () {

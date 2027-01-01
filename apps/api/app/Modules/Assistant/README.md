@@ -69,8 +69,8 @@ come before a goal. It can record the transfer too. Accounts that are private ar
 
 Loans and shared expenses (`SaveLoan`, `SplitExpense`): what is lent, borrowed, paid back or paid for others is neither income nor
 spending, and the card says so. So `SettleDue` takes no category for it, and the categories of it are marked in what Claude reads. Claude does not
-divide: the share it leaves open gets the rest in `SplitExpense`, and `ListSharedExpenses` adds up. Both are taken back with `DeleteRecord`.
-What is owed is seen by everybody, also when the money is in a private account; then the card tells what the others see. These
+divide: the share it leaves open gets the rest in `SplitExpense`, which takes the way from what the shares have and refuses a mix, and `ListSharedExpenses` adds up. Both are taken back with `DeleteRecord`.
+What is owed is seen by everybody, also when the money is in a private account; then the card tells what the others see, and a recorded expense is not split without a title, because its description would be shown. These
 tools switch no module on, so they leave the workspace's row alone and take the order of locks of their module.
 
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
