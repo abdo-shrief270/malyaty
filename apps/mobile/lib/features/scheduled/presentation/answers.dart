@@ -39,7 +39,8 @@ enum RowAnswers { all, skip, none }
 /// Asks what really happened on the day of [occurrence], with the plan filled in, and records it. In the usual case
 /// nothing has to be typed.
 Future<void> answerDay(BuildContext context, Occurrence occurrence) => showModalBottomSheet<void>(
-  context: context,
+  // Not the row's own context: a sheet takes over its theme, and buttons on a card are white.
+  context: Navigator.of(context).context,
   isScrollControlled: true,
   useSafeArea: true,
   // Pulling it down would throw away what was typed without a question.

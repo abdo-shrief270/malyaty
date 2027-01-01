@@ -224,6 +224,9 @@ class CardLimit extends ConsumerWidget {
 
   static final _keptColor = AppColors.primary.withValues(alpha: 0.5);
 
+  /// The dot of what is left: the bar's own fill is too faint for a dot on the card.
+  static final _restColor = AppColors.muted.withValues(alpha: 0.35);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final parts = limitParts(card);
@@ -274,7 +277,7 @@ class CardLimit extends ConsumerWidget {
               if (available != null)
                 isPassed
                     ? _LimitFigure('passed', Money(-available.amount, available.currency), AppColors.danger)
-                    : _LimitFigure('available', available, AppColors.line),
+                    : _LimitFigure('available', available, _restColor),
             ],
           ),
         ],

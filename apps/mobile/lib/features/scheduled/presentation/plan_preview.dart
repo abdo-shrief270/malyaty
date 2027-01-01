@@ -166,24 +166,27 @@ class _Payment extends StatelessWidget {
     child: Padding(
       key: ValueKey('payment-${payment.number}${isTurn ? '-turn' : ''}'),
       padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding, vertical: AppSpacing.md),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: AppSpacing.md,
-        children: [
-          Text(
-            isTurn
-                ? '${context.t('scheduled.plan.preview.turn')} · ${formatIsoDay(context.strings, payment.dueOn)}'
-                : '${payment.number} · ${formatIsoDay(context.strings, payment.dueOn)}',
-            style: AppText.body,
-          ),
-          MoneyText(
-            payment.amount,
-            style: AppText.rowAmount,
-            sign: payment.isIncoming ? MoneySign.incoming : MoneySign.none,
-          ),
-          if (parts != null) Text(parts!, style: AppText.caption),
-        ],
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.md,
+          children: [
+            Text(
+              isTurn
+                  ? '${context.t('scheduled.plan.preview.turn')} · ${formatIsoDay(context.strings, payment.dueOn)}'
+                  : '${payment.number} · ${formatIsoDay(context.strings, payment.dueOn)}',
+              style: AppText.body,
+            ),
+            MoneyText(
+              payment.amount,
+              style: AppText.rowAmount,
+              sign: payment.isIncoming ? MoneySign.incoming : MoneySign.none,
+            ),
+            if (parts != null) Text(parts!, style: AppText.caption),
+          ],
+        ),
       ),
     ),
   );
