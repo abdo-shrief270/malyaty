@@ -59,8 +59,6 @@ void main() {
     const own = {'notifications.push.failed'};
     for (final (language, words) in [('ar', notificationsAr), ('en', notificationsEn)]) {
       final file = File('../web/layers/notifications/i18n/locales/$language.json');
-      // Built at the same time as this.
-      if (!file.existsSync()) return markTestSkipped('The notifications of the web are not here yet.');
       final web = <String, String>{};
       void flatten(Map<String, dynamic> json, String before) => json.forEach(
         (key, value) =>

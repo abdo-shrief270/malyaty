@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -45,16 +46,18 @@ class PushState {
 /// What the phone remembers about push, in plain storage: none of it is secret. It outlives the session, because after
 /// signing out there may still be an address to delete.
 class PushMemory {
-  const PushMemory({this.isOn = false, this.hasAddress = false, this.options});
+  const PushMemory({this.isOn = false, this.hasAddress = false, this.options, this.told});
 
   factory PushMemory.read(String? stored) {
     if (stored == null) return const PushMemory();
     try {
       final json = asJson(jsonDecode(stored));
+      final told = asJson(json['told']);
       return PushMemory(
         isOn: asBool(json['on']),
         hasAddress: asBool(json['address']),
         options: PushOptions.fromJson(asJson(json['options'])),
+        told: told.isEmpty ? null : (address: asString(told['address']), language: asString(told['language'])),
       );
     } on FormatException {
       return const PushMemory();
@@ -70,11 +73,27 @@ class PushMemory {
   final bool hasAddress;
   final PushOptions? options;
 
-  PushMemory copyWith({bool? isOn, bool? hasAddress, PushOptions? options}) =>
-      PushMemory(isOn: isOn ?? this.isOn, hasAddress: hasAddress ?? this.hasAddress, options: options ?? this.options);
+  /// What the API was told last in this session. Null when it has to be told. The address is only a fingerprint here.
+  final Told? told;
 
-  String encode() => jsonEncode({'on': isOn, 'address': hasAddress, 'options': ?options?.toJson()});
+  PushMemory copyWith({bool? isOn, bool? hasAddress, PushOptions? options}) => PushMemory(
+    isOn: isOn ?? this.isOn,
+    hasAddress: hasAddress ?? this.hasAddress,
+    options: options ?? this.options,
+    told: told,
+  );
+
+  PushMemory withTold(Told? told) => PushMemory(isOn: isOn, hasAddress: hasAddress, options: options, told: told);
+
+  String encode() => jsonEncode({
+    'on': isOn,
+    'address': hasAddress,
+    'options': ?options?.toJson(),
+    if (told case (:final address, :final language)) 'told': {'address': address, 'language': language},
+  });
 }
+
+typedef Told = ({String address, String language});
 
 /// Push on this phone (docs: the README of the app). Firebase is started only once the user wants reminders here, or to
 /// delete an address that was left. While somebody is signed in the API has the address; when the session ends, it is
@@ -91,8 +110,8 @@ class PushController extends Notifier<PushState> {
   /// Nobody was signed in at some moment since the app started.
   bool _wasSignedOut = false;
 
-  /// What the API was told last, and in which session.
-  (int, String, String)? _told;
+  /// The session in which the devices were last looked at, for whether this phone is still one of them.
+  int? _looked;
   Future<void>? _telling;
 
   /// Getting and deleting an address take turns.
@@ -143,7 +162,7 @@ class PushController extends Notifier<PushState> {
       case SessionStatus.signedOut:
         _wasSignedOut = true;
         _session++;
-        _told = null;
+        unawaited(_remember(_memory.withTold(null)));
         _waitsForPhone = false;
         _config = null;
         state = const PushState();
@@ -234,9 +253,12 @@ class PushController extends Notifier<PushState> {
       final permission = await _push.permission();
       if (isOver()) return;
       if (permission != PushPermission.given) return show(PushStatus.refused);
-      _waitsForPhone = false;
-      await _remember(_memory.copyWith(isOn: true));
-      if (isOver()) return;
+      if (_waitsForPhone) {
+        _waitsForPhone = false;
+        await _remember(_memory.copyWith(isOn: true));
+      }
+      // Or turned off meanwhile.
+      if (isOver() || !_memory.isOn) return;
       show(PushStatus.on);
       await _register(session);
     } on PushFailure {
@@ -271,28 +293,57 @@ class PushController extends Notifier<PushState> {
     if (address != null) await _tell(address, session);
   }
 
-  /// Tells the API where this phone is reached, once for each session, address and language.
+  /// Tells the API where this phone is reached: once for each session, address and language, also over several starts of
+  /// the app. Otherwise a phone that was removed from the list on another device would come back by itself.
   Future<void> _tell(String address, int session) async {
     // The service says a new address twice: as the answer, and as news.
     while (_telling != null) {
       await _telling;
     }
     if (!ref.mounted || session != _session) return;
-    final language = ref.read(languageCodeProvider);
-    final news = (session, address, language);
-    if (_told == news) return;
+    final news = (address: _fingerprint(address), language: ref.read(languageCodeProvider));
     final done = Completer<void>();
     _telling = done.future;
     try {
-      await _api.register(address: address, language: language);
+      // The same address as before: it may have been removed on another device. That is what the user wants.
+      if (_memory.told case final told? when told.address == news.address) {
+        if (_looked != session || told != news) {
+          try {
+            await devices();
+          } on ApiFailure {
+            // Without news there is nothing to tell either. The next look at the app asks again.
+            if (told == news) return;
+            rethrow;
+          }
+        }
+        if (_memory.told != told || told == news) return;
+      }
+      await _api.register(address: address, language: news.language);
       if (ref.mounted && session == _session) {
-        _told = news;
+        _looked = session;
+        await _remember(_memory.withTold(news));
         ref.invalidate(pushDevicesLoaderProvider);
       }
     } finally {
       _telling = null;
       done.complete();
     }
+  }
+
+  /// Who is signed in is part of it, so that it never counts for somebody else.
+  String _fingerprint(String address) =>
+      sha256.convert(utf8.encode('${ref.read(sessionProvider).user?.id} $address')).toString();
+
+  /// The devices of the user. When this phone was told of and is not among them, somebody removed it on another one: then
+  /// it is off here too, and can be turned on again.
+  Future<List<PushDevice>> devices() async {
+    final session = _session;
+    final told = _memory.told;
+    final found = await _api.devices();
+    if (!ref.mounted || session != _session) return found;
+    _looked = session;
+    if (told != null && told == _memory.told && !found.any((device) => device.isCurrent)) await turnedOff();
+    return found;
   }
 
   Future<void> _tellQuietly(String address, int session) async {
@@ -341,7 +392,7 @@ class PushController extends Notifier<PushState> {
         state = PushState(status: PushStatus.refused, isAnyOffered: state.isAnyOffered);
         return TurnedOn.refused;
       }
-      await _remember(_memory.copyWith(isOn: true, options: options));
+      await _remember(_memory.copyWith(isOn: true, options: options).withTold(null));
       await _register(session);
       if (!ref.mounted || session != _session) return TurnedOn.failed;
       state = PushState(status: PushStatus.on, isAnyOffered: state.isAnyOffered);
@@ -373,9 +424,8 @@ class PushController extends Notifier<PushState> {
 
   /// The user took this phone out of the list of devices.
   Future<void> turnedOff() async {
-    _told = null;
     _waitsForPhone = false;
-    await _remember(_memory.copyWith(isOn: false));
+    await _remember(_memory.copyWith(isOn: false).withTold(null));
     if (!ref.mounted) return;
     state = PushState(
       status: state.status == PushStatus.unavailable ? PushStatus.unavailable : PushStatus.off,

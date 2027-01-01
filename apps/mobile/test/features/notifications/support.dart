@@ -59,6 +59,7 @@ Map<String, dynamic> deviceJson(String id, String name, {String kind = 'fcm', bo
   'kind': kind,
   'name': name,
   'is_current': isCurrent,
+  'is_lasting': true,
   'created_at': '2026-12-20T08:00:00Z',
   'last_used_at': null,
 };
@@ -348,6 +349,11 @@ class NoticesHarness extends EntriesHarness {
 
   Future<void> openChoices(WidgetTester tester, {bool small = false}) async {
     await pump(tester, small: small);
+    await openChoicesAgain(tester);
+  }
+
+  /// The same while the app runs.
+  Future<void> openChoicesAgain(WidgetTester tester) async {
     unawaited(openNotifications(tester.element(find.byType(Scaffold).first)));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(LucideIcons.settings2));

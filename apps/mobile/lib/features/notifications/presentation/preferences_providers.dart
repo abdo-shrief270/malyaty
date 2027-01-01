@@ -9,6 +9,7 @@ import '../../transactions/transactions_feature.dart' show isLost;
 import '../data/notifications_api.dart';
 import '../domain/preferences.dart';
 import '../domain/push_device.dart';
+import 'push_controller.dart';
 
 class PreferencesLoader extends WorkRecordLoader<NotificationPreferences> {
   @override
@@ -114,7 +115,7 @@ class DevicesLoader extends WorkRecordLoader<List<PushDevice>> {
   void listen() {}
 
   @override
-  Future<List<PushDevice>> fetch(bool Function() goOn) => ref.read(notificationsApiProvider).devices();
+  Future<List<PushDevice>> fetch(bool Function() goOn) => ref.read(pushControllerProvider.notifier).devices();
 }
 
 final pushDevicesLoaderProvider =

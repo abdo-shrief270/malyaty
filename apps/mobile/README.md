@@ -176,13 +176,15 @@ Both may take 2 minutes (`transferTimeout`); every other call has 20 seconds. Al
 | Where | What |
 |---|---|
 | Keychain / Keystore | the device token, the signed-in user, the app lock (salted PIN hash, wrong tries) |
-| Plain storage | language, hidden amounts, the chosen workspace, the last answers for display, the two marks, and for push (`push.phone`): whether reminders are on here, whether Firebase may still have an address, and Firebase's public options |
+| Plain storage | language, hidden amounts, the chosen workspace, the last answers for display, the two marks, and for push (`push.phone`): whether reminders are on here, whether Firebase may still have an address, Firebase's public options, and a fingerprint of the address the API was told in this session, with its language |
 | Firebase (only once reminders were turned on) | its installation id and the address of the phone. On Android also the last pushes, which never have an amount |
 
 Signing out removes all of it except the language, the hidden-amounts choice and `push.phone`, also without a connection.
 The address of the phone and the pushes it still shows are deleted in the same moment. Firebase needs a connection for that:
 without one it is tried again each time the app starts or comes back to the front, until it worked. The API forgets the address
 with the session in any case.
+The API is told the address once for each session, address and language, not at every start: a phone that was removed in the list of
+another device stays off, and offers to turn it on again.
 The PIN is stored only as a PBKDF2-HMAC-SHA256 hash. A forgotten PIN is solved by signing out.
 
 ## Text and languages

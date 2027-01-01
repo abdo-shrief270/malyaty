@@ -104,24 +104,65 @@ void main() {
   });
 
   group('the address', () {
-    testWidgets('is told at each start, when it changes and in another language, and not more often', (tester) async {
-      final app = NoticesHarness()..turnedOnBefore();
-      await app.pump(tester);
-      expect(app.sent(register), 1);
-      expect(app.push.log, isNot(contains('ask')));
+    testWidgets('is told when it changes and in another language, and not again at the next start', (tester) async {
+      final before = NoticesHarness()..turnedOnBefore();
+      await before.pump(tester);
+      expect(before.sent(register), 1);
+      expect(before.push.log, isNot(contains('ask')));
       await leaveAndReturn(tester);
-      expect(app.sent(register), 1);
+      expect(before.sent(register), 1);
+      expect(before.sent('GET /push-devices'), 0);
+      expect(before.kept, isNot(contains('address-1')));
+
+      final app = NoticesHarness()
+        ..turnedOnBefore()
+        ..prefs.values.addAll(before.prefs.values);
+      await tester.pumpWidget(const SizedBox());
+      await app.pump(tester);
+      await leaveAndReturn(tester);
+      expect(app.sent(register), 0);
+      expect(app.sent('GET /push-devices'), 1);
 
       app.push.renews('address-2');
       await tester.pumpAndSettle();
       expect(app.api.lastBody(register)['token'], 'address-2');
-      expect(app.sent(register), 2);
+      expect(app.sent(register), 1);
 
       app.container.read(localeProvider.notifier).set(const Locale('en'));
       await tester.pumpAndSettle();
       expect(app.api.lastBody(register)['language'], 'en');
       expect(app.push.log, contains('channel Reminders'));
-      expect(app.sent(register), 3);
+      expect(app.sent(register), 2);
+    });
+
+    testWidgets('removed on another device does not come back by itself, and can be turned on again', (tester) async {
+      final before = NoticesHarness()..turnedOnBefore();
+      await before.pump(tester);
+      for (final language in ['ar', 'en']) {
+        final app = NoticesHarness(language: language)
+          ..turnedOnBefore()
+          ..prefs.values['push.phone'] = before.prefs.values['push.phone']!
+          ..devices = [deviceJson('laptop', 'Chrome, Windows', kind: 'web')];
+        await tester.pumpWidget(const SizedBox());
+        await app.openNotices(tester);
+        expect(app.sent(register), 0);
+        expect(app.push.log.last, 'delete');
+        expect(byKey('push-offer'), findsOneWidget);
+        await tapKey(tester, 'push-turn-on');
+        expect(app.sent(register), 1);
+        expect(byKey('push-offer'), findsNothing);
+      }
+    });
+
+    testWidgets('removed on another device while the app is open: the settings offer it again', (tester) async {
+      final app = NoticesHarness()..turnedOnBefore();
+      await app.pump(tester);
+      app.devices = [deviceJson('laptop', 'Chrome, Windows', kind: 'web')];
+      await app.openChoicesAgain(tester);
+      await scrollTo(tester, byKey('push-offer'));
+      expect(byKey('push-offer'), findsOneWidget);
+      await leaveAndReturn(tester);
+      expect(app.sent(register), 1);
     });
 
     testWidgets('when the API could not be told, the next look at the app tries again', (tester) async {

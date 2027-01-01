@@ -37,6 +37,27 @@ void main() {
       expect(count(1), findsOneWidget);
     });
 
+    testWidgets('back after a while, when the whole app loads again, it is asked for once', (tester) async {
+      final app = NoticesHarness();
+      await app.openNotices(tester);
+      final lists = app.sent('GET /notifications');
+      final asked = app.sent('GET /notifications/summary');
+      await background(tester);
+      app.now = app.now.add(const Duration(minutes: 20));
+      await foreground(tester);
+      expect(app.sent('GET /notifications/summary'), asked + 1);
+      // Nothing new: the list stays as it is.
+      expect(app.sent('GET /notifications'), lists);
+
+      app.notices = [noticeJson('n7', 'جديد'), ...app.notices];
+      await background(tester);
+      app.now = app.now.add(const Duration(minutes: 20));
+      await foreground(tester);
+      expect(app.sent('GET /notifications/summary'), asked + 2);
+      expect(app.sent('GET /notifications'), lists + 1);
+      expect(byKey('notification-n7'), findsOneWidget);
+    });
+
     testWidgets('without an answer it has no number, and keeps the last one', (tester) async {
       final app = NoticesHarness()..api.fails('GET /notifications/summary', 500, 'server_error');
       await app.pump(tester);
