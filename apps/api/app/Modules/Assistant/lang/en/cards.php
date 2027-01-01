@@ -27,6 +27,9 @@ return [
         'plan_loan' => 'Loan you pay back', 'plan_installment' => 'Paid in instalments', 'plan_card_installment' => 'Instalments on a card', 'plan_gameya' => "Gam'eya", 'change_plan' => 'Change the payments',
         'rest_paid' => 'Pay all that is left', 'rest_arrived' => 'All that was left came back',
         'credit_card' => 'Settings of the credit card', 'cashback' => 'Cashback from the card', 'points' => 'Points from the card', 'delete_reward' => 'Delete this note?',
+        'new_car' => 'New car', 'new_asset' => 'New thing with running costs', 'change_asset' => 'Change this', 'delete_cost_center' => 'Delete this?',
+        'fuel_log' => 'Fuel', 'asset_cost' => 'Cost and odometer', 'odometer_log' => 'Odometer', 'change_log' => 'Change this entry', 'delete_asset_log' => 'Delete this entry?',
+        'new_reminder' => 'Something to remember', 'change_reminder' => 'Change this reminder', 'reminder_done' => 'It was done', 'reminder_later' => 'Put it off', 'delete_asset_reminder' => 'Delete this reminder?',
     ],
     // On the button of the card, and in the line that stays when it is done.
     'verbs' => [
@@ -68,6 +71,9 @@ return [
         'credit_card' => 'Credit card', 'to_pay' => 'To pay now', 'pay_by' => 'To pay by', 'limit_left' => 'You can still use', 'limit' => 'Limit', 'statement_day' => 'Day of the statement', 'due_day' => 'Last day of the month to pay',
         'least_to_pay' => 'The least to pay', 'monthly_interest' => 'Interest a month', 'late_fee' => 'Late fee', 'yearly_fee' => 'Yearly fee', 'yearly_fee_month' => 'Taken in', 'cash_fee' => 'For taking out cash',
         'gives_back' => 'It gives you', 'gives_back_rate' => 'How much', 'points' => 'Points',
+        'asset' => 'Belongs to', 'asset_type' => 'What it is', 'model' => 'Model', 'plate' => 'Plate number', 'litres' => 'Litres', 'full_tank' => 'The tank was full', 'odometer' => 'Odometer, km',
+        'reminder' => 'To remember', 'remind_on' => 'On this day', 'remind_at_km' => 'At this odometer, km', 'again_km' => 'Then again every, km', 'may_cost' => 'What it may cost', 'reminder_state' => 'Now',
+        'next_on' => 'Next time', 'next_at_km' => 'Next time at, km', 'put_off_until' => 'Put off until',
     ],
     'notes' => [
         'stays_cancelled' => 'It stays in your list, marked as cancelled.',
@@ -123,6 +129,14 @@ return [
         'fee_worked_out' => 'The app worked this out from the settings of the card. If the bank took another amount, say so first.',
         'reward_only' => 'This is only a note and moves no money.',
         'reward_gone' => 'It was only a note, so no money moves.',
+        'asset_archived' => 'What is recorded for it stays. It takes nothing new, and its reminders rest.',
+        'log_recorded' => 'This is also recorded as an expense in the account.',
+        'log_of_recorded' => 'The expense is recorded already. No money is recorded again.',
+        'log_expense_stays' => 'Its expense stays as it is.',
+        'log_gone' => 'It is deleted for good. Its expense stays recorded.',
+        'log_gone_cancelled' => 'It is deleted for good, and the money is back in the account. The whole expense stays in your list, marked as cancelled.',
+        'no_money' => 'This records no money.',
+        'reminder_first' => 'Whichever comes first counts. This records no money.',
     ],
     'rhythm' => [
         'weekly' => 'Every week|Every :count weeks', 'monthly' => 'Every month|Every :count months', 'quarterly' => 'Every 3 months|Every :count quarters',
@@ -141,7 +155,8 @@ return [
             'owed_only' => 'Others here see the person, the amount, what it is for and when it is to be paid back, but not the account',
             'owed_and_notes' => 'Others here see the person, the amount, what it is for, when it is to be paid back and the notes, but not the account',
             'paid_only' => 'Others here see the amount, the day and what is left, but not the account',
-            'paid_hidden' => 'Others here see that it is paid, but not the amount or the account'],
+            'paid_hidden' => 'Others here see that it is paid, but not the amount or the account',
+            'log_only' => 'Others here see the litres, the odometer, the day and the note, but not the money'],
         'status' => ['draft' => 'Draft', 'pending' => 'Waits for approval'],
         'mode' => ['auto' => 'Recorded by itself', 'confirm' => 'Asks you first'],
         'state' => ['active' => 'Active', 'paused' => 'Paused', 'completed' => 'Ended'],
@@ -164,5 +179,8 @@ return [
         'interest_on' => ['reducing' => 'What is left', 'flat' => 'The whole loan until the end'],
         'gives_back' => ['cashback' => 'Money back', 'points' => 'Points'],
         'yearly_fee_month' => [1 => 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+        'asset_type' => ['vehicle' => 'Car', 'property' => 'Home', 'equipment' => 'Equipment', 'general' => 'Something else'],
+        'full_tank' => ['yes' => 'Yes', 'no' => 'No'],
+        'reminder_state' => ['coming' => 'Later', 'due' => 'Due now', 'late' => 'Late', 'snoozed' => 'Put off', 'done' => 'Done'],
     ],
 ];

@@ -24,6 +24,7 @@ final class Toolbox
         Tools\ListBudgets::class, Tools\SaveBudgets::class, Tools\ListGoals::class, Tools\SaveGoal::class, Tools\PutAside::class,
         Tools\SaveLoan::class, Tools\SplitExpense::class,
         Tools\SavePlan::class, Tools\ListCreditCards::class, Tools\SaveCreditCard::class, Tools\RecordCreditCardFee::class, Tools\AddCreditCardReward::class,
+        Tools\ListAssets::class, Tools\SaveAsset::class, Tools\LogAsset::class, Tools\SaveAssetReminder::class,
         Tools\SwitchFeature::class, Tools\ChangeSettings::class,
         Tools\ShowAnswer::class,
     ];

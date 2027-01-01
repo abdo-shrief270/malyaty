@@ -81,6 +81,10 @@ What is paid in parts (`SavePlan`) is a scheduled item, and the app works out it
 see is said by `PlanCards::recorded()`. Something paid all at once is one transaction on the first open day, and that is how its card finds it.
 A credit card of the bank is named by its account everywhere, also in `link`. `BankCards` says what becomes of what is to pay and of the limit; paying one is a transfer. Its settings are written as a whole, so `SaveCreditCard` holds
 the account before it reads them (`WriteTool::holdAccount()`).
+Cars and other things (`ListAssets`, `SaveAsset`, `LogAsset`, `SaveAssetReminder`; `Support\Assets` reads and `AssetCards` writes for them): an entry of fuel records its expense too, and
+the card comes from both. Everybody sees the entry, also when the money is in a private account; then the card tells what the others see. An odometer can make a reminder due, or not due any more,
+which stands on the card. Claude may not add, so "in 10,000 km" is `due_after_km`, and the tool counts on from the last reading. These switch no module on and take no lock of their own: one call of the API does all of it in its own order.
+The names of cars are in the context, because a wash is said without asking for the car.
 
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only

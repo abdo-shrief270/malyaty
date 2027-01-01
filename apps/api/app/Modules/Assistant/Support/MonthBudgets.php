@@ -57,17 +57,18 @@ final class MonthBudgets
     }
 
     /**
-     * The project of a budget. Null for one the member may not see.
+     * The project of a budget, or the car or other thing it is for. Null for one the member may not see.
      *
      * @param  array<string, mixed>  $budget
      */
     public static function project(array $budget, InnerApi $api): ?string
     {
-        if ($budget['scope_type'] !== 'project') {
+        $path = ['project' => 'projects', 'cost_center' => 'cost-centers'][$budget['scope_type']] ?? null;
+        if ($path === null) {
             return null;
         }
         try {
-            return $api->get("projects/{$budget['scope_id']}")['data']['name'];
+            return $api->get("{$path}/{$budget['scope_id']}")['data']['name'];
         } catch (Refusal $e) {
             return in_array($e->status, [403, 404], true) ? null : throw $e;
         }

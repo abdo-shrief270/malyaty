@@ -12,7 +12,8 @@ final class DeleteRecord extends WriteTool
 {
     private const array PATHS = ['account' => 'accounts', 'category' => 'categories', 'contact' => 'contacts', 'due' => 'dues', 'scheduled' => 'scheduled-items',
         'project' => 'projects', 'invoice' => 'invoices', 'time_entry' => 'time-entries', 'loan' => 'loans', 'shared_expense' => 'shared-expenses',
-        'budget' => 'budgets', 'goal' => 'goals', 'credit_card_reward' => 'accounts'];
+        'budget' => 'budgets', 'goal' => 'goals', 'credit_card_reward' => 'accounts',
+        'cost_center' => 'cost-centers', 'asset_log' => 'cost-centers', 'asset_reminder' => 'cost-centers'];
 
     public function name(): string
     {
@@ -21,20 +22,27 @@ final class DeleteRecord extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares deleting an account, a category, a contact, something owed, something that repeats, a project, an invoice that is still a draft or an entry of time, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead, or a project with its `status`. Also takes away a limit of `list_budgets` or a goal. For a transaction use `remove_transaction`, for an issued invoice `cancel_invoice`. A `loan` is cancelled with the transaction that moved its money. A `shared_expense` is only the split: the expense stays, unless `with_expense` is true.';
+        return 'Prepares deleting an account, a category, a contact, something owed, something that repeats, a project, an invoice that is still a draft or an entry of time, for good. Only for one made by mistake: what is in use cannot be deleted, and is put away with `is_archived` or `is_cancelled` instead, or a project with its `status`. Also takes away a limit of `list_budgets` or a goal. For a transaction use `remove_transaction`, for an issued invoice `cancel_invoice`. A `loan` is cancelled with the transaction that moved its money. A `shared_expense` is only the split: the expense stays, unless `with_expense` is true, and so it is for an `asset_log`, which is an entry of fuel or odometer. A `cost_center` is a car or other thing, and an `asset_reminder` what to remember about it.';
     }
 
     protected function permissions(): array
     {
         return ['accounts.delete', 'categories.delete', 'contacts.delete', 'dues.delete', 'scheduled.delete', 'projects.delete', 'invoicing.delete', 'time_tracking.delete',
-            'people_ledger.delete', 'shared_expenses.delete', 'budgets.delete', 'goals.delete', 'credit_cards.manage'];
+            'people_ledger.delete', 'shared_expenses.delete', 'budgets.delete', 'goals.delete', 'credit_cards.manage',
+            'cost_centers.delete'];
     }
 
     protected function fields(): array
     {
         return ['type' => self::choice(array_keys(self::PATHS)), 'id' => self::text('Its id.'),
-            'with_expense' => self::flag('Only for a `shared_expense`: true to take back the expense too, when it was never paid.'),
-            'account_id' => self::text('Only for a `credit_card_reward`, a note in `list_credit_cards`: its card.')];
+            'with_expense' => self::flag('Only for a `shared_expense` or an `asset_log`: true to take back the expense too, when it was never paid.'),
+            'account_id' => self::text('Only for a `credit_card_reward`, a note in `list_credit_cards`: its card.'),
+            'cost_center_id' => self::text('Only for an `asset_log` or an `asset_reminder`, which need it: the car or thing it belongs to.')];
+    }
+
+    public function fieldsOfModules(): array
+    {
+        return ['cost_center_id' => 'cost_centers'];
     }
 
     protected function required(): array
@@ -47,6 +55,12 @@ final class DeleteRecord extends WriteTool
         $type = $input->text('type') ?? '';
         if ($type === 'credit_card_reward') {
             return AddCreditCardReward::delete($input, $api);
+        }
+        if ($type === 'asset_log') {
+            return AssetCards::deleteLog($input->id('cost_center_id'), $input->id('id'), $input->flag('with_expense') === true, $api);
+        }
+        if ($type === 'asset_reminder') {
+            return AssetCards::deleteReminder($input->id('cost_center_id'), $input->id('id'), $api);
         }
         $path = (self::PATHS[$type] ?? throw Refusal::input('`type` is not one of these.')).'/'.$input->id('id');
         $record = $api->get($path)['data'];
@@ -82,7 +96,7 @@ final class DeleteRecord extends WriteTool
         if ($type === 'budget') {
             $name = $record['category']['name'] ?? MonthBudgets::project($record, $api);
 
-            return $card->note('limit_gone')->for($name)->row($record['category'] === null ? 'project' : 'category', $name)->row('begins_on', $record['period'] === 'total' ? $record['starts_on'] : null, 'date')
+            return $card->note('limit_gone')->for($name)->row($record['scope_type'] === 'cost_center' ? 'asset' : ($record['category'] === null ? 'project' : 'category'), $name)->row('begins_on', $record['period'] === 'total' ? $record['starts_on'] : null, 'date')
                 ->row('ends_on', $record['ends_on'], 'date');
         }
         if ($type === 'goal') {

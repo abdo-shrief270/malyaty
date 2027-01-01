@@ -32,14 +32,20 @@ final class FindTransactions extends ReadTool
             'account_id' => self::text('In this account.'),
             'category_id' => self::text('In this category and those under it.'),
             'contact_id' => self::text('With this contact.'),
+            'cost_center_id' => self::text('For this car or other thing, from `assets` in the context or `list_assets`, which has the sums.'),
             'status' => self::choice(['draft', 'pending', 'posted', 'void'], '"void" for cancelled ones. All but these when left out.'),
             'cursor' => self::text('`next_cursor` of the answer before, for more of the same.'),
         ];
     }
 
+    public function fieldsOfModules(): array
+    {
+        return ['cost_center_id' => 'cost_centers'];
+    }
+
     public function read(ToolInput $input, InnerApi $api): array
     {
-        $filter = $input->only('search', 'type', 'status', 'account_id', 'category_id', 'contact_id');
+        $filter = $input->only('search', 'type', 'status', 'account_id', 'category_id', 'contact_id', 'cost_center_id');
         $filter['occurred_on'] = array_filter(['from' => $input->text('from'), 'to' => $input->text('to')]);
 
         return $api->get('transactions', ['limit' => 20, 'filter' => $filter, ...$input->only('cursor')]);
