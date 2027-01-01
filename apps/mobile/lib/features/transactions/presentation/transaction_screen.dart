@@ -15,6 +15,7 @@ import '../../currency/currency_feature.dart' show CurrencyRate, Decimal, RateSo
 import '../domain/transaction.dart';
 import 'entry_form_screen.dart';
 import 'entry_links.dart';
+import 'entry_cost_centers.dart';
 import 'entry_projects.dart';
 import 'many_at_once.dart';
 import 'parts.dart';
@@ -257,6 +258,15 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
               nameOrWhy(context, name),
               key: ValueKey('entry-project-$id'),
               onTap: name == '' ? null : () => projects.open(context, id),
+            ),
+      if (ref.watch(entryCostCentersProvider) case final costCenters?)
+        for (final id in entry.costCenterIds)
+          if (costCenters.nameOf(ref, id) case final name)
+            fact(
+              'transactions.cost_center',
+              nameOrWhy(context, name),
+              key: ValueKey('entry-cost-center-$id'),
+              onTap: name == '' ? null : () => costCenters.open(context, id),
             ),
       if (entry.tags.isNotEmpty)
         fact('transactions.tags', entry.tags.map((tag) => tag.name).join(strings.t('common.list_separator'))),

@@ -55,6 +55,15 @@ class DraftPart {
     saysProject = true;
   }
 
+  /// The car or other thing it is a cost of, in the same way.
+  String? costCenterId;
+  bool saysCostCenter = false;
+
+  void setCostCenter(String? id) {
+    costCenterId = id;
+    saysCostCenter = true;
+  }
+
   /// Between "spent" and "received" the categories differ. Each keeps its own, so that switching back brings it back.
   final Map<CategoryKind, EntryCategory> categories = {};
 }
@@ -85,7 +94,9 @@ class EntryDraft {
           )
           ..categories.addAll({if (kind != null && line.category != null) kind: line.category!})
           ..projectId = line.projectId
-          ..saysProject = line.projectId != null,
+          ..saysProject = line.projectId != null
+          ..costCenterId = line.costCenterId
+          ..saysCostCenter = line.costCenterId != null,
     ];
     final isTransfer = entry.isTransfer;
     return EntryDraft(type: entry.type, parts: parts.isEmpty ? null : parts, tags: entry.tags)
@@ -210,6 +221,7 @@ class EntryDraft {
       if (isSplit) 'amount': part.amount?.toJson(),
       if (note.isNotEmpty || part.hadNote) 'note': note.isEmpty ? null : note,
       if (part.saysProject) 'project_id': part.projectId,
+      if (part.saysCostCenter) 'cost_center_id': part.costCenterId,
     };
   }
 
@@ -241,7 +253,10 @@ class EntryDraft {
   /// The projects its parts are for. More than one when they differ, and null among them for a part without one.
   Set<String?> get projectIds => isTransfer ? const {} : {for (final part in parts) part.projectId};
 
-  /// The content of a template: no day, no rate, no status, and no project, for it is used for one after the other.
+  /// The same for what they are a cost of.
+  Set<String?> get costCenterIds => isTransfer ? const {} : {for (final part in parts) part.costCenterId};
+
+  /// The content of a template: no day, no rate, no status, and nothing it is for, because it is used for one after the other.
   Json template() => {
     'type': type.name,
     for (final MapEntry(:key, :value) in fields(base: '').entries)
@@ -253,7 +268,7 @@ class EntryDraft {
 
   static Json _forTemplate(Json line) => {
     for (final MapEntry(:key, :value) in line.entries)
-      if (!const {'id', 'project_id'}.contains(key) && value != null) key: value,
+      if (!const {'id', 'project_id', 'cost_center_id'}.contains(key) && value != null) key: value,
   };
 
   /// Whether anything is different, for the question about leaving.
