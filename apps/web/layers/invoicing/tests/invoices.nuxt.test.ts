@@ -130,6 +130,11 @@ describe('sending', () => {
     expect(api.calls('POST', `/invoices/${ids.draft}/issue`)).toHaveLength(1)
     expect(api.calls('POST', `/invoices/${ids.draft}/send`)).toHaveLength(0)
     expect(bare(view.text('invoice-ready'))).toContain('INV-0013 is ready.')
+    // Cancelled, it is not for sending any more.
+    await view.press('invoice-more')
+    await view.inDialog('confirm')
+    expect(bare(view.text('invoice-hero'))).toContain('Cancelled.')
+    expect(view.has('invoice-ready')).toBe(false)
   })
 
   it('needs the own email address of the sender confirmed first', async () => {
