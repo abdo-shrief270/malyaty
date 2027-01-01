@@ -1,4 +1,6 @@
-# What if (WP-305, first half): changes a member tries on the forecast. The module `planning`, which needs `forecast`. Nothing here is recorded anywhere.
+# What if, and the debt plan (WP-305). The module `planning`, which needs `forecast`. Nothing here is recorded anywhere.
+#
+# What if: changes a member tries on the forecast.
 #
 # A scenario is a name and a list of changes. It belongs to the member who saved it, and nobody else sees it. The plain numbers are those of `GET /forecast`
 # (forecast.yaml says what counts); a scenario puts its changes on top and answers both.
@@ -11,6 +13,8 @@
 #
 # Rights: `planning.view` reads and tries, `planning.create`, `planning.update` and `planning.delete` are for the caller's own scenarios. What the
 # caller may not see in the forecast is not here either. All but deleting need `forecast.view` and `accounts.view` as well, like the forecast.
+#
+# The debt plan: `GET /debt-plan` at the end. It needs `planning.view` alone, and has the debts the caller may see: `leaves_out` says what it lacks.
 openapi: 3.1.0
 info:
   title: Planning
@@ -166,8 +170,134 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
 
+  /debt-plan:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showDebtPlan
+      summary: When nothing is owed any more, month by month
+      description: |
+        Needs `planning.view`. Stores nothing and records nothing: remember `method` and `extra` on the device.
+
+        What counts, as far as the caller sees it: what is owed on credit cards (`credit_cards.view`), loans and instalments of `/scheduled-items` that are to be paid (`scheduled.view`), and money
+        that is owed to people, the payable dues of the kinds `loan` and `other` (`dues.view`). No gam'eya, no bill of a vendor, no claim. Instalments on a card are a debt of their own and not in that of the card.
+
+        Each month, beginning with this one:
+        1. On each debt what it asks for. Of a card the least, in percent of what is owed, and never below the least of now, from the month of its next day to pay on. Of a loan and instalments the payments whose day has
+           come, late ones now. Of a due all of it on its day.
+        2. `extra`, and what the debts that ended in an earlier month asked for each month, goes to the first debt in the order, and what is left over to the next.
+        3. A card has its monthly interest on what was not paid, as the suggestion of its interest has it.
+
+        `avalanche` begins with the most expensive debt, `snowball` with the smallest. The interest of a loan with the method `reducing` falls with what is paid early. One with the method `flat` costs the
+        same each month until all that is left can be paid at once, because that is what settling early does (`POST /scheduled-items/{id}/early-settle`).
+
+        It looks 50 years ahead. Everything is in the base currency at the rates of today.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { name: method, in: query, schema: { type: string, enum: [avalanche, snowball], default: avalanche } }
+        - { name: extra, in: query, description: "What can be paid each month besides what the debts ask for, in minor units of the base currency.", schema: { type: integer, minimum: 0, maximum: 999999999999999, default: 0 } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { $ref: "#/components/schemas/DebtPlan" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
 components:
   schemas:
+    DebtPlan:
+      type: object
+      required: [method, extra, starts_on, ends_on, owed, interest, interest_of_least, kept, first, debts, without_rate, leaves_out]
+      additionalProperties: false
+      properties:
+        method: { type: string, enum: [avalanche, snowball] }
+        extra: { $ref: "#/components/schemas/Money" }
+        starts_on: { $ref: "#/components/schemas/PlanMonth", description: This month. }
+        ends_on:
+          description: The month in which the last debt is paid. Null without debts, and when one of them has no end.
+          anyOf: [{ $ref: "#/components/schemas/PlanMonth" }, { type: "null" }]
+        owed: { $ref: "#/components/schemas/Money", description: "Now, without interest and fees that are still to come. The sum of `debts`." }
+        interest:
+          description: "What the plan costs besides `owed`: interest from now on and the fee of instalments on a card. Null when a debt never ends."
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+        interest_of_least:
+          description: "The same when only what each debt asks for is paid: without `extra`, and without using what an ended debt frees. Null when a debt would never end."
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+        kept:
+          description: "`interest_of_least` less `interest`. Null when one of them is."
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+        first:
+          description: The debt that gets the extra money first. Null without debts.
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [record, reason]
+              additionalProperties: false
+              properties:
+                record: { $ref: "#/components/schemas/DebtRecord" }
+                reason: { type: string, enum: [most_expensive, smallest], description: "`smallest` also with `avalanche`, when no debt costs anything." }
+        debts:
+          type: array
+          description: In the order in which they get the extra money.
+          items: { $ref: "#/components/schemas/PlannedDebt" }
+        without_rate:
+          type: array
+          description: Debts in a currency without an exchange rate. They are in no sum and not in the plan.
+          items:
+            type: object
+            required: [record, name, left]
+            additionalProperties: false
+            properties:
+              record: { $ref: "#/components/schemas/DebtRecord" }
+              name: { type: string }
+              left: { $ref: "#/components/schemas/Money", description: In its own currency. }
+        leaves_out:
+          type: array
+          description: What the caller has no right to see, of the modules that are on. There may be debts in it.
+          items: { type: string, enum: [credit_cards, scheduled, dues] }
+    DebtRecord:
+      type: object
+      description: "What the debt is: the account of a card, a scheduled item, or a due."
+      required: [type, id]
+      additionalProperties: false
+      properties:
+        type: { type: string, enum: [credit_card, scheduled_item, due] }
+        id: { $ref: "#/components/schemas/Ulid" }
+    PlannedDebt:
+      type: object
+      required: [record, kind, name, contact_name, left, rate, ends_on, problem]
+      additionalProperties: false
+      properties:
+        record: { $ref: "#/components/schemas/DebtRecord" }
+        kind: { type: string, enum: [card, loan, installment, card_installment, borrowed, other], description: "`loan` and the instalments are scheduled items, `borrowed` and `other` are dues of the kinds `loan` and `other`." }
+        name: { type: string }
+        contact_name: { type: [string, "null"], description: Whom a due is owed to. }
+        left: { $ref: "#/components/schemas/Money", description: "Now, in the base currency." }
+        rate:
+          description: As the card or the loan has it. Null when it has no interest, and for a card nobody has added the terms of yet.
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [percent, per, method]
+              additionalProperties: false
+              properties:
+                percent: { type: string, description: "Without zeros at the end, `18.5`." }
+                per: { type: string, enum: [month, year] }
+                method: { type: [string, "null"], enum: [flat, reducing, null], description: Of a loan. }
+        ends_on:
+          description: The month in which the last of it is paid.
+          anyOf: [{ $ref: "#/components/schemas/PlanMonth" }, { type: "null" }]
+        problem:
+          description: "Why there is no `ends_on`. `never_ends`: what is paid does not cover the interest, or not within 50 years. `no_payment`: no day or payment is agreed (a card without terms, a due without a day), and no extra money reaches it."
+          type: [string, "null"]
+          enum: [never_ends, no_payment, null]
+    PlanMonth: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$", description: "`2027-09`" }
     ScenarioAdjustments:
       type: array
       minItems: 1

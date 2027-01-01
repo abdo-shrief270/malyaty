@@ -159,8 +159,8 @@ built. The web for the rest and the mobile screens are not.
 
 ### Wave 3 — Cards, forecast, planning
 
-The API of 301, 302, 303 and 306 and the what-if scenarios of 305 are built. The
-debt payoff planner, reminders and the web and mobile parts are not.
+The API and the web part of 301, 302, 303, 305 and 306 are built. Reminders and
+the mobile parts are not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|
