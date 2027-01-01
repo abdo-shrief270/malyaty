@@ -38,7 +38,7 @@ it('adds a rent and writes its days 18 months ahead', function () {
     expect($answer->json('data'))->toMatchArray([
         'kind' => 'recurring_expense', 'direction' => 'outflow', 'title' => 'Rent', 'amount_is_estimate' => false, 'next_on' => '2026-03-31',
         'posting_mode' => 'confirm', 'status' => 'active', 'visibility' => 'workspace', 'contact' => ['id' => $contact->id, 'name' => 'Landlord'],
-        'can' => ['update' => true, 'pause' => true, 'resume' => false, 'delete' => true],
+        'can' => ['update' => true, 'pause' => true, 'resume' => false, 'settle_early' => false, 'delete' => true],
         'schedule' => ['frequency' => 'monthly', 'interval' => 1, 'starts_on' => '2026-03-31', 'ends_on' => null, 'total_occurrences' => null, 'last_on' => null, 'continues_on' => '2026-03-31'],
     ])->and($answer->json('data.category.id'))->toBe($category->id);
 
@@ -61,7 +61,7 @@ it('refuses what does not fit together', function (array $data, string $field) {
     ($this->client)()->postJson('/api/v1/scheduled-items', $body)->assertValidationFailed([$field])->assertContract();
 })->with([
     'no kind' => [['kind' => null], 'kind'],
-    'a kind of a later package' => [['kind' => 'loan'], 'kind'],
+    'an unknown kind' => [['kind' => 'lottery'], 'kind'],
     'a bill that changes, by itself' => [['kind' => 'variable_bill', 'posting_mode' => 'auto'], 'posting_mode'],
     'another currency' => [['amount' => ['currency' => 'USD']], 'amount'],
     'nothing' => [['amount' => ['amount' => 0]], 'amount'],
@@ -90,7 +90,7 @@ it('refuses a category of the other kind and records of another workspace', func
 it('shows the days before saving, and saving gives the same', function () {
     $schedule = ['frequency' => 'monthly', 'interval' => 2, 'starts_on' => '2026-03-31', 'total_occurrences' => 4];
     $preview = ($this->client)()->postJson('/api/v1/scheduled-items/preview', $schedule)->assertOk()->assertContract()->json('data');
-    expect($preview)->toBe(['days' => ['2026-03-31', '2026-05-31', '2026-07-31', '2026-09-30'], 'count' => 4, 'last_on' => '2026-09-30']);
+    expect($preview)->toBe(['days' => ['2026-03-31', '2026-05-31', '2026-07-31', '2026-09-30'], 'count' => 4, 'last_on' => '2026-09-30', 'plan' => null]);
     $item = repeatingItem($this->workspace, $this->account, ['schedule' => $schedule]);
     expect(array_column(daysOf($this->workspace, $item, 99), 0))->toBe($preview['days']);
 
@@ -264,7 +264,7 @@ it('is only for members of the workspace, by their role', function () {
         ($this->client)($stranger->owner, $stranger)->json($method, "/api/v1/{$path}", $body)->assertNotFound();
     }
     ($this->client)($viewer)->postJson('/api/v1/scheduled-items', repeating($this->account))->assertApiError(403, 'forbidden');
-    ($this->client)($viewer)->getJson("/api/v1/scheduled-items/{$item->id}")->assertOk()->assertJsonPath('data.can', ['update' => false, 'pause' => false, 'resume' => false, 'delete' => false]);
+    ($this->client)($viewer)->getJson("/api/v1/scheduled-items/{$item->id}")->assertOk()->assertJsonPath('data.can', ['update' => false, 'pause' => false, 'resume' => false, 'settle_early' => false, 'delete' => false]);
     ($this->client)($viewer)->getJson('/api/v1/scheduled-occurrences?limit=1')->assertOk()->assertJsonPath('data.0.can', ['confirm' => false, 'skip' => false, 'reopen' => false]);
     ($this->client)($stranger->owner, $stranger)->getJson("/api/v1/scheduled-items/{$item->id}")->assertNotFound();
     expect(($this->client)($stranger->owner, $stranger)->getJson('/api/v1/scheduled-items')->assertOk()->json('data'))->toBe([]);
