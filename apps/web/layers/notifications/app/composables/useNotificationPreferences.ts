@@ -38,7 +38,8 @@ export function useNotificationPreferences() {
         answer = (await api.put<ApiData<NotificationPreferences>>('/notification-preferences', next, { workspaceId })).data
       } catch (cause) {
         failure = cause
-        toasts.error(isAnswerLost(cause) ? t('notifications.preferences.unsure') : describe(cause))
+        // That support may not do it is said by the shell.
+        if (!isApiError(cause) || cause.code !== 'impersonation_forbidden') toasts.error(isAnswerLost(cause) ? t('notifications.preferences.unsure') : describe(cause))
       }
       if (currentId.value !== workspaceId) return
       if (answer) load.data.value = answer

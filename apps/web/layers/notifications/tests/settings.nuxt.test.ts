@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as shell from '../../../tests/fixtures/data'
 import { fail } from '../../../tests/support/fake-api'
 import { isolateTests, settle } from '../../../tests/support/nuxt'
-import { holdAnswers, loseAnswers, onFixtureDay, openPage, toShop } from '../../transactions/tests/support/view'
+import { go, holdAnswers, loseAnswers, onFixtureDay, openPage, toShop } from '../../transactions/tests/support/view'
 import * as data from './fixtures/notifications'
 import { NotificationsApi } from './support/notifications-api'
 
@@ -63,6 +63,15 @@ describe('the settings', () => {
     expect(box(view, 'dues.push').checked).toBe(true)
     expect((view.wrapper.get('select[name="days_before"]').element as HTMLSelectElement).value).toBe('1')
     expect(view.toasts()).toContain('API message for forbidden')
+  })
+
+  it('leaves it to the shell to say that support may not change it', async () => {
+    const api = new NotificationsApi()
+    const view = await openPage(path, api)
+    api.on('PUT', '/notification-preferences', fail(403, 'impersonation_forbidden'))
+    await tick(view, 'dues.push')
+    expect(box(view, 'dues.push').checked).toBe(true)
+    expect(view.toasts().match(/not allowed while support/g)).toHaveLength(1)
   })
 
   it('keeps two fast changes, whatever comes back between them', async () => {
@@ -130,18 +139,12 @@ describe('the settings', () => {
     await toShop()
     await held.release()
     held.stop()
-    const other = await openPageAgain(view)
-    expect(other).toBe('7')
-    expect(api.calls('PUT', '/notification-preferences').map((call) => call.headers['x-workspace-id'])).toEqual([shell.ids.personal])
-  })
-  async function openPageAgain(view: View): Promise<string> {
-    const { useRouter } = await import('#imports')
-    await useRouter().push(path)
-    await settle()
+    await go(path)
     expect(view.text('preferences')).toContain('Al Noor Shop')
     expect(box(view, 'dues.email').checked).toBe(false)
-    return (view.wrapper.get('select[name="days_before"]').element as HTMLSelectElement).value
-  }
+    expect((view.wrapper.get('select[name="days_before"]').element as HTMLSelectElement).value).toBe('7')
+    expect(api.calls('PUT', '/notification-preferences').map((call) => call.headers['x-workspace-id'])).toEqual([shell.ids.personal])
+  })
 
   it('can be tried again', async () => {
     const api = new NotificationsApi()

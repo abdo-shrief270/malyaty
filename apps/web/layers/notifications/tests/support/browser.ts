@@ -38,8 +38,8 @@ export class FakeBrowser {
       },
     }
     const registration = { pushManager }
-    vi.stubGlobal('PushManager', class {})
-    vi.stubGlobal('Notification', Object.defineProperty(class {}, 'permission', { get: () => this.permission }))
+    vi.stubGlobal('PushManager', () => undefined)
+    vi.stubGlobal('Notification', Object.defineProperty(() => undefined, 'permission', { get: () => this.permission }))
     Object.assign(Notification, {
       requestPermission: async () => {
         this.asked += 1

@@ -43,7 +43,8 @@ async function act(device: PushDevice, action: () => Promise<unknown>, done: str
     toasts.success(done)
   } catch (cause) {
     const isTooMany = isApiError(cause) && cause.status === 429
-    toasts.error(isTooMany ? t('notifications.devices.too_many') : describe(cause))
+    // That support may not do it is said by the shell.
+    if (!isApiError(cause) || cause.code !== 'impersonation_forbidden') toasts.error(isTooMany ? t('notifications.devices.too_many') : describe(cause))
     if (isAnswerLost(cause) || (isApiError(cause) && cause.status === 404)) await devices.reload()
   } finally {
     busy.value = null

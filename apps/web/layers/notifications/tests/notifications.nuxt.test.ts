@@ -158,7 +158,7 @@ describe('the list', () => {
     const api = new NotificationsApi()
     const strange = data.notification('01jnote0000000000000000050', 'Budget is used up', { type: 'budget.over', icon: 'sparkles', tone: 'strange' as 'neutral', target: { kind: 'budget', id: ids.rent }, created_at: '2026-12-22T07:00:00Z', read_at: null })
     const gone = { ...data.notifications().at(-1)!, read_at: null }
-    api.items[shell.ids.personal] = () => [strange, gone]
+    api.told[shell.ids.personal] = () => [strange, gone]
     const view = await openPage('/en/app/notifications', api)
     expect(row(view, strange.id).find('svg').exists()).toBe(true)
     for (const { id } of [strange, gone]) {
@@ -231,7 +231,7 @@ describe('the list', () => {
 
   it('has its empty state', async () => {
     const api = new NotificationsApi()
-    api.items[shell.ids.personal] = () => []
+    api.told[shell.ids.personal] = () => []
     const view = await openPage('/en/app/notifications', api)
     expect(view.text('empty-state')).toContain('Nothing yet.')
     expect(view.has('read-all')).toBe(false)
@@ -239,7 +239,7 @@ describe('the list', () => {
 
   it('can be tried again', async () => {
     const down = new NotificationsApi()
-    const works = down.items
+    const works = down.told
     down.on('GET', '/notifications', fail(503, 'server_error'))
     const other = await openPage('/app/notifications', down)
     expect(other.has('error-state')).toBe(true)

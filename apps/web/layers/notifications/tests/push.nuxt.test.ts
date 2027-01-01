@@ -161,8 +161,6 @@ describe('at the start', () => {
     await openPage('/en/app/accounts', api)
     expect(old.unsubscribe).toHaveBeenCalled()
     expect(registered(api)).toMatchObject([{ endpoint: 'https://push.example/2' }])
-    // The one before is not kept beside it.
-    expect(removed(api)).toEqual([data.ids.computer])
   })
 
   it('ends it here when it was removed on another device', async () => {

@@ -85,10 +85,8 @@ export function usePush() {
         if (!isStill(owner)) await current.unsubscribe()
       })
     if (!isStill(owner)) return
-    const before = readPushMark()
+    // The API has one address for each session: the one before is gone there.
     writePushMark({ user: owner, device: data.id, endpoint: current.endpoint, language: spoken })
-    // The address before is dead. The API finds out by itself, but until then the list would show this browser twice.
-    if (before?.user === owner && before.device !== data.id && !before.renew) void removeAtApi(before.device).catch(() => undefined)
   }
 
   async function removeAtApi(device: string): Promise<void> {
