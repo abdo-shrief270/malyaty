@@ -36,8 +36,13 @@ const formOpen = ref(false)
 const askOpen = ref(false)
 const asking = ref<'archive' | 'remove'>('archive')
 const chosen = shallowRef<Branch | null>(null)
+// What somebody used may be gone when a dialog closes, and again when the changed list arrives.
+const keepPlace = () => keepFocusOn(`[data-branch-id="${chosen.value?.id ?? ''}"] button`, '[data-testid="add-branch"]', '[data-branch-id] button')
 watch([formOpen, askOpen], (isOpen) => {
-  if (!isOpen.includes(true)) void keepFocusOn(`[data-branch-id="${chosen.value?.id ?? ''}"] button`, '[data-testid="add-branch"]')
+  if (!isOpen.includes(true)) void keepPlace()
+})
+watch(page.data, (_, before) => {
+  if (before && !formOpen.value && !askOpen.value) void keepPlace()
 })
 function edit(branch: Branch | null): void {
   chosen.value = branch

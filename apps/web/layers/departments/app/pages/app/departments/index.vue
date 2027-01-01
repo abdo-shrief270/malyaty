@@ -33,8 +33,13 @@ const formOpen = ref(false)
 const askOpen = ref(false)
 const asking = ref<'archive' | 'remove'>('archive')
 const chosen = shallowRef<Department | null>(null)
+// What somebody used may be gone when a dialog closes, and again when the changed list arrives.
+const keepPlace = () => keepFocusOn(`[data-department-id="${chosen.value?.id ?? ''}"] button`, '[data-testid="add-department"]', '[data-department-id] button')
 watch([formOpen, askOpen], (isOpen) => {
-  if (!isOpen.includes(true)) void keepFocusOn(`[data-department-id="${chosen.value?.id ?? ''}"] button`, '[data-testid="add-department"]')
+  if (!isOpen.includes(true)) void keepPlace()
+})
+watch(page.data, (_, before) => {
+  if (before && !formOpen.value && !askOpen.value) void keepPlace()
 })
 function edit(department: Department | null): void {
   chosen.value = department
