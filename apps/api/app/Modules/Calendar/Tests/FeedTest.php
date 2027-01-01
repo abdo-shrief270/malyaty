@@ -1,6 +1,10 @@
 <?php
 
+use App\Logging\PrivateLineFormatter;
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Auth\Actions\ResetPassword;
+use App\Modules\Auth\Actions\SignOutEverywhere;
+use App\Modules\Auth\Actions\UpdateProfile;
 use App\Modules\Calendar\Actions\CreateFeed;
 use App\Modules\Calendar\Models\CalendarFeed;
 use App\Modules\Calendar\Support\ICalendar;
@@ -20,6 +24,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -221,6 +226,49 @@ it('is one member\'s own, and the log tells nobody else', function () {
     }
     ($this->client)($mona)->deleteJson("/api/v1/calendar-feeds/{$id}")->assertNoContent();
     expect($activity())->toBe($before);
+});
+
+it('ends with the password, in every workspace and for nobody else', function (Closure $revoke) {
+    $mona = Tenants::member($this->workspace, Role::ADMIN);
+    $own = Tenants::workspace($mona);
+    Features::enable($own, 'calendar');
+    $theirs = feedOf($this, $this->workspace);
+    $hers = [feedOf($this, $this->workspace, $mona), feedOf($this, $this->workspace, $mona), feedOf($this, $own, $mona)];
+    // Also where the module is off now and comes back.
+    Features::disable($own, 'calendar');
+    RestrictedDatabaseRole::assume();
+    $revoke($mona);
+    Features::enable($own, 'calendar');
+    foreach ($hers as $path) {
+        ($this->phone)($path)->assertApiError(404, 'not_found');
+    }
+    ($this->phone)($theirs)->assertOk();
+
+    $ended = fn ($user) => array_values(array_filter(($this->client)($user)->getJson('/api/v1/activity')->assertOk()->json('data'), fn (array $entry) => $entry['action'] === 'calendar_feed.deleted'));
+    expect($ended($mona))->toHaveCount(2)->and(array_column($ended($mona), 'user'))->toBe([null, null])->and($ended(null))->toBe([]);
+})->with([
+    'a reset' => [fn ($mona) => app(ResetPassword::class)->handle($mona->email, Password::broker()->createToken($mona), 'another-Secret-4711')],
+    'signed out everywhere' => [fn ($mona) => app(SignOutEverywhere::class)->handle($mona)],
+    'a new password' => [fn ($mona) => app(UpdateProfile::class)->handle(request(), $mona, ['password' => 'another-Secret-4711'])],
+]);
+
+it('keeps the feeds when only the name changes', function () {
+    $path = feedOf($this, $this->workspace);
+    app(UpdateProfile::class)->handle(request(), $this->workspace->owner, ['name' => 'Somebody']);
+    ($this->phone)($path)->assertOk();
+});
+
+it('writes no token when reading a feed fails', function () {
+    $path = feedOf($this, $this->workspace);
+    $token = Str::afterLast($path, '/');
+    $file = tempnam(sys_get_temp_dir(), 'log');
+    // As in production: with the stack trace, in which PHP cuts arguments. What is left of a path is not enough to open it.
+    config(['logging.default' => 'feed_test', 'logging.channels.feed_test' => ['driver' => 'single', 'path' => $file, 'formatter' => PrivateLineFormatter::class]]);
+    DB::listen(fn ($query) => str_contains($query->sql, 'from "calendar_feeds"') && throw new RuntimeException('The database is gone'));
+    ($this->phone)($path)->assertStatus(500);
+    $log = (string) file_get_contents($file);
+    unlink($file);
+    expect($log)->toContain('The database is gone')->toContain('FeedAccess')->not->toContain(substr($token, 26, 12))->not->toContain(substr($token, 0, 15));
 });
 
 it('asks for the permissions, allows ten, and makes none for support', function () {
