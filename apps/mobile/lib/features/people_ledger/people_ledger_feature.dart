@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart' show BuildContext;
 
 import '../../app/feature.dart';
 import '../contacts/contacts_feature.dart' show dueOriginsProvider;
+import '../transactions/transactions_feature.dart' show EntryHolder, Transaction, entryHoldersProvider;
+import 'data/people_api.dart';
 import 'l10n/strings_ar.dart';
 import 'l10n/strings_en.dart';
 import 'presentation/lend_screen.dart';
 import 'presentation/loan_screen.dart';
+import 'presentation/people_providers.dart';
 import 'presentation/people_screen.dart';
 import 'presentation/people_widget.dart';
 
@@ -39,8 +43,29 @@ final peopleLedgerFeature = Feature(
   onStart: _addLinks,
 );
 
-void _addLinks(WidgetRef ref) => ref.read(dueOriginsProvider.notifier).add('loan', (
-  labelKey: 'people.loan.open',
-  permission: 'people_ledger.view',
-  open: (context, id) => unawaited(openLoan(context, id)),
-));
+void _addLinks(WidgetRef ref) {
+  ref.read(dueOriginsProvider.notifier).add('loan', (
+    labelKey: 'people.loan.open',
+    permission: 'people_ledger.view',
+    open: (context, id) => unawaited(openLoan(context, id)),
+  ));
+  ref.read(entryHoldersProvider.notifier).add('people_ledger', const _LoanOfEntry());
+}
+
+/// A transaction does not say which loan it is of, only with whom: it is looked for among theirs.
+class _LoanOfEntry implements EntryHolder {
+  const _LoanOfEntry();
+
+  @override
+  String get labelKey => 'people.loan.open';
+
+  @override
+  bool isSeen(WidgetRef ref, Transaction entry) => entry.contact != null && ref.watch(seesPeopleProvider);
+
+  @override
+  Future<String?> find(WidgetRef ref, Transaction entry, {required bool Function() goOn}) =>
+      ref.read(peopleApiProvider).loanOfTransaction(entry.id, contactId: entry.contact!.id, goOn: goOn);
+
+  @override
+  void open(BuildContext context, String id) => unawaited(openLoan(context, id));
+}

@@ -2,14 +2,19 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart' show BuildContext;
 
 import '../../app/feature.dart';
 import '../contacts/contacts_feature.dart' show dueOriginsProvider;
 import '../people_ledger/people_ledger_feature.dart' show splitCostProvider;
+import '../transactions/transactions_feature.dart'
+    show EntryHolder, EntrySplitter, Transaction, entryHoldersProvider, entrySplitterProvider;
+import 'data/splits_api.dart';
 import 'l10n/strings_ar.dart';
 import 'l10n/strings_en.dart';
 import 'presentation/split_form_screen.dart';
 import 'presentation/split_screen.dart';
+import 'presentation/splits_providers.dart';
 import 'presentation/splits_screen.dart';
 
 export 'presentation/split_form_screen.dart' show splitCost, splitEntry;
@@ -41,4 +46,33 @@ void _addLinks(WidgetRef ref) {
     permission: 'shared_expenses.view',
     open: (context, id) => unawaited(openSplit(context, id)),
   ));
+  ref.read(entryHoldersProvider.notifier).add('shared_expenses', const _SplitOfEntry());
+  ref.read(entrySplitterProvider.notifier).use(const _SplitEntry());
+}
+
+class _SplitOfEntry implements EntryHolder {
+  const _SplitOfEntry();
+
+  @override
+  String get labelKey => 'splits.open';
+
+  @override
+  bool isSeen(WidgetRef ref, Transaction entry) => ref.watch(seesSplitsProvider);
+
+  @override
+  Future<String?> find(WidgetRef ref, Transaction entry, {required bool Function() goOn}) =>
+      ref.read(splitsApiProvider).splitOfTransaction(entry.id);
+
+  @override
+  void open(BuildContext context, String id) => unawaited(openSplit(context, id));
+}
+
+class _SplitEntry implements EntrySplitter {
+  const _SplitEntry();
+
+  @override
+  bool isOffered(WidgetRef ref) => ref.watch(maySplitEntryProvider);
+
+  @override
+  void split(BuildContext context, Transaction entry) => unawaited(splitEntry(context, entry));
 }

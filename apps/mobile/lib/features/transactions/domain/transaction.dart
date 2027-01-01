@@ -134,6 +134,7 @@ class Transaction {
     this.voidedAt,
     this.voidReason,
     this.heldBy,
+    this.holder,
     this.canUpdate = false,
     this.canPost = false,
     this.canSubmit = false,
@@ -176,6 +177,7 @@ class Transaction {
       voidedAt: asDateTime(json['voided_at']),
       voidReason: asStringOrNull(json['void_reason']),
       heldBy: asStringOrNull(asJson(json['in_use_by'])['message']),
+      holder: asStringOrNull(asJson(json['in_use_by'])['module']),
       canUpdate: asBool(can['update']),
       canPost: asBool(can['post']),
       canSubmit: asBool(can['submit']),
@@ -249,6 +251,9 @@ class Transaction {
 
   /// The API's sentence about the record that needs this one as it is.
   final String? heldBy;
+
+  /// The module of that record.
+  final String? holder;
   final bool canUpdate;
   final bool canPost;
   final bool canSubmit;

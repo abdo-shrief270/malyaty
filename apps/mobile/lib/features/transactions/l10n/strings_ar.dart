@@ -85,6 +85,8 @@ const Map<String, String> transactionsAr = {
 
   // One transaction
   'transactions.one': 'المعاملة',
+  'transactions.holder.missing': 'لم نجدها. ربما غيّرها شخص آخر: حدّث الصفحة.',
+  'transactions.share': 'اقسم هذا المصروف',
   'transactions.not_counted': 'لم تُحسب في الرصيد بعد.',
   'transactions.account': 'الحساب',
   'transactions.category': 'التصنيف',

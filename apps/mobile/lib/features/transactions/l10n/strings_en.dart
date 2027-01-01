@@ -86,6 +86,8 @@ const Map<String, String> transactionsEn = {
 
   // One transaction
   'transactions.one': 'Transaction',
+  'transactions.holder.missing': 'It was not found. Somebody may have changed it: load the page again.',
+  'transactions.share': 'Split this',
   'transactions.not_counted': 'It is not in the balance yet.',
   'transactions.account': 'Account',
   'transactions.category': 'Category',
