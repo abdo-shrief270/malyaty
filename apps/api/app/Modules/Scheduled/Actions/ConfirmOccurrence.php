@@ -53,7 +53,7 @@ final class ConfirmOccurrence
             if ($transaction->occurred_on > $today) {
                 $data += ['occurred_on' => $today];
             }
-            if (isset($data['amount']) && $occurrence->interest !== null) {
+            if (isset($data['amount']) && $occurrence->item->isDebt()) {
                 $data['lines'] = $this->lines->of($occurrence, $occurrence->item, $data['amount']);
             }
             if ($data !== []) {

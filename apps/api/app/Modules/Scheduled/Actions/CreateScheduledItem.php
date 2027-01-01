@@ -7,10 +7,10 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Scheduled\Jobs\ProcessScheduled;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Support\ItemInput;
+use App\Modules\Scheduled\Support\Purchase;
 use App\Modules\Scheduled\Support\Refused;
 use App\Modules\Scheduled\Support\ScheduledBook;
 use App\Modules\Transactions\Actions\VoidTransaction;
-use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\TransactionBook;
 
 /**
@@ -39,10 +39,9 @@ final class CreateScheduledItem
     public function handle(array $data, ?string $purchaseId = null): ScheduledItem
     {
         return $this->transactions->together(function () use ($data, $purchaseId): ScheduledItem {
-            $purchase = $purchaseId === null ? null : $this->purchase($purchaseId, $data);
+            $purchase = $purchaseId === null ? null : $this->transactions->lock([$purchaseId])[$purchaseId] ?? throw Refused::field('purchase_id', 'purchase_unknown');
             if ($purchase !== null) {
-                $line = $purchase->lines->count() === 1 ? $purchase->lines->first() : null;
-                $data = ['total' => $purchase->amount, ...$data] + ['category_id' => $line?->category_id, 'contact_id' => $purchase->contact_id];
+                $data = Purchase::give($purchase, $data);
             }
             $item = new ScheduledItem(['posting_mode' => ScheduledItem::CONFIRM, 'created_by' => $this->context->userId()]);
             $this->input->give($item, $data);
@@ -64,21 +63,5 @@ final class CreateScheduledItem
 
             return $item;
         });
-    }
-
-    /**
-     * @param  ItemData  $data
-     */
-    private function purchase(string $id, array $data): Transaction
-    {
-        if (($data['kind'] ?? null) !== ScheduledItem::CARD_INSTALLMENT) {
-            throw Refused::field('purchase_id', 'not_for_kind');
-        }
-        $purchase = $this->transactions->lock([$id])[$id] ?? throw Refused::field('purchase_id', 'purchase_unknown');
-        if ($purchase->type !== Transaction::EXPENSE || ! $purchase->isPosted() || $purchase->account_id !== ($data['account_id'] ?? null) || $purchase->scheduled_occurrence_id !== null) {
-            throw Refused::field('purchase_id', 'purchase_does_not_fit');
-        }
-
-        return $purchase;
     }
 }

@@ -286,7 +286,7 @@ it('keeps a private card from everybody else', function () {
             ->and(($this->client)($other)->getJson('/api/v1/dashboard?keys=card_due')->json('widgets.0.data'))->toBe(['cards' => [], 'count' => 0]);
         // The first use of the categories too: nothing says who it was.
         $log = ($this->client)($other)->getJson('/api/v1/activity?limit=100')->assertOk()->json('data');
-        expect(json_encode($log))->not->toContain('Secret', $member->name, $member->id, $mine->id, $statement);
+        expect(array_filter(['Secret', $member->name, $member->id, $mine->id, $statement], fn (string $word) => str_contains(json_encode($log), $word)))->toBe([]);
     }
     // The job closes it too, and says so with ids.
     ($this->day)('2026-02-05');

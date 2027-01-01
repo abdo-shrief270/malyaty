@@ -19,6 +19,8 @@ use App\Modules\Scheduled\Http\Resources\ScheduledItemResource;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Scheduled\Support\ItemInput;
+use App\Modules\Scheduled\Support\Purchase;
+use App\Modules\Scheduled\Support\Refused;
 use App\Modules\Transactions\Models\Transaction;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -49,7 +51,7 @@ final class ScheduledItemController
         Gate::authorize('create', ScheduledItem::class);
 
         $purchaseId = $request->purchaseId();
-        $purchase = $purchaseId === null ? null : Transaction::query()->visibleTo((string) $this->context->userId())->find($purchaseId);
+        $purchase = $purchaseId === null ? null : $this->transaction($purchaseId);
         if ($purchase !== null) {
             // It is cancelled.
             Gate::authorize('delete', $purchase);
@@ -65,6 +67,12 @@ final class ScheduledItemController
         // An item that began long ago sends its first day, and sees what comes now.
         $input->ensureFits($schedule, isNew: false);
         $terms = $request->terms();
+        if (($purchaseId = $request->purchaseId()) !== null) {
+            $purchase = $this->transaction($purchaseId) ?? throw Refused::field('purchase_id', 'purchase_unknown');
+            Gate::authorize('view', $purchase);
+            Purchase::ensureFits($purchase, $terms ?? []);
+            $terms['total'] = $purchase->amount;
+        }
         $plan = $terms === null ? null : PlanPreview::of($input->preview($terms, $request->days()));
         $days = [];
         for ($day = $schedule->next($input->yesterday()); $day !== null && count($days) < self::DAYS_IN_PREVIEW; $day = $schedule->next($day)) {
@@ -113,6 +121,11 @@ final class ScheduledItemController
         foreach (Transaction::query()->visibleTo((string) $this->context->userId())->whereKey($ids)->get() as $transaction) {
             Gate::authorize('delete', $transaction);
         }
+    }
+
+    private function transaction(string $id): ?Transaction
+    {
+        return Transaction::query()->visibleTo((string) $this->context->userId())->find($id);
     }
 
     private function item(string $id, string $ability): ScheduledItem

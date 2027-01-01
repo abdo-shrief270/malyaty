@@ -169,6 +169,11 @@ class ScheduledItem extends Model
         return in_array($this->kind, self::PLANS, true);
     }
 
+    public function isDebt(): bool
+    {
+        return in_array($this->kind, self::DEBTS, true);
+    }
+
     /** Whether the app records it in system categories, so that nobody chooses one: its money only changes hands. */
     public function hasOwnCategories(): bool
     {
@@ -181,17 +186,20 @@ class ScheduledItem extends Model
     }
 
     /**
-     * Reads with the items how far a plan is: `paid_count`, `left_amount` and `is_fixed`. They are terms of the item, so whoever
+     * Reads with the items how far a plan is: `paid_count`, `left_amount`, `to_settle` and `is_fixed`. They are terms of the item, so whoever
      * sees it sees all of them, also when a payment came from an account of somebody else.
      *
      * @param  Builder<static>  $query
      */
-    public function scopeWithProgress(Builder $query): void
+    public function scopeWithProgress(Builder $query, string $today): void
     {
         $days = fn (): Builder => ScheduledOccurrence::query()->whereColumn('scheduled_item_id', 'scheduled_items.id');
         $query->addSelect([
             'paid_count' => $days()->whereNotNull('principal_amount')->where(fn (Builder $any) => $any->where('status', ScheduledOccurrence::POSTED)->orWhereNotNull('settled_with_id'))->selectRaw('count(*)'),
             'left_amount' => $days()->where('status', ScheduledOccurrence::OPEN)->selectRaw('coalesce(sum(principal_amount), 0)::bigint'),
+            // As ScheduledOccurrence::extraOwed() has it.
+            'to_settle' => $days()->where('status', ScheduledOccurrence::OPEN)
+                ->selectRaw('coalesce(sum(principal_amount), 0)::bigint + coalesce(sum(interest_amount) filter (where due_on <= ? or scheduled_items.kind = ?), 0)::bigint', [$today, self::CARD_INSTALLMENT]),
             'is_fixed' => $days()->recorded()->selectRaw('count(*) > 0'),
         ]);
     }

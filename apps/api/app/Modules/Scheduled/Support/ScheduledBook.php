@@ -115,8 +115,10 @@ final class ScheduledBook
         // One whose transaction waited was skipped when that was voided.
         $voided = array_column(array_filter($open, fn (ScheduledOccurrence $one) => $one->transaction_id !== null), 'id');
         $now = $item->occurrences()->where(fn (Builder $any) => $any->where('status', ScheduledOccurrence::OPEN)->orWhereIn('id', $voided))->whereNull('transaction_id')->pluck('id')->all();
+        // Not the status: when all of them waited, the last one that was voided completed the item.
+        $terms = array_values(array_diff(self::RECORDED, ['status']));
         $still = $item->occurrences()->recorded()->where('status', ScheduledOccurrence::OPEN)->exists();
-        if ($still || array_diff($ids, $now) !== [] || array_diff($now, $ids) !== [] || $item->only(self::RECORDED) !== $asRead->only(self::RECORDED)) {
+        if ($still || array_diff($ids, $now) !== [] || array_diff($now, $ids) !== [] || $item->only($terms) !== $asRead->only($terms)) {
             throw Refused::changed();
         }
         $first = ScheduledOccurrence::query()->whereKey($ids[0])->firstOrFail();

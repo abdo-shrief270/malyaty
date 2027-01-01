@@ -95,6 +95,7 @@ exchange-rates             GET /exchange-rates?on=, PUT|DELETE /exchange-rates/o
 scheduled-items            CRUD + POST /scheduled-items/{id}/pause | /resume
                            POST /scheduled-items/preview   (schedule before saving)
                            POST /scheduled-items/{id}/early-settle   (loans and instalments)
+                           a `purchase_id` is voided and becomes instalments; deleting the item removes that debt
 scheduled-occurrences      GET (filter by range, status)
                            POST /scheduled-occurrences/{id}/confirm | /skip | /reopen
 credit-cards               GET /cards, GET/PUT /accounts/{id}/card

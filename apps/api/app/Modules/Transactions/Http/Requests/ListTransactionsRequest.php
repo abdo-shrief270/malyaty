@@ -28,6 +28,7 @@ final class ListTransactionsRequest extends FormRequest
             'filter' => ['sometimes', 'nullable', 'array'],
             'filter.account_id' => $id,
             'filter.type' => ['sometimes', 'nullable', Rule::in(Transaction::TYPES)],
+            'filter.direction' => ['sometimes', 'nullable', Rule::in([Transaction::IN, Transaction::OUT])],
             'filter.status' => ['sometimes', 'nullable', 'bail', 'string', 'max:100', self::statuses(...)],
             'filter.category_id' => $id,
             'filter.uncategorised' => ['sometimes', 'nullable', Rule::in(['true', 'false', '1', '0'])],
@@ -55,7 +56,7 @@ final class ListTransactionsRequest extends FormRequest
      */
     public function filter(Builder $transactions): Builder
     {
-        foreach (['account_id' => 'account_id', 'contact_id' => 'contact_id', 'type' => 'type', 'source' => 'source', 'visibility' => 'visibility', 'amount.currency' => 'currency'] as $field => $column) {
+        foreach (['account_id' => 'account_id', 'contact_id' => 'contact_id', 'type' => 'type', 'direction' => 'direction', 'source' => 'source', 'visibility' => 'visibility', 'amount.currency' => 'currency'] as $field => $column) {
             if (($value = $this->validated("filter.{$field}")) !== null) {
                 $transactions->where($column, Str::endsWith($column, '_id') ? Str::lower($value) : $value);
             }

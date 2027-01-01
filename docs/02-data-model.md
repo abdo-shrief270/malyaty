@@ -261,8 +261,9 @@ credit_cards [CreditCards] T
 card_statements [CreditCards] T
   account_id fk | currency | period_start_on | period_end_on | due_on
     -- unique (account_id, period_end_on)
-  min_payment_percent numeric(5,2)   -- as agreed on when it was closed
+  min_payment_percent numeric(5,2)   -- as agreed on when it was closed, or corrected while it is the last and not paid
   settled_balance_amount?       -- what it came to, from when it was paid on
+  settled_came_in_amount?       -- what had come onto the card until then; with less, both are forgotten
   due_announced_at?
     -- balance, minimum, paid and status are read from the transactions
 

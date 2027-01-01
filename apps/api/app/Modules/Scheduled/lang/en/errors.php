@@ -32,7 +32,7 @@ return [
     'needs_a_card' => 'Choose a credit card.',
     'less_than_principal' => 'This is less than what this payment takes off the loan.',
     'purchase_unknown' => 'This purchase is not there any more.',
-    'purchase_does_not_fit' => 'Choose a purchase that is recorded on this card.',
+    'purchase_does_not_fit' => 'Choose a purchase that is recorded on this card, without a project or cost center. If it is split over categories, choose one category here.',
     'terms_are_fixed' => 'A payment was recorded already, so the terms stay as they are. Delete this and add a new one for other terms.',
     'settled_early' => 'All that was left was paid at once. Cancel that transaction to open the payments again.',
     'nothing_to_settle' => 'Nothing is left to pay here.',

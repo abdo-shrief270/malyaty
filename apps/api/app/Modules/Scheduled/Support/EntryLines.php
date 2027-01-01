@@ -30,7 +30,20 @@ final class EntryLines
 
     public const string GAMEYA_RECEIVED = 'gameya_received';
 
+    private const array OWN = [self::PAID_BACK_BY_ME, self::PAID_BACK_TO_ME, self::INTEREST_EARNED, self::GAMEYA_PAID, self::GAMEYA_RECEIVED];
+
     public function __construct(private readonly EnsureSystemCategory $category) {}
+
+    /**
+     * Makes all of them when the module is switched on, and not with the first payment: everybody reads the list of categories, and one that appears
+     * would tell them that somebody has a loan or a gam'eya in an account only they see.
+     */
+    public function makeCategories(): void
+    {
+        foreach (self::OWN as $key) {
+            $this->category->handle($key);
+        }
+    }
 
     /**
      * @param  Money|null  $paid  what really moved, when that is not what was planned. More or less of it is interest, never principal
@@ -38,10 +51,8 @@ final class EntryLines
      */
     public function of(ScheduledOccurrence $occurrence, ScheduledItem $item, ?Money $paid = null): array
     {
-        if ($occurrence->principal === null || $occurrence->interest === null) {
-            $categoryId = $this->principal($item, $occurrence->direction);
-
-            return $categoryId === null ? [] : [['category_id' => $categoryId]];
+        if ($occurrence->principal === null || ! $item->isDebt()) {
+            return $this->one($item, $occurrence->direction);
         }
         $paid ??= $occurrence->amount;
         if ($paid->currency !== $occurrence->currency) {
@@ -55,18 +66,23 @@ final class EntryLines
     }
 
     /**
-     * All that is left of it, paid at once. What is paid for a loan is principal up to what is left of that.
+     * All that is left of it, paid at once. What is paid is principal up to what is left of that.
      *
      * @return list<Line>
      */
     public function ofAll(ScheduledItem $item, Money $left, Money $paid): array
     {
-        if ($item->kind === ScheduledItem::LOAN) {
-            $principal = $paid->compare($left) < 0 ? $paid : $left;
+        $principal = $paid->compare($left) < 0 ? $paid : $left;
 
-            return $this->split($item, $principal, $paid->minus($principal));
-        }
-        $categoryId = $this->principal($item, $item->direction);
+        return $this->split($item, $principal, $paid->minus($principal));
+    }
+
+    /**
+     * @return list<Line>
+     */
+    private function one(ScheduledItem $item, string $direction): array
+    {
+        $categoryId = $this->principal($item, $direction);
 
         return $categoryId === null ? [] : [['category_id' => $categoryId]];
     }
@@ -76,6 +92,10 @@ final class EntryLines
      */
     private function split(ScheduledItem $item, Money $principal, Money $interest): array
     {
+        if ($item->kind === ScheduledItem::INSTALLMENT) {
+            // No bank is in it: what a shop takes on top is for the same thing.
+            return $this->one($item, $item->direction);
+        }
         $ofInterest = match (true) {
             $item->kind !== ScheduledItem::LOAN => SystemCategories::BANK_FEES,
             $item->direction === ScheduledItem::INFLOW => self::INTEREST_EARNED,

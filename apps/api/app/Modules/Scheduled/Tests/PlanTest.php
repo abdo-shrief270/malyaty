@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Categories\Models\Category;
+use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Scheduled\Actions\ProcessDueOccurrences;
 use App\Modules\Scheduled\Models\ScheduledItem;
@@ -14,6 +16,7 @@ use App\Modules\Transactions\Support\PostingRules;
 use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -93,7 +96,7 @@ it('shows every payment of a loan before it is saved, and saves exactly those', 
 
     $loan = ($this->add)($body);
     expect($loan)->toMatchArray(['kind' => 'loan', 'direction' => 'outflow', 'amount' => money(34002), 'category' => null, 'can' => ['update' => true, 'pause' => true, 'resume' => false, 'settle_early' => true, 'delete' => true]])
-        ->and($loan['plan'])->toBe(['count' => 3, 'paid' => 0, 'paid_before' => 0, 'total' => money(100000), 'left' => money(100000), 'is_fixed' => true,
+        ->and($loan['plan'])->toBe(['count' => 3, 'paid' => 0, 'paid_before' => 0, 'total' => money(100000), 'left' => money(100000), 'to_settle' => money(101000), 'is_fixed' => true,
             'loan' => ['principal' => money(100000), 'annual_rate' => '12', 'method' => 'reducing'], 'fee' => null, 'gameya' => null])
         ->and(array_map(fn (array $day) => [$day['due_on'], $day['amount'], $day['principal'], $day['interest']], ($this->days)($loan['id'])))
         ->toBe(array_map(fn (array $one) => [$one['due_on'], $one['amount'], $one['principal'], $one['interest']], $preview['plan']['payments']));
@@ -186,11 +189,52 @@ it('moves a purchase on a card into instalments', function () {
         ->and(stored($this->workspace, $purchase)->status)->toBe('void')->and(balanceOf($card))->toBe(0);
     ($this->confirm)(($this->days)($item['id'])[0]['id'])->assertOk();
     expect(balanceOf($card))->toBe(-33833)->and(recordedIn($this->workspace, ($this->days)($item['id'])[0]['transaction']['id']))->toBe([['Appliances', true, 33333], ['bank_fees', true, 500]]);
+    // Another amount is the fee of the bank, or a mistake: the purchase costs what it costs.
+    $second = ($this->days)($item['id'])[1]['id'];
+    ($this->confirm)($second, ['amount' => money(33332)])->assertValidationFailed(['amount']);
+    $paid = ($this->confirm)($second, ['amount' => money(33433)])->assertOk()->json('data.transaction.id');
+    expect(recordedIn($this->workspace, $paid))->toBe([['Appliances', true, 33333], ['bank_fees', true, 100]]);
+    ($this->client)()->patchJson("/api/v1/transactions/{$paid}", ['amount' => money(1), 'lines' => [['category_id' => $category->id]]])->assertApiError(409, 'transaction_in_use');
+    ($this->client)()->postJson("/api/v1/transactions/{$paid}/void", ['reason' => 'x'])->assertOk();
+
     // It is cancelled by now.
     ($this->client)()->postJson('/api/v1/scheduled-items', [...$body, 'purchase_id' => $purchase])->assertValidationFailed(['purchase_id']);
 
     // What the bank keeps of the limit.
     expect(Tenants::within($this->workspace, fn () => app(OpenDebt::class)->keptOnCards([$card->id, $this->account->id])))->toBe([$card->id => 66668]);
+});
+
+it('shows the instalments of a purchase before it is moved', function () {
+    $card = Accounts::make($this->workspace, ['type' => 'credit_card']);
+    $purchase = Transactions::expense($this->workspace, $card, 100001);
+    $preview = fn (array $body, $user = null) => ($this->client)($user)->postJson('/api/v1/scheduled-items/preview', ['kind' => 'card_installment', 'frequency' => 'monthly', 'starts_on' => '2026-04-15', 'total_occurrences' => 3, ...$body])->assertContract();
+    $plan = $preview(['purchase_id' => strtoupper($purchase->id), 'fee' => money(500)])->assertOk()->json('data.plan');
+    expect($plan['total'])->toBe(money(100501))->and(array_column($plan['payments'], 'amount'))->toBe([money(33833), money(33333), money(33335)])
+        ->and(stored($this->workspace, $purchase)->status)->toBe('posted');
+
+    $member = Tenants::member($this->workspace);
+    $hidden = Transactions::expense($this->workspace, Accounts::make($this->workspace, ['type' => 'credit_card', 'visibility' => 'private'], as: $member), 500, as: $member);
+    $cash = Transactions::expense($this->workspace, $this->account, 500);
+    foreach ([['purchase_id' => $hidden->id], ['purchase_id' => $cash->id], ['purchase_id' => $purchase->id, 'kind' => 'installment'], ['purchase_id' => $purchase->id, 'amount' => money(5)]] as $wrong) {
+        $preview($wrong)->assertValidationFailed(['purchase_id']);
+    }
+});
+
+it('refuses a purchase that says more than instalments can', function () {
+    Features::enable($this->workspace, 'projects');
+    $card = Accounts::make($this->workspace, ['type' => 'credit_card']);
+    [$food, $home] = [categoryOf($this->workspace, 'Groceries'), categoryOf($this->workspace, 'Household')];
+    $project = ($this->client)()->postJson('/api/v1/projects', ['name' => 'Website', 'contact_id' => contactOf($this->workspace)->id, 'billing_type' => 'fixed'])->assertCreated()->json('data.id');
+    $buy = fn (array $lines) => ($this->client)()->postJson('/api/v1/transactions', ['type' => 'expense', 'account_id' => $card->id, 'amount' => money(9000), 'occurred_on' => '2026-03-10', 'lines' => $lines])->assertCreated()->json('data.id');
+    $move = fn (string $id, array $data = []) => ($this->client)()->postJson('/api/v1/scheduled-items', ['kind' => 'card_installment', 'title' => 'Fridge', 'account_id' => $card->id, 'purchase_id' => $id,
+        'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-04-15', 'total_occurrences' => 3], ...$data])->assertContract();
+
+    $ofProject = $buy([['category_id' => $food->id, 'project_id' => $project]]);
+    $move($ofProject, ['category_id' => $food->id])->assertValidationFailed(['purchase_id']);
+    $split = $buy([['category_id' => $food->id, 'amount' => money(4000)], ['category_id' => $home->id, 'amount' => money(5000)]]);
+    $move($split)->assertValidationFailed(['purchase_id']);
+    expect(stored($this->workspace, $split)->status)->toBe('posted');
+    $move($split, ['category_id' => $home->id])->assertCreated()->assertJsonPath('data.category.id', $home->id);
 });
 
 it('needs the right to cancel a purchase', function () {
@@ -244,6 +288,32 @@ it('settles instalments with a discount, also while they are paused', function (
     $first = ($this->days)($item['id'])[0];
     expect($first['transaction'])->toMatchArray(['account_id' => $other->id, 'amount' => money(90000), 'occurred_on' => '2026-03-14'])
         ->and(recordedIn($this->workspace, $first['transaction']['id']))->toBe([['Furniture', true, 90000]])->and(balanceOf($other))->toBe(410000);
+});
+
+it('pays all at once when every payment that is left waits to be confirmed', function () {
+    $loan = ($this->add)(borrowed($this->account));
+    Carbon::setTestNow('2026-05-15 10:00:00');
+    foreach (['2026-04-15', '2026-05-15'] as $day) {
+        Carbon::setTestNow("{$day} 10:00:00");
+        ($this->daily)();
+    }
+    expect(array_column(array_column(($this->days)($loan['id']), 'transaction'), 'status'))->toBe(['pending', 'pending', 'pending'])
+        ->and(($this->show)($loan['id'])['plan'])->toMatchArray(['left' => money(100000), 'to_settle' => money(102007)]);
+    ($this->settle)($loan['id'])->assertOk()->assertJsonPath('data.status', 'completed')->assertJsonPath('data.plan.to_settle', money(0));
+    $paid = ($this->days)($loan['id'])[0];
+    // All of them were late, so their interest is owed.
+    expect($paid['status'])->toBe('posted')->and(recordedIn($this->workspace, $paid['transaction']['id']))->toBe([['loan_paid_back_by_me', false, 100000], ['loan_interest', true, 2007]])
+        ->and(balanceOf($this->account))->toBe(10000000 - 102007);
+    ($this->client)()->postJson("/api/v1/transactions/{$paid['transaction']['id']}/void", ['reason' => 'x'])->assertOk();
+    expect(array_column(($this->days)($loan['id']), 'status'))->toBe(['overdue', 'overdue', 'due'])->and(($this->show)($loan['id'])['status'])->toBe('active');
+});
+
+it('pays the fee of the bank too when instalments are paid at once', function () {
+    $card = Accounts::make($this->workspace, ['type' => 'credit_card']);
+    $item = ($this->add)(repeating($card, ['kind' => 'card_installment', 'amount' => money(1000), 'fee' => money(70), 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-04-15', 'total_occurrences' => 3]]));
+    expect($item['plan'])->toMatchArray(['left' => money(3000), 'to_settle' => money(3070)]);
+    ($this->settle)($item['id'])->assertOk();
+    expect(balanceOf($card))->toBe(-3070)->and(recordedIn($this->workspace, ($this->days)($item['id'])[0]['transaction']['id']))->toBe([[null, true, 3000], ['bank_fees', true, 70]]);
 });
 
 it('settles nothing when a rule holds the payment back', function () {
@@ -353,15 +423,41 @@ it('keeps the plan of a private account from everybody else', function () {
     ($this->settle)($loan['id'], user: $member)->assertOk();
     // The first use of each category, and everything else: nothing says who it was.
     $log = ($this->client)()->getJson('/api/v1/activity?limit=100')->assertOk()->json('data');
-    expect(json_encode($log))->not->toContain('Secret', $member->name, $loan['id'], $gameya['id'])
-        ->and(collect($log)->whereNotNull('actor')->pluck('actor.id')->filter()->unique()->all())->not->toContain($member->id);
+    expect(array_filter(['Secret', $member->name, $loan['id'], $gameya['id']], fn (string $word) => str_contains(json_encode($log), $word)))->toBe([])
+        ->and(collect($log)->pluck('user.id')->filter()->unique()->all())->not->toContain($member->id);
 
-    // Of a shared plan that was paid from a private account the others learn that it is paid.
-    $shared = ($this->add)(repeating($this->account, ['kind' => 'installment', 'title' => 'Sofa', 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-04-15', 'total_occurrences' => 2]]), $member);
-    ($this->settle)($shared['id'], ['account_id' => $mine->id], $member)->assertOk();
-    $entry = collect(($this->client)()->getJson('/api/v1/activity?limit=100')->json('data'))->firstWhere('action', 'scheduled_item.settled_early');
-    expect($entry)->not->toBeNull()->and(json_encode($entry))->not->toContain($member->name, $member->id, $mine->id)
+    // Of a shared plan that was paid from a private account the others learn that it is paid. A payment of it waited in the shared account.
+    $shared = ($this->add)(repeating($this->account, ['kind' => 'installment', 'title' => 'Sofa', 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-03-15', 'total_occurrences' => 2]]), $manager);
+    $waits = ($this->days)($shared['id'])[0]['transaction']['id'];
+    $seen = collect(($this->client)()->getJson('/api/v1/activity?limit=100')->json('data'))->pluck('id');
+    ($this->settle)($shared['id'], ['account_id' => $mine->id], $member)->assertApiError(403, 'forbidden');
+    $admin = Tenants::member($this->workspace, 'admin');
+    $theirs = Accounts::make($this->workspace, ['name' => 'Theirs', 'visibility' => 'private'], 50000000, $admin);
+    ($this->settle)($shared['id'], ['account_id' => $theirs->id], $admin)->assertOk();
+    $entries = collect(($this->client)()->getJson('/api/v1/activity?limit=100')->assertOk()->json('data'))->whereNotIn('id', $seen);
+    expect($entries->pluck('action')->sort()->values()->all())->toBe(['scheduled_item.settled_early', 'transaction.voided'])
+        ->and($entries->firstWhere('action', 'transaction.voided')['subject_id'])->toBe($waits)
+        ->and(array_filter([$admin->name, $admin->id, $theirs->id], fn (string $word) => str_contains(json_encode($entries), $word)))->toBe([])->and($entries->pluck('user')->filter()->all())->toBe([])
         ->and(($this->days)($shared['id'])[0])->toMatchArray(['status' => 'posted', 'transaction' => null, 'transaction_is_hidden' => true]);
+});
+
+it('makes its categories when it is switched on, and not when somebody first uses one', function () {
+    $keys = fn (): array => Tenants::within($this->workspace, fn () => Category::query()->whereNotNull('system_key')->orderBy('system_key')->pluck('system_key')->all());
+    Features::enable($this->workspace, 'scheduled');
+    $before = $keys();
+    expect($before)->toContain('gameya_paid', 'gameya_received', 'loan_interest_earned', 'loan_paid_back_by_me', 'loan_paid_back_to_me');
+    $mine = Accounts::make($this->workspace, ['visibility' => 'private']);
+    foreach (['outflow', 'inflow'] as $direction) {
+        ($this->confirm)(($this->days)(($this->add)(borrowed($mine, ['direction' => $direction]))['id'])[0]['id'])->assertOk();
+    }
+    ($this->add)(repeating($mine, ['kind' => 'gameya', 'turn' => 1, 'posting_mode' => 'auto', 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2026-03-15', 'total_occurrences' => 2]]));
+    expect($keys())->toBe($before);
+
+    // One that had the module before gets them from the daily job.
+    Tenants::within($this->workspace, fn () => DB::table('categories')->where('workspace_id', $this->workspace->id)->where('system_key', 'gameya_paid')->update(['system_key' => null]));
+    expect($keys())->not->toBe($before);
+    ($this->daily)();
+    expect($keys())->toBe($before);
 });
 
 it('belongs to its workspace, and a viewer changes nothing', function () {
@@ -375,7 +471,7 @@ it('belongs to its workspace, and a viewer changes nothing', function () {
     foreach ([1, 2] as $time) {
         $client->postJson("/api/v1/scheduled-items/{$loan['id']}/early-settle")->assertOk()->assertJsonPath('data.status', 'completed');
     }
-    expect(balanceOf($this->account))->toBe(9900000);
+    expect(balanceOf($this->account))->toBe(9899000);
 });
 
 it('says what is owed', function () {

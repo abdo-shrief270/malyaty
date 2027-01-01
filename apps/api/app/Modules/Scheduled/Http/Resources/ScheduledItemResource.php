@@ -24,7 +24,9 @@ final class ScheduledItemResource extends JsonResource
      */
     public static function load(Builder $items): Builder
     {
-        return $items->select('scheduled_items.*')->withContinuesOn(app(ExchangeRates::class)->today())->withProgress()->with(['account', 'category', 'contact']);
+        $today = app(ExchangeRates::class)->today();
+
+        return $items->select('scheduled_items.*')->withContinuesOn($today)->withProgress($today)->with(['account', 'category', 'contact']);
     }
 
     public static function one(ScheduledItem $item): self
@@ -85,6 +87,7 @@ final class ScheduledItemResource extends JsonResource
             'paid_before' => $this->paid_before,
             'total' => $this->total,
             'left' => Money::of((int) $this->getAttribute('left_amount'), $this->currency),
+            'to_settle' => in_array($this->kind, ScheduledItem::DEBTS, true) ? Money::of((int) $this->getAttribute('to_settle'), $this->currency) : null,
             'is_fixed' => (bool) $this->getAttribute('is_fixed'),
             'loan' => $this->kind !== ScheduledItem::LOAN ? null : ['principal' => $this->total, 'annual_rate' => self::rate((string) $this->annual_rate), 'method' => $this->rate_method],
             'fee' => $this->fee,

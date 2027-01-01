@@ -73,6 +73,12 @@ class ScheduledOccurrence extends Model
         return $this->belongsTo(Transaction::class);
     }
 
+    /** What is owed of it on top of the principal when all of an item is paid at once: interest of days that came, and the fee of a card. As `to_settle` of ScheduledItem. */
+    public function extraOwed(ScheduledItem $item, string $today): int
+    {
+        return $item->kind === ScheduledItem::CARD_INSTALLMENT || $this->due_on <= $today ? $this->interest->amount ?? 0 : 0;
+    }
+
     public function isOpen(): bool
     {
         return $this->status === self::OPEN;

@@ -44,15 +44,18 @@ alone. The preview shows them and saving writes them, all at once and not 18 mon
   of a year: 12 months, 52 weeks, 365 days. A rate for which rounding would decide the payments is refused.
 - **What counts.** The principal of a loan is money that changes hands: it is in the categories of PeopleLedger that do not count (they are there while
   that module is off, too), and the interest is a line of its own that does. A gam'eya is saving, in and out, in `gameya_paid` and `gameya_received`, which
-  do not count either. Instalments are spending, month by month, in the category of the item, and the fee of the bank is a second line.
+  do not count either. All of these categories are made when the module is switched on (or by the daily job, for who had it before): one that appeared with the first payment would
+  tell the others of a loan or a gam'eya in a private account. Instalments are spending, month by month, in the category of the item, and the fee of the bank is a second line.
 - **The terms are fixed from the first payment on** that is recorded, waits or was skipped. Before that a change makes all days anew. Somebody who pays
-  another amount pays more interest, never more principal, and the transaction of such a payment keeps its amount (a `TransactionHold`): the
-  amount is given when it is confirmed.
+  another amount pays more interest, or more to the bank, never more principal, and never less than it: that is so for loans and instalments. The transaction
+  of such a payment keeps its amount (a `TransactionHold`): the amount is given when it is confirmed.
 - **Owed is what is open.** `Actions\SettleEarly` records one transaction for all of it, on the first open payment; the others are skipped with
-  `settled_with_id`. Cancelling that transaction opens all of them. A payment that somebody skips is not owed here any more.
+  `settled_with_id`. Without an amount it is `plan.to_settle`: what is left, with the interest of payments whose day has come and the fee of a card. Cancelling that transaction opens all of them. A payment that somebody skips is not owed here any more.
 - **A pause does not skip what is owed.** After it those days are overdue.
 - **The direction is that of the occurrence**, not of the item: the turn of a gam'eya comes in while the item goes out.
-- **A purchase on a card can become instalments** (`purchase_id`): it is cancelled and its amount is divided. Deleting the item does not bring it back.
+- **A purchase on a card can become instalments** (`purchase_id`): it is cancelled and its amount is divided (`Support\Purchase`). One with a project, a cost center or a department is
+  refused, because a payment has none, and one that is split over categories needs one that is chosen. **Deleting the item removes the debt**: what was not paid by then is owed nowhere
+  any more, and the purchase stays cancelled. Record it again by hand.
 - **Money that was borrowed** and arrives is not recorded: that transaction is added by hand.
 
 ## Lock order
@@ -65,7 +68,7 @@ alone. The preview shows them and saving writes them, all at once and not 18 mon
 So an occurrence is read **without** the turn before its transaction is made, and looked at again in `ScheduledBook::tie()`. If
 something was different: `409 occurrence_changed`, and nothing is recorded. After `takeTurn()` lock no account and no transaction.
 Whoever takes back more than one transaction locks them all first (`Actions\DeleteScheduledItem`). `Actions\SettleEarly` also records its own before it cancels those that wait, because the first
-one that is cancelled takes the turn. A system category that may be missing is asked for before all of this (`Support\EntryLines`).
+one that is cancelled takes the turn. A system category that may be missing all the same is asked for before all of this (`Support\EntryLines`).
 One exception: when an account is hidden or shared, `FollowAccount` has the turn while Transactions changes the transactions of that
 account. Everybody else who wants those holds the account first, which is locked then.
 

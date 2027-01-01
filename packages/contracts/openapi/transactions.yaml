@@ -53,6 +53,11 @@ paths:
           in: query
           required: false
           schema: { $ref: "#/components/schemas/TransactionType" }
+        - name: "filter[direction]"
+          in: query
+          required: false
+          description: "Whether the money came in or went out, transfers included: with `filter[account_id]` everything that went off a card."
+          schema: { type: string, enum: [in, out] }
         - name: "filter[status]"
           in: query
           required: false

@@ -93,17 +93,17 @@ it('pays a loan off once, whatever else is done with it', function (array $first
     expect(($this->do)($fill($second)))->toBe($answer)->and(($this->answers)($other))->toBe(['ok']);
     expect(Tenants::within($this->workspace, fn () => Transaction::query()->orderBy('id')->get()->map(fn (Transaction $one) => [$one->status, $one->amount->amount])->all()))->toBe($entries);
 })->with([
-    'settling twice' => [['settle', 'I'], ['settle', 'I'], 'occurrence_changed', [['void', 33355], ['posted', 100000]]],
+    'settling twice' => [['settle', 'I'], ['settle', 'I'], 'occurrence_changed', [['void', 33355], ['posted', 100033]]],
     'settling while the first is confirmed' => [['confirm', 'D'], ['settle', 'I'], 'occurrence_changed', [['posted', 33355]]],
-    'confirming while it is settled' => [['settle', 'I'], ['confirm', 'D'], 'transaction_is_void', [['void', 33355], ['posted', 100000]]],
+    'confirming while it is settled' => [['settle', 'I'], ['confirm', 'D'], 'transaction_is_void', [['void', 33355], ['posted', 100033]]],
     'settling while a later one is paid' => [['confirm', 'L'], ['settle', 'I'], 'occurrence_changed', [['pending', 33355], ['posted', 33355]]],
-    'paying a later one while it is settled' => [['settle', 'I'], ['confirm', 'L'], 'occurrence_changed', [['void', 33355], ['posted', 100000]]],
+    'paying a later one while it is settled' => [['settle', 'I'], ['confirm', 'L'], 'occurrence_changed', [['void', 33355], ['posted', 100033]]],
     'settling while one is skipped' => [['skip', 'L'], ['settle', 'I'], 'occurrence_changed', [['pending', 33355]]],
-    'skipping while it is settled' => [['settle', 'I'], ['skip', 'L'], 'occurrence_changed', [['void', 33355], ['posted', 100000]]],
+    'skipping while it is settled' => [['settle', 'I'], ['skip', 'L'], 'occurrence_changed', [['void', 33355], ['posted', 100033]]],
     'settling what is posted at the transactions' => [['post', 'T'], ['settle', 'I'], 'occurrence_changed', [['posted', 33355]]],
-    'the job while it is settled' => [['settle', 'I'], ['record', 'L'], 'occurrence_changed', [['void', 33355], ['posted', 100000]]],
-    'hiding the account while it is settled' => [['settle', 'I'], ['hide', 'A'], 'ok', [['void', 33355], ['posted', 100000]]],
-    'deleting while it is settled' => [['settle', 'I'], ['forget', 'I'], 'transaction_is_void', [['void', 33355], ['posted', 100000]]],
+    'the job while it is settled' => [['settle', 'I'], ['record', 'L'], 'occurrence_changed', [['void', 33355], ['posted', 100033]]],
+    'hiding the account while it is settled' => [['settle', 'I'], ['hide', 'A'], 'ok', [['void', 33355], ['posted', 100033]]],
+    'deleting while it is settled' => [['settle', 'I'], ['forget', 'I'], 'transaction_is_void', [['void', 33355], ['posted', 100033]]],
 ]);
 
 it('never lets them wait for each other', function () {

@@ -73,7 +73,7 @@ paths:
 
 
         With `purchase_id` a purchase that is on the card already is paid in instalments instead: that transaction is voided, its amount
-        is divided over the payments, and the last one takes the rest. That takes the right to void it.
+        is divided over the payments, and the last one takes the rest. That takes the right to void it. Deleting the item later removes the debt with it: the purchase stays voided.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -87,7 +87,7 @@ paths:
                 - type: object
                   required: [kind, title, account_id, schedule]
                   properties:
-                    purchase_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Only for a `card_installment`, in place of `amount`: a posted expense on that card. Its category and contact are taken over when none are sent." }
+                    purchase_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Only for a `card_installment`, in place of `amount`: a posted expense on that card. Its category and contact are taken over when none are sent. Refused are one with a project, a cost center or a department, and one that is split over categories when no `category_id` is sent." }
       responses:
         "201":
           description: Added.
@@ -129,6 +129,7 @@ paths:
                     paid_before: { type: integer, minimum: 0, maximum: 599 }
                     turn: { type: integer, minimum: 1, maximum: 600 }
                     fee: { $ref: "#/components/schemas/Money" }
+                    purchase_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "As in `POST /scheduled-items`, in place of `amount`. Nothing is voided." }
       responses:
         "200":
           description: ok
@@ -275,8 +276,8 @@ paths:
       summary: Pay all that is left of a loan or of instalments at once
       description: >-
         See `can.settle_early`. Records one transaction. The next open payment takes it, the others are skipped as `settled_early`, and the item is
-        completed. Payments that wait to be confirmed are voided. Of a loan everything up to what is left of it is principal, also when less
-        was paid, and what is above it is interest. Voiding the transaction opens all of them again.
+        completed. Payments that wait to be confirmed are voided. Everything up to `plan.left` is principal, also when less
+        was paid, and what is above it is interest, or the fee of the bank. Voiding the transaction opens all of them again.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -287,7 +288,7 @@ paths:
             schema:
               type: object
               properties:
-                amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What was paid, in the currency of the item. `plan.left` when it is not sent." }
+                amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What was paid, in the currency of the item. `plan.to_settle` when it is not sent." }
                 occurred_on: { type: string, format: date, description: "Not after today, which it is when it is not sent." }
                 account_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "Another account, in the same currency." }
       responses:
@@ -359,7 +360,7 @@ paths:
         occurrence stays open then, with a pending `transaction`.
 
 
-        One with `interest` keeps its `principal`: another `amount` changes the interest line only (a late fee), less than the principal is refused, and
+        A payment of a loan or of instalments keeps its `principal`: another `amount` changes the interest or the fee only (a late fee), less than the principal is refused, and
         the account is in the same currency.
       security: [{ session: [] }, { token: [] }]
       parameters:
@@ -502,7 +503,7 @@ components:
         type: { type: string }
     SchedulePlan:
       type: object
-      required: [count, paid, paid_before, total, left, is_fixed, loan, fee, gameya]
+      required: [count, paid, paid_before, total, left, to_settle, is_fixed, loan, fee, gameya]
       additionalProperties: false
       description: What is paid in parts and how far it is.
       properties:
@@ -511,6 +512,7 @@ components:
         paid_before: { type: integer }
         total: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "All of it without interest and fee: the principal of a loan, else all payments together." }
         left: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "What is still open of `total`." }
+        to_settle: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "What all of it costs today: `left`, with the interest of payments whose day has come and the fee of the bank while that is open. Null for a gam'eya, which cannot be settled early." }
         is_fixed: { type: boolean, description: "Its terms cannot change any more, because a payment was recorded, waits or was skipped." }
         loan: { anyOf: [{ $ref: "#/components/schemas/LoanInput" }, { type: "null" }] }
         fee: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }

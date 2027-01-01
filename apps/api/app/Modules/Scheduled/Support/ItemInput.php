@@ -69,7 +69,7 @@ final class ItemInput
     /**
      * Something that is only looked at: its terms, without an account.
      *
-     * @param  ItemData  $data
+     * @param  ItemData  $data  `total` is for a purchase, in place of `amount`
      * @param  ScheduleData  $schedule
      */
     public function preview(array $data, array $schedule): ScheduledItem
@@ -77,7 +77,7 @@ final class ItemInput
         $item = new ScheduledItem;
         $this->kind($item, $data);
         $this->fillSchedule($item, Schedule::fromInput($schedule));
-        $this->terms($item, $data, ($data['loan']['principal'] ?? $data['amount'] ?? throw Refused::field('amount', 'needed_for_kind'))->currency, prefix: '');
+        $this->terms($item, $data, ($data['loan']['principal'] ?? $data['total'] ?? $data['amount'] ?? throw Refused::field('amount', 'needed_for_kind'))->currency, prefix: '');
 
         return $item;
     }
