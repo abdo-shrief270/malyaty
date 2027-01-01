@@ -109,8 +109,10 @@ holdings                   CRUD + POST /holdings/{id}/valuations
 metal-prices               GET /metal-prices?on=, PUT /metal-prices/override
 GET /net-worth             current breakdown
 GET /net-worth/history
-loans                      thin wrapper: POST /loans (creates a due of kind loan + transaction)
-shared-expenses            CRUD
+loans                      thin wrapper: GET, POST /loans (creates a due of kind loan + transaction),
+                           GET /loans/{id}, POST /loans/{id}/cancel; paid back at /dues/{id}/settle
+people-balances            GET: who owes what, dues of all kinds together
+shared-expenses            CRUD, of a new expense or one that is recorded
 zakat                      GET/PUT /zakat/profile, POST /zakat/calculate,
                            GET /zakat/calculations, POST /zakat/calculations/{id}/pay
 ```
@@ -133,10 +135,10 @@ time-entries               CRUD
 cost-centers               CRUD + GET /cost-centers/{id}/summary
 asset-logs                 CRUD under /cost-centers/{id}/logs
 asset-reminders            CRUD under /cost-centers/{id}/reminders + POST .../{id}/done
-budgets                    CRUD + GET /budgets/status?month=
+budgets                    CRUD + GET /budgets/status?month=   PUT /budgets/category-limits
 envelopes                  GET/PUT /envelopes?month=
 PUT  /workspace/budget-mode
-goals                      CRUD + POST /goals/{id}/contributions
+goals                      CRUD + GET POST /goals/{id}/contributions   DELETE /goals/{id}/contributions/{contribution}
 GET  /dashboard            widget data for the caller's layout
 GET  /forecast?months=     GET /safe-to-spend
 scenarios                  CRUD + GET /scenarios/{id}/forecast

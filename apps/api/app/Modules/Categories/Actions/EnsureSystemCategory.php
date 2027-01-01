@@ -42,7 +42,8 @@ final class EnsureSystemCategory
                 'system_key' => $key,
                 'sort' => $this->tree->nextSort($parentId, $definition->kind),
             ]);
-            $this->activity->record('category.created', $category, ['name' => $category->name, 'system_key' => $key]);
+            // The app made it, and everybody reads this: a name would say who lent or paid from an account only they see.
+            $this->activity->record('category.created', $category, ['name' => $category->name, 'system_key' => $key], withoutActor: true);
 
             return $category;
         });

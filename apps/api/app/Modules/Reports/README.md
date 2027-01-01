@@ -9,6 +9,9 @@ Income and expenses by category, their trend, and the cash flow of the accounts,
 - `base_amount`, the worth in the base currency on the day of the entry. The database adds it up, as text, and it stays a
   decimal string until it leaves as `Money` (`Sums`).
 - Transfers are neither income nor expense.
+- Neither is what is recorded in a category that does not count (`SystemCategories::notCounted()`: money lent, borrowed, paid
+  back, paid for others). No report has those lines, only a filter on that very category shows them. The cash flow has them as
+  `loans_in` and `loans_out`.
 - By category and trend count lines, so a split transaction is in several categories, and with a category filter only its
   matching lines count.
 
@@ -16,7 +19,7 @@ Income and expenses by category, their trend, and the cash flow of the accounts,
 
 | Class | What it does |
 |---|---|
-| `Support\PostedLines` | The base query: posted, visible, in a period, filtered, without transfers, joined to its lines. Group it by whatever the report is about |
+| `Support\PostedLines` | The base query: posted, visible, in a period, filtered, without transfers and what does not count, joined to its lines. Group it by whatever the report is about |
 | `Support\ManyRows` | Runs such a query. Always use it: see Speed |
 | `Support\Period` | Days from and to; the period before, buckets, the limit of five years |
 | `Support\Interval` | Month or week, in PHP and in SQL. A week starts on Saturday, and only here |
@@ -41,7 +44,7 @@ rate of that day (of today when the day is to come). What came in, went out and 
 other reports, and an opening balance on its `opening_on` with the rate of that day. For a foreign account the two do not meet,
 and the rest is `rate_difference`, in each bucket and in total:
 
-    start + opening + income - expense + moved in - moved out + rate difference = end
+    start + opening + income - expense + loans in - loans out + moved in - moved out + rate difference = end
 
 So a bucket starts with what the one before ended with, and the end of a period that ends today or later is the net worth of
 `GET /accounts`, archived accounts included. `CashFlow::valued()` repeats the rules of `AccountTotals` for that, and

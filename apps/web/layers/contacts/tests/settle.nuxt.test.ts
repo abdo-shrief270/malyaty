@@ -127,6 +127,17 @@ describe('recording a payment', () => {
     expect(api.calls('GET', '/accounts').length).toBeGreaterThan(balances)
   })
 
+  it.each(['loan', 'shared_expense'] as const)('asks for no category when a %s is paid back, and says what that is', async (kind) => {
+    const api = new SettleApi()
+    const due = api.due(ids.dinner)
+    api.contactsApi.dues = api.contactsApi.dues.map((item) => (item === due ? { ...due, kind } : item))
+    const view = await openPage(payPage(ids.dinner), api)
+    expect(view.has('category-picker')).toBe(false)
+    expect(view.text('payment-apart')).toBe('It is not counted as income.')
+    await view.submit('payment-form')
+    expect(sent(api, ids.dinner)[0]?.body).not.toHaveProperty('category_id')
+  })
+
   it('counts what stays from all that is owed, and names what waits, before and after', async () => {
     const api = new SettleApi()
     api.contactsApi.pay(api.due(ids.dinner), [data.payment('01jpay00000000000000000001', data.egp(10000), { status: 'pending' })])

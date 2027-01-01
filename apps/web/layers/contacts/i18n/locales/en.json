@@ -178,7 +178,10 @@
       "of_kind": "This amount comes from another record ({kind}).",
       "other": "This amount comes from another record.",
       "changed_there": "It is changed, cancelled and deleted there.",
-      "open_invoice": "Open the invoice"
+      "open_invoice": "Open the invoice",
+      "open_split": "Open the split",
+      "loan": "This is a loan. How it was recorded is on its own page, and you can cancel it there if it was a mistake.",
+      "open_loan": "Open the loan"
     },
     "cancel": {
       "action": "No longer owed",
@@ -254,6 +257,10 @@
       "left": "Left to pay"
     },
     "pay": {
+      "apart": {
+        "receivable": "It is not counted as income.",
+        "payable": "It is not counted as spending."
+      },
       "title": {
         "receivable": "They paid you",
         "payable": "You paid"

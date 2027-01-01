@@ -5,12 +5,14 @@ use App\Modules\AccountData\Models\DataExport;
 use App\Modules\AccountData\Notifications\DataExportReady;
 use App\Modules\AccountData\Support\Csv;
 use App\Modules\AccountData\Support\WorkspaceExport;
+use App\Modules\Accounts\Actions\UpdateAccount;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Ai\Testing\FakeClaude;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Models\Role;
+use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
 use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Http\UploadedFile;
@@ -20,8 +22,11 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
+require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
+require_once __DIR__.'/../../SharedExpenses/Tests/Helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -127,6 +132,21 @@ it('has what repeats, without what others keep private', function () {
         ->and(rowsOf($file)[0])->toMatchArray(['Title' => 'Rent', 'Account' => 'Cash box', 'Amount' => '5000.00', 'Repeats' => 'monthly', 'Next on' => '2026-04-01']);
 });
 
+it('has what was split, without what others keep private', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['name' => 'Home', 'base_currency' => 'EGP']);
+    Features::enable($workspace, 'people_ledger', 'shared_expenses');
+    $member = Tenants::member($workspace, user: User::factory()->create(['locale' => 'en']));
+    $sara = contactOf($workspace, 'Sara');
+    splitOf($workspace, Accounts::make($workspace), $sara, 9001, ['group_label' => 'Trip']);
+    splitOf($workspace, privateAccount($workspace, $member, 'Hidden'), $sara, 500, ['group_label' => 'Secret'], as: $member);
+    $tables = fn (User $user) => collect(copyOf($user))->mapWithKeys(fn (string $content, string $name) => [basename($name, '.csv') => $content])->only(['shared_expenses', 'shares'])->map(rowsOf(...))->all();
+
+    $all = $tables($workspace->owner);
+    expect($all['shared_expenses'])->toHaveCount(1)->and($all['shared_expenses'][0])->toMatchArray(['Title' => 'Dinner', 'Group' => 'Trip', 'Total' => '90.01', 'Your part' => '45.01'])
+        ->and($all['shares'])->toHaveCount(1)->and($all['shares'][0])->toMatchArray(['Shared expense ID' => $all['shared_expenses'][0]['ID'], 'Contact' => 'Sara', 'Amount' => '45.00', 'Settled' => '0.00']);
+    expect(array_column($tables($member)['shared_expenses'], 'Group'))->toBe(['Secret']);
+});
+
 it('gives a member what they recorded themselves in the workspace of somebody else', function () {
     $workspace = Tenants::workspace();
     $user = Tenants::member($workspace, user: User::factory()->create(['locale' => 'ar']));
@@ -158,6 +178,18 @@ it('gives a member what they recorded themselves in the workspace of somebody el
     expect(rowsOf(copyOf($viewer)["{$folder}/transactions.csv"] ?? ''))->toBe([]);
 });
 
+/** The tables of one workspace: its folder alone, without the archive around it. */
+function tablesOf(Workspace $workspace, User $user, bool $isOwner): array
+{
+    $folder = sys_get_temp_dir().'/export-test-'.bin2hex(random_bytes(6));
+    mkdir($folder);
+    Tenants::within($workspace, fn () => app(WorkspaceExport::class)->write($user, $isOwner, $folder), as: $user);
+    $tables = collect(glob("{$folder}/*.csv"))->mapWithKeys(fn (string $file): array => [basename($file, '.csv') => rowsOf((string) file_get_contents($file))])->all();
+    File::deleteDirectory($folder);
+
+    return $tables;
+}
+
 it('takes along projects, invoices and time', function () {
     $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
     Features::enable($workspace, 'projects', 'invoicing', 'time_tracking');
@@ -166,27 +198,61 @@ it('takes along projects, invoices and time', function () {
     milestoneOf($workspace, $project, 12345);
     timeOf($workspace, $project, 90, ['note' => 'Menu page'], $member);
     invoiceOf($workspace, ['project_id' => $project->id, 'items' => [['description' => 'Design', 'quantity' => '2.5', 'unit_amount' => Money::of(1000, 'EGP')]], 'discount' => Money::of(50, 'EGP')], isIssued: true);
-    // The folder alone, without the archive around it.
-    $tables = function (User $user, bool $isOwner) use ($workspace): array {
-        $folder = sys_get_temp_dir().'/export-test-'.bin2hex(random_bytes(6));
-        mkdir($folder);
-        Tenants::within($workspace, fn () => app(WorkspaceExport::class)->write($user, $isOwner, $folder), as: $user);
-        $tables = collect(glob("{$folder}/*.csv"))->mapWithKeys(fn (string $file): array => [basename($file, '.csv') => rowsOf((string) file_get_contents($file))])->all();
-        File::deleteDirectory($folder);
-
-        return $tables;
-    };
 
     app()->setLocale('en');
-    $all = $tables($workspace->owner, true);
+    $all = tablesOf($workspace, $workspace->owner, true);
     expect($all['projects'][0])->toMatchArray(['Name' => 'Website', 'Contact' => 'Nile Coffee', 'Budget' => '5000.00', 'Hourly rate' => ''])
         ->and($all['milestones'][0])->toMatchArray(['Project' => 'Website', 'Title' => 'Design', 'Amount' => '123.45', 'Status' => 'planned'])
         ->and($all['invoices'][0])->toMatchArray(['Number' => 'INV-0001', 'Status' => 'sent', 'Contact' => 'Nile Coffee', 'Email' => 'pay@nile.example', 'Subtotal' => '25.00', 'Discount' => '0.50', 'Total' => '24.50', 'Paid' => '0.00'])
         ->and($all['invoice_items'][0])->toMatchArray(['Description' => 'Design', 'Quantity' => '2.50', 'Price' => '10.00', 'Total' => '25.00'])
         ->and($all['time'][0])->toMatchArray(['Project' => 'Website', 'Worked by' => $member->name, 'Minutes' => '90', 'Billable' => 'yes', 'Note' => 'Menu page'])
         ->and($all['invoice_settings'])->toHaveCount(1);
-    $own = $tables($member, false);
+    $own = tablesOf($workspace, $member, false);
     expect($own['time'])->toHaveCount(1)->and([$own['projects'], $own['milestones'], $own['invoices'], $own['invoice_items']])->toBe([[], [], [], []])->and($own)->not->toHaveKey('invoice_settings');
+});
+
+it('takes along budgets, envelopes and goals', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'budgets', 'goals', 'projects');
+    $member = Tenants::member($workspace);
+    $food = categoryOf($workspace);
+    $owner = fn () => Tenants::as($this, $workspace->owner, $workspace);
+    planBy($workspace, 'percentage', ['needs' => 50, 'wants' => 30, 'savings' => 20]);
+    planBy($workspace, 'envelope');
+    $owner()->putJson('/api/v1/envelopes', ['envelopes' => [['category_id' => $food->id, 'amount' => money(700)]]])->assertOk();
+    planBy($workspace, 'category_limit');
+    $owner()->postJson('/api/v1/budgets', ['scope_type' => 'category', 'scope_id' => $food->id, 'amount' => money(12345)])->assertCreated();
+    $owner()->postJson('/api/v1/budgets', ['scope_type' => 'project', 'scope_id' => projectOf($workspace)->id, 'amount' => money(500)])->assertCreated();
+    $goal = goalOf($workspace);
+    putAside($workspace, $goal, 250, data: ['note' => 'Bonus'], by: $member);
+    app()->setLocale('en');
+    $all = tablesOf($workspace, $workspace->owner, true);
+    $budgets = array_column($all['budgets'], null, 'Name');
+    expect($budgets['Food'])->toMatchArray(['Kind' => 'category', 'Amount' => '123.45', 'Percent of the income' => '', 'Carries over' => 'no'])->and($budgets['Website']['Amount'])->toBe('5.00')
+        ->and($budgets['needs'])->toMatchArray(['Kind' => 'budget_group', 'Amount' => '', 'Percent of the income' => '50'])
+        ->and($all['envelopes'][0])->toMatchArray(['Category' => 'Food', 'Amount' => '7.00'])
+        ->and($all['goals'][0])->toMatchArray(['Name' => 'Car', 'Status' => 'active', 'Target' => '100.00', 'Saved' => '2.50'])
+        ->and($all['goal_contributions'][0])->toMatchArray(['Goal' => 'Car', 'Amount' => '2.50', 'Note' => 'Bonus', 'Recorded by' => $member->name]);
+    $own = tablesOf($workspace, $member, false);
+    expect([$own['budgets'], $own['goals'], count($own['goal_contributions'])])->toBe([[], [], 1])->and($own)->not->toHaveKey('envelopes');
+});
+
+it('leaves out the account and the transaction of a goal that somebody else has hidden', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'goals');
+    $member = Tenants::member($workspace);
+    $box = Accounts::make($workspace, ['name' => 'Box'], as: $member);
+    $goal = goalOf($workspace, data: ['account_id' => $box->id]);
+    putAside($workspace, $goal, 250, $income = Transactions::income($workspace, $box, 250, as: $member));
+    app()->setLocale('en');
+    $read = function () use ($workspace): array {
+        $tables = tablesOf($workspace, $workspace->owner, true);
+
+        return [$tables['goals'][0]['Account'], $tables['goal_contributions'][0]['Transaction ID'], $tables['goal_contributions'][0]['Amount']];
+    };
+    expect($read())->toBe(['Box', $income->id, '2.50']);
+    Tenants::within($workspace, fn () => app(UpdateAccount::class)->handle($box, ['visibility' => 'private']), as: $member);
+    expect($read())->toBe(['', '', '2.50']);
 });
 
 it('leaves out what the role does not show', function () {

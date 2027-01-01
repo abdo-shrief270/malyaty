@@ -15,8 +15,8 @@ import type { Category, CategoryKind } from '../types/categories'
 //              chooses what was saved.
 //   label, hint, error, disabled, hideLabel   as on <UiInput>
 //
-// Categories inside another are listed under it. Archived ones are left out, except the one the record has already:
-// the API lets a record keep that.
+// Categories inside another are listed under it. Archived ones, and those of money that only changes hands, are left
+// out, except the one the record has already: the API lets a record keep that.
 const model = defineModel<string | null>({ default: null })
 
 const props = withDefaults(
@@ -92,7 +92,10 @@ const query = computed(() => (typed.value ?? '').trim())
 type Option = { key: string; category: Category | null; matches: boolean }
 
 const options = computed<Option[]>(() => {
-  const offered = (categories.list.value ?? []).map((category) => (category.is_archived && [model.value, kept.value].includes(category.id) ? { ...category, is_archived: false } : category))
+  const isKept = (category: Category): boolean => [model.value, kept.value].includes(category.id)
+  const offered = (categories.list.value ?? [])
+    .filter((category) => category.is_counted || isKept(category))
+    .map((category) => (category.is_archived && isKept(category) ? { ...category, is_archived: false } : category))
   const rows = filterTree(categoryTree(offered, props.kind), { archived: false, query: query.value }).flatMap((node) => [node.category, ...node.children])
   const result: Option[] = rows.map((category) => ({ key: category.id, category: categories.find(category.id), matches: nameMatches(category.name, query.value) }))
   if (props.create && ready.value && can('categories.create')) result.push({ key: 'new', category: null, matches: true })

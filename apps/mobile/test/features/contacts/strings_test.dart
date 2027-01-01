@@ -117,7 +117,7 @@ void main() {
       ).allMatches(route))
         match.group(1)!,
     }.difference({'transaction_id'});
-    expect(codes, hasLength(13));
+    expect(codes, hasLength(14));
     for (final language in ['ar', 'en']) {
       final strings = AppStrings(Locale(language), FeatureIndex(featureRegistry).strings);
       final said = {

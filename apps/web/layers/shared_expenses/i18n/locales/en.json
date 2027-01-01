@@ -1,0 +1,119 @@
+{
+  "splits": {
+    "title": "Shared costs",
+    "nav": "Shared costs",
+    "add": "Split a cost",
+    "gone": "This split is not here any more, or you may not see it.",
+    "no_change": "You may not change this split.",
+    "you": "You",
+    "own_part": "your own part",
+    "will_owe": "will owe you",
+    "owes": "owes you",
+    "with": "with {names}",
+    "still_of": "still owed of {amount}",
+    "left": "{left} left of {amount}",
+    "settled": "Paid back",
+    "paid": "You paid",
+    "own": "Your part",
+    "back": "Comes back to you",
+    "still_owed": "Still owed to you",
+    "group": "Belongs to",
+    "pay": "Paid back",
+    "pay_of": "Paid back: {name}",
+    "edit": "Change the split",
+    "methods": {
+      "equal": "Equally",
+      "exact": "By amount",
+      "percent": "By percent"
+    },
+    "chips": {
+      "label": "What the list shows",
+      "all": "All",
+      "open": "Still owed",
+      "settled": "Paid back"
+    },
+    "empty": {
+      "all": "No cost is split yet.",
+      "add": "Did you pay for others too? Split the cost, and you see who still owes you their part.",
+      "open": "Nobody owes you a part any more.",
+      "settled": "Nothing is paid back in full yet."
+    },
+    "done": {
+      "added": "Split. You see here who has paid you back."
+    },
+    "form": {
+      "edit_title": "Change the split",
+      "title": "What was it?",
+      "amount": "How much did you pay?",
+      "from": "From",
+      "category": "Category",
+      "recorded": "{amount} from {account}, {date}",
+      "people": "Who shares it?",
+      "how": "How it is split",
+      "who": "Who shares it with you?",
+      "add_person": "Add a person",
+      "take_out": "Take out {name}",
+      "count_me": "Count me in",
+      "part_of": "The part of {name}",
+      "percent_of": "The part of {name} in percent",
+      "paid": "{amount} of it is paid",
+      "twice": "{name} is in the list already.",
+      "full": "A cost can be split among 50 people at most.",
+      "save": "Split it",
+      "save_amount": "Split {amount}",
+      "missing": {
+        "title": "Write what it was.",
+        "people": "Add at least one person to share with.",
+        "part": "Write their part.",
+        "percent": "Write a percentage up to 100, with two decimals at most.",
+        "zero": "This part comes to nothing. Take the person out, or give them a part."
+      },
+      "over": {
+        "exact": "These parts are more than what you paid.",
+        "percent": "These parts are more than 100 percent."
+      }
+    },
+    "remove": {
+      "action": "Remove the split",
+      "title": "Remove the split?",
+      "text": "Nobody owes you a part of it any more, and all of it is your own cost again.",
+      "expense": "And the expense?",
+      "split": "Keep the expense",
+      "both": "Cancel the expense too",
+      "not": "It cannot be removed, because somebody paid their part or a payment waits to be counted. Take that payment off first.",
+      "done": "The split is removed.",
+      "done_both": "The split is removed and the expense is cancelled."
+    },
+    "unsure": {
+      "lost": "No answer came back, so it may be saved. Try again as it is: it is not recorded twice. If you want to change something first, look at the list.",
+      "running": "The first attempt is still being saved. Wait a moment, then try again as it is: it is not recorded twice.",
+      "stuck": "Something went wrong on our side, and it may be saved. Look at the list first. If it is not there, record it as a new one.",
+      "change": "No answer came back, so your changes may not be saved. Save again to be sure.",
+      "look": "Open the list in a new tab",
+      "again": "It is not there, record it"
+    }
+  },
+  "errors": {
+    "codes": {
+      "split_needs_approval": "This workspace wants an approval for this amount first, so the expense cannot be recorded and split this way.",
+      "expense_already_split": "This expense is split already.",
+      "expense_has_several_lines": "This expense is divided over several categories. Put it in one category first, then split it.",
+      "expense_is_not_spending": "This is money that was lent or paid back, so there is no cost to share."
+    }
+  },
+  "modules": {
+    "shared_expenses": {
+      "name": "Shared costs",
+      "description": "Split what you paid with others, and see who has paid you back."
+    }
+  },
+  "activity": {
+    "actions": {
+      "shared_expense": {
+        "created": "Split a cost",
+        "updated": "Changed a split",
+        "deleted": "Removed a split"
+      }
+    }
+  }
+}
