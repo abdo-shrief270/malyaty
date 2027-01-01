@@ -159,8 +159,8 @@ async function save(): Promise<void> {
           <UiSelect v-if="draft.day" v-model="draft.months" name="months" :label="t('cost_centers.reminder.form.again')" :options="months" :placeholder="t('cost_centers.reminder.form.once')" :error="form.fieldError('repeat_months')" />
         </div>
         <div v-if="showsDistance" class="flex flex-col gap-4">
-          <UiInput v-model="draft.odometer" name="odometer" dir="ltr" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.reminder.form.odometer')" :error="problem('odometer', 'due_odometer')" />
-          <UiInput v-if="draft.odometer.trim()" v-model="draft.distance" name="distance" dir="ltr" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.reminder.form.distance')" :hint="t('cost_centers.reminder.form.distance_hint')" :error="problem('distance', 'repeat_distance')" />
+          <UiInput v-model="draft.odometer" name="odometer" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.reminder.form.odometer')" :error="problem('odometer', 'due_odometer')" />
+          <UiInput v-if="draft.odometer.trim()" v-model="draft.distance" name="distance" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.reminder.form.distance')" :hint="t('cost_centers.reminder.form.distance_hint')" :error="problem('distance', 'repeat_distance')" />
         </div>
       </div>
       <MoneyInput v-model="draft.amount" v-model:invalid="amountInvalid" :currency="currency" name="amount" :label="t('cost_centers.reminder.form.amount')" :hint="t('cost_centers.reminder.form.amount_hint')" :error="problem('amount', 'amount', 'amount.amount', 'amount.currency')" />

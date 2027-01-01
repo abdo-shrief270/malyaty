@@ -150,7 +150,7 @@ async function save(): Promise<void> {
           @input="draft[step === 'done' ? 'doneOn' : 'until'] = ($event.target as HTMLInputElement).value"
         >
       </UiField>
-      <UiInput v-if="step === 'done' && asksOdometer" v-model="draft.odometer" name="odometer" dir="ltr" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.log.odometer')" :placeholder="props.odometer ? number(props.odometer.value) : undefined" :hint="props.odometer ? t('cost_centers.reminder.done.odometer_hint', { distance: km(props.odometer.value) }) : undefined" :error="misfit ?? problem('odometer', 'odometer')" />
+      <UiInput v-if="step === 'done' && asksOdometer" v-model="draft.odometer" name="odometer" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.log.odometer')" :placeholder="props.odometer ? number(props.odometer.value) : undefined" :hint="props.odometer ? t('cost_centers.reminder.done.odometer_hint', { distance: km(props.odometer.value) }) : undefined" :error="misfit ?? problem('odometer', 'odometer')" />
       <UiNotice v-if="isUnsure" kind="attention" data-testid="reminder-unsure">{{ t('cost_centers.reminder.unsure') }}</UiNotice>
       <UiNotice v-else-if="otherError" kind="danger" data-testid="form-error">{{ otherError }}</UiNotice>
     </form>

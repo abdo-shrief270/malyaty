@@ -8,7 +8,6 @@ export const costCenterIcon = (type: CostCenterType): string => (({ vehicle: 'ca
 /** The limits of the contract. */
 export const MAX_ODOMETER = 9_999_999
 export const MAX_REPEAT_DISTANCE = 1_000_000
-export const MAX_REPEAT_MONTHS = 120
 
 /** A whole number as people type it, `90,750` or `٩٠٧٥٠`. Null when it is none, or out of these bounds. */
 export function readWholeNumber(text: string, least: number, most: number): number | null {

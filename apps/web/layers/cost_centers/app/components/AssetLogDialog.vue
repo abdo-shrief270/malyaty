@@ -200,9 +200,9 @@ function saveAsNew(): void {
     <form v-if="open" :id="id" :key="opened" ref="element" class="flex flex-col gap-4" novalidate autocomplete="off" data-testid="log-form" @submit.prevent="save">
       <UiSelect v-if="!costCenter" v-model="draft.costCenter" name="cost_center" :label="t('cost_centers.log.for')" :options="options" :placeholder="t('cost_centers.picker.choose')" required :error="problem('costCenter')" />
       <div class="grid grid-cols-2 items-start gap-4">
-        <UiInput v-model="draft.litres" name="litres" dir="ltr" inputmode="decimal" autocomplete="off" :maxlength="20" :label="t('cost_centers.log.litres')" :error="problem('litres', 'fuel_liters')" />
+        <UiInput v-model="draft.litres" name="litres" inputmode="decimal" autocomplete="off" :maxlength="20" :label="t('cost_centers.log.litres')" :error="problem('litres', 'fuel_liters')" />
         <MoneyInput v-if="mayPay" v-model="draft.amount" v-model:invalid="amountInvalid" :currency="currency" :label="t('cost_centers.log.paid')" name="amount" :error="problem('amount', 'amount', 'amount.amount', 'amount.currency')" />
-        <UiInput v-model="draft.odometer" name="odometer" dir="ltr" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.log.odometer')" :hint="distance" :error="misfit ?? problem('odometer', 'odometer')" />
+        <UiInput v-model="draft.odometer" name="odometer" inputmode="numeric" autocomplete="off" :maxlength="20" :label="t('cost_centers.log.odometer')" :hint="distance" :error="misfit ?? problem('odometer', 'odometer')" />
         <AccountPicker v-if="mayPay" v-model="draft.account" :label="t('cost_centers.log.from')" :error="problem('account', 'account_id')" />
       </div>
       <UiSwitch v-model="draft.isFull" class="w-full flex-row-reverse justify-between" :label="t('cost_centers.log.full')" data-testid="full-tank" />
