@@ -68,6 +68,19 @@ it('collects a morning in one email, and sends none before somebody asks', funct
     Mail::assertSentCount(1);
 });
 
+it('lets a sentence go the way of its language, whatever the script of the name it begins with', function (string $language, string $sentence, string $way) {
+    Mail::fake();
+    $this->owner->update(['locale' => $language]);
+    repeatingItem($this->workspace, $this->account, ['title' => $language === 'ar' ? 'Internet' : 'الإيجار', 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-01-10']]);
+    remind($this->workspace);
+    setPreference($this->owner, $this->workspace, ['groups' => [['key' => 'scheduled_due', 'email' => true]]]);
+    ($this->morning)('2027-01-10 07:00:00');
+    Mail::assertSent(SummaryMail::class, fn (SummaryMail $mail) => str_contains($mail->render(), "<bdi dir=\"{$way}\">{$sentence}</bdi>"));
+})->with([
+    'English' => ['en', "\u{2068}الإيجار\u{2069} is due today", 'ltr'],
+    'Arabic' => ['ar', "\u{2068}Internet\u{2069} مستحق اليوم", 'rtl'],
+]);
+
 it('leaves out what is over, read, or not theirs any more, and sends nothing when nothing is left', function (Closure $change) {
     Mail::fake();
     $member = Tenants::member($this->workspace, Role::ADMIN);

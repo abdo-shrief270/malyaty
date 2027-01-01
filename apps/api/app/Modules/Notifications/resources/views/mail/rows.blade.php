@@ -1,7 +1,7 @@
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
     @foreach ($rows as $row)
         <tr>
-            <td style="padding:10px 0;border-bottom:1px solid #E2E8F0;font-size:16px;line-height:1.5;text-align:start;"><bdi>{{ $row['name'] }}</bdi>
+            <td style="padding:10px 0;border-bottom:1px solid #E2E8F0;font-size:16px;line-height:1.5;text-align:start;"><bdi dir="{{ $way }}">{{ $row['name'] }}</bdi>
                 @if ($row['note'] !== null)
                     <br><span style="font-size:13px;color:#475569;">{{ $row['note'] }}</span>
                 @endif

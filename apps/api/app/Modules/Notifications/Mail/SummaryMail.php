@@ -49,7 +49,10 @@ final class SummaryMail extends Mailable
 
         return new Content(view: 'notifications::mail.summary', with: [
             'language' => $language,
-            'direction' => $language === 'ar' ? 'rtl' : 'ltr',
+            'direction' => $direction = $language === 'ar' ? 'rtl' : 'ltr',
+            // The rows of a morning are sentences in the reader's language, those of the summaries only names. A sentence can begin with
+            // a name in the other script, and "auto" would go the way of that.
+            'way' => $this->kind === StopLink::DAILY ? $direction : 'auto',
             'appName' => (string) config('app.name'),
             'heading' => $this->say("{$this->kind}.subject"),
             'workspace' => (string) Workspace::query()->whereKey($this->workspaceId)->value('name'),
