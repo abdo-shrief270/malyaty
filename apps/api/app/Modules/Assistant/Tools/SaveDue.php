@@ -16,7 +16,7 @@ final class SaveDue extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares money somebody owes the user (`receivable`) or the user owes somebody (`payable`), or a change of one when `due_id` is passed. No money moves. When it is paid use `settle_due`.';
+        return 'Prepares money somebody owes the user (`receivable`) or the user owes somebody (`payable`), or a change of one when `due_id` is passed. No money moves. When it is paid use `settle_due`. Money the user lent or borrowed is `save_loan`, and only a change of it comes here. The part of a `shared_expense` is changed with `split_expense`.';
     }
 
     protected function permissions(): array
@@ -35,7 +35,7 @@ final class SaveDue extends WriteTool
             'currency' => self::text('ISO 4217 code. The base currency when left out.'),
             'due_on' => self::day('When it should be paid, when the user says it.'),
             'notes' => self::text('Empty to remove them.'),
-            'is_cancelled' => self::flag('True when it will not be paid any more. Only for one that is there.'),
+            'is_cancelled' => self::flag('True when it will not be paid any more. Only for one that is there. A loan that was recorded by mistake is taken back with `delete_record`.'),
         ];
     }
 
@@ -62,6 +62,11 @@ final class SaveDue extends WriteTool
             ->change('due_on', $before['due_on'], $after['due_on'], 'date')
             ->change('notes', $before['notes'], $after['notes'])
             ->change('cancelled', $before['status'] === 'cancelled' ? 'yes' : 'no', $after['status'] === 'cancelled' ? 'yes' : 'no', 'choice');
+
+        if ($after['kind'] === 'loan' && ($before['amount'] !== $after['amount'] || $before['status'] !== $after['status'])) {
+            // Its transaction is another record, which the member may not even see.
+            $card->note('loan_money_stays');
+        }
 
         return $card->hasRows() ? $card : throw Refusal::input('Nothing would change: it is like that already.');
     }

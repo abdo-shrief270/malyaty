@@ -22,6 +22,8 @@ return [
         'settings' => 'Change the settings',
         'plan' => 'How you plan your spending', 'limits' => 'Spending limits', 'envelopes' => 'Money in envelopes', 'delete_budget' => 'Delete this limit?',
         'new_goal' => 'New goal', 'change_goal' => 'Change this goal', 'delete_goal' => 'Delete this goal?', 'put_aside' => 'Put money aside', 'take_back' => 'Take this out of the goal?',
+        'lent' => 'Money you lend', 'borrowed' => 'Money you borrow', 'cancel_loan' => 'Cancel this loan?',
+        'split_expense' => 'Shared cost', 'change_split' => 'Change how it is shared', 'remove_split' => 'Remove the split?', 'cancel_split' => 'Remove the split and the expense?',
     ],
     // On the button of the card, and in the line that stays when it is done.
     'verbs' => [
@@ -34,6 +36,8 @@ return [
         'cancel_invoice' => ['button' => 'Cancel the invoice', 'done' => 'Cancelled'],
         'switch_on' => ['button' => 'Switch on', 'done' => 'Switched on'],
         'switch_off' => ['button' => 'Switch off', 'done' => 'Switched off'],
+        'cancel_loan' => ['button' => 'Cancel the loan', 'done' => 'Cancelled'],
+        'remove_split' => ['button' => 'Remove the split', 'done' => 'Removed'],
     ],
     'labels' => [
         'from' => 'From', 'into' => 'Into', 'to' => 'To', 'received' => 'Arrives as', 'category' => 'Category', 'contact' => 'With', 'for' => 'For', 'what' => 'What',
@@ -52,6 +56,8 @@ return [
         'planning' => 'How you plan', 'needs' => 'Needs', 'wants' => 'Wants', 'savings' => 'Savings', 'month' => 'Month', 'month_limit' => 'Most to spend in a month', 'total_limit' => 'Most to spend in all', 'in_envelope' => 'In the envelope',
         'carries_over' => 'What is left stays for the next month', 'alert_at' => 'Alerts at', 'to_share' => 'Still to share out', 'comes_back' => 'Back from before', 'budget_group' => 'Part of the income',
         'goal' => 'Goal', 'target' => 'How much you need', 'needed_on' => 'When you need it', 'each_month' => 'Each month', 'kept_in' => 'Kept in', 'goal_status' => 'Status', 'saved' => 'You have saved', 'missing' => 'Still to save', 'out_of' => 'From', 'recorded' => 'Its amount', 'note' => 'Note',
+        'from_account' => 'From the account', 'into_account' => 'Into the account', 'pay_back_on' => 'To be paid back by',
+        'own_part' => 'Your part', 'owes_you' => 'Owes you', 'part' => 'Their part', 'owes_nothing' => 'Owes nothing any more', 'split_method' => 'How it is shared', 'group' => 'Belongs to',
     ],
     'notes' => [
         'stays_cancelled' => 'It stays in your list, marked as cancelled.',
@@ -75,6 +81,20 @@ return [
         'aside_only' => 'This is a note: it moves no money between accounts.',
         'aside_moved' => 'This also records the transfer between the accounts.',
         'taken_out' => 'It leaves the goal. No transaction and no balance changes.',
+        'lent' => 'They owe you this until it is paid back. It does not count as spending.',
+        'borrowed' => 'You owe them this until you pay it back. It does not count as income.',
+        'lent_before' => 'They owe you this until it is paid back. No balance changes now.',
+        'borrowed_before' => 'You owe them this until you pay it back. No balance changes now.',
+        'loan_money_stays' => 'Only what is owed changes. Money that was recorded in an account for this loan stays as it is.',
+        'loan_gone' => 'It is deleted for good. Money that was recorded in an account for this loan stays as it is.',
+        'loan_cancelled' => 'Nobody owes this any more, and the account is as if the money had never moved. It stays in your list, marked as cancelled.',
+        'loan_cancelled_before' => 'Nobody owes this any more. No balance changes.',
+        'paid_back_to_me' => 'This money only comes back to you, so it does not count as income.',
+        'paid_back_by_me' => 'You only give back what you borrowed, so it does not count as spending.',
+        'owed_again' => 'It stays in your list, marked as cancelled. What it paid is owed again.',
+        'only_own_part' => 'Only your part counts as your spending. What the others pay back is no income.',
+        'split_removed' => 'Nobody owes you a part of it any more, and all of it counts as your own spending.',
+        'split_cancelled' => 'Nobody owes you a part of it any more, and the money is back in the account. The expense stays in your list, marked as cancelled.',
     ],
     'rhythm' => [
         'weekly' => 'Every week|Every :count weeks', 'monthly' => 'Every month|Every :count months', 'quarterly' => 'Every 3 months|Every :count quarters',
@@ -89,7 +109,7 @@ return [
         'archived' => ['yes' => 'Yes', 'no' => 'No'],
         'cancelled' => ['yes' => 'Yes', 'no' => 'No'],
         'include_in_safe_to_spend' => ['yes' => 'Yes', 'no' => 'No'],
-        'visibility' => ['private' => 'Only you', 'workspace' => 'Everyone who may see accounts here'],
+        'visibility' => ['private' => 'Only you', 'workspace' => 'Everyone who may see accounts here', 'owed_only' => 'Others here see who owes what, but not the account'],
         'status' => ['draft' => 'Draft', 'pending' => 'Waits for approval'],
         'mode' => ['auto' => 'Recorded by itself', 'confirm' => 'Asks you first'],
         'state' => ['active' => 'Active', 'paused' => 'Paused', 'completed' => 'Ended'],
@@ -108,5 +128,6 @@ return [
         'carries_over' => ['yes' => 'Yes', 'no' => 'No'],
         'budget_group' => ['needs' => 'Needs', 'wants' => 'Wants', 'savings' => 'Savings'],
         'goal_status' => ['active' => 'Saving for it', 'reached' => 'Reached', 'archived' => 'Put away'],
+        'split_method' => ['equal' => 'Equally', 'exact' => 'By amount', 'percent' => 'By percent'],
     ],
 ];

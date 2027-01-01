@@ -40,8 +40,10 @@ final class RemoveTransaction extends WriteTool
         $isDraft = $transaction['status'] === 'draft';
         $isDraft ? $api->ask('DELETE', $path) : $api->ask('POST', $path.'/void', $input->only('reason'));
 
+        $paysDue = ($transaction['in_use_by']['module'] ?? null) === 'contacts';
+
         $card = Card::of("remove_{$transaction['type']}", 'x')->for(TransactionCards::summary($transaction))->amount($transaction['amount'])
-            ->danger($isDraft ? 'gone' : 'stays_cancelled')
+            ->danger($isDraft ? 'gone' : ($paysDue ? 'owed_again' : 'stays_cancelled'))
             ->row('what', $transaction['description'] ?? TransactionCards::categories($transaction));
         if ($transaction['type'] === 'transfer') {
             [$from, $to] = TransactionCards::ends($transaction);

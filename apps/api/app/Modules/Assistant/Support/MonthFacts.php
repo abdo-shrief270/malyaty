@@ -161,6 +161,8 @@ final class MonthFacts
             'next' => array_map(fn (array $due): array => [
                 'owed' => $due['direction'] === 'receivable' ? 'to_the_user' : 'by_the_user',
                 'contact' => $due['contact']['name'], 'title' => $due['title'], 'amount' => $due['remaining'], 'due_on' => $due['due_on'],
+                // No income and no spending when it is paid.
+                ...(in_array($due['kind'], ['loan', 'shared_expense'], true) ? ['kind' => $due['kind']] : []),
                 ...($due['is_overdue'] ? ['days_late' => (int) CarbonImmutable::parse($due['due_on'])->diffInDays($today)] : []),
             ], $dues['data']),
         ];

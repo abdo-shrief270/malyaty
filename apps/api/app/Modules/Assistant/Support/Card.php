@@ -28,6 +28,7 @@ final class Card
         'remove_expense' => 'remove', 'remove_income' => 'remove', 'remove_transfer' => 'remove', 'skip_scheduled' => 'skip',
         'issue_invoice' => 'issue', 'send_invoice' => 'send', 'cancel_invoice' => 'cancel_invoice', 'feature_on' => 'switch_on', 'feature_off' => 'switch_off',
         'take_back' => 'remove',
+        'cancel_loan' => 'cancel_loan', 'remove_split' => 'remove_split', 'cancel_split' => 'remove',
     ];
 
     /** @param  string  $title  a key of lang/<locale>/cards.php `titles`. Those with `delete_` say so on the button too */
