@@ -136,6 +136,26 @@ describe('what is in the way', () => {
     const view = await openPage(page, new DebtsApi().always({ ends_on: null, interest: data.empty.interest, interest_of_least: data.empty.interest, kept: data.empty.interest, debts: [{ ...data.card, rate: null, ends_on: null, problem: 'no_payment' }] }))
     expect(view.get('set-card').attributes('href')).toBe(`/en/app/cards/${data.ids.card}/settings`)
     expect(view.has('debt-interest')).toBe(false)
+    expect(view.has('debt-stuck')).toBe(false)
+  })
+
+  it('says so as well when that card has an end, because its interest is in no sum', async () => {
+    const cards = [{ ...data.card, rate: null }, { ...data.fridge, record: { type: 'credit_card' as const, id: 'silver' }, kind: 'card' as const, name: 'Silver' }]
+    const view = await openPage(page, new DebtsApi().always({ debts: cards }))
+    expect(words(view, 'debt-head')).toContain('You will owe nothing by June 2028')
+    expect(view.wrapper.findAll('[data-testid="card-without-terms"]').map(wordsOf)).toEqual(['Card', 'Silver'].map((name) => `We do not know what the bank asks for and takes for ${name}, so its interest is not in this plan. Add what the bank agreed on`))
+    expect(wordsOf(row(view, data.ids.card))).toBe('Card, interest not known done in May')
+  })
+
+  it('has the account of a card where nobody uses the cards', async () => {
+    const view = await openPage(page, new DebtsApi(debtKeys.filter((key) => key !== 'credit_cards.view')).always({ debts: [{ ...data.card, rate: null }] }))
+    expect(row(view, data.ids.card).get('a').attributes('href')).toBe(`/en/app/accounts/${data.ids.card}`)
+    expect(view.has('card-without-terms')).toBe(true)
+    expect(view.has('set-card')).toBe(false)
+  })
+
+  it('promises no more than the order can do', async () => {
+    expect(words(await openPage(page, new DebtsApi()), 'debt-form')).toContain('The most expensive first usually costs you less.')
   })
 
   it('asks for a day where nobody agreed on one', async () => {

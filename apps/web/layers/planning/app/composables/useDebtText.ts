@@ -19,8 +19,13 @@ export function useDebtText(plan: () => DebtPlan) {
     if (!contact || name.includes(contact)) return isolate(name)
     return kind === 'borrowed' ? t('debts.loan_from', { name: isolate(contact) }) : t('debts.owed_to', { title: isolate(name), name: isolate(contact) })
   }
+  /** A card of which nobody knows what it costs. */
+  const isWithoutTerms = ({ kind, rate }: PlannedDebt): boolean => kind === 'card' && !rate
   /** `Gold card, 3% a month` */
-  const withRate = (debt: PlannedDebt): string => (debt.rate && Number(debt.rate.percent) > 0 ? t(`debts.rate.${debt.rate.per}`, { name: debtName(debt), percent: debt.rate.percent }) : debtName(debt))
+  function withRate(debt: PlannedDebt): string {
+    if (isWithoutTerms(debt)) return t('debts.rate.unknown', { name: debtName(debt) })
+    return debt.rate && Number(debt.rate.percent) > 0 ? t(`debts.rate.${debt.rate.per}`, { name: debtName(debt), percent: debt.rate.percent }) : debtName(debt)
+  }
 
   const endText = (debt: PlannedDebt): string => (debt.ends_on ? t('debts.done_in', { month: monthName(debt.ends_on) }) : t(`debts.problem.${debt.problem ?? 'never_ends'}`))
 
@@ -34,16 +39,18 @@ export function useDebtText(plan: () => DebtPlan) {
     return t(isTheCard ? 'debts.with_extra_card' : 'debts.with_extra', { extra: money(extra), name: debtName(first), month: monthName(first.ends_on) })
   }
 
-  /** What to do about a debt without an end. */
+  /** What to do about a debt without an end or without terms. */
   function adviceOf(debt: PlannedDebt): string {
-    return t(debt.problem === 'no_payment' ? (debt.kind === 'card' ? 'debts.advice.card' : 'debts.advice.no_payment') : 'debts.advice.never_ends', { name: debtName(debt) })
+    return t(isWithoutTerms(debt) ? 'debts.advice.card' : debt.problem === 'no_payment' ? 'debts.advice.no_payment' : 'debts.advice.never_ends', { name: debtName(debt) })
   }
 
   /** Where the debt is, for who may see that page. */
   function debtPath({ type, id }: DebtRecord): string | null {
     const [permission, path] = { credit_card: ['credit_cards.view', 'cards'], scheduled_item: ['scheduled.view', 'scheduled'], due: ['dues.view', 'dues'] }[type] as [string, string]
-    return can(permission) ? localePath(`/app/${path}/${id}`) : null
+    if (can(permission)) return localePath(`/app/${path}/${id}`)
+    // A card is an account while nobody uses the cards.
+    return type === 'credit_card' && can('accounts.view') ? localePath(`/app/accounts/${id}`) : null
   }
 
-  return { money, monthName, debtName, withRate, endText, extraText, adviceOf, debtPath }
+  return { money, monthName, debtName, withRate, endText, extraText, adviceOf, isWithoutTerms, debtPath }
 }

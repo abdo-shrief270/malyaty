@@ -105,7 +105,8 @@
     "owed_to": "{title}, {name}",
     "rate": {
       "month": "{name}, {percent}% a month",
-      "year": "{name}, {percent}% a year"
+      "year": "{name}, {percent}% a year",
+      "unknown": "{name}, interest not known"
     },
     "your_plan": "Your plan",
     "extra": "How much more can you pay each month?",
@@ -114,7 +115,7 @@
       "avalanche": "The most expensive",
       "snowball": "The smallest"
     },
-    "methods_text": "The most expensive first costs you the least. The smallest first gets rid of one sooner.",
+    "methods_text": "The most expensive first usually costs you less. The smallest first gets rid of one sooner.",
     "interest": {
       "plan": "Interest with this plan",
       "least": "Paying only the least",
@@ -130,7 +131,7 @@
     "advice": {
       "never_ends": "{name} costs more interest than is paid off, or would take more than 50 years. Pay more each month to end it.",
       "no_payment": "Nobody has agreed on a day for {name}. Give it a day, or write below how much more you can pay each month.",
-      "card": "We do not know yet what the bank asks for and takes for {name}. Add it, and the plan is complete."
+      "card": "We do not know what the bank asks for and takes for {name}, so its interest is not in this plan."
     },
     "set_card": "Add what the bank agreed on",
     "none": "You owe nothing.",
