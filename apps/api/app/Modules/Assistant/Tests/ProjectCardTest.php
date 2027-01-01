@@ -1,7 +1,11 @@
 <?php
 
+use App\Modules\Assistant\Models\ProposedAction;
+use App\Modules\Entitlements\Models\ModulePause;
+use App\Modules\Entitlements\Support\WorkspaceEntitlements;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Tenancy\Models\Role;
+use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Support\Arr;
 
 require_once __DIR__.'/WorkHelpers.php';
@@ -183,6 +187,33 @@ it('offers work only to who may do it, and only while it is on', function () {
     Features::disable($this->workspace, 'time_tracking', 'invoicing', 'projects');
     expect(array_intersect(toolsFor($this), [...$reads, ...$writes]))->toBe([])
         ->and($this->claude->requests[0]['system'][0]['text'])->toContain('`projects`, `time_tracking`, `invoicing`');
+});
+
+it('neither offers nor does work of a feature that is paused for everybody', function () {
+    $project = projectFor($this);
+    $invoice = made($this, 'invoices', ['contact_id' => $this->client['id'], 'items' => [['description' => 'Logo', 'unit_amount' => egp(100000)]]]);
+    $calls = [
+        'projects' => ['list_projects' => [], 'save_project' => ['project_id' => $project['id'], 'name' => 'New'], 'save_stages' => ['project_id' => $project['id'], 'stages' => [['title' => 'x', 'amount' => '5']]],
+            'record_transaction' => ['type' => 'expense', 'account_id' => $this->cash->id, 'amount' => '50', 'project_id' => $project['id']]],
+        'time_tracking' => ['list_time' => [], 'save_time' => ['project_id' => $project['id'], 'minutes' => 120]],
+        'invoicing' => ['list_invoices' => [], 'save_invoice' => ['invoice_id' => $invoice['id'], 'issue' => true], 'send_invoice' => ['invoice_id' => $invoice['id']],
+            'pay_invoice' => ['invoice_id' => $invoice['id'], 'account_id' => $this->cash->id], 'cancel_invoice' => ['invoice_id' => $invoice['id']]],
+    ];
+    foreach ($calls as $module => $tools) {
+        ModulePause::query()->create(['module_key' => $module, 'message_en' => 'Back at noon', 'paused_at' => now()]);
+    }
+    app(WorkspaceEntitlements::class)->forget();
+
+    expect(array_intersect(toolsFor($this), array_diff(array_merge(...array_map(array_keys(...), array_values($calls))), ['record_transaction'])))->toBe([]);
+    $fields = array_column(array_last($this->claude->requests)['tools'], 'input_schema', 'name');
+    expect($fields['record_transaction']['properties'])->not->toHaveKey('project_id')->and($fields['change_transaction']['properties'])->not->toHaveKey('project_id');
+    foreach (array_merge(...array_values($calls)) as $tool => $input) {
+        expect(toldClaude($this, $tool, $input))->toMatchArray(['code' => 'module_paused', 'message' => 'Back at noon'], $tool);
+    }
+    foreach (['project' => $project['id'], 'invoice' => $invoice['id']] as $type => $id) {
+        expect(toldClaude($this, 'delete_record', ['type' => $type, 'id' => $id])['code'])->toBe('module_paused');
+    }
+    expect(Tenants::within($this->workspace, fn () => ProposedAction::query()->count()))->toBe(0)->and(transactionsOf($this))->toBe(0);
 });
 
 it('has every word in both languages', function () {

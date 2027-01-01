@@ -33,13 +33,20 @@ export function parseSize(text: string, unit: SizeUnit): number | null {
 
 /**
  * Bytes in the largest unit that says exactly the same with two decimals at most, so a plan that is opened and saved
- * keeps its limit to the byte.
+ * keeps its limit to the byte. Of fewer `units` the smallest one says it with all its decimals when it has to.
  */
-export function splitSize(bytes: number): { text: string; unit: SizeUnit } {
+export function splitSize(bytes: number, units: readonly SizeUnit[] = SIZE_UNITS): { text: string; unit: SizeUnit } {
   if (bytes === 0) return { text: '0', unit: 'gigabyte' }
-  for (const unit of [...SIZE_UNITS].reverse()) {
+  for (const unit of [...units].reverse()) {
     const value = bytes / bytesIn(unit)
     if (value >= 1 && Number.isInteger(value * 100)) return { text: String(value), unit }
   }
-  return { text: String(bytes), unit: 'byte' }
+  const smallest = units[0] ?? 'byte'
+  return { text: String(bytes / bytesIn(smallest)), unit: smallest }
 }
+
+/** From here on a workspace is close to a limit, as `filter[near_limit]` of GET /admin/workspaces counts it. */
+export const NEAR_LIMIT = 0.85
+
+/** What the API checks against the limit, so what more of can be given (PUT /admin/workspaces/{id}/allowances/{metric}). */
+export const GIVABLE_METRICS: readonly string[] = ['ai_credits', 'storage_bytes', 'members']

@@ -5,6 +5,7 @@ namespace App\Modules\Ai\Http\Controllers;
 use App\Modules\Ai\Actions\GiveAiConsent;
 use App\Modules\Ai\Actions\WithdrawAiConsent;
 use App\Modules\Ai\Models\AiConsent;
+use App\Modules\Ai\Support\AiBudget;
 use App\Modules\Ai\Support\AiConsents;
 use App\Modules\Ai\Support\AiGateway;
 use App\Modules\Auth\Models\User;
@@ -20,6 +21,7 @@ final class AiConsentController
 
         return new JsonResponse(['data' => [
             'is_available' => AiGateway::isConfigured(),
+            'is_paused' => app(AiBudget::class)->pausedBecause() !== null,
             'has_agreed' => $isCurrent,
             'agreed_before' => $consent !== null && ! $isCurrent,
             'agreed_at' => $isCurrent ? $consent->agreed_at->toIso8601ZuluString() : null,

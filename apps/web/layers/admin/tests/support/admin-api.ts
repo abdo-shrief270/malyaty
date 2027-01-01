@@ -1,6 +1,7 @@
-import type { AdminUserDetail, AdminWorkspaceDetail } from '#layers/admin/app/types/admin'
+import type { AdminAllowance, AdminModule, AdminPlan, AdminSupportNote, AdminUserDetail, AdminWorkspaceDetail } from '#layers/admin/app/types/admin'
 import { emptyCapabilities, user as me } from '../../../../tests/fixtures/data'
 import { FakeApi, fail, noContent, ok, signedIn, type FakeHandler, type FakeResponse } from '../../../../tests/support/fake-api'
+import * as analytics from '../../../analytics/tests/fixtures/analytics'
 import * as admin from '../fixtures/admin'
 
 export const RIGHT_CODE = '123456'
@@ -13,6 +14,9 @@ export const RIGHT_CODE = '123456'
 export class AdminApi extends FakeApi {
   users: AdminUserDetail[] = admin.users
   adminWorkspaces: AdminWorkspaceDetail[] = admin.workspaces
+  adminPlans: AdminPlan[] = admin.plans
+  /** Empty by default: the pages that need features set admin.modules. */
+  modules: AdminModule[] = []
   /** A second factor was proved in the last 15 minutes. */
   recent = true
 
@@ -22,23 +26,31 @@ export class AdminApi extends FakeApi {
     const bare = <T extends object>(row: T, ...keys: string[]) => Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)))
 
     this.read('/admin/session', () => ok({ data: admin.session }))
+    this.read('/admin/growth', ({ query }) => ok({ data: analytics.growth(Number(query.get('days') ?? 30)) }))
+    this.read('/admin/users/*/activity', () => ok({ data: analytics.userActivity }))
+    this.read('/admin/workspaces/*/activity', () => ok({ data: analytics.workspaceActivity }))
+    this.read('/admin/feedback/summary', () => ok({ data: admin.feedbackSummary }))
+    this.read('/admin/system/failed-tasks', () => ok(admin.failedTasks))
+    this.read('/admin/ai', () => ok({ data: admin.claude }))
+    this.read('/admin/users/*/ai', () => ok({ data: admin.userClaude }))
     this.read('/admin/users', ({ query }) => {
       const search = (query.get('search') ?? '').toLowerCase()
       const flag = (name: string, value: boolean) => !query.has(`filter[${name}]`) || query.get(`filter[${name}]`) === String(value)
       const found = this.users.filter((row) => `${row.name} ${row.email}`.toLowerCase().includes(search) && flag('suspended', row.suspended) && flag('super_admin', row.super_admin) && flag('verified', row.email_verified))
-      return list(found.map((row) => bare(row, 'workspaces', 'devices')))
+      return list(found.map((row) => bare(row, 'workspaces', 'devices', 'support_note')))
     })
     this.read('/admin/users/*', (_request, [id]) => this.one(this.users, id))
     this.read('/admin/workspaces', ({ query }) => {
       const plan = query.get('filter[plan_id]')
-      return list(this.adminWorkspaces.filter((row) => !plan || row.plan.id === plan).map((row) => bare(row, 'members', 'usage', 'modules')))
+      const near = (row: AdminWorkspaceDetail) => !row.closed && row.usage.some(({ used, limit }) => limit && used >= limit * 0.85)
+      return list(this.adminWorkspaces.filter((row) => (!plan || row.plan.id === plan) && (query.get('filter[near_limit]') !== 'true' || near(row))).map((row) => ({ ...bare(row, 'members', 'usage', 'modules'), near_limits: query.get('filter[near_limit]') === 'true' ? row.usage.filter(({ used, limit }) => limit && used >= limit * 0.85).map(({ metric }) => metric) : null })))
     })
     this.read('/admin/workspaces/*', (_request, [id]) => this.one(this.adminWorkspaces, id))
-    this.read('/admin/plans', () => ok({ data: admin.plans }))
-    this.read('/admin/plans/*', (_request, [id]) => this.one(admin.plans, id))
+    this.read('/admin/workspaces/near-limit', () => ok({ data: admin.nearLimit }))
+    this.read('/admin/plans', () => ok({ data: this.adminPlans }))
+    this.read('/admin/plans/*', (_request, [id]) => this.one(this.adminPlans, id))
     this.read('/admin/plan-options', () => ok({ data: admin.planOptions }))
-    // No feature module exists yet, so this is what the API answers today.
-    this.read('/admin/modules', () => ok({ data: [], meta: { workspaces: 1240 } }))
+    this.read('/admin/modules', () => ok({ data: this.modules, meta: { workspaces: 1240 } }))
     this.read('/admin/audit-log', ({ query, headers }) => {
       const language = headers['accept-language'] === 'ar' ? 'ar' : 'en'
       const subject = query.get('filter[subject_id]')
@@ -56,6 +68,29 @@ export class AdminApi extends FakeApi {
       return ok({ ...(change(id, { devices: [] }).body as object), meta: { devices } })
     })
     this.write('DELETE', '/admin/users/*/devices/*', noContent)
+    this.write('PUT', '/admin/users/*/note', ({ body }, [id]) => {
+      const note = String(body?.note ?? '').trim()
+      return change(id, { support_note: note ? ({ note, updated_by: admin.ref(me), updated_at: '2026-12-22T12:00:00Z' } satisfies AdminSupportNote) : null })
+    })
+
+    const give = (id: string | undefined, metric: string | undefined, allowance: AdminAllowance | null): FakeResponse => {
+      this.adminWorkspaces = this.adminWorkspaces.map((row) =>
+        row.id === id ? { ...row, usage: row.usage.map((usage) => (usage.metric === metric && usage.plan_limit !== null ? { ...usage, allowance, limit: usage.plan_limit + (allowance?.amount ?? 0) } : usage)) } : row)
+      return this.one(this.adminWorkspaces, id)
+    }
+    this.write('PUT', '/admin/workspaces/*/allowances/*', ({ body }, [id, metric]) => give(id, metric, { amount: Number(body?.amount), until: (body?.until as string | null) ?? null, reason: String(body?.reason), given_by: admin.ref(me), given_at: '2026-12-22T12:00:00Z' }))
+    this.write('DELETE', '/admin/workspaces/*/allowances/*', (_request, [id, metric]) => give(id, metric, null))
+
+    const pause = (key: string | undefined, value: AdminModule['pause']): FakeResponse => {
+      this.modules = this.modules.map((row) => (row.key === key ? { ...row, pause: value } : row))
+      const row = this.modules.find((item) => item.key === key)
+      return row ? ok({ data: row }) : fail(404, 'not_found')
+    }
+    this.write('POST', '/admin/modules/*/pause', ({ body }, [key]) => {
+      const typed = (body?.message ?? {}) as { ar?: string | null; en?: string | null }
+      return pause(key, { since: '2026-12-22T12:00:00Z', by: admin.ref(me), message: { ar: typed.ar || admin.pausedWords.ar, en: typed.en || admin.pausedWords.en } })
+    })
+    this.write('DELETE', '/admin/modules/*/pause', (_request, [key]) => pause(key, null))
     this.write('POST', '/admin/impersonations', ({ body }) => {
       const target = this.users.find((row) => row.id === body?.user_id)
       if (!target) return fail(404, 'not_found')

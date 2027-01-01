@@ -70,7 +70,10 @@ export function useChat() {
       if (next) {
         chat.value = next
         failed = 0
-        if (next.messages.at(-1)?.status !== 'thinking') return
+        const answer = next.messages.at(-1)
+        // Stopped for everybody before it could answer.
+        if (answer?.error === 'paused') void claude.load(true)
+        if (answer?.status !== 'thinking') return
       }
       if (failed >= 4 || asked >= MOST_QUESTIONS) isLost.value = true
       else wait(id, asked + 1, failed)
@@ -149,6 +152,7 @@ export function useChat() {
     } catch (cause) {
       if (asOf !== opened) return false
       if (isApiError(cause) && cause.code === 'ai_consent_required') claude.forget()
+      else if (isApiError(cause) && cause.code === 'ai_paused') claude.pause()
       else if (isApiError(cause) && cause.code === 'quota_exceeded') usedUpUntil.value = String(cause.details.resets_on ?? '')
       else {
         if (isApiError(cause) && cause.code === 'conversation_full') isFull.value = true

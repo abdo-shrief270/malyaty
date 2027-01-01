@@ -2,6 +2,8 @@
 
 namespace App\Modules\Admin\Support;
 
+use App\Modules\Admin\Http\Resources\UserRef;
+use App\Modules\Entitlements\Models\ModulePause;
 use App\Modules\Entitlements\Models\Plan;
 use App\Modules\Kernel\Modules\ModuleRegistry;
 
@@ -26,12 +28,13 @@ final class ModuleOverview
     }
 
     /**
-     * @return list<array{key: string, core: bool, requires: list<string>, required_by: list<string>, workspace_types: list<string>, plans: list<string>, workspaces_enabled: int}>
+     * @return list<array{key: string, core: bool, requires: list<string>, required_by: list<string>, workspace_types: list<string>, plans: list<string>, workspaces_enabled: int, pause: array{since: string, by: array<string, string>|null, message: array{ar: string, en: string}}|null}>
      */
     public function all(): array
     {
         $switchedOn = $this->facts->workspacesPerModuleAndPlan();
         $plans = $this->plans->all()->sortBy('key')->values();
+        $pauses = ModulePause::query()->with('pausedBy')->get()->keyBy('module_key');
 
         $overview = [];
         foreach ($this->modules->features() as $key => $manifest) {
@@ -44,6 +47,7 @@ final class ModuleOverview
                 $enabled += $plan !== null && $plan->includes($key) ? $workspaces : 0;
             }
 
+            $pause = $pauses->get($key);
             $overview[] = [
                 'key' => $key,
                 'core' => $manifest->alwaysOn(),
@@ -52,9 +56,21 @@ final class ModuleOverview
                 'workspace_types' => $manifest->workspaceTypes,
                 'plans' => array_values($including->map(fn (Plan $plan) => $plan->key)->all()),
                 'workspaces_enabled' => $manifest->alwaysOn() ? $this->openWorkspaces() : $enabled,
+                'pause' => $pause === null ? null : [
+                    'since' => $pause->paused_at->toIso8601ZuluString(),
+                    'by' => $pause->pausedBy === null ? null : UserRef::of($pause->pausedBy),
+                    // As people read it, the standard sentence included.
+                    'message' => ['ar' => $pause->message('ar'), 'en' => $pause->message('en')],
+                ],
             ];
         }
 
         return $overview;
+    }
+
+    /** @return array<string, mixed>|null one entry of all() */
+    public function one(string $moduleKey): ?array
+    {
+        return array_find($this->all(), fn (array $module): bool => $module['key'] === $moduleKey);
     }
 }

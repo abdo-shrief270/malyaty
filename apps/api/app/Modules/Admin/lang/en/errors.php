@@ -10,6 +10,8 @@ return [
     'workspace_already_closed' => 'This workspace is closed already.',
     'workspace_not_closed' => 'This workspace is not closed.',
     'plan_is_default' => 'The default plan cannot be deleted. Make another plan the default first.',
+    'metric_not_limited' => 'Nothing limits this for the workspace, so there is nothing to add to.',
+    'module_cannot_pause' => 'The app does not work without this feature, so it cannot be paused.',
     'plan_in_use' => 'A workspace is or was on this plan, so it cannot be deleted.',
     'cannot_impersonate_super_admin' => 'You cannot act as a super-admin.',
     'cannot_impersonate_suspended' => 'You cannot act as a suspended user.',

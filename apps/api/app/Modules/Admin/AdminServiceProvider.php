@@ -7,6 +7,7 @@ use App\Modules\Admin\Console\GrantSuperAdminCommand;
 use App\Modules\Admin\Console\RevokeSuperAdminCommand;
 use App\Modules\Admin\Http\Middleware\EnsureSuperAdmin;
 use App\Modules\Admin\Http\Middleware\GuardImpersonation;
+use App\Modules\Admin\Support\PanelSections;
 use App\Modules\Admin\Support\PlanDirectory;
 use App\Modules\Auth\Http\Middleware\RequireRecentTwoFactor;
 use Illuminate\Console\Scheduling\Schedule;
@@ -19,6 +20,8 @@ final class AdminServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(PanelSections::class);
+
         // Per request: the plans are read once for a whole list of workspaces.
         $this->app->scoped(PlanDirectory::class);
     }

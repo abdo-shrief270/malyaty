@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fail, ok } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as admin from './fixtures/admin'
@@ -24,6 +24,18 @@ describe('workspaces', () => {
     expect(view.get('workspaces').text()).toContain('متجر النور')
   })
 
+  it('lists the ones close to a limit, from the address or the filter', async () => {
+    const api = new AdminApi()
+    const view = await open('/en/admin/workspaces?near_limit=true', api)
+    expect(api.calls('GET', '/admin/workspaces')[0]!.query.get('filter[near_limit]')).toBe('true')
+    expect(view.get('workspaces').text()).toContain('متجر النور')
+    expect(plain(view.get('near-limits').text())).toBe('Close to its limit: Messages to Claude')
+    await view.wrapper.get('select[name="near_limit"]').setValue('')
+    await settle()
+    expect(view.find('near-limits').exists()).toBe(false)
+    expect(api.calls('GET', '/admin/workspaces').at(-1)!.query.has('filter[near_limit]')).toBe(false)
+  })
+
   it('shows members, invitations and usage, telling 0 from no limit', async () => {
     const view = await open(path, start())
     expect(view.get('workspace-members').text()).toContain('mona@example.com')
@@ -34,16 +46,32 @@ describe('workspaces', () => {
     expect(usage('api_requests').text()).toContain('no limit')
   })
 
+  it('shows storage that nobody uses as nothing, in a unit that people know', async () => {
+    const api = new AdminApi()
+    api.adminWorkspaces = [{ ...withModules, usage: withModules.usage.map((row) => (row.metric === 'storage_bytes' ? { ...row, used: 0 } : row)) }]
+    const view = await open(path, api)
+    expect(view.get('usage').get('[data-metric="storage_bytes"]').text()).toContain('0 MBof150 MB')
+  })
+
+  it('leaves out of "Needs" what is there for everybody', async () => {
+    const api = new AdminApi()
+    api.adminWorkspaces = [{ ...admin.shop, modules: admin.workspaceModules.map((module) => ({ ...module, requires: ['tenancy', 'ai', ...module.requires] })) }]
+    const view = await open(path, api)
+    expect(view.get('modules').get('[data-module="goals"]').text()).toContain('Needs: Budgets')
+    expect(view.get('modules').get('[data-module="planning"]').text()).not.toContain('Needs')
+  })
+
   it('changes the plan after a confirmation that names both', async () => {
     const api = start().write('PUT', '/admin/workspaces/*/plan', () => ok({ data: { ...withModules, plan: { id: admin.ids.pro, key: 'pro_yearly', name: 'Pro' } }, meta: { changed: true } }))
     const view = await open(path, api)
+    await click(view, 'change-plan-open')
     await view.wrapper.get('select[name="plan"]').setValue(admin.ids.pro)
     await view.get('change-plan').get('form').trigger('submit')
     await settle()
     expect(plain(dialog(view).text())).toContain('Put متجر النور on the plan Pro?')
     await confirm(view)
     expect(api.calls('PUT', `${at}/plan`)[0]?.body).toEqual({ plan_id: admin.ids.pro })
-    expect(plain(view.wrapper.text())).toContain('On the plan Pro')
+    expect(plain(view.wrapper.text())).toContain('Pro plan')
   })
 
   it('says when the owner closed it, and until when it can come back', async () => {
@@ -67,6 +95,28 @@ describe('workspaces', () => {
     await click(view, 'restore')
     await confirm(view)
     expect(view.find('closed-notice').exists()).toBe(false)
+  })
+})
+
+describe('when a workspace was used', () => {
+  it('says it for the workspace and for each feature', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T10:00:00Z'), toFake: ['Date'] })
+    const api = new AdminApi()
+    api.adminWorkspaces = [{ ...admin.shop, modules: admin.workspaceModules }]
+    const view = await open(path, api)
+    expect(view.get('last-used-on').text()).toBe('today')
+    const used = (key: string) => view.get('modules').get(`[data-module="${key}"] [data-testid="last-used"]`).text()
+    expect(used('transactions')).toBe('Last used: today')
+    expect(used('budgets')).toBe('Last used: 4 Dec')
+    expect(used('goals')).toBe('Never used')
+  })
+
+  it('does not call a feature unused when it could not be asked', async () => {
+    const api = new AdminApi().read('/admin/workspaces/*/activity', () => fail(500, 'server_error'))
+    api.adminWorkspaces = [{ ...admin.shop, modules: admin.workspaceModules }]
+    const view = await open(path, api)
+    expect(view.find('last-used').exists()).toBe(false)
+    expect(view.get('activity-error').text()).toContain('Try again')
   })
 })
 
@@ -98,7 +148,7 @@ describe('the module switches', () => {
   })
 
   it.each([
-    ['plan', "The workspace's plan does not include this module"],
+    ['plan', "The workspace's plan does not include this feature"],
     ['workspace_type', 'is not made for this type of workspace'],
   ])('explains module_unavailable: %s', async (reason, text) => {
     const api = start().write('PATCH', '/admin/workspaces/*/modules/*', fail(422, 'module_unavailable', { module: 'planning', reason }))

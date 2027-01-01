@@ -3,7 +3,7 @@
 return [
     'yes' => 'yes',
     'no' => 'no',
-    'readme' => "This is a copy of your :app data from :date.\n\nprofile.csv, devices.csv and workspaces.csv are about you. Each workspace has a folder. The one of a workspace you own holds everything you see in it. The one of somebody else's holds what you recorded there yourself.\n\nThe tables open in Excel, Google Sheets or Numbers. A transaction that is split over several categories has a row for each, with the same id. Files you attached are in the folder \"files\".\n",
+    'readme' => "This is a copy of your :app data from :date.\n\nprofile.csv, devices.csv and workspaces.csv are about you. What you wrote to us and the ideas you voted for are in feedback.csv and feedback_votes.csv, if there are any. Each workspace has a folder. The one of a workspace you own holds everything you see in it. The one of somebody else's holds what you recorded there yourself.\n\nThe tables open in Excel, Google Sheets or Numbers. A transaction that is split over several categories has a row for each, with the same id. Files you attached are in the folder \"files\".\n",
     'columns' => [
         'account' => 'Account', 'amount' => 'Amount', 'app_balance' => 'Balance in the app', 'archived' => 'Archived', 'balance' => 'Balance now',
         'base_amount' => 'Amount in the main currency', 'base_currency' => 'Main currency', 'category' => 'Category', 'client' => 'Client',
@@ -25,6 +25,8 @@ return [
         'issued_on' => 'Date of the invoice', 'minutes' => 'Minutes', 'month' => 'Month', 'number' => 'Number', 'paid' => 'Paid', 'payment_details' => 'How to pay',
         'price' => 'Price', 'project' => 'Project', 'quantity' => 'Quantity', 'subtotal' => 'Subtotal',
         'tagline' => 'Line under the name', 'total' => 'Total', 'worked_by' => 'Worked by',
+        // Messages to us.
+        'answer' => 'Answer', 'answered_at' => 'Answered at',
         // Shared expenses.
         'group_label' => 'Group', 'own_part' => 'Your part', 'shared_expense_id' => 'Shared expense ID',
         // Budgets and goals.

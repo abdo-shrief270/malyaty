@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { FakeApi, fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { withClaude } from './support/claude-api'
-import { CLAUDE_TEXT_VERSION } from '#imports'
+import { CLAUDE_TEXT_VERSION, useRouter } from '#imports'
 
 isolateTests()
 
@@ -93,5 +93,18 @@ describe('Claude in the settings', () => {
     await view.get('agree').trigger('click')
     await settle()
     expect(view.find('consent-error').exists()).toBe(true)
+  })
+
+  it('says that Claude rests, asks again next time, and still takes the agreement back', async () => {
+    const api = new FakeApi()
+    const state = withClaude(api, { has_agreed: true, agreed_at: '2026-12-31T12:00:00Z', is_paused: true })
+    const view = await open('/en/app/settings/claude', api)
+    expect(view.get('claude-paused').text()).toContain('Claude is resting for now')
+    expect(view.find('claude-stop').exists()).toBe(true)
+    state.consent = { ...state.consent, is_paused: false }
+    await useRouter().push('/en/app/settings/profile')
+    await useRouter().push('/en/app/settings/claude')
+    await settle()
+    expect(view.find('claude-paused').exists()).toBe(false)
   })
 })

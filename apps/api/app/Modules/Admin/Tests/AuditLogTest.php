@@ -98,12 +98,12 @@ it('filters by admin, action, subject and time', function () {
 it('has a sentence in both languages for every action the module writes', function () {
     $written = [];
     foreach (glob(dirname(__DIR__).'/Actions/*.php') ?: [] as $file) {
-        preg_match_all('/\'((?:super_admin|user|workspace|plan|impersonation)\.[a-z_]+)\'/', (string) file_get_contents($file), $found);
+        preg_match_all('/\'((?:super_admin|user|workspace|plan|module|impersonation)\.[a-z_]+)\'/', (string) file_get_contents($file), $found);
         $written = [...$written, ...$found[1]];
     }
     $flat = fn (string $locale): array => array_keys(Arr::dot(require dirname(__DIR__)."/lang/{$locale}/audit.php"));
 
-    expect(array_unique($written))->toHaveCount(16);
+    expect(array_unique($written))->toHaveCount(21);
     foreach (array_unique($written) as $action) {
         expect($flat('en'))->toContain('actions.'.$action)->and($flat('ar'))->toContain('actions.'.$action);
     }

@@ -32,6 +32,7 @@ const Map<String, String> assistantEn = {
   'assistant.card.after': 'After:',
   'assistant.card.nothing': 'Nothing',
   'assistant.failed.unavailable': 'Claude could not answer this time. It did not count as a message.',
+  'assistant.failed.paused': 'No answer: Claude was resting. It did not count as a message.',
   'assistant.failed.refused': 'Claude cannot help with this one. Say it another way, or do it by hand.',
   'assistant.failed.too_long': 'This chat got too long for Claude. Start a new one.',
   'assistant.failed.lost': 'We could not see whether the answer is there. Check your connection.',

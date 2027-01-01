@@ -41,6 +41,103 @@
       "stop_title": "Stop using Claude?",
       "stop_text": "All your chats, and what Claude wrote about your months, are deleted for good, in every workspace. What you saved from them stays. You can start again any time.",
       "stopped": "Your chats are deleted. Nothing is sent to Claude any more."
+    },
+    "paused": {
+      "title": "Claude is resting for now",
+      "text": "Everything else works as before, and you can add things by hand.",
+      "unsent": "This was not sent."
+    },
+    "support": "Nobody can agree or write to Claude in this person’s name while support is viewing the account.",
+    "admin": {
+      "title": "Claude",
+      "cost": "Cost",
+      "month": {
+        "label": "Month",
+        "before": "Month before",
+        "after": "Month after"
+      },
+      "paused": {
+        "off_title": "Claude is switched off for everybody",
+        "off_text": "People read that Claude is resting. Everything else in the app works. Switch it on again below.",
+        "limit_title": "Claude stopped at the limit of this month",
+        "limit_text": "People read that Claude is resting. It answers again on {date}, or when you raise the limit."
+      },
+      "no_key": "The server has no key for Claude, so nobody sees it in the app.",
+      "spent": "Spent this month",
+      "spent_in": "Spent in {month}",
+      "of_limit": "of the {limit} limit you set.",
+      "no_limit": "There is no limit.",
+      "limit_used": "How much of the limit is used",
+      "estimate": "An estimate: the exact bill is in the Claude Console.",
+      "unpriced": "Requests whose cost we do not know: {count}. We have no price for the model, or Claude did not answer in time. They are missing in every cost here.",
+      "unpriced_counted": "Requests whose cost we do not know: {count}. We have no price for the model, or Claude did not answer in time. The amount above and the limit count them, where we know what they used, at the dearest price we have. The costs below leave them out.",
+      "empty": "Nobody used Claude in this month.",
+      "limits": {
+        "title": "Limits for the whole app",
+        "switch": "Claude answers everyone",
+        "switch_text": "Off: the chat says it is resting",
+        "limit": "Stop at this much in a month",
+        "limit_hint": "In US dollars. Empty is no limit.",
+        "invalid": "Type an amount from 1 to 10,000, with a point before the cents, such as 7.50, or leave it empty.",
+        "emails": "You get an email at 80% and when it stops.",
+        "lost": "We could not see whether this was saved. Compare it with what is shown now.",
+        "on_about": "Switch Claude on for everybody",
+        "on_done": "Claude is switched on.",
+        "off_title": "Switch Claude off for everybody?",
+        "off_text": "It stops at once: nobody can write to Claude until you switch it on again. Earlier chats can still be read.",
+        "off_action": "Switch off",
+        "off_done": "Claude is switched off for everybody.",
+        "about": "Set the limit of Claude to {amount} a month",
+        "none_about": "Take away the limit of Claude",
+        "done": "The limit is {amount} a month.",
+        "none_done": "Claude has no limit now.",
+        "low_title": "Stop Claude now?",
+        "low_text": "This month already cost {spent}, so Claude stops for everybody as soon as you save this limit.",
+        "low_unknown": "We could not see what this month cost until now. If it is this much already, Claude stops for everybody as soon as you save this limit.",
+        "low_action": "Save and stop"
+      },
+      "tiles": {
+        "messages": "Messages to Claude",
+        "people": "People who used it",
+        "one": "One message costs",
+        "nothing": "None yet",
+        "failed": "No answer",
+        "failed_count": "Messages: {count}"
+      },
+      "days": {
+        "title": "Cost each day",
+        "one": "{date}: {cost}, requests: {calls}",
+        "list": "Show the days as a list",
+        "day": "Day",
+        "requests": "Requests"
+      },
+      "top": {
+        "title": "Who uses it most",
+        "workspace": "Workspace",
+        "messages": "Messages",
+        "plan": "Used of the plan",
+        "of": "{used} of {limit}",
+        "empty": "No workspace used it."
+      },
+      "uses": {
+        "title": "What it was used for",
+        "assistant": "Chat",
+        "insight": "A look at a month",
+        "onboarding": "Setting up a new account",
+        "receipt": "Reading receipts",
+        "text": "Reading text",
+        "voice": "Listening to voice"
+      },
+      "failures": {
+        "title": "Why there was no answer",
+        "none": "Every message got an answer.",
+        "timeout": "Claude did not respond in time",
+        "declined": "Claude declined to answer",
+        "too_long": "The answer was too long",
+        "busy": "Claude was too busy",
+        "other": "Another reason"
+      },
+      "privacy": "What people write to Claude is never shown here."
     }
   }
 }

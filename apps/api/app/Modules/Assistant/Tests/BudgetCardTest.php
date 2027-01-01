@@ -193,7 +193,7 @@ it('offers budgets only to who may plan, and only while they are on', function (
     expect($hasGroup())->toBeTrue();
     Features::disable($this->workspace, 'budgets');
     expect(array_intersect(toolsFor($this), ['list_budgets', 'save_budgets']))->toBe([])->and($hasGroup())->toBeFalse()
-        ->and($this->claude->requests[0]['system'][0]['text'])->toContain('`budgets` and `goals`');
+        ->and($this->claude->requests[0]['system'][0]['text'])->toContain('`budgets`, `goals`');
 });
 
 it('does not let a member begin a plan for everybody who may only set limits', function () {

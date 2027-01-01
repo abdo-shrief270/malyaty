@@ -230,7 +230,7 @@ it('offers each tool with its feature, to who may', function () {
     expect($mine(toolsFor($this)))->toBe(['what_is_coming'])->and($fields())->not->toContain('card_payment')->not->toContain('goals_count');
     Features::disable($this->workspace, 'calendar');
     expect($mine(toolsFor($this)))->toBe([])
-        ->and(Instructions::SYSTEM)->toContain('`forecast`, `calendar` and `planning`')->toContain('never ask for it, and you cannot make it');
+        ->and(Instructions::SYSTEM)->toContain('`forecast` and `planning`')->toContain('never ask for it, and you cannot make it');
 });
 
 it('tells in a month that is not over what can still be spent', function () {

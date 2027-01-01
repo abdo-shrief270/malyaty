@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Model;
  *     $this->app->make(BillableWork::class)->useTime(TimeOfProjects::class);
  *
  * and asks here for what the other one knows. It is right also while the other module is switched off: work on an invoice stays
- * on it, but there is no time to put on one, and nobody sees either.
+ * on it, but there is no time to put on one, and nobody sees either. While it is paused for everybody nobody sees them, and what
+ * is recorded goes on.
  *
  * @phpstan-import-type WorkInvoice from InvoiceSource
  */
@@ -116,7 +117,8 @@ final class BillableWork
 
     private function sees(string $module): bool
     {
-        return $this->isOn($module) && $this->container->make(WorkspaceContext::class)->can($module.'.view');
+        return $this->isOn($module) && $this->container->make(ModuleGate::class)->pausedMessage($module) === null
+            && $this->container->make(WorkspaceContext::class)->can($module.'.view');
     }
 
     private function isOn(string $module): bool

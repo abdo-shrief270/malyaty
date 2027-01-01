@@ -31,6 +31,7 @@ const Map<String, String> assistantAr = {
   'assistant.card.after': 'بعد:',
   'assistant.card.nothing': 'لا شيء',
   'assistant.failed.unavailable': 'لم يتمكن Claude من الرد هذه المرة. لم تُحسب هذه الرسالة.',
+  'assistant.failed.paused': 'لا يوجد رد، لأن Claude كان في استراحة. لم تُحسب هذه الرسالة.',
   'assistant.failed.refused': 'لا يستطيع Claude المساعدة في هذا. اكتبه بطريقة أخرى، أو سجّله بنفسك.',
   'assistant.failed.too_long': 'طالت هذه المحادثة على Claude. ابدأ محادثة جديدة.',
   'assistant.failed.lost': 'لم نتمكن من معرفة هل وصل الرد. تحقق من اتصالك.',

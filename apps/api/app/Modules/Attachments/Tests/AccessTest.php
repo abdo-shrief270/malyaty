@@ -2,11 +2,14 @@
 
 require_once __DIR__.'/Helpers.php';
 
+use App\Modules\Attachments\Actions\RaiseExpiryReminders;
 use App\Modules\Attachments\Http\Resources\AttachmentResource;
 use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Attachments\Support\AttachableTypes;
 use App\Modules\Attachments\Tests\Fixtures\Models\Record;
 use App\Modules\Auth\Models\User;
+use App\Modules\Entitlements\Models\ModulePause;
+use App\Modules\Entitlements\Support\WorkspaceEntitlements;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Activity\ActivityLog;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
@@ -15,6 +18,7 @@ use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 beforeEach(fn () => setUpAttachments());
@@ -126,6 +130,40 @@ it('puts the files out of reach with their record or its module', function () {
     $client->getJson("/api/v1/attachments/{$id}")->assertApiError(404, 'not_found');
     Tenants::within($workspace, fn () => $record->restore());
     $client->getJson("/api/v1/attachments/{$id}")->assertOk();
+});
+
+it('holds the files up with the paused module of their record, for people only', function () {
+    $workspace = workspaceWithRecords();
+    $member = Tenants::member($workspace, Role::MEMBER);
+    $record = recordOf($workspace, $member, private: true);
+    $file = upload($member, $workspace, $record, ['expires_on' => now()->addDays(3)->toDateString()])->assertCreated()->json('data');
+    $onOther = upload($workspace->owner, $workspace, recordOf($workspace))->json('data.id');
+    $client = Tenants::as($this, $member, $workspace)->withHeader('Accept-Language', 'en');
+    $pause = ModulePause::query()->create(['module_key' => 'fx_records', 'message_en' => 'Back at noon', 'paused_at' => now()]);
+    app(WorkspaceEntitlements::class)->forget();
+
+    $answers = [
+        $client->getJson("/api/v1/attachments/{$file['id']}"), $client->deleteJson("/api/v1/attachments/{$file['id']}"),
+        upload($member, $workspace, $record), $client->getJson("/api/v1/attachments/{$onOther}"), $this->get($file['download_url'], ['Accept-Language' => 'en']),
+    ];
+    foreach ($answers as $answer) {
+        $answer->assertApiError(503, 'module_paused')->assertContract()->assertJsonPath('error.message', 'Back at noon')
+            ->assertJsonPath('error.details', ['module' => 'fx_records', 'message' => 'Back at noon']);
+    }
+    // It does not say that there is something the member may not see.
+    Tenants::as($this, $workspace->owner, $workspace)->getJson("/api/v1/attachments/{$file['id']}")->assertApiError(404, 'not_found');
+    upload($workspace->owner, $workspace, $record)->assertValidationFailed(['attachable_id']);
+
+    // The copy of somebody's data has their files all the same, and the reminder goes out.
+    Tenants::within($workspace, function () use ($member, $file): void {
+        expect(Gate::forUser($member)->allows('view', Attachment::query()->findOrFail($file['id'])))->toBeTrue()
+            ->and(app(RaiseExpiryReminders::class)->handle())->toBe(1);
+    }, as: $member);
+
+    $pause->delete();
+    app(WorkspaceEntitlements::class)->forget();
+    $this->get($file['download_url'])->assertOk();
+    Tenants::as($this, $member, $workspace)->deleteJson("/api/v1/attachments/{$file['id']}")->assertNoContent();
 });
 
 it('gives the files of a record to the module that shows it', function () {

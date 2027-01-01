@@ -34,7 +34,7 @@ const sections = (view: View) => view.get('settings-nav').findAll('[data-setting
 
 describe('settings navigation', () => {
   it('shows the sections the permissions allow', async () => {
-    expect(sections(await open('/en/app/settings/profile', new FakeApi()))).toEqual(['profile', 'security', 'devices', 'data', 'workspace', 'members', 'roles', 'features', 'usage', 'activity'])
+    expect(sections(await open('/en/app/settings/profile', new FakeApi()))).toEqual(['profile', 'security', 'devices', 'data', 'feedback', 'workspace', 'members', 'roles', 'features', 'usage', 'activity'])
   })
 
   it('leaves the activity log out for a viewer, and explains it on a direct visit', async () => {
@@ -207,6 +207,11 @@ describe('roles', () => {
 
 describe('features', () => {
   const path = '/en/app/settings/features'
+
+  it('names what a feature needs, without what is there for everybody', async () => {
+    const api = new FakeApi().on('GET', '/modules', ok({ data: data.modules.map((module) => (module.key === 'goals' ? { ...module, requires: ['tenancy', 'ai', 'budgets'] } : module)) }))
+    expect((await open(path, api)).get('features').get('[data-module="goals"]').text()).toContain('Needs: Budgets')
+  })
   const toggle = async (view: View, kind: 'switch' | 'hide', key: string) => {
     await view.get(`module-${kind}-${key}`).get('button').trigger('click')
     await settle()
@@ -225,6 +230,23 @@ describe('features', () => {
     })
     expect(view.get('features').findAll('[data-testid^="module-switch"]').map((item) => item.attributes('data-testid'))).toEqual(['module-switch-budgets', 'module-switch-goals', 'module-switch-projects'])
     expect(view.find('module-hide-projects').exists()).toBe(false)
+  })
+
+  it('says what we tell people about a feature that is paused, without a switch', async () => {
+    const api = new FakeApi().on('GET', '/modules', ok({ data: [data.pausedModule] }))
+    const row = (await open(path, api)).get('features').get('[data-module="budgets"]')
+    expect(row.text()).toContain('Paused for now')
+    expect(row.text()).toContain('We are fixing budgets. Your records are safe.')
+    expect(row.find('button').exists()).toBe(false)
+  })
+
+  it('says it to a member who cannot manage too', async () => {
+    const api = asViewer()
+    api.capabilities[data.ids.personal] = { ...data.viewerCapabilities, permissions: [], modules: data.pausedCapabilities.modules }
+    const row = (await open(path, api)).get('features').get('[data-module="fx_ledger"]')
+    expect(row.text()).toContain('Paused for now')
+    expect(row.text()).toContain('We are fixing the list. Your records are safe.')
+    expect(row.find('button').exists()).toBe(false)
   })
 
   it('switches a module on, names what came with it and rebuilds the navigation', async () => {

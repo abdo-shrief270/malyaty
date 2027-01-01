@@ -11,6 +11,8 @@ const { can, capabilities } = useCapabilities()
 const claude = useClaude()
 const waiting = useAssistantDraft()
 const talk = useChat()
+// An admin who acts as the user sees none of it, and agrees to nothing for them: the API refuses both.
+const { state: support } = useImpersonation()
 const { chat, last, sending, isThinking, usedUpUntil } = talk
 
 useHead({ title: () => t('assistant.title') })
@@ -19,6 +21,10 @@ const text = ref('')
 const photo = shallowRef<File | null>(null)
 /** What was written before the agreement. */
 const held = shallowRef<AssistantWords | null>(null)
+/** Words and a photo that are not sent: when Claude or the whole chat is stopped they stay, and leaving asks first. */
+const unsent = computed(() => text.value.trim() || held.value?.text || undefined)
+const unsentPhoto = computed(() => photo.value ?? held.value?.photo ?? undefined)
+const guard = useUnsavedGuard(() => unsent.value !== undefined || unsentPhoto.value !== undefined)
 const isReady = ref(claude.isLoaded.value)
 const chatsOpen = ref(false)
 const box = useTemplateRef<{ focus: () => void }>('box')
@@ -30,7 +36,9 @@ const starters = computed(() => ['spent', hasBudget.value ? 'budget' : 'food', '
 const messages = computed(() => chat.value?.messages ?? [])
 const isEmpty = computed(() => !messages.value.length && sending.value === null)
 // Agreed before, and taken back in another tab: the chats are gone then as well.
-const asksFirst = computed(() => claude.isAvailable.value && !claude.hasAgreed.value)
+const asksFirst = computed(() => claude.isAvailable.value && !claude.hasAgreed.value && !claude.isPaused.value)
+/** Stopped for everybody: earlier chats can be read, and their cards still work. */
+const isPaused = claude.isPaused
 
 // --- which chat: `?chat=` ---------------------------------------------------------------------------------------------
 const wanted = computed(() => (typeof route.query.chat === 'string' ? route.query.chat : null))
@@ -50,6 +58,7 @@ async function startNew(): Promise<void> {
 onMounted(async () => {
   await claude.load()
   isReady.value = true
+  if (support.value.active) return
   if (wanted.value && claude.hasAgreed.value) await talk.open(wanted.value)
   const words = waiting.value
   waiting.value = null
@@ -58,6 +67,11 @@ onMounted(async () => {
 
 // --- writing ------------------------------------------------------------------------------------------------------------
 async function send(words: string, picture: File | null = null): Promise<void> {
+  if (isPaused.value) {
+    text.value = words
+    photo.value = picture
+    return
+  }
   if (!claude.hasAgreed.value) {
     held.value = { text: words, photo: picture }
     return
@@ -89,6 +103,8 @@ watch(claude.hasAgreed, async (agreed) => {
   box.value?.focus()
 })
 function onRefused(): void {
+  // That was the answer about what was written.
+  held.value = null
   void navigateTo(localePath('/app'))
 }
 const asked = computed(() => messages.value.findLast((message) => message.role === 'user'))
@@ -125,13 +141,14 @@ function onDeleted(id: string): void {
 <template>
   <div class="flex min-h-[calc(100dvh-8rem)] flex-col lg:min-h-[calc(100dvh-3.5rem)]" data-testid="assistant">
     <UiPageHeader :title="t('assistant.title')" class="!mb-3 flex-nowrap">
-      <template v-if="claude.hasAgreed.value" #actions>
+      <template v-if="claude.hasAgreed.value && !support.active" #actions>
         <UiButton variant="secondary" icon="list" data-testid="earlier-chats" @click="chatsOpen = true"><span class="max-sm:sr-only">{{ t('assistant.chats.title') }}</span></UiButton>
-        <UiButton variant="soft" icon="plus" data-testid="new-chat" @click="startNew"><span class="max-sm:sr-only">{{ t('assistant.new') }}</span></UiButton>
+        <UiButton v-if="!isPaused" variant="soft" icon="plus" data-testid="new-chat" @click="startNew"><span class="max-sm:sr-only">{{ t('assistant.new') }}</span></UiButton>
       </template>
     </UiPageHeader>
 
-    <UiSkeleton v-if="!isReady || talk.isLoading.value" shape="card" class="mx-auto w-full max-w-[640px]" />
+    <ClaudeSupport v-if="support.active" class="mx-auto w-full max-w-[640px]" />
+    <UiSkeleton v-else-if="!isReady || talk.isLoading.value" shape="card" class="mx-auto w-full max-w-[640px]" />
     <UiErrorState v-else-if="!claude.isLoaded.value" @retry="claude.load(true)" />
     <UiEmptyState v-else-if="!claude.isAvailable.value" :message="t('claude.settings.unavailable')" data-testid="assistant-unavailable" />
     <div v-else-if="asksFirst" class="mx-auto flex w-full max-w-[640px] flex-col gap-3.5">
@@ -141,7 +158,7 @@ function onDeleted(id: string): void {
     <UiErrorState v-else-if="talk.loadError.value" :error="talk.loadError.value" class="mx-auto w-full max-w-[640px]" @retry="wanted && talk.open(wanted)" />
 
     <div v-else class="mx-auto flex w-full max-w-[640px] flex-1 flex-col">
-      <div v-if="isEmpty && usedUpUntil === null" class="flex flex-col gap-4 pt-2" data-testid="assistant-empty">
+      <div v-if="isEmpty && usedUpUntil === null && !isPaused" class="flex flex-col gap-4 pt-2" data-testid="assistant-empty">
         <div class="flex flex-col gap-1">
           <p class="text-section">{{ t('assistant.empty.title') }}</p>
           <p class="text-body text-muted">{{ t('assistant.empty.text') }}</p>
@@ -151,7 +168,7 @@ function onDeleted(id: string): void {
         </div>
       </div>
 
-      <div class="flex flex-1 flex-col justify-end gap-3.5 py-3" role="log" :aria-label="t('assistant.title')">
+      <div class="flex flex-1 flex-col gap-3.5 py-3" :class="{ 'justify-end': !(isEmpty && isPaused) }" role="log" :aria-label="t('assistant.title')">
         <template v-for="message in messages" :key="message.id">
           <ClaudeBubble v-if="message.role === 'user'" :text="message.content"><AssistantPhoto v-if="message.has_photo" :load="() => talk.photoOf(message.id)" /></ClaudeBubble>
           <template v-else>
@@ -169,10 +186,12 @@ function onDeleted(id: string): void {
             />
             <div v-if="message.status === 'failed'" class="flex flex-col items-start gap-2" data-testid="answer-failed">
               <UiNotice kind="attention">{{ t(failedKey(message.error)) }}</UiNotice>
-              <UiButton v-if="message === last && message.error === 'too_long'" variant="secondary" size="sm" @click="startNew">{{ t('assistant.new') }}</UiButton>
-              <UiButton v-else-if="message === last && message.error !== 'refused' && asked && (asked.content || asked.has_photo)" variant="secondary" size="sm" :loading="isAskingAgain" @click="askAgain(asked)">{{ t('states.retry') }}</UiButton>
+              <template v-if="message === last && !isPaused">
+                <UiButton v-if="message.error === 'too_long'" variant="secondary" size="sm" @click="startNew">{{ t('assistant.new') }}</UiButton>
+                <UiButton v-else-if="message.error !== 'refused' && message.error !== 'paused' && asked && (asked.content || asked.has_photo)" variant="secondary" size="sm" :loading="isAskingAgain" @click="askAgain(asked)">{{ t('states.retry') }}</UiButton>
+              </template>
             </div>
-            <div v-if="message === last && message.suggestions.length && sending === null" class="flex flex-wrap gap-2" data-testid="suggestions">
+            <div v-if="message === last && message.suggestions.length && sending === null && !isPaused" class="flex flex-wrap gap-2" data-testid="suggestions">
               <UiButton v-for="suggestion in message.suggestions" :key="suggestion" variant="soft" class="text-start" @click="send(suggestion)"><bdi>{{ suggestion }}</bdi></UiButton>
             </div>
           </template>
@@ -184,14 +203,18 @@ function onDeleted(id: string): void {
         </div>
         <ClaudeThinking v-else-if="isThinking" :text="t('assistant.thinking')" />
 
-        <section v-if="usedUpUntil !== null" class="flex flex-col gap-3 rounded-card bg-surface p-5" data-testid="limit">
+        <ClaudePaused v-if="isPaused" :unsent="unsent" :photo="unsentPhoto">
+          <template v-if="unsentPhoto" #photo><AssistantPhoto :load="() => unsentPhoto!" /></template>
+          <template v-if="can('transactions.create')" #action><UiButton variant="secondary" size="sm" :to="localePath('/app/transactions/new')">{{ t('assistant.limit.by_hand') }}</UiButton></template>
+        </ClaudePaused>
+        <section v-else-if="usedUpUntil !== null" class="flex flex-col gap-3 rounded-card bg-surface p-5" data-testid="limit">
           <h2 class="text-section">{{ t('assistant.limit.title') }}</h2>
           <p class="text-body text-muted">{{ limitText }}</p>
           <UiButton v-if="can('transactions.create')" class="self-start max-sm:w-full" :to="localePath('/app/transactions/new')">{{ t('assistant.limit.by_hand') }}</UiButton>
         </section>
       </div>
 
-      <div v-if="usedUpUntil === null" class="sticky bottom-0 -mx-1 flex flex-col gap-2 bg-ground px-1 pt-2 pb-3">
+      <div v-if="usedUpUntil === null && !isPaused" class="sticky bottom-0 -mx-1 flex flex-col gap-2 bg-ground px-1 pt-2 pb-3">
         <UiNotice v-if="talk.failure.value" kind="danger" data-testid="send-error">
           {{ talk.failure.value }}
           <template v-if="talk.isFull.value" #action><UiButton variant="secondary" size="sm" @click="startNew">{{ t('assistant.new') }}</UiButton></template>
@@ -202,6 +225,7 @@ function onDeleted(id: string): void {
       <div ref="end" />
     </div>
 
-    <AssistantChats v-model:open="chatsOpen" @choose="go" @deleted="onDeleted" />
+    <AssistantChats v-if="!support.active" v-model:open="chatsOpen" @choose="go" @deleted="onDeleted" />
+    <UnsavedQuestion :guard="guard" />
   </div>
 </template>

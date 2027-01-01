@@ -53,7 +53,7 @@ export interface AssistantMessage {
   figure: AssistantFigure | null
   suggestions: string[]
   status: 'thinking' | 'done' | 'failed'
-  error: 'unavailable' | 'refused' | 'too_long' | null
+  error: 'unavailable' | 'paused' | 'refused' | 'too_long' | null
   actions: AssistantAction[]
   created_at: string
 }
@@ -86,7 +86,7 @@ export interface InsightPoint {
 export interface AssistantInsight {
   month: string
   status: 'none' | 'thinking' | 'done' | 'failed'
-  error: 'unavailable' | 'refused' | 'too_long' | null
+  error: 'unavailable' | 'paused' | 'refused' | 'too_long' | null
   headline: string | null
   points: InsightPoint[]
   written_at: string | null

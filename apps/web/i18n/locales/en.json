@@ -27,6 +27,15 @@
     "error": "We could not load this.",
     "retry": "Try again"
   },
+  "paused": {
+    "title": "{name} is paused for now",
+    "text": "We are fixing something in it. What you recorded is safe.",
+    "unsaved": "What you typed is still here, but it cannot be saved until the feature is back. Copy what you need before you leave.",
+    "home": "Go to Home",
+    "again": "Check again",
+    "still": "It is still paused.",
+    "back": "{name} is working again."
+  },
   "unsaved": {
     "title": "Leave without saving?",
     "text": "What you typed is not saved yet.",
@@ -516,6 +525,7 @@
       "plan": "Not in your plan",
       "workspace_type": "Not for this type of workspace",
       "role": "Not included in your role",
+      "paused": "Paused for now",
       "other": "Not available"
     }
   },
@@ -616,6 +626,14 @@
     "vendors": { "name": "Vendors", "description": "Vendor bills and what you owe them." },
     "approvals": { "name": "Approvals", "description": "Spending above a limit waits for approval." },
     "custody": { "name": "Custody", "description": "Cash handed to an employee, and how it was spent." },
-    "claims": { "name": "Expense claims", "description": "Employees ask to be paid back for what they spent." }
+    "claims": { "name": "Expense claims", "description": "Employees ask to be paid back for what they spent." },
+    "admin": { "name": "Admin panel", "description": "What super-admins see and change." },
+    "account_data": { "name": "Account data", "description": "A copy of your data, and deleting the account." },
+    "ai": { "name": "Connection to Claude", "description": "Your agreement, and what goes to Claude." },
+    "analytics": { "name": "Growth", "description": "How many people use the app, and what they use." },
+    "announcements": { "name": "Announcements", "description": "A line at the top of the app, for news." },
+    "feedback": { "name": "Tell us", "description": "Problems and ideas that people send." },
+    "onboarding": { "name": "Setting up", "description": "The first questions after signing up." },
+    "operations": { "name": "System", "description": "How the services and background tasks are doing." }
   }
 }

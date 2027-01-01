@@ -23,7 +23,8 @@ return [
     'consent_version' => 2,
 
     // US dollars for a million tokens, as [input, output, read from the cache]: for `ai_jobs.cost_micros`, an estimate to
-    // watch the bill with. A model that is not here is recorded without a cost.
+    // watch the bill with. A model that is not here is recorded without a cost, and counts for the monthly limit at the dearest
+    // prices here.
     'prices' => [
         'claude-opus-5-6' => [4.0, 20.0, 0.20],
         'claude-opus-5-5' => [4.0, 20.0, 0.20],

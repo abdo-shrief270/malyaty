@@ -19,8 +19,9 @@ export default defineNuxtPlugin((nuxtApp) => {
     events: {
       response: (response, options) => inApp(() => useImpersonation().observe(response, options.changesSession)),
       unauthenticated: (error) => inApp(() => useSession().expire(error)),
-      // docs/04, section 3: refetch capabilities when the API answers 403 module_disabled.
+      // docs/04, section 3: refetch capabilities when the API answers 403 module_disabled, or 503 module_paused.
       moduleDisabled: () => inApp(() => useCapabilities().refresh()),
+      saved: () => inApp(() => useCapabilities().noteSaved()),
       error: (error) => {
         if (error.code === 'impersonation_forbidden') inApp(() => useImpersonation().refused())
         if (error.code === 'workspace_forbidden') inApp(() => useWorkspaces().recheck())

@@ -12,8 +12,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
 
 /**
- * A workspace as the panel sees it. In the list it comes from Support\WorkspaceList, which adds `plan_id` and
- * `members_count`; for one workspace it comes with Support\WorkspaceOverview.
+ * A workspace as the panel sees it. In the list it comes from Support\WorkspaceList, which adds `plan_id`,
+ * `members_count` and `near_limits`; for one workspace it comes with Support\WorkspaceOverview.
  *
  * @mixin Workspace
  */
@@ -66,7 +66,10 @@ final class AdminWorkspaceResource extends JsonResource
             'created_at' => $this->created_at->toIso8601ZuluString(),
         ];
 
-        if ($this->overview !== null) {
+        if ($this->overview === null) {
+            $nearLimits = $this->resource->getAttribute('near_limits');
+            $data['near_limits'] = is_string($nearLimits) ? json_decode($nearLimits, true) : null;
+        } else {
             $data['members'] = $this->overview['members']->map(fn (WorkspaceMember $member): array => [
                 'id' => $member->id,
                 'user' => $member->user === null ? null : UserRef::of($member->user),
