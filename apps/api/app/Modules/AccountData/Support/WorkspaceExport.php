@@ -144,10 +144,11 @@ final class WorkspaceExport
     private function budgets(\Closure $own, bool $isOwner, string $folder): void
     {
         $csv = $this->csv($folder, 'budgets', ['id', 'kind', 'name', 'period', 'counts_from', 'currency', 'amount', 'percent', 'rollover', 'starts_on', 'ends_on']);
-        $projects = Project::query()->pluck('name', 'id');
+        // Deleted ones have no budget.
+        $names = [...Project::query()->pluck('name', 'id')->all(), ...CostCenter::query()->pluck('name', 'id')->all()];
         /** @var Budget $budget */
         foreach ($own(Budget::query()->with(['amounts', 'category']))->lazyById(500) as $budget) {
-            $name = $budget->scope_key ?? ($budget->isOfCategory() ? $budget->category?->name : $projects->get((string) $budget->scope_id, $budget->scope_id));
+            $name = $budget->scope_key ?? ($budget->isOfCategory() ? $budget->category?->name : $names[(string) $budget->scope_id] ?? $budget->scope_id);
             $row = fn (string $from, ?string $amount): array => [
                 $budget->id, $budget->scope_type, $name, $budget->period, $from, $budget->currency, $amount, $budget->percent, $budget->rollover, $budget->starts_on, $budget->ends_on,
             ];
