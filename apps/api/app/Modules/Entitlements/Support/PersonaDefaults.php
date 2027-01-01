@@ -13,8 +13,8 @@ final class PersonaDefaults
 {
     /** Modules that are switched on when the workspace is made. */
     private const array MODULES = [
-        'essentials' => ['assistant', 'scheduled'],
-        'freelancer' => ['assistant', 'scheduled', 'multi_currency', 'projects', 'invoicing'],
+        'essentials' => ['assistant', 'scheduled', 'budgets', 'goals', 'people_ledger', 'shared_expenses'],
+        'freelancer' => ['assistant', 'scheduled', 'multi_currency', 'projects', 'invoicing', 'budgets', 'goals', 'people_ledger'],
         'business' => ['assistant', 'scheduled'],
     ];
 
@@ -25,9 +25,9 @@ final class PersonaDefaults
 
     /** Quick actions that are left out until a member asks for them, so that there are three. */
     private const array QUICK_ACTIONS_ASIDE = [
-        'essentials' => ['dues.receivable'],
-        'freelancer' => ['transaction.transfer', 'time.create'],
-        'business' => ['dues.receivable'],
+        'essentials' => ['dues.receivable', 'goal.contribution', 'loan.create', 'shared_expense.create'],
+        'freelancer' => ['transaction.transfer', 'time.create', 'goal.contribution', 'loan.create', 'shared_expense.create'],
+        'business' => ['dues.receivable', 'goal.contribution', 'loan.create'],
     ];
 
     /** @return list<string> */

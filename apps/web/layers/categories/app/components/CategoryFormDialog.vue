@@ -67,11 +67,11 @@ watch(
 )
 
 const kinds = computed(() => (['expense', 'income'] as const).map((value) => ({ value, label: t(`categories.kinds.${value}`) })))
-// Two levels: only a main category can hold others. An archived one takes nothing new, but may be where this one is.
+// Two levels: only a main category can hold others, and one of money that only changes hands holds none. An archived one takes nothing new, but may be where this one is.
 const parents = computed(() =>
   categoryTree(categories.list.value ?? [], draft.kind)
     .map((node) => node.category)
-    .filter((item) => item.id !== props.category?.id && (!item.is_archived || item.id === props.category?.parent_id))
+    .filter((item) => item.id !== props.category?.id && item.is_counted && (!item.is_archived || item.id === props.category?.parent_id))
     .map((item) => ({ value: item.id, label: item.is_archived ? t('categories.name_archived', { name: item.name }) : item.name })),
 )
 const groups = computed(() => (['needs', 'wants', 'savings'] as const).map((value) => ({ value, label: t(`categories.groups.${value}_long`) })))

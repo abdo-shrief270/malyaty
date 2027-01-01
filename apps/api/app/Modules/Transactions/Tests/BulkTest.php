@@ -134,11 +134,11 @@ it('asks the database little for each one', function (string $action, array $wit
         ->and(($count($transfer, 12) - $count($transfer, 2)) / 10)->toBeLessThanOrEqual($mostForTransfer);
 })->with([
     // Among them for each row: the change, its entry in the log, and what the change names newly. Then what the modules that
-    // use transactions ask under its lock, by an index: two holds, and Contacts whether a changed row pays a due.
-    ['post', [], 6, 7],
-    ['submit', [], 4, 6],
-    ['set_contact', ['contact_id' => fn () => contactOf($this->workspace)->id], 6, 9],
-    ['add_tags', ['tag_ids' => [fn () => tagOf($this->workspace, 'x')->id]], 8, 14],
+    // use transactions ask under its lock, by an index: four holds, and Contacts whether a changed row pays a due.
+    ['post', [], 8, 9],
+    ['submit', [], 6, 8],
+    ['set_contact', ['contact_id' => fn () => contactOf($this->workspace)->id], 8, 11],
+    ['add_tags', ['tag_ids' => [fn () => tagOf($this->workspace, 'x')->id]], 10, 16],
 ]);
 
 it('stops at the largest number of tags', function () {

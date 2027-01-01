@@ -224,6 +224,20 @@ describe('the page of one', () => {
     expect(view.get('due-invoice').attributes('href')).toMatch(/^\/en\/app\/invoices\/01/)
   })
 
+  it.each<[string, string, string[], string | null]>([
+    ['a loan', 'open-loan', ['people_ledger.view'], `/en/app/people/loans/${ids.dinner}`],
+    ['a loan, for who may not see it,', 'due-loan', [], null],
+    ['a shared expense', 'due-split', ['shared_expenses.view'], '/en/app/shared-expenses/01jsplit'],
+    ['a shared expense, for who may not see it,', 'due-split', [], null],
+  ])('leads to the record behind it: %s', async (name, link, keys, to) => {
+    const api = new ContactsApi([...data.allKeys, ...keys])
+    const due = data.dues.find((item) => item.id === ids.dinner)!
+    api.dues = [name.startsWith('a loan') ? { ...due, kind: 'loan' } : { ...due, kind: 'shared_expense', origin: { type: 'shared_expense', id: '01jsplit' } }]
+    const view = await openPage(of(due.id), api)
+    if (to) expect(view.get(link).attributes('href')).toBe(to)
+    else expect(view.has(link)).toBe(false)
+  })
+
   it('has nothing to change for who may only look', async () => {
     const view = await openPage(of(ids.dinner), viewer())
     expect(view.text('due-notes')).toBe('He pays on Sunday.')

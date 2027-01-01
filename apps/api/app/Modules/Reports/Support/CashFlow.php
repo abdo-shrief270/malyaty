@@ -10,6 +10,7 @@ use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Transactions\Models\Transaction;
+use App\Modules\Transactions\Models\TransactionLine;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
@@ -26,6 +27,9 @@ use Illuminate\Support\Facades\DB;
  * It says nothing about the hidden side of a transfer: it is made of balances and moves this member sees, and a worth that
  * only the hidden side knows is in none of them (movesWithoutWorth()).
  *
+ * What people lent, borrowed or paid back (NotCounted) is a pair of its own, `loans_in` and `loans_out`, by the lines that say
+ * so: the rest of such a transaction is income or an expense.
+ *
  * Moves between two of the accounts cancel out. The ones to and from any other account are numbers of their own.
  *
  * @phpstan-type Flow array<string, numeric-string>
@@ -36,9 +40,9 @@ use Illuminate\Support\Facades\DB;
 final class CashFlow
 {
     /** What changes the balances, by the sign it does it with. */
-    private const array SIGNS = ['opening_balances' => 1, 'income' => 1, 'expense' => -1, 'moved_in' => 1, 'moved_out' => -1];
+    private const array SIGNS = ['opening_balances' => 1, 'income' => 1, 'expense' => -1, 'loans_in' => 1, 'loans_out' => -1, 'moved_in' => 1, 'moved_out' => -1];
 
-    private const array NOTHING = ['opening_balances' => '0', 'income' => '0', 'expense' => '0', 'moved_in' => '0', 'moved_out' => '0'];
+    private const array NOTHING = ['opening_balances' => '0', 'income' => '0', 'expense' => '0', 'loans_in' => '0', 'loans_out' => '0', 'moved_in' => '0', 'moved_out' => '0'];
 
     /** The key of everything before the period. */
     private const string BEFORE = '';
@@ -48,6 +52,7 @@ final class CashFlow
         private readonly ExchangeRates $exchange,
         private readonly RatesOfDays $rates,
         private readonly Sums $sums,
+        private readonly NotCounted $notCounted,
     ) {}
 
     /**
@@ -132,8 +137,10 @@ final class CashFlow
     {
         $rows = ManyRows::read(fn () => $this->entries($period, $interval, $accountId)
             ->addSelect(['account_id', 'currency'])
-            ->selectRaw("sum(base_amount) filter (where type = 'income')::text as income")
-            ->selectRaw("sum(base_amount) filter (where type = 'expense')::text as expense")
+            ->selectRaw("sum(base_amount - handed) filter (where type = 'income')::text as income")
+            ->selectRaw("sum(base_amount - handed) filter (where type = 'expense')::text as expense")
+            ->selectRaw("sum(handed) filter (where type = 'income')::text as loans_in")
+            ->selectRaw("sum(handed) filter (where type = 'expense')::text as loans_out")
             ->selectRaw("sum(base_amount) filter (where type = 'transfer' and is_outside and not is_unpriced and direction = 'in')::text as moved_in")
             ->selectRaw("sum(base_amount) filter (where type = 'transfer' and is_outside and not is_unpriced and direction = 'out')::text as moved_out")
             ->selectRaw("sum(case direction when 'in' then amount else -amount end)::text as change")
@@ -144,7 +151,7 @@ final class CashFlow
         foreach ($rows as $row) {
             $bucket = (string) $row->bucket;
             $flows[$bucket] ??= self::NOTHING;
-            foreach (['income', 'expense', 'moved_in', 'moved_out'] as $kind) {
+            foreach (['income', 'expense', 'loans_in', 'loans_out', 'moved_in', 'moved_out'] as $kind) {
                 $flows[$bucket][$kind] = bcadd($flows[$bucket][$kind], Sums::read($row->{$kind}), 0);
             }
             $changes[$bucket][$row->account_id] = Sums::read($row->change);
@@ -192,7 +199,8 @@ final class CashFlow
 
     /**
      * The posted transactions in the accounts until the end of the period, with the bucket each is in (null before the
-     * period), whether it crosses the edge of the accounts, and whether its worth has to be kept from this member.
+     * period), how much of it only changed hands, whether it crosses the edge of the accounts, and whether its worth has to be kept
+     * from this member.
      */
     private function entries(Period $period, Interval $interval, ?string $accountId): QueryBuilder
     {
@@ -214,6 +222,13 @@ final class CashFlow
             );
         // An account has no transfers with itself, so with one account every transfer crosses the edge.
         $accountId !== null ? $transactions->selectRaw('true as is_outside') : $transactions->selectRaw("{$isSeen} is not true as is_outside", [$userId]);
+
+        $notCounted = $this->notCounted->ids();
+        $notCounted === [] ? $transactions->selectRaw('0 as handed') : $transactions
+            ->leftJoinSub(
+                TransactionLine::query()->whereIn('category_id', $notCounted)->groupBy('transaction_id')->select('transaction_id')->selectRaw('sum(base_amount) as amount')->toBase(),
+                'handed_over', 'handed_over.transaction_id', '=', 'transactions.id',
+            )->selectRaw('coalesce(handed_over.amount, 0) as handed');
 
         return DB::query()->fromSub($transactions, 'entries')->select('bucket');
     }

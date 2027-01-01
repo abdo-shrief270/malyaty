@@ -18,6 +18,9 @@ export const ids = {
   oldTaxi: id(11),
   salary: id(20),
   bonus: id(21),
+  lent: id(30),
+  paidForOthers: id(31),
+  borrowed: id(32),
   eid: id(40),
   aswan: id(41),
   work: id(42),
@@ -33,6 +36,7 @@ const category = (own: string, name: string, changes: Partial<Category> = {}): C
   color: null,
   budget_group: null,
   system_key: null,
+  is_counted: true,
   is_archived: false,
   sort: 1,
   can: all,
@@ -57,6 +61,14 @@ export const categories: Category[] = [
   category(ids.other, 'Other expenses', { sort: 5 }),
   category(ids.salary, 'Salary', { kind: 'income', icon: 'banknote', color: '#0B6B45' }),
   category(ids.bonus, 'Bonuses', { kind: 'income', parent_id: ids.salary, icon: 'sparkles' }),
+]
+
+const apart = { is_counted: false, can: system }
+/** Money that only changes hands: the app records in them, nobody chooses them. */
+export const uncounted: Category[] = [
+  category(ids.lent, 'Lent', { icon: 'hand-coins', system_key: 'loan_lent', sort: 6, ...apart }),
+  category(ids.paidForOthers, 'Paid for others', { system_key: 'paid_for_others', sort: 7, ...apart }),
+  category(ids.borrowed, 'Borrowed', { kind: 'income', system_key: 'loan_borrowed', sort: 8, ...apart }),
 ]
 
 const tag = (own: string, name: string): Tag => ({ id: own, name, can: { update: true, delete: true }, created_at: '2026-12-01T08:00:00Z' })
