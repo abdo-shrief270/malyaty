@@ -188,6 +188,7 @@ it('says the same as a slow recount, whatever is bought, paid, taken back or rec
         $last = array_last($expected);
         expect($shown['used']['amount'])->toBe(max(-balanceOf($card), 0))->and($shown['to_pay']['amount']['amount'] ?? 0)->toBe($last === null ? 0 : max($last[1], 0) - $last[3]);
     }
+    ksort($remembered);
     expect(Tenants::within($this->workspace, fn () => CardStatement::query()->whereNotNull('settled_balance_amount')->orderBy('period_end_on')->pluck('settled_balance_amount', 'period_end_on')->all()))->toBe($remembered);
     Transactions::assertBalanced($this->workspace);
 })->with([1, 2, 3, 4, 5, 6]);
