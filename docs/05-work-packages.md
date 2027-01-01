@@ -145,7 +145,7 @@ progress together (within the concurrency limit).
 
 Of 201 the salaries, other income, expenses, subscriptions
 and variable bills are built (API, web, phone), ahead of the launch. Loans with interest, gam'eya,
-card installments, early settlement and reminders are not.
+card installments and early settlement are not. Reminders came with 603.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|

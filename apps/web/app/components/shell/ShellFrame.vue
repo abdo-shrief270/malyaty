@@ -3,7 +3,7 @@
 // stacks above the content and its navigation folds behind a "Menu" button (docs/06 section 6, "Side navigation").
 // The product (/app) and the admin panel (/admin) both build their layout from it.
 //
-// Slots: `brand` (logo, always visible), `nav` (everything that folds away on a phone), `banner` (full-width
+// Slots: `brand` (logo, always visible), `actions` (small controls at the end of the same line), `nav` (everything that folds away on a phone), `banner` (full-width
 // notices above the content, such as the impersonation banner), default (the page).
 const { t } = useI18n()
 const route = useRoute()
@@ -23,17 +23,20 @@ watch(() => route.fullPath, () => (open.value = false))
     <aside class="bg-surface p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[240px] lg:shrink-0 lg:flex-col lg:overflow-y-auto">
       <div class="flex items-center justify-between gap-3">
         <slot name="brand" />
-        <button
-          type="button"
-          class="touch-area inline-flex min-h-10 items-center gap-[7px] rounded-full border border-transparent bg-quiet px-3.5 text-button text-ink lg:hidden"
-          :aria-expanded="open"
-          :aria-controls="navId"
-          data-testid="menu-button"
-          @click="open = !open"
-        >
-          <UiIcon :name="open ? 'x' : 'menu'" :size="20" />
-          {{ t('shell.menu') }}
-        </button>
+        <div class="flex items-center gap-2">
+          <slot name="actions" />
+          <button
+            type="button"
+            class="touch-area inline-flex min-h-10 items-center gap-[7px] rounded-full border border-transparent bg-quiet px-3.5 text-button text-ink lg:hidden"
+            :aria-expanded="open"
+            :aria-controls="navId"
+            data-testid="menu-button"
+            @click="open = !open"
+          >
+            <UiIcon :name="open ? 'x' : 'menu'" :size="20" />
+            {{ t('shell.menu') }}
+          </button>
+        </div>
       </div>
       <div :id="navId" class="mt-4 flex-1 flex-col gap-3 lg:flex" :class="open ? 'flex' : 'hidden'">
         <slot name="nav" />

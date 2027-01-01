@@ -24,6 +24,7 @@ use App\Modules\Invoicing\Models\InvoiceSettings;
 use App\Modules\Invoicing\Support\Parties;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Notifications\Models\NotificationPreference;
 use App\Modules\Projects\Models\Milestone;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Scheduled\Models\ScheduledItem;
@@ -106,6 +107,22 @@ final class WorkspaceExport
         }
         $this->chats($user, $folder);
         $this->insights($user, $folder);
+        $this->notificationPreferences($user, $folder);
+    }
+
+    /** What they chose to be told about here. What they never changed has the default and is not in it. */
+    private function notificationPreferences(User $user, string $folder): void
+    {
+        $chosen = NotificationPreference::query()->where('user_id', $user->id)->orderBy('event_key')->get()
+            ->filter(fn (NotificationPreference $row): bool => $row->channels !== [] || $row->days_before !== null);
+        if ($chosen->isEmpty()) {
+            return;
+        }
+        $csv = $this->csv($folder, 'notification_preferences', ['kind', 'push', 'email_channel', 'days_before']);
+        foreach ($chosen as $row) {
+            $csv->add([$row->event_key, $row->channels['push'] ?? null, $row->channels['email'] ?? null, $row->days_before]);
+        }
+        $csv->close();
     }
 
     /**

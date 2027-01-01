@@ -5,7 +5,9 @@
 # table and no id of its own: `/loans/{id}` takes the id of the due. So:
 #   - it is paid back at `POST /dues/{id}/settle`, all of it or a part, like every due;
 #   - its title, day, amount and notes are changed at `PATCH /dues/{id}`. Contact, direction and currency are not, once it has
-#     a transaction (`409 loan_is_recorded`): cancel it and record it again;
+#     a transaction (`409 loan_is_recorded`): cancel it and record it again. The amount is that of the debt alone: changing it
+#     moves no money, so the transaction and the balance stay as they were recorded;
+#   - while its transaction stands it is not deleted at `DELETE /dues/{id}` (`409 due_in_use`, module `people_ledger`): cancel it;
 #   - it is in the lists of dues, the balances of contacts and the calendar.
 #
 # Neither income nor spending. The transaction of a loan and what is paid back go to categories that do not count

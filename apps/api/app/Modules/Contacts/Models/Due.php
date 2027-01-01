@@ -3,6 +3,7 @@
 namespace App\Modules\Contacts\Models;
 
 use App\Modules\Attachments\Concerns\HasAttachments;
+use App\Modules\Contacts\Support\DueHolds;
 use App\Modules\Kernel\Concerns\BelongsToWorkspace;
 use App\Modules\Kernel\Concerns\HasUlid;
 use App\Modules\Kernel\Money\Money;
@@ -107,6 +108,9 @@ class Due extends Model
 
     protected $attributes = ['settled_amount' => 0, 'status' => self::OPEN];
 
+    /** @var array<string, string>|null what DueHolds found, by module */
+    private ?array $holds = null;
+
     /**
      * @return array<string, string>
      */
@@ -183,6 +187,30 @@ class Due extends Model
     public function hasOrigin(): bool
     {
         return $this->origin_type !== null;
+    }
+
+    /**
+     * @internal filled by DueHolds::load()
+     *
+     * @param  array<string, string>  $holds
+     */
+    public function rememberHolds(array $holds): void
+    {
+        $this->holds = $holds;
+    }
+
+    /**
+     * Why it is not deleted, by the module that says so.
+     *
+     * @return array<string, string>
+     */
+    public function holds(): array
+    {
+        if ($this->holds === null) {
+            app(DueHolds::class)->load([$this]);
+        }
+
+        return $this->holds ?? [];
     }
 
     /**

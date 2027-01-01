@@ -88,6 +88,7 @@ String contactsFailureMessage(AppStrings strings, Object error, [Tried tried = T
     'due_has_origin' => strings.t('dues.error.has_origin'),
     'loan_is_recorded' => strings.t('dues.error.loan_is_recorded'),
     'loan_is_taken_back' => strings.t('dues.error.loan_is_taken_back'),
+    'due_in_use' => strings.t('dues.error.held'),
     'due_busy' => strings.t('dues.error.busy'),
     'due_cancelled' => strings.t('dues.error.cancelled'),
     'due_changed' => strings.t('dues.error.changed'),

@@ -23,6 +23,8 @@ const rows = computed(() =>
   (data.value?.rows ?? []).flatMap((row) => {
     // Cost centers have no page yet that says what they are called.
     if (row.type === 'cost_center') return []
+    // Nor has a project for who may not see projects, or while they are off.
+    if (row.type === 'project' && !can('projects.view')) return []
     const name = row.category?.name ?? (row.type === 'budget_group' ? t(`budgets.groups.${row.id as BudgetGroupKey}`) : (names.nameOf(row.id) ?? t('budgets.projects.unnamed')))
     const isSavings = row.type === 'budget_group' && row.id === 'savings'
     const standing = isSavings ? 'fine' : standingOf(row, row.thresholds_passed)

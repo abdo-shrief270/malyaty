@@ -10,7 +10,7 @@ use App\Modules\Contacts\ContactsServiceProvider;
 return [
     'key' => 'contacts',
     'core' => true,
-    'requires' => ['tenancy', 'attachments'],
+    'requires' => ['tenancy', 'attachments', 'notifications'],
     'permissions' => [
         // `update` and `delete` reach the member's own ones only; `manage` makes that everybody's.
         'contacts.view',

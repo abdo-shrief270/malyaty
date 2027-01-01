@@ -272,6 +272,8 @@ const Map<String, String> contactsEn = {
   'dues.error.has_payments': 'Part of this amount is paid, or a payment waits. So it cannot be cancelled or deleted, and the contact, the currency and who owes stay as they are.',
   'dues.error.loan_is_recorded': 'This loan is recorded in an account, so its person, its direction and its currency stay as they are. Cancel the loan and record it again.',
   'dues.error.loan_is_taken_back': 'The transaction of this loan is cancelled, so the loan stays cancelled. If the money did move, record the loan again.',
+  'dues.error.held':
+      'This is a loan that moved money in an account, so it is not deleted. Cancel the loan on its own page instead.',
   'dues.error.has_origin': 'This amount comes from another record. Change it there.',
 
   // What the activity log says was done

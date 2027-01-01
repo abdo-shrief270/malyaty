@@ -12,6 +12,7 @@ import '../features/scheduled/scheduled_feature.dart';
 import '../features/ai/ai_feature.dart';
 import '../features/assistant/assistant_feature.dart';
 import '../features/onboarding/onboarding_feature.dart';
+import '../features/notifications/notifications_feature.dart';
 import '../features/people_ledger/people_ledger_feature.dart';
 import '../features/shared_expenses/shared_expenses_feature.dart';
 import '../features/goals/goals_feature.dart';
@@ -46,6 +47,7 @@ final List<Feature> featureRegistry = [
   aiFeature,
   assistantFeature,
   onboardingFeature,
+  notificationsFeature,
   peopleLedgerFeature,
   sharedExpensesFeature,
   goalsFeature,

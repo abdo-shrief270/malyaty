@@ -1,0 +1,432 @@
+# Notifications and reminders (WP-603): in the app, on a device (push) and by email.
+#
+# A notification belongs to one member of one workspace. The API stores what it is about and makes the text when it is read or
+# sent, for that person and at that moment: what they may not see any more has no name, amount or target (`is_available: false`).
+#
+# A core module: always on, for everybody with a workspace, without a permission of its own. Nobody sees somebody else's.
+#
+# Channels: the list in the app has everything and cannot be switched off. `push` and `email` are chosen for each kind. Push and
+# email go out between 9:00 and 21:00 of the workspace. Emails of one morning are one email. A push text never has an amount.
+#
+# Push devices belong to a person, not to a workspace, and end with the session or token that registered them. In a browser where
+# the person did not choose to stay signed in, that is when the session has run out (`is_lasting`).
+openapi: 3.1.0
+info:
+  title: Notifications
+  version: 1.0.0
+paths:
+  /notifications:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listNotifications
+      summary: The caller's notifications in this workspace, the newest first
+      description: Cursor-paginated. They are kept for 90 days.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { name: "filter[unread]", in: query, required: false, description: "Only the ones not read yet.", schema: { type: string, enum: ["true", "false"] } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+                  meta:
+                    type: object
+                    required: [next_cursor, unread]
+                    additionalProperties: false
+                    properties:
+                      next_cursor: { type: [string, "null"] }
+                      unread: { type: integer, minimum: 0, description: "All that are not read, not only those of this page." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /notifications/summary:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showNotificationsSummary
+      summary: How many are not read, for the bell
+      description: Cheap. Ask when the app opens or comes back to the front, and at most once a minute.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [unread]
+                    additionalProperties: false
+                    properties:
+                      unread: { type: integer, minimum: 0 }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /notifications/{id}/read:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: readNotification
+      summary: Mark one as read
+      description: Again changes nothing. While support acts as the member the answer is the same and nothing is marked.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: "#/components/schemas/Notification" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /notifications/read-all:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: readAllNotifications
+      summary: Mark all as read, up to the newest one the caller has seen
+      description: What came after `up_to` stays unread. Without it every one is marked.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                up_to: { type: string, description: "The id of the first one in the list." }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [unread]
+                    additionalProperties: false
+                    properties:
+                      unread: { type: integer, minimum: 0, description: "What is left." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /notification-preferences:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showNotificationPreferences
+      summary: What the caller is told about in this workspace, and how
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/NotificationPreferencesResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      operationId: updateNotificationPreferences
+      summary: Change some of it
+      description: >-
+        Send only what changes. A group that is not named stays as it is. `403 impersonation_forbidden` while support acts as the member.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                groups:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [key]
+                    additionalProperties: false
+                    properties:
+                      key: { type: string }
+                      push: { type: boolean }
+                      email: { type: boolean }
+                days_before: { type: integer, enum: [1, 2, 3, 7] }
+                digests:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    weekly: { type: boolean }
+                    monthly: { type: boolean }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/NotificationPreferencesResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /push-config:
+    get:
+      operationId: showPushConfig
+      summary: What a client needs to ask for push on this device
+      description: Needs no workspace. A part is null when the service has not been set up; then do not offer it.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [web, fcm]
+                    additionalProperties: false
+                    properties:
+                      web:
+                        type: [object, "null"]
+                        required: [public_key]
+                        additionalProperties: false
+                        properties:
+                          public_key: { type: string, description: "The VAPID key, base64url, for `applicationServerKey`." }
+                      fcm:
+                        type: [object, "null"]
+                        description: What Firebase calls its options. None of it is secret.
+                        required: [project_id, sender_id, api_key, android_app_id, ios_app_id]
+                        additionalProperties: false
+                        properties:
+                          project_id: { type: string }
+                          sender_id: { type: string }
+                          api_key: { type: string }
+                          android_app_id: { type: [string, "null"] }
+                          ios_app_id: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /push-devices:
+    get:
+      operationId: listPushDevices
+      summary: Where the caller gets push
+      description: Needs no workspace.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/PushDevice" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    post:
+      operationId: registerPushDevice
+      summary: Get push on this device
+      description: >-
+        Needs no workspace. Send it again when the address, the language or the session changed, and not at every start: a device
+        that somebody removed in the list of another one would come back. The same address is kept once, and one that another
+        account had moves to the caller. It ends when this session or token ends.
+        `403 impersonation_forbidden` while support acts as the user, and `403 forbidden` for a token that is no signed-in device.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  description: "A browser: what `PushSubscription.toJSON()` gives."
+                  required: [kind, endpoint, keys, language]
+                  additionalProperties: false
+                  properties:
+                    kind: { const: web }
+                    endpoint: { type: string, maxLength: 1000, description: "https, at a known push service; else `422` on `endpoint`." }
+                    keys:
+                      type: object
+                      required: [p256dh, auth]
+                      additionalProperties: false
+                      properties:
+                        p256dh: { type: string, maxLength: 200 }
+                        auth: { type: string, maxLength: 100 }
+                    language: { type: string, enum: [ar, en] }
+                - type: object
+                  description: The phone app.
+                  required: [kind, token, language]
+                  additionalProperties: false
+                  properties:
+                    kind: { const: fcm }
+                    token: { type: string, maxLength: 1000 }
+                    language: { type: string, enum: [ar, en] }
+      responses:
+        "200":
+          description: The device, new or known already.
+          content: { application/json: { schema: { $ref: "#/components/schemas/PushDeviceResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`push_unavailable`: this kind is not set up on the server."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /push-devices/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    delete:
+      operationId: removePushDevice
+      summary: No push on this device any more
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: "Removed." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /push-devices/{id}/test:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: testPushDevice
+      summary: Send a try to one device
+      description: At once, whatever the time. At most 5 an hour. `202` says that it is on its way, not that it arrived.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "202": { description: "On its way." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+components:
+  schemas:
+    Notification:
+      type: object
+      required: [id, type, icon, tone, title, body, amount, target, is_available, created_at, read_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        type: { type: string, description: "Such as `scheduled.due`. More will come: show one you do not know like any other." }
+        icon: { type: string, description: "A name of the outline icon set, as in the navigation: `calendar-clock`, `hand-coins`, `file-text`, `paperclip`, `gauge`, `chart-pie`. A client without it shows `bell`." }
+        tone: { type: string, enum: [neutral, positive, attention], description: "`attention`: something is late, could not be recorded, or a limit is all used. `positive`: money came." }
+        title: { type: string, description: "In the language of the request, without an amount: \"Rent is due today\"." }
+        body: { type: [string, "null"], description: "A second line. No amount either." }
+        amount:
+          description: Shown beside the title, and hidden with all other amounts. Null when there is none.
+          oneOf:
+            - { $ref: "#/components/schemas/Money" }
+            - { type: "null" }
+        target:
+          description: What opens. Null when there is nothing to open, or not for the caller any more.
+          type: [object, "null"]
+          required: [kind, id]
+          additionalProperties: false
+          properties:
+            kind: { type: string, description: "`scheduled_item`, `due`, `invoice`, `transaction`, `account`, `contact`, `project`, `budget_month`. Ignore one you do not know." }
+            id:
+              type: string
+              pattern: "^([0-9a-z]{26}|[0-9]{4}-(0[1-9]|1[0-2]))$"
+              description: >-
+                A ULID. For `budget_month` the month of the plan, `2026-12`, as in `GET /budgets/status?month=`: it shows the limits, envelopes or parts
+                that held then, and the limits of projects.
+        is_available: { type: boolean, description: "False when the caller may not see it any more or it is gone. The title says so." }
+        created_at: { type: string, format: date-time }
+        read_at: { type: [string, "null"], format: date-time }
+    NotificationPreferencesResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data:
+          type: object
+          required: [groups, days_before, hours, digests, email]
+          additionalProperties: false
+          properties:
+            groups:
+              type: array
+              description: What the member can be told about now, in order. What a module that is off or a missing permission rules out is not in it.
+              items:
+                type: object
+                required: [key, name, description, push, email]
+                additionalProperties: false
+                properties:
+                  key: { type: string, description: "`scheduled_soon`, `scheduled_due`, `scheduled_posted`, `dues`, `invoices`, `attachments`, `budgets`; more will come." }
+                  name: { type: string, description: "In the language of the request." }
+                  description: { type: string }
+                  push: { type: boolean }
+                  email: { type: boolean }
+            days_before: { type: integer, enum: [1, 2, 3, 7], description: "How long before a day a reminder comes." }
+            hours:
+              type: object
+              description: Push and email go out between these hours of the workspace.
+              required: [from, to]
+              additionalProperties: false
+              properties:
+                from: { type: string, examples: ["09:00"] }
+                to: { type: string, examples: ["21:00"] }
+            digests:
+              type: object
+              description: Summaries by email.
+              required: [weekly, monthly]
+              additionalProperties: false
+              properties:
+                weekly: { type: boolean }
+                monthly: { type: boolean }
+            email:
+              type: object
+              required: [is_verified]
+              additionalProperties: false
+              properties:
+                is_verified: { type: boolean, description: "Without it no email is sent: lead to confirming the address." }
+    PushDevice:
+      type: object
+      required: [id, kind, name, is_current, is_lasting, created_at, last_used_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        kind: { type: string, enum: [web, fcm] }
+        name: { type: string, description: "As in the list of devices: \"Chrome, Android\"." }
+        is_current: { type: boolean, description: "This session or token registered it." }
+        is_lasting: { type: boolean, description: "False in a browser where the person did not choose to stay signed in: push comes only while they are signed in, and stops when the session has run out. Say so." }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: [string, "null"], format: date-time, description: "When something was last sent to it." }
+    PushDeviceResponse:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/PushDevice" }

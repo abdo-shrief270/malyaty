@@ -43,6 +43,12 @@ const whyNot = computed(() => {
   return shown.value.transaction?.is_hidden ? 'hidden' : null
 })
 
+/** What moved, when the amount that is owed was changed after that. */
+const moved = computed(() => {
+  const transaction = shown.value?.transaction
+  return transaction?.amount && transaction.status === 'posted' && transaction.amount.amount !== due.value!.amount.amount ? transaction.amount : null
+})
+
 // --- a mistake ----------------------------------------------------------------------------------------------------------
 const askOpen = ref(false)
 const ask = useFormSubmit()
@@ -127,6 +133,7 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
                 <NuxtLink v-else :to="localePath(`/app/transactions/${shown.transaction.transaction_id}`)" class="inline-flex min-h-11 items-center font-semibold text-primary hover:text-primary-strong" data-testid="loan-transaction"><bdi>{{ shown.transaction.account!.name }}</bdi></NuxtLink>
               </dd>
             </div>
+            <p v-if="moved" class="py-3 text-muted" data-testid="loan-moved">{{ t(`people.loan.moved.${shown.direction}`, { amount: isolate(formatMoney(moved.amount, moved.currency, locale)) }) }}</p>
             <div v-if="shown.transaction?.occurred_on" :class="rowClasses">
               <dt class="text-muted">{{ t('people.lend.day') }}</dt>
               <dd>{{ formatDate(shown.transaction.occurred_on, locale) }}</dd>

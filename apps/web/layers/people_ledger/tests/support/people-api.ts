@@ -65,7 +65,7 @@ export class PeopleApi extends SettleApi {
     if (!contact) return fail(422, 'validation_failed', { fields: { contact_id: ['This contact was not found.'] } })
     if (this.needsApproval && input.account_id) return fail(409, 'loan_needs_approval')
     const isLent = input.direction === 'lent'
-    const due: Due = { ...data.dues('en')[0]!, id: this.ownId('lon'), contact: { id: contact.id, name: contact.name }, direction: isLent ? 'receivable' : 'payable', title: isLent ? 'Money lent' : 'Money borrowed', amount: input.amount, settled: { ...input.amount, amount: 0 }, remaining: input.amount, waiting: { ...input.amount, amount: 0 }, status: 'open', due_on: input.due_on ?? null, notes: input.notes ?? null, payments: [], can: { update: true, cancel: true, delete: true, settle: true } }
+    const due: Due = { ...data.dues('en')[0]!, id: this.ownId('lon'), contact: { id: contact.id, name: contact.name }, direction: isLent ? 'receivable' : 'payable', title: isLent ? 'Money lent' : 'Money borrowed', amount: input.amount, settled: { ...input.amount, amount: 0 }, remaining: input.amount, waiting: { ...input.amount, amount: 0 }, status: 'open', due_on: input.due_on ?? null, notes: input.notes ?? null, payments: [], can: { update: true, cancel: true, delete: !input.account_id, settle: true } }
     this.put(due)
     if (input.account_id) {
       const account = this.accounts.find((item) => item.id === input.account_id)!

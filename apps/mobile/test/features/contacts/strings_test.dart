@@ -90,7 +90,7 @@ void main() {
     final codes = RegExp(r'`(?:409 )?((?:contact|due)_(?:in|has)_[a-z]+)`')
         .allMatches(contract)
         .map((m) => m.group(1)!);
-    expect(codes.toSet(), {'contact_in_use', 'due_has_payments', 'due_has_origin'});
+    expect(codes.toSet(), {'contact_in_use', 'due_has_payments', 'due_has_origin', 'due_in_use'});
     for (final language in ['ar', 'en']) {
       final said = {
         for (final code in {
@@ -105,7 +105,7 @@ void main() {
             ConflictFailure(code: code, message: 'From the API.'),
           ),
       };
-      expect(said, hasLength(7));
+      expect(said, hasLength(8));
       expect(said, isNot(contains('From the API.')));
     }
   });
