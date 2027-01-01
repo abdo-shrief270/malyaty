@@ -1,0 +1,250 @@
+# Branches of a company (WP-207). The module `branches`: only in a business workspace, and off in a new one.
+#
+# The whole workspace shares them; there are no private ones. Rights: `branches.view` reads, `branches.create` adds, `branches.update` and
+# `branches.delete` reach what the caller made, with `branches.manage` everything. Each branch says in `can` what the caller may do with it.
+#
+# A transaction belongs to one branch or to none: `branch_id` of the whole transaction (transactions.yaml), not of a line. `GET /transactions`
+# filters by it. An account can belong to one branch as well. That only says whose account it is: nothing that is recorded gets the branch by
+# itself, and moving the account changes nothing that was recorded. A client that records fills in the branch of the chosen account and sends it.
+#
+# The numbers are posted income and expenses the caller may see, in the base currency. Transfers are in none of them, and neither is money that
+# only changes hands (reports.yaml). A private transaction counts for its owner only, so TWO MEMBERS CAN GET DIFFERENT NUMBERS.
+openapi: 3.1.0
+info:
+  title: Branches
+  version: 1.0.0
+paths:
+  /branches:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listBranches
+      summary: All branches
+      description: >-
+        Needs `branches.view`. Not paged: a workspace has at most 100. The oldest first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: "filter[is_archived]"
+          in: query
+          required: false
+          description: Without it the list has both. A picker asks for `false`.
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/BranchListResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createBranch
+      summary: Add a branch
+      description: >-
+        Needs `branches.create`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/BranchInput" }
+                - { type: object, required: [name] }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/BranchResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: >-
+            `branch_limit_reached` (`details.limit`): there are 100.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /branches/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    patch:
+      operationId: updateBranch
+      summary: Change, archive or bring back a branch
+      description: >-
+        Needs `branches.update`, on one the caller made, or `branches.manage`. Send only what changes. An archived one keeps what it has and takes nothing new
+        (`422` on `branch_id` of a transaction).
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/BranchInput" }
+                - { type: object, properties: { is_archived: { type: boolean } } }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/BranchResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteBranch
+      summary: Delete a branch nothing points at
+      description: >-
+        Needs `branches.delete`, on one the caller made, or `branches.manage`. Not when a transaction or an account belongs to it, also one the caller
+        cannot see. Archive it instead.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `branch_in_use`: something belongs to it. The answer does not say what.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /branches/{id}/accounts:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    put:
+      operationId: setBranchAccounts
+      summary: Say which accounts belong to a branch
+      description: >-
+        Needs the right to update the branch, and `accounts.update` for every account that comes or goes (`403` otherwise). These are all its
+        accounts as far as the caller sees them: one that is left out belongs to no branch any more, one that belonged to another branch leaves it,
+        and a private account of somebody else stays where it is. What was recorded stays as it is.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [account_ids]
+              properties:
+                account_ids: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/Ulid" }, description: Can be empty. }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/BranchResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `branch_is_archived`: it takes no new accounts.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /branches/summary:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showBranchesSummary
+      summary: Income and expenses of every branch
+      description: >-
+        Needs `branches.view` and `transactions.view`. An archived branch is in it when something was recorded for it in the period. With `without` the
+        branches add up to all income and expenses.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Both or neither. This month when they are left out. At most five years.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/BranchesSummaryResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  schemas:
+    BranchInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 150 }
+        code: { type: [string, "null"], maxLength: 20, description: "A short name of their own, such as \"MAD\". No other branch has it, whatever the case." }
+    Branch:
+      type: object
+      required: [id, name, code, is_archived, accounts, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        code: { type: [string, "null"] }
+        is_archived: { type: boolean }
+        accounts:
+          type: array
+          description: Those the caller sees, archived ones too. Empty without `accounts.view`.
+          items:
+            type: object
+            required: [id, name, is_archived]
+            additionalProperties: false
+            properties:
+              id: { $ref: "#/components/schemas/Ulid" }
+              name: { type: string }
+              is_archived: { type: boolean }
+        can:
+          type: object
+          required: [update, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean }
+        created_at: { type: string, format: date-time }
+    BranchResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Branch" }
+    BranchListResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Branch" } }
+    BranchFlow:
+      type: object
+      required: [in, out, net]
+      additionalProperties: false
+      properties:
+        in: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Income. }
+        out: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Expenses, as a number above zero." }
+        net: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "`in` less `out`. Can be below zero." }
+    BranchesSummary:
+      type: object
+      required: [period, branches, without]
+      additionalProperties: false
+      properties:
+        period:
+          type: object
+          required: [from, to]
+          additionalProperties: false
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        branches:
+          type: array
+          items:
+            type: object
+            required: [branch, flow]
+            additionalProperties: false
+            properties:
+              branch: { $ref: "#/components/schemas/Branch" }
+              flow: { $ref: "#/components/schemas/BranchFlow" }
+        without: { allOf: [{ $ref: "#/components/schemas/BranchFlow" }], description: What was recorded for no branch. }
+    BranchesSummaryResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/BranchesSummary" }
