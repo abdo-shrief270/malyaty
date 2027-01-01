@@ -107,23 +107,12 @@ class PlanFigure extends StatelessWidget {
 
 /// A card on `surface` with a title.
 class PlanCard extends StatelessWidget {
-  const PlanCard({
-    super.key,
-    this.title,
-    this.note,
-    this.actionLabel,
-    this.onAction,
-    this.actionKey,
-    required this.children,
-  });
+  const PlanCard({super.key, this.title, this.note, required this.children});
 
   final String? title;
 
   /// Beside the title, or under it where there is no room.
   final String? note;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-  final Key? actionKey;
   final List<Widget> children;
 
   @override
@@ -149,14 +138,6 @@ class PlanCard extends StatelessWidget {
                       child: Semantics(header: true, child: Text(title, style: AppText.sectionTitle)),
                     ),
                     if (note != null) Text(note!, style: AppText.caption),
-                    if (actionLabel != null)
-                      AppButton(
-                        key: actionKey,
-                        label: actionLabel!,
-                        kind: AppButtonKind.text,
-                        expand: false,
-                        onPressed: onAction,
-                      ),
                   ],
                 ),
               ),
@@ -178,6 +159,27 @@ class PlanInset extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding),
     child: child,
+  );
+}
+
+/// A way to somewhere else, as the last line of a [PlanCard]. Its words start where the others do.
+class PlanLink extends StatelessWidget {
+  const PlanLink({super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: TextButton(
+      style: TextButton.styleFrom(
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding),
+        minimumSize: const Size(0, AppSpacing.touch),
+      ),
+      onPressed: onPressed,
+      child: Text(label, style: AppText.button.copyWith(color: AppColors.primary)),
+    ),
   );
 }
 

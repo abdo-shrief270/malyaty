@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
@@ -44,6 +45,7 @@ class BudgetsWidget extends ConsumerWidget {
               ? EmptyState(
                   message: context.t(canPlan ? 'budgets.widget.empty' : 'budgets.empty_member'),
                   actionLabel: canPlan ? context.t('budgets.start') : null,
+                  actionIcon: LucideIcons.gauge,
                   onAction: canPlan ? () => openBudgetSetup(context) : null,
                 )
               : _Plan(plan),

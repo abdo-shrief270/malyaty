@@ -210,6 +210,7 @@ class _NoPlan extends ConsumerWidget {
     return EmptyState(
       message: context.t(canPlan ? 'budgets.empty' : 'budgets.empty_member'),
       actionLabel: canPlan ? context.t('budgets.start') : null,
+      actionIcon: LucideIcons.gauge,
       onAction: canPlan ? () => unawaited(openBudgetSetup(context)) : null,
     );
   }

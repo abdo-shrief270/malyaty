@@ -228,7 +228,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
       context,
       title: context.t('budgets.projects.remove_title'),
       message: context.t('budgets.projects.remove_text'),
-      confirmLabel: context.t('common.delete'),
+      confirmLabel: context.t('budgets.projects.remove'),
       danger: true,
     );
     if (!confirmed || !mounted || _busy != null) return;
@@ -323,7 +323,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
                 const SectionGap(factor: 1.5),
                 AppButton(
                   key: const Key('project-limit-delete'),
-                  label: context.t('common.delete'),
+                  label: context.t('budgets.projects.remove'),
                   kind: AppButtonKind.danger,
                   icon: LucideIcons.trash2,
                   loading: _busy == 'delete',

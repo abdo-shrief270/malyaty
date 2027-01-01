@@ -311,18 +311,12 @@ class PartsPlan extends ConsumerWidget {
               const SizedBox(height: AppSpacing.sm),
               SpentRows(parts.withoutGroup, days: days),
               if (mayMark)
-                PlanInset(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AppButton(
-                      key: const Key('mark-categories'),
-                      label: context.t('budgets.percent.choose_groups'),
-                      kind: AppButtonKind.text,
-                      expand: false,
-                      onPressed: () => Navigator.of(context)
+                PlanLink(
+                  key: const Key('mark-categories'),
+                  label: context.t('budgets.percent.choose_groups'),
+                  onPressed: () =>
+                      Navigator.of(context)
                           .push(MaterialPageRoute<void>(builder: (_) => const OwnerGuard(child: CategoriesScreen()))),
-                    ),
-                  ),
                 ),
             ],
           ),
@@ -423,17 +417,10 @@ class _GroupCard extends ConsumerWidget {
             PlanInset(child: Text(context.t('budgets.percent.more', {'count': more}), style: AppText.caption)),
         ],
         if (isSavings && ref.watch(canProvider('goals.view')))
-          PlanInset(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton(
-                key: const Key('your-goals'),
-                label: context.t('budgets.percent.your_goals'),
-                kind: AppButtonKind.text,
-                expand: false,
-                onPressed: () => openGoals(context),
-              ),
-            ),
+          PlanLink(
+            key: const Key('your-goals'),
+            label: context.t('budgets.percent.your_goals'),
+            onPressed: () => openGoals(context),
           ),
       ],
     );

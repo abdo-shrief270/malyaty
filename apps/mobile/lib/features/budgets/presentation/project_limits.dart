@@ -80,9 +80,6 @@ class ProjectLimits extends ConsumerWidget {
       child: PlanCard(
         key: const Key('project-limits'),
         title: context.t('budgets.projects.title'),
-        actionKey: const Key('project-limit-add'),
-        actionLabel: canAdd ? context.t('budgets.projects.add_title') : null,
-        onAction: () => unawaited(_add(context)),
         children: [
           if (limits.isEmpty)
             PlanInset(
@@ -94,6 +91,22 @@ class ProjectLimits extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsetsDirectional.symmetric(vertical: AppSpacing.sm),
                 child: Text(context.t('budgets.projects.names_failed'), style: AppText.caption),
+              ),
+            ),
+          if (canAdd)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.cardPadding,
+                AppSpacing.md,
+                AppSpacing.cardPadding,
+                AppSpacing.xs,
+              ),
+              child: AppButton(
+                key: const Key('project-limit-add'),
+                label: context.t('budgets.projects.add_title'),
+                kind: AppButtonKind.secondary,
+                icon: LucideIcons.plus,
+                onPressed: () => unawaited(_add(context)),
               ),
             ),
         ],

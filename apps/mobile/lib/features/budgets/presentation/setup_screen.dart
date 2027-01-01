@@ -323,50 +323,42 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
         }),
       ),
     };
-    return PlanCard(
+    return Column(
       key: const Key('plan-parts'),
-      title: context.t('budgets.setup.targets'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PlanInset(child: Text(context.t('budgets.setup.targets_text'), style: AppText.caption)),
-        for (final group in BudgetGroup.values)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.cardPadding,
-              AppSpacing.lg,
-              AppSpacing.cardPadding,
-              0,
-            ),
-            child: _TargetField(
-              key: Key('target-${group.name}'),
-              label: context.t('budgets.setup.percent_of', {'name': context.t('budgets.groups.${group.name}')}),
-              initial: _draft.targets[group]!,
-              help: switch (percents[group]) {
-                final percent? when _draft.income.amount > 0 => context.t('budgets.setup.worth', {
-                  'amount': ref.watch(moneyFormatterProvider).format(percentPart(_draft.income, percent)),
-                }),
-                _ => null,
-              },
-              error: _checked && percents[group] == null
-                  ? context.t('budgets.setup.whole')
-                  : switch (_error) {
-                      final ValidationFailure failure => failure.first('targets.${group.name}'),
-                      _ => null,
-                    },
-              onChanged: (text) => setState(() => _draft.targets[group] = text),
-            ),
+        SectionTitle(title: context.t('budgets.setup.targets')),
+        Text(context.t('budgets.setup.targets_text'), style: AppText.caption),
+        for (final group in BudgetGroup.values) ...[
+          const SizedBox(height: AppSpacing.lg),
+          _TargetField(
+            key: Key('target-${group.name}'),
+            label: context.t('budgets.setup.percent_of', {'name': context.t('budgets.groups.${group.name}')}),
+            initial: _draft.targets[group]!,
+            help: switch (percents[group]) {
+              final percent? when _draft.income.amount > 0 => context.t('budgets.setup.worth', {
+                'amount': ref.watch(moneyFormatterProvider).format(percentPart(_draft.income, percent)),
+              }),
+              _ => null,
+            },
+            error: _checked && percents[group] == null
+                ? context.t('budgets.setup.whole')
+                : switch (_error) {
+                    final ValidationFailure failure => failure.first('targets.${group.name}'),
+                    _ => null,
+                  },
+            onChanged: (text) => setState(() => _draft.targets[group] = text),
           ),
+        ],
         const SizedBox(height: AppSpacing.lg),
-        PlanInset(
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              words,
-              key: const Key('percent-sum'),
-              style: AppText.button.copyWith(color: isFine ? AppColors.positive : AppColors.attention),
-            ),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            words,
+            key: const Key('percent-sum'),
+            style: AppText.button.copyWith(color: isFine ? AppColors.positive : AppColors.attention),
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
       ],
     );
   }
@@ -428,7 +420,6 @@ class _TargetFieldState extends State<_TargetField> {
     help: widget.help,
     error: widget.error,
     keyboardType: TextInputType.number,
-    leftToRight: true,
     onChanged: widget.onChanged,
   );
 }

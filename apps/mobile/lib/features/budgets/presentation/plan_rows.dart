@@ -10,7 +10,6 @@ import '../../currency/currency_feature.dart' show AmountField;
 import '../../projects/projects_feature.dart' show isolate;
 import '../domain/budget.dart';
 import '../domain/plan_draft.dart';
-import 'parts.dart';
 
 /// An amount for each category of the way that is chosen, with what was spent there last month. A row that was saved
 /// before and is taken out stays below the others until the plan is saved, so that it can be brought back.
@@ -46,53 +45,46 @@ class PlanRows extends ConsumerWidget {
     final rows = draft.rows;
     final out = draft.out;
     final way = draft.way.name;
-    return PlanCard(
+    return Column(
       key: ValueKey('plan-$way'),
-      title: context.t(draft.isLimits ? 'budgets.setup.limits' : 'budgets.setup.envelopes'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!draft.isLimits) PlanInset(child: Text(context.t('budgets.setup.envelopes_text'), style: AppText.caption)),
-        for (final (at, row) in rows.indexed) ...[
-          if (at > 0) const PlanInset(child: Divider()),
+        SectionTitle(title: context.t(draft.isLimits ? 'budgets.setup.limits' : 'budgets.setup.envelopes')),
+        if (!draft.isLimits) Text(context.t('budgets.setup.envelopes_text'), style: AppText.caption),
+        const SizedBox(height: AppSpacing.md),
+        for (final row in rows)
           // What is typed in one row stays there when another one is taken out.
           KeyedSubtree(key: ValueKey('$way-${row.category.id}'), child: _row(context, ref, row)),
-        ],
-        const SizedBox(height: AppSpacing.sm),
-        PlanInset(
-          child: AppButton(
-            key: const Key('add-category'),
-            label: context.t('budgets.setup.add'),
-            kind: AppButtonKind.secondary,
-            icon: LucideIcons.plus,
-            onPressed: () => _add(context),
-          ),
+        AppButton(
+          key: const Key('add-category'),
+          label: context.t('budgets.setup.add'),
+          kind: AppButtonKind.secondary,
+          icon: LucideIcons.plus,
+          onPressed: () => _add(context),
         ),
         if (out.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
-          PlanInset(
-            child: Text(
-              context.t(draft.isLimits ? 'budgets.setup.limits_out' : 'budgets.setup.envelopes_out'),
-              key: const Key('plan-out'),
-              style: AppText.caption,
-            ),
+          Text(
+            context.t(draft.isLimits ? 'budgets.setup.limits_out' : 'budgets.setup.envelopes_out'),
+            key: const Key('plan-out'),
+            style: AppText.caption,
           ),
           for (final row in out)
-            PlanInset(
-              child: Row(
-                spacing: AppSpacing.md,
-                children: [
-                  Expanded(child: Text(row.category.name, style: AppText.body)),
-                  AppButton(
-                    key: ValueKey('bring-back-${row.category.id}'),
-                    label: context.t('budgets.setup.bring_back'),
-                    kind: AppButtonKind.text,
-                    expand: false,
-                    onPressed: () {
-                      draft.bringBack(row);
-                      onChanged();
-                    },
-                  ),
-                ],
-              ),
+            Row(
+              spacing: AppSpacing.md,
+              children: [
+                Expanded(child: Text(row.category.name, style: AppText.body)),
+                AppButton(
+                  key: ValueKey('bring-back-${row.category.id}'),
+                  label: context.t('budgets.setup.bring_back'),
+                  kind: AppButtonKind.text,
+                  expand: false,
+                  onPressed: () {
+                    draft.bringBack(row);
+                    onChanged();
+                  },
+                ),
+              ],
             ),
         ],
       ],
@@ -110,14 +102,14 @@ class PlanRows extends ConsumerWidget {
         ? context.t('budgets.setup.last_month_none')
         : context.t('budgets.setup.last_month', {'amount': ref.watch(moneyFormatterProvider).format(spent)});
     // Beside the field, which has the name above it.
-    Widget beside(Widget child) => Padding(padding: const EdgeInsetsDirectional.only(top: 28), child: child);
+    Widget beside(Widget child) => Padding(padding: const EdgeInsetsDirectional.only(top: 30), child: child);
     return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.cardPadding, vertical: AppSpacing.md),
+      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.lg),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpacing.md,
         children: [
-          beside(CategoryIcon(icon: category.icon, color: category.color)),
+          beside(CategoryIcon(icon: category.icon, color: category.color, size: 32)),
           Expanded(
             child: isHidden && !row.isChanged && amount != null
                 ? _hidden(context, row, amount, about)
