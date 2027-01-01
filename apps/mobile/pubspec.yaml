@@ -31,6 +31,7 @@ dependencies:
   image_picker_platform_interface: ^2.11.2 # where that switch is found
   open_filex: ^5.0.0 # hands a PDF or an office file to another app
   path_provider: ^2.1.7 # the cache folder
+  speech_to_text: ^7.5.0 # the phone's own speech recognition, behind lib/features/ai/domain/speech.dart
 
 dev_dependencies:
   flutter_test:

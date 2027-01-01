@@ -9,6 +9,9 @@ import '../features/projects/projects_feature.dart';
 import '../features/time_tracking/time_tracking_feature.dart';
 import '../features/invoicing/invoicing_feature.dart';
 import '../features/scheduled/scheduled_feature.dart';
+import '../features/ai/ai_feature.dart';
+import '../features/assistant/assistant_feature.dart';
+import '../features/onboarding/onboarding_feature.dart';
 import 'feature.dart';
 
 // APPEND-ONLY. This is the one shared file a feature's work package touches (docs/05-work-packages.md).
@@ -36,4 +39,7 @@ final List<Feature> featureRegistry = [
   timeTrackingFeature,
   invoicingFeature,
   scheduledFeature,
+  aiFeature,
+  assistantFeature,
+  onboardingFeature,
 ];

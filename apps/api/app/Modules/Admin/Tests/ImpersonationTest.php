@@ -397,6 +397,7 @@ it('keeps the user\'s chats with Claude from support', function () {
 
     foreach ([
         ['GET', 'assistant/conversations'], ['GET', 'assistant/conversations/'.Str::ulid()], ['POST', 'assistant/conversations'],
+        ['GET', 'assistant/insights'], ['POST', 'assistant/insights'],
         ['POST', 'assistant/conversations/'.Str::ulid().'/messages'], ['DELETE', 'assistant/conversations/'.Str::ulid()], ['POST', 'assistant/actions/'.Str::ulid().'/confirm'],
     ] as [$method, $path]) {
         assertAnnounced(panelIn($workspace)->json($method, '/api/v1/'.$path, ['text' => 'Hi'])->assertApiError(403, 'impersonation_forbidden')->assertContract(), $method.' '.$path);

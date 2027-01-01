@@ -42,13 +42,18 @@
 	<!-- Face ID for the app lock (local_auth). Both languages in one text: the project has no InfoPlist.strings. -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>نستخدم الوجه لفتح قفل التطبيق. Face ID unlocks the app.</string>
-	<!-- Photos of receipts (image_picker). No microphone text: the app takes no videos. -->
+	<!-- Speaking to Claude instead of typing (speech_to_text). -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>نستخدم الميكروفون لتتحدث بدل الكتابة عندما تضغط على زره. The microphone is used when you tap it, to speak instead of typing.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>يحوّل هاتفك ما تقوله إلى كلمات تراها قبل إرسالها. Your phone turns what you say into words, which you see before you send them.</string>
+	<!-- Photos of receipts (image_picker). -->
 	<key>NSCameraUsageDescription</key>
-	<string>نستخدم الكاميرا لتصوير الإيصالات والمستندات التي ترفقها. The camera takes photos of the receipts and documents you attach.</string>
+	<string>نستخدم الكاميرا لتصوير الإيصالات والمستندات التي ترفقها أو ترسلها إلى Claude. The camera takes photos of the receipts and documents you attach or send to Claude.</string>
 	<!-- Never asked: iOS hands over only the photos somebody picks. The App Store wants the text all the same, because
 	     image_picker can ask. -->
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>نستخدم الصور التي تختارها فقط لإرفاقها. Only the photos you choose are used, to attach them.</string>
+	<string>نستخدم الصور التي تختارها فقط، لإرفاقها أو لإرسالها إلى Claude. Only the photos you choose are used, to attach them or to send them to Claude.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

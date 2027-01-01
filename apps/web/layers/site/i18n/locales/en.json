@@ -100,7 +100,7 @@
             "money": "What you record: accounts and balances, transactions, categories, notes, and money owed.",
             "people": "People you add as contacts: a name, and a phone number, email address or notes if you write them. Add only what you need, and only what you may share.",
             "files": "Files you attach, such as receipts. A photo can hold the place where it was taken. Remove that first if you do not want us to keep it.",
-            "chats": "Your chats with Claude, if you use it, and what it prepared for you in them. Only you can read them.",
+            "chats": "Your chats with Claude, if you use it: what you write, the photos you send, what it prepared for you, and what it wrote about your month. Only you can read them. We remove the place and other hidden details from a photo before we keep it. If you speak instead of typing, your browser or phone turns the sound into text, and its maker may process the sound for that. We never get the sound.",
             "technical": "Sign-ins and changes: the kind of device or browser, the IP address, the time, and what was changed. This protects your account and shows the members of a workspace who did what."
           },
           "after": "We never ask for a full card number or for the password of your bank. Please do not write them in notes either."
@@ -120,7 +120,7 @@
             "members": "The members of your workspace, according to their role. Nobody else in the workspace sees a private account or what is recorded in it. If you pay a shared amount from a private account, the others see the amount and the day.",
             "support": "Our support team, only when it is needed to help you or to protect the service. Opening your account needs a written reason, lasts a limited time and is recorded.",
             "providers": "The companies that host our servers, keep our backups and deliver our emails. They work for us and may not use the data for themselves. Some of them may be outside your country.",
-            "claude": "Anthropic, the company that makes Claude, only if you agree to it in the app. What you write to Claude goes there, with the money data needed to answer: accounts, amounts, categories, and the names of contacts. Anthropic is outside your country. It deletes this within 30 days, and keeps it longer only where the law or its rules against misuse need it.",
+            "claude": "Anthropic, the company that makes Claude, only if you agree to it in the app. What you write to Claude and the photos you send it go there, with the money data needed to answer, or to write about your month when you ask for it. That can be accounts, amounts, categories, descriptions and notes, the titles of what is owed and of what repeats, contacts with their phone number and email address, and your projects, invoices and recorded time with their notes if you use those. Anthropic is outside your country. It deletes this within 30 days, and keeps it longer only where the law or its rules against misuse need it.",
             "authorities": "Authorities, only where the law obliges us."
           },
           "after": "Daily exchange rates come from a public source. We send it nothing about you."
@@ -139,7 +139,7 @@
           "title": "How long we keep it",
           "items": {
             "open": "As long as your account is open.",
-            "chats": "Your chats with Claude until you delete them, or stop using Claude in Settings.",
+            "chats": "Your chats with Claude until you delete them, or stop using Claude in Settings. What it wrote about your months until you stop using it. Photos in a chat are deleted after 30 days. A photo that was attached to something you saved stays with it.",
             "closed": "When you delete your account or close a workspace, access ends at once. After 30 days the data is removed for good.",
             "backups": "Backups are deleted after 30 days, so the last copy is gone 60 days after you asked at the latest.",
             "shared": "What you recorded in a workspace that belongs to somebody else stays there for its members, without your name on it. Your private accounts there are removed with your account. Where they paid part of something shared, the amount and the day stay, so that the others' numbers stay right."
@@ -158,7 +158,7 @@
         },
         "cookies": {
           "title": "Cookies",
-          "text": "We use only the cookies that sign-in needs: one for your session, one that protects your requests, and one that keeps you signed in if you ask for it. Your browser also remembers the workspace and account you used last. There are no advertising or tracking cookies."
+          "text": "We use only the cookies that sign-in needs: one for your session, one that protects your requests, and one that keeps you signed in if you ask for it. Your browser also remembers the workspace and account you used last, and which notices you have read. There are no advertising or tracking cookies."
         },
         "age": {
           "title": "Age",

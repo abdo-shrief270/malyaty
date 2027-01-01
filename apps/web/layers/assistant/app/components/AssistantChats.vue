@@ -47,7 +47,7 @@ async function remove(id: string): Promise<void> {
           </div>
           <div v-else class="flex items-center gap-2">
             <button type="button" class="min-h-14 min-w-0 flex-1 text-start" data-testid="open-chat" @click="choose(chat.id)">
-              <span class="block truncate text-row"><bdi>{{ chat.title }}</bdi></span>
+              <span class="block truncate text-row"><bdi>{{ chat.title || t('assistant.photo.sent') }}</bdi></span>
               <span class="block text-caption text-muted">{{ formatDateTime(chat.last_message_at, locale) }}</span>
             </button>
             <UiIconButton icon="trash" :label="t('assistant.chats.delete_named', { title: chat.title })" data-testid="delete-chat" @click="asking = chat.id" />

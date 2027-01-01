@@ -11,7 +11,7 @@ export interface CardRow {
   was: string | Money | null
 }
 
-export type LinkType = 'transaction' | 'account' | 'category' | 'contact' | 'due' | 'scheduled'
+export type LinkType = 'transaction' | 'account' | 'category' | 'contact' | 'due' | 'scheduled' | 'project' | 'invoice' | 'time_entry'
 
 export interface ActionCard {
   title: string
@@ -20,6 +20,9 @@ export interface ActionCard {
   amount: Money | null
   sign: 0 | 1
   is_danger: boolean
+  /** On the button that approves it ("Send"), and of the line that stays ("Sent"). */
+  button: string
+  done: string
   note: string | null
   rows: CardRow[]
   link: { type: LinkType; id: string } | null
@@ -28,6 +31,8 @@ export interface ActionCard {
 export interface AssistantAction {
   id: string
   status: 'proposed' | 'done' | 'dismissed' | 'failed'
+  /** Goes up when the card says something else: an approval is for the one that was seen. */
+  revision: number
   error: string | null
   card: ActionCard
 }
@@ -41,7 +46,10 @@ export interface AssistantFigure {
 export interface AssistantMessage {
   id: string
   role: 'user' | 'assistant'
+  /** Empty for a photo without words. */
   content: string
+  /** Not any more when the photo is gone. */
+  has_photo: boolean
   figure: AssistantFigure | null
   suggestions: string[]
   status: 'thinking' | 'done' | 'failed'
@@ -58,4 +66,28 @@ export interface AssistantChat {
 }
 export interface AssistantConversation extends AssistantChat {
   messages: AssistantMessage[]
+}
+
+/** What the member sends: words, a photo, or both. */
+export interface AssistantWords {
+  text: string
+  photo: File | null
+}
+
+export interface InsightPoint {
+  /** `watch` is something to keep an eye on. */
+  tone: 'good' | 'watch' | 'plain'
+  title: string
+  text: string
+  amount: Money | null
+}
+
+/** What Claude wrote about a month (`Y-m`). */
+export interface AssistantInsight {
+  month: string
+  status: 'none' | 'thinking' | 'done' | 'failed'
+  error: 'unavailable' | 'refused' | 'too_long' | null
+  headline: string | null
+  points: InsightPoint[]
+  written_at: string | null
 }
