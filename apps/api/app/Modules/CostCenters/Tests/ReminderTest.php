@@ -38,7 +38,7 @@ beforeEach(function () {
 });
 
 it('makes, lists, changes and deletes a reminder', function () {
-    $created = ($this->client)()->postJson($this->path, ['title' => 'Insurance', 'due_on' => '2027-03-10', 'repeat_months' => 12, 'amount' => money(1800000)])->assertCreated()->assertContract();
+    $created = ($this->client)()->postJson($this->path, ['title' => 'Insurance', 'due_on' => '2027-03-10', 'repeat_months' => 12, 'amount' => money(1800000), 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-03-01']])->assertCreated()->assertContract();
     $id = $created->json('data.id');
     expect($created->json('data'))->toBe([
         'id' => $id, 'cost_center' => ['id' => $this->car->id, 'name' => 'Nissan Sunny', 'type' => 'vehicle'], 'title' => 'Insurance', 'state' => 'coming', 'due_on' => '2027-03-10', 'days_left' => 57,
@@ -225,8 +225,8 @@ it('names a shared repeating item, and shows it to who may see it', function () 
     Features::enable($this->workspace, 'scheduled');
     $account = Accounts::make($this->workspace);
     $member = Tenants::member($this->workspace);
-    $item = repeatingItem($this->workspace, $account, ['title' => 'Insurance', 'amount' => money(1800000)]);
-    $hidden = repeatingItem($this->workspace, Accounts::make($this->workspace, ['visibility' => 'private'], as: $member), by: $member);
+    $item = repeatingItem($this->workspace, $account, ['title' => 'Insurance', 'amount' => money(1800000), 'schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-03-01']]);
+    $hidden = repeatingItem($this->workspace, Accounts::make($this->workspace, ['visibility' => 'private'], as: $member), ['schedule' => ['frequency' => 'monthly', 'starts_on' => '2027-03-01']], $member);
     $post = fn (string $id, $user = null) => ($this->client)($user)->postJson($this->path, ['title' => 'X', 'due_on' => '2027-03-10', 'scheduled_item_id' => $id]);
     $created = $post(strtoupper($item->id))->assertCreated()->assertContract()->assertJsonPath('data.scheduled_item.id', $item->id)->assertJsonPath('data.scheduled_item.amount', money(1800000));
     // Everybody reads the reminder, so not even its owner can name a private one.

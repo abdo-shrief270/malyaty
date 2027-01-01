@@ -7,6 +7,7 @@ use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Kernel\Testing\RestrictedDatabaseRole;
 use App\Modules\Tenancy\Testing\Tenants;
+use App\Modules\Transactions\Testing\Transactions;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -22,8 +23,10 @@ beforeEach(function () {
         $car = carOf($workspace);
         $account = Accounts::make($workspace);
         $this->accounts[$workspace->id] = $account->id;
+        // The first one has no log, so that one of the other workspace could still get one.
+        Transactions::expense($workspace, $account);
         fuelLogOf($workspace, $car, ['amount' => Money::of(5, 'EGP'), 'account_id' => $account->id]);
-        reminderOf($workspace, $car, ['scheduled_item_id' => repeatingItem($workspace, $account)->id]);
+        reminderOf($workspace, $car, ['scheduled_item_id' => repeatingItem($workspace, $account, ['schedule' => ['frequency' => 'monthly', 'starts_on' => now()->addMonth()->toDateString()]])->id]);
     }
     $this->context = app(WorkspaceContext::class);
     RestrictedDatabaseRole::assume();
