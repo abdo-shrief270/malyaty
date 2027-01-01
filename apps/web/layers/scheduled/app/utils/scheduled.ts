@@ -71,6 +71,6 @@ export function restOf(preview: SchedulePreview, plan: ScheduledItem['schedule']
     left.push(next)
   }
   const [first] = left
-  if (!first) return { days: [], count: null, last_on: null }
-  return { days: left, count: preview.count === null ? null : preview.count - numberOf(plan, first), last_on: preview.last_on }
+  if (!first) return { ...preview, days: [], count: null, last_on: null }
+  return { ...preview, days: left, count: preview.count === null ? null : preview.count - numberOf(plan, first), last_on: preview.last_on }
 }
