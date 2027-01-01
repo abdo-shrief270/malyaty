@@ -90,6 +90,10 @@ after, because somebody may have changed the plan on its own, and names the payo
 Zakat is its member's alone and about their faith. So Claude gets it only from `ShowZakat`, when they ask: never put it in `MonthFacts`, `Instructions::context()` or an answer of another tool. `MonthFacts` leaves out the
 line of its category too, and `ShowWorth` whether something counts for it. A card can name it (`ZakatCards`), because what stands on a card is not sent to Claude, only what it passed itself, in the same chat. The choices of what counts are written as a whole, so `SaveZakat` takes the turn of
 the member before it reads them; it locks nothing after that but their zakat. `PayZakat` keeps no zakat on the way, because that turn comes after the account.
+Looking ahead (`LookAhead`, `WhatIsComing`, `WhatIf`, `SaveScenario`): Claude may not compare, so an answer says by itself what is not enough and by how much (`AheadView`). `what_if` looks a
+month past the last change unless another time is asked for, because the forecast drops what comes after its end without a word. It saves nothing and makes no card. A scenario is its member's own, so its card and what Claude reads name only what they see. The card does
+not say what the scenario comes to: that is another number by the next day. `what_is_coming` is the calendar without what was recorded. What counts is a part of `change_settings`, on a card of its own because of the locks. The
+address of a calendar feed is a key, so no tool makes, reads or names one.
 
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only

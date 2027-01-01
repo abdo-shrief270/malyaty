@@ -66,6 +66,9 @@ final class MonthFacts
             'goals' => $this->goals($api, $first, $last, $today),
             'net_worth' => $this->netWorth($api, $first, min($last->toDateString(), $today)),
         ];
+        if ($month === substr($today, 0, 7)) {
+            $facts['can_spend'] = $this->canSpend($api);
+        }
         // These are about now, which says nothing about a month long ago.
         if ($first >= CarbonImmutable::parse($today)->startOfMonth()->subMonth()) {
             $facts += ['owed' => $this->owed($api, $today), 'coming_up' => $this->comingUp($api, $today), 'projects' => $this->projects($api)];
@@ -251,6 +254,23 @@ final class MonthFacts
             ...($card['to_pay']['minimum']['amount'] === 0 ? [] : ['least' => $card['to_pay']['minimum']]),
             ...($card['to_pay']['due_on'] < $today ? ['is_late' => true] : []),
         ], array_slice(array_values($cards), 0, self::ROWS));
+    }
+
+    /** @return array<string, mixed>|null what can be spent from today until the next income */
+    private function canSpend(InnerApi $api): ?array
+    {
+        $safe = $this->look($api, 'safe-to-spend', [])['data'] ?? null;
+        // Without money in an account and without anything to pay there is nothing to say.
+        if ($safe === null || ($safe['in_accounts']['amount'] === 0 && $safe['goes_out']['amount'] === 0)) {
+            return null;
+        }
+
+        return [
+            ...($safe['amount']['amount'] < 0 ? ['short_by' => Money::fromArray($safe['amount'])->absolute()->toArray()] : ['amount' => $safe['amount'], 'each_day' => $safe['per_day']]),
+            'until' => $safe['until']['on'], 'days' => $safe['days'],
+            ...($safe['until']['reason'] === 'income' ? ['next_income' => ['title' => $safe['until']['title']]] : ['is_until_the_end_of_the_month' => true]),
+            'in_accounts_now' => $safe['in_accounts'], 'to_be_paid_until_then' => $safe['goes_out'], 'left_out_currencies' => $safe['missing_currencies'],
+        ];
     }
 
     /** @return list<array<string, mixed>>|null */

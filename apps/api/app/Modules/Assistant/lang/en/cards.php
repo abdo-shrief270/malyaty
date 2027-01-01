@@ -32,6 +32,7 @@ return [
         'new_reminder' => 'Something to remember', 'change_reminder' => 'Change this reminder', 'reminder_done' => 'It was done', 'reminder_later' => 'Put it off', 'delete_asset_reminder' => 'Delete this reminder?',
         'new_holding' => 'Something you own', 'change_holding' => 'Change what you own', 'holding_ended' => 'Not yours any more', 'delete_holding' => 'Delete this from what you own?',
         'zakat_settings' => 'How your zakat is worked out', 'keep_zakat' => 'Your zakat of this year', 'pay_zakat' => 'You paid zakat',
+        'new_scenario' => 'Keep this try', 'change_scenario' => 'Change what you tried', 'delete_scenario' => 'Delete this try?', 'what_counts' => 'What counts in "You can spend"',
     ],
     // On the button of the card, and in the line that stays when it is done.
     'verbs' => [
@@ -81,6 +82,8 @@ return [
         'planned_title' => 'Name of the planned income', 'planned_amount' => 'Planned each time', 'planned_into' => 'Planned into', 'planned_first' => 'Planned from', 'planned_last' => 'Planned until', 'not_waiting' => 'Cancels the waiting payout of',
         'nisab_basis' => 'Least amount by', 'zakat_calendar' => 'Calendar', 'year_began_on' => 'Your year began', 'counts' => 'Counts from now on', 'counts_not' => 'Does not count any more', 'zakat_now' => 'Zakat as of today', 'zakat_day' => 'Due on',
         'zakatable' => 'What counts', 'nisab' => 'Least amount (nisab)', 'zakat_due' => 'Zakat, as an estimate', 'zakat_left' => 'Left of your zakat',
+        'purchase' => 'Buy', 'monthly_in' => 'New income each month', 'monthly_out' => 'New cost each month', 'change_item' => 'Changes', 'leave_out' => 'Stops', 'from_month' => 'From',
+        'card_payment' => 'Credit cards', 'goals_count' => 'Count my goals',
     ],
     'notes' => [
         'stays_cancelled' => 'It stays in your list, marked as cancelled.',
@@ -154,6 +157,9 @@ return [
         'holding_gone_planned' => 'It is deleted for good with its estimates and the income planned for it, and leaves every past day too. Income that was confirmed stays.',
         'zakat_estimate' => 'This is an estimate and not a ruling: scholars differ on what counts, so ask one you trust.',
         'zakat_payment' => 'It is recorded as spending. That your zakat is worked out here, and how much it is, only you see.',
+        'only_a_try' => 'This is only a try: nothing is bought or recorded, and no balance changes.',
+        'scenario_gone' => 'Only the try goes away. Your money and what repeats stay as they are.',
+        'counts_for_all' => 'This is for everybody in the workspace. It changes what the app says you can spend, not your money.',
     ],
     'rhythm' => [
         'weekly' => 'Every week|Every :count weeks', 'monthly' => 'Every month|Every :count months', 'quarterly' => 'Every 3 months|Every :count quarters',
@@ -205,5 +211,9 @@ return [
         'payout_plan' => ['planned' => 'Planned as income, and waits until you confirm it', 'not_planned' => 'Not planned', 'incomplete' => 'Not planned: the amount, the day or a fitting account is missing', 'module_off' => 'Not planned: the feature for what repeats is off', 'ended' => 'Pays nothing any more'],
         'nisab_basis' => ['gold' => 'Gold', 'silver' => 'Silver'],
         'zakat_calendar' => ['hijri' => 'Hijri', 'gregorian' => 'Gregorian'],
+        'purchase' => ['unnamed' => 'Something'], 'monthly_in' => ['unnamed' => 'Something'], 'monthly_out' => ['unnamed' => 'Something'],
+        'change_item' => ['unnamed' => 'Something that is gone'], 'leave_out' => ['unnamed' => 'Something that is gone'],
+        'card_payment' => ['full' => 'All of what is due', 'minimum' => 'The least you have to pay'],
+        'goals_count' => ['yes' => 'Yes', 'no' => 'No'],
     ],
 ];

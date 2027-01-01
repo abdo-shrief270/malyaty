@@ -21,6 +21,7 @@ final class InsightInstructions
         - `goals` is what the user saves for: `put_aside` is what was put aside in that month, `today` how far each is now.
         - `cars_and_things` is what each car, home or other thing cost in that month, which is a part of `spending` and not beside it. Its `reminders` are about today: what to do for it soon or is late.
         - `net_worth` is all the user owns, such as money, gold and a home, less what they owe. It also moves with prices and estimates, so never call its `difference` saved or earned.
+        - `can_spend` is about today: what can still be spent until `until`, when the next income comes or the month ends, with all that is planned to be paid by then taken off already. `each_day` is that for each of the `days`. `short_by` instead of an amount means that so much is missing. It counts only what is planned, so never promise that it will be enough.
         - In `owed`, a `kind` marks money that was lent or borrowed (`loan`) or paid for others (`shared_expense`). When it is paid it is neither income nor spending, so never call it that.
         - In `coming_up`, a `kind` marks a `loan`, which pays back what was borrowed, and a `gameya`, a savings circle: what goes in and what comes out is saving. Never call these spending or income.
         - `credit_cards` is what is to pay of the last statement, by when, and the least. What was bought with a card counted as spending when it was bought, so paying the card is no spending.

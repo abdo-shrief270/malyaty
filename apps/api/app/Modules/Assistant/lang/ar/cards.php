@@ -31,6 +31,7 @@ return [
         'new_reminder' => 'تذكير', 'change_reminder' => 'تعديل هذا التذكير', 'reminder_done' => 'تم', 'reminder_later' => 'تأجيل', 'delete_asset_reminder' => 'حذف هذا التذكير؟',
         'new_holding' => 'شيء تملكه', 'change_holding' => 'تعديل ما تملكه', 'holding_ended' => 'لم تعد تملكه', 'delete_holding' => 'حذف هذا مما تملكه؟',
         'zakat_settings' => 'طريقة حساب زكاتك', 'keep_zakat' => 'زكاتك هذه السنة', 'pay_zakat' => 'دفعت الزكاة',
+        'new_scenario' => 'حفظ التجربة', 'change_scenario' => 'تعديل التجربة', 'delete_scenario' => 'حذف هذه التجربة؟', 'what_counts' => 'ما يُحسب في «تقدر تصرف»',
     ],
     'verbs' => [
         'save' => ['button' => 'حفظ', 'done' => 'تم الحفظ'],
@@ -79,6 +80,8 @@ return [
         'planned_title' => 'اسم الدخل المخطط', 'planned_amount' => 'المخطط كل مرة', 'planned_into' => 'المخطط أن يدخل في', 'planned_first' => 'مخطط من', 'planned_last' => 'مخطط حتى', 'not_waiting' => 'يُلغى العائد المنتظر ليوم',
         'nisab_basis' => 'النصاب', 'zakat_calendar' => 'التقويم', 'year_began_on' => 'بدأ حولك في', 'counts' => 'يُحسب من الآن', 'counts_not' => 'لم يعد يُحسب', 'zakat_now' => 'الزكاة حتى اليوم', 'zakat_day' => 'تستحق في',
         'zakatable' => 'ما يُحسب', 'nisab' => 'قيمة النصاب', 'zakat_due' => 'الزكاة، تقديرًا', 'zakat_left' => 'الباقي من زكاتك',
+        'purchase' => 'شراء', 'monthly_in' => 'دخل شهري جديد', 'monthly_out' => 'مصروف شهري جديد', 'change_item' => 'يتغير', 'leave_out' => 'يتوقف', 'from_month' => 'من شهر',
+        'card_payment' => 'بطاقات الائتمان', 'goals_count' => 'احسب الأهداف',
     ],
     'notes' => [
         'stays_cancelled' => 'يبقى في قائمتك، وعليه علامة ملغى.',
@@ -152,6 +155,9 @@ return [
         'holding_gone_planned' => 'يُحذف نهائيًا مع تقديراته والدخل المخطط له، ومن كل الأيام الماضية أيضًا. ويبقى الدخل الذي أكدته.',
         'zakat_estimate' => 'هذا تقدير وليس فتوى: يختلف العلماء فيما تجب فيه الزكاة، فاسأل من تثق به.',
         'zakat_payment' => 'تُسجل مصروفًا. أما حساب زكاتك ومقدارها فلا يراه غيرك.',
+        'only_a_try' => 'هذه تجربة فقط: لا يُشترى شيء ولا يُسجّل، ولا يتغير أي رصيد.',
+        'scenario_gone' => 'تُحذف التجربة فقط. أموالك وما يتكرر يبقى كما هو.',
+        'counts_for_all' => 'هذا لكل من في مساحة العمل. يغيّر ما يقول التطبيق إنك تقدر تصرفه، ولا يغيّر أموالك.',
     ],
     // The six Arabic forms: none, one, two, a few, many, the rest.
     'rhythm' => [
@@ -207,5 +213,9 @@ return [
         'payout_plan' => ['planned' => 'مضاف إلى القادم وينتظر تأكيدك', 'not_planned' => 'غير مضاف إلى القادم', 'incomplete' => 'غير مضاف إلى القادم: ينقص المبلغ أو اليوم أو حساب مناسب', 'module_off' => 'غير مضاف إلى القادم: ميزة ما يتكرر متوقفة', 'ended' => 'لن تدفع شيئًا بعد الآن'],
         'nisab_basis' => ['gold' => 'بالذهب', 'silver' => 'بالفضة'],
         'zakat_calendar' => ['hijri' => 'هجري', 'gregorian' => 'ميلادي'],
+        'purchase' => ['unnamed' => 'شيء'], 'monthly_in' => ['unnamed' => 'شيء'], 'monthly_out' => ['unnamed' => 'شيء'],
+        'change_item' => ['unnamed' => 'شيء لم يعد موجودًا'], 'leave_out' => ['unnamed' => 'شيء لم يعد موجودًا'],
+        'card_payment' => ['full' => 'كل المبلغ المستحق', 'minimum' => 'أقل مبلغ مطلوب'],
+        'goals_count' => ['yes' => 'نعم', 'no' => 'لا'],
     ],
 ];
