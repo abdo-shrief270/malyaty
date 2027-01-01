@@ -63,6 +63,7 @@ const quickActions = shallowReactive(new Map<string, QuickActionDefinition>())
 const settingsSections = shallowReactive(new Map<string, SettingsSection>())
 let firstStep: string | null = null
 let welcome: string | null = null
+let topLine: Component | null = null
 
 function addAll<T>(registry: Map<string, T>, entries: Record<string, T>): void {
   for (const [key, value] of Object.entries(entries)) registry.set(key, value)
@@ -127,6 +128,13 @@ export function registerWelcome(path: string): void {
 export const NEW_WORKSPACE_PATH = '/app/workspaces/new'
 export const welcomePath = (): string => welcome ?? NEW_WORKSPACE_PATH
 
+/** What one layer shows at the top of every page under /app, under the impersonation banner. It renders nothing when it has nothing. */
+export function registerTopLine(component: Component): void {
+  topLine = component
+}
+
+export const topLineComponent = (): Component | null => topLine
+
 /** Pages a layer adds under /app/settings (notification preferences, API tokens...). */
 export function registerSettingsSections(sections: SettingsSection[]): void {
   for (const section of sections) settingsSections.set(section.key, section)
@@ -171,5 +179,6 @@ export function clearRegistries(): void {
   for (const registry of [icons, nav, widgets, quickActions, settingsSections]) registry.clear()
   firstStep = null
   welcome = null
+  topLine = null
   stateResets.clear()
 }
