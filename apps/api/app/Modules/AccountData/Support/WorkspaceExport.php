@@ -23,6 +23,7 @@ use App\Modules\Invoicing\Models\InvoiceSettings;
 use App\Modules\Invoicing\Support\Parties;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Planning\Models\Scenario;
 use App\Modules\Projects\Models\Milestone;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Scheduled\Models\ScheduledItem;
@@ -103,6 +104,9 @@ final class WorkspaceExport
         if ($this->context->can('goals.view')) {
             $this->goals($user, $own, $folder);
         }
+        if ($this->context->can('planning.view')) {
+            $this->scenarios($user, $folder);
+        }
         $this->chats($user, $folder);
     }
 
@@ -170,6 +174,23 @@ final class WorkspaceExport
     }
 
     /** What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. */
+    /** Their own what-if scenarios, with a row for each change. Nobody has those of somebody else. A scheduled item they do not see has no name. */
+    private function scenarios(User $user, string $folder): void
+    {
+        $items = ScheduledItem::query()->visibleTo($user)->pluck('title', 'id');
+        $csv = $this->csv($folder, 'scenarios', ['id', 'name', 'kind', 'title', 'direction', 'starts_on', 'amount', 'currency']);
+        foreach (Scenario::query()->visibleTo($user)->lazyById(500) as $scenario) {
+            foreach ($scenario->adjustments as $one) {
+                $amount = $one['amount'] ?? null;
+                $csv->add([
+                    $scenario->id, $scenario->name, $one['type'], isset($one['item_id']) ? $items->get($one['item_id']) : $one['title'] ?? null, $one['direction'] ?? null, $one['on'] ?? $one['from'] ?? null,
+                    $amount === null ? null : $this->amount($amount['amount'], $amount['currency']), $amount['currency'] ?? null,
+                ]);
+            }
+        }
+        $csv->close();
+    }
+
     private function chats(User $user, string $folder): void
     {
         $messages = DB::table('assistant_messages as m')->join('assistant_conversations as c', 'c.id', '=', 'm.conversation_id')

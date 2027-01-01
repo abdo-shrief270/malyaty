@@ -431,8 +431,11 @@ account of type `custody`.
 ## M. Planning
 
 ```
+forecast_settings [Forecast] T
+  card_payment enum(full,minimum) | with_goals bool | unique(workspace_id)
+
 forecast_scenarios [Planning] T
-  user_id fk | name | adjustments jsonb
+  user_id fk (whose own it is) | name | adjustments jsonb
 
 zakat_profiles [Zakat] T
   nisab_basis enum(gold,silver) | hawl_starts_on
@@ -444,7 +447,8 @@ zakat_calculations [Zakat] T
   breakdown jsonb | paid_transaction_id?
 
 calendar_feeds [Calendar] T
-  user_id fk | token unique | include jsonb | revoked_at?
+  user_id fk | member_id fk (goes with the membership) | name
+  include jsonb | shows_amounts bool | token_hash unique
 ```
 
 ## N. Ingestion and integrations

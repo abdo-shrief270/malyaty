@@ -232,6 +232,15 @@ it('takes along budgets, envelopes and goals', function () {
     expect([$own['budgets'], $own['goals'], count($own['goal_contributions'])])->toBe([[], [], 1])->and($own)->not->toHaveKey('envelopes');
 });
 
+it('takes along the scenarios of the one who asks, and nobody else\'s', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    $member = Tenants::member($workspace);
+    plansOf($this, $workspace, $member, 'Boat');
+    app()->setLocale('en');
+    expect(tablesOf($workspace, $workspace->owner, true)['scenarios'])->toBe([])
+        ->and(tablesOf($workspace, $member, false)['scenarios'][0])->toMatchArray(['Name' => 'Boat', 'Kind' => 'purchase', 'Title' => 'Boat', 'First day' => '2030-01-01', 'Amount' => '123.45', 'Currency' => 'EGP']);
+});
+
 it('leaves out the account and the transaction of a goal that somebody else has hidden', function () {
     $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
     Features::enable($workspace, 'goals');

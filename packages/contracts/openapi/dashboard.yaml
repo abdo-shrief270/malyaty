@@ -18,6 +18,8 @@
 #   upcoming              UpcomingWidget                (scheduled.yaml)
 #   budgets               BudgetsWidget                 (budgets.yaml)
 #   goals                 GoalsWidget                   (goals.yaml)
+#   safe_to_spend         SafeToSpend                   (forecast.yaml)
+#   forecast_chart        Forecast                      (forecast.yaml)
 #
 # Ignore a key you do not know: the API can have a widget before a client does.
 openapi: 3.1.0
