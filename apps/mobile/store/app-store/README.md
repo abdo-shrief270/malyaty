@@ -38,12 +38,13 @@ Apple's API cannot do these: the app record itself (Apps → New App, after regi
 Privacy**, **Pricing and Availability**, and the Digital Services Act trader status when the app is offered in an EU
 country.
 
-**App Privacy** answers so far, for the files people attach to their records; add the rest when the app is complete:
+**App Privacy** answers so far, for the files people attach to their records and for push; add the rest when the app is complete:
 
 | Data type | Answer |
 |---|---|
 | User Content → Photos or Videos | Collected, linked to the user, not used for tracking. Purpose: App Functionality |
 | User Content → Other User Content (PDF and office files) | The same |
+| Identifiers → Device ID | Collected, linked to the user, not used for tracking. Purpose: App Functionality. Only after the user turns reminders on: the address push is sent to. Not yet, as iPhones get no push (`docs/store-release.md`, "Push on iPhones") |
 | Location | Not through photos: the app removes the place from a JPEG photo before it is sent. A file from the file browser is sent as it is |
 
 iOS asks for the camera when somebody first takes a photo, never for the photo library: only the chosen photos reach the

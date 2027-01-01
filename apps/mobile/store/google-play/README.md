@@ -38,9 +38,12 @@ The Play API cannot set these:
   |---|---|
   | Photos and videos → Photos | Collected, not shared, optional. Purpose: app functionality (a photo of a receipt on a record) |
   | Files and docs | Collected, not shared, optional. Purpose: app functionality (a PDF or an office file on a record) |
+  | Device or other IDs | Collected, not shared, optional. Purpose: app functionality. Only after the user turns reminders on: Firebase's installation id and the address push is sent to. It is deleted when the user signs out or removes the phone |
   | Location | Not collected through photos: the app removes the place, the phone's model and the like from a JPEG photo before it is sent. A file picked in the file browser is sent as it is |
 
   Both are encrypted on their way, kept on the server (not "processed ephemerally"), and the user can delete them.
+- **Google as a processor:** push goes through Firebase Cloud Messaging, with the title and the second line of a notification (a name,
+  never an amount). Analytics and delivery statistics are off. That is a service provider in Google's sense, so "not shared".
 - **Photo and video permissions declaration:** not needed. The app asks for no photo, storage or camera permission: it
   uses the system's photo picker and camera app. `AndroidManifest.xml` removes the ones a package brings. If Play
   Console asks all the same, a permission came back: look at the merged manifest.

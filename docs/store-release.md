@@ -90,6 +90,38 @@ and the App Store profile from it; later runs reuse them.
    Pricing and Availability, and the Digital Services Act trader status (App Information; needed when the app is
    offered in an EU country). A submission blocked with "unfulfilled compliance requirement" points at one of these.
 
+## Push on iPhones
+
+Android needs nothing in a store account. The iOS project leaves push out on purpose: with the entitlement in the project and no
+push on the App ID, the release would stop at signing. Without `FCM_IOS_APP_ID` the app offers nothing on an iPhone, so **leave it `null`
+until a build with these steps is in the stores** (`infra/deploy/README.md`, "Notifications on devices").
+
+1. Apple developer account → Identifiers → `com.malyaty.app` → switch on **Push Notifications** (neither certificate is needed).
+2. Keys → a key with *Apple Push Notifications service*, for production too. Upload the `.p8` in the Firebase console: Project settings →
+   Cloud Messaging → the iOS app, with the Key ID and the Team ID.
+3. Profiles → delete the App Store profile of `com.malyaty.app`. It was made before step 1 and knows no push. The next run of
+   the iOS release makes a new one.
+4. Add `apps/mobile/ios/Runner/Runner.entitlements`:
+
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+   	<key>aps-environment</key>
+   	<string>production</string>
+   </dict>
+   </plist>
+   ```
+
+5. In `apps/mobile/ios/Runner.xcodeproj/project.pbxproj`, next to each of the three
+   `PRODUCT_BUNDLE_IDENTIFIER = com.malyaty.app;` (Debug, Release, Profile): `CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;`.
+   For a debug build on a phone the value is `development`; Xcode sets that by itself with automatic signing.
+6. No background mode: every push has a text, and the app does nothing with it in the background. `remote-notification` in
+   `UIBackgroundModes` would only be needed for silent pushes.
+7. Run the iOS release, install the build from TestFlight, set `FCM_IOS_APP_ID`, turn reminders on and use *Send a try*.
+8. Publish the App Privacy answer about the Device ID (`apps/mobile/store/app-store/README.md`).
+
 ## Before the first submission
 
 - Register `malyaty.online` and publish the privacy policy, support and marketing pages: both stores open the URLs in
