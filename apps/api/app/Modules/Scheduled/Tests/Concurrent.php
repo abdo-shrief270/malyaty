@@ -7,6 +7,7 @@ use App\Modules\Scheduled\Actions\ConfirmOccurrence;
 use App\Modules\Scheduled\Actions\DeleteScheduledItem;
 use App\Modules\Scheduled\Actions\ProcessDueOccurrences;
 use App\Modules\Scheduled\Actions\RecordOccurrence;
+use App\Modules\Scheduled\Actions\SettleEarly;
 use App\Modules\Scheduled\Actions\SkipOccurrence;
 use App\Modules\Scheduled\Actions\UpdateScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledItem;
@@ -37,6 +38,7 @@ function performScheduled(array $work): string
             'confirm' => app(ConfirmOccurrence::class)->handle($day()),
             'skip' => app(SkipOccurrence::class)->handle($day()),
             'price' => app(UpdateScheduledItem::class)->handle($item(), ['amount' => Money::of($work[2], 'EGP')]),
+            'settle' => app(SettleEarly::class)->handle($item()),
             'forget' => app(DeleteScheduledItem::class)->handle($item()),
             'day' => app(WorkspaceContext::class)->runAs($id, fn () => app(ProcessDueOccurrences::class)->handle()),
             default => $answer = perform($work),

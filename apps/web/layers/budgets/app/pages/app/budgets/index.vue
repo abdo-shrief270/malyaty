@@ -78,7 +78,8 @@ const show = (to: string): void => void router.push(localePath({ path: '/app/bud
           <UiEmptyState v-else :message="t(canPlan ? 'budgets.empty' : 'budgets.empty_member')" :action-label="canPlan ? t('budgets.start') : undefined" :action-to="canPlan ? localePath('/app/budgets/setup') : undefined" />
         </UiCard>
 
-        <BudgetProjects v-if="can('projects.view')" :plan="shown.plan" :now="now" :refresh="page.refresh" @show="show" />
+        <BudgetScopeLimits v-if="can('projects.view')" scope="project" :plan="shown.plan" :now="now" :refresh="page.refresh" @show="show" />
+        <BudgetScopeLimits v-if="can('cost_centers.view')" scope="cost_center" :plan="shown.plan" :now="now" :refresh="page.refresh" @show="show" />
         <p v-if="isShared && (mode !== 'none' || shown.plan.budgets.length)" class="text-caption text-muted" data-testid="own-numbers">{{ t('budgets.own_numbers') }}</p>
       </template>
     </div>

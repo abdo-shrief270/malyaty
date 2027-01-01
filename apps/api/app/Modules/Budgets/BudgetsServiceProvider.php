@@ -12,6 +12,7 @@ use App\Modules\Budgets\Support\BudgetNotifications;
 use App\Modules\Budgets\Support\SavingsSources;
 use App\Modules\Budgets\Widgets\BudgetsWidget;
 use App\Modules\Categories\Support\CategoryUsage;
+use App\Modules\CostCenters\Support\CostCenterUsage;
 use App\Modules\Dashboard\Support\WidgetSources;
 use App\Modules\Notifications\Support\NotificationTypes;
 use App\Modules\Projects\Support\ProjectUsage;
@@ -36,8 +37,9 @@ final class BudgetsServiceProvider extends ServiceProvider
         // Ended ones too: the months they were for still show them.
         $this->app->make(CategoryUsage::class)->register('budgets', fn (string $id): bool => EnvelopeAllocation::query()->where('category_id', $id)->exists()
             || Budget::query()->where('scope_type', Budget::CATEGORY)->where('scope_id', $id)->exists());
-        // Projects need no budgets, and budgets no projects: without this one with a budget could be deleted.
+        // Projects and cost centers need no budgets, and budgets none of them: without this one with a budget could be deleted.
         $this->app->make(ProjectUsage::class)->register('budgets', fn (string $id): bool => Budget::query()->where('scope_type', Budget::PROJECT)->where('scope_id', $id)->exists());
+        $this->app->make(CostCenterUsage::class)->register('budgets', fn (string $id): bool => Budget::query()->where('scope_type', Budget::COST_CENTER)->where('scope_id', $id)->exists());
         Event::listen(TransactionEffectChanged::class, WatchSpending::class);
         Event::listen(BudgetThresholdReached::class, TellAboutThreshold::class);
         $this->app->make(NotificationTypes::class)->register(BudgetNotifications::threshold());

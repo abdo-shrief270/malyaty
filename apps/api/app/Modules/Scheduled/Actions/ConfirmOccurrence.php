@@ -6,6 +6,7 @@ use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
+use App\Modules\Scheduled\Support\EntryLines;
 use App\Modules\Scheduled\Support\Refused;
 use App\Modules\Transactions\Actions\PostTransaction;
 use App\Modules\Transactions\Actions\UpdateTransaction;
@@ -27,6 +28,7 @@ final class ConfirmOccurrence
         private readonly TransactionBook $transactions,
         private readonly UpdateTransaction $update,
         private readonly PostTransaction $post,
+        private readonly EntryLines $lines,
         private readonly RecordOccurrence $record,
     ) {}
 
@@ -51,8 +53,11 @@ final class ConfirmOccurrence
             if ($transaction->occurred_on > $today) {
                 $data += ['occurred_on' => $today];
             }
+            if (isset($data['amount']) && $occurrence->item->isDebt()) {
+                $data['lines'] = $this->lines->of($occurrence, $occurrence->item, $data['amount']);
+            }
             if ($data !== []) {
-                $this->update->handle($transaction, $data);
+                $this->update->handle($transaction, $data, by: 'scheduled');
             }
             $this->post->handle($transaction);
         });

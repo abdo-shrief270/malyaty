@@ -189,6 +189,7 @@
       "no_total": "No total: no exchange rate for {currencies}",
       "none": "No accounts yet"
     },
+    "to_card": "Open the card",
     "transactions": {
       "see": "See transactions",
       "add": "Add a transaction"

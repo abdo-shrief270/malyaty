@@ -104,6 +104,11 @@ export default defineNuxtPlugin(() => {
   })
 
   registerStateReset(releaseAll)
+  const [ownOrder, quietWidgets] = [useOwnHomeOrder(), useQuietWidgets()]
+  registerStateReset(() => {
+    ownOrder.value = null
+    quietWidgets.value = []
+  })
 
   // The pages the shell owns under /app/settings. `permission` is a key from capabilities, never a role name.
   registerSettingsSections([

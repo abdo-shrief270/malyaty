@@ -22,11 +22,14 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
+require_once __DIR__.'/../../CostCenters/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
 require_once __DIR__.'/../../SharedExpenses/Tests/Helpers.php';
+require_once __DIR__.'/../../Zakat/Tests/Helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -220,6 +223,27 @@ it('takes along projects, invoices and time', function () {
     expect($own['time'])->toHaveCount(1)->and([$own['projects'], $own['milestones'], $own['invoices'], $own['invoice_items']])->toBe([[], [], [], []])->and($own)->not->toHaveKey('invoice_settings');
 });
 
+it('takes along holdings, and the zakat of nobody else', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'holdings', 'zakat');
+    $member = Tenants::member($workspace, 'admin');
+    $safe = privateAccount($workspace, $member, 'Hidden');
+    valueHolding($workspace, holdingOf($workspace), 90000, '2026-01-01');
+    holdingOf($workspace, ['type' => 'gold', 'name' => 'Secret ring', 'visibility' => 'private'], $member);
+    $zakat = zakatPaid($workspace, $member, $safe, 500);
+
+    app()->setLocale('en');
+    $all = tablesOf($workspace, $workspace->owner, true);
+    expect($all['holdings'])->toHaveCount(1)->and($all['holdings'][0])->toMatchArray(['Name' => 'Car', 'Type' => 'vehicle', 'Private' => 'no'])
+        ->and(array_column($all['holding_valuations'], 'Amount'))->toContain('900.00')->and($all['metal_prices'][0])->toMatchArray(['Metal' => 'gold', 'Karat' => '21'])
+        ->and(array_keys($all))->not->toContain('zakat', 'zakat_profile', 'zakat_payments')->and(json_encode($all))->not->toContain('Secret ring')->not->toContain($zakat->id);
+    $own = tablesOf($workspace, $member, false);
+    expect($own['holdings'])->toHaveCount(1)->and($own['holdings'][0])->toMatchArray(['Name' => 'Secret ring', 'Grams' => '40.0000', 'Karat' => '21', 'Private' => 'yes'])
+        ->and($own['zakat'])->toHaveCount(1)->and($own['zakat'][0])->toMatchArray(['ID' => $zakat->id, 'Paid' => '5.00', 'Nisab by' => 'gold'])
+        ->and($own['zakat_payments'][0])->toMatchArray(['Zakat ID' => $zakat->id, 'Amount' => '5.00', 'Status' => 'posted'])
+        ->and($own['zakat_profile'][0])->toMatchArray(['Calendar' => 'gregorian'])->and($own)->not->toHaveKey('metal_prices');
+});
+
 it('takes along budgets, envelopes and goals', function () {
     $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
     Features::enable($workspace, 'budgets', 'goals', 'projects');
@@ -246,6 +270,33 @@ it('takes along budgets, envelopes and goals', function () {
     expect([$own['budgets'], $own['goals'], count($own['goal_contributions'])])->toBe([[], [], 1])->and($own)->not->toHaveKey('envelopes');
 });
 
+it('takes along credit cards with their statements and rewards, and the terms of a loan', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'credit_cards');
+    $member = Tenants::member($workspace);
+    $card = cardOf($workspace, owes: 12345, account: ['opening_on' => '2020-01-01']);
+    rewardOn($workspace, $card);
+    cardOf($workspace, account: ['name' => 'Secret', 'visibility' => 'private'], as: $member);
+    Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/scheduled-items', borrowed($card, ['schedule' => ['frequency' => 'monthly', 'starts_on' => now()->addDays(2)->toDateString(), 'total_occurrences' => 3]]))->assertCreated();
+    app()->setLocale('en');
+    $all = tablesOf($workspace, $workspace->owner, true);
+    expect($all['credit_cards'])->toHaveCount(1)->and($all['credit_cards'][0])->toMatchArray(['Account' => 'Visa', 'Limit' => '50000.00', 'Statement day' => '5', 'Least to pay (%)' => '5.00'])
+        ->and($all['card_statements'])->toHaveCount(1)->and($all['card_statements'][0])->toMatchArray(['Balance on the statement' => '123.45', 'Paid' => '0.00'])
+        ->and($all['card_rewards'][0])->toMatchArray(['Points' => '7', 'Amount' => ''])
+        ->and($all['scheduled_items'][0])->toMatchArray(['Total' => '1000.00', 'Interest a year (%)' => '12.0000', 'Turn' => '']);
+    $own = tablesOf($workspace, $member, false);
+    expect(array_column($own['credit_cards'], 'Account'))->toBe(['Secret'])->and($own['card_rewards'])->toBe([]);
+});
+
+it('takes along the scenarios of the one who asks, and nobody else\'s', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    $member = Tenants::member($workspace);
+    plansOf($this, $workspace, $member, 'Boat');
+    app()->setLocale('en');
+    expect(tablesOf($workspace, $workspace->owner, true)['scenarios'])->toBe([])
+        ->and(tablesOf($workspace, $member, false)['scenarios'][0])->toMatchArray(['Name' => 'Boat', 'Kind' => 'purchase', 'Title' => 'Boat', 'First day' => '2030-01-01', 'Amount' => '123.45', 'Currency' => 'EGP']);
+});
+
 it('leaves out the account and the transaction of a goal that somebody else has hidden', function () {
     $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
     Features::enable($workspace, 'goals');
@@ -262,6 +313,25 @@ it('leaves out the account and the transaction of a goal that somebody else has 
     expect($read())->toBe(['Box', $income->id, '2.50']);
     Tenants::within($workspace, fn () => app(UpdateAccount::class)->handle($box, ['visibility' => 'private']), as: $member);
     expect($read())->toBe(['', '', '2.50']);
+});
+
+it('takes along cars with their logs and reminders, and no expense that somebody else has hidden', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'cost_centers', 'budgets');
+    $member = Tenants::member($workspace);
+    $car = carOf($workspace, ['plate' => 'ABC 123']);
+    $hidden = Accounts::make($workspace, ['visibility' => 'private'], as: $member);
+    $log = fuelLogOf($workspace, $car, ['odometer' => 900, 'is_full_tank' => true, 'amount' => Money::of(5, 'EGP'), 'account_id' => $hidden->id], $member);
+    reminderOf($workspace, $car, ['due_odometer' => 5000, 'repeat_distance' => 4000, 'amount' => Money::of(1800, 'EGP')]);
+    Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/budgets', ['scope_type' => 'cost_center', 'scope_id' => $car->id, 'amount' => money(500)])->assertCreated();
+    app()->setLocale('en');
+    $all = tablesOf($workspace, $workspace->owner, true);
+    expect($all['cost_centers'][0])->toMatchArray(['Type' => 'vehicle', 'Name' => 'Nissan Sunny', 'Plate' => 'ABC 123', 'Model' => '', 'Archived' => 'no'])
+        ->and($all['asset_logs'][0])->toMatchArray(['Car or asset' => 'Nissan Sunny', 'Odometer' => '900', 'Litres' => '40.00', 'Full tank' => 'yes', 'Transaction ID' => ''])
+        ->and($all['asset_reminders'][0])->toMatchArray(['Car or asset' => 'Nissan Sunny', 'Title' => 'Oil change', 'Due at the odometer' => '5000', 'Repeats every (km)' => '4000', 'Amount' => '18.00'])
+        ->and($all['budgets'][0]['Name'])->toBe('Nissan Sunny');
+    $own = tablesOf($workspace, $member, false);
+    expect([$own['cost_centers'], $own['asset_reminders'], $own['asset_logs'][0]['Transaction ID'], $own['asset_logs'][0]['Car or asset']])->toBe([[], [], $log->transaction_id, 'Nissan Sunny']);
 });
 
 it('leaves out what the role does not show', function () {

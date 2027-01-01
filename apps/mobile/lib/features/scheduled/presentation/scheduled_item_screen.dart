@@ -276,7 +276,8 @@ class _ScheduledItemScreenState extends ConsumerState<ScheduledItemScreen> {
           () => _setPaused(false),
           kind: AppButtonKind.primary,
         ),
-      if (item.canUpdate) button('edit', 'scheduled.edit', LucideIcons.pencil, () => editScheduled(context, item)),
+      if (item.canUpdate && !item.kind.isInParts)
+        button('edit', 'scheduled.edit', LucideIcons.pencil, () => editScheduled(context, item)),
       if (item.canPause) button('pause', 'scheduled.pause.action', LucideIcons.pause, () => _setPaused(true)),
       if (item.canDelete)
         button('remove', 'scheduled.delete', LucideIcons.trash2, () => _remove(item), kind: AppButtonKind.danger),

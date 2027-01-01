@@ -25,12 +25,19 @@ export function useDashboard() {
   const { t, te } = useI18n()
   const localePath = useLocalePath()
 
-  const widgets = computed<DashboardWidget[]>(() =>
+  const drawn = computed<DashboardWidget[]>(() =>
     (capabilities.value?.widgets ?? []).flatMap((widget) => {
       const component = widgetComponent(widget.key)
       return component ? [{ key: widget.key, size: widget.size, component }] : []
     }),
   )
+  const ownOrder = useOwnHomeOrder()
+  const hasHero = computed(() => drawn.value.some(({ key }) => looksOfWidget(key).hero))
+  const widgets = computed<DashboardWidget[]>(() => homeWidgets(drawn.value, ownOrder.value ?? [], looksOfWidget))
+  /** With a hero, the places depend on whether the member arranged the page. */
+  const isPlaced = computed(() => !hasHero.value || ownOrder.value !== null)
+  /** Nobody arranged the page, so what has nothing to say may wait at its end. */
+  const isStandard = computed(() => hasHero.value && !ownOrder.value?.length)
 
   const quickActions = computed<DashboardQuickAction[]>(() =>
     (capabilities.value?.quick_actions ?? []).flatMap((key) => {
@@ -49,7 +56,7 @@ export function useDashboard() {
   )
 
   // Without a widget to show, the member may have hidden them all, which only their preferences say. Without an answer the
-  // page is as empty as it looks, and can still be arranged.
+  // page is as empty as it looks, and can still be arranged. With a hero they say whether the member has an order.
   const arrangement = useHomeArrangement()
   const hidden = ref(false)
   let asked = 0
@@ -58,13 +65,15 @@ export function useDashboard() {
     async ([count]) => {
       const call = ++asked
       hidden.value = false
-      if (count || !capabilities.value) return
+      if ((count && !hasHero.value) || !capabilities.value) return
       const prefs = await arrangement.read().catch(() => null)
-      if (call === asked) hidden.value = !!prefs && arrangement.widgetsOf(prefs).length > 0
+      if (call !== asked) return
+      hidden.value = !count && !!prefs && arrangement.widgetsOf(prefs).length > 0
+      ownOrder.value = prefs?.dashboard_layout.order ?? ownOrder.value ?? []
     },
     { immediate: true },
   )
   const allHidden = computed(() => hidden.value && !widgets.value.length)
 
-  return { widgets, quickActions, allHidden }
+  return { widgets, quickActions, allHidden, hasHero, isPlaced, isStandard }
 }

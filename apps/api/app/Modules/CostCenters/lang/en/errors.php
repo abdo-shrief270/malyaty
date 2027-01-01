@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'cost_center_unknown' => 'This car or cost center does not exist.',
+    'cost_center_in_use' => 'Something is recorded for this, so it cannot be deleted. Archive it instead.',
+    'cost_center_is_archived' => 'This is archived. Bring it back to record something for it.',
+    'log_is_empty' => 'Enter the litres, the odometer or both.',
+    'full_tank_needs_fuel' => 'Enter the litres you filled in.',
+    'litres_invalid' => 'Enter the litres as a number with at most two decimals.',
+    'day_has_not_come' => 'Choose today or an earlier day.',
+    'day_has_passed' => 'Choose a day after today.',
+    'odometer_below_earlier' => 'The odometer was at :odometer on :day already. Enter at least that.',
+    'odometer_above_later' => 'The odometer was only at :odometer on :day. Enter at most that.',
+    'odometer_needed' => 'Enter the odometer, so that the next time can be worked out.',
+    'transaction_unknown' => 'This expense does not exist.',
+    'transaction_is_no_expense' => 'Choose an expense that is recorded and not cancelled.',
+    'transaction_has_log' => 'This expense belongs to another entry already.',
+    'transaction_of_other_cost_center' => 'This expense is not for this car. Change the expense first.',
+    'cancelled_with_log' => 'Cancelled together with its fuel entry.',
+    'reminder_needs_due' => 'Choose a day, an odometer or both.',
+    'repeat_needs_day' => 'Choose the first day, so that it can repeat.',
+    'repeat_needs_odometer' => 'Enter the first odometer, so that it can repeat.',
+    'reminder_limit_reached' => 'There are :most reminders here, and that is the most there can be. Delete one first.',
+    'reminder_is_done' => 'This is done already.',
+    'done_below_last' => 'The odometer was at :odometer the last time this was done. Enter at least that.',
+    'done_before_last' => 'This was done on :day already. Choose that day or a later one.',
+    'scheduled_item_unknown' => 'This repeating item does not exist, or it is private.',
+];

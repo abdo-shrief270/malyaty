@@ -6,7 +6,7 @@
 //            :empty-message="t('members.empty')" @retry="list.reload()">
 //     ...rows...
 //   </UiAsync>
-withDefaults(
+const props = withDefaults(
   defineProps<{
     pending?: boolean
     error?: unknown
@@ -21,6 +21,12 @@ withDefaults(
 defineEmits<{ retry: [] }>()
 
 const { t } = useI18n()
+
+// On the home page, a card that has nothing to say yet may wait at the end.
+const place = useWidgetPlace()
+watchEffect(() => {
+  if (!props.pending) place?.says(!props.empty || !!props.error)
+})
 </script>
 
 <template>

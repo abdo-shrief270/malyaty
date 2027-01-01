@@ -5,6 +5,7 @@ namespace App\Modules\Scheduled\Actions;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Models\ScheduledOccurrence;
+use App\Modules\Scheduled\Support\EntryLines;
 use App\Modules\Scheduled\Support\Refused;
 use App\Modules\Scheduled\Support\ScheduledBook;
 use App\Modules\Transactions\Actions\CreateTransaction;
@@ -20,6 +21,7 @@ final class RecordOccurrence
     public function __construct(
         private readonly TransactionBook $transactions,
         private readonly CreateTransaction $create,
+        private readonly EntryLines $lines,
         private readonly ScheduledBook $book,
     ) {}
 
@@ -33,14 +35,15 @@ final class RecordOccurrence
         return $this->transactions->together(function () use ($occurrence, $status, $data): Transaction {
             // Deleted since it was read.
             $item = $occurrence->getRelation('item') ?? throw Refused::changed();
+            $lines = $this->lines->of($occurrence, $item, $data['amount'] ?? null);
             $transaction = $this->create->handle([
-                'type' => $item->direction === ScheduledItem::INFLOW ? Transaction::INCOME : Transaction::EXPENSE,
+                'type' => $occurrence->direction === ScheduledItem::INFLOW ? Transaction::INCOME : Transaction::EXPENSE,
                 'account_id' => $data['account_id'] ?? $item->account_id,
                 'amount' => $data['amount'] ?? $occurrence->amount,
                 'occurred_on' => $data['occurred_on'] ?? $occurrence->due_on,
                 'description' => $item->title,
                 'contact_id' => $item->contact_id,
-                ...($item->category_id === null ? [] : ['lines' => [['category_id' => $item->category_id]]]),
+                ...($lines === [] ? [] : ['lines' => $lines]),
                 'status' => $status,
                 'source' => 'scheduled',
                 'source_ref' => $occurrence->id,

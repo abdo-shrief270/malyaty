@@ -22,6 +22,9 @@ final class ReopenOccurrence
             if ($occurrence->status !== ScheduledOccurrence::SKIPPED) {
                 throw Refused::conflict('occurrence_not_skipped');
             }
+            if ($occurrence->settled_with_id !== null) {
+                throw Refused::conflict('settled_early');
+            }
             $occurrence->status = ScheduledOccurrence::OPEN;
             $this->book->release($occurrence);
             $this->activity->record('scheduled_item.occurrence_reopened', $occurrence->item, ['due_on' => $occurrence->due_on]);

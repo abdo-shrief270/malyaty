@@ -34,6 +34,8 @@ watch(account, (now) => {
 const { can } = useCapabilities()
 const transactionsOf = computed(() => (can('transactions.view') && account.value ? localePath({ path: '/app/transactions', query: { account: account.value.id } }) : null))
 const addTo = computed(() => (transactionsOf.value && can('transactions.create') && !account.value?.is_archived ? localePath({ path: '/app/transactions/new', query: { account: account.value!.id } }) : null))
+/** What is to pay and by when, by the layer of credit cards. */
+const card = computed(() => (can('credit_cards.view') && account.value?.type === 'credit_card' ? localePath(`/app/cards/${account.value.id}`) : null))
 
 const failed = computed(() => (asked.value ? accounts.failure.value : null))
 
@@ -166,8 +168,9 @@ async function onRemoved(): Promise<void> {
           <h2 class="text-section font-medium text-muted">{{ state === 'plain' ? t('accounts.details.balance') : t(`accounts.balance.${state}`) }}</h2>
           <AccountFigure :amount="shownBalance(account.type, account.current_balance.amount)" :currency="account.current_balance.currency" />
           <p v-if="account.holder" class="text-body text-muted">{{ t('accounts.balance.held_by', { name: account.holder.name }) }}</p>
-          <div v-if="transactionsOf || account.can.reconcile" class="mt-2 flex flex-wrap gap-3">
+          <div v-if="card || transactionsOf || account.can.reconcile" class="mt-2 flex flex-wrap gap-3">
             <UiButton v-if="addTo" size="sm" icon="plus" :to="addTo" data-testid="account-add-transaction">{{ t('accounts.transactions.add') }}</UiButton>
+            <UiButton v-if="card" variant="secondary" size="sm" icon="credit-card" :to="card" data-testid="account-card">{{ t('accounts.to_card') }}</UiButton>
             <UiButton v-if="account.can.reconcile" variant="secondary" size="sm" :to="localePath(`/app/accounts/${account.id}/check`)" data-testid="account-check">{{ t('accounts.check.action') }}</UiButton>
             <UiButton v-if="transactionsOf" variant="secondary" size="sm" :to="transactionsOf" data-testid="account-transactions">{{ t('accounts.transactions.see') }}</UiButton>
           </div>

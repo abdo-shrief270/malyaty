@@ -151,48 +151,69 @@ direction. `scheduled_occurrences` are the concrete dated instances.
   a pending transaction. Reminders before the day are notifications (section 16).
 - Variable bills carry an estimate; confirming lets the user enter the actual
   amount.
-- Loans: the schedule is computed at creation (`flat` or `reducing`).
-  Each occurrence stores `principal_amount` and `interest_amount`. The
-  transaction gets two lines (principal, interest).
-- Gam'eya: `meta` holds members, monthly amount and the user's turn. The item
-  generates one outflow per month and one inflow in the turn month.
+- What is paid in parts (loans, instalments, card instalments, a gam'eya) has an
+  end and all of its occurrences at once. Payments from before the app are a
+  number (`paid_before`) without occurrences.
+- Loans, borrowed or lent: the schedule is computed at creation (`flat` or
+  `reducing`). Each occurrence stores `principal_amount` and `interest_amount`.
+  The transaction gets two lines. The principal only changes hands and counts as
+  neither income nor spending; the interest does.
+- Gam'eya: the item has the amount of a payment, how many there are and the user's
+  `turn`. It generates one outflow per month and one inflow in the turn month, so
+  the direction is that of the occurrence. Both are saving and not counted.
 - Card installment plans are scheduled items of kind `card_installment` whose
-  account is the card.
+  account is the card. Each payment is an expense on the card on its day.
+- Settling early pays all that is left with one transaction.
 
 ## 8. Credit cards
 
 - A card is an account of type `credit_card` with a `credit_cards` row.
   Purchases are expenses on the card. Paying the card is a transfer from
   another account.
-- On `statement_day` a job closes the period into `card_statements` with
-  statement balance, minimum due and due date.
+- On `statement_day` a job closes the period into `card_statements`, which keeps
+  the days and the minimum percent. The balance, the minimum, what is paid and the
+  status are read from the transactions each time; the balance is fixed once the
+  statement is paid. Money always pays the oldest statement first.
 - Available limit = limit minus balance owed minus remaining principal of
   installment plans.
-- Interest, late fee, annual fee and cash-advance fee are ordinary expense
-  transactions with system categories. The app suggests an amount from the
-  card settings; the user confirms.
+- Interest, late fee and annual fee are ordinary expense transactions with system
+  categories. The app suggests an amount from the card settings; the user
+  confirms. The cash-advance fee is only kept to look up.
 - Rewards are logged in `card_rewards`. Estimated cashback = eligible spend x
   `reward_rate`.
 
 ## 9. Net worth
 
 - Liquid assets: account balances.
-- Non-liquid assets: `holdings` with `current_amount` and valuation history.
-- Liabilities: balance owed on cards, remaining principal on loans and
-  installments, open payable dues.
-- Gold holdings with `valuation_method = metal_price` are revalued daily from
-  `metal_prices` (workspace override first, then global).
+- Non-liquid assets: `holdings`, worth their latest estimate (`holding_valuations`).
+- Liabilities: balance owed on cards and accounts below zero, open payable
+  dues, what is left of loans and instalments without the interest to come, and
+  what other modules register in `Holdings\Support\Liabilities`. Instalments of a
+  card are owed once: each is on the card only from its payment on. Money that
+  others owe, and a gam'eya, are not part of it.
+- Gold is worth its grams times the price of that day from `metal_prices` (the
+  latest one; the workspace's own price wins on its day). Nothing is revalued
+  or stored.
 - Certificates and deposits with payouts create a scheduled inflow item when
   the `scheduled` module is enabled. With it disabled the holding saves
   without one and the form offers to turn the module on.
-- A monthly job writes `net_worth_snapshots`.
+- The history is worked out from balances, estimates and prices of each day, not
+  from snapshots: a stored sum of everybody's would tell one member of
+  another's private money, and would not follow what is entered late.
 
 ## 10. Forecast and safe-to-spend
 
 The forecast engine asks each module for dated cash movements through a
-`ForecastContributor` interface. Core contributors: scheduled occurrences,
-dues with a due date, card statements, pending transactions. Optional:
-average variable spend per day from the trailing three months.
+`ForecastContributor` interface: scheduled occurrences, dues with a due date,
+card statements, pending transactions, planned goal contributions. Optional:
+average variable spend per day from the trailing three months. The calendar asks
+the same contributors, also while `forecast` is off.
+
+Everything is read for one member and at the rates of today. What is late counts
+today, and nothing counts twice: an occurrence with a pending transaction is that
+transaction, and what is planned on a card is in the statement it will be on. A
+statement that is not closed yet is an estimate: what the card owes now and what
+is planned on it until it closes.
 
 Projected balance for day D = current liquid balance + all contributed
 movements dated up to D.
@@ -200,16 +221,23 @@ movements dated up to D.
 Safe-to-spend:
 
 ```
-window_end = date of the next expected inflow, or end of month if none
+window_end = date of the next salary or other income that repeats, or end of month if none
 safe = sum(balance of visible accounts with include_in_safe_to_spend)
-     - outflow occurrences due in [today, window_end]
+     - outflow occurrences due in [today, window_end], overdue ones included
+     - outflows that wait to be confirmed in the window
      - payable dues due in the window
      - card amount due in the window (setting: full statement or minimum)
      - planned goal contributions in the window (setting, off by default)
 ```
 
+What comes in during the window is not counted. The turn of a gam'eya, a loan that
+is paid back and a due somebody may pay late are money in on their day in the
+forecast, but they do not end the window: nobody lives from one to the next.
+The answer names what goes out in groups: bills, card, gam'eya, loans and
+instalments, dues, goals, and what waits.
+
 What-if scenarios are lists of adjustments applied to the contributor output
-before projection. The debt planner reads loans, card balances and
+before projection. The debt planner (not built) reads loans, card balances and
 installment plans and simulates snowball and avalanche orders with an
 optional extra monthly payment.
 
@@ -369,8 +397,6 @@ Event names: `transaction.posted`, `transaction.voided`,
 | Reminders, and deleting notifications after 90 days | Daily at 8:00, per workspace timezone |
 | Close card statements | Daily |
 | Fetch exchange rates and metal prices | Daily |
-| Revalue gold holdings | Daily |
-| Net worth snapshot | Monthly |
 | Balance integrity check | Nightly |
 | Notification emails and digests | Daily at 9:00 per workspace timezone; digests on Saturday and on the 1st |
 | Usage-based module suggestions | Daily |

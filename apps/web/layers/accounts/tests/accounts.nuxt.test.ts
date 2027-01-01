@@ -543,6 +543,16 @@ describe('the page of an account', () => {
     expect(found).toEqual(ways.map((way) => (way === null ? null : `/en/app/transactions${way}?account=${ids[of]}`)))
   })
 
+  it.each([
+    { of: 'card', rights: ['credit_cards.view'], is: true },
+    { of: 'card', rights: [], is: false },
+    { of: 'bank', rights: ['credit_cards.view'], is: false },
+  ] as const)('leads from $of to the page of the card with the rights $rights: $is', async ({ of, rights, is }) => {
+    const view = await open(at(ids[of]), new AccountsApi([...data.allKeys, ...rights]))
+    expect(view.find('account-card').exists()).toBe(is)
+    if (is) expect(view.get('account-card').attributes('href')).toBe(`/en/app/cards/${ids[of]}`)
+  })
+
   it('goes from an account that is not there any more with the focus', async () => {
     const api = new AccountsApi()
     const view = await open(at(ids.bank), api)

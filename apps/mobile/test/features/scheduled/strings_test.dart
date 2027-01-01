@@ -101,8 +101,8 @@ void main() {
   });
 
   test('the words are those of the web', () {
-    // The phone has no second page to open.
-    const own = {'scheduled.unsure.look'};
+    // The phone has no second page to open, and a loan or a gam'eya is added on the web.
+    const own = {'scheduled.unsure.look', 'scheduled.empty'};
     for (final (language, words) in [('ar', scheduledAr), ('en', scheduledEn)]) {
       final web = <String, String>{};
       void flatten(Map<String, dynamic> json, String before) => json.forEach(
