@@ -6,7 +6,8 @@ permission. Contract: `/packages/contracts/openapi/notifications.yaml`. It knows
 ## For a new module
 
 One file with the kinds, its texts, and a line in the provider. `Contacts\Support\DueNotifications` is an example with days,
-`Invoicing\Support\InvoiceNotifications` one with an event, too.
+`Invoicing\Support\InvoiceNotifications` one with an event, too,
+`Budgets\Support\BudgetNotifications` one whose subject is not for everybody who may see such things.
 
 1. `module.php`: add `'notifications'` to `requires`.
 2. `lang/ar/notifications.php` and `lang/en/notifications.php`: `groups.<group>.name` and `.description` for the row of the
@@ -16,26 +17,30 @@ One file with the kinds, its texts, and a line in the provider. `Contacts\Suppor
 
    ```php
    $this->app->make(NotificationTypes::class)->register(new NotificationType(
-       key: 'budget.threshold',
-       group: 'budgets',                       // several kinds can share one
-       texts: 'budgets::notifications',
-       subject: 'budget',
-       permission: 'budgets.view',             // without it nobody sees the subject
-       load: fn (array $ids, User $user) => Budget::query()->visibleTo($user)->whereKey($ids)->get(),
-       say: fn (Budget $budget, string $on, string $day) => new Said(title: ..., name: $budget->name, icon: 'chart-pie', ...),
-       isFor: fn (Budget $budget, string $on, string $today, User $user) => $budget->isOver() && Gate::forUser($user)->allows('update', $budget),
-       module: 'budgets',
-       alsoNeeds: ['budgets.update'],          // what isFor asks for, so that nobody is offered a switch for nothing
+       key: 'goal.reached',
+       group: 'goals',                         // several kinds can share one
+       texts: 'goals::notifications',
+       subject: 'goal',
+       permission: 'goals.view',               // without it nobody sees the subject
+       load: fn (array $ids, User $user) => Goal::query()->visibleTo($user)->whereKey($ids)->get(),
+       say: fn (Goal $goal, string $on, string $day) => new Said(title: ..., name: $goal->name, icon: 'target', ...),
+       isFor: fn (Goal $goal, string $on, string $today, User $user) => $goal->isReached() && Gate::forUser($user)->allows('update', $goal),
+       module: 'goals',
+       alsoNeeds: ['goals.update'],            // what isFor asks for, so that nobody is offered a switch for nothing
        order: 50,
    ));
    ```
 
 4. Then either
-   - **an event**: a listener dispatches `Jobs\TellMembers($workspaceId, 'budget.threshold', $budget->id, $day, $exceptUserId)`, or
+   - **an event**: a listener dispatches `Jobs\TellMembers($workspaceId, 'goal.reached', $goal->id, $day, $exceptUserId)`, or
    - **a day that comes or passes**: `reminder: Reminder::before(...)` or `Reminder::after(...)`, and no listener. It is asked every
      morning, and it also fills "Coming up" and "Late" of the summaries by email.
 
-The clients need a target `kind` they know (the contract lists them) and nothing else.
+The clients need a target `kind` they know (the contract lists them) and nothing else. For a new one: `targetPath()` in `apps/web/layers/notifications`, which
+the ids of the service worker (`apps/web/server/utils/pwa.ts`) have to fit, and `targetOf()` in `apps/mobile/lib/features/notifications`.
+
+When something is for one member alone, the subject has to say so and `load` has to leave it out for the others, before anything about it is
+read. `TellMembers` asks every member, and a notification that somebody should not have got then says nothing either.
 
 ## Rules
 

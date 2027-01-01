@@ -18,6 +18,7 @@ final readonly class BudgetThresholdReached implements ShouldDispatchAfterCommit
     public const string NAME = 'budget.threshold';
 
     /**
+     * @param  string  $alertId  of the BudgetAlert
      * @param  string  $subjectType  a constant of BudgetAlert
      * @param  string  $subjectKey  the id of the budget, that of the category of an envelope, or `needs`, `wants` or `savings`
      * @param  string|null  $month  Y-m. Null for a budget that is one amount for all its days
@@ -25,6 +26,7 @@ final readonly class BudgetThresholdReached implements ShouldDispatchAfterCommit
      */
     public function __construct(
         public string $workspaceId,
+        public string $alertId,
         public string $subjectType,
         public string $subjectKey,
         public ?string $month,

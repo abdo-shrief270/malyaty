@@ -150,18 +150,21 @@ final class RaiseBudgetAlerts
     {
         foreach ($found as ['type' => $type, 'key' => $key, 'month' => $month, 'usage' => $usage]) {
             $subject = ['subject_type' => $type, 'subject_key' => $key, 'month_on' => $month === null ? null : Month::first($month)];
-            foreach ($usage->passed() as $threshold) {
-                DB::transaction(function () use ($type, $key, $month, $subject, $threshold, $userId): void {
+            // All of them at once, so that whoever hears of 80% finds that it is 100% already. Always in the same order: two that look at
+            // the same moment wait for each other.
+            DB::transaction(function () use ($type, $key, $month, $subject, $usage, $userId): void {
+                foreach (collect($usage->passed())->sort() as $threshold) {
                     if ($userId !== null && BudgetAlert::query()->where([...$subject, 'threshold' => $threshold, 'for_user_id' => null])->exists()) {
-                        return;
+                        continue;
                     }
-                    $row = [...$subject, 'id' => Str::lower((string) Str::ulid()), 'workspace_id' => $this->context->requireId('Raising a budget alert'), 'threshold' => $threshold, 'for_user_id' => $userId, 'created_at' => now(), 'updated_at' => now()];
+                    $id = Str::lower((string) Str::ulid());
+                    $row = [...$subject, 'id' => $id, 'workspace_id' => $this->context->requireId('Raising a budget alert'), 'threshold' => $threshold, 'for_user_id' => $userId, 'created_at' => now(), 'updated_at' => now()];
                     // Of two that look at the same moment the second one waits here, and then has nothing to add.
                     if (BudgetAlert::query()->insertOrIgnore($row) === 1) {
-                        event(new BudgetThresholdReached($this->context->requireId(), $type, $key, $month, $threshold, $userId));
+                        event(new BudgetThresholdReached($this->context->requireId(), $id, $type, $key, $month, $threshold, $userId));
                     }
-                });
-            }
+                }
+            });
         }
     }
 }
