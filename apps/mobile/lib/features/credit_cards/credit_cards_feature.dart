@@ -17,5 +17,5 @@ final creditCardsFeature = Feature(
   strings: const {'ar': creditCardsAr, 'en': creditCardsEn},
   screens: {'cards': (_) => const CardsScreen()},
   homeWidgets: {'card_due': (_, _) => const CardsDueWidget()},
-  onStart: addCardLink,
+  onStart: addCardLinks,
 );
