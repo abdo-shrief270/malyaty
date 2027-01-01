@@ -18,6 +18,8 @@ export interface DraftLine {
   project?: string | null
   /** The car or other thing it is for, in the same way. */
   costCenter?: string | null
+  /** The department it is for, in the same way. */
+  department?: string | null
 }
 
 /** What somebody fills in about an expense, an income or a transfer, or about the template of one. */
@@ -37,6 +39,10 @@ export interface EntryDraft {
   /** Of a template: what its amounts are in, also when it names no account that says so. Null: what the accounts are in. */
   currency: string | null
   arrivesIn: string | null
+  /** The branch somebody chose for all of it. Left out as long as nobody did: then the proposed one is sent. */
+  branch?: string | null
+  /** The branch of the chosen account, for a new one. Nobody typed it. */
+  proposedBranch?: string | null
 }
 
 let added = 0
@@ -68,7 +74,8 @@ export function draftOf(transaction: Transaction): EntryDraft {
     to: isTransfer ? (to.account?.id ?? null) : null,
     amount: (isTransfer ? from.amount : transaction.amount)?.amount ?? null,
     received: isTransfer ? (to.amount?.amount ?? null) : null,
-    lines: transaction.lines.map((line) => newLine({ id: line.id, category: line.category?.id ?? null, amount: isSplit ? line.amount.amount : null, note: line.note ?? '', ...(line.project_id ? { project: line.project_id } : {}), ...(line.cost_center_id ? { costCenter: line.cost_center_id } : {}) })),
+    lines: transaction.lines.map((line) => newLine({ id: line.id, category: line.category?.id ?? null, amount: isSplit ? line.amount.amount : null, note: line.note ?? '', ...(line.project_id ? { project: line.project_id } : {}), ...(line.cost_center_id ? { costCenter: line.cost_center_id } : {}), ...(line.department_id ? { department: line.department_id } : {}) })),
+    ...(transaction.branch_id ? { branch: transaction.branch_id } : {}),
     description: transaction.description ?? '',
     contact: transaction.contact && { id: transaction.contact.id, name: transaction.contact.name },
     tags: transaction.tags.map(({ id, name }) => ({ id, name })),
@@ -100,7 +107,7 @@ const currenciesIn = (payload: TemplatePayload) => ({
 
 /** The template of what is recorded already: its amounts stay in their currencies, and its parts are new ones. */
 export function draftFrom(transaction: Transaction): EntryDraft {
-  const draft = draftOf(transaction)
+  const { branch: _branch, ...draft } = draftOf(transaction)
   const { from, to } = transferSides(transaction)
   return {
     ...draft,
@@ -110,13 +117,14 @@ export function draftFrom(transaction: Transaction): EntryDraft {
   }
 }
 
-const ofLine = (line: DraftLine): EntryLineInput => ({ ...(line.id ? { id: line.id } : {}), category_id: line.category, note: line.note.trim() || null, ...(line.project === undefined ? {} : { project_id: line.project }), ...(line.costCenter === undefined ? {} : { cost_center_id: line.costCenter }) })
+const ofLine = (line: DraftLine): EntryLineInput => ({ ...(line.id ? { id: line.id } : {}), category_id: line.category, note: line.note.trim() || null, ...(line.project === undefined ? {} : { project_id: line.project }), ...(line.costCenter === undefined ? {} : { cost_center_id: line.costCenter }), ...(line.department === undefined ? {} : { department_id: line.department }) })
 
 /** The fields of a request, each said out loud: one that is empty is null. `currency` and `arrives` are those of the accounts. */
 export function entryInput(draft: EntryDraft, currency: string, arrives: string | null): EntryInput {
   const money = (amount: number | null, code: string): Money | undefined => (amount === null ? undefined : { amount, currency: code })
   const amount = money(draft.amount, currency)
-  const common = { ...(amount ? { amount } : {}), description: draft.description.trim() || null, contact_id: draft.contact?.id ?? null, tag_ids: draft.tags.map((tag) => tag.id) }
+  const branch = draft.branch === undefined ? draft.proposedBranch : draft.branch
+  const common = { ...(amount ? { amount } : {}), ...(branch === undefined ? {} : { branch_id: branch }), description: draft.description.trim() || null, contact_id: draft.contact?.id ?? null, tag_ids: draft.tags.map((tag) => tag.id) }
   if (draft.type === 'transfer') {
     const received = arrives && arrives !== currency ? money(draft.received, arrives) : undefined
     return { ...(draft.account ? { from_account_id: draft.account } : {}), ...(draft.to ? { to_account_id: draft.to } : {}), ...(received ? { received } : {}), ...common }
@@ -162,8 +170,8 @@ export function leftToSplit(total: number | null, lines: Pick<DraftLine, 'amount
 export const kindOf = (type: TransactionType): CategoryKind | null => (type === 'transfer' ? null : type)
 
 
-/** What a line says, without the key its row has on screen. */
-const said = (value: unknown): string => JSON.stringify(value, (name, inner: unknown) => (name === 'key' ? undefined : inner))
+/** What somebody said: not the key a row has on screen, and not what only follows from the account. */
+const said = (value: unknown): string => JSON.stringify(value, (name, inner: unknown) => (name === 'key' || name === 'proposedBranch' ? undefined : inner))
 export const copyDraft = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 export const sameDraft = (a: unknown, b: unknown): boolean => said(a) === said(b)
 

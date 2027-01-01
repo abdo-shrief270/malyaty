@@ -150,7 +150,7 @@ export class TransactionsApi extends AccountsApi {
     const parts = (input.lines ?? found?.lines.map((item): EntryLineInput => ({ id: item.id, category_id: item.category?.id ?? null, note: item.note, amount: item.amount })) ?? [{}]) as EntryLineInput[]
     const lines = parts.map((part) => {
       const own = part.id ? found?.lines.find((item) => item.id === part.id) : null
-      return data.line(own?.id ?? this.makeId(), part.category_id === undefined ? (own?.category?.id ?? null) : part.category_id, parts.length === 1 ? amount : part.amount!, { base_amount: this.inBase(parts.length === 1 ? amount : part.amount!), note: part.note === undefined ? (own?.note ?? null) : part.note, project_id: part.project_id === undefined ? (own?.project_id ?? null) : part.project_id, cost_center_id: part.cost_center_id === undefined ? (own?.cost_center_id ?? null) : part.cost_center_id })
+      return data.line(own?.id ?? this.makeId(), part.category_id === undefined ? (own?.category?.id ?? null) : part.category_id, parts.length === 1 ? amount : part.amount!, { base_amount: this.inBase(parts.length === 1 ? amount : part.amount!), note: part.note === undefined ? (own?.note ?? null) : part.note, project_id: part.project_id === undefined ? (own?.project_id ?? null) : part.project_id, cost_center_id: part.cost_center_id === undefined ? (own?.cost_center_id ?? null) : part.cost_center_id, department_id: part.department_id === undefined ? (own?.department_id ?? null) : part.department_id })
     })
     const type = input.type ?? found?.type ?? 'expense'
     return {
@@ -163,6 +163,7 @@ export class TransactionsApi extends AccountsApi {
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.contact_id !== undefined ? { contact: input.contact_id ? { id: input.contact_id, name: this.contactsApi.contacts.find((item) => item.id === input.contact_id)?.name ?? '' } : null } : {}),
       ...(input.tag_ids ? { tags: input.tag_ids.map((id) => ({ id, name: this.categoriesApi.tags.find((tag) => tag.id === id)?.name ?? '' })) } : {}),
+      ...(input.branch_id !== undefined ? { branch_id: input.branch_id } : {}),
       ...(input.fx_typed !== undefined ? { fx_typed: input.fx_typed } : {}),
       lines,
     }
@@ -233,6 +234,8 @@ export class TransactionsApi extends AccountsApi {
       [get('contact_id'), (item, value) => item.contact?.id === value],
       [get('project_id'), (item, value) => item.lines.some((line) => line.project_id === value)],
       [get('cost_center_id'), (item, value) => item.lines.some((line) => line.cost_center_id === value)],
+      [get('branch_id'), (item, value) => item.branch_id === value],
+      [get('department_id'), (item, value) => item.lines.some((line) => line.department_id === value)],
       [query.get('filter[occurred_on][from]'), (item, value) => item.occurred_on >= value],
       [query.get('filter[occurred_on][to]'), (item, value) => item.occurred_on <= value],
       [query.get('filter[amount][currency]'), (item, value) => item.amount.currency === value],

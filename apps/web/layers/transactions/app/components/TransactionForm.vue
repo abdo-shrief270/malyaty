@@ -121,7 +121,7 @@ function problemOf(...names: string[]): string | undefined {
   return names.map((name) => form.fieldError(name)).find(Boolean)
 }
 /** Fields the API can name; an error about any other shows on its own. */
-const shown = /^(type|account_id|from_account_id|to_account_id|amount(\..+)?|received(\..+)?|occurred_on|description|contact_id|tag_ids(\..+)?|lines(\.\d+\.(category_id|amount(\.amount)?|note|project_id|cost_center_id))?|fx_typed(\..+)?|status)$/
+const shown = /^(type|account_id|from_account_id|to_account_id|amount(\..+)?|received(\..+)?|occurred_on|description|contact_id|branch_id|tag_ids(\..+)?|lines(\.\d+\.(category_id|amount(\.amount)?|note|project_id|cost_center_id|department_id))?|fx_typed(\..+)?|status)$/
 const otherError = computed(() => {
   const names = Object.keys(form.fieldErrors.value)
   const odd = names.find((name) => !shown.test(name))
@@ -219,7 +219,7 @@ const statuses = computed(() => (['posted', 'pending', 'draft'] as const).map((v
 <template>
   <!-- On a phone the bar with the buttons stays at the bottom: whatever gets the focus stops above it. -->
   <form ref="element" class="flex max-w-xl flex-col gap-5 max-lg:[&_:is(input,select,textarea,button,a)]:scroll-mb-28" novalidate autocomplete="off" data-testid="transaction-form" @submit.prevent="save">
-    <TransactionFields v-model:draft="draft" :entry="entry" :types="types" :problem-of="problemOf" :more-open="!!uploads?.drafts.value.length" :focus-amount="!transaction">
+    <TransactionFields v-model:draft="draft" :entry="entry" :types="types" :problem-of="problemOf" :is-new="!transaction" :more-open="!!uploads?.drafts.value.length" :focus-amount="!transaction">
       <template #after-accounts>
         <UiNotice v-if="isForeignTemplate" data-testid="other-currency">{{ t('transactions.templates.other_currency', { currency: currencyInText(draft.currency!, locale) }) }}</UiNotice>
         <TransactionRate
