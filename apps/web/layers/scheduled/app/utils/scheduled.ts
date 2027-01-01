@@ -1,8 +1,8 @@
-import type { ConfirmInput, ScheduledDirection, ScheduledFrequency, ScheduledItem, ScheduledKind, ScheduledOccurrence, ScheduleInput } from '../types/scheduled'
+import type { ConfirmInput, ScheduledDirection, ScheduledFrequency, ScheduledItem, ScheduledOccurrence, ScheduleInput, SimpleKind } from '../types/scheduled'
 
-/** Every kind and the way its money goes, in the order of the form. */
-export const scheduledKinds = { recurring_expense: 'outflow', subscription: 'outflow', variable_bill: 'outflow', salary: 'inflow', recurring_income: 'inflow' } as const satisfies Record<ScheduledKind, ScheduledDirection>
-export const kindsOf = (direction: ScheduledDirection | null): ScheduledKind[] => (Object.keys(scheduledKinds) as ScheduledKind[]).filter((kind) => !direction || scheduledKinds[kind] === direction)
+/** What simply repeats and the way its money goes, in the order of the form. What is paid in parts is in schedule-plan.ts. */
+export const scheduledKinds = { recurring_expense: 'outflow', subscription: 'outflow', variable_bill: 'outflow', salary: 'inflow', recurring_income: 'inflow' } as const satisfies Record<SimpleKind, ScheduledDirection>
+export const kindsOf = (direction: ScheduledDirection | null): SimpleKind[] => (Object.keys(scheduledKinds) as SimpleKind[]).filter((kind) => !direction || scheduledKinds[kind] === direction)
 
 export type Rhythm = Pick<ScheduleInput, 'frequency' | 'interval'>
 /** How often things mostly repeat; everything else is `other`, with a number and a unit. */
@@ -30,6 +30,15 @@ export function startOf(occurrence: ScheduledOccurrence, today: string): Require
     occurred_on: day > today ? today : day,
     account_id: transaction?.account_id ?? occurrence.item.account.id,
   }
+}
+
+/**
+ * Of the days to come the next one can be paid ahead, with everything else of that day (the turn of a gam'eya comes on the day of a
+ * payment); any other can only be left out.
+ */
+export function mayConfirmAhead(coming: ScheduledOccurrence[], occurrence: ScheduledOccurrence): boolean {
+  const next = coming.find((one) => !isWaitingForYou(one))
+  return isWaitingForYou(occurrence) || occurrence.due_on === next?.due_on
 }
 
 /** Another first day or another rhythm: the days are planned anew. Otherwise only the end can be another. */
