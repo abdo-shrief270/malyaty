@@ -38,9 +38,12 @@ function proposed(object $test, string $tool, array $input): array
     return $message['actions'][0];
 }
 
-function confirm(object $test, string $id, ?User $as = null): object
+/** @param  int|null  $revision  of the card that was seen: the one there is now when left out */
+function confirm(object $test, string $id, ?User $as = null, ?int $revision = null): object
 {
-    return api($test, $as)->postJson("/api/v1/assistant/actions/{$id}/confirm");
+    $revision ??= Tenants::within($test->workspace, fn () => ProposedAction::query()->findOrFail($id)->revision);
+
+    return api($test, $as)->postJson("/api/v1/assistant/actions/{$id}/confirm", ['revision' => $revision]);
 }
 
 function transactionsOf(object $test): int

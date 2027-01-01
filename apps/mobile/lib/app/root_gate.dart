@@ -6,6 +6,7 @@ import '../core/widgets/widgets.dart';
 import 'app_strings.dart';
 import 'auth/confirm_email_screen.dart';
 import 'auth/sign_in_screen.dart';
+import 'feature.dart';
 import 'settings/accept_invitation_screen.dart';
 import 'shell/shell_screen.dart';
 import 'workspace/create_workspace_screen.dart';
@@ -66,8 +67,9 @@ class _SignedInState extends ConsumerState<_SignedIn> {
   Widget build(BuildContext context) {
     final workspaces = ref.watch(workspacesProvider);
     if (workspaces.hasValue) {
+      if (workspaces.requireValue.isNotEmpty) return const ShellScreen();
       // A new account has no workspace: it creates its first one (or joins one by invitation).
-      return workspaces.requireValue.isEmpty ? const CreateWorkspaceScreen(first: true) : const ShellScreen();
+      return ref.watch(featuresProvider).welcome?.call(context) ?? const CreateWorkspaceScreen(first: true);
     }
     if (workspaces.hasError) {
       return _Unreachable(

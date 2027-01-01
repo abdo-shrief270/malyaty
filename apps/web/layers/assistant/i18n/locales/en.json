@@ -22,11 +22,7 @@
       "account": "Add a savings account with 10,000"
     },
     "card": {
-      "save": "Save",
-      "remove": "Remove",
       "keep": "Keep it",
-      "saved": "Saved",
-      "done": "Removed",
       "dismissed": "Not saved",
       "kept": "Kept",
       "failed": "Could not be saved",
@@ -56,11 +52,31 @@
       "delete_named": "Delete the chat: {title}",
       "delete_text": "Delete this chat for good? What you saved from it stays.",
       "keep": "Keep it"
+    },
+    "photo": {
+      "sent": "Photo you sent",
+      "gone": "This photo is not kept any more.",
+      "failed": "The photo did not load."
+    },
+    "insight": {
+      "title": "{month}, seen by Claude",
+      "text": "Claude looks at what came in and went out, and tells you what stands out. It counts as one message.",
+      "ask_now": "Ask Claude how {month} is going",
+      "ask_past": "Ask Claude how {month} went",
+      "thinking": "Claude is looking at {month}…",
+      "again": "Write it again",
+      "written": "Written on {date}. Claude can be wrong.",
+      "good": "Good:",
+      "watch": "Keep an eye on:",
+      "failed": "Claude could not write it this time. It did not count as a message.",
+      "refused": "Claude cannot write about this month.",
+      "lost": "We could not see whether it is there. Check your connection."
     }
   },
   "dashboard": {
     "widgets": {
-      "ask_assistant": "Write to Claude"
+      "ask_assistant": "Write to Claude",
+      "month_insight": "How the month is going, from Claude"
     }
   }
 }

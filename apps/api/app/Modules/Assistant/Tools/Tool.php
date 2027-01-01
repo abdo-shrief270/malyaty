@@ -30,6 +30,12 @@ abstract class Tool
         return null;
     }
 
+    /** @return array<string, string> fields that are only there with a feature, and which it is: the member has to see what is in it too */
+    public function fieldsOfModules(): array
+    {
+        return [];
+    }
+
     public function isOffered(WorkspaceContext $context, WorkspaceEntitlements $entitlements): bool
     {
         return ($this->module() === null || $entitlements->enabled($this->module())) && array_filter($this->permissions(), $context->can(...)) !== [];
