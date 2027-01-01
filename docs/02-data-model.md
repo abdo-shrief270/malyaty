@@ -276,25 +276,25 @@ card_rewards [CreditCards] T
 ```
 holdings [Holdings] T SD
   type enum(certificate,deposit,gold,vehicle,property,equipment,other)
-  name | currency | quantity numeric(14,4)? | unit? | karat smallint?
-  purchase_amount | purchased_on? | current_amount
-  valuation_method enum(manual,metal_price,fixed_return)
-  return_rate numeric(6,4)? | payout_frequency? | payout_account_id?
+  name | currency | grams numeric(14,4)? | karat smallint?
+  purchase_amount? | purchased_on?
+  return_rate numeric(7,4)? | payout_frequency enum(monthly,quarterly,yearly,at_end)?
+  payout_amount? (typed, else worked out) | payout_account_id?
   matures_on? | scheduled_item_id?
   visibility enum(workspace,private) | owner_user_id?
-  is_zakatable bool | is_archived bool
+  is_zakatable bool | ended_on? (archived, and its last day) | created_by?
+  -- what it is worth is worked out (docs/01 §9), never stored
 
 holding_valuations [Holdings] T
-  holding_id fk | valued_on | amount | source enum(manual,auto)
+  holding_id fk | valued_on | amount
+  unique(holding_id, valued_on)
 
 metal_prices [Holdings]
   workspace_id? (null = global feed row) | price_on | metal enum(gold,silver)
-  karat smallint | currency | price_per_gram_amount | source
+  karat smallint | currency | price_per_gram numeric(20,8) | source
+  -- in major units, like a rate: a gram of silver is too cheap for cents
   unique(workspace_id, price_on, metal, karat, currency)
 
-net_worth_snapshots [Holdings] T
-  snapshot_on | assets_amount | liabilities_amount | breakdown jsonb
-  -- amounts in workspace base currency
 ```
 
 ## H. Freelance
@@ -451,13 +451,19 @@ forecast_scenarios [Planning] T
   user_id fk (whose own it is) | name | adjustments jsonb
 
 zakat_profiles [Zakat] T
-  nisab_basis enum(gold,silver) | hawl_starts_on
-  calendar enum(hijri,gregorian) | rules jsonb (which accounts/holdings count)
-  unique(workspace_id)
+  owner_user_id fk | nisab_basis enum(gold,silver) | hawl_starts_on?
+  calendar enum(hijri,gregorian)
+  rules jsonb (accounts/holdings/dues that count against the default)
+  unique(workspace_id, owner_user_id)  -- each member's own, seen by nobody else
 
 zakat_calculations [Zakat] T
-  calculated_on | zakatable_amount | nisab_amount | due_amount
-  breakdown jsonb | paid_transaction_id?
+  owner_user_id fk | calculated_on | due_on | calendar | nisab_basis | currency
+  zakatable_amount | nisab_amount | due_amount | breakdown jsonb
+  unique(workspace_id, owner_user_id, due_on)
+
+zakat_payments [Zakat] T
+  calculation_id fk | transaction_id fk unique
+  -- counts while the transaction is posted
 
 calendar_feeds [Calendar] T
   user_id fk | member_id fk (goes with the membership) | name

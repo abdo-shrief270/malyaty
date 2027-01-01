@@ -23,6 +23,8 @@ use App\Modules\Currency\Models\Currency;
 use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Goals\Models\Goal;
 use App\Modules\Goals\Models\GoalContribution;
+use App\Modules\Holdings\Models\Holding;
+use App\Modules\Holdings\Models\MetalPrice;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Invoicing\Models\InvoiceItem;
 use App\Modules\Invoicing\Models\InvoiceSettings;
@@ -38,6 +40,8 @@ use App\Modules\SharedExpenses\Models\SharedExpense;
 use App\Modules\TimeTracking\Models\TimeEntry;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionLine;
+use App\Modules\Zakat\Models\ZakatCalculation;
+use App\Modules\Zakat\Models\ZakatProfile;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -112,6 +116,12 @@ final class WorkspaceExport
         }
         if ($this->context->can('credit_cards.view')) {
             $this->cards($user, $own, $folder);
+        }
+        if ($this->context->can('holdings.view')) {
+            $this->holdings($user, $own, $isOwner, $folder);
+        }
+        if ($this->context->can('zakat.view')) {
+            $this->zakat($user, $folder);
         }
         if ($this->context->can('planning.view')) {
             $this->scenarios($user, $folder);
@@ -225,6 +235,67 @@ final class WorkspaceExport
             ]);
         }
         $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function holdings(User $user, \Closure $own, bool $isOwner, string $folder): void
+    {
+        $csv = $this->csv($folder, 'holdings', ['id', 'name', 'type', 'currency', 'grams', 'karat', 'purchase_amount', 'purchased_on', 'return_rate', 'payout_frequency', 'payout_amount', 'account', 'matures_on', 'ended_on', 'private']);
+        $valuations = $this->csv($folder, 'holding_valuations', ['id', 'holding', 'date', 'currency', 'amount']);
+        /** @var Holding $holding */
+        foreach ($own(Holding::query()->visibleTo($user)->with(['payoutAccount', 'valuations']))->lazyById(500) as $holding) {
+            $csv->add([
+                $holding->id, $holding->name, $holding->type, $holding->currency, $holding->grams, $holding->karat, $this->money($holding->purchase()), $holding->purchased_on,
+                $holding->return_rate, $holding->payout_frequency, $holding->payout_amount === null ? null : $this->amount($holding->payout_amount, $holding->currency),
+                $holding->payoutAccount?->isVisibleTo($user) ? $holding->payoutAccount->name : null, $holding->matures_on, $holding->ended_on, $holding->isPrivate(),
+            ]);
+            foreach ($holding->valuations as $valuation) {
+                $valuations->add([$valuation->id, $holding->name, $valuation->valued_on, $holding->currency, $this->amount($valuation->amount, $holding->currency)]);
+            }
+        }
+        $csv->close();
+        $valuations->close();
+        if (! $isOwner) {
+            return;
+        }
+
+        $csv = $this->csv($folder, 'metal_prices', ['date', 'metal', 'karat', 'currency', 'price']);
+        foreach (MetalPrice::query()->where('workspace_id', $this->context->requireWorkspace()->workspaceId())->lazyById(500) as $price) {
+            $csv->add([$price->price_on, $price->metal, $price->karat, $price->currency, $price->price_per_gram]);
+        }
+        $csv->close();
+    }
+
+    /** Only ever their own, also in a workspace that is theirs. Most people have none, and then there is no file. */
+    private function zakat(User $user, string $folder): void
+    {
+        $profile = ZakatProfile::query()->of($user->id)->first();
+        if ($profile !== null) {
+            $csv = $this->csv($folder, 'zakat_profile', ['starts_on', 'calendar', 'nisab_basis']);
+            $csv->add([$profile->hawl_starts_on, $profile->calendar, $profile->nisab_basis]);
+            $csv->close();
+        }
+        $calculations = ZakatCalculation::query()->of($user->id);
+        if ($calculations->doesntExist()) {
+            return;
+        }
+        $csv = $this->csv($folder, 'zakat', ['id', 'due_on', 'date', 'calendar', 'nisab_basis', 'currency', 'nisab', 'zakatable', 'zakat', 'paid']);
+        $payments = $this->csv($folder, 'zakat_payments', ['zakat_id', 'date', 'currency', 'amount', 'status', 'transaction_id']);
+        foreach ($calculations->with('payments')->lazyById(500) as $calculation) {
+            $currency = $calculation->currency;
+            $csv->add([
+                $calculation->id, $calculation->due_on, $calculation->calculated_on, $calculation->calendar, $calculation->nisab_basis, $currency,
+                $this->amount($calculation->nisab_amount, $currency), $this->amount($calculation->zakatable_amount, $currency), $this->amount($calculation->due_amount, $currency), $this->money($calculation->paid()),
+            ]);
+            foreach ($calculation->payments as $payment) {
+                $paid = $payment->transaction;
+                $payments->add([$calculation->id, $paid->occurred_on, $paid->currency, $this->money($paid->amount), $paid->status, $paid->isVisibleTo($user) ? $paid->id : null]);
+            }
+        }
+        $csv->close();
+        $payments->close();
     }
 
     /** Their own what-if scenarios, with a row for each change. Nobody has those of somebody else. A scheduled item they do not see has no name. */

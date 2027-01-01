@@ -35,5 +35,10 @@ return [
         'due_day' => 'Day to pay', 'fee' => 'Fee', 'late_fee' => 'Late fee', 'limit' => 'Limit', 'min_payment_percent' => 'Least to pay (%)',
         'monthly_interest_rate' => 'Interest a month (%)', 'paid_before' => 'Paid before the app', 'points' => 'Points', 'rate_method' => 'How interest is worked out',
         'reward_rate' => 'Reward (%)', 'reward_type' => 'Kind of reward', 'statement_day' => 'Statement day', 'turn' => 'Turn',
+        // Holdings and zakat.
+        'calendar' => 'Calendar', 'ended_on' => 'Ended on', 'grams' => 'Grams', 'holding' => 'Holding', 'karat' => 'Karat', 'matures_on' => 'Matures on',
+        'metal' => 'Metal', 'nisab' => 'Nisab', 'nisab_basis' => 'Nisab by', 'payout_amount' => 'Payout', 'payout_frequency' => 'Pays out',
+        'purchase_amount' => 'Paid for it', 'purchased_on' => 'Bought on', 'return_rate' => 'Return, percent a year', 'zakat' => 'Zakat (estimate)',
+        'zakat_id' => 'Zakat ID', 'zakatable' => 'What counts',
     ],
 ];

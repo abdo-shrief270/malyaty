@@ -27,6 +27,7 @@ require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
 require_once __DIR__.'/../../SharedExpenses/Tests/Helpers.php';
+require_once __DIR__.'/../../Zakat/Tests/Helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -205,6 +206,27 @@ it('takes along projects, invoices and time', function () {
         ->and($all['invoice_settings'])->toHaveCount(1);
     $own = tablesOf($workspace, $member, false);
     expect($own['time'])->toHaveCount(1)->and([$own['projects'], $own['milestones'], $own['invoices'], $own['invoice_items']])->toBe([[], [], [], []])->and($own)->not->toHaveKey('invoice_settings');
+});
+
+it('takes along holdings, and the zakat of nobody else', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'holdings', 'zakat');
+    $member = Tenants::member($workspace, 'admin');
+    $safe = privateAccount($workspace, $member, 'Hidden');
+    valueHolding($workspace, holdingOf($workspace), 90000, '2026-01-01');
+    holdingOf($workspace, ['type' => 'gold', 'name' => 'Secret ring', 'visibility' => 'private'], $member);
+    $zakat = zakatPaid($workspace, $member, $safe, 500);
+
+    app()->setLocale('en');
+    $all = tablesOf($workspace, $workspace->owner, true);
+    expect($all['holdings'])->toHaveCount(1)->and($all['holdings'][0])->toMatchArray(['Name' => 'Car', 'Type' => 'vehicle', 'Private' => 'no'])
+        ->and(array_column($all['holding_valuations'], 'Amount'))->toContain('900.00')->and($all['metal_prices'][0])->toMatchArray(['Metal' => 'gold', 'Karat' => '21'])
+        ->and(array_keys($all))->not->toContain('zakat', 'zakat_profile', 'zakat_payments')->and(json_encode($all))->not->toContain('Secret ring')->not->toContain($zakat->id);
+    $own = tablesOf($workspace, $member, false);
+    expect($own['holdings'])->toHaveCount(1)->and($own['holdings'][0])->toMatchArray(['Name' => 'Secret ring', 'Grams' => '40.0000', 'Karat' => '21', 'Private' => 'yes'])
+        ->and($own['zakat'])->toHaveCount(1)->and($own['zakat'][0])->toMatchArray(['ID' => $zakat->id, 'Paid' => '5.00', 'Nisab by' => 'gold'])
+        ->and($own['zakat_payments'][0])->toMatchArray(['Zakat ID' => $zakat->id, 'Amount' => '5.00', 'Status' => 'posted'])
+        ->and($own['zakat_profile'][0])->toMatchArray(['Calendar' => 'gregorian'])->and($own)->not->toHaveKey('metal_prices');
 });
 
 it('takes along budgets, envelopes and goals', function () {

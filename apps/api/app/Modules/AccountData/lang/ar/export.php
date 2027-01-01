@@ -35,5 +35,10 @@ return [
         'due_day' => 'يوم السداد', 'fee' => 'الرسوم', 'late_fee' => 'رسوم التأخير', 'limit' => 'الحد الائتماني', 'min_payment_percent' => 'الحد الأدنى للسداد (%)',
         'monthly_interest_rate' => 'الفائدة الشهرية (%)', 'paid_before' => 'دفعات قبل التطبيق', 'points' => 'النقاط', 'rate_method' => 'طريقة حساب الفائدة',
         'reward_rate' => 'المكافأة (%)', 'reward_type' => 'نوع المكافأة', 'statement_day' => 'يوم كشف الحساب', 'turn' => 'الدور',
+        // Holdings and zakat.
+        'calendar' => 'التقويم', 'ended_on' => 'تاريخ الانتهاء', 'grams' => 'الوزن بالجرام', 'holding' => 'الممتلك', 'karat' => 'العيار', 'matures_on' => 'تاريخ الاستحقاق النهائي',
+        'metal' => 'المعدن', 'nisab' => 'النصاب', 'nisab_basis' => 'أساس النصاب', 'payout_amount' => 'العائد الدوري', 'payout_frequency' => 'دورية العائد',
+        'purchase_amount' => 'ثمن الشراء', 'purchased_on' => 'تاريخ الشراء', 'return_rate' => 'العائد السنوي بالمئة', 'zakat' => 'الزكاة (تقدير)',
+        'zakat_id' => 'معرّف الزكاة', 'zakatable' => 'المال المحسوب',
     ],
 ];

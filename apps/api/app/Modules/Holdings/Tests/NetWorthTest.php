@@ -1,0 +1,140 @@
+<?php
+
+use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Contacts\Actions\CreateDue;
+use App\Modules\Contacts\Actions\UpdateDue;
+use App\Modules\Contacts\Models\Due;
+use App\Modules\Currency\Testing\Rates;
+use App\Modules\Entitlements\Testing\Features;
+use App\Modules\Holdings\Support\Liabilities;
+use App\Modules\Holdings\Support\Liability;
+use App\Modules\Holdings\Testing\Metals;
+use App\Modules\Kernel\Money\Money;
+use App\Modules\Tenancy\Testing\Tenants;
+use App\Modules\Transactions\Testing\Transactions;
+
+require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Reports/Tests/Helpers.php';
+
+beforeEach(function () {
+    $this->travelTo('2026-10-15 09:00:00');
+    $this->workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP', 'timezone' => 'Africa/Cairo']);
+    Features::enable($this->workspace, 'holdings');
+    $this->client = fn ($user = null) => Tenants::as($this, $user ?? $this->workspace->owner, $this->workspace);
+    $this->netWorth = fn ($user = null): array => ($this->client)($user)->getJson('/api/v1/net-worth')->assertOk()->assertContract()->json('data');
+    $this->history = fn ($user = null, int $months = 12): array => ($this->client)($user)->getJson("/api/v1/net-worth/history?months={$months}")->assertOk()->assertContract()->json();
+    $this->due = fn (array $data = [], int $amount = 500000, string $currency = 'EGP'): Due => Tenants::within($this->workspace, fn () => app(CreateDue::class)->handle([...dueData(contactOf($this->workspace, 'Hany')), 'direction' => 'payable', 'amount' => Money::of($amount, $currency), ...$data]), as: $this->workspace->owner);
+});
+
+it('is the figures of the screen', function () {
+    Metals::own($this->workspace, '2026-10-15', 620000);
+    foreach ([4000000, 500000, 100000, 25000] as $balance) {
+        Accounts::make($this->workspace, openingBalance: $balance);
+    }
+    Accounts::make($this->workspace);
+    $card = Accounts::make($this->workspace, ['type' => 'credit_card', 'name' => 'Credit card'], -840000);
+    $car = holdingOf($this->workspace, ['worth' => Money::of(38000000, 'EGP')]);
+    holdingOf($this->workspace, ['type' => 'certificate']);
+    holdingOf($this->workspace, ['type' => 'gold']);
+    $due = ($this->due)(['title' => 'Loan from Hany', 'due_on' => '2027-03-01']);
+    ($this->due)(['direction' => 'receivable'], 390000);
+    Features::enable($this->workspace, 'goals');
+    app(Liabilities::class)->register('goals', 'goals.view', fn (string $userId, array $days): array => [new Liability('plan', 'Fridge', array_fill_keys($days, Money::of(1800000, 'EGP')), '2026-11-01', 9)]);
+
+    $is = ($this->netWorth)();
+    expect([$is['net'], $is['assets'], $is['liabilities']])->toBe([money(94285000), money(97425000), money(3140000)])
+        ->and(array_map(fn (array $line) => [$line['kind'], $line['count'], $line['amount']['amount'], $line['holding']['name'] ?? null], $is['owns']))
+        ->toBe([['vehicle', 1, 38000000, 'Car'], ['certificate', 1, 30000000, 'Car'], ['gold', 1, 24800000, 'Car'], ['accounts', 4, 4625000, null]])
+        ->and($is['owns'][0]['holding']['id'])->toBe($car->id)
+        ->and(array_map(fn (array $line) => [$line['kind'], $line['id'], $line['name'], $line['person'], $line['account_type'], $line['due_on'], $line['payments_left'], $line['amount']['amount']], $is['owes']))->toBe([
+            ['goals', 'plan', 'Fridge', null, null, '2026-11-01', 9, 1800000],
+            ['account', $card->id, 'Credit card', null, 'credit_card', null, null, 840000],
+            ['due', $due->id, 'Loan from Hany', 'Hany', null, '2027-03-01', null, 500000],
+        ])->and([$is['missing_currencies'], $is['without_price'], $is['leaves_out']])->toBe([[], [], []]);
+
+    // Another holding of a type makes the line one of several.
+    holdingOf($this->workspace, ['worth' => Money::of(1, 'EGP')]);
+    expect(($this->netWorth)()['owns'][0])->toMatchArray(['count' => 2, 'amount' => money(38000001), 'holding' => null]);
+    // What another module knows is asked only while it is on, and only for who may see it.
+    $role = Tenants::role($this->workspace, 'Some', ['holdings.view']);
+    $some = ($this->netWorth)(Tenants::member($this->workspace, $role));
+    expect($some['owes'])->toBe([])->and($some['leaves_out'])->toBe(['accounts', 'dues'])->and(array_column($some['owns'], 'kind'))->toBe(['vehicle', 'certificate', 'gold']);
+    Features::disable($this->workspace, 'goals');
+    expect(array_column(($this->netWorth)()['owes'], 'kind'))->toBe(['account', 'due']);
+});
+
+it('is empty, and not broken, in an empty workspace', function () {
+    expect(($this->netWorth)())->toMatchArray(['net' => money(0), 'owns' => [], 'owes' => [], 'change' => null])
+        ->and(($this->history)()['data'])->toBe([['on' => '2026-10-15', 'net' => money(0), 'assets' => money(0), 'liabilities' => money(0)]]);
+});
+
+it('compares with a year ago, as far back as there was something', function () {
+    $account = Accounts::make($this->workspace, ['opening_on' => '2025-03-01'], 100000);
+    Transactions::income($this->workspace, $account, 50000, ['occurred_on' => '2025-10-16']);
+    Transactions::expense($this->workspace, $account, 20000, ['occurred_on' => '2026-09-15']);
+    $car = holdingOf($this->workspace, ['purchased_on' => '2026-01-20', 'purchase_amount' => Money::of(90000, 'EGP')]);
+    valueHolding($this->workspace, $car, 80000, '2026-06-30');
+
+    expect(($this->netWorth)())->toMatchArray(['net' => money(230000), 'change' => ['amount' => money(130000), 'since' => '2025-10-15']]);
+    $points = collect(($this->history)()['data'])->pluck('net.amount', 'on')->all();
+    expect($points)->toBe([
+        '2025-10-15' => 100000, '2025-11-15' => 150000, '2025-12-15' => 150000, '2026-01-15' => 150000, '2026-02-15' => 240000, '2026-03-15' => 240000, '2026-04-15' => 240000,
+        '2026-05-15' => 240000, '2026-06-15' => 240000, '2026-07-15' => 230000, '2026-08-15' => 230000, '2026-09-15' => 210000, '2026-10-15' => 230000,
+    ]);
+    expect(array_column(($this->history)(months: 60)['data'], 'on')[0])->toBe('2025-03-15')->and(($this->history)(months: 1)['data'])->toHaveCount(2);
+    // The widget says the same.
+    expect(widgetFor($this, $this->workspace, $this->workspace->owner, 'net_worth'))->toBe([
+        'net' => money(230000), 'assets' => money(230000), 'liabilities' => money(0), 'change' => ['amount' => money(130000), 'since' => '2025-10-15'],
+        'points' => ($this->history)()['data'], 'missing_currencies' => [],
+    ]);
+    // Sold: from that day on it does not count.
+    changeHolding($this->workspace, $car, ['is_archived' => true, 'ended_on' => '2026-08-15']);
+    expect(collect(($this->history)()['data'])->pluck('net.amount', 'on')->all())->toMatchArray(['2026-07-15' => 230000, '2026-08-15' => 150000, '2026-10-15' => 130000]);
+});
+
+it('has nothing to compare with when a year ago nothing was written down', function () {
+    Accounts::make($this->workspace, ['opening_on' => '2025-10-16'], 100000);
+    expect(($this->netWorth)()['change'])->toBeNull()->and(($this->history)()['data'])->toHaveCount(12);
+});
+
+it('counts a due until it is paid, in the past too', function () {
+    $this->travelTo('2026-06-01 09:00:00');
+    $account = Accounts::make($this->workspace, ['opening_on' => '2026-01-01'], 1000000);
+    $due = ($this->due)();
+    $cancelled = ($this->due)();
+    Tenants::within($this->workspace, fn () => app(UpdateDue::class)->handle($cancelled, ['is_cancelled' => true]), as: $this->workspace->owner);
+    $this->travelTo('2026-10-15 09:00:00');
+    $pay = fn (int $amount, string $on) => ($this->client)()->postJson("/api/v1/dues/{$due->id}/settle", ['account_id' => $account->id, 'amount' => money($amount), 'occurred_on' => $on])->assertCreated()->json('data.payments');
+    $pay(200000, '2026-07-20');
+    $points = fn () => collect(($this->history)()['data'])->pluck('liabilities.amount', 'on')->all();
+    expect($points())->toMatchArray(['2026-05-15' => 0, '2026-06-15' => 500000, '2026-07-15' => 500000, '2026-08-15' => 300000, '2026-10-15' => 300000]);
+    $pay(300000, '2026-09-20');
+    expect($points())->toMatchArray(['2026-06-15' => 500000, '2026-09-15' => 300000, '2026-10-15' => 0])->and(($this->netWorth)()['owes'])->toBe([]);
+});
+
+it('puts the smaller dues together', function () {
+    $contact = contactOf($this->workspace);
+    foreach (range(1, 23) as $number) {
+        ($this->due)(['contact_id' => $contact->id], $number * 100);
+    }
+    $owes = ($this->netWorth)()['owes'];
+    expect($owes)->toHaveCount(21)->and($owes[0]['amount'])->toBe(money(2300))->and($owes[20])->toMatchArray(['kind' => 'more', 'count' => 3, 'amount' => money(600), 'id' => null]);
+});
+
+it('converts at the rate of each day and names what it cannot', function () {
+    Rates::feed('2025-10-01', ['EGP' => '40']);
+    Rates::feed('2026-10-01', ['EGP' => '50']);
+    Accounts::make($this->workspace, ['currency' => 'USD', 'opening_on' => '2025-01-01'], 1000);
+    Accounts::make($this->workspace, ['opening_on' => '2025-01-01'], 500);
+    expect(($this->netWorth)())->toMatchArray(['net' => money(50500), 'change' => ['amount' => money(10000), 'since' => '2025-10-15']]);
+    ($this->due)([], 700, 'GBP');
+    holdingOf($this->workspace, ['worth' => Money::of(5, 'KWD')]);
+    $gold = holdingOf($this->workspace, ['type' => 'gold', 'name' => 'Ring']);
+    expect(($this->netWorth)())->toMatchArray(['net' => money(50500), 'change' => null, 'missing_currencies' => ['GBP', 'KWD'], 'without_price' => [['id' => $gold->id, 'name' => 'Ring']]])
+        ->and(($this->history)()['meta'])->toBe(['currency' => 'EGP', 'missing_currencies' => ['GBP', 'KWD']]);
+});
+
+it('uses the day it is in the workspace', function () {
+    $this->travelTo('2026-10-15 22:30:00');
+    expect(($this->netWorth)()['on'])->toBe('2026-10-16');
+});
