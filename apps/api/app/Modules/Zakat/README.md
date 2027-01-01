@@ -11,6 +11,10 @@ An estimate of the zakat of one member in one workspace, what was calculated for
 - **Days.** `Support\HijriDate` is the Umm al-Qura calendar of ICU, and `Support\Hawl` the day each year begins and ends. Changing from one
   calendar to the other keeps the day it began.
 - **What is paid** is what the transactions of `zakat_payments` say while they are posted. So cancelling or changing one is right at once.
+  The row also has that as the member saw it last (`Listeners\FollowTransaction`): when the account is hidden from them, `known()` says
+  that and nothing newer.
+- **The year** a kept one is of is the one whose end is nearest (`ZakatCalculation::scopeNear`), so another calendar or first day asks for no
+  year twice.
 - **The category "Zakat"** (`Actions\EnsureZakatCategory`): the one a workspace starts with becomes a system category when the module is
   switched on, or one is made. Not with the first payment: everybody would see that somebody has paid. Without the module it is a category
   like any other, and can be deleted.

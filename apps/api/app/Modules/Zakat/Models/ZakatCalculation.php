@@ -6,6 +6,8 @@ use App\Modules\Kernel\Concerns\BelongsToWorkspace;
 use App\Modules\Kernel\Concerns\HasUlid;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Zakat\Models\Concerns\OfOneMember;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,6 +35,9 @@ class ZakatCalculation extends Model
 {
     use BelongsToWorkspace, HasUlid, OfOneMember;
 
+    /** In days, of the shorter hijri one. */
+    private const int HALF_A_YEAR = 177;
+
     protected $fillable = ['owner_user_id', 'calculated_on', 'due_on', 'calendar', 'nisab_basis', 'currency', 'zakatable_amount', 'nisab_amount', 'due_amount', 'breakdown'];
 
     /**
@@ -44,13 +49,25 @@ class ZakatCalculation extends Model
     }
 
     /**
+     * The one of the year that a day ends, the nearest first. Its own day can be another one: the calendar of the profile, or the day the
+     * year began, was changed since. The days of two years are never closer than twice as far.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeNear(Builder $query, string $day): void
+    {
+        $date = CarbonImmutable::parse($day, 'UTC');
+        $query->whereBetween('due_on', [$date->subDays(self::HALF_A_YEAR)->format('Y-m-d'), $date->addDays(self::HALF_A_YEAR)->format('Y-m-d')])->orderByRaw('abs(due_on - ?::date)', [$day])->orderBy('due_on');
+    }
+
+    /**
      * With their transactions, whoever may see those by now.
      *
      * @return HasMany<ZakatPayment, $this>
      */
     public function payments(): HasMany
     {
-        return $this->hasMany(ZakatPayment::class, 'calculation_id')->whereHas('transaction')->with('transaction')->orderBy('id');
+        return $this->hasMany(ZakatPayment::class, 'calculation_id')->chaperone('calculation')->whereHas('transaction')->with('transaction')->orderBy('id');
     }
 
     public function money(int $amount): Money
@@ -80,6 +97,6 @@ class ZakatCalculation extends Model
      */
     private function sum(callable $which): Money
     {
-        return $this->money((int) $this->payments->filter($which)->sum(fn (ZakatPayment $payment): int => $payment->transaction->base_amount));
+        return $this->money((int) $this->payments->filter($which)->sum(fn (ZakatPayment $payment): int => $payment->known()['base_amount']));
     }
 }

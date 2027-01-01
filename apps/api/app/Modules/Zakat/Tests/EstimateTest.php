@@ -6,6 +6,7 @@ use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Holdings\Testing\Metals;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Tenancy\Testing\Tenants;
+use App\Modules\Transactions\Testing\Transactions;
 use App\Modules\Zakat\Support\Estimate;
 use App\Modules\Zakat\Support\Estimator;
 use Illuminate\Support\Facades\DB;
@@ -122,6 +123,20 @@ it('lets each thing be chosen or left out', function () {
     ($this->save)(['choices' => []])->assertOk();
     expect(($this->zakat)()['zakatable'])->toBe(money(100000));
     ($this->client)()->getJson('/api/v1/zakat/profile')->assertOk()->assertContract()->assertJsonCount(3, 'data.choices');
+});
+
+it('keeps the choice about something that is worth nothing for now', function () {
+    Metals::own($this->workspace, '2027-01-10', 620000);
+    $account = Accounts::make($this->workspace, openingBalance: 100000);
+    $car = holdingOf($this->workspace, ['worth' => Money::of(5000, 'EGP')]);
+    Accounts::make($this->workspace);
+    ($this->save)(['choices' => [['type' => 'account', 'id' => $account->id, 'counts' => false], ['type' => 'holding', 'id' => $car->id, 'counts' => true]]])->assertOk();
+    Transactions::expense($this->workspace, $account, 100000);
+    valueHolding($this->workspace, $car, 0, '2027-01-10');
+    $choices = ($this->client)()->getJson('/api/v1/zakat/profile')->assertOk()->assertContract()->json('data.choices');
+    expect(array_map(fn (array $choice) => [$choice['id'], $choice['amount'], $choice['counts']], $choices))->toBe([[$account->id, money(0), false], [$car->id, money(0), true]]);
+    // No line of the estimate is made of nothing.
+    expect(($this->zakat)()['counted'])->toBe([]);
 });
 
 it('refuses what cannot be', function (array $data, string $field) {

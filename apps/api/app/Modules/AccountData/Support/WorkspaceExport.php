@@ -299,8 +299,8 @@ final class WorkspaceExport
                 $this->amount($calculation->nisab_amount, $currency), $this->amount($calculation->zakatable_amount, $currency), $this->amount($calculation->due_amount, $currency), $this->money($calculation->paid()),
             ]);
             foreach ($calculation->payments as $payment) {
-                $paid = $payment->transaction;
-                $payments->add([$calculation->id, $paid->occurred_on, $paid->currency, $this->money($paid->amount), $paid->status, $paid->isVisibleTo($user) ? $paid->id : null]);
+                $paid = $payment->known();
+                $payments->add([$calculation->id, $paid['paid_on'], $paid['currency'], $this->amount($paid['amount'], $paid['currency']), $paid['status'], $payment->isSeen() ? $payment->transaction_id : null]);
             }
         }
         $csv->close();

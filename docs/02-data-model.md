@@ -466,6 +466,7 @@ zakat_calculations [Zakat] T
 
 zakat_payments [Zakat] T
   calculation_id fk | transaction_id fk unique
+  amount | currency | base_amount | paid_on | status (as the member saw it last)
   -- counts while the transaction is posted
 
 calendar_feeds [Calendar] T

@@ -24,7 +24,7 @@ final class Estimator
 
     public function of(ZakatProfile $profile): Estimate
     {
-        $items = array_filter($this->wealth->of($profile), fn (Item $item): bool => $item->counts);
+        $items = array_filter($this->wealth->of($profile), fn (Item $item): bool => $item->counts && ! $item->amount?->isZero());
         $counted = Group::of(array_values(array_filter($items, fn (Item $item): bool => ! $item->isDeducted)));
         $deducted = Group::of(array_values(array_filter($items, fn (Item $item): bool => $item->isDeducted)));
         $sum = fn (array $groups): int => array_sum(array_map(fn (Group $group): int => $group->amount->amount, $groups));

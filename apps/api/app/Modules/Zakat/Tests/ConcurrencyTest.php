@@ -24,7 +24,7 @@ beforeEach(function () {
     [$this->a, $this->b] = [Accounts::make($this->workspace, openingBalance: 60000000), Accounts::make($this->workspace, openingBalance: 40000000)];
     $this->do = fn (array $work): string => Tenants::within($this->workspace, fn () => performZakat($work), as: $this->workspace->owner);
     $this->aside = fn (array $pieces, int $pause = 0) => workAside($this->workspace, $pieces, $pause, 'performZakat', __DIR__.'/Concurrent.php');
-    $this->paid = fn (): int => (int) DB::table('zakat_payments')->join('transactions', 'transactions.id', '=', 'transaction_id')->where('transactions.workspace_id', $this->workspace->id)->where('status', 'posted')->sum('base_amount');
+    $this->paid = fn (): int => (int) DB::table('zakat_payments')->join('transactions', 'transactions.id', '=', 'transaction_id')->where('transactions.workspace_id', $this->workspace->id)->where('transactions.status', 'posted')->sum('transactions.base_amount');
 });
 
 afterEach(function () {

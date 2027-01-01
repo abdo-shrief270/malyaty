@@ -9,6 +9,7 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Transactions\Actions\CreateTransaction;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Zakat\Models\ZakatCalculation;
+use App\Modules\Zakat\Models\ZakatPayment;
 use App\Modules\Zakat\Support\MemberTurn;
 use App\Modules\Zakat\Support\Refused;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,7 @@ final class PayZakat
             if ($transaction->base_amount - $last > $left->amount) {
                 throw Refused::fields(['amount' => 'more_than_left']);
             }
-            $calculation->payments()->create(['id' => $id, 'transaction_id' => $transaction->id]);
+            $calculation->payments()->create(['id' => $id, 'transaction_id' => $transaction->id, ...ZakatPayment::factsOf($transaction)]);
             $this->activity->record('zakat.paid', $calculation, ['due_on' => $calculation->due_on, 'transaction_id' => $transaction->id, 'amount' => $amount->amount, 'currency' => $amount->currency]);
 
             return $calculation->unsetRelation('payments');

@@ -57,6 +57,12 @@ return new class extends Migration
             $table->ulid('calculation_id');
             // What was paid is what the transaction says while it is posted.
             $table->ulid('transaction_id')->unique();
+            // That as the member saw it last, for when its account is hidden from them.
+            $table->bigInteger('amount');
+            $table->char('currency', 3);
+            $table->bigInteger('base_amount');
+            $table->date('paid_on');
+            $table->string('status', 20);
             $table->timestampsTz();
             $table->index('calculation_id');
             $table->foreign(['calculation_id', 'workspace_id'])->references(['id', 'workspace_id'])->on('zakat_calculations')->cascadeOnDelete();
