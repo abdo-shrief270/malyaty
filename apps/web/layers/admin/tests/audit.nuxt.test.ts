@@ -89,4 +89,27 @@ describe('the audit log', () => {
     await settle()
     expect(view.path()).toBe('/en/admin/audit-log?subject_type=plan')
   })
+
+  it('keeps its last day while another one is half typed, and says so', async () => {
+    const api = new AdminApi()
+    const view = await open('/en/admin/audit-log?to=2026-12-20', api)
+    const field = view.wrapper.get('input[name="to"]')
+    const before = api.calls('GET', '/admin/audit-log').length
+    const isBad = (badInput: boolean) => Object.defineProperty(field.element, 'validity', { value: { badInput }, configurable: true })
+    isBad(true)
+    await field.setValue('')
+    await settle()
+    expect(view.path()).toContain('to=2026-12-20')
+    expect(api.calls('GET', '/admin/audit-log')).toHaveLength(before)
+    expect(field.attributes('aria-invalid')).toBeUndefined()
+    await field.trigger('blur')
+    expect(field.attributes('aria-invalid')).toBe('true')
+    expect(view.get('filters').text()).toContain('Type the whole date, or leave it empty.')
+    // Emptied for good: the browser says nothing when a field that was empty to it still is.
+    isBad(false)
+    await field.trigger('blur')
+    await settle()
+    expect(field.attributes('aria-invalid')).toBeUndefined()
+    expect(view.path()).not.toContain('to=')
+  })
 })

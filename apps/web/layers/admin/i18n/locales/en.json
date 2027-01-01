@@ -8,6 +8,7 @@
     "not_given": "Not given",
     "not_yet": "Not yet",
     "required": "This is needed.",
+    "half_date": "Type the whole date, or leave it empty.",
     "you": "You",
     "day_time": "{day}, {time}",
     "nav": {

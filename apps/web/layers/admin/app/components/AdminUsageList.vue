@@ -2,8 +2,9 @@
 import type { AdminUsage } from '#layers/admin/app/types/admin'
 
 // The usage of a workspace against what it may use: its plan and what was given on top of it, one row per metric. A limit of
-// 0 means that it gets none, null that it is not limited. With `editable` what was given can be changed and taken back.
-defineProps<{ rows: AdminUsage[]; editable?: boolean }>()
+// 0 means that it gets none, null that it is not limited. With `editable` what was given can be changed and taken back, but
+// not while `busy`.
+defineProps<{ rows: AdminUsage[]; editable?: boolean; busy?: boolean }>()
 defineEmits<{ change: [metric: string]; take: [row: AdminUsage] }>()
 
 const { t } = useI18n()
@@ -58,8 +59,8 @@ function given(row: AdminUsage): string {
           <p class="break-words">{{ t('admin.workspaces.give.reason') }}: <bdi>{{ row.allowance.reason }}</bdi></p>
         </div>
         <div v-if="editable" class="flex flex-wrap gap-2">
-          <UiButton variant="secondary" size="sm" class="bg-ground!" :data-testid="`change-${row.metric}`" @click="$emit('change', row.metric)">{{ t('admin.workspaces.give.change') }}<span class="sr-only">: {{ labels.metricName(row.metric) }}</span></UiButton>
-          <UiButton variant="secondary" size="sm" class="bg-ground!" :data-testid="`take-${row.metric}`" @click="$emit('take', row)">{{ t('admin.workspaces.give.take') }}<span class="sr-only">: {{ labels.metricName(row.metric) }}</span></UiButton>
+          <UiButton variant="secondary" size="sm" class="bg-ground!" :disabled="busy" :data-testid="`change-${row.metric}`" @click="$emit('change', row.metric)">{{ t('admin.workspaces.give.change') }}<span class="sr-only">: {{ labels.metricName(row.metric) }}</span></UiButton>
+          <UiButton variant="secondary" size="sm" class="bg-ground!" :disabled="busy" :data-testid="`take-${row.metric}`" @click="$emit('take', row)">{{ t('admin.workspaces.give.take') }}<span class="sr-only">: {{ labels.metricName(row.metric) }}</span></UiButton>
         </div>
       </div>
     </li>

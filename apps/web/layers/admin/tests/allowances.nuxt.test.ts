@@ -4,7 +4,7 @@ import { fail } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as admin from './fixtures/admin'
 import { AdminApi } from './support/admin-api'
-import { click, confirm, dialog, plain, type View } from './support/view'
+import { click, confirm, dialog, holdBack, plain, type View } from './support/view'
 
 // More than the plan, for one workspace: giving it, changing it and taking it back.
 
@@ -73,6 +73,25 @@ describe('giving more than the plan', () => {
     expect(api.calls('PUT', at('ai_credits'))).toHaveLength(0)
   })
 
+  it('does not take a day of which only a part was typed for no end', async () => {
+    const api = new AdminApi()
+    const view = await open(path, api)
+    await click(view, 'give-more')
+    await field(view, 'amount').setValue('10')
+    await field(view, 'reason').setValue('Why not')
+    // Such a field is empty to the page, and the browser knows better.
+    Object.defineProperty(field(view, 'until').element, 'validity', { value: { badInput: true }, configurable: true })
+    await submit(view)
+    expect(api.calls('PUT', at('ai_credits'))).toHaveLength(0)
+    expect(view.get('give').text()).toContain('Type the whole date, or leave it empty.')
+    expect(document.activeElement?.getAttribute('name')).toBe('until')
+    Object.defineProperty(field(view, 'until').element, 'validity', { value: { badInput: false }, configurable: true })
+    await field(view, 'until').setValue('2027-01-31')
+    expect(view.get('give').text()).not.toContain('Type the whole date')
+    await submit(view)
+    expect(api.calls('PUT', at('ai_credits'))[0]?.body).toMatchObject({ until: '2027-01-31' })
+  })
+
   it('keeps what is typed when the API refuses, and asks before it goes away', async () => {
     const api = new AdminApi().write('PUT', at('ai_credits'), fail(422, 'metric_not_limited'))
     const view = await open(path, api)
@@ -136,6 +155,49 @@ describe('what was given', () => {
     await field(view, 'amount').setValue('200')
     await submit(view)
     expect(api.calls('PUT', at('ai_credits'))[0]?.body).toMatchObject({ amount: 200, until: '2027-01-31' })
+  })
+
+  it('asks before another row takes the place of what is typed, and fills the form from it', async () => {
+    const storage = { limit: 2_097_152, allowance: { ...given, amount: 1_048_576, until: null, reason: 'Scans' } }
+    const view = await open(path, withUsage({ ai_credits: { limit: 170, allowance: given }, storage_bytes: storage }))
+    const values = () => ['metric', 'amount', 'until', 'reason'].map((name) => value(view, name))
+    await click(view, 'change-ai_credits')
+    await field(view, 'amount').setValue('200')
+    // The same row once more is no reason to ask, or to forget.
+    await click(view, 'change-ai_credits')
+    expect(view.wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(value(view, 'amount')).toBe('200')
+    await click(view, 'change-storage_bytes')
+    expect(dialog(view).text()).toContain('Leave without saving?')
+    await dialog(view).get('[data-testid="cancel"]').trigger('click')
+    await settle()
+    expect(values()).toEqual(['ai_credits', '200', '2027-01-31', 'Tried the chat for us'])
+    await click(view, 'change-storage_bytes')
+    await confirm(view)
+    expect(values()).toEqual(['storage_bytes', '1', '', 'Scans'])
+    expect(value(view, 'unit')).toBe('megabyte')
+    expect(document.activeElement?.getAttribute('name')).toBe('amount')
+    // A day that is half typed is typed too, and does not stay for the next one.
+    Object.defineProperty(field(view, 'until').element, 'validity', { value: { badInput: true }, configurable: true })
+    await click(view, 'change-ai_credits')
+    await confirm(view)
+    expect((field(view, 'until').element as HTMLInputElement).validity.badInput).toBeFalsy()
+    await click(view, 'change-storage_bytes')
+    // Nothing was typed in it: the next one comes at once.
+    await click(view, 'change-ai_credits')
+    expect(values()).toEqual(['ai_credits', '150', '2027-01-31', 'Tried the chat for us'])
+  })
+
+  it('leaves the rows alone while it is saved', async () => {
+    const view = await open(path, start())
+    await click(view, 'change-ai_credits')
+    await field(view, 'amount').setValue('200')
+    const letThrough = holdBack('PUT', at('ai_credits'))
+    await submit(view)
+    const buttons = () => ['change-ai_credits', 'take-ai_credits'].map((id) => view.get(id).attributes('disabled') !== undefined)
+    expect(buttons()).toEqual([true, true])
+    await letThrough()
+    expect(buttons()).toEqual([false, false])
   })
 
   it('is taken back after a question that says what is left', async () => {

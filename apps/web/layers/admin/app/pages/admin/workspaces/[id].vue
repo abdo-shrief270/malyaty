@@ -57,9 +57,10 @@ async function changePlan(): Promise<void> {
 const givable = computed(() => (workspace.value?.closed ? [] : (workspace.value?.usage ?? []).filter((row) => GIVABLE_METRICS.includes(row.metric) && row.plan_limit !== null)))
 const giveOpen = ref(false)
 const giveMetric = ref('')
+const giveForm = useTemplateRef<{ turnTo: (metric: string) => Promise<void>; isSaving: boolean }>('giveForm')
 function openGive(metric?: string): void {
+  if (giveForm.value && metric) return void giveForm.value.turnTo(metric)
   giveMetric.value = metric ?? givable.value.find((row) => !row.allowance)?.metric ?? givable.value[0]?.metric ?? ''
-  if (giveOpen.value) document.querySelector<HTMLElement>('[data-testid="give"] [name="amount"]')?.focus()
   giveOpen.value = true
 }
 async function closeGive(): Promise<void> {
@@ -179,10 +180,10 @@ const memberKind = (member: AdminWorkspaceMember) => (member.status === 'active'
                   <UiButton type="submit" variant="secondary" class="bg-ground!" :disabled="!chosenPlan" data-testid="change-plan-submit">{{ t('admin.workspaces.plan.action') }}</UiButton>
                 </form>
               </div>
-              <AdminUsageList :rows="workspace.usage" :editable="!workspace.closed" @change="openGive" @take="askTake" />
+              <AdminUsageList :rows="workspace.usage" :editable="!workspace.closed" :busy="giveForm?.isSaving || action.pending.value" @change="openGive" @take="askTake" />
             </UiCard>
 
-            <AdminGiveForm v-if="giveOpen && givable.length" v-model:metric="giveMetric" :workspace="workspace" :rows="givable" :refresh="detail.refresh" @given="detail.set" @close="closeGive" />
+            <AdminGiveForm v-if="giveOpen && givable.length" ref="giveForm" v-model:metric="giveMetric" :workspace="workspace" :rows="givable" :refresh="detail.refresh" @given="detail.set" @close="closeGive" />
 
             <UiCard :title="t('settings.sections.members')">
               <UiEmptyState v-if="!workspace.members.length" :message="t('admin.workspaces.no_members')" />
