@@ -32,7 +32,7 @@ saved all the same.
 ## A look at a month
 
 `AskInsight` takes one `ai_credits` and queues `WriteInsightJob`; there is one row for each member and month, and asking again
-writes over it. `Support\MonthFacts` collects the reports, what is owed, what comes up and the projects through
+writes over it. `Support\MonthFacts` collects the reports, budgets, goals, what is owed, what comes up and the projects through
 `Support\InnerApi`, so two members get what each of them may see, and nobody reads somebody else's.
 
 Claude may not work anything out. What needs arithmetic, such as "+25%", is in the facts, and `Support\Figures` looks up every
@@ -61,6 +61,11 @@ paid with its due. When a card says something else than before, its `revision` g
 
 A tool that may switch a module on takes the workspace's row (`WriteTool::holdWorkspace()`) before it writes anything, but after
 the rows that others hold while they write: a contact, a project. `Tests/CardConcurrencyTest.php` has the cases.
+
+`save_budgets` takes the turn of Budgets first (`WriteTool::holdPlan()`), because it adds to what it reads: Claude may not work out a sum,
+so it says `add` and `take`. It never leaves a way of planning by accident, only when the user asked for another (`way`), and the card
+names what comes back from an earlier time in it. `put_aside` reads the goal without holding it: accounts and transactions
+come before a goal. It can record the transfer too. Accounts that are private are refused, because everybody sees goals.
 
 Everything it does has to be undone by a rollback, so no email or outside call that does not wait for the commit, and no count in
 Redis that does not come back (`Invoicing\Actions\SendInvoice` shows how). A file only

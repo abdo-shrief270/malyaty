@@ -20,6 +20,8 @@ return [
         'new_invoice' => 'Draft invoice', 'change_invoice' => 'Change this draft invoice', 'issue_invoice' => 'Issue this invoice', 'send_invoice' => 'Email this invoice', 'cancel_invoice' => 'Cancel this invoice?', 'delete_invoice' => 'Delete this draft invoice?',
         'feature_on' => 'Switch on', 'feature_off' => 'Switch off',
         'settings' => 'Change the settings',
+        'plan' => 'How you plan your spending', 'limits' => 'Spending limits', 'envelopes' => 'Money in envelopes', 'delete_budget' => 'Delete this limit?',
+        'new_goal' => 'New goal', 'change_goal' => 'Change this goal', 'delete_goal' => 'Delete this goal?', 'put_aside' => 'Put money aside', 'take_back' => 'Take this out of the goal?',
     ],
     // On the button of the card, and in the line that stays when it is done.
     'verbs' => [
@@ -47,6 +49,9 @@ return [
         'time' => 'Time', 'billable' => 'The client pays for it',
         'invoice' => 'Invoice', 'sent_to' => 'Emailed to', 'message' => 'Message', 'line' => 'Line', 'quantity' => 'Quantity', 'hours' => 'Hours', 'discount' => 'Discount', 'total' => 'Total', 'language' => 'Language of the invoice', 'invoice_status' => 'Status',
         'owed_again' => 'Owed again', 'status_of_invoice' => 'Status of the invoice', 'status_of_milestone' => 'Status of the stage',
+        'planning' => 'How you plan', 'needs' => 'Needs', 'wants' => 'Wants', 'savings' => 'Savings', 'month' => 'Month', 'month_limit' => 'Most to spend in a month', 'total_limit' => 'Most to spend in all', 'in_envelope' => 'In the envelope',
+        'carries_over' => 'What is left stays for the next month', 'alert_at' => 'Alerts at', 'to_share' => 'Still to share out', 'comes_back' => 'Back from before', 'budget_group' => 'Part of the income',
+        'goal' => 'Goal', 'target' => 'How much you need', 'needed_on' => 'When you need it', 'each_month' => 'Each month', 'kept_in' => 'Kept in', 'goal_status' => 'Status', 'saved' => 'You have saved', 'missing' => 'Still to save', 'out_of' => 'From', 'recorded' => 'Its amount', 'note' => 'Note',
     ],
     'notes' => [
         'stays_cancelled' => 'It stays in your list, marked as cancelled.',
@@ -60,6 +65,16 @@ return [
         'invoice_issued_emailed' => 'This also issues the invoice: the client owes you this from now on, and it can be cancelled, but not changed. An email cannot be taken back.',
         'invoice_cancelled' => 'It is cancelled for good and keeps its number. What was on it can go on another invoice.',
         'income_recorded' => 'This is also recorded as income in the account.',
+        'plan_changed' => 'It starts this month, for everybody in the workspace. Earlier months stay as they were, and what you planned before is not deleted.',
+        'plan_stopped' => 'From this month on there is no plan by category, for everybody in the workspace. What you planned before is not deleted.',
+        'plan_from_now' => 'It counts from this month on. Earlier months stay as they were.',
+        'plan_only' => 'This is only a plan: no money moves.',
+        'too_much_shared' => 'This is more than there is to share out.',
+        'limit_gone' => 'It ends from this month on. Earlier months stay as they were, and no transaction changes.',
+        'goal_gone' => 'It is deleted for good, with every note of what was put in. No transaction and no balance changes.',
+        'aside_only' => 'This is a note: it moves no money between accounts.',
+        'aside_moved' => 'This also records the transfer between the accounts.',
+        'taken_out' => 'It leaves the goal. No transaction and no balance changes.',
     ],
     'rhythm' => [
         'weekly' => 'Every week|Every :count weeks', 'monthly' => 'Every month|Every :count months', 'quarterly' => 'Every 3 months|Every :count quarters',
@@ -89,5 +104,9 @@ return [
         'status_of_invoice' => ['sent' => 'Waiting to be paid', 'partial' => 'Paid in part', 'paid' => 'Paid'],
         'status_of_milestone' => ['due' => 'Waiting to be paid', 'paid' => 'Paid'],
         'language' => ['ar' => 'Arabic', 'en' => 'English'],
+        'planning' => ['none' => 'No plan', 'category_limit' => 'A limit for each category', 'envelope' => 'Envelopes', 'percentage' => 'Needs, wants, savings'],
+        'carries_over' => ['yes' => 'Yes', 'no' => 'No'],
+        'budget_group' => ['needs' => 'Needs', 'wants' => 'Wants', 'savings' => 'Savings'],
+        'goal_status' => ['active' => 'Saving for it', 'reached' => 'Reached', 'archived' => 'Put away'],
     ],
 ];
