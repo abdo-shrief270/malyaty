@@ -12,6 +12,7 @@ const accounts = useAccounts()
 const toasts = useToasts()
 const stillHere = useStillHere()
 const { rhythm } = useScheduleText()
+const planText = usePlanText()
 
 const id = String(route.params.id)
 const canView = computed(() => can('scheduled.view'))
@@ -29,8 +30,7 @@ async function refresh(): Promise<void> {
   await giveFocusBack()
 }
 const actions = useOccurrenceActions(refresh)
-/** Of the days to come only the first can be paid ahead; any other can be left out. */
-const actionsOf = (occurrence: ScheduledOccurrence, index: number) => (isWaitingForYou(occurrence) || index === 0 || isWaitingForYou(coming.items.value[index - 1]!) ? 'all' : 'skip')
+const actionsOf = (occurrence: ScheduledOccurrence) => (mayConfirmAhead(coming.items.value, occurrence) ? 'all' : 'skip')
 
 const facts = computed(() => {
   const now = shown.value
@@ -38,7 +38,7 @@ const facts = computed(() => {
   const { schedule } = now
   return [
     { key: 'kind', text: t(`scheduled.kinds.${now.kind}`) },
-    { key: 'often', text: rhythm(schedule) },
+    ...(now.plan ? [] : [{ key: 'often', text: rhythm(schedule) }]),
     ...(now.next_on && now.status !== 'completed' ? [{ key: 'next', text: formatDate(now.next_on, locale.value) }] : []),
     ...(schedule.last_on ? [{ key: 'last', text: formatDate(schedule.last_on, locale.value) }] : []),
     { key: 'mode', text: t(now.amount_is_estimate ? 'scheduled.modes.estimate' : `scheduled.modes.${now.posting_mode}.title`) },
@@ -67,6 +67,21 @@ async function setPaused(isPaused: boolean): Promise<void> {
     await Promise.all([coming.reloadQuietly(), past.reloadQuietly()])
   }
   await giveFocusBack()
+}
+
+// --- all that is left, paid at once ----------------------------------------------------------------------------------------
+const settleOpen = ref(false)
+watch(settleOpen, (isOpen) => !isOpen && void giveFocusBack())
+async function onSettled(now: ScheduledItem): Promise<void> {
+  item.set(now)
+  settleOpen.value = false
+  toasts.success(t(`scheduled.settle.done.${now.direction}`))
+  await refresh()
+}
+async function onSettleBehind(message: string): Promise<void> {
+  settleOpen.value = false
+  toasts.push(message, 'attention')
+  await refresh()
 }
 
 const askOpen = ref(false)
@@ -114,6 +129,7 @@ async function retry(): Promise<void> {
     <div v-else class="flex flex-col gap-[22px]" data-testid="scheduled-item">
       <UiPageHeader :title="shown.title" class="mb-0!">
         <template v-if="Object.values(shown.can).some(Boolean)" #actions>
+          <UiButton v-if="shown.can.settle_early && shown.plan" size="sm" data-testid="item-settle" @click="settleOpen = true">{{ t(`scheduled.settle.action.${shown.direction}`) }}</UiButton>
           <UiButton v-if="shown.can.update" variant="secondary" size="sm" :to="localePath(`/app/scheduled/${id}/edit`)" data-testid="item-edit">{{ t('common.edit') }}</UiButton>
           <UiButton v-if="shown.can.pause" variant="secondary" size="sm" :loading="pausing.pending.value" data-testid="item-pause" @click="setPaused(true)">{{ t('scheduled.pause.action') }}</UiButton>
           <UiButton v-if="shown.can.resume" size="sm" :loading="pausing.pending.value" data-testid="item-resume" @click="setPaused(false)">{{ t('scheduled.resume.action') }}</UiButton>
@@ -130,13 +146,23 @@ async function retry(): Promise<void> {
 
       <div class="grid items-start gap-[22px] lg:grid-cols-2">
         <UiCard as="div">
-          <p class="text-body text-muted">{{ t(`scheduled.each_time.${shown.direction}`) }}</p>
-          <p class="flex flex-wrap items-baseline gap-x-1.5 text-ink" data-testid="item-amount">
+          <section v-if="shown.plan" class="flex flex-col gap-2 pb-3" data-testid="plan-progress">
+            <h2 class="text-body text-muted">{{ t(`scheduled.plan.still.${planText.sort(shown)}`) }}</h2>
+            <UiMoney v-bind="shown.plan.left" class="self-start text-page-title wrap-anywhere text-ink" />
+            <WorkProgress :percent="percentOf(shown.plan.paid, shown.plan.count)" plain />
+            <p class="flex flex-wrap justify-between gap-x-4 text-caption text-muted">
+              <span>{{ planText.progress(shown) }}</span>
+              <span v-if="planText.turn(shown)">{{ planText.turn(shown) }}</span>
+            </p>
+          </section>
+          <SchedulePlanTerms v-if="shown.plan" :item="shown" class="border-t border-line" />
+          <p v-if="!shown.plan" class="text-body text-muted">{{ t(`scheduled.each_time.${shown.direction}`) }}</p>
+          <p v-if="!shown.plan" class="flex flex-wrap items-baseline gap-x-1.5 text-ink" data-testid="item-amount">
             <span v-if="shown.amount_is_estimate" class="text-body text-muted">{{ t('scheduled.about') }}</span>
             <UiMoney v-bind="shown.amount" :plus="shown.direction === 'inflow'" class="wrap-anywhere text-page-title" />
           </p>
           <AccountPrivateMark v-if="shown.visibility === 'private'" long />
-          <dl class="mt-3 flex flex-col divide-y divide-line border-t border-line" data-testid="item-facts">
+          <dl class="flex flex-col divide-y divide-line border-t border-line" :class="{ 'mt-3': !shown.plan }" data-testid="item-facts">
             <div v-for="fact in facts" :key="fact.key" class="flex flex-wrap items-baseline justify-between gap-x-4 py-3">
               <dt class="text-body text-muted">{{ t(`scheduled.facts.${fact.key}`) }}</dt>
               <dd class="text-body text-ink" :data-fact="fact.key">{{ fact.text }}</dd>
@@ -149,11 +175,11 @@ async function retry(): Promise<void> {
             <UiAsync :pending="coming.pending.value" :error="coming.error.value" :empty="!coming.items.value.length" :empty-message="t('scheduled.coming_empty')" @retry="coming.reload()">
               <UiList>
                 <OccurrenceRow
-                  v-for="(occurrence, index) in coming.items.value"
+                  v-for="occurrence in coming.items.value"
                   :key="occurrence.id"
                   :occurrence="occurrence"
                   of="item"
-                  :actions="shown.status === 'paused' && !occurrence.transaction ? 'none' : actionsOf(occurrence, index)"
+                  :actions="shown.status === 'paused' && !occurrence.transaction ? 'none' : actionsOf(occurrence)"
                   @confirm="actions.confirm(occurrence)"
                   @skip="actions.skip(occurrence)"
                 />
@@ -174,6 +200,7 @@ async function retry(): Promise<void> {
     </div>
 
     <OccurrenceDialogs :actions="actions" />
+    <ScheduledSettleDialog v-if="shown?.plan" v-model:open="settleOpen" :item="shown" :plan="shown.plan" @settled="onSettled" @behind="onSettleBehind" />
     <UiConfirmDialog v-model:open="askOpen" :title="t('scheduled.remove.title', { title: isolate(shown?.title) })" :message="t('scheduled.remove.text')" :confirm-label="t('common.delete')" danger :pending="removing.pending.value" :error="removing.error.value" @confirm="remove" />
   </div>
 </template>

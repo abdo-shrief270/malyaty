@@ -1,0 +1,206 @@
+{
+  "cards": {
+    "title": "Cards",
+    "empty": "No credit card yet. Add one as an account, and you see here what is to pay and by when.",
+    "empty_ask": "No credit card yet. Ask whoever manages the accounts to add one.",
+    "gone": "This card is not here any more.",
+    "no_change": "You may not change the settings of this card.",
+    "archived": "This card is in the archive. Restore its account before you change something.",
+    "to_account": "Open the account",
+    "not_ahead": "Choose today or an earlier day.",
+    "list": {
+      "no_settings": "Add its limit and its days",
+      "available": "You can still use {amount}"
+    },
+    "actions": {
+      "pay": "Pay the card",
+      "buy": "Buy in instalments",
+      "settings": "Card settings"
+    },
+    "pay": {
+      "by": "To pay by {date}",
+      "was_due": "Was to be paid by {date}",
+      "nothing": "Nothing to pay now",
+      "next_statement": "The next statement comes on {date}.",
+      "about": "{when}. The least you can pay is {amount}",
+      "about_least_paid": "{when}. The least is paid already",
+      "part_late": "{amount} of it is late.",
+      "today": "today",
+      "in": {
+        "one": "tomorrow",
+        "other": "in {count} days",
+        "two": "in {count} days",
+        "few": "in {count} days",
+        "many": "in {count} days"
+      },
+      "late": {
+        "one": "one day late",
+        "other": "{count} days late",
+        "two": "{count} days late",
+        "few": "{count} days late",
+        "many": "{count} days late"
+      },
+      "text": "{amount} is to pay by {date}, and the least is {least}. You can pay any amount.",
+      "text_least_paid": "{amount} is left to pay by {date}. You can pay any amount.",
+      "no_account": "There is no other account to pay the card from. Add your bank account first.",
+      "no_account_ask": "There is no other account to pay the card from. Ask whoever manages the accounts to add one."
+    },
+    "limit": {
+      "title": "Your limit is {amount}",
+      "used": "Used",
+      "kept": "Kept for instalments",
+      "available": "You can still use",
+      "passed": "Above your limit"
+    },
+    "instalments": {
+      "title": "In instalments",
+      "left_until": "{amount} left, until {month}",
+      "left": "{amount} left",
+      "paused": "Paused",
+      "added": "Added. The bank keeps what is left from your limit."
+    },
+    "statements": {
+      "title": "Statements",
+      "empty": "The first statement comes on {date}.",
+      "none": "No statement yet.",
+      "due": "due {date}",
+      "paid_on": "paid {date}",
+      "left": "{amount} left",
+      "nothing": "nothing was to pay",
+      "moved": "what was left is in the next one",
+      "in_next": "Moved on",
+      "states": {
+        "open": "To pay",
+        "partial": "Partly paid",
+        "overdue": "Late",
+        "paid": "Paid"
+      }
+    },
+    "spent": {
+      "title": "Since the last statement",
+      "empty": "Nothing was bought since then.",
+      "cashback": "About {amount} of it comes back to you."
+    },
+    "suggestions": {
+      "title": "What the bank probably took",
+      "late_fee": "The bank probably took {amount} for paying late.",
+      "interest": "The bank probably took {amount} interest on what was left.",
+      "annual_fee": "The bank probably takes the yearly fee of {amount} this month.",
+      "names": {
+        "late_fee": "late fee",
+        "interest": "interest",
+        "annual_fee": "yearly fee"
+      },
+      "record": "Record it",
+      "no": "No",
+      "about": "{action}: {what}",
+      "left_out": "Nothing was recorded, and we do not ask about it again on this device."
+    },
+    "fee": {
+      "title": {
+        "late_fee": "Record the late fee",
+        "interest": "Record the interest",
+        "annual_fee": "Record the yearly fee"
+      },
+      "text": "We worked this out. If the bank took another amount, write that one.",
+      "amount": "How much did the bank take?",
+      "unsure": "No answer came back, so it may be recorded. Try again as it is: it is not recorded twice."
+    },
+    "rewards": {
+      "title": {
+        "cashback": "What came back to you",
+        "points": "Your points"
+      },
+      "add": "Add",
+      "add_title": {
+        "cashback": "Cashback from the card",
+        "points": "Points from the card"
+      },
+      "text": "This is only a note and moves no money. Record money that reached an account as income.",
+      "how_much": "How much came back?",
+      "how_many": "How many points?",
+      "note": "Note (optional)",
+      "missing_points": "Write a whole number that is more than zero.",
+      "unsure": "No answer came back, so it may be on the list already. Look there before you save again.",
+      "added": "Added.",
+      "empty": "Nothing written down yet.",
+      "points": {
+        "one": "{count} point",
+        "other": "{count} points",
+        "two": "{count} points",
+        "few": "{count} points",
+        "many": "{count} points"
+      },
+      "remove": "Remove",
+      "remove_this": "Remove {what}",
+      "remove_title": "Remove this from the list?",
+      "remove_text": "No money moves.",
+      "removed": "Removed."
+    },
+    "settings": {
+      "title": "Card settings",
+      "first": "Add what the bank agreed on with you, and you see here what is to pay, by when, and how much you can still use. It is in the contract or the app of the bank.",
+      "ask": "Nobody has added the limit and the days of this card yet. Ask whoever manages it.",
+      "done": "The card is up to date.",
+      "agreed": "The limit and the days",
+      "limit": "Limit",
+      "statement_day": "Day of the statement",
+      "day_hint": "Of each month. 31 is always the last day.",
+      "due_day": "Last day to pay",
+      "due_hint": "The first such day after the statement.",
+      "least": "The least to pay, in percent",
+      "least_hint": "Of each statement. It is mostly 5.",
+      "costs": "What the bank takes",
+      "costs_text": "Leave out what you do not know.",
+      "interest": "Interest a month, in percent",
+      "interest_hint": "On what is not paid in time.",
+      "late_fee": "Late fee",
+      "annual_fee": "Yearly fee",
+      "annual_month": "In which month?",
+      "choose_month": "Choose a month",
+      "cash_fee": "For taking out cash, in percent",
+      "cash_hint": "Only for you to look up.",
+      "back": "What the card gives you",
+      "reward": "Does it give something back?",
+      "rewards": {
+        "none": "Nothing",
+        "cashback": "Money back",
+        "points": "Points"
+      },
+      "rate": {
+        "cashback": "How much, in percent?",
+        "points": "Points for each 100"
+      },
+      "rate_hint": {
+        "cashback": "Of what you buy.",
+        "points": "Only for you to look up."
+      },
+      "from_now": "Other days count from the next statement on. The statements you have stay as they are.",
+      "missing": {
+        "day": "Write a day from 1 to 31.",
+        "month": "Choose a month.",
+        "least": "Write a percentage above 0 and up to 100, with at most {count} digits after the point.",
+        "percent": "Write a percentage up to 100, with at most {count} digits after the point."
+      }
+    },
+    "widget": {
+      "title": "Cards to pay",
+      "empty": "No card is waiting to be paid.",
+      "more": "And {count} more."
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "card_due": "Cards to pay"
+    }
+  },
+  "activity": {
+    "actions": {
+      "credit_card": {
+        "updated": "Changed the settings of a card",
+        "reward_added": "Wrote down a reward of a card",
+        "reward_removed": "Removed a reward of a card"
+      }
+    }
+  }
+}
