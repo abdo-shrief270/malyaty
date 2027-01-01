@@ -292,7 +292,17 @@ void main() {
         await scrollTo(tester, byKey('flow-$line'));
         expect(inside('flow-$line', amount), findsOneWidget, reason: line);
       }
-      for (final line in ['opening', 'moved_in', 'moved_out', 'rate', 'rate_missing', 'moves', 'missing']) {
+      for (final line in [
+        'opening',
+        'loans_in',
+        'loans_out',
+        'moved_in',
+        'moved_out',
+        'rate',
+        'rate_missing',
+        'moves',
+        'missing',
+      ]) {
         expect(byKey('flow-$line'), findsNothing, reason: line);
       }
     });
@@ -322,6 +332,27 @@ void main() {
       await tapKey(tester, 'flow-expense');
       expect(behind(h), containsPair('filter[type]', 'expense'));
     });
+
+    for (final (language, hint) in [
+      ('ar', 'أقرضته أو رددته أو دفعته عن غيرك. لا يُحسب مصروفًا.'),
+      ('en', 'You lent it, paid it back or paid it for others. Not counted as spending.'),
+    ]) {
+      testWidgets('what was lent and borrowed stands apart from in and out ($language)', (tester) async {
+        final h = ReportsHarness(language: language);
+        h.api.json('GET /reports/cash-flow', cashFlowJson(totals: flow(loansIn: 70000, loansOut: 200000)));
+        await h.openReports(tester, view: 'cashFlow', small: true);
+        for (final (line, amount) in [('expense', '-6,500'), ('loans_in', '+700'), ('loans_out', '-2,000')]) {
+          await scrollTo(tester, byKey('flow-$line'));
+          expect(inside('flow-$line', amount), findsOneWidget, reason: line);
+        }
+        expect(inside('flow-loans_out', hint), findsOneWidget);
+        // No list of transactions says what was lent: no way there.
+        final requests = h.api.sent('GET /transactions').length;
+        await tapKey(tester, 'flow-loans_out');
+        expect(h.api.sent('GET /transactions'), hasLength(requests));
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     for (final (language, words) in [
       ('ar', 'العملات الأخرى محسوبة بعملة جنيه مصري، بسعر كل يوم.'),

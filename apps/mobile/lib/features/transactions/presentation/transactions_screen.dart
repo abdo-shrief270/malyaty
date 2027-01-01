@@ -351,6 +351,7 @@ class _TransactionsState extends ConsumerState<_Transactions> {
       tag: now.tag,
       contact: now.contact,
       project: type == TransactionType.transfer ? null : now.project,
+      costCenter: type == TransactionType.transfer ? null : now.costCenter,
       from: now.from,
       to: now.to,
       amount: now.amount,
@@ -374,7 +375,14 @@ class _TransactionsState extends ConsumerState<_Transactions> {
       children: [
         if (feed.fromCache) OfflineNotice(onRetry: _retry),
         if (feed.totals case final totals? when !totals.isEmpty) ...[
-          _Totals(totals, ofParts: _query.category != null || _query.withoutCategory || _query.project != null),
+          _Totals(
+            totals,
+            ofParts:
+                _query.category != null ||
+                _query.withoutCategory ||
+                _query.project != null ||
+                _query.costCenter != null,
+          ),
           const SectionGap(),
         ],
         if (feed.items.isEmpty)
@@ -483,7 +491,7 @@ class _Totals extends StatelessWidget {
 
   final EntryTotals totals;
 
-  /// The list is narrowed by category or project. The API adds up whole transactions then too, a split one with all its lines.
+  /// The list is narrowed by category, project or what it is a cost of. The API adds up whole transactions then too, a split one with all its lines.
   final bool ofParts;
 
   @override

@@ -5,8 +5,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
+import '../../../app/workspace/choice_screen.dart' show currencyName;
 import '../../../core/api/api_failure.dart';
 import '../../../core/api/json.dart';
+import '../../../core/money/money_formatter.dart';
 import '../../../core/privacy/balance_visibility.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
@@ -27,6 +29,7 @@ import '../../transactions/transactions_feature.dart'
         todayOnPhone;
 import '../domain/scheduled_item.dart';
 import 'parts.dart';
+import 'plan_parts.dart';
 import 'scheduled_item_screen.dart';
 import 'scheduled_providers.dart';
 
@@ -36,7 +39,8 @@ enum RowAnswers { all, skip, none }
 /// Asks what really happened on the day of [occurrence], with the plan filled in, and records it. In the usual case
 /// nothing has to be typed.
 Future<void> answerDay(BuildContext context, Occurrence occurrence) => showModalBottomSheet<void>(
-  context: context,
+  // Not the row's own context: a sheet takes over its theme, and buttons on a card are white.
+  context: Navigator.of(context).context,
   isScrollControlled: true,
   useSafeArea: true,
   // Pulling it down would throw away what was typed without a question.
@@ -66,7 +70,7 @@ class _AnswerSheet extends ConsumerStatefulWidget {
 
 class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
   Occurrence get _occurrence => widget.occurrence;
-  FlowDirection get _direction => _occurrence.item.direction;
+  FlowDirection get _direction => _occurrence.direction;
 
   /// The account it starts with: the one of the transaction that waits already, or the plan's.
   late final String _plannedAccount = _occurrence.entry?.accountId ?? _occurrence.item.account.id;
@@ -101,16 +105,41 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
     if (_occurrence.entry == null && (_accounts?.find(_accountId)?.isArchived ?? false)) _accountId = null;
   }
 
+  /// What the payment takes off a debt: less than that it cannot be. What is above it counts as interest or as a fee.
+  Money? get _least => _occurrence.item.kind == ScheduledKind.gameya ? null : _occurrence.principal;
+
+  /// What is asked for, or what becomes of more than that.
+  String? get _hint {
+    final extra = _occurrence.interest?.amount ?? 0;
+    return switch (_occurrence.item.kind) {
+      _ when _occurrence.item.isEstimate => context.t('scheduled.confirm.estimate'),
+      ScheduledKind.loan => context.t('scheduled.confirm.loan'),
+      ScheduledKind.cardInstallment => context.t(extra > 0 ? 'scheduled.confirm.fee' : 'scheduled.confirm.card'),
+      _ => null,
+    };
+  }
+
   Future<void> _save() async {
     final amount = _amount;
+    final least = _least;
+    final otherCurrency = least != null && _currency != least.currency;
     final missing = {
       'amount': ?switch (amount?.amount) {
         null => context.t('validation.required'),
         <= 0 => context.t('transactions.error.amount'),
         > maxEntryAmount => context.t('amount.too_large'),
+        final value when least != null && !otherCurrency && value < least.amount => context.t(
+          'scheduled.confirm.less',
+          {'amount': ref.read(moneyFormatterProvider).format(least)},
+        ),
         _ => null,
       },
-      if (_accountId == null) 'account_id': context.t('transactions.pick_account'),
+      if (_accountId == null)
+        'account_id': context.t('transactions.pick_account')
+      else if (otherCurrency)
+        'account_id': context.t('scheduled.plan.missing.currency', {
+          'currency': currencyName(context.strings, least.currency),
+        }),
     };
     if (missing.isNotEmpty) {
       return setState(() {
@@ -155,7 +184,8 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
       _once.forgetIfStuck(failure, now());
       setState(() {
         _busy = false;
-        _unsure = mayBeRecorded(failure);
+        // Said until it is known: what an earlier try recorded is there, whatever became of this one.
+        _unsure = _unsure || mayBeRecorded(failure);
         _error = failure;
         if (partError(failure, 'amount') != null) _amountShown = true;
       });
@@ -177,7 +207,7 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
       }
       _accountId = picked.id;
       _touched = true;
-      _error = null;
+      _error = withoutFields(_error, const {'account_id', 'amount'});
     });
   }
 
@@ -196,7 +226,7 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
     setState(() {
       _day = picked;
       _touched = true;
-      _error = null;
+      _error = withoutFields(_error, const {'occurred_on'});
     });
   }
 
@@ -243,25 +273,20 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
                   currency: _currency,
                   initialAmount: _amount?.amount,
                   autofocus: isEstimate,
-                  help: isEstimate ? context.t('scheduled.confirm.estimate') : null,
+                  help: _hint,
                   error: partError(_error, 'amount'),
                   onChanged: (amount) => setState(() {
                     _amount = amount;
                     _touched = true;
-                    if (partError(_error, 'amount') != null) _error = null;
+                    _error = withoutFields(_error, const {'amount'});
                   }),
                 )
               else
-                AppListCard(
-                  children: [
-                    RecordRow(
-                      key: const Key('answer-amount-hidden'),
-                      title: context.t('transactions.amount'),
-                      lines: [Text(context.t('transactions.amount_show'), style: AppText.caption)],
-                      amount: _amount == null ? null : MoneyText(_amount!, sign: MoneySign.none),
-                      onTap: () => setState(() => _amountShown = true),
-                    ),
-                  ],
+                HiddenAmount(
+                  key: const Key('answer-amount-hidden'),
+                  title: context.t('transactions.amount'),
+                  amount: _amount,
+                  onShow: () => setState(() => _amountShown = true),
                 ),
               const SizedBox(height: AppSpacing.md),
               AppListCard(
@@ -302,8 +327,9 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
                     liveRegion: true,
                     child: NoticeCard(key: const Key('answer-unsure'), message: context.t('scheduled.confirm.unsure')),
                   ),
-                )
-              else if (!const ['amount', 'account_id', 'occurred_on'].any((name) => partError(_error, name) != null))
+                ),
+              if (!(_unsure && _error is ApiFailure && mayBeRecorded(_error! as ApiFailure)) &&
+                  !const ['amount', 'account_id', 'occurred_on'].any((name) => partError(_error, name) != null))
                 ScheduledError(_error),
               Row(
                 children: [
@@ -382,7 +408,7 @@ class _OccurrenceRowState extends ConsumerState<OccurrenceRow> {
         'title': isolated(_occurrence.item.title),
         'date': formatIsoDay(context.strings, _occurrence.dueOn),
       }),
-      message: context.t('scheduled.skip.text'),
+      message: context.t(_occurrence.item.kind.isInParts ? 'scheduled.skip.text_plan' : 'scheduled.skip.text'),
       confirmLabel: context.t('scheduled.skip.action'),
     );
     if (!confirmed || !mounted || ref.read(scheduledOwnerProvider) != owner) return;
@@ -393,7 +419,7 @@ class _OccurrenceRowState extends ConsumerState<OccurrenceRow> {
   Widget build(BuildContext context) {
     final occurrence = _occurrence;
     final strings = context.strings;
-    final direction = occurrence.item.direction;
+    final direction = occurrence.direction;
     final day = formatIsoDay(strings, occurrence.dueOn);
     final entry = occurrence.entry;
     final isSkipped = occurrence.status == OccurrenceStatus.skipped;
@@ -438,13 +464,28 @@ class _OccurrenceRowState extends ConsumerState<OccurrenceRow> {
 
     final lines = <Widget>[
       if (!widget.ofItem) Text('$day · ${isolated(occurrence.item.account.name)}', style: AppText.caption),
+      if (occurrence.isTurn)
+        Text(strings.t('scheduled.plan.your_turn'), style: AppText.caption)
+      else if (occurrence.interest case final extra? when extra.amount > 0)
+        Text(
+          strings.t(
+            occurrence.item.kind == ScheduledKind.loan ? 'scheduled.plan.with_interest' : 'scheduled.plan.with_fee',
+            {'amount': ref.watch(moneyFormatterProvider).format(extra)},
+          ),
+          style: AppText.caption,
+        ),
       ...switch (occurrence.status) {
         OccurrenceStatus.overdue => [StatusText(strings.t('scheduled.states.overdue'))],
         OccurrenceStatus.due => [StatusText(strings.t('scheduled.states.due'))],
         OccurrenceStatus.posted => [
           StatusText(strings.t('scheduled.states.posted.${direction.name}'), color: AppColors.positive),
         ],
-        OccurrenceStatus.skipped => [StatusText(strings.t('scheduled.states.skipped'), color: AppColors.muted)],
+        OccurrenceStatus.skipped => [
+          StatusText(
+            strings.t(occurrence.isSettled ? 'scheduled.states.settled' : 'scheduled.states.skipped'),
+            color: AppColors.muted,
+          ),
+        ],
         OccurrenceStatus.upcoming => const [],
       },
       if (occurrence.isHidden)

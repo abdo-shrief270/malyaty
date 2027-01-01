@@ -33,6 +33,7 @@ class MainActivity : FlutterFragmentActivity() {
                 // Time since the phone started, sleep included. Nobody can set it, unlike the clock on the wall.
                 "bootMillis" -> result.success(SystemClock.elapsedRealtime())
                 "timezone" -> result.success(TimeZone.getDefault().id)
+                "openCalendar" -> result.success(openCalendar(call.arguments as String))
                 "openNotificationSettings" -> result.success(openNotificationSettings())
                 "nameNotificationChannel" -> {
                     nameNotificationChannel(call.arguments as String)
@@ -44,6 +45,18 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    /** Hands the address of a calendar to the app that reads calendars. False when there is none, or it is no such address. */
+    private fun openCalendar(address: String): Boolean {
+        val uri = Uri.parse(address)
+        if (uri.scheme != "webcal") return false
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
         }
     }
 

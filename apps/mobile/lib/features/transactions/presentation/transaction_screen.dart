@@ -14,6 +14,8 @@ import '../../contacts/contacts_feature.dart' show openContact;
 import '../../currency/currency_feature.dart' show CurrencyRate, Decimal, RateSource, rateSentence;
 import '../domain/transaction.dart';
 import 'entry_form_screen.dart';
+import 'entry_links.dart';
+import 'entry_cost_centers.dart';
 import 'entry_projects.dart';
 import 'many_at_once.dart';
 import 'parts.dart';
@@ -145,13 +147,11 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
     final (value: entry, :stale) = loaded;
     final strings = context.strings;
     final status = statusName(strings, entry.status);
+    final heading = ref.watch(entryHoldersProvider)[entry.holder]?.headingOf(entry);
     return [
       if (stale) OfflineNotice(onRetry: () => unawaited(_reload())),
-      if (entry.heldBy case final reason? when !entry.isCancelled) ...[
-        NoticeCard(key: const Key('entry-held'), icon: LucideIcons.link, message: reason),
-        const SectionGap(),
-      ],
-      Text(typeName(strings, entry.type), style: AppText.heroLabel),
+      if (entry.heldBy != null && !entry.isCancelled) ...[HeldNotice(entry), const SectionGap()],
+      Text(heading == null ? typeName(strings, entry.type) : context.t(heading), style: AppText.heroLabel),
       EntryFigure(entry, style: AppText.heroFigure),
       Text(entryTitle(strings, entry), style: AppText.rowTitle),
       if (status != null) StatusText(status, color: entry.isCancelled ? AppColors.muted : AppColors.attention),
@@ -259,6 +259,15 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
               key: ValueKey('entry-project-$id'),
               onTap: name == '' ? null : () => projects.open(context, id),
             ),
+      if (ref.watch(entryCostCentersProvider) case final costCenters?)
+        for (final id in entry.costCenterIds)
+          if (costCenters.nameOf(ref, id) case final name)
+            fact(
+              'transactions.cost_center',
+              nameOrWhy(context, name),
+              key: ValueKey('entry-cost-center-$id'),
+              onTap: name == '' ? null : () => costCenters.open(context, id),
+            ),
       if (entry.tags.isNotEmpty)
         fact('transactions.tags', entry.tags.map((tag) => tag.name).join(strings.t('common.list_separator'))),
       if (entry.createdBy case final name?)
@@ -306,10 +315,20 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
         onPressed: isIdle ? onPressed : null,
       ),
     );
+    final splitter = ref.watch(entrySplitterProvider);
+    // What another record needs as it is, or is divided over several categories, has no one cost to share.
+    final canShare =
+        entry.type == TransactionType.expense &&
+        entry.status == TransactionStatus.recorded &&
+        entry.canUpdate &&
+        entry.heldBy == null &&
+        !entry.isSplit;
     return [
       if (entry.canPost) button('post', LucideIcons.check, () => _post(entry), kind: AppButtonKind.primary),
       if (entry.canSubmit) button('submit', LucideIcons.clock, () => _submit(entry)),
       if (entry.canUpdate) button('edit', LucideIcons.pencil, () => changeTransaction(context, entry)),
+      if (canShare && splitter != null && splitter.isOffered(ref))
+        button('share', LucideIcons.split, () => splitter.split(context, entry)),
       // Both sides have to be known to be recorded again.
       if (ref.watch(canProvider('transactions.create')) && !(entry.otherSide?.isHidden ?? false))
         button('template', LucideIcons.star, () => addTemplate(context, entry: entry), label: 'templates.make'),

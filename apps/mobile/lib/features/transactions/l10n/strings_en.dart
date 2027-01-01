@@ -86,6 +86,9 @@ const Map<String, String> transactionsEn = {
 
   // One transaction
   'transactions.one': 'Transaction',
+  'transactions.holder.missing': 'It was not found. Somebody may have changed it: load the page again.',
+  'transactions.holder.of_other': 'This transaction belongs to another record.',
+  'transactions.share': 'Split this',
   'transactions.not_counted': 'It is not in the balance yet.',
   'transactions.account': 'Account',
   'transactions.category': 'Category',
@@ -93,6 +96,9 @@ const Map<String, String> transactionsEn = {
   'transactions.project': 'Project',
   'transactions.project_none': 'No project',
   'transactions.projects_mixed': 'Its parts are for different projects. Choosing one here is for all of them.',
+  'transactions.cost_center': 'Car or other thing',
+  'transactions.cost_center_none': 'None',
+  'transactions.cost_centers_mixed': 'Its parts are for different things. Choosing one here is for all of them.',
   'transactions.tag': 'Tag',
   'transactions.tags': 'Tags',
   'transactions.tags_none': 'No tags',

@@ -85,6 +85,9 @@ const Map<String, String> transactionsAr = {
 
   // One transaction
   'transactions.one': 'المعاملة',
+  'transactions.holder.missing': 'لم نجدها. ربما غيّرها شخص آخر: حدّث الصفحة.',
+  'transactions.holder.of_other': 'هذه المعاملة تابعة لسجل آخر.',
+  'transactions.share': 'اقسم هذا المصروف',
   'transactions.not_counted': 'لم تُحسب في الرصيد بعد.',
   'transactions.account': 'الحساب',
   'transactions.category': 'التصنيف',
@@ -92,6 +95,9 @@ const Map<String, String> transactionsAr = {
   'transactions.project': 'المشروع',
   'transactions.project_none': 'بدون مشروع',
   'transactions.projects_mixed': 'أجزاؤها لمشاريع مختلفة. ما تختاره هنا يكون لها كلها.',
+  'transactions.cost_center': 'السيارة أو شيء آخر',
+  'transactions.cost_center_none': 'بدون',
+  'transactions.cost_centers_mixed': 'أجزاؤها لأشياء مختلفة. ما تختاره هنا يكون لها كلها.',
   'transactions.tag': 'الوسم',
   'transactions.tags': 'الوسوم',
   'transactions.tags_none': 'بدون وسوم',

@@ -75,7 +75,14 @@ class EntryCategory {
 
 /// A part of the amount with its category. An undivided transaction has one.
 class EntryLine {
-  const EntryLine({required this.id, required this.amount, this.category, this.note, this.projectId});
+  const EntryLine({
+    required this.id,
+    required this.amount,
+    this.category,
+    this.note,
+    this.projectId,
+    this.costCenterId,
+  });
 
   factory EntryLine.fromJson(Json json) => EntryLine(
     id: asString(json['id']),
@@ -83,6 +90,7 @@ class EntryLine {
     category: EntryCategory.fromJson(json['category']),
     note: asStringOrNull(json['note']),
     projectId: asStringOrNull(json['project_id']),
+    costCenterId: asStringOrNull(json['cost_center_id']),
   );
 
   final String id;
@@ -92,6 +100,9 @@ class EntryLine {
 
   /// The project it is for. The answer has no name for it.
   final String? projectId;
+
+  /// The car or other thing it is a cost of. The answer has no name for it either.
+  final String? costCenterId;
 }
 
 /// The other side of a transfer. [account] and the rest are null when it is private to somebody else.
@@ -134,6 +145,7 @@ class Transaction {
     this.voidedAt,
     this.voidReason,
     this.heldBy,
+    this.holder,
     this.canUpdate = false,
     this.canPost = false,
     this.canSubmit = false,
@@ -176,6 +188,7 @@ class Transaction {
       voidedAt: asDateTime(json['voided_at']),
       voidReason: asStringOrNull(json['void_reason']),
       heldBy: asStringOrNull(asJson(json['in_use_by'])['message']),
+      holder: asStringOrNull(asJson(json['in_use_by'])['module']),
       canUpdate: asBool(can['update']),
       canPost: asBool(can['post']),
       canSubmit: asBool(can['submit']),
@@ -249,6 +262,9 @@ class Transaction {
 
   /// The API's sentence about the record that needs this one as it is.
   final String? heldBy;
+
+  /// The module of that record.
+  final String? holder;
   final bool canUpdate;
   final bool canPost;
   final bool canSubmit;
@@ -270,6 +286,9 @@ class Transaction {
 
   /// The projects its parts are for, each once.
   Set<String> get projectIds => {for (final line in lines) ?line.projectId};
+
+  /// The cars and other things its parts are a cost of, each once.
+  Set<String> get costCenterIds => {for (final line in lines) ?line.costCenterId};
 
   /// Of a transfer, whichever side this is.
   EntryAccount? get from => isIncoming ? otherSide?.account : account;
@@ -310,6 +329,7 @@ class TransactionQuery {
     this.tag,
     this.contact,
     this.project,
+    this.costCenter,
     this.from,
     this.to,
     this.amount,
@@ -327,13 +347,16 @@ class TransactionQuery {
   /// Transactions with a part for it.
   final Named? project;
 
+  /// Transactions with a part that is a cost of it.
+  final Named? costCenter;
+
   /// The first and the last day, `YYYY-MM-DD`.
   final String? from;
   final String? to;
   final AmountRange? amount;
 
   Object get _key =>
-      (search, account, type, status, category, withoutCategory, tag, contact, project, from, to, amount);
+      (search, account, type, status, category, withoutCategory, tag, contact, project, costCenter, from, to, amount);
 
   @override
   bool operator ==(Object other) => other is TransactionQuery && other._key == _key;
@@ -349,7 +372,13 @@ class TransactionQuery {
 
   /// Whether it names something of one workspace, or holds what was typed there.
   bool get isOfOneWorkspace =>
-      search.isNotEmpty || account != null || category != null || tag != null || contact != null || project != null;
+      search.isNotEmpty ||
+      account != null ||
+      category != null ||
+      tag != null ||
+      contact != null ||
+      project != null ||
+      costCenter != null;
 
   TransactionQuery searching(String text) => TransactionQuery(
     search: text,
@@ -361,6 +390,7 @@ class TransactionQuery {
     tag: tag,
     contact: contact,
     project: project,
+    costCenter: costCenter,
     from: from,
     to: to,
     amount: amount,
@@ -377,6 +407,7 @@ class TransactionQuery {
     'filter[tag_id]': tag?.id,
     'filter[contact_id]': contact?.id,
     'filter[project_id]': project?.id,
+    'filter[cost_center_id]': costCenter?.id,
     'filter[occurred_on][from]': from,
     'filter[occurred_on][to]': to,
     'filter[amount][currency]': amount?.currency,
@@ -392,6 +423,7 @@ class TransactionQuery {
       (account == null || entry.account.id == account!.id) &&
       (contact == null || entry.contact?.id == contact!.id) &&
       (project == null || entry.projectIds.contains(project!.id)) &&
+      (costCenter == null || entry.costCenterIds.contains(costCenter!.id)) &&
       (tag == null || entry.tags.any((other) => other.id == tag!.id)) &&
       (category == null || entry.lines.any((line) => line.category?.id == category!.id)) &&
       (!withoutCategory || (!entry.isTransfer && entry.lines.any((line) => line.category == null))) &&

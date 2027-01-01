@@ -200,6 +200,19 @@ void main() {
     expect(h.api.lastBody('PATCH /categories/old'), {'name': 'سيارة'});
   });
 
+  testWidgets('nothing goes inside a category where money only changes hands', (tester) async {
+    await openCategories(
+      tester,
+      prepare: (api) => api.json('GET /categories', {
+        'data': [categoryJson('food', 'الطعام'), categoryJson('lent', 'سلف', system: 'loans_lent', counted: false)],
+      }),
+    );
+    await tapVisible(tester, find.byKey(const Key('categories-add')));
+    await tapVisible(tester, find.byKey(const Key('category-parent_id')));
+    expect(find.byKey(const ValueKey('choice-food')), findsOneWidget);
+    expect(find.byKey(const ValueKey('choice-lent')), findsNothing);
+  });
+
   testWidgets('archiving a main category asks first and takes its children along', (tester) async {
     final h = await openCategories(tester);
     await tapVisible(tester, category('food'));

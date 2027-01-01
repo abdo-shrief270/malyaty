@@ -360,6 +360,10 @@ void main() {
     h.api.on(_change, (_) => throw http.ClientException('lost'));
     await tapKey(tester, 'scheduled-save');
     expect(find.text(t('scheduled.unsure.change')), findsOneWidget);
+    // A refusal says nothing about the change before it.
+    h.api.fails(_change, 422, 'validation_failed');
+    await tapKey(tester, 'scheduled-save');
+    expect(find.text(t('scheduled.unsure.change')), findsOneWidget);
     h.api.on(_change, (request) {
       h.apply('rent', jsonDecode(request.body) as Map<String, dynamic>);
       throw http.ClientException('lost');

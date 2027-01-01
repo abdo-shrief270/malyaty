@@ -442,9 +442,10 @@ class _Statement extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     Money minus(Money money) => Money(-money.amount, money.currency);
-    AmountLine line(String name, Money amount, {bool isTotal = false, VoidCallback? onTap}) => AmountLine(
+    AmountLine line(String name, Money amount, {bool isTotal = false, String? hint, VoidCallback? onTap}) => AmountLine(
       key: Key('flow-$name'),
       label: context.t('reports.flow.$name'),
+      hint: hint,
       amount: amount,
       sign: isTotal ? MoneySign.auto : MoneySign.signed,
       isTotal: isTotal,
@@ -465,6 +466,9 @@ class _Statement extends ConsumerWidget {
           minus(flow.expense),
           onTap: entriesAction(context, ref, flow.expense, query.entries(TransactionType.expense, days)),
         ),
+        if (flow.loansIn.amount != 0) line('loans_in', flow.loansIn, hint: context.t('reports.flow.loans_in_hint')),
+        if (flow.loansOut.amount != 0)
+          line('loans_out', minus(flow.loansOut), hint: context.t('reports.flow.loans_out_hint')),
         // The list of transfers holds both directions, and those between two accounts of this report: no way there.
         if (flow.movedIn.amount != 0) line('moved_in', flow.movedIn),
         if (flow.movedOut.amount != 0) line('moved_out', minus(flow.movedOut)),

@@ -11,6 +11,7 @@ import '../../categories/categories_feature.dart'
 import '../../contacts/contacts_feature.dart' show ContactSummary, pickContact;
 import '../../currency/currency_feature.dart' show AmountField, pickCurrency, pickDay;
 import '../domain/transaction.dart';
+import 'entry_cost_centers.dart';
 import 'entry_projects.dart';
 import 'parts.dart';
 import 'transactions_providers.dart';
@@ -18,7 +19,8 @@ import 'transactions_providers.dart';
 /// What [query] asks for beside the search and the type, in words.
 List<String> filterWords(BuildContext context, WidgetRef ref, TransactionQuery query) {
   final strings = context.strings;
-  final TransactionQuery(:account, :status, :category, :tag, :contact, :project, :from, :to, :amount) = query;
+  final TransactionQuery(:account, :status, :category, :tag, :contact, :project, :costCenter, :from, :to, :amount) =
+      query;
   String money(int minor) => ref.watch(moneyFormatterProvider).format(Money(minor, amount!.currency));
   return [
     ?account?.name,
@@ -28,6 +30,7 @@ List<String> filterWords(BuildContext context, WidgetRef ref, TransactionQuery q
     ?tag?.name,
     ?contact?.name,
     ?project?.name,
+    ?costCenter?.name,
     if (from != null) strings.t('transactions.filter.from_day', {'date': formatIsoDay(strings, from)}),
     if (to != null) strings.t('transactions.filter.to_day', {'date': formatIsoDay(strings, to)}),
     if (amount?.least case final least?) strings.t('transactions.filter.from_amount', {'amount': money(least)}),
@@ -65,6 +68,7 @@ class _FiltersState extends ConsumerState<_Filters> {
   late Named? _tag = widget.now.tag;
   late Named? _contact = widget.now.contact;
   late Named? _project = widget.now.project;
+  late Named? _costCenter = widget.now.costCenter;
   late String? _from = widget.now.from;
   late String? _to = widget.now.to;
   late String _currency = widget.now.amount?.currency ?? ref.read(baseCurrencyProvider);
@@ -122,6 +126,11 @@ class _FiltersState extends ConsumerState<_Filters> {
     if (picked != null && mounted) setState(() => _project = picked);
   }
 
+  Future<void> _pickCostCenter(EntryProjects costCenters) async {
+    final picked = await costCenters.pick(context, currentId: _costCenter?.id);
+    if (picked != null && mounted) setState(() => _costCenter = picked);
+  }
+
   /// The last day is never before the first one.
   Future<void> _pickDay({required bool isFirst}) async {
     final today = todayOnPhone(ref);
@@ -157,6 +166,7 @@ class _FiltersState extends ConsumerState<_Filters> {
         tag: _tag,
         contact: _contact,
         project: _project,
+        costCenter: _costCenter,
         from: _from,
         to: _to,
         amount: least == null && most == null ? null : (currency: _currency, least: least, most: most),
@@ -233,7 +243,7 @@ class _FiltersState extends ConsumerState<_Filters> {
             if (seesCategories) row('tag', 'transactions.tag', _tag?.name, _pickTag, () => _tag = null),
             if (ref.watch(canProvider('contacts.view')))
               row('contact', 'transactions.contact', _contact?.name, _pickContact, () => _contact = null),
-            // A transfer is for no project.
+            // A transfer is for no project, and a cost of nothing.
             if (ref.watch(entryProjectsProvider) case final projects? when type != TransactionType.transfer)
               row(
                 'project',
@@ -241,6 +251,14 @@ class _FiltersState extends ConsumerState<_Filters> {
                 _project?.name,
                 () => _pickProject(projects),
                 () => _project = null,
+              ),
+            if (ref.watch(entryCostCentersProvider) case final costCenters? when type != TransactionType.transfer)
+              row(
+                'cost-center',
+                'transactions.cost_center',
+                _costCenter?.name,
+                () => _pickCostCenter(costCenters),
+                () => _costCenter = null,
               ),
             row('from', 'transactions.filter.first_day', day(_from), () => _pickDay(isFirst: true), () => _from = null),
             row('to', 'transactions.filter.last_day', day(_to), () => _pickDay(isFirst: false), () => _to = null),

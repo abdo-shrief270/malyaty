@@ -25,6 +25,29 @@ class ScheduledApi {
   Future<Json> itemsRaw(FlowDirection direction, {required int limit, String? cursor}) =>
       _api.get('/scheduled-items', query: {'filter[direction]': direction.name, 'limit': '$limit', 'cursor': cursor});
 
+  /// The instalments on the credit card [accountId].
+  Future<Json> cardInstalmentsRaw(String accountId, {String? cursor}) => _api.get(
+    '/scheduled-items',
+    query: {
+      'filter[kind]': ScheduledKind.cardInstallment.api,
+      'filter[account_id]': accountId,
+      'limit': '20',
+      'cursor': cursor,
+    },
+  );
+
+  /// What was bought with the account [accountId] and is recorded, the latest first.
+  Future<Json> purchasesRaw(String accountId, {String? cursor}) => _api.get(
+    '/transactions',
+    query: {
+      'filter[account_id]': accountId,
+      'filter[type]': 'expense',
+      'filter[status]': 'posted',
+      'limit': '25',
+      'cursor': cursor,
+    },
+  );
+
   Future<ScheduledItem> item(String id) async =>
       ScheduledItem.fromJson(_record(await _api.get('/scheduled-items/$id')));
 
@@ -42,9 +65,14 @@ class ScheduledApi {
   Future<ScheduledItem> resume(String id) async =>
       ScheduledItem.fromJson(_record(await _api.post('/scheduled-items/$id/resume')));
 
-  /// The next days of [schedule], as [Schedule.toJson] writes it. Nothing is saved.
-  Future<SchedulePreview> preview(Json schedule) async =>
-      SchedulePreview.fromJson(asJson((await _api.post('/scheduled-items/preview', body: schedule))['data']));
+  /// All that is left is paid at once.
+  Future<ScheduledItem> settle(String id, Json body, {required IdempotencyKey once}) async => ScheduledItem.fromJson(
+    _record(await _api.post('/scheduled-items/$id/early-settle', body: body, idempotency: once)),
+  );
+
+  /// The next days of a schedule, or every payment of a plan. Nothing is saved.
+  Future<SchedulePreview> preview(Json body) async =>
+      SchedulePreview.fromJson(asJson((await _api.post('/scheduled-items/preview', body: body))['data']));
 
   // The days ------------------------------------------------------------------------------------------------------
 

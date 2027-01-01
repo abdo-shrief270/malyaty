@@ -15,6 +15,18 @@ ValidationFailure localValidation(Map<String, String> messages) => ValidationFai
   },
 );
 
+/// [error] without what it says about the [fields] that were just changed, also where it names a part of one
+/// (`amount.currency`): what was wrong there is out of date. Null when nothing else is left of it.
+Object? withoutFields(Object? error, Set<String> fields) {
+  if (error is! ValidationFailure) return error;
+  final left = {
+    for (final MapEntry(:key, :value) in error.fields.entries)
+      if (!fields.contains(key.split('.').first)) key: value,
+  };
+  if (left.length == error.fields.length) return error;
+  return left.isEmpty ? null : ValidationFailure(message: error.message, details: error.details, fields: left);
+}
+
 /// The sentence under a form for a failure that is not about one of its [fields]: wrong password, no connection,
 /// too many attempts. Shows nothing when there is no error or when the fields already say it.
 class FormError extends StatelessWidget {

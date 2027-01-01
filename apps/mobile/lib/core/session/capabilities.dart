@@ -100,6 +100,14 @@ class Capabilities {
     return state != 'available' && state != 'unavailable';
   }
 
+  /// Whether [module] is switched off in the workspace. Not one that only the member's role keeps away, nor one that the
+  /// API does not name.
+  bool isOff(String module) => switch (modules[module]) {
+    ModuleAvailability(state: 'available') => true,
+    ModuleAvailability(state: 'unavailable', :final reason) => reason != 'role',
+    _ => false,
+  };
+
   /// Whether the optional form field [key] (such as `transaction.project`) is on.
   bool field(String key) => fields[key] ?? false;
 }

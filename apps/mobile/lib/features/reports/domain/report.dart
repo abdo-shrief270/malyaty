@@ -155,6 +155,8 @@ class CashFlow {
     required this.opening,
     required this.income,
     required this.expense,
+    required this.loansIn,
+    required this.loansOut,
     required this.movedIn,
     required this.movedOut,
     required this.rateDifference,
@@ -166,6 +168,8 @@ class CashFlow {
     opening: _money(json['opening_balances']),
     income: _money(json['income']),
     expense: _money(json['expense']),
+    loansIn: _money(json['loans_in']),
+    loansOut: _money(json['loans_out']),
     movedIn: _money(json['moved_in']),
     movedOut: _money(json['moved_out']),
     rateDifference: _money(json['rate_difference']),
@@ -176,6 +180,12 @@ class CashFlow {
   final Money opening;
   final Money income;
   final Money expense;
+
+  /// Borrowed, or paid back: no income.
+  final Money loansIn;
+
+  /// Lent, paid back or paid for others: no spending.
+  final Money loansOut;
   final Money movedIn;
   final Money movedOut;
   final Money rateDifference;

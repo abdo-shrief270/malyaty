@@ -646,4 +646,45 @@ void main() {
     expect(h.made, 1);
     expect(find.textContaining('receipt.pdf'), findsWidgets);
   });
+
+  group('what another record needs', () {
+    Map<String, dynamic> by(String module) => {
+      'in_use_by': {'module': module, 'message': 'مرتبطة بسجل آخر.'},
+    };
+
+    testWidgets('stays as it is, and the rest can be changed', (tester) async {
+      final h = await openToChange(tester, 'e1', prepare: (h) => h.change('e1', by('people_ledger')));
+      expect(inside('entry-kept', 'مرتبطة بسجل آخر.'), findsOneWidget);
+      expect(byKey('type-income'), findsNothing);
+      expect(byKey('entry-amount'), findsNothing);
+      expect(inside('entry-amount-kept', '120.50'), findsOneWidget);
+      await tapKey(tester, 'entry-account');
+      expect(find.byType(BottomSheet), findsNothing);
+      await fill(tester, 'entry-description', 'سلفة');
+      await save(tester);
+      expect(h.api.lastBody('PATCH /transactions/e1'), {'description': 'سلفة'});
+    });
+
+    testWidgets('of a split the parts stay too', (tester) async {
+      final h = await openToChange(
+        tester,
+        'e1',
+        prepare: (h) => h.change('e1', {
+          ...by('shared_expenses'),
+          'lines': [lineJson('a', 6000, category: food), lineJson('b', 6050)],
+        }),
+      );
+      await scrollTo(tester, byKey('entry-parts-kept'));
+      expect(inside('entry-parts-kept', 'الطعام'), findsOneWidget);
+      await fill(tester, 'entry-description', 'عشاء');
+      await save(tester);
+      expect(h.api.lastBody('PATCH /transactions/e1'), {'description': 'عشاء'});
+    });
+
+    testWidgets('one nobody here knows: everything is open, and the API says it', (tester) async {
+      await openToChange(tester, 'e1', prepare: (h) => h.change('e1', by('brand_new_module')));
+      expect(byKey('entry-kept'), findsNothing);
+      expect(byKey('entry-amount'), findsOneWidget);
+    });
+  });
 }

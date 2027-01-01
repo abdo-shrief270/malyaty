@@ -15,6 +15,20 @@ import 'scheduled_screen.dart';
 /// The key of the widget on the home page. Its name is the string `home.widget.<key>`.
 const upcomingKey = 'upcoming';
 
+/// A page that shows all that is coming, not only what repeats: the calendar. [navKey] is its entry in the navigation,
+/// and its title is the string [labelKey].
+typedef UpcomingPage = ({String navKey, String labelKey, void Function(BuildContext context) open});
+
+/// Null until a feature hands its page in with `use`, from the `onStart` of its `Feature`.
+class UpcomingDoor extends Notifier<UpcomingPage?> {
+  @override
+  UpcomingPage? build() => null;
+
+  void use(UpcomingPage page) => state = page;
+}
+
+final upcomingDoorProvider = NotifierProvider<UpcomingDoor, UpcomingPage?>(UpcomingDoor.new);
+
 /// The home widget `upcoming`: what is late, due today and coming within a month. What waits is answered right there.
 class UpcomingDays extends ConsumerWidget {
   const UpcomingDays({super.key});
@@ -25,14 +39,24 @@ class UpcomingDays extends ConsumerWidget {
     final canAdd = ref.watch(canAddScheduledProvider);
     void again() => ref.invalidate(upcomingLoaderProvider);
     final hasDays = upcoming.value?.days.isNotEmpty ?? false;
+    final door = ref.watch(upcomingDoorProvider);
+    final page = ref.watch(capabilitiesProvider).value?.nav.any((entry) => entry.key == door?.navKey) ?? false
+        ? door
+        : null;
     return Column(
       key: const Key('upcoming'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
           title: context.t('home.widget.$upcomingKey'),
-          actionLabel: hasDays && ref.watch(canProvider('scheduled.view')) ? context.t('scheduled.widget.all') : null,
-          onAction: () => openScheduled(context),
+          actionLabel: !hasDays
+              ? null
+              : page != null
+              ? context.t(page.labelKey)
+              : ref.watch(canProvider('scheduled.view'))
+              ? context.t('scheduled.widget.all')
+              : null,
+          onAction: () => page == null ? openScheduled(context) : page.open(context),
         ),
         const SizedBox(height: AppSpacing.sm),
         Loading<Upcoming>(

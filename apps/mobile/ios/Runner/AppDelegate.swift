@@ -26,6 +26,8 @@ import UserNotifications
         result(Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1_000_000))
       case "timezone":
         result(TimeZone.current.identifier)
+      case "openCalendar":
+        openCalendar(call.arguments as? String, result)
       case "openNotificationSettings":
         openNotificationSettings(result)
       case "clearNotifications":
@@ -38,6 +40,15 @@ import UserNotifications
       }
     }
   }
+}
+
+/// Hands the address of a calendar to the app that reads calendars. False when there is none, or it is no such address.
+private func openCalendar(_ address: String?, _ result: @escaping FlutterResult) {
+  guard let address = address, let url = URL(string: address), url.scheme == "webcal" else {
+    result(false)
+    return
+  }
+  UIApplication.shared.open(url) { opened in result(opened) }
 }
 
 /// The page about this app's notifications; before iOS 16 there is only the one about the app.

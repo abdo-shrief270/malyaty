@@ -3,11 +3,37 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
+import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../transactions/transactions_feature.dart' show TransactionStatus, openTransaction;
 import '../domain/due.dart';
 import 'parts.dart';
+
+/// Asks whether to take [payment] off its due, says what that changes, and does it with [remove], which gets the words for
+/// when it is done.
+Future<void> removeDuePayment(
+  BuildContext context,
+  DuePayment payment,
+  Future<void> Function(String done) remove,
+) async {
+  final format = ProviderScope.containerOf(context, listen: false).read(moneyFormatterProvider).format;
+  final confirmed = await showAppConfirm(
+    context,
+    title: context.t('dues.payment.remove_title'),
+    message: context.t(
+      switch (payment.status) {
+        TransactionStatus.recorded => 'dues.payment.remove_help',
+        TransactionStatus.cancelled => 'dues.payment.remove_help_cancelled',
+        _ => 'dues.payment.remove_help_waiting',
+      },
+      {'amount': format(payment.amount)},
+    ),
+    confirmLabel: context.t('dues.payment.remove'),
+    danger: true,
+  );
+  if (confirmed && context.mounted) await remove(context.t('dues.payment.removed'));
+}
 
 /// The payments of a due: the day, the amount and what became of each, with the way to its transaction. One that is
 /// private to somebody else says only that, and so does each for a role that does not show transactions. [onRemove] takes one off, where its `can.remove` allows it.

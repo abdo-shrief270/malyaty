@@ -26,6 +26,7 @@ class AmountField extends ConsumerStatefulWidget {
     required this.label,
     required this.currency,
     required this.onChanged,
+    this.onUnreadable,
     this.initialAmount,
     this.initialText,
     this.emptyIsZero = false,
@@ -43,6 +44,9 @@ class AmountField extends ConsumerStatefulWidget {
   /// ISO 4217.
   final String currency;
   final ValueChanged<Money?> onChanged;
+
+  /// Told before every [onChanged] whether what is typed is no amount, for a form where an empty field is fine.
+  final ValueChanged<bool>? onUnreadable;
 
   /// In minor units.
   final int? initialAmount;
@@ -108,6 +112,7 @@ class _AmountFieldState extends ConsumerState<AmountField> {
   void _changed() {
     setState(() {});
     final (:amount, :problem) = typedAmount(_text.text, exponent: _exponent);
+    widget.onUnreadable?.call(problem != null);
     if (amount == null && problem == null && widget.emptyIsZero) return widget.onChanged(Money(0, widget.currency));
     widget.onChanged(amount == null ? null : Money(amount, widget.currency));
   }

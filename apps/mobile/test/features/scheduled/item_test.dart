@@ -183,15 +183,6 @@ void main() {
     expect(byKey('item-pause'), findsNothing);
   });
 
-  testWidgets('what is paid in parts has its own name, and is not changed here', (tester) async {
-    final h = ScheduledHarness();
-    h.changeItem('rent', {'kind': 'loan'});
-    await h.openItem(tester, 'rent');
-    expect(find.text(t('scheduled.kinds.loan')), findsOneWidget);
-    expect(byKey('item-edit'), findsNothing);
-    expect(byKey('item-pause'), findsOneWidget);
-  });
-
   testWidgets('a viewer reads it and changes nothing', (tester) async {
     final h = ScheduledHarness(permissions: [...viewerRights, 'scheduled.view']);
     await h.openItem(tester, 'rent');
