@@ -37,6 +37,8 @@ export interface FailedTask {
   reason: 'timeout' | 'mail' | 'network' | 'too_many_attempts' | 'other'
   /** The name of a class, without its message. */
   exception: string | null
+  /** False when running it again would do nothing by now, or harm. Such a task can only be removed. */
+  can_retry: boolean
 }
 
 export interface FailedTasksPage {

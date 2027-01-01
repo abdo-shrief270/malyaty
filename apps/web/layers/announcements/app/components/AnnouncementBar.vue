@@ -33,6 +33,29 @@ watch(
   { flush: 'post', immediate: true },
 )
 
+// It goes away by itself when it ends. A timer waits 24 days at the most, and sleeps with the phone.
+const LONGEST_TIMER = 2 ** 31 - 1
+watch(
+  item,
+  (now, _before, onCleanup) => {
+    if (!now?.ends_at) return
+    const end = Date.parse(now.ends_at)
+    let timer: number | undefined
+    const wait = (): void => {
+      window.clearTimeout(timer)
+      if (line.endIfOver()) void keepFocus('#main')
+      else timer = window.setTimeout(wait, Math.min(Math.max(end - Date.now(), 0), LONGEST_TIMER))
+    }
+    wait()
+    document.addEventListener('visibilitychange', wait)
+    onCleanup(() => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', wait)
+    })
+  },
+  { immediate: true },
+)
+
 async function close(): Promise<void> {
   const closing = line.close()
   await keepFocus('#main')

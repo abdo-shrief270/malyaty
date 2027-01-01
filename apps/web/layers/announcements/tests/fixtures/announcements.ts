@@ -8,8 +8,9 @@ export const current: Announcement = {
   id: ids.invoices,
   text: { ar: 'الفواتير جاهزة: أرسل أول فاتورة لعميلك اليوم.', en: 'Invoices are here: send your first one today.' },
   opens: '/app/invoices',
+  ends_at: null,
 }
-export const plain: Announcement = { id: ids.work, text: { ar: 'صيانة يوم الجمعة من 02:00 إلى 03:00', en: 'Work on the app on Friday from 02:00 to 03:00' }, opens: null }
+export const plain: Announcement = { id: ids.work, text: { ar: 'صيانة يوم الجمعة من 02:00 إلى 03:00', en: 'Work on the app on Friday from 02:00 to 03:00' }, opens: null, ends_at: null }
 
 const base: AdminAnnouncement = {
   id: '',

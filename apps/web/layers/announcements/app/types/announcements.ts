@@ -9,6 +9,8 @@ export interface Announcement {
   text: { ar: string; en: string }
   /** A page of the app, such as `/app/invoices`. */
   opens: string | null
+  /** The line goes away at this moment. */
+  ends_at: string | null
 }
 
 export interface AdminAnnouncement {

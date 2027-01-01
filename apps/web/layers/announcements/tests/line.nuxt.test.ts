@@ -120,6 +120,26 @@ describe('the line at the top of the app', () => {
     expect(line(view)).toBe('')
   })
 
+  it('goes away by itself when it ends, also from under the focus', async () => {
+    const view = await open('/en/app', api([{ ...data.current, ends_at: new Date(Date.now() + 700).toISOString() }]))
+    ;(view.get('announcement-close').element as HTMLElement).focus()
+    expect(line(view)).toContain(data.current.text.en)
+    await vi.waitFor(() => expect(line(view)).toBe(''), 3000)
+    await settle()
+    expect(document.activeElement?.id).toBe('main')
+  })
+
+  it('stays until an end that is months away', async () => {
+    const view = await open('/en/app', api([{ ...data.current, ends_at: new Date(Date.now() + 90 * 86_400_000).toISOString() }]))
+    await settle()
+    expect(line(view)).toContain(data.current.text.en)
+  })
+
+  it('does not come up after its end', async () => {
+    const view = await open('/en/app', api([{ ...data.current, ends_at: new Date(Date.now() - 1000).toISOString() }]))
+    expect(line(view)).toBe('')
+  })
+
   it('says nothing when it cannot be asked, and does not ask at every page', async () => {
     const fake = api().on('GET', CURRENT, fail(500, 'server_error'))
     const view = await open('/en/app', fake)
