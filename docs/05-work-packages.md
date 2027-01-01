@@ -144,9 +144,9 @@ certificate and deposit payouts are scheduled items. The rest can be in
 progress together (within the concurrency limit).
 
 Of 201 the API is built except for reminders, and the web for salaries, other
-income, expenses, subscriptions and variable bills. The API of 202 and 205 is
-built. The API and the web part of 207 are built, its mobile part is not. The
-web for the rest and the mobile screens are not.
+income, expenses, subscriptions and variable bills. The API and the
+web part of 202 to 207 are built, and of 201 the loans, instalments and gam'eya
+with 301. Their mobile screens are not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|
