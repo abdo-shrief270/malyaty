@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Symfony\Component\Mailer\Exception\TransportException;
 
 require_once __DIR__.'/Helpers.php';
@@ -174,6 +175,19 @@ it('stops at the number of emails for a day, in all workspaces together, and say
     remind($this->workspace);
     ($this->morning)('2027-01-11 07:00:00');
     Mail::assertSentCount(4);
+});
+
+it('sends no email at night when the queue was behind', function () {
+    Mail::fake();
+    Queue::fake();
+    ($this->due)('2027-01-10');
+    Carbon::setTestNow('2027-01-10 19:30:00');
+    foreach (StopLink::KINDS as $kind) {
+        Tenants::within($this->workspace, fn () => app()->call([new SendSummary($this->owner->id, $kind, '2027-01-10'), 'handle']));
+    }
+    Mail::assertNothingSent();
+    expect(Queue::pushed(SendSummary::class)->map(fn (SendSummary $job) => [$job->kind, $job->delay->getTimestamp()])->all())
+        ->toBe([['weekly', strtotime('2027-01-11 07:00:00 UTC')], ['monthly', strtotime('2027-01-11 07:00:00 UTC')]]);
 });
 
 it('says nothing of the address when the mail server refuses', function () {

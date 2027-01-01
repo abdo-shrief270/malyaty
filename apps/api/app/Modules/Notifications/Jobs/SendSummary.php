@@ -5,6 +5,7 @@ namespace App\Modules\Notifications\Jobs;
 use App\Modules\Auth\Models\User;
 use App\Modules\Kernel\Concerns\WorkspaceAware;
 use App\Modules\Notifications\Mail\SummaryMail;
+use App\Modules\Notifications\Support\Days;
 use App\Modules\Notifications\Support\MailQuota;
 use App\Modules\Notifications\Support\Members;
 use App\Modules\Notifications\Support\StopLink;
@@ -39,6 +40,16 @@ final class SendSummary implements ShouldQueue
 
     public function handle(Members $members, Summary $summary): void
     {
+        $moment = Days::nextMoment();
+        if ($moment->isFuture()) {
+            // The queue was behind and it is night by now. Tomorrow has a daily email of its own.
+            if ($this->kind !== StopLink::DAILY) {
+                self::dispatch($this->userId, $this->kind, $this->day)->delay($moment);
+            }
+
+            return;
+        }
+
         $members->actAs($this->userId, function (User $user) use ($summary): void {
             $this->withLocale($user->preferredLocale(), function () use ($user, $summary): void {
                 $content = match (true) {

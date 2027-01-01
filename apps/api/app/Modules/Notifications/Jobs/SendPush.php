@@ -8,6 +8,7 @@ use App\Modules\Notifications\Models\Notification;
 use App\Modules\Notifications\Models\PushDevice;
 use App\Modules\Notifications\Push\PushMessage;
 use App\Modules\Notifications\Push\PushSender;
+use App\Modules\Notifications\Support\Days;
 use App\Modules\Notifications\Support\Members;
 use App\Modules\Notifications\Support\NotificationTypes;
 use App\Modules\Notifications\Support\Preferences;
@@ -36,6 +37,13 @@ final class SendPush implements ShouldQueue
 
     public function handle(Members $members, Telling $telling, NotificationTypes $types, PushSender $sender): void
     {
+        $moment = Days::nextMoment();
+        if ($moment->isFuture()) {
+            // A later try that fell into the night.
+            self::dispatch($this->notificationId, $this->deviceId)->delay($moment);
+
+            return;
+        }
         $notification = Notification::query()->unread()->find($this->notificationId);
         $type = $notification === null ? null : $types->find($notification->type);
         if ($notification === null || $type === null) {

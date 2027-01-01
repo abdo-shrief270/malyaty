@@ -93,6 +93,12 @@ it('puts it off again when the queue was behind and it is night', function () {
     expect(($this->deliverAt)())->toBe('2027-01-11T07:00:00Z');
     Queue::assertPushed(DeliverNotification::class, fn ($job) => $job->delay->getTimestamp() === strtotime('2027-01-11 07:00:00 UTC'));
     Queue::assertNotPushed(SendPush::class);
+
+    // A second try for one device that fell into the night.
+    $id = Tenants::within($this->workspace, fn () => Notification::query()->sole()->id);
+    Tenants::within($this->workspace, fn () => app()->call([new SendPush($id, PushDevice::query()->sole()->id), 'handle']));
+    expect(pushed())->toBe([]);
+    Queue::assertPushed(SendPush::class, fn ($job) => $job->delay->getTimestamp() === strtotime('2027-01-11 07:00:00 UTC'));
 });
 
 it('is not delivered when it is over by then', function (Closure $change, string $type = 'due.soon') {
