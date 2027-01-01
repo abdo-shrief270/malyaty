@@ -201,8 +201,8 @@ components:
           type: string
           description: >-
             The name of the command or the job, such as `scheduled:process`, `account:purge`, `fetch_exchange_rates`,
-            `transactions:check-balances`, `analytics:prune`, `admin:close-expired-impersonations`, `auth:clear-resets`, `queue:prune-failed`
-            and `model:prune`. A later module can bring another: show its key when there is no text for it.
+            `transactions:check-balances`, `analytics:prune`, `assistant:prune-photos`, `admin:close-expired-impersonations`,
+            `auth:clear-resets`, `queue:prune-failed` and `model:prune`. A later module can bring another: show its key when there is no text for it.
         every:
           type: string
           description: "`five_minutes`, `hour` or `day`, or a cron expression for anything else. The time of the day is that of `next_run_at`."
@@ -223,7 +223,7 @@ components:
           type: string
           description: >-
             Which kind of task, from the name of its class: `send_invoice_mail`, `build_data_export_job`, `fetch_exchange_rates`,
-            `answer_message_job`, and for emails `send_queued_notifications:` with the email, such as `VerifyEmailNotification`,
+            `answer_message_job`, `write_insight_job`, and for emails `send_queued_notifications:` with the email, such as `VerifyEmailNotification`,
             `ResetPasswordNotification`, `WorkspaceInvitation`, `DataExportReady`, `AccountDeleted`, `FeedbackAnswered` or `AiLimitEmail`.
         failed_at: { type: string, format: date-time }
         attempts: { type: [integer, "null"], description: How often it was tried. Null when the queue did not say. }

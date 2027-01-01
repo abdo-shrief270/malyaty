@@ -153,8 +153,8 @@ it('leaves nothing of a deleted account but the row its records point at', funct
         ->and(Storage::disk('local')->allFiles('exports'))->toBe([])
         ->and(DB::table('user_devices')->where('user_id', $user->id)->exists())->toBeFalse()
         ->and(DB::table('ai_consents')->count())->toBe(0)
-        // What Claude cost stays in the bill, and points at nobody.
-        ->and(DB::table('ai_jobs')->get()->map(fn (object $call) => [$call->user_id, $call->workspace_id, $call->cost_micros])->all())->toBe([[null, null, 1600]]);
+        // What Claude cost stays in the bill, for the chat and for the look at the month, and points at nobody.
+        ->and(DB::table('ai_jobs')->get()->map(fn (object $call) => [$call->user_id, $call->workspace_id, $call->cost_micros])->all())->toBe([[null, null, 1600], [null, null, 1600]]);
 
     // What they recorded for everybody is still there, by nobody in particular.
     Tenants::as($this, $joined->owner, $joined)->getJson("/api/v1/transactions/{$lunch->id}")->assertOk()

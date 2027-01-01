@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
 /**
  * What Claude is shown of a month: the reports and lists of our own API, as the member sees them, cut down to what can be worth
  * a word. Everything that takes arithmetic is worked out here, because Claude may not. A part this member may not see, or whose
- * feature is off, is left out.
+ * feature is off or paused, is left out.
  *
  * What somebody called something is under one of the keys of Figures::NAMES.
  */
@@ -186,14 +186,14 @@ final class MonthFacts
 
     /**
      * @param  array<string, mixed>  $query
-     * @return array<string, mixed>|null null for what this member may not see, or a feature that is off
+     * @return array<string, mixed>|null null for what this member may not see, or a feature that is off or paused
      */
     private function look(InnerApi $api, string $path, array $query): ?array
     {
         try {
             return $api->get($path, $query);
         } catch (Refusal $e) {
-            return $e->status === 403 ? null : throw $e;
+            return $e->status === 403 || ($e->error['code'] ?? null) === 'module_paused' ? null : throw $e;
         }
     }
 

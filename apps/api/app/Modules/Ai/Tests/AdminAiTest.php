@@ -67,6 +67,18 @@ it('shows what the month cost', function () {
         ->and($november['workspaces'][0]['used'])->toBe(90);
 });
 
+it('shows what looks at a month cost, each as one message', function () {
+    foreach ([[], ['status' => 'failed', 'error' => '529', 'cost_micros' => 0]] as $with) {
+        ($this->job)(['kind' => 'insight', 'cost_micros' => 3000, ...$with]);
+    }
+    ($this->job)();
+    ($this->credits)($this->studio, 2);
+
+    $data = panel()->getJson('/api/v1/admin/ai')->assertOk()->assertContract()->json('data');
+    expect($data['kinds'])->toBe([['kind' => 'insight', 'cost_micros' => 3000, 'calls' => 2], ['kind' => 'assistant', 'cost_micros' => 1000, 'calls' => 1]])
+        ->and($data['total'])->toMatchArray(['messages' => 3, 'failed' => 1]);
+});
+
 it('counts an exchange with Claude as the messages it was', function () {
     $claude = FakeClaude::install($this->omar);
     $send = fn () => Tenants::as($this, $this->omar, $this->studio)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->assertCreated();

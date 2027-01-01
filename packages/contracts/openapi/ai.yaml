@@ -181,11 +181,11 @@ components:
           additionalProperties: false
           properties:
             cost_micros: { type: integer }
-            calls: { type: integer, description: "Requests to Claude. A message in the chat takes one or more." }
+            calls: { type: integer, description: "Requests to Claude. A message in the chat takes one or more, a look at a month one." }
             messages:
               type: integer
               description: >-
-                What people wrote to Claude: messages in the chat, and answers typed while signing up. Counted from the credits
+                What people asked Claude: messages in the chat, looks at a month, and answers typed while signing up. Counted from the credits
                 they took and the calls that failed, not from the texts, so that a deleted chat still counts. Close to exact:
                 credits follow the month in the timezone of each workspace, and go with a workspace that is removed for good.
             people: { type: integer, description: "Without those whose account was removed for good. Their calls and what they cost are in all the other numbers." }
@@ -210,7 +210,7 @@ components:
             required: [kind, cost_micros, calls]
             additionalProperties: false
             properties:
-              kind: { type: string, enum: [receipt, text, voice, assistant, onboarding] }
+              kind: { type: string, enum: [receipt, text, voice, assistant, onboarding, insight], description: "`assistant`: the chat, photos in it too. `insight`: a look at a month. `onboarding`: an answer typed while signing up." }
               cost_micros: { type: integer }
               calls: { type: integer }
         failures:
@@ -243,7 +243,7 @@ components:
               plan: { oneOf: [{ $ref: "#/components/schemas/AdminPlanRef" }, { type: "null" }], description: "The one it is on today." }
               calls: { type: integer }
               cost_micros: { type: integer }
-              used: { type: integer, description: "`ai_credits` of that month: the messages of its members that Claude answered." }
+              used: { type: integer, description: "`ai_credits` of that month: what its members asked that Claude answered, messages in the chat and looks at a month." }
               limit: { type: [integer, "null"], description: "`ai_credits` it may use in a month as of today: its plan and what was given on top (PUT /admin/workspaces/{id}/allowances/ai_credits). Null is no limit." }
     AdminUserAi:
       type: object

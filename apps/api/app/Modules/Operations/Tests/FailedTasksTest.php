@@ -260,7 +260,7 @@ it('has decided for every job and email whether it may run again days later', fu
 
     expect($found)->toEqual([
         // The credit is back and the person was told.
-        'AnswerMessageJob' => 0,
+        'AnswerMessageJob' => 0, 'WriteInsightJob' => 0,
         // Their links: two days, an hour, a week.
         'VerifyEmailNotification' => 2880, 'ResetPasswordNotification' => 60, 'WorkspaceInvitation' => 10080,
         // They speak of today: days to download it in, and the cost of this month.

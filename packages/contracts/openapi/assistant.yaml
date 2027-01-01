@@ -172,13 +172,15 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/ModulePaused" }
     post:
       operationId: askAssistantInsight
       summary: Ask Claude to look at a month
       description: >-
         Needs `assistant.view` and the agreement (`403 ai_consent_required`). One `ai_credits`, given back when nothing comes
         of it. It takes the place of what was written about the month before. While one is being written, the answer is that
-        one. `409 insight_no_data` when nothing was recorded in the month that the member can see. Otherwise as for a message.
+        one. `409 insight_no_data` when nothing was recorded in the month that the member can see. `503 ai_paused` while Claude is
+        stopped for everybody: no credit is taken, and what was written before stays. Otherwise as for a message.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -314,7 +316,7 @@ components:
       properties:
         month: { type: string, description: "Y-m." }
         status: { type: string, enum: [none, thinking, done, failed] }
-        error: { type: [string, "null"], enum: [unavailable, refused, too_long, null] }
+        error: { type: [string, "null"], enum: [unavailable, paused, refused, too_long, null], description: "Why it failed, as for a message." }
         headline: { type: [string, "null"], description: "One plain sentence about the month. Null until it is done." }
         points:
           type: array
