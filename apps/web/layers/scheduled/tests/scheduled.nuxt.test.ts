@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ForecastMovement, SafeToSpend } from '#layers/forecast/app/types/forecast'
+import type { ScheduledOccurrence } from '#layers/scheduled/app/types/scheduled'
 import * as shell from '../../../tests/fixtures/data'
 import { fail } from '../../../tests/support/fake-api'
 import { isolateTests, settle } from '../../../tests/support/nuxt'
@@ -324,5 +326,31 @@ describe('the home page', () => {
     await pressIn(view, ids.rentLate, 'occurrence-confirm')
     await submit(view, 'confirm-form')
     expect(daysIn(view, 'upcoming')).toEqual([ids.powerToday, ids.salaryNext, ids.rentNext])
+  })
+
+  it('has the movements of the forecast where the member sees it, and what waits keeps its buttons', async () => {
+    const api = new ScheduledApi([...everyKey, ...data.scheduledKeys, 'forecast.view'])
+    const own = api.capabilities[shell.ids.personal]!
+    api.capabilities[shell.ids.personal] = { ...own, widgets: [{ key: 'upcoming', size: 'md' }] }
+    const movement = (occurrence: ScheduledOccurrence): ForecastMovement => ({
+      on: occurrence.due_on < data.today ? data.today : occurrence.due_on, planned_on: occurrence.due_on, direction: occurrence.item.direction === 'inflow' ? 'in' : 'out', amount: occurrence.amount, worth: occurrence.amount, group: 'bills', kind: occurrence.item.kind,
+      title: occurrence.item.title, contact: null, account_id: null, record: { type: 'scheduled_occurrence', id: occurrence.id }, scheduled_item_id: occurrence.item.id, is_estimate: false, counts: true,
+    })
+    const open = () => api.occurrences.filter((occurrence) => ['overdue', 'due', 'upcoming'].includes(occurrence.status)).map(movement)
+    api.on('GET', '/safe-to-spend', () => ({
+      body: { data: { amount: egp(1), in_accounts: egp(1), goes_out: egp(0), groups: [], until: { on: '2026-12-31', reason: 'month_end', title: null }, days: 10, per_day: egp(0), coming_up: open().slice(0, 5), missing_currencies: [] } satisfies SafeToSpend },
+    }))
+    const view = await openPage('/en/app', api)
+    const row = (id: string) => view.wrapper.get(`[data-movement="${id}"]`)
+    await vi.waitFor(() => expect(view.wrapper.findAll('[data-movement]')).toHaveLength(5))
+    await settle()
+    expect(bare(row(ids.rentLate).text())).toContain('Late')
+    expect(row(ids.salaryNext).find('button').exists()).toBe(false)
+    // The calendar is off here, so the way to all of them stays as it was.
+    expect(view.get('see-all').attributes('href')).toBe('/en/app/scheduled')
+    await row(ids.rentLate).get('[data-testid="occurrence-confirm"]').trigger('click')
+    await settle()
+    await submit(view, 'confirm-form')
+    expect(view.wrapper.find(`[data-movement="${ids.rentLate}"]`).exists()).toBe(false)
   })
 })

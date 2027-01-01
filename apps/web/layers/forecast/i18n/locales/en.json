@@ -1,0 +1,166 @@
+{
+  "forecast": {
+    "title": "Ahead",
+    "about": "about",
+    "your_salary": "your salary",
+    "next_income": "your next income",
+    "missing": "Without {currencies}: there is no exchange rate for it.",
+    "safe": {
+      "title": "You can spend",
+      "short": "You will be short by",
+      "how": "How is it worked out?",
+      "no_account": "Add the money you have, and you see here how much of it you can spend until your next income."
+    },
+    "until": {
+      "payday": "until payday on {day}",
+      "named": "until {title} on {day}",
+      "income": "until your next income on {day}",
+      "month_end": "until the end of the month"
+    },
+    "to_pay": {
+      "payday": "To pay before payday",
+      "until": "To pay until {day}",
+      "unknown": "We could not work out what is to be paid."
+    },
+    "widget": {
+      "title": "Your balance until payday",
+      "title_until": "Your balance until {day}",
+      "last": "{day}, {title}",
+      "ahead": "Look ahead",
+      "empty": "Your balance day by day is drawn here, once something is planned."
+    },
+    "when": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "in": {
+        "one": "in {count} day",
+        "two": "in {count} days",
+        "few": "in {count} days",
+        "many": "in {count} days",
+        "other": "in {count} days"
+      }
+    },
+    "spans": {
+      "label": "How far to look",
+      "3": "3 months",
+      "6": "6 months",
+      "12": "A year"
+    },
+    "lowest": {
+      "title": "The lowest your balance gets",
+      "short": "Your balance will not be enough. At its lowest you are short by",
+      "today": "today. It does not get lower than it is now.",
+      "on": "on {day}",
+      "before": {
+        "one": "on {day}, the day before {income}",
+        "two": "on {day}, {count} days before {income}",
+        "few": "on {day}, {count} days before {income}",
+        "many": "on {day}, {count} days before {income}",
+        "other": "on {day}, {count} days before {income}"
+      }
+    },
+    "chart": {
+      "title": "Your balance, day by day",
+      "label": "Your balance, day by day. Use the arrow keys to go through the days.",
+      "none": "No day chosen",
+      "unit": {
+        "one": "{currency}",
+        "k": "{currency}, thousands",
+        "m": "{currency}, millions"
+      },
+      "as_is": "As things are",
+      "with": "With \"{name}\"",
+      "mark": "{amount} on {day}",
+      "no_second": "We could not draw what you tried."
+    },
+    "table": {
+      "show": "Show as a table",
+      "hide": "Hide the table",
+      "label": "Your balance, month by month",
+      "month": "Month",
+      "in": "Comes in",
+      "out": "Goes out",
+      "end": "At its end"
+    },
+    "worked_out": {
+      "title": "How \"You can spend\" is worked out",
+      "now": "In your accounts now",
+      "sum": "You can spend until {day}",
+      "short": "You will be short until {day}",
+      "not_before": "What may come in before then is not counted.",
+      "month_end": "No salary or other income that repeats is planned, so this is until the end of the month.",
+      "card": {
+        "full": "Cards count in full.",
+        "minimum": "Cards count with the least you have to pay."
+      },
+      "goals": {
+        "yes": "What your goals need is counted.",
+        "no": "Your goals are not counted."
+      }
+    },
+    "groups": {
+      "income": "Income",
+      "bills": "Bills and rent",
+      "card": "Card",
+      "gameya": "Gam'eya",
+      "dues": "What you owe",
+      "goals": "Goals",
+      "waiting": "Waiting to be confirmed",
+      "other": "Something else"
+    },
+    "kinds": {
+      "salary": "Salary",
+      "recurring_income": "Income that repeats",
+      "recurring_expense": "Expense that repeats",
+      "subscription": "Subscription",
+      "variable_bill": "Bill",
+      "loan": "Loan",
+      "installment": "Instalment",
+      "card_installment": "Card instalment",
+      "card_statement": "Card",
+      "gameya": "Gam'eya",
+      "goal": "Goal",
+      "invoice": "Invoice",
+      "income": "Income",
+      "expense": "Expense",
+      "transfer": "Transfer",
+      "in": "Money in",
+      "out": "Money out"
+    },
+    "movement": {
+      "late": "Late",
+      "was_due": "was due {day}",
+      "done": {
+        "in": "Received",
+        "out": "Paid"
+      },
+      "aside": "Not in the sums: it is in an account that does not count.",
+      "no_rate": "Not in the sums: there is no exchange rate for it."
+    },
+    "settings": {
+      "open": "Change what counts",
+      "title": "What counts",
+      "text": "This is for everybody in the workspace.",
+      "card": {
+        "label": "Credit cards",
+        "full": "All of what is due",
+        "minimum": "The least you have to pay"
+      },
+      "goals": "Count my goals",
+      "goals_hint": "What a goal needs each month is taken off, as if you put it aside."
+    }
+  },
+  "dashboard": {
+    "widgets": {
+      "safe_to_spend": "You can spend",
+      "forecast_chart": "Your balance until payday"
+    }
+  },
+  "activity": {
+    "actions": {
+      "forecast_settings": {
+        "updated": "Changed what counts in \"You can spend\""
+      }
+    }
+  }
+}
