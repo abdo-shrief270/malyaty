@@ -33,7 +33,7 @@ final class LoanParts
             // Multiplied first, so that a third of a year stays a third.
             $interest = self::rounded(bcdiv(bcmul(bcmul((string) $principal, $annualRate, 4), (string) ($period[0] * $count), 4), bcmul('100', (string) $period[1]), self::SCALE));
 
-            return bccomp($interest, (string) $max) === 1 ? null : array_map(null, self::evenly($principal, $count), self::evenly((int) $interest, $count));
+            return bccomp($interest, (string) $max) === 1 ? null : array_map(fn (int $part, int $ofIt): array => [$part, $ofIt], self::evenly($principal, $count), self::evenly((int) $interest, $count));
         }
 
         $growth = bcpow(bcadd('1', $rate, self::SCALE), (string) $count, self::SCALE);

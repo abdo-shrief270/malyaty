@@ -16,7 +16,7 @@ final class OpenDebt
      * Those the member sees, paused ones too, the one that ends first on top.
      *
      * @return list<array{item: ScheduledItem, left: int, next_on: string, next_amount: int, last_on: string, payments: int}> `left` and `next_amount`
-     *                                                                                                                in minor units of the item. Its `direction`, `annual_rate` (null without interest) and `rate_method` are on it
+     *                                                                                                                        in minor units of the item. Its `direction`, `annual_rate` (null without interest) and `rate_method` are on it
      */
     public function of(string $userId): array
     {

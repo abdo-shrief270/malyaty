@@ -106,7 +106,6 @@ final class ScheduledBook
      * Ties a transaction that paid all that was left: the first open occurrence takes it and the others are skipped because of it.
      * They were read without the turn, as for tie().
      *
-     * @param  ScheduledItem  $asRead
      * @param  non-empty-list<ScheduledOccurrence>  $open  all that was open, by day. The transactions that waited for them are void by now
      */
     public function settle(ScheduledItem $asRead, array $open, Transaction $transaction): void
@@ -120,7 +119,7 @@ final class ScheduledBook
         if ($still || array_diff($ids, $now) !== [] || array_diff($now, $ids) !== [] || $item->only(self::RECORDED) !== $asRead->only(self::RECORDED)) {
             throw Refused::changed();
         }
-        $first = ScheduledOccurrence::query()->findOrFail($ids[0]);
+        $first = ScheduledOccurrence::query()->whereKey($ids[0])->firstOrFail();
         ScheduledOccurrence::query()->whereKey(array_slice($ids, 1))->update([
             'status' => ScheduledOccurrence::SKIPPED, 'settled_with_id' => $first->id, 'problem' => null, 'needs_person' => false,
         ]);

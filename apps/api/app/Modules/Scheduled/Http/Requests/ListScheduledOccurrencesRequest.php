@@ -44,7 +44,7 @@ final class ListScheduledOccurrencesRequest extends FormRequest
         $itemId = $this->validated('filter.scheduled_item_id');
         $itemId === null ? $occurrences->expected() : $occurrences->where('scheduled_item_id', Str::lower($itemId));
         if (($direction = $this->validated('filter.direction')) !== null) {
-            $occurrences->whereIn('scheduled_item_id', ScheduledItem::query()->where('direction', $direction)->select('id'));
+            $occurrences->where('direction', $direction);
         }
         if (($status = $this->validated('filter.status')) !== null) {
             $occurrences->whereIn('status', explode(',', $status));

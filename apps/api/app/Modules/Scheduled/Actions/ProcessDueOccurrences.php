@@ -139,7 +139,7 @@ final class ProcessDueOccurrences
             $e->errorCode === 'exchange_rate_missing' => 'rate_missing',
             in_array('account_id', $fields, true) => 'account_archived',
             in_array('contact_id', $fields, true) => 'contact_archived',
-            in_array('lines.0.category_id', $fields, true) => 'category_archived',
+            preg_grep('/^lines\.\d+\.category_id$/', $fields) !== [] => 'category_archived',
             default => 'other',
         };
     }

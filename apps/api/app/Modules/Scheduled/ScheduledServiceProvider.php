@@ -4,15 +4,22 @@ namespace App\Modules\Scheduled;
 
 use App\Modules\Accounts\Events\AccountVisibilityChanged;
 use App\Modules\Accounts\Support\AccountUsage;
+use App\Modules\Categories\Models\Category;
 use App\Modules\Categories\Support\CategoryUsage;
+use App\Modules\Categories\Support\SystemCategories;
+use App\Modules\Categories\Support\SystemCategory;
 use App\Modules\Contacts\Support\ContactUsage;
 use App\Modules\Dashboard\Support\WidgetSources;
 use App\Modules\Scheduled\Console\ProcessScheduledCommand;
 use App\Modules\Scheduled\Listeners\FollowAccount;
 use App\Modules\Scheduled\Listeners\FollowTransaction;
 use App\Modules\Scheduled\Models\ScheduledItem;
+use App\Modules\Scheduled\Models\ScheduledOccurrence;
+use App\Modules\Scheduled\Support\EntryLines;
 use App\Modules\Scheduled\Widgets\Upcoming;
 use App\Modules\Transactions\Models\Transaction;
+use App\Modules\Transactions\Support\TransactionHold;
+use App\Modules\Transactions\Support\TransactionHolds;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
@@ -34,6 +41,16 @@ final class ScheduledServiceProvider extends ServiceProvider
         $this->app->make(AccountUsage::class)->register('scheduled', fn (string $id): bool => ScheduledItem::query()->withTrashed()->where('account_id', $id)->exists());
         $this->app->make(CategoryUsage::class)->register('scheduled', fn (string $id): bool => ScheduledItem::query()->withTrashed()->where('category_id', $id)->exists());
         $this->app->make(ContactUsage::class)->register('scheduled', fn (string $id): bool => ScheduledItem::query()->withTrashed()->where('contact_id', $id)->exists());
+
+        // What goes into a gam'eya and comes out of it is saving. The principal of a loan is in the categories of PeopleLedger.
+        $categories = $this->app->make(SystemCategories::class);
+        $categories->define(new SystemCategory(EntryLines::GAMEYA_PAID, Category::EXPENSE, 'scheduled::categories.gameya_paid', 'users-round', '#525E76', isCounted: false));
+        $categories->define(new SystemCategory(EntryLines::GAMEYA_RECEIVED, Category::INCOME, 'scheduled::categories.gameya_received', 'users-round', '#525E76', isCounted: false));
+        $categories->define(new SystemCategory(EntryLines::INTEREST_EARNED, Category::INCOME, 'scheduled::categories.loan_interest_earned', 'percent', '#525E76'));
+
+        // Its principal is what comes off the loan, so the amount is changed where the plan knows of it.
+        $this->app->make(TransactionHolds::class)->register('scheduled', fn (array $ids): array => ScheduledOccurrence::query()->whereIn('transaction_id', $ids)->whereNotNull('interest_amount')
+            ->pluck('transaction_id')->mapWithKeys(fn (string $id): array => [$id => new TransactionHold(__('scheduled::errors.transaction_of_plan'), allows: [TransactionHold::DETAILS, TransactionHold::POST, TransactionHold::VOID])])->all());
 
         Event::listen('eloquent.updated: '.Transaction::class, [FollowTransaction::class, 'updated']);
         Event::listen(AccountVisibilityChanged::class, FollowAccount::class);

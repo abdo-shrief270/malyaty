@@ -29,7 +29,7 @@ final class Plan
             [$principal, $interest] = $parts[$number - 1];
             $payments[] = ['number' => $number, 'due_on' => $day, 'direction' => $item->direction, 'amount' => $principal + (int) $interest, 'principal' => $principal, 'interest' => $interest];
             if ($number === $item->turn) {
-                $payments[] = ['number' => $number, 'due_on' => $day, 'direction' => ScheduledItem::INFLOW, 'amount' => $item->total?->amount ?? 0, 'principal' => null, 'interest' => null];
+                $payments[] = ['number' => $number, 'due_on' => $day, 'direction' => ScheduledItem::INFLOW, 'amount' => $item->total->amount ?? 0, 'principal' => null, 'interest' => null];
             }
         }
 
