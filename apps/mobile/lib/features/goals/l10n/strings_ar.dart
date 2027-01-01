@@ -52,7 +52,6 @@ const goalsAr = <String, String>{
   'goals.form.target': 'المبلغ الذي تحتاجه',
   'goals.form.currency_stays': 'وُضع فيه مبلغ، لذلك تبقى عملته.',
   'goals.form.day': 'متى تحتاجه؟',
-  'goals.form.day_hint': 'اتركه فارغًا إن لم يكن له تاريخ.',
   'goals.form.day_passed': 'اختر اليوم أو يومًا بعده.',
   'goals.form.account': 'أين تحتفظ به؟',
   'goals.form.account_hint': 'للتذكير فقط، ولا يتغير رصيد الحساب.',

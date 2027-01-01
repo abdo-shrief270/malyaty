@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
 import '../projects/support.dart';
@@ -71,18 +73,18 @@ Map<String, dynamic> putInJson(
   'created_at': '${day}T08:00:00Z',
 };
 
+/// Chooses the day of the month in the calendar that is open.
+Future<void> chooseDay(WidgetTester tester, String day) async {
+  await tapText(tester, day);
+  await tapText(tester, MaterialLocalizations.of(tester.element(find.byType(DatePickerDialog))).okButtonLabel);
+}
+
 /// An API that remembers goals and what was put in them. The other workspace has none.
 class GoalHarness extends WorkHarness {
   GoalHarness({super.language, super.permissions = savingRights, super.fields}) {
     final may = can('goals.update');
     goals = [
-      goalJson(
-        'aswan',
-        'رحلة أسوان',
-        day: '2027-05-31',
-        account: {'id': 'salary', 'name': 'حساب الراتب'},
-        can: may,
-      ),
+      goalJson('aswan', 'رحلة أسوان', day: '2027-05-31', account: {'id': 'salary', 'name': 'حساب الراتب'}, can: may),
       goalJson('laptop', 'لابتوب جديد', target: 4000000, saved: 1000000, day: '2027-11-30', can: may),
       goalJson('hard', 'لأيام الشدة', target: 6000000, saved: 6000000, can: may),
       goalJson('bike', 'دراجة قديمة', target: 500000, saved: 100000, archived: true, can: may),
@@ -115,7 +117,7 @@ class GoalHarness extends WorkHarness {
                 },
         ),
       )
-      ..on('POST /goals', _create);
+      ..on('POST /goals', create);
     for (final goal in goals) {
       knowsGoal(goal['id'] as String);
     }
@@ -191,7 +193,8 @@ class GoalHarness extends WorkHarness {
   /// How many goals and contributions were really made.
   int get made => _once.length;
 
-  http.Response _create(http.Request request) {
+  /// Adds a goal, once for each key.
+  http.Response create(http.Request request) {
     final body = jsonDecode(request.body) as Map<String, dynamic>;
     final id = _once.putIfAbsent(request.headers['Idempotency-Key']!, () {
       final id = 'made${_once.length + 1}';

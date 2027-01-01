@@ -51,7 +51,6 @@ const goalsEn = <String, String>{
   'goals.form.target': 'How much you need',
   'goals.form.currency_stays': 'Money was put in, so its currency stays.',
   'goals.form.day': 'When you need it',
-  'goals.form.day_hint': 'Leave it empty if there is no date.',
   'goals.form.day_passed': 'Choose today or a later day.',
   'goals.form.account': 'Where you keep it',
   'goals.form.account_hint': 'Only to remember. The balance of the account does not change.',

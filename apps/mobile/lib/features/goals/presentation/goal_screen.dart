@@ -239,9 +239,8 @@ class _GoalScreenState extends ConsumerState<_GoalScreen> {
             label: context.t('goals.kept_in'),
             onTap: seesAccounts
                 ? () async {
-                    await Navigator.of(
-                      context,
-                    ).push(MaterialPageRoute<void>(builder: (_) => AccountScreen(id: account.id)));
+                    await Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => AccountScreen(id: account.id)));
                     // It may have another name now.
                     if (mounted) unawaited(ref.read(goalLoaderProvider(goal.id).notifier).refresh());
                   }
