@@ -93,7 +93,7 @@ and the App Store profile from it; later runs reuse them.
 ## Push on iPhones
 
 Android needs nothing in a store account. The iOS project leaves push out on purpose: with the entitlement in the project and no
-push on the App ID, the release would stop at signing. Without `FCM_IOS_APP_ID` the app offers nothing on an iPhone, so **leave it `null`
+push on the App ID, the release would stop at signing. Without `FCM_IOS_APP_ID` the app offers nothing on an iPhone, so **leave it empty
 until a build with these steps is in the stores** (`infra/deploy/README.md`, "Notifications on devices").
 
 1. Apple developer account → Identifiers → `com.malyaty.app` → switch on **Push Notifications** (neither certificate is needed).
@@ -116,7 +116,8 @@ until a build with these steps is in the stores** (`infra/deploy/README.md`, "No
 
 5. In `apps/mobile/ios/Runner.xcodeproj/project.pbxproj`, next to each of the three
    `PRODUCT_BUNDLE_IDENTIFIER = com.malyaty.app;` (Debug, Release, Profile): `CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;`.
-   For a debug build on a phone the value is `development`; Xcode sets that by itself with automatic signing.
+   `production` is what TestFlight and the store need. For a debug build on your own phone, check the value in the signed app: it
+   has to be `development` there.
 6. No background mode: every push has a text, and the app does nothing with it in the background. `remote-notification` in
    `UIBackgroundModes` would only be needed for silent pushes.
 7. Run the iOS release, install the build from TestFlight, set `FCM_IOS_APP_ID`, turn reminders on and use *Send a try*.
