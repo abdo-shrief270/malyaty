@@ -30,7 +30,7 @@ final class EnsureModuleEnabled
             }
             $paused = $this->modules->pausedMessage($module);
             if ($paused !== null) {
-                throw ApiException::make(503, 'module_paused', $paused, ['module' => $module, 'message' => $paused]);
+                throw ApiException::modulePaused($module, $paused);
             }
         }
 
