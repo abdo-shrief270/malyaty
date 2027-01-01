@@ -81,8 +81,13 @@ final class HoldingWorth
      */
     private function of(array $wanted): array
     {
-        $ofGold = array_filter($wanted, fn (array $one): bool => $one[0]->isGold());
-        $prices = $this->prices->on(array_values(array_unique(array_map(fn (array $one): array => [MetalPrice::GOLD, (int) $one[0]->karat, $one[1]], $ofGold), SORT_REGULAR)));
+        $ofGold = [];
+        foreach ($wanted as [$holding, $day]) {
+            if ($holding->isGold()) {
+                $ofGold[$holding->karat.$day] = [MetalPrice::GOLD, (int) $holding->karat, $day];
+            }
+        }
+        $prices = $this->prices->on(array_values($ofGold));
         $estimates = $this->estimates(collect($wanted)->map(fn (array $one): Holding => $one[0])->reject->isGold());
 
         $worth = [];

@@ -32,17 +32,21 @@ final class OwedDues
         $paid = (clone $payments)->whereIn('due_payments.due_id', $this->dues($days[0])->select('dues.id'))
             ->groupBy('due_payments.due_id', 'transactions.occurred_on')
             ->selectRaw('due_payments.due_id, transactions.occurred_on, sum(due_payments.amount)::bigint as amount')
+            ->orderBy('transactions.occurred_on')
             ->get()->groupBy('due_id');
         $zone = $this->context->requireWorkspace()->workspaceTimezone();
 
         $owed = [];
         foreach ($this->dues($days[0])->with('contact')->orderBy('dues.id')->get() as $due) {
-            $of = $paid[$due->id] ?? collect();
-            $since = min(Carbon::parse($due->created_at)->setTimezone($zone)->toDateString(), ...$of->pluck('occurred_on')->all() ?: ['9999-12-31']);
+            $of = ($paid[$due->id] ?? collect())->all();
+            $since = min(Carbon::parse($due->created_at)->setTimezone($zone)->toDateString(), $of[0]->occurred_on ?? '9999-12-31');
             $left = [];
+            $amount = $due->amount->amount;
             foreach ($days as $day) {
-                $amount = $since <= $day ? $due->amount->amount - (int) $of->where('occurred_on', '<=', $day)->sum('amount') : 0;
-                if ($amount > 0) {
+                while ($of !== [] && $of[0]->occurred_on <= $day) {
+                    $amount -= array_shift($of)->amount;
+                }
+                if ($since <= $day && $amount > 0) {
                     $left[$day] = $amount;
                 }
             }
