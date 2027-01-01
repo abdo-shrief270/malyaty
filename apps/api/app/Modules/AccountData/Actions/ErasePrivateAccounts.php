@@ -51,6 +51,9 @@ final class ErasePrivateAccounts
         DB::table('goal_contributions')->where('workspace_id', $workspaceId)->whereIn('transaction_id', $entries()->select('transactions.id'))
             ->whereIn('goal_id', DB::table('savings_goals')->where('workspace_id', $workspaceId)->whereNotNull('deleted_at')->select('id'))->delete();
 
+        // What was filled in and when is everybody's and stays, without the money, which the others never saw.
+        DB::table('asset_logs')->where('workspace_id', $workspaceId)->whereIn('transaction_id', $entries()->select('transactions.id'))->update(['transaction_id' => null]);
+
         $entries()
             ->whereNotExists(fn (Builder $part) => $part->from('goal_contributions')->whereColumn('goal_contributions.transaction_id', 'transactions.id'))
             ->whereNotExists(fn (Builder $payment) => $payment->from('due_payments')->whereColumn('due_payments.transaction_id', 'transactions.id'))
@@ -95,7 +98,10 @@ final class ErasePrivateAccounts
         $ofItems(fn (Builder $items) => $items->whereNotNull('deleted_at'))->whereIn('transaction_id', $entries()->select('transactions.id'))->delete();
         // It was not confirmed yet, and now nobody could: the others decide about the day again.
         $days()->where('status', 'open')->whereIn('transaction_id', $entries()->select('transactions.id'))->update(['transaction_id' => null, 'needs_person' => true]);
-        DB::table('scheduled_items')->where('workspace_id', $workspaceId)->where('owner_user_id', $userId)->delete();
+        $theirs = DB::table('scheduled_items')->where('workspace_id', $workspaceId)->where('owner_user_id', $userId);
+        // From when it was still shared.
+        DB::table('asset_reminders')->where('workspace_id', $workspaceId)->whereIn('scheduled_item_id', $theirs->clone()->select('id'))->update(['scheduled_item_id' => null]);
+        $theirs->delete();
     }
 
     /**

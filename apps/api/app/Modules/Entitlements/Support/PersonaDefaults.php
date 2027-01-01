@@ -25,9 +25,9 @@ final class PersonaDefaults
 
     /** Quick actions that are left out until a member asks for them, so that there are three. */
     private const array QUICK_ACTIONS_ASIDE = [
-        'essentials' => ['dues.receivable', 'goal.contribution', 'loan.create', 'shared_expense.create'],
-        'freelancer' => ['transaction.transfer', 'time.create', 'goal.contribution', 'loan.create', 'shared_expense.create'],
-        'business' => ['dues.receivable', 'goal.contribution', 'loan.create'],
+        'essentials' => ['dues.receivable', 'goal.contribution', 'loan.create', 'shared_expense.create', 'asset_log.create'],
+        'freelancer' => ['transaction.transfer', 'time.create', 'goal.contribution', 'loan.create', 'shared_expense.create', 'asset_log.create'],
+        'business' => ['dues.receivable', 'goal.contribution', 'loan.create', 'asset_log.create'],
     ];
 
     /** @return list<string> */

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
+require_once __DIR__.'/../../CostCenters/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';

@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
+require_once __DIR__.'/../../CostCenters/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
@@ -67,13 +68,15 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         receiptOn($this, $one, $one->owner, $entry);
         loanOf($one, contactOf($one), $account);
         splitOf($one, $account, contactOf($one));
-        Features::enable($one, 'projects', 'invoicing', 'time_tracking', 'budgets', 'goals');
+        Features::enable($one, 'projects', 'invoicing', 'time_tracking', 'budgets', 'goals', 'cost_centers');
         putAside($one, goalOf($one), 5, Transactions::income($one, $account, 5));
         planBy($one, 'envelope');
         Tenants::as($this, $one->owner, $one)->putJson('/api/v1/envelopes', ['envelopes' => [['category_id' => someCategory($one)->id, 'amount' => money(1)]]])->assertOk();
         planBy($one, 'category_limit');
         Tenants::as($this, $one->owner, $one)->putJson('/api/v1/budgets/category-limits', ['limits' => [['category_id' => someCategory($one)->id, 'amount' => money(1)]]])->assertOk();
         Transactions::expense($one, $account, 5, ['lines' => [['category_id' => someCategory($one)->id]]]);
+        reminderOf($one, $car = carOf($one));
+        fuelLogOf($one, $car, ['amount' => Money::of(5, 'EGP'), 'account_id' => $account->id]);
         $project = projectOf($one);
         invoiceOf($one, ['project_id' => $project->id, 'items' => [['description' => 'x', 'milestone_id' => milestoneOf($one, $project)->id], ['description' => 'x', 'time_entry_ids' => [timeOf($one, $project)->id], 'unit_amount' => Money::of(5, 'EGP')]]], isIssued: true);
     }
@@ -359,10 +362,11 @@ it('has decided for every table what happens to a person in it', function () {
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
         // The chats of a person hang on `ai_consents`, not on `users`.
         'ai_consents.user_id', 'ai_jobs.user_id',
+        'asset_logs.created_by', 'asset_reminders.created_by',
         'attachments.uploaded_by',
         // What only their own spending reached: gone.
         'budget_alerts.for_user_id',
-        'budgets.created_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
+        'budgets.created_by', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id', 'cost_centers.created_by',
         'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'goal_contributions.created_by', 'invoices.created_by', 'onboarding_responses.user_id', 'projects.created_by', 'reconciliations.created_by',
         'savings_goals.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.

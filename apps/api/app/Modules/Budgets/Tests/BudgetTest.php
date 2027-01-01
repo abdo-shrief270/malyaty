@@ -151,7 +151,8 @@ it('counts sub-categories, and adds no limit up twice', function () {
 
 it('counts for projects and cost centers in every mode', function () {
     $project = projectOf($this->workspace);
-    $center = costCenter();
+    Features::enable($this->workspace, 'cost_centers');
+    $center = carOf($this->workspace)->id;
     planBy($this->workspace, 'none');
     $create = fn (array $data) => ($this->client)()->postJson('/api/v1/budgets', $data);
     $monthly = $create(['scope_type' => 'project', 'scope_id' => $project->id, 'amount' => money(1000), 'rollover' => true])->assertCreated()->assertContract();

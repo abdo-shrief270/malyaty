@@ -30,5 +30,8 @@ return [
         // Budgets and goals.
         'counts_from' => 'يسري من', 'goal' => 'الهدف', 'percent' => 'النسبة من الدخل', 'period' => 'المدة', 'rollover' => 'يُرحّل المتبقي',
         'saved' => 'المدخر', 'target' => 'المبلغ المستهدف', 'target_on' => 'التاريخ المستهدف',
+        // Cars and other assets.
+        'cost_center' => 'السيارة أو الأصل', 'due_odometer' => 'مستحق عند قراءة العداد', 'fuel_liters' => 'اللترات', 'full_tank' => 'خزان ممتلئ', 'last_done_on' => 'آخر مرة تم فيها',
+        'model' => 'الطراز', 'odometer' => 'العداد', 'plate' => 'رقم اللوحة', 'repeat_distance' => 'يتكرر كل (كم)', 'repeat_months' => 'يتكرر كل (أشهر)',
     ],
 ];

@@ -49,7 +49,7 @@ class AssetLog extends Model
      */
     protected function casts(): array
     {
-        return ['odometer' => 'integer', 'is_full_tank' => 'boolean'];
+        return ['odometer' => 'integer', 'fuel_liters' => 'decimal:2', 'is_full_tank' => 'boolean'];
     }
 
     /**
@@ -73,7 +73,7 @@ class AssetLog extends Model
     }
 
     /**
-     * With the expense, where there is one that stands and the acting member may see it.
+     * With the expense, where there is one the acting member may see. Ask expense() then, not the transaction.
      *
      * @param  Builder<static>  $query
      */
@@ -82,18 +82,24 @@ class AssetLog extends Model
         $context = app(WorkspaceContext::class);
         $userId = (string) $context->userId();
         $query->with(['transaction' => fn ($transactions) => $transactions->visibleTo($userId)
-            ->where('type', Transaction::EXPENSE)->whereIn('status', [Transaction::PENDING, Transaction::POSTED])
             ->when(! $context->can('transactions.view'), fn ($none) => $none->whereRaw('false'))
             ->with(['lines', 'legs'])
             ->afterQuery(fn (iterable $page) => app(TransactionHolds::class)->load($page, $userId))]);
     }
 
-    /** What the expense says for this cost center. Null without one: see withExpense(), and when none of its lines names it any more. */
+    /** What the expense says for this cost center. Null without one: see withExpense(). */
     public function expense(): ?Money
     {
-        $lines = $this->transaction?->lines->filter(fn (TransactionLine $line) => $line->cost_center_id === $this->cost_center_id);
+        return $this->transaction === null ? null : $this->partOf($this->transaction);
+    }
 
-        return $lines === null || $lines->isEmpty() ? null : Money::of((int) $lines->sum(fn (TransactionLine $line): int => $line->amount), $this->transaction->currency);
+    /** The part of an expense for this cost center. Null when it does not stand any more, or none of its lines names the cost center. */
+    public function partOf(Transaction $transaction): ?Money
+    {
+        $lines = $transaction->lines->filter(fn (TransactionLine $line) => $line->cost_center_id === $this->cost_center_id);
+        $stands = $transaction->type === Transaction::EXPENSE && in_array($transaction->status, [Transaction::PENDING, Transaction::POSTED], true);
+
+        return $stands && $lines->isNotEmpty() ? Money::of((int) $lines->sum(fn (TransactionLine $line): int => $line->amount), $transaction->currency) : null;
     }
 
     /**

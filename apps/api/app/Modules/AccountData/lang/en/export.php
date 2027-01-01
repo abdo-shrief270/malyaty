@@ -30,5 +30,8 @@ return [
         // Budgets and goals.
         'counts_from' => 'Counts from', 'goal' => 'Goal', 'percent' => 'Percent of the income', 'period' => 'Period', 'rollover' => 'Carries over',
         'saved' => 'Saved', 'target' => 'Target', 'target_on' => 'Target date',
+        // Cars and other assets.
+        'cost_center' => 'Car or asset', 'due_odometer' => 'Due at the odometer', 'fuel_liters' => 'Litres', 'full_tank' => 'Full tank', 'last_done_on' => 'Done last on',
+        'model' => 'Model', 'odometer' => 'Odometer', 'plate' => 'Plate', 'repeat_distance' => 'Repeats every (km)', 'repeat_months' => 'Repeats every (months)',
     ],
 ];

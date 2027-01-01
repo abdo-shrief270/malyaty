@@ -14,6 +14,9 @@ use App\Modules\Categories\Models\Category;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
+use App\Modules\CostCenters\Models\AssetLog;
+use App\Modules\CostCenters\Models\AssetReminder;
+use App\Modules\CostCenters\Models\CostCenter;
 use App\Modules\Currency\Models\Currency;
 use App\Modules\Goals\Models\Goal;
 use App\Modules\Goals\Models\GoalContribution;
@@ -103,6 +106,9 @@ final class WorkspaceExport
         if ($this->context->can('goals.view')) {
             $this->goals($user, $own, $folder);
         }
+        if ($this->context->can('cost_centers.view')) {
+            $this->costCenters($user, $own, $folder);
+        }
         $this->chats($user, $folder);
     }
 
@@ -115,10 +121,11 @@ final class WorkspaceExport
     private function budgets(\Closure $own, bool $isOwner, string $folder): void
     {
         $csv = $this->csv($folder, 'budgets', ['id', 'kind', 'name', 'period', 'counts_from', 'currency', 'amount', 'percent', 'rollover', 'starts_on', 'ends_on']);
-        $projects = Project::query()->pluck('name', 'id');
+        // Deleted ones have no budget.
+        $names = [...Project::query()->pluck('name', 'id')->all(), ...CostCenter::query()->pluck('name', 'id')->all()];
         /** @var Budget $budget */
         foreach ($own(Budget::query()->with(['amounts', 'category']))->lazyById(500) as $budget) {
-            $name = $budget->scope_key ?? ($budget->isOfCategory() ? $budget->category?->name : $projects->get((string) $budget->scope_id, $budget->scope_id));
+            $name = $budget->scope_key ?? ($budget->isOfCategory() ? $budget->category?->name : $names[(string) $budget->scope_id] ?? $budget->scope_id);
             $row = fn (string $from, ?string $amount): array => [
                 $budget->id, $budget->scope_type, $name, $budget->period, $from, $budget->currency, $amount, $budget->percent, $budget->rollover, $budget->starts_on, $budget->ends_on,
             ];
@@ -164,6 +171,41 @@ final class WorkspaceExport
             $csv->add([
                 $contribution->id, $contribution->goal->name, $contribution->contributed_on, $contribution->goal->currency, $this->amount($contribution->amount, $contribution->goal->currency),
                 $contribution->note, $contribution->transaction?->isVisibleTo($user) ? $contribution->transaction_id : null, $contribution->creator?->name,
+            ]);
+        }
+        $csv->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function costCenters(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'cost_centers', ['id', 'type', 'name', 'plate', 'model', 'archived']);
+        /** @var CostCenter $costCenter */
+        foreach ($own(CostCenter::query())->lazyById(500) as $costCenter) {
+            $csv->add([$costCenter->id, $costCenter->type, $costCenter->name, $costCenter->plate, $costCenter->model, $costCenter->is_archived]);
+        }
+        $csv->close();
+
+        $names = CostCenter::query()->pluck('name', 'id');
+        $seesExpenses = $this->context->can('transactions.view');
+        $csv = $this->csv($folder, 'asset_logs', ['id', 'cost_center', 'date', 'odometer', 'fuel_liters', 'full_tank', 'note', 'transaction_id']);
+        /** @var AssetLog $log */
+        foreach ($own(AssetLog::query()->with('transaction'))->lazyById(500) as $log) {
+            $csv->add([
+                $log->id, $names->get($log->cost_center_id), $log->logged_on, $log->odometer, $log->fuel_liters, $log->is_full_tank, $log->note,
+                $seesExpenses && $log->transaction?->isVisibleTo($user) ? $log->transaction_id : null,
+            ]);
+        }
+        $csv->close();
+
+        $csv = $this->csv($folder, 'asset_reminders', ['id', 'cost_center', 'title', 'status', 'due_on', 'due_odometer', 'repeat_months', 'repeat_distance', 'currency', 'amount', 'last_done_on']);
+        /** @var AssetReminder $reminder */
+        foreach ($own(AssetReminder::query())->lazyById(500) as $reminder) {
+            $csv->add([
+                $reminder->id, $names->get($reminder->cost_center_id), $reminder->title, $reminder->status, $reminder->due_on, $reminder->due_odometer, $reminder->repeat_months,
+                $reminder->repeat_distance, $reminder->currency, $this->money($reminder->amount), $reminder->last_done_on,
             ]);
         }
         $csv->close();

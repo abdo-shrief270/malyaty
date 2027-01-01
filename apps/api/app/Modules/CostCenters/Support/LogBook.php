@@ -45,6 +45,22 @@ final class LogBook
         }
     }
 
+    /** What a log has to be as a whole, before it is stored. Within the turn. */
+    public function ensureFits(AssetLog $log): void
+    {
+        $this->ensureHasHappened($log->logged_on, 'logged_on');
+        if ($log->odometer === null && $log->fuel_liters === null) {
+            throw Refused::field('odometer', 'log_is_empty');
+        }
+        if ($log->is_full_tank && $log->fuel_liters === null) {
+            throw Refused::field('is_full_tank', 'full_tank_needs_fuel');
+        }
+        // One that stays fits still.
+        if ($log->odometer !== null && $log->isDirty(['odometer', 'logged_on'])) {
+            $this->ensureReadingFits($log->cost_center_id, $log->logged_on, $log->odometer, $log->exists ? $log->id : null);
+        }
+    }
+
     /** Refuses a reading below one of an earlier day, or above one of a later day. Those of the same day can be in any order. */
     public function ensureReadingFits(string $costCenterId, string $day, int $odometer, ?string $exceptLogId = null): void
     {
