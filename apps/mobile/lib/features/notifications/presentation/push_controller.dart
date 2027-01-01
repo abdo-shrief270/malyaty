@@ -85,6 +85,12 @@ class PushController extends Notifier<PushState> {
   /// Goes up with each session: what was begun in an earlier one does nothing any more.
   int _session = 0;
 
+  /// What [_sessionChanged] heard last.
+  (SessionStatus, String?)? _heard;
+
+  /// Nobody was signed in at some moment since the app started.
+  bool _wasSignedOut = false;
+
   /// What the API was told last, and in which session.
   (int, String, String)? _told;
   Future<void>? _telling;
@@ -105,7 +111,7 @@ class PushController extends Notifier<PushState> {
   PushState build() {
     _memory = PushMemory.read(ref.read(keyValueStoreProvider).read(PushMemory.key));
     ref
-      ..listen(sessionProvider.select((s) => (s.status, s.user?.id)), (before, now) => _sessionChanged(now.$1))
+      ..listen(sessionProvider.select((s) => (s.status, s.user?.id)), (_, now) => _sessionChanged(now))
       // The text of a push is written in the language that goes with the address.
       ..listen(languageCodeProvider, (_, _) => unawaited(_keepUp()))
       ..onDispose(() {
@@ -113,7 +119,14 @@ class PushController extends Notifier<PushState> {
           unawaited(subscription.cancel());
         }
       });
-    unawaited(Future(() => ref.mounted ? _sessionChanged(ref.read(sessionProvider).status) : null));
+    // After `build`, as it may change the state.
+    unawaited(
+      Future(() {
+        if (!ref.mounted) return;
+        final session = ref.read(sessionProvider);
+        _sessionChanged((session.status, session.user?.id));
+      }),
+    );
     return const PushState();
   }
 
@@ -123,9 +136,12 @@ class PushController extends Notifier<PushState> {
     if (isNew) await ref.read(keyValueStoreProvider).write(PushMemory.key, memory.encode());
   }
 
-  void _sessionChanged(SessionStatus status) {
-    switch (status) {
+  void _sessionChanged((SessionStatus, String?) now) {
+    if (now == _heard) return;
+    _heard = now;
+    switch (now.$1) {
       case SessionStatus.signedOut:
+        _wasSignedOut = true;
         _session++;
         _told = null;
         _waitsForPhone = false;
@@ -166,7 +182,7 @@ class PushController extends Notifier<PushState> {
     ]);
     final first = await _push.openedAppWith();
     // Somebody who signs in only now did not tap on it.
-    if (first != null && ref.mounted && ref.read(sessionProvider).status != SessionStatus.signedOut) {
+    if (first != null && ref.mounted && !_wasSignedOut) {
       ref.read(openedPushProvider.notifier).open(first);
     }
   }
