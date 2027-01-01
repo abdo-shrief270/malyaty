@@ -469,6 +469,8 @@ const Map<String, String> stringsAr = {
   'modules.calendar.description': 'ما تدفعه وما تستلمه في تقويم واحد.',
   'modules.zakat.name': 'الزكاة',
   'modules.zakat.description': 'احسب زكاة مدخراتك وذهبك.',
+  'modules.ai.name': 'Claude',
+  'modules.ai.description': 'يقرأ Claude ما تكتبه، ويجيب عن أسئلتك عن أموالك، ويجهّز لك ما تريد تسجيله لتوافق عليه.',
   'modules.ai_entry.name': 'الإدخال الذكي',
   'modules.ai_entry.description': 'أضف معاملة من صورة إيصال أو جملة أو بصوتك.',
   'modules.assistant.name': 'المساعد',

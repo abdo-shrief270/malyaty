@@ -147,7 +147,7 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
     final status = statusName(strings, entry.status);
     return [
       if (stale) OfflineNotice(onRetry: () => unawaited(_reload())),
-      if (entry.heldBy case final reason?) ...[
+      if (entry.heldBy case final reason? when !entry.isCancelled) ...[
         NoticeCard(key: const Key('entry-held'), icon: LucideIcons.link, message: reason),
         const SectionGap(),
       ],

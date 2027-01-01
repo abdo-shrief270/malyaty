@@ -180,7 +180,7 @@ const Map<String, String> invoicingEn = {
   'invoices.send.copy': 'Send me a copy',
   'invoices.send.email': 'Send by email',
   'invoices.send.myself': 'I will send it myself',
-  'invoices.send.what_happens': 'It gets its number and its date now, and {amount} is added to what {name} owes you. After that it can be cancelled, but not changed.',
+  'invoices.send.what_happens': 'It gets its number and its date now, and {name} owes you {amount} for it. After that it can be cancelled, but not changed.',
   'invoices.send.sent': '{number} is on its way to {to}.',
   'invoices.send.ready': '{number} is ready. Save the PDF and send it to your client.',
   'invoices.send.open_pdf': 'Open the PDF',
@@ -308,7 +308,7 @@ const Map<String, String> invoicingEn = {
 
   // The activity log
   'activity.action.invoice.created': 'Wrote an invoice',
-  'activity.action.invoice.updated': 'Changed a draft invoice',
+  'activity.action.invoice.updated': 'Changed an invoice',
   'activity.action.invoice.deleted': 'Deleted a draft invoice',
   'activity.action.invoice.issued': 'Made an invoice count',
   'activity.action.invoice.emailed': 'Emailed an invoice',

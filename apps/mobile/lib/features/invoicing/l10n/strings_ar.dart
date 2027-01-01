@@ -175,7 +175,7 @@ const Map<String, String> invoicingAr = {
   'invoices.send.email': 'أرسل بالبريد',
   'invoices.send.myself': 'سأرسلها بنفسي',
   'invoices.send.what_happens':
-      'تأخذ الفاتورة رقمها وتاريخها الآن، ويُضاف {amount} إلى ما لك عند {name}. بعدها يمكن إلغاؤها، لا تعديلها.',
+      'تأخذ الفاتورة رقمها وتاريخها الآن، ويكون لك {amount} عند {name} مقابلها. بعدها يمكن إلغاؤها، لا تعديلها.',
   'invoices.send.sent': '{number} في طريقها إلى {to}.',
   'invoices.send.ready': '{number} جاهزة. احفظ ملف PDF وأرسله إلى العميل.',
   'invoices.send.open_pdf': 'افتح ملف PDF',
@@ -305,7 +305,7 @@ const Map<String, String> invoicingAr = {
 
   // The activity log
   'activity.action.invoice.created': 'كتب فاتورة',
-  'activity.action.invoice.updated': 'عدّل مسودة فاتورة',
+  'activity.action.invoice.updated': 'عدّل فاتورة',
   'activity.action.invoice.deleted': 'حذف مسودة فاتورة',
   'activity.action.invoice.issued': 'أصدر فاتورة',
   'activity.action.invoice.emailed': 'أرسل فاتورة بالبريد',
