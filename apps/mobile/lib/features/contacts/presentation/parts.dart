@@ -93,6 +93,7 @@ String contactsFailureMessage(AppStrings strings, Object error, [Tried tried = T
     'due_currency_mismatch' => strings.t('dues.error.currency'),
     'contact_is_archived' => strings.t('dues.error.contact_archived'),
     'transaction_over_used' => strings.t('dues.error.over_used'),
+    'transaction_in_use' => strings.t('dues.error.in_use'),
     'transaction_already_linked' => strings.t('dues.error.already_linked'),
     'exchange_rate_missing' => strings.t('transactions.rate_needed'),
     'amount_out_of_range' => strings.t('amount.too_large'),

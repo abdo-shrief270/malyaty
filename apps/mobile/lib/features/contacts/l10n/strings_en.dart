@@ -259,6 +259,7 @@ const Map<String, String> contactsEn = {
   'dues.error.over_used': 'This is more than what is left of the transaction. It may pay another amount already.',
   'dues.error.over_used_left': 'Only {amount} is left of the transaction. The rest pays another amount.',
   'dues.error.used_up': 'Nothing is left of this transaction. It pays another amount already.',
+  'dues.error.in_use': 'This transaction belongs to a loan or a split expense, so it cannot pay this amount. Choose another one.',
   'dues.error.already_linked': 'This transaction pays this amount already.',
   'dues.error.in_progress': 'Your first request is still being saved. Wait a moment and try again.',
   'dues.error.has_payments': 'Part of this amount is paid, or a payment waits. So it cannot be cancelled or deleted, and the contact, the currency and who owes stay as they are.',
