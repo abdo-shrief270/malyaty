@@ -6,6 +6,7 @@ const forecastEn = <String, String>{
   'forecast.day': '{day} {month}',
   'forecast.day_year': '{day} {month} {year}',
   'forecast.weekday': '{weekday}, {day} {month}',
+  'planning.delete.do': 'Delete',
   'planning.unsure.left': 'No answer came back for what you tried, so it may have been saved. Look at what you tried.',
   'forecast.title': 'Ahead',
   'forecast.about': 'about',

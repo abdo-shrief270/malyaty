@@ -6,6 +6,7 @@ const forecastAr = <String, String>{
   'forecast.day': '{day} {month}',
   'forecast.day_year': '{day} {month} {year}',
   'forecast.weekday': '{weekday}، {day} {month}',
+  'planning.delete.do': 'حذف',
   'planning.unsure.left': 'لم يصلنا رد على حفظ التجربة، وقد تكون حُفظت. انظر فيما جرّبته.',
   'forecast.title': 'القادم',
   'forecast.about': 'حوالي',

@@ -384,7 +384,7 @@ class _ScenarioFormState extends ConsumerState<_ScenarioForm> {
       context,
       title: context.t('planning.delete.title', {'name': isolate(scenario.name)}),
       message: context.t('planning.delete.text'),
-      confirmLabel: context.t('common.delete'),
+      confirmLabel: context.t('planning.delete.do'),
       danger: true,
     );
     if (!isSure || !mounted || _busy) return;
@@ -554,7 +554,7 @@ class _ScenarioFormState extends ConsumerState<_ScenarioForm> {
                 const SectionGap(),
                 AppButton(
                   key: const Key('scenario-delete'),
-                  label: context.t('common.delete'),
+                  label: context.t('planning.delete.do'),
                   icon: LucideIcons.trash2,
                   kind: AppButtonKind.danger,
                   loading: _isDeleting,

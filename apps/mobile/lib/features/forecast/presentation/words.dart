@@ -31,18 +31,21 @@ class AheadWords {
 
   static const _daysWithoutYear = 300;
 
-  String _day(String day, String months) {
+  String _long(int month) => strings.t('month.$month');
+  String _short(int month) => strings.t('date.month.$month');
+
+  String _day(String day, String Function(int month) nameOf) {
     final date = DateTime.parse(day);
     final isFar = daysBetween(today, day).abs() > _daysWithoutYear;
-    final values = {'day': date.day, 'month': strings.t('$months.${date.month}'), 'year': date.year};
+    final values = {'day': date.day, 'month': nameOf(date.month), 'year': date.year};
     return strings.t(isFar ? 'forecast.day_year' : 'forecast.day', values);
   }
 
   /// `15 Jan`, with its year when it is far away. Arabic has only the long name.
-  String day(String day) => _day(day, 'date.month');
+  String day(String day) => _day(day, _short);
 
   /// `15 January`, for a sentence.
-  String longDay(String day) => _day(day, 'month');
+  String longDay(String day) => _day(day, _long);
 
   /// `Thursday, 14 January`
   String weekday(String day) {
@@ -108,13 +111,13 @@ class AheadWords {
   }
 
   /// `February`, with its year when that is another one. [month] is `YYYY-MM`.
-  String month(String month) => _month(month, 'month');
+  String month(String month) => _month(month, _long);
 
   /// `Feb`, where there is little room.
-  String shortMonth(String month) => _month(month, 'date.month');
+  String shortMonth(String month) => _month(month, _short);
 
-  String _month(String month, String months) {
-    final name = strings.t('$months.${int.parse(month.substring(5, 7))}');
+  String _month(String month, String Function(int month) nameOf) {
+    final name = nameOf(int.parse(month.substring(5, 7)));
     return month.startsWith(today.substring(0, 4)) ? name : '$name ${month.substring(0, 4)}';
   }
 

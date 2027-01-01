@@ -350,7 +350,7 @@ void main() {
     Future<void> delete(WidgetTester tester) async {
       await tapKey(tester, 'scenario-delete');
       expect(find.text(t('planning.delete.text')), findsOneWidget);
-      await tapText(tester, t('common.delete'));
+      await tapText(tester, t('planning.delete.do'));
     }
 
     testWidgets('asks first, and it is gone from the list', (tester) async {
