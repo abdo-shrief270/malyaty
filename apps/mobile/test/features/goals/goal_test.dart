@@ -28,7 +28,7 @@ void main() {
       final h = await open(tester, language: language);
       expect(inside('goal-saved', '15,000'), findsOneWidget);
       expect(inside('goal-saved', '24,000'), findsOneWidget);
-      expect(inside('goal-saved', '5'), findsWidgets);
+      expect(inside('goal-saved', '2027'), findsOneWidget, reason: 'by when');
       expect(inside('goal-tiles', '9,000'), findsOneWidget);
       expect(inside('goal-tiles', '1,500'), findsOneWidget);
       await scrollTo(tester, byKey('contribution-p2'));
@@ -143,6 +143,22 @@ void main() {
     await tapText(tester, t('goals.remove.action'));
     expect(byKey('goal-tiles'), findsNothing);
     expect(find.text(t('goals.remove.done')), findsOneWidget);
+  });
+
+  testWidgets('deleted from another page of it: the page underneath says so', (tester) async {
+    final h = await open(tester);
+    await tapKey(tester, 'goal-put');
+    await fill(tester, 'contribution-amount 0', '100');
+    h.api.fails('POST /goals/aswan/contributions', 500, 'server_error');
+    await tapKey(tester, 'contribution-save');
+    await tapKey(tester, 'unsure-look');
+    await tapKey(tester, 'goal-delete');
+    await tapText(tester, t('goals.remove.action'));
+    expect(find.text(t('goals.remove.done')), findsOneWidget);
+    await goBack(tester);
+    await tapText(tester, t('leave.unsaved'));
+    expect(find.text(t('goals.gone')), findsOneWidget);
+    expect(byKey('goal-delete'), findsNothing);
   });
 
   testWidgets('a goal somebody else deleted says so', (tester) async {

@@ -23,7 +23,12 @@ class GoalsWidget extends ConsumerWidget {
     final loaded = ref.watch(goalsWidgetProvider);
     // The API has nothing for it: the member may not see it any more.
     if (loaded.hasValue && loaded.value == null) return const SizedBox.shrink();
-    final hasSome = loaded.value?.isNotEmpty ?? false;
+    // It holds the goals that still need money. Whether there are others is asked only when there are none of those.
+    final isEmpty = loaded.value?.isEmpty ?? false;
+    final current = isEmpty ? ref.watch(goalFeedProvider(GoalShow.current)) : null;
+    final others = current?.value?.items ?? const <Goal>[];
+    final allReached = others.isNotEmpty && others.every((goal) => goal.isReached);
+    final hasSome = loaded.hasValue && (!isEmpty || others.isNotEmpty);
     final canAdd = ref.watch(canProvider('goals.create'));
     Future<void> add() async {
       final added = await addGoal(context);
@@ -41,12 +46,15 @@ class GoalsWidget extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Loading<List<Goal>?>(
-          value: loaded,
+          value: current != null && !current.hasValue && !current.hasError ? const AsyncLoading() : loaded,
           rows: 2,
           onRetry: () => ref.invalidate(goalsWidgetLoaderProvider),
           builder: (context, goals) => goals!.isEmpty
               ? EmptyState(
-                  message: context.t(canAdd ? 'goals.widget.empty' : 'goals.empty_viewer'),
+                  message: context.t(switch (allReached) {
+                    true => canAdd ? 'goals.widget.reached' : 'goals.widget.reached_viewer',
+                    false => canAdd ? 'goals.widget.empty' : 'goals.empty_viewer',
+                  }),
                   actionLabel: canAdd ? context.t('goals.add') : null,
                   actionIcon: LucideIcons.plus,
                   onAction: canAdd ? add : null,

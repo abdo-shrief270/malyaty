@@ -14,6 +14,7 @@ import '../../projects/projects_feature.dart' show WorkError, WorkFeed, isolate,
 import '../../transactions/transactions_feature.dart'
     show
         Loading,
+        OfflineNotice,
         OnceKey,
         OwnerGuard,
         PickRow,
@@ -56,20 +57,24 @@ class _AnyGoalState extends ConsumerState<_AnyGoal> {
     final feed = ref.watch(goalFeedProvider(GoalShow.current));
     final found = _goals ?? [...?feed.value?.items.where((goal) => goal.takesMoney)];
     if (found.isNotEmpty) return _ContributionForm(goals: _goals = found, isFixed: false);
+    void retry() => ref.invalidate(goalFeedLoaderProvider(GoalShow.current));
     final canAdd = ref.watch(canProvider('goals.create'));
     return AppPage(
       title: context.t('goals.put_aside'),
       children: [
         Loading<WorkFeed<Goal>>(
           value: feed,
-          onRetry: () => ref.invalidate(goalFeedLoaderProvider(GoalShow.current)),
-          builder: (context, feed) => EmptyState(
-            message: context.t(feed.items.isEmpty ? 'goals.empty' : 'goals.put.none_left'),
-            actionLabel: canAdd ? context.t('goals.add') : null,
-            actionIcon: LucideIcons.plus,
-            // The new one is in the list then, and the form opens for it.
-            onAction: canAdd ? () => addGoal(context) : null,
-          ),
+          onRetry: retry,
+          // The list the phone kept does not say which goals take money.
+          builder: (context, feed) => feed.fromCache
+              ? OfflineNotice(onRetry: retry)
+              : EmptyState(
+                  message: context.t(feed.items.isEmpty ? 'goals.empty' : 'goals.put.none_left'),
+                  actionLabel: canAdd ? context.t('goals.add') : null,
+                  actionIcon: LucideIcons.plus,
+                  // The new one is in the list then, and the form opens for it.
+                  onAction: canAdd ? () => addGoal(context) : null,
+                ),
         ),
       ],
     );
@@ -95,7 +100,7 @@ class _ContributionFormState extends ConsumerState<_ContributionForm> {
   bool _amountShown = true;
   int _amountRound = 0;
 
-  /// Null for today.
+  /// Null for today, which the API knows better: it may be another day in the workspace.
   String? _day;
   final _note = TextEditingController();
   MovedMoney? _transaction;
@@ -120,6 +125,13 @@ class _ContributionFormState extends ConsumerState<_ContributionForm> {
         : context.t('goals.put.more_than_transaction', {'amount': ref.read(moneyFormatterProvider).format(moved)});
   }
 
+  /// Something of [fields] is changed: what was wrong there is said no more.
+  void _change(Set<String> fields, void Function() change) => setState(() {
+    change();
+    _touched = true;
+    _error = withoutFields(_error, fields);
+  });
+
   void _show(Object error) {
     setState(() {
       _error = error;
@@ -138,26 +150,23 @@ class _ContributionFormState extends ConsumerState<_ContributionForm> {
   Future<void> _save() async {
     if (_busy) return;
     final goal = _goal;
-    final today = todayOnPhone(ref);
-    final day = _day ?? today;
+    final day = _day;
     final missing = {
       if (goal == null) 'goal': context.t('goals.put.missing_goal'),
       'amount': ?amountProblem(context.strings, _amount) ?? _tooMuch(),
-      if (day.compareTo(today) > 0) 'contributed_on': context.t('goals.put.day_to_come'),
+      if (day != null && day.compareTo(todayOnPhone(ref)) > 0) 'contributed_on': context.t('goals.put.day_to_come'),
     };
     if (missing.isNotEmpty) return _show(localValidation(missing));
     final note = _note.text.trim();
     final Json body = {
       'amount': _amount!.toJson(),
-      'contributed_on': day,
+      'contributed_on': ?day,
       if (note.isNotEmpty) 'note': note,
       'transaction_id': ?_transaction?.id,
     };
     setState(() {
       _busy = true;
       _error = null;
-      // Trying again after midnight has to send the same.
-      _day = day;
     });
     // The answer may come after the user left the form or the workspace.
     final messages = LateMessages(context);
@@ -180,45 +189,50 @@ class _ContributionFormState extends ConsumerState<_ContributionForm> {
       }
       setState(() {
         _busy = false;
-        _unsure = mayBeRecorded(failure)
-            ? (failure: failure, isStuck: _once.isStuck(failure, ref.read(clockProvider)()))
-            : null;
+        // Said until it is known: what an earlier try noted is there, whatever became of this one.
+        if (mayBeRecorded(failure)) {
+          _unsure = (failure: failure, isStuck: _once.isStuck(failure, ref.read(clockProvider)()));
+        }
       });
-      _unsure == null ? _show(failure) : toTheTop(context);
+      mayBeRecorded(failure) ? toTheTop(context) : _show(failure);
     }
   }
 
   Future<void> _pickGoal() async {
     final picked = await pickGoal(context, currentId: _goal?.id);
     if (picked == null || !mounted) return;
-    setState(() {
-      // A transaction is offered by its currency.
-      if (picked.currency != _goal?.currency) {
-        _transaction = null;
-        _amountShown = true;
-      }
-      _goal = picked;
-      _touched = true;
-    });
+    final isOther = picked.currency != _goal?.currency;
+    _change(
+      {
+        'goal',
+        if (isOther) ...const {'amount', 'transaction_id'},
+      },
+      () {
+        if (isOther) {
+          // A transaction is offered by its currency.
+          _transaction = null;
+          // The same digits mean another amount now. The field reads them again, and where there is none they are gone.
+          if (!_amountShown) _amount = null;
+          _amountShown = true;
+        }
+        _goal = picked;
+      },
+    );
   }
 
   Future<void> _pickDay() async {
     final today = todayOnPhone(ref);
     final picked = await pickDay(context, current: _day ?? today, first: firstEntryDay, last: today, today: today);
     if (picked == null || !mounted) return;
-    setState(() {
-      _day = picked;
-      _touched = true;
-    });
+    _change(const {'contributed_on'}, () => _day = picked);
   }
 
   /// The transaction says how much and when, where nobody did.
   Future<void> _pickTransaction(String currency) async {
     final picked = await pickMovedMoney(context, currency: currency, currentId: _transaction?.id);
     if (picked == null || !mounted) return;
-    setState(() {
+    _change(const {'transaction_id', 'amount', 'contributed_on'}, () {
       _transaction = picked;
-      _touched = true;
       if (_amount == null) {
         _amount = picked.amount;
         _amountRound++;
@@ -298,15 +312,12 @@ class _ContributionFormState extends ConsumerState<_ContributionForm> {
       const SectionGap(),
       if (_amountShown)
         AmountField(
-          key: ValueKey('contribution-amount $currency $_amountRound'),
+          key: ValueKey('contribution-amount $_amountRound'),
           label: context.t('goals.put.amount'),
           currency: currency,
           initialAmount: _amount?.amount,
           error: partError(_error, 'amount'),
-          onChanged: (amount) => setState(() {
-            _amount = amount;
-            _touched = true;
-          }),
+          onChanged: (amount) => _change(const {'amount'}, () => _amount = amount),
         )
       else
         AppListCard(
@@ -329,7 +340,7 @@ class _ContributionFormState extends ConsumerState<_ContributionForm> {
         error: partError(_error, 'note'),
         maxLength: 200,
         textInputAction: TextInputAction.done,
-        onChanged: (_) => setState(() {}),
+        onChanged: (_) => _change(const {'note'}, () {}),
       ),
       const SectionGap(),
       AppListCard(
@@ -351,7 +362,7 @@ class _ContributionFormState extends ConsumerState<_ContributionForm> {
               clearLabel: context.t('goals.transaction.clear'),
               error: partError(_error, 'transaction_id'),
               onPick: () => _pickTransaction(currency),
-              onClear: () => setState(() => _transaction = null),
+              onClear: () => _change(const {'transaction_id', 'amount'}, () => _transaction = null),
             ),
         ],
       ),

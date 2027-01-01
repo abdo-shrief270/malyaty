@@ -8,7 +8,7 @@ import '../../../app/app_strings.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/widgets/widgets.dart';
-import '../../projects/projects_feature.dart' show WorkProgress, WorkTried, counted, leftWorkMessage;
+import '../../projects/projects_feature.dart' show WorkProgress, WorkTried, leftWorkMessage;
 import '../../transactions/transactions_feature.dart' show maxEntryAmount, mayBeRecorded, todayOnPhone;
 import '../domain/goal.dart';
 
@@ -41,17 +41,14 @@ String goalHint(BuildContext context, WidgetRef ref, Goal goal) {
   return context.t((monthsLeft ?? 0) > 0 ? 'goals.hint.monthly' : 'goals.hint.this_month', {'amount': format(monthly)});
 }
 
-/// `of EGP 24,000, with 5 months to go`
+/// `of EGP 24,000, by May 31, 2027`. The day says until when: how many months are left depends on whether this one counts,
+/// and the amount for each month counts it.
 String goalAbout(BuildContext context, WidgetRef ref, Goal goal) {
   final amount = ref.watch(moneyFormatterProvider).format(goal.target);
   final day = goal.day;
   if (goal.isReached || day == null) return context.t('goals.of', {'amount': amount});
   final values = {'amount': amount, 'date': formatIsoDay(context.strings, day)};
-  if (goal.hasPassed(todayOnPhone(ref))) return context.t('goals.about.passed', values);
-  final months = goal.monthsLeft ?? 0;
-  return months > 0
-      ? counted(context.strings, 'goals.about.months', months, {'amount': amount})
-      : context.t('goals.about.this_month', values);
+  return context.t(goal.hasPassed(todayOnPhone(ref)) ? 'goals.about.passed' : 'goals.about.by', values);
 }
 
 /// The name of the month of [day] (`YYYY-MM` or a whole day), with its year when that is not the one of [today].

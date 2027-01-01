@@ -39,13 +39,12 @@ void main() {
         if (file.path.endsWith('.dart') && !file.path.contains('l10n')) file.readAsStringSync(),
     ].join('\n');
     const permissions = {'goals.view', 'goals.create'};
-    const notStrings = {'goals.home', 'goals.yaml', 'goals.put.unsure', 'goals.form.unsure', 'goals.about.months'};
+    const notStrings = {'goals.home', 'goals.yaml', 'goals.put.unsure', 'goals.form.unsure'};
     final used = RegExp(r"'(goals(?:\.[a-z0-9_]+)+)'").allMatches(sources).map((m) => m.group(1)!).toSet();
     final made = {
       'nav.goals',
       'home.widget.goals',
       for (var month = 1; month <= 12; month++) 'month.$month',
-      for (final form in ['one', 'two', 'few', 'many', 'other']) 'goals.about.months.$form',
       for (final words in ['goals.put.unsure', 'goals.form.unsure'])
         for (final state in ['lost', 'running', 'stuck']) '$words.$state',
       for (final code in goalCodes.values) code,

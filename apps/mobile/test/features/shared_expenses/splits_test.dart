@@ -252,6 +252,28 @@ void main() {
       }
     });
 
+    testWidgets('taken away from another page of it: the page underneath and the way there say so', (tester) async {
+      final app = PeopleHarness();
+      app.api.json('GET /dues/s1-mona', {'data': app.dues.firstWhere((due) => due['id'] == 's1-mona')});
+      await app.start(tester, (context) => openSplit(context, 's1'));
+      await tapKey(tester, 'share-mona');
+      await tapText(tester, t('splits.open'));
+      await tapKey(tester, 'split-remove');
+      await tapKey(tester, 'remove-confirm');
+      expect(find.text(t('splits.remove.done')), findsOneWidget);
+      await tapText(tester, t('splits.open'));
+      expect(find.text(t('splits.gone')), findsOneWidget);
+      await goBack(tester);
+      await goBack(tester);
+      expect(find.text(t('splits.gone')), findsOneWidget);
+      expect(byKey('split-remove'), findsNothing);
+      expect(
+        app.api.sent('GET /shared-expenses/s1').length,
+        lessThan(6),
+        reason: 'it is not asked for again and again',
+      );
+    });
+
     testWidgets('one that is gone says so', (tester) async {
       await open(tester, 's1', app: PeopleHarness()..splits = []);
       expect(find.text(t('splits.gone')), findsOneWidget);

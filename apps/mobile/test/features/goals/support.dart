@@ -225,7 +225,7 @@ class GoalHarness extends WorkHarness {
         putInJson(
           id,
           amount['amount'] as int,
-          body['contributed_on'] as String,
+          body['contributed_on'] as String? ?? today,
           currency: amount['currency'] as String,
           note: body['note'] as String?,
           transaction: body['transaction_id'] as String?,

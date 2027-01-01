@@ -33,6 +33,18 @@ void main() {
     expect(inside('goals-widget', 'كاميرا'), findsOneWidget);
   });
 
+  for (final isViewer in [false, true]) {
+    testWidgets('once the only goal is reached it says so, and leads to it (viewer: $isViewer)', (tester) async {
+      final h = GoalHarness(permissions: isViewer ? savingViewerRights : savingRights);
+      h.goals = [...h.goals.where((goal) => goal['id'] == 'hard')];
+      await h.pump(tester, small: true);
+      expect(find.text(t(isViewer ? 'goals.widget.reached_viewer' : 'goals.widget.reached')), findsOneWidget);
+      expect(find.text(t('goals.widget.empty')), findsNothing);
+      await tapText(tester, t('goals.see_all'));
+      expect(find.text('لأيام الشدة'), findsOneWidget);
+    });
+  }
+
   testWidgets('a viewer is offered no goal to add', (tester) async {
     final h = GoalHarness(permissions: savingViewerRights)..goals = [];
     await h.pump(tester, small: true);

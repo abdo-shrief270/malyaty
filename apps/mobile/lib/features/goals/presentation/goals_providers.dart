@@ -173,12 +173,15 @@ class GoalLoader extends WorkRecordLoader<Goal> {
   @override
   void listen() {
     ref.listen(goalChangesProvider, (_, change) {
-      // Its screen closes by itself.
-      if (change?.goneId == id) return;
+      if (change?.goneId == id) return leave();
       if (change?.saved case final saved? when saved.id == id) put(change!.owner, saved);
-      ref.invalidateSelf();
+      _reload();
     });
-    _followMoney(ref);
+    ref.listen(transactionChangesProvider, (_, _) => _reload());
+  }
+
+  void _reload() {
+    if (!isGone) ref.invalidateSelf();
   }
 
   @override

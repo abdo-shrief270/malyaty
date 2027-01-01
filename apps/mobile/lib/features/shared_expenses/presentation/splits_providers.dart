@@ -99,20 +99,17 @@ class SplitLoader extends WorkRecordLoader<SharedExpense> {
 
   final String id;
 
-  /// Taken away: there is nothing left to ask for, and its screen closes by itself.
-  bool _isGone = false;
-
   @override
   bool get isOfOneWorkspace => true;
 
   void _reload() {
-    if (!_isGone) ref.invalidateSelf();
+    if (!isGone) ref.invalidateSelf();
   }
 
   @override
   void listen() {
     ref.listen(splitsChangesProvider, (_, change) {
-      if (change?.goneId == id) _isGone = true;
+      if (change?.goneId == id) return leave();
       if (change?.saved case final saved? when saved.id == id) put(change!.owner, saved);
       _reload();
     });

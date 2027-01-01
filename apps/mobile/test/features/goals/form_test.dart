@@ -96,6 +96,26 @@ void main() {
     expect(h.keysOf(route).toSet(), hasLength(1));
   });
 
+  testWidgets('a lost answer is still said after a refusal, and what is put right is red no more', (tester) async {
+    final h = GoalHarness();
+    await h.start(tester, addGoal);
+    await tapKey(tester, 'goal-save');
+    expect(find.text(t('goals.form.missing_name')), findsOneWidget);
+    expect(find.text(t('validation.required')), findsOneWidget);
+    await fill(tester, 'goal-name', 'كاميرا');
+    expect(find.text(t('goals.form.missing_name')), findsNothing);
+    expect(find.text(t('validation.required')), findsOneWidget);
+    await fill(tester, 'goal-amount', '100');
+    expect(byKey('form-error'), findsNothing);
+    h.api.fails('POST /goals', 502, 'server_error');
+    await tapKey(tester, 'goal-save');
+    expect(find.text(t('goals.form.unsure.lost')), findsOneWidget);
+    h.api.fails('POST /goals', 429, 'rate_limited');
+    await tapKey(tester, 'goal-save');
+    expect(find.text(t('goals.form.unsure.lost')), findsOneWidget);
+    expect(byKey('form-error'), findsNWidgets(2), reason: 'and why this one was refused');
+  });
+
   testWidgets('a request that is stuck is sent as a new one only on purpose', (tester) async {
     final h = await openNew(tester);
     await fill(tester, 'goal-name', 'كاميرا');

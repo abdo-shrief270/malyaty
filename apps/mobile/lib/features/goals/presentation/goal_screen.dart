@@ -36,6 +36,9 @@ class _GoalScreenState extends ConsumerState<_GoalScreen> {
   /// Which button is working.
   String? _busy;
 
+  /// The goal while it is deleted: it stays on the screen until the screen is closed.
+  Goal? _leaving;
+
   /// Why the last change was refused. It stands where it was tried.
   ({String button, Object error})? _refused;
 
@@ -96,8 +99,10 @@ class _GoalScreenState extends ConsumerState<_GoalScreen> {
       danger: true,
     );
     if (!confirmed || !mounted) return;
+    _leaving = goal;
     final gone = await _run('delete', (changes) => changes.delete(goal.id), 'goals.remove.done');
-    if (gone && mounted) closePage(context);
+    if (gone && mounted) return closePage(context);
+    if (mounted) setState(() => _leaving = null);
   }
 
   @override
@@ -107,11 +112,15 @@ class _GoalScreenState extends ConsumerState<_GoalScreen> {
       if (now.error is NotFoundFailure && before?.error is! NotFoundFailure) {
         // Not while the providers are at it: the same answer may be loading the lists again right now.
         scheduleMicrotask(() {
-          if (mounted) ref.read(goalChangesProvider.notifier).gone(widget.id);
+          // Every list was told when it was deleted here.
+          if (mounted && ref.read(goalChangesProvider)?.goneId != widget.id) {
+            ref.read(goalChangesProvider.notifier).gone(widget.id);
+          }
         });
       }
     });
-    final loaded = ref.watch(goalProvider(widget.id));
+    final now = ref.watch(goalProvider(widget.id));
+    final loaded = _leaving == null ? now : AsyncData((value: _leaving!, stale: false));
     final goal = loaded.value?.value;
     return AppPage(
       title: goal?.name ?? context.t('goals.one'),

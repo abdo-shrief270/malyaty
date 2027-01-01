@@ -87,6 +87,12 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
 
   Json _now() => {'name': _name.text.trim(), 'target': _target, 'target_on': _day, 'account_id': _account?.id};
 
+  /// Something of [field] is changed: what was wrong there is said no more.
+  void _change(String field, void Function() change) => setState(() {
+    change();
+    _error = withoutFields(_error, {field});
+  });
+
   void _show(Object error) {
     setState(() => _error = error);
     if (error is ValidationFailure) toTheTop(context);
@@ -146,26 +152,26 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
         }
         return;
       }
+      final isUnsure = goal == null && mayBeRecorded(failure);
       setState(() {
         _busy = false;
-        _unsure = goal == null && mayBeRecorded(failure)
-            ? (failure: failure, isStuck: _once.isStuck(failure, ref.read(clockProvider)()))
-            : null;
+        // Said until it is known: what an earlier try added is there, whatever became of this one.
+        if (isUnsure) _unsure = (failure: failure, isStuck: _once.isStuck(failure, ref.read(clockProvider)()));
       });
-      _unsure == null ? _show(failure) : toTheTop(context);
+      isUnsure ? toTheTop(context) : _show(failure);
     }
   }
 
   Future<void> _pickDay() async {
     final today = todayOnPhone(ref);
     final picked = await pickDay(context, current: _day ?? today, first: today, last: lastWorkDay, today: today);
-    if (picked != null && mounted) setState(() => _day = picked);
+    if (picked != null && mounted) _change('target_on', () => _day = picked);
   }
 
   Future<void> _pickCurrency() async {
     final picked = await pickCurrency(context, current: _currency);
     if (picked == null || picked.code == _currency || !mounted) return;
-    setState(() {
+    _change('target', () {
       _currency = picked.code;
       // The digits mean another amount now, and only a field that is there reads them again.
       _amountShown = true;
@@ -175,7 +181,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
   Future<void> _pickAccount() async {
     final picked = await pickAccount(context, title: context.t('goals.form.account'), currentId: _account?.id);
     if (picked == null || !mounted) return;
-    setState(() {
+    _change('account_id', () {
       _account = (id: picked.id, name: picked.name);
       _isPrivate = picked.isPrivate && picked.id != widget.goal?.account?.id;
     });
@@ -235,7 +241,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
         maxLength: 150,
         autofocus: widget.goal == null,
         textInputAction: TextInputAction.next,
-        onChanged: (_) => setState(() {}),
+        onChanged: (_) => _change('name', () {}),
       ),
       const SectionGap(),
       if (_amountShown)
@@ -247,7 +253,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
           error: partError(_error, 'target'),
           help: _isStarted ? context.t('goals.form.currency_stays') : null,
           onCurrencyTap: _isStarted ? null : _pickCurrency,
-          onChanged: (amount) => setState(() {
+          onChanged: (amount) => _change('target', () {
             _target = amount;
             _amountTouched = amount == null;
           }),
@@ -275,7 +281,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
             clearLabel: context.t('goals.form.clear_day'),
             error: partError(_error, 'target_on'),
             onPick: _pickDay,
-            onClear: () => setState(() => _day = null),
+            onClear: () => _change('target_on', () => _day = null),
           ),
           if (ref.watch(canProvider('accounts.view')))
             PickRow(
@@ -287,7 +293,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
               clearLabel: context.t('goals.form.clear_account'),
               error: partError(_error, 'account_id') ?? (_isPrivate ? context.t('goals.form.private_account') : null),
               onPick: _pickAccount,
-              onClear: () => setState(() {
+              onClear: () => _change('account_id', () {
                 _account = null;
                 _isPrivate = false;
               }),

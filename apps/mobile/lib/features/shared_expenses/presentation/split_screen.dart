@@ -42,6 +42,9 @@ class _SplitScreenState extends ConsumerState<SplitScreen> {
   bool _busy = false;
   Object? _error;
 
+  /// The split while it is taken away: it stays on the screen until the screen is closed.
+  SharedExpense? _leaving;
+
   SplitLoader get _loader => ref.read(splitLoaderProvider(widget.id).notifier);
 
   Future<void> _remove(SharedExpense split) async {
@@ -54,6 +57,7 @@ class _SplitScreenState extends ConsumerState<SplitScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _leaving = split;
     });
     // The answer may come after the user left the page or the workspace.
     final messages = LateMessages(context);
@@ -80,6 +84,7 @@ class _SplitScreenState extends ConsumerState<SplitScreen> {
     setState(() {
       _busy = false;
       _error = failure;
+      if (failure != null) _leaving = null;
     });
     if (failure != null) return;
     messages.say(done);
@@ -93,11 +98,15 @@ class _SplitScreenState extends ConsumerState<SplitScreen> {
       if (now.error is NotFoundFailure && before?.error is! NotFoundFailure) {
         // Not while the providers are at it: the same answer may be loading the lists again right now.
         scheduleMicrotask(() {
-          if (mounted) ref.read(splitsChangesProvider.notifier).gone(widget.id);
+          // Every list was told when it was taken away here.
+          if (mounted && ref.read(splitsChangesProvider)?.goneId != widget.id) {
+            ref.read(splitsChangesProvider.notifier).gone(widget.id);
+          }
         });
       }
     });
-    final loaded = ref.watch(splitProvider(widget.id));
+    final now = ref.watch(splitProvider(widget.id));
+    final loaded = _leaving == null ? now : AsyncData((value: _leaving!, stale: false));
     void retry() => ref.invalidate(splitLoaderProvider(widget.id));
     return AppPage(
       title: loaded.value?.value.title ?? context.t('splits.title'),
