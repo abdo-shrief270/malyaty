@@ -4,6 +4,7 @@ namespace App\Modules\Budgets\Support;
 
 use App\Modules\Budgets\Http\Resources\BudgetResource;
 use App\Modules\Budgets\Models\Budget;
+use App\Modules\Budgets\Models\BudgetAlert;
 use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Reports\Support\Sums;
@@ -128,6 +129,18 @@ final class MonthStatus
                 'type' => $row[0], 'id' => $row[1], 'category' => $now['categories']->data($row[1]), ...$this->usage($row[2]),
             ], array_slice($rows, 0, self::ROWS_IN_WIDGET)),
         ];
+    }
+
+    /**
+     * What is spent of everything that holds in a month, for what BudgetAlert names.
+     *
+     * @return array<string, array<string, Usage>> by the type and the key of the subject
+     */
+    public function usages(string $month): array
+    {
+        $now = $this->read($month);
+
+        return [BudgetAlert::BUDGET => $now['limits'], BudgetAlert::ENVELOPE => $now['envelopes']->usages ?? [], BudgetAlert::GROUP => $now['groups']->usages ?? []];
     }
 
     /**

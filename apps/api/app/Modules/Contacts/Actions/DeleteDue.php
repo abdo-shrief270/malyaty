@@ -8,7 +8,8 @@ use App\Modules\Contacts\Support\DueBook;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Deletes a due that was noted by mistake, with its files: nothing is settled, and no other module made it. Refused with
+ * Deletes a due that was noted by mistake, with its files: nothing is settled, and no other module made it or needs it
+ * (DueHolds). Refused with
  * `409 due_busy` while somebody pays it or adds a file to it.
  */
 final class DeleteDue

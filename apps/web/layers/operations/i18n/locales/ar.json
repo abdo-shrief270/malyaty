@@ -126,7 +126,14 @@
       "announce_reminders": "التذكير بصيانة سيارة أو بموعد يخصها",
       "close_card_statements": "إقفال كشوف بطاقات الائتمان",
       "remember_paid": "تسجيل كشوف البطاقات المسددة",
-      "fetch_metal_prices": "جلب أسعار الذهب والفضة"
+      "fetch_metal_prices": "جلب أسعار الذهب والفضة",
+      "tell_members": "إضافة إشعار إلى قوائم الأعضاء",
+      "deliver_notification": "تسليم إشعار إلى أجهزة شخص",
+      "send_push": "إرسال إشعار إلى جهاز",
+      "send_test_push": "إرسال إشعار تجريبي إلى جهاز",
+      "send_summary": "إرسال تذكيرات أو ملخص بالبريد",
+      "make_workspace_reminders": "البحث عن المواعيد المستحقة للإشعارات",
+      "queue_workspace_mails": "تجهيز التذكيرات والملخصات بالبريد"
     },
     "emails": {
       "some": "إرسال رسالة بريد",
@@ -157,7 +164,8 @@
       "auth_clear_resets": "مسح روابط كلمة المرور القديمة",
       "queue_prune_failed": "مسح المهام الفاشلة القديمة",
       "model_prune": "مسح مفاتيح الطلبات القديمة",
-      "attachments_remind_expiring": "التذكير بضمانات وعقود تنتهي قريبًا"
+      "attachments_remind_expiring": "التذكير بضمانات وعقود تنتهي قريبًا",
+      "notifications_run": "الإشعارات والملخصات"
     },
     "every": {
       "five_minutes": "كل خمس دقائق",

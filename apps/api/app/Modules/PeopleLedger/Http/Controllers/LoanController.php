@@ -3,6 +3,7 @@
 namespace App\Modules\PeopleLedger\Http\Controllers;
 
 use App\Modules\Contacts\Models\Due;
+use App\Modules\Contacts\Support\DueHolds;
 use App\Modules\Contacts\Support\DueTotals;
 use App\Modules\Currency\Support\ExchangeRates;
 use App\Modules\Kernel\Http\Errors\ApiException;
@@ -24,13 +25,13 @@ final class LoanController
 {
     public function __construct(private readonly WorkspaceContext $context) {}
 
-    public function index(ListLoansRequest $request, ExchangeRates $rates, DueTotals $totals): JsonResponse
+    public function index(ListLoansRequest $request, ExchangeRates $rates, DueTotals $totals, DueHolds $holds): JsonResponse
     {
         $this->authorizeView();
         $loans = $request->loans($rates->today());
 
         return CursorPage::respond(
-            (clone $loans)->withWaiting()->with(['contact', 'attachments'])->afterQuery(Loans::loadTransactions(...))->orderBy(...$request->order()),
+            (clone $loans)->withWaiting()->with(['contact', 'attachments'])->afterQuery(Loans::loadTransactions(...))->afterQuery($holds->load(...))->orderBy(...$request->order()),
             $request,
             LoanResource::class,
             ['totals' => $totals->of($loans)],

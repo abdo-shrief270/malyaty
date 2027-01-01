@@ -156,10 +156,10 @@ it('cancels a loan with its money', function () {
     made($this, "dues/{$paid['id']}/settle", ['account_id' => $this->cash->id, 'amount' => egp(100)]);
     expect(toldClaude($this, 'delete_record', ['type' => 'loan', 'id' => $paid['id']])['code'])->toBe('due_has_payments');
 
-    // Nobody can tell then whether money moved, so the card says what becomes of it if it did.
+    // Also while loans are switched off, its money is not left behind.
     $left = ($this->lent)();
     Features::disable($this->workspace, 'shared_expenses', 'people_ledger');
-    expect(proposed($this, 'delete_record', ['type' => 'due', 'id' => $left['id']])['card']['note'])->toBe('It is deleted for good. Money that was recorded in an account for this loan stays as it is.');
+    expect(toldClaude($this, 'delete_record', ['type' => 'due', 'id' => $left['id']])['code'])->toBe('due_in_use');
 });
 
 it('says that it is owed again when its payment is removed', function () {

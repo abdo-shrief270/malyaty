@@ -24,14 +24,7 @@
       "passed": "The day has passed, with {amount} to go"
     },
     "about": {
-      "months": {
-        "one": "of {amount}, with 1 month to go",
-        "two": "of {amount}, with {count} months to go",
-        "few": "of {amount}, with {count} months to go",
-        "many": "of {amount}, with {count} months to go",
-        "other": "of {amount}, with {count} months to go"
-      },
-      "this_month": "of {amount}, by {date}",
+      "by": "of {amount}, by {date}",
       "passed": "of {amount}. Its day was {date}"
     },
     "archive": {
@@ -117,7 +110,9 @@
     },
     "widget": {
       "title": "Your goals",
-      "empty": "Say what you want to save for."
+      "empty": "Say what you want to save for.",
+      "reached": "You reached every goal. What do you want to save for next?",
+      "reached_viewer": "Every goal is reached."
     }
   },
   "dashboard": {

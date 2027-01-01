@@ -1,7 +1,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isApiError, useApi, useCapabilities, useIdentity, useImpersonation, useRouter, useSession, useState, useToasts, useWorkspaceApi, useWorkspaces } from '#imports'
-import { registerStateReset } from '~/utils/registries'
+import { registerSignOutStep, registerStateReset } from '~/utils/registries'
 import * as data from './fixtures/data'
 import { FakeApi, challenged, fail, ok, signedIn } from './support/fake-api'
 import { isolateTests, settle, useFakeApi } from './support/nuxt'
@@ -71,6 +71,25 @@ describe('useSession', () => {
     await useSession().login({ email: 'other@example.com', password: 'x' })
     expect(useCapabilities().capabilities.value).toBeNull()
     expect(useWorkspaces().list.value).toEqual([])
+  })
+
+  it('lets the layers end what they have on the device first, and takes it back when signing out fails', async () => {
+    const api = await start()
+    const failed = vi.fn()
+    const sessions: boolean[] = []
+    registerSignOutStep({ before: async () => sessions.push(api.user !== null), failed })
+    registerSignOutStep({ before: () => Promise.reject(new Error('no')) })
+    api.on('POST', '/auth/logout', fail(500, 'server_error'))
+    await expect(useSession().logout()).rejects.toSatisfy(isApiError)
+    expect(failed).toHaveBeenCalledOnce()
+    api.on('POST', '/auth/logout', () => {
+      api.user = null
+      return { status: 204 }
+    })
+    await useSession().logout()
+    expect(sessions).toEqual([true, true])
+    expect(failed).toHaveBeenCalledOnce()
+    expect(hardNavigate).toHaveBeenCalledOnce()
   })
 
   it('signs out with a full page load, also when the session was gone already', async () => {

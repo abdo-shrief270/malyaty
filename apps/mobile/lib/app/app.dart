@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/session/session_providers.dart';
 import '../core/theme/app_theme.dart';
+import 'app_navigator.dart';
 import '../core/widgets/leaving.dart';
 import 'app_strings.dart';
 import 'feature.dart';
@@ -22,7 +23,7 @@ class App extends ConsumerStatefulWidget {
 }
 
 class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
-  final _navigator = GlobalKey<NavigatorState>();
+  late final _navigator = ref.read(appNavigatorProvider);
 
   /// The app was out of sight, not only behind a dialog of the system.
   bool _away = false;

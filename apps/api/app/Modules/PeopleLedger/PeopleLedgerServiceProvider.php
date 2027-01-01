@@ -7,6 +7,7 @@ use App\Modules\Categories\Support\SystemCategories;
 use App\Modules\Categories\Support\SystemCategory;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
+use App\Modules\Contacts\Support\DueHolds;
 use App\Modules\Contacts\Support\DueStarts;
 use App\Modules\Contacts\Support\PaymentCategories;
 use App\Modules\Contacts\Support\PrivateMoney;
@@ -40,6 +41,7 @@ final class PeopleLedgerServiceProvider extends ServiceProvider
         $this->app->make(DueStarts::class)->register(Due::LOAN, Loans::daysOf(...));
 
         $this->app->make(TransactionHolds::class)->register('people_ledger', KeepLoanTogether::holds(...));
+        $this->app->make(DueHolds::class)->register('people_ledger', KeepLoanTogether::holdsDues(...));
         Event::listen('eloquent.updating: '.Transaction::class, [KeepLoanTogether::class, 'updatingTransaction']);
         Event::listen('eloquent.updating: '.Due::class, [KeepLoanTogether::class, 'updatingDue']);
         Event::listen('eloquent.creating: '.DuePayment::class, [KeepLoanTogether::class, 'creatingPayment']);

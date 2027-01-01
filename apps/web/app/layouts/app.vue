@@ -74,6 +74,10 @@ async function signOut(): Promise<void> {
         <ShellLogo :to="home" />
       </template>
 
+      <template #actions>
+        <component :is="action" v-for="[key, action] in listHeaderActions()" :key="key" />
+      </template>
+
       <template #nav>
         <ShellWorkspaceSwitcher />
 

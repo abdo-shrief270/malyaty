@@ -41,6 +41,7 @@ user picks another) and `LOCK_MAX_ATTEMPTS` (wrong PINs before the user is signe
 | `lib/core/session/` | the session, workspaces and capabilities, with their providers (`session_providers.dart`) |
 | `lib/core/lock/`, `lib/core/storage/` | the app lock, secure storage, plain storage, the display cache |
 | `lib/core/device/` | what only native code knows: the clock since the phone started, the timezone |
+| `lib/core/push/` | push on this phone, behind an interface: Firebase, its address for the phone, taps |
 | `lib/core/reference/` | countries, currencies and timezones, all of them ones the API accepts |
 | `lib/core/money/` | `Money` (integer minor units) and its formatter |
 | `lib/core/widgets/`, `lib/core/theme/` | the shared widgets (import `widgets.dart`) and the design tokens |
@@ -105,7 +106,10 @@ first workspace with its accounts, so no `firstStep` follows it. The form stays 
 `onStart` runs once, right after the app's first frame, also when nobody is signed in and before the capabilities are
 there. It is for cleaning up what an earlier run may have left on the phone, and for handing another feature what it shows on
 its own screens (`transactions` gives accounts and contacts their links, so that neither imports it). It calls no API and
-shows nothing. `attachments` deletes with it the files it gave to other apps.
+shows nothing. `attachments` deletes with it the files it gave to other apps. `notifications` starts what waits for no screen: push
+on this phone, and opening what a tapped push is about once somebody is signed in and the app lock is open. What a notification
+about a budget opens is the screen that some feature registers for the nav key `budgets` (`presentation/targets.dart`); without one a
+tap in the list only marks it as read, and a tap on a push opens the list.
 
 `onReturn` runs when somebody signed in comes back to the app, at most once in five minutes and never while something
 typed is not saved. It loads again what may have changed elsewhere. The capabilities load again without it, and so does
@@ -174,9 +178,15 @@ Both may take 2 minutes (`transferTimeout`); every other call has 20 seconds. Al
 | Where | What |
 |---|---|
 | Keychain / Keystore | the device token, the signed-in user, the app lock (salted PIN hash, wrong tries) |
-| Plain storage | language, hidden amounts, the chosen workspace, the last answers for display, the two marks |
+| Plain storage | language, hidden amounts, the chosen workspace, the last answers for display, the two marks, and for push (`push.phone`): whether reminders are on here, whether Firebase may still have an address, Firebase's public options, and a fingerprint of the address the API was told in this session, with its language |
+| Firebase (only once reminders were turned on) | its installation id and the address of the phone. On Android also the last pushes, which never have an amount |
 
-Signing out removes all of it except the language and the hidden-amounts choice, also without a connection.
+Signing out removes all of it except the language, the hidden-amounts choice and `push.phone`, also without a connection.
+The address of the phone and the pushes it still shows are deleted in the same moment. Firebase needs a connection for that:
+without one it is tried again each time the app starts or comes back to the front, until it worked. The API forgets the address
+with the session in any case.
+The API is told the address once for each session, address and language, not at every start: a phone that was removed in the list of
+another device stays off, and offers to turn it on again.
 The PIN is stored only as a PBKDF2-HMAC-SHA256 hash. A forgotten PIN is solved by signing out.
 
 ## Text and languages
@@ -211,7 +221,19 @@ A field for a code of digits takes `CodeDigitsFormatter`, so pasted spaces and A
   Store asks for because of `image_picker`, although the system's photo picker needs no permission. `NSMicrophoneUsageDescription`
   and `NSSpeechRecognitionUsageDescription` are for speaking to Claude.
 - Both: `MainActivity.kt` and `AppDelegate.swift` answer the method channel `app/device`, `bootMillis` (time since the
-  phone started, sleep included) and `timezone` (its name). The Dart side is `lib/core/device/device_channel.dart`.
+  phone started, sleep included) and `timezone` (its name). The Dart side is `lib/core/device/device_channel.dart`. For push they
+  also answer `openNotificationSettings`, `nameNotificationChannel` (Android only) and `clearNotifications`, called from
+  `lib/core/push/firebase_push_service.dart`.
+- Push: there is no `google-services.json`, no `GoogleService-Info.plist` and no Google plugin in Gradle. The options come from
+  `GET /push-config`, and Firebase starts from Dart once the user wants reminders on this phone. The manifest removes
+  `FirebaseInitProvider`, and both manifests switch off the automatic address, Analytics and delivery statistics. After an
+  update of `firebase_core` or `firebase_messaging`, look at the merged manifest again.
+- Android's look of a push: the channel `reminders` (`res/values/notifications.xml`; its name is given by Dart in the language
+  of the app), `drawable/ic_notification.xml` and the colour `notification`. The channel keeps its id, or the user's choices
+  about it are lost. `POST_NOTIFICATIONS` is asked for only after a tap on "Turn on".
+- An iPhone gets no push yet: the entitlement is not in the project, because the release would not be signed without steps in the
+  Apple account. What to add is in `docs/store-release.md`, "Push on iPhones". Until then the API must have no iOS app id, and
+  the app offers nothing there.
 
 ## Known gaps
 

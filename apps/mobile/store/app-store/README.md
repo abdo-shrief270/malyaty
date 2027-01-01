@@ -38,7 +38,7 @@ Apple's API cannot do these: the app record itself (Apps → New App, after regi
 Privacy**, **Pricing and Availability**, and the Digital Services Act trader status when the app is offered in an EU
 country.
 
-**App Privacy** answers so far, for the files people attach to their records and for Claude; add the rest when the app
+**App Privacy** answers so far, for the files people attach to their records, for Claude and for push; add the rest when the app
 is complete:
 
 | Data type | Answer |
@@ -46,6 +46,7 @@ is complete:
 | User Content → Photos or Videos (on a record, or sent to Claude) | Collected, linked to the user, not used for tracking. Purpose: App Functionality |
 | User Content → Other User Content (PDF and office files, what somebody writes to Claude and its answers) | The same |
 | User Content → Audio Data | Not collected. The microphone is used by the phone's own speech recognition, and Apple may process the sound. The app gets only the words, and they count as a message once they are sent. We keep no sound |
+| Identifiers → Device ID | Collected, linked to the user, not used for tracking. Purpose: App Functionality. Only after the user turns reminders on: the address push is sent to. Not yet, as iPhones get no push (`docs/store-release.md`, "Push on iPhones") |
 | Location | Not through photos: the app removes the place from a JPEG photo before it is sent. A file from the file browser is sent as it is |
 
 Messages and photos to Claude go through our server to Anthropic, to answer them, and only after the user agreed to that in

@@ -55,6 +55,112 @@ describe('the service worker', () => {
   })
 })
 
+describe('what comes by push', () => {
+  const id = (n: number) => `01jpush${String(n).padStart(19, '0')}`
+  const message = { id: id(1), workspace_id: id(2), title: 'الإيجار مستحق اليوم', body: 'اضغط عندما تدفعه', lang: 'ar', target: { kind: 'scheduled_item', id: id(3) } }
+  interface Client { url: string; focus: () => Promise<void>; postMessage: (message: unknown) => void }
+
+  /** The worker of a browser with these windows, and what it did. */
+  function start(clients: Client[] = [], language = 'en-GB') {
+    const listeners: Record<string, (event: object) => void> = {}
+    const done = { shown: [] as { title: string; options: NotificationOptions }[], opened: [] as string[], subscribed: [] as unknown[] }
+    const self = {
+      addEventListener: (type: string, listener: (event: object) => void) => (listeners[type] = listener),
+      navigator: { language },
+      registration: {
+        showNotification: async (title: string, options: NotificationOptions) => done.shown.push({ title, options }),
+        pushManager: { subscribe: async (options: unknown) => done.subscribed.push(options) },
+      },
+      clients: { matchAll: async () => clients, openWindow: async (path: string) => done.opened.push(path) },
+    }
+    runInNewContext(serviceWorker(), { self, URL, URLSearchParams })
+    const fire = async (type: string, event: object) => {
+      let work: Promise<unknown> = Promise.resolve()
+      listeners[type]!({ ...event, waitUntil: (value: Promise<unknown>) => (work = value) })
+      await work
+    }
+    return {
+      ...done,
+      fire,
+      push: (text: string | null) => fire('push', { data: text === null ? null : { json: () => JSON.parse(text) as unknown } }),
+      tap: () => fire('notificationclick', { notification: { close: () => undefined, data: done.shown.at(-1)!.options.data as unknown } }),
+    }
+  }
+  const window = (path: string, focus = () => Promise.resolve()) => ({ url: `https://example.com${path}`, focus: vi.fn(focus), postMessage: vi.fn() })
+  const query = { workspace: id(2), notification: id(1), kind: 'scheduled_item', id: id(3) }
+
+  it('is shown in its language, once for each notification', async () => {
+    const worker = start()
+    await worker.push(JSON.stringify(message))
+    expect(worker.shown[0]).toMatchObject({ title: message.title, options: { body: message.body, lang: 'ar', dir: 'rtl', tag: message.id } })
+    await worker.push(JSON.stringify({ ...message, title: 'Rent is due today', body: null, lang: 'en' }))
+    expect(worker.shown[1]).toMatchObject({ title: 'Rent is due today', options: { body: '', lang: 'en', dir: 'ltr' } })
+    for (const { options } of worker.shown) for (const src of [options.icon!, options.badge!]) expect(existsSync(join(import.meta.dirname, '..', '..', 'public', src)), src).toBe(true)
+  })
+
+  it.each([null, 'not json', 'null', '[]', '{}', '{"title":{"a":1}}', '{"title":" ","body":"x"}'])('shows a neutral text for what it cannot read: %s', async (text) => {
+    const english = start()
+    await english.push(text)
+    expect(english.shown).toMatchObject([{ title: en.app.name, options: { body: en.push.unreadable, dir: 'ltr' } }])
+    const arabic = start([], 'ar-EG')
+    await arabic.push(text)
+    expect(arabic.shown).toMatchObject([{ title: ar.app.name, options: { body: ar.push.unreadable, dir: 'rtl' } }])
+    await arabic.tap()
+    expect(arabic.opened).toEqual(['/app/notifications'])
+  })
+
+  it('opens the app at it, in its language', async () => {
+    const worker = start([window('/'), window('/auth/sign-in'), window('/apples')])
+    await worker.push(JSON.stringify(message))
+    await worker.tap()
+    await worker.push(JSON.stringify({ ...message, lang: 'en', target: null }))
+    await worker.tap()
+    await worker.push(JSON.stringify({ ...message, target: { kind: 'budget_month', id: '2026-12' } }))
+    await worker.tap()
+    expect(worker.opened).toEqual([
+      `/app/notifications/open?workspace=${id(2)}&notification=${id(1)}&kind=scheduled_item&id=${id(3)}`,
+      `/en/app/notifications/open?workspace=${id(2)}&notification=${id(1)}`,
+      `/app/notifications/open?workspace=${id(2)}&notification=${id(1)}&kind=budget_month&id=2026-12`,
+    ])
+  })
+
+  it('never opens an address that came with it', async () => {
+    const worker = start()
+    const bad = 'https://evil.example/'
+    await worker.push(JSON.stringify({ ...message, url: bad, target: { kind: bad, id: '../../x' } }))
+    await worker.tap()
+    await worker.push(JSON.stringify({ ...message, workspace_id: bad, lang: bad }))
+    await worker.tap()
+    expect(worker.opened).toEqual([`/app/notifications/open?workspace=${id(2)}&notification=${id(1)}`, '/en/app/notifications'])
+  })
+
+  it('leads the window that is open there, and opens another one when that does not come to the front', async () => {
+    const open = window('/en/app/accounts')
+    const worker = start([window('/privacy'), open, window('/app')])
+    await worker.push(JSON.stringify(message))
+    await worker.tap()
+    expect(open.focus).toHaveBeenCalledOnce()
+    expect(open.postMessage).toHaveBeenCalledWith({ type: 'notification-open', query })
+    expect(worker.opened).toEqual([])
+    const stuck = start([window('/app', () => Promise.reject(new Error('no')))])
+    await stuck.push(JSON.stringify(message))
+    await stuck.tap()
+    expect(stuck.opened).toHaveLength(1)
+  })
+
+  it('takes a new address when the browser drops the old one, and tells the open app', async () => {
+    const open = window('/app')
+    const worker = start([open])
+    const options = { userVisibleOnly: true }
+    await worker.fire('pushsubscriptionchange', { oldSubscription: { options }, newSubscription: null })
+    await worker.fire('pushsubscriptionchange', { oldSubscription: { options }, newSubscription: {} })
+    await worker.fire('pushsubscriptionchange', { oldSubscription: null, newSubscription: null })
+    expect(worker.subscribed).toEqual([options])
+    expect(open.postMessage).toHaveBeenCalledTimes(3)
+    expect(open.postMessage).toHaveBeenCalledWith({ type: 'push-changed' })
+  })
+})
+
 describe('phoneOf', () => {
   it.each([
     ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15', 5, 'apple'],

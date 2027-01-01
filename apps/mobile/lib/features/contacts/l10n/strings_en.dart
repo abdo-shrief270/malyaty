@@ -265,6 +265,8 @@ const Map<String, String> contactsEn = {
   'dues.error.already_linked': 'This transaction pays this amount already.',
   'dues.error.in_progress': 'Your first request is still being saved. Wait a moment and try again.',
   'dues.error.has_payments': 'Part of this amount is paid, or a payment waits. So it cannot be cancelled or deleted, and the contact, the currency and who owes stay as they are.',
+  'dues.error.held':
+      'This is a loan that moved money in an account, so it is not deleted. Cancel the loan on its own page instead.',
   'dues.error.has_origin': 'This amount comes from another record. Change it there.',
 
   // What the activity log says was done

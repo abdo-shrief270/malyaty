@@ -11,7 +11,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * A list loads `contact`, `attachments` and `withWaiting()` first, and has no payments. The answers with one due have them:
+ * A list loads `contact`, `attachments`, `withWaiting()` and DueHolds::load() first, and has no payments. The answers with one due have them:
  * make those with one().
  *
  * @mixin Due
@@ -53,7 +53,7 @@ final class DueResource extends JsonResource
             'can' => [
                 'update' => $mayUpdate,
                 'cancel' => $mayUpdate && $isUnpaid,
-                'delete' => ! $this->hasOrigin() && $isUnpaid && Gate::allows('delete', $this->resource),
+                'delete' => ! $this->hasOrigin() && $isUnpaid && Gate::allows('delete', $this->resource) && $this->holds() === [],
                 'settle' => $maySettle && $this->unpaid()->isPositive() && Gate::allows('create', Transaction::class),
             ],
             'created_at' => $this->created_at->toIso8601ZuluString(),

@@ -76,9 +76,11 @@ it('changes nothing for a viewer, whatever they call', function () {
     $workspace = Tenants::workspace(attributes: ['type' => 'business']);
     $viewer = Tenants::member($workspace, Role::VIEWER);
     $before = (int) DB::table('activity_log')->count();
+    // What a member arranges for themselves, and nobody else sees.
+    $own = ['/api/v1/me/ui-prefs', '/api/v1/notification-preferences', '/api/v1/notifications/read-all'];
 
     foreach (apiRoutes() as [$method, $path, $middleware]) {
-        if ($method === 'GET' || ! in_array('tenant', $middleware, true) || $path === '/api/v1/me/ui-prefs') {
+        if ($method === 'GET' || ! in_array('tenant', $middleware, true) || in_array($path, $own, true)) {
             continue;
         }
 

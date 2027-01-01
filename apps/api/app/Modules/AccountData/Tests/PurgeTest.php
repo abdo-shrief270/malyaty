@@ -23,6 +23,8 @@ use App\Modules\Feedback\Actions\UpdateFeedback;
 use App\Modules\Feedback\Actions\VoteForIdea;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Notifications\Models\Notification as StoredNotification;
+use App\Modules\Notifications\Models\PushDevice;
 use App\Modules\Tenancy\Models\Role;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -176,6 +178,12 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     $claude = FakeClaude::install($user);
     $claude->says('Karim Unmistakable, you spent 45.');
     Tenants::as($this, $user, $joined)->postJson('/api/v1/assistant/conversations', ['text' => 'I am Karim Unmistakable'])->assertCreated();
+    Tenants::as($this, $user, $joined)->putJson('/api/v1/notification-preferences', ['days_before' => 7])->assertOk();
+    Tenants::within($joined, function () use ($user): void {
+        StoredNotification::query()->create(['user_id' => $user->id, 'type' => 'due.soon', 'subject_type' => 'due', 'subject_id' => $user->id, 'data' => ['on' => '2027-01-01'], 'dedupe_key' => 'x']);
+    });
+    PushDevice::query()->create(['user_id' => $user->id, 'user_device_id' => $user->devices()->create(['platform' => 'web', 'name' => 'Chrome', 'last_seen_at' => now()])->id,
+        'kind' => 'web', 'address' => 'https://web.push.apple.com/x', 'address_hash' => PushDevice::hash('x'), 'language' => 'en']);
     $claude->gives(['headline' => 'Karim Unmistakable, a calm month.', 'points' => [['tone' => 'plain', 'title' => 'Lunch', 'text' => 'You paid for lunch.', 'amount' => null]]]);
     Tenants::as($this, $user, $joined)->postJson('/api/v1/assistant/insights', ['month' => substr($lunch->occurred_on, 0, 7)])->assertOk()->assertJsonPath('data.status', 'done');
     expect(mentions('Karim Unmistakable'))->toHaveKeys(['assistant_conversations', 'assistant_messages', 'assistant_insights', 'forecast_scenarios', 'calendar_feeds']);
@@ -198,6 +206,7 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     ])->and($row->purged_at)->not->toBeNull()->and($row->trashed())->toBeTrue()
         ->and(Storage::disk('local')->allFiles('exports'))->toBe([])
         ->and(DB::table('user_devices')->where('user_id', $user->id)->exists())->toBeFalse()
+        ->and(DB::table('notifications')->count() + DB::table('notification_preferences')->count() + DB::table('push_devices')->count())->toBe(0)
         ->and(DB::table('ai_consents')->count())->toBe(0)
         // What Claude cost stays in the bill, for the chat and for the look at the month, and points at nobody.
         ->and(DB::table('ai_jobs')->get()->map(fn (object $call) => [$call->user_id, $call->workspace_id, $call->cost_micros])->all())->toBe([[null, null, 1600], [null, null, 1600]]);
@@ -562,8 +571,8 @@ it('has decided for every table what happens to a person in it', function () {
         'invoices.created_by',
         // Which super-admin stopped a feature. It stays.
         'module_pauses.paused_by',
-        'onboarding_responses.user_id',
-        'product_events.user_id', 'projects.created_by',
+        'notification_preferences.user_id', 'notifications.user_id', 'onboarding_responses.user_id',
+        'product_events.user_id', 'projects.created_by', 'push_devices.user_id',
         'reconciliations.created_by', 'savings_goals.created_by', 'scheduled_items.created_by',
         // Private exactly when its account is, and goes with it.
         'scheduled_items.owner_user_id', 'scheduled_occurrences.owner_user_id', 'shared_expenses.created_by', 'tags.created_by', 'time_entries.user_id',

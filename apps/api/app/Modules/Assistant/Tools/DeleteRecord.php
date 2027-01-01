@@ -74,8 +74,7 @@ final class DeleteRecord extends WriteTool
         if ($type === 'holding') {
             return self::holding($record, $api);
         }
-        $isLoan = $type === 'due' && $record['kind'] === 'loan';
-        if ($isLoan && $record['status'] !== 'cancelled' && self::hasMoney($record['id'], $api)) {
+        if ($type === 'due' && $record['kind'] === 'loan' && $record['status'] !== 'cancelled' && self::hasMoney($record['id'], $api)) {
             throw Refusal::input('The money of this loan is recorded in an account, and would stay there. Use the type `loan`, which takes back both.');
         }
         // What is still to come of instalments is kept from the limit of their card.
@@ -83,11 +82,7 @@ final class DeleteRecord extends WriteTool
         $holding = $type === 'scheduled' && $record['direction'] === 'inflow' ? HoldingCards::paying($record['id'], $api) : null;
         $api->ask('DELETE', $path);
 
-        $card = Card::of("delete_{$type}", 'trash-2')->danger(match (true) {
-            $type === 'scheduled' => 'recorded_stays',
-            $isLoan => 'loan_gone',
-            default => 'gone',
-        })
+        $card = Card::of("delete_{$type}", 'trash-2')->danger($type === 'scheduled' ? 'recorded_stays' : 'gone')
             ->amount($record['amount'] ?? $record['total'] ?? $record['contract_amount'] ?? null, ($record['direction'] ?? null) === 'inflow' ? 1 : 0);
         if ($type === 'time_entry') {
             return $card->for($record['project']['name'])->row('project', $record['project']['name'])->row('time', $record['minutes'], 'duration')
@@ -129,7 +124,7 @@ final class DeleteRecord extends WriteTool
         return $card;
     }
 
-    /** Whether a transaction moved the money of a loan and still counts. False too while loans are switched off and nobody can tell. */
+    /** Whether a transaction moved the money of a loan and still counts. False too while loans are switched off: then only the API knows, and refuses. */
     private static function hasMoney(string $id, InnerApi $api): bool
     {
         try {

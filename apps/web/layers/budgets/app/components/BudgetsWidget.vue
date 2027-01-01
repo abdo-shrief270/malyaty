@@ -23,7 +23,10 @@ const projects = useScopeNames('project', idsOf('project'))
 const costCenters = useScopeNames('cost_center', idsOf('cost_center'))
 
 const rows = computed(() =>
-  (data.value?.rows ?? []).map((row) => {
+  (data.value?.rows ?? []).flatMap((row) => {
+    // Who may not see projects or cost centers, or has them switched off, gets no row without a name.
+    if (row.type === 'project' && !can('projects.view')) return []
+    if (row.type === 'cost_center' && !can('cost_centers.view')) return []
     const name = row.category?.name ?? (row.type === 'budget_group' ? t(`budgets.groups.${row.id as BudgetGroupKey}`) : row.type === 'cost_center' ? (costCenters.nameOf(row.id) ?? t('budgets.cost_centers.unnamed')) : (projects.nameOf(row.id) ?? t('budgets.projects.unnamed')))
     const isSavings = row.type === 'budget_group' && row.id === 'savings'
     const standing = isSavings ? 'fine' : standingOf(row, row.thresholds_passed)
