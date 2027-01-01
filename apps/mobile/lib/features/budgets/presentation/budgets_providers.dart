@@ -101,7 +101,10 @@ class MonthLoader extends WorkLoader<Loaded<MonthPlan>> {
     ...status,
     'budgets': [
       for (final item in asJsonList(status['budgets']))
-        {...item, 'budget': {...asJson(item['budget'])}..remove('can')},
+        {
+          ...item,
+          'budget': {...asJson(item['budget'])}..remove('can'),
+        },
     ],
   };
 
@@ -117,8 +120,9 @@ class MonthLoader extends WorkLoader<Loaded<MonthPlan>> {
   Loaded<MonthPlan> asLast(Loaded<MonthPlan> value) => (value: value.value, stale: true);
 }
 
-final monthLoaderProvider = AsyncNotifierProvider.autoDispose
-    .family<MonthLoader, Owned<Loaded<MonthPlan>>, String>(MonthLoader.new);
+final monthLoaderProvider = AsyncNotifierProvider.autoDispose.family<MonthLoader, Owned<Loaded<MonthPlan>>, String>(
+  MonthLoader.new,
+);
 
 final monthPlanProvider = Provider.autoDispose.family<AsyncValue<Loaded<MonthPlan>>, String>(
   (ref, month) => onlyOf(ref.watch(monthLoaderProvider(month)), ref.watch(workOwnerProvider)),

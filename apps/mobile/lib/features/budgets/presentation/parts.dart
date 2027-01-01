@@ -8,6 +8,7 @@ import '../../../core/api/api_failure.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../categories/categories_feature.dart' show CategoryIcon;
 import '../../projects/projects_feature.dart' show WorkProgress;
 import '../../transactions/transactions_feature.dart'
     show Named, TransactionQuery, TransactionStatus, TransactionType, isLost, maxEntryAmount, openTransactions;
@@ -58,9 +59,9 @@ void toTheTop(BuildContext context) {
   }
 }
 
-/// Opens what was spent between two days, in a category, without one, or on a project. Null when the member may not see
-/// transactions.
-VoidCallback? openSpent(
+/// The way to what was spent between two days: in a category, without one, or on a project. Null when the member may not
+/// see transactions.
+VoidCallback? spentLink(
   BuildContext context,
   WidgetRef ref,
   ({String from, String to}) days, {
@@ -284,24 +285,50 @@ class SpentRows extends ConsumerWidget {
         MergeSemantics(
           child: InkWell(
             key: ValueKey('spent-${category?.id ?? 'none'}'),
-            onTap: days == null ? null : openSpent(context, ref, days!, category: category),
+            onTap: days == null ? null : spentLink(context, ref, days!, category: category),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppSpacing.touch),
-              child: PlanInset(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: _Ends(
-                      Text(category?.name ?? context.t('budgets.no_category'), style: AppText.body),
-                      MoneyText(amount),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: AppSpacing.cardPadding,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  spacing: AppSpacing.md,
+                  children: [
+                    CategoryIcon(icon: category?.icon, color: category?.color, size: 32),
+                    Expanded(
+                      child: _Ends(
+                        Text(category?.name ?? context.t('budgets.no_category'), style: AppText.body),
+                        MoneyText(amount),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
     ],
+  );
+}
+
+/// Above a button that is safe to press again: nobody knows whether the first try was saved.
+class UnsureLine extends StatelessWidget {
+  const UnsureLine(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.md),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        message,
+        key: const Key('unsure'),
+        style: AppText.body.copyWith(color: AppColors.attention),
+      ),
+    ),
   );
 }

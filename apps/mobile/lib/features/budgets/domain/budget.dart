@@ -208,8 +208,7 @@ typedef BudgetMonth = ({Budget budget, Usage usage});
 typedef Spent = ({PlanCategory? category, Money amount});
 
 List<Spent> _spent(Object? json) => [
-  for (final item in asJsonList(json))
-    (category: PlanCategory.orNull(item['category']), amount: _money(item['spent'])),
+  for (final item in asJsonList(json)) (category: PlanCategory.orNull(item['category']), amount: _money(item['spent'])),
 ];
 
 /// One of the three parts of the income in a month.

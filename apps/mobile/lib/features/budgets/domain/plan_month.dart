@@ -14,8 +14,7 @@ String addMonths(String month, int count) {
 }
 
 /// Its first and its last day.
-({String from, String to}) daysOf(String month) =>
-    (from: '$month-01', to: addDays('${addMonths(month, 1)}-01', -1));
+({String from, String to}) daysOf(String month) => (from: '$month-01', to: addDays('${addMonths(month, 1)}-01', -1));
 
 /// Where a month stands beside the one that runs.
 enum MonthIs {

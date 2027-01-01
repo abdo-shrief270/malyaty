@@ -9,7 +9,8 @@ const budgetsEn = <String, String>{
   'budgets.empty_member': 'This workspace has no spending plan yet.',
   'budgets.none_then': 'There was no plan in {month}.',
   'budgets.other_way': 'The plan in {month} was: {way}.',
-  'budgets.own_numbers': 'You see what is shared and what is in your own private accounts, so another member can see other numbers.',
+  'budgets.own_numbers':
+      'You see what is shared and what is in your own private accounts, so another member can see other numbers.',
   'budgets.left': '{amount} left',
   'budgets.over': '{amount} over',
   'budgets.all_used': 'All used',
@@ -28,9 +29,11 @@ const budgetsEn = <String, String>{
   'budgets.groups.wants': 'Wants',
   'budgets.groups.savings': 'Savings',
   'budgets.ways.category_limit.title': 'A limit for each category',
-  'budgets.ways.category_limit.text': 'Set the most you want to spend on food, transport and the rest. You are told when you get close.',
+  'budgets.ways.category_limit.text':
+      'Set the most you want to spend on food, transport and the rest. You are told when you get close.',
   'budgets.ways.envelope.title': 'Envelopes',
-  'budgets.ways.envelope.text': 'Share out the money you received this month. What is left in an envelope can stay for next month.',
+  'budgets.ways.envelope.text':
+      'Share out the money you received this month. What is left in an envelope can stay for next month.',
   'budgets.ways.percentage.title': 'Needs, wants, savings',
   'budgets.ways.percentage.text': 'Split your income by percent, such as 50, 30 and 20.',
   'budgets.limits.title': 'By category',
@@ -68,7 +71,8 @@ const budgetsEn = <String, String>{
   'budgets.envelopes.then_left': 'Then {amount} is still to share out',
   'budgets.envelopes.more_than_there': 'This is {amount} more than there is to share out',
   'budgets.envelopes.without': 'Spent without an envelope',
-  'budgets.envelopes.without_text': 'You spent {amount} in categories without an envelope. It is taken from what you share out the month after.',
+  'budgets.envelopes.without_text':
+      'You spent {amount} in categories without an envelope. It is taken from what you share out the month after.',
   'budgets.percent.received': 'You received',
   'budgets.percent.about': 'here is where it goes this month',
   'budgets.percent.ahead': '{month} has not begun yet.',
@@ -83,7 +87,8 @@ const budgetsEn = <String, String>{
   'budgets.percent.without': 'In none of the three',
   'budgets.percent.without_text': 'You spent {amount} in categories that are not marked as needs or wants.',
   'budgets.percent.choose_groups': 'Mark them in categories',
-  'budgets.percent.unconverted': 'You also put money aside in currencies without a rate for that day, so it is not counted here: {currencies}.',
+  'budgets.percent.unconverted':
+      'You also put money aside in currencies without a rate for that day, so it is not counted here: {currencies}.',
   'budgets.alerts.title': 'Alerts',
   'budgets.alerts.near': 'Tell me at 80%',
   'budgets.alerts.used': 'Tell me when it is all used',
@@ -109,9 +114,11 @@ const budgetsEn = <String, String>{
   'budgets.projects.to': 'Last day',
   'budgets.projects.days_order': 'The last day cannot be before the first one.',
   'budgets.projects.from_now': 'A new amount counts from this month on. Earlier months stay as they were.',
-  'budgets.projects.unsure_new': 'No answer came back, so the limit may have been saved. Save again: if it is there, it is not added twice.',
+  'budgets.projects.unsure_new':
+      'No answer came back, so the limit may have been saved. Save again: if it is there, it is not added twice.',
   'budgets.projects.remove_title': 'Delete this limit?',
-  'budgets.projects.remove_text': 'The limit ends with this month. Earlier months stay as they were, and no transaction changes.',
+  'budgets.projects.remove_text':
+      'The limit ends with this month. Earlier months stay as they were, and no transaction changes.',
   'budgets.projects.removed': 'The limit was deleted.',
   'budgets.projects.pick_project': 'Choose a project',
   'budgets.projects.pick_day': 'Choose a day',
@@ -129,7 +136,8 @@ const budgetsEn = <String, String>{
   'budgets.setup.add': 'Add a category',
   'budgets.setup.take_out': 'Take out {name}',
   'budgets.setup.bring_back': 'Bring back',
-  'budgets.setup.limits_out': 'When you save, the limits of these end from this month on. Earlier months stay as they were.',
+  'budgets.setup.limits_out':
+      'When you save, the limits of these end from this month on. Earlier months stay as they were.',
   'budgets.setup.envelopes_out': "When you save, this month's money of these goes back to what you share out. An envelope from an earlier month stays, empty.",
   'budgets.setup.stays': 'What is left in an envelope stays for next month',
   'budgets.setup.received': 'You received {amount} this month',
@@ -155,9 +163,11 @@ const budgetsEn = <String, String>{
   'budgets.widget.over_income': 'More than your income by',
   'budgets.widget.empty': 'Plan what you spend each month.',
   'budgets.widget.no_rows': 'You have set no limits yet.',
-  'budgets.error.mode': 'The workspace plans in another way now, and this belongs to a different one. Go back to see the present plan.',
+  'budgets.error.mode':
+      'The workspace plans in another way now, and this belongs to a different one. Go back to see the present plan.',
   'budgets.error.exists': 'There is a limit for this in that time already. Change it instead.',
-  'budgets.error.limit_reached': 'There are 500 limits for projects and cost centers, and that is the most there can be. Delete one first.',
+  'budgets.error.limit_reached':
+      'There are 500 limits for projects and cost centers, and that is the most there can be. Delete one first.',
   'activity.action.budget.created': 'Set a spending limit',
   'activity.action.budget.updated': 'Changed a spending limit',
   'activity.action.budget.deleted': 'Deleted a spending limit',

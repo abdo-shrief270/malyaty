@@ -130,7 +130,8 @@ const budgetsAr = <String, String>{
   'budgets.setup.take_out': 'أزل {name}',
   'budgets.setup.bring_back': 'أعده',
   'budgets.setup.limits_out': 'ينتهي حد هذه التصنيفات من هذا الشهر عندما تحفظ. تبقى الشهور السابقة كما كانت.',
-  'budgets.setup.envelopes_out': 'عندما تحفظ، يعود مال هذه الأظرف لهذا الشهر إلى ما توزّعه. الظرف الذي بدأ في شهر سابق يبقى فارغًا.',
+  'budgets.setup.envelopes_out':
+      'عندما تحفظ، يعود مال هذه الأظرف لهذا الشهر إلى ما توزّعه. الظرف الذي بدأ في شهر سابق يبقى فارغًا.',
   'budgets.setup.stays': 'ما يبقى في الظرف ينتقل إلى الشهر التالي',
   'budgets.setup.received': 'استلمت {amount} هذا الشهر',
   'budgets.setup.percent_of': '{name}، نسبة مئوية من دخلك',

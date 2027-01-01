@@ -24,8 +24,7 @@ class BudgetsApi {
   }
 
   /// The plan of [month] (`YYYY-MM`), or of the one that runs, as the API sent it.
-  Future<Json> statusRaw([String? month]) async =>
-      _month(await _api.get('/budgets/status', query: {'month': month}));
+  Future<Json> statusRaw([String? month]) async => _month(await _api.get('/budgets/status', query: {'month': month}));
 
   Future<Json> envelopesRaw([String? month]) async => _month(await _api.get('/envelopes', query: {'month': month}));
 

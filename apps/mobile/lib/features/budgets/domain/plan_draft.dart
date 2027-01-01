@@ -201,9 +201,7 @@ class PlanDraft {
       for (final Category category in main)
         if (lastMonth?.containsKey(category.id) ?? false) category,
     ];
-    return [
-      for (final category in spent.isEmpty ? main.take(6) : spent) PlanRow(category: PlanCategory.of(category)),
-    ];
+    return [for (final category in spent.isEmpty ? main.take(6) : spent) PlanRow(category: PlanCategory.of(category))];
   }
 
   /// Takes over what the API says about the month, but no row.
@@ -276,7 +274,9 @@ class PlanDraft {
 
   // --- What it comes to
 
-  Map<BudgetGroup, int?> get percents => {for (final group in BudgetGroup.values) group: readWholePercent(targets[group]!)};
+  Map<BudgetGroup, int?> get percents => {
+    for (final group in BudgetGroup.values) group: readWholePercent(targets[group]!),
+  };
 
   int get percentSum => percents.values.fold(0, (sum, percent) => sum + (percent ?? 0));
 
@@ -324,11 +324,7 @@ class PlanDraft {
   List<Json> get envelopeInputs => [
     for (final row in envelopes)
       if (row.amount case final amount? when amount != row.saved || (stays ?? row.rollover) != row.rollover)
-        {
-          'category_id': row.category.id,
-          'amount': Money(amount, currency).toJson(),
-          'rollover': stays ?? row.rollover,
-        },
+        {'category_id': row.category.id, 'amount': Money(amount, currency).toJson(), 'rollover': stays ?? row.rollover},
     for (final row in envelopesOut)
       if (row.saved != null) {'category_id': row.category.id, 'amount': null},
   ];
