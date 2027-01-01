@@ -108,6 +108,7 @@ class Feature {
     this.firstStep,
     this.welcome,
     this.onStart,
+    this.onReturn,
   });
 
   /// The module's folder name, for error messages.
@@ -145,6 +146,11 @@ class Feature {
   /// Runs once, right after the first frame of the app, also when nobody is signed in: for what an earlier run may have
   /// left on the phone. The capabilities are not there yet, so it asks the API for nothing and shows nothing.
   final void Function(WidgetRef ref)? onStart;
+
+  /// Somebody signed in comes back to the app after a while, with nothing typed that is not saved: for loading again
+  /// what may have changed elsewhere meanwhile. The capabilities load again by themselves, and with them what listens to
+  /// them. It may run behind the app lock, so it shows nothing.
+  final void Function(WidgetRef ref)? onReturn;
 }
 
 /// Everything the registered features bring, looked up by key.
@@ -154,6 +160,7 @@ class FeatureIndex {
       firstStep ??= feature.firstStep;
       welcome ??= feature.welcome;
       if (feature.onStart case final start?) starts.add(start);
+      if (feature.onReturn case final comeBack?) returns.add(comeBack);
       // The first registration of a key wins, so a later feature cannot take over an earlier one's screen.
       feature.screens.forEach((key, value) => _screens.putIfAbsent(key, () => value));
       feature.homeWidgets.forEach((key, value) => _homeWidgets.putIfAbsent(key, () => value));
@@ -187,6 +194,9 @@ class FeatureIndex {
 
   /// The features' [Feature.onStart], in the order of the registry.
   final starts = <void Function(WidgetRef ref)>[];
+
+  /// The features' [Feature.onReturn], in the order of the registry.
+  final returns = <void Function(WidgetRef ref)>[];
 
   /// The features' strings by language code, for the localisation delegate.
   final Map<String, Map<String, String>> strings = {};

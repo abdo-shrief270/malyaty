@@ -202,13 +202,13 @@ const preview = shallowRef<SchedulePreview | null>(null)
 const refusal = ref<string | null>(null)
 const previewOf = computed(() => {
   if (isFixed.value || problems.value.interval || problems.value.day || problems.value.ends_on || problems.value.times) return ''
-  if (!planKind.value) return JSON.stringify(schedule.value)
+  if (!planKind.value) return JSON.stringify({ asked: schedule.value, kept: keepsDays.value ? props.item!.schedule : null })
   if (Object.values(plan.problems.value).some(Boolean)) return ''
   // `null` says no fee, which a preview has no word for.
   const { fee, amount, ...terms } = planTerms(planKind.value, draft, currency.value)
   const whatFor = plan.takesPurchase.value ? { purchase_id: draft.purchase!.id } : amount ? { amount } : {}
   const body: PreviewInput = { ...schedule.value, kind: planKind.value, ...whatFor, ...terms, ...(fee ? { fee } : {}) }
-  return JSON.stringify(body)
+  return JSON.stringify({ asked: body, kept: null })
 })
 /** What all payments come to, where that is known: the last one takes what the others leave over. */
 const whole = computed(() => {
@@ -226,9 +226,10 @@ watch(
     refusal.value = null
     if (!body) return void (preview.value = null)
     timer = window.setTimeout(async () => {
+      const { asked, kept } = JSON.parse(body) as { asked: PreviewInput; kept: ScheduledItem['schedule'] | null }
       try {
-        const answer = await api.post<ApiData<SchedulePreview>>('/scheduled-items/preview', JSON.parse(body))
-        if (ask === asks) preview.value = answer.data
+        const answer = await api.post<ApiData<SchedulePreview>>('/scheduled-items/preview', asked)
+        if (ask === asks) preview.value = kept ? restOf(answer.data, kept) : answer.data
       } catch (cause) {
         if (ask !== asks) return
         // It only helps: without an answer the form is just as good. That there are no such payments is worth a word.

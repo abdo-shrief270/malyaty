@@ -162,7 +162,7 @@ async function remove(): Promise<void> {
         </template>
       </UiPageHeader>
 
-      <UiNotice v-if="isReady && !isDraft" kind="positive" data-testid="invoice-ready">
+      <UiNotice v-if="isReady && !isDraft && shown.status !== 'void'" kind="positive" data-testid="invoice-ready">
         {{ t('invoices.send.ready', { number: isolate(shown.number) }) }}
         <template #action><UiButton size="sm" icon="download" :loading="pdf.isOpening.value" data-testid="ready-pdf" @click="pdf.open(shown)">{{ t('invoices.send.open_pdf') }}</UiButton></template>
       </UiNotice>

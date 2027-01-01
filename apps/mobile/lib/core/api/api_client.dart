@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File, FileSystemException;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -24,6 +25,15 @@ class UploadFile {
 
   /// The name of the form field.
   final String field;
+
+  /// What is in it, for a picture that has to be made smaller first. Throws a [FileFailure] when it is gone.
+  Future<Uint8List> read() async {
+    try {
+      return _bytes ?? await File(_path!).readAsBytes();
+    } on FileSystemException {
+      throw const FileFailure();
+    }
+  }
 
   Future<http.MultipartFile> _part() async => _bytes != null
       ? http.MultipartFile.fromBytes(field, _bytes, filename: name)
@@ -125,15 +135,17 @@ class ApiClient {
 
   Future<Json> delete(String path, {bool workspace = true}) => _send('DELETE', path, workspace: workspace);
 
-  /// Sends [files] and [fields] as `multipart/form-data` (`POST /attachments`, `POST /imports`).
+  /// Sends [files] and [fields] as `multipart/form-data` (`POST /attachments`, `POST /imports`). [method] is `PUT` where
+  /// the file takes the place of the one that is there (`PUT /invoice-settings/logo`).
   Future<Json> upload(
     String path, {
     required List<UploadFile> files,
     Map<String, String> fields = const {},
     bool workspace = true,
     IdempotencyKey? idempotency,
+    String method = 'POST',
   }) async {
-    final request = http.MultipartRequest('POST', _uri(path, const {}));
+    final request = http.MultipartRequest(method, _uri(path, const {}));
     final token = _addHeaders(request, workspace: workspace);
     request.fields.addAll(fields);
     if (idempotency != null) {

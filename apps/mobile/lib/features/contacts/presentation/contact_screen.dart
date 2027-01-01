@@ -124,7 +124,10 @@ class _ContactPageState extends ConsumerState<_ContactPage> {
     ref.listen(contactProvider(widget.id), (before, now) {
       // Deleted by somebody else: the lists behind this screen still name it.
       if (now.error is NotFoundFailure && before?.error is! NotFoundFailure) {
-        ref.read(contactsChangesProvider.notifier).gone(widget.id);
+        // Not while the providers are at it: the same answer may be loading the lists again right now.
+        scheduleMicrotask(() {
+          if (mounted) ref.read(contactsChangesProvider.notifier).gone(widget.id);
+        });
       }
     });
     final loaded = ref.watch(contactProvider(widget.id));

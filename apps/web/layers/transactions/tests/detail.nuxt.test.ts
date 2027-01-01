@@ -83,11 +83,22 @@ describe('what it shows', () => {
     expect(view.text('worth')).toContain('1 EGP = 0.0205 USD')
   })
 
-  it('says why it was cancelled, where it came from, and what holds it', async () => {
-    const view = await openPage(of(ids.twice), only({ ...find(ids.twice), source: 'template', in_use_by: { module: 'budgets', message: 'A plan needs it.' } }))
+  const held = { in_use_by: { module: 'dues', message: 'It pays an amount owed. Cancel it first.' } }
+  it('says what holds it', async () => {
+    const view = await openPage(of(ids.lunch), only({ ...find(ids.lunch), ...held }))
+    expect(view.text('in-use')).toBe('It pays an amount owed. Cancel it first.')
+  })
+
+  it('says nothing of it once it is cancelled', async () => {
+    const view = await openPage(of(ids.twice), only({ ...find(ids.twice), ...held }))
+    expect(view.text('void-reason')).toContain('Recorded twice')
+    expect(view.has('in-use')).toBe(false)
+  })
+
+  it('says why it was cancelled, and where it came from', async () => {
+    const view = await openPage(of(ids.twice), only({ ...find(ids.twice), source: 'template' }))
     expect(view.text('void-reason')).toContain('Recorded twice')
     expect(view.text('source')).toBe('From a template')
-    expect(view.text('in-use')).toBe('A plan needs it.')
     expect(view.has('do-void')).toBe(false)
     expect(view.has('do-post')).toBe(false)
   })

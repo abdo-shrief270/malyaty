@@ -46,6 +46,15 @@ class DraftPart {
   /// The part had a note when the form opened: an empty one takes it off.
   final bool hadNote;
 
+  /// The project it is for, as far as somebody [saysProject]: until then the request says nothing about it.
+  String? projectId;
+  bool saysProject = false;
+
+  void setProject(String? id) {
+    projectId = id;
+    saysProject = true;
+  }
+
   /// Between "spent" and "received" the categories differ. Each keeps its own, so that switching back brings it back.
   final Map<CategoryKind, EntryCategory> categories = {};
 }
@@ -69,11 +78,14 @@ class EntryDraft {
     final parts = [
       for (final line in entry.lines)
         DraftPart(
-          id: line.id,
-          amount: entry.isSplit ? line.amount : null,
-          note: line.note ?? '',
-          hadNote: line.note != null,
-        )..categories.addAll({if (kind != null && line.category != null) kind: line.category!}),
+            id: line.id,
+            amount: entry.isSplit ? line.amount : null,
+            note: line.note ?? '',
+            hadNote: line.note != null,
+          )
+          ..categories.addAll({if (kind != null && line.category != null) kind: line.category!})
+          ..projectId = line.projectId
+          ..saysProject = line.projectId != null,
     ];
     final isTransfer = entry.isTransfer;
     return EntryDraft(type: entry.type, parts: parts.isEmpty ? null : parts, tags: entry.tags)
@@ -197,6 +209,7 @@ class EntryDraft {
       'category_id': categoryOf(part)?.id,
       if (isSplit) 'amount': part.amount?.toJson(),
       if (note.isNotEmpty || part.hadNote) 'note': note.isEmpty ? null : note,
+      if (part.saysProject) 'project_id': part.projectId,
     };
   }
 
@@ -225,19 +238,22 @@ class EntryDraft {
     return changes;
   }
 
-  /// The content of a template: no day, no rate and no status.
+  /// The projects its parts are for. More than one when they differ, and null among them for a part without one.
+  Set<String?> get projectIds => isTransfer ? const {} : {for (final part in parts) part.projectId};
+
+  /// The content of a template: no day, no rate, no status, and no project, for it is used for one after the other.
   Json template() => {
     'type': type.name,
     for (final MapEntry(:key, :value) in fields(base: '').entries)
-      if (!const {'type', 'occurred_on', 'fx_typed'}.contains(key) &&
-          !_saysNothing(value) &&
-          !(key == 'lines' && !isSplit && _isBlank((value! as List).first)))
-        key: key == 'lines' ? [for (final line in value! as List) _withoutId(line as Json)] : value,
+      if (!const {'type', 'occurred_on', 'fx_typed', 'lines'}.contains(key) && !_saysNothing(value)) key: value,
+    if (!isTransfer)
+      if ([for (final part in parts) _forTemplate(_line(part))] case final lines when isSplit || lines.first.isNotEmpty)
+        'lines': lines,
   };
 
-  static Json _withoutId(Json line) => {
+  static Json _forTemplate(Json line) => {
     for (final MapEntry(:key, :value) in line.entries)
-      if (key != 'id' && value != null) key: value,
+      if (!const {'id', 'project_id'}.contains(key) && value != null) key: value,
   };
 
   /// Whether anything is different, for the question about leaving.

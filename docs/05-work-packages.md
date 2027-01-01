@@ -143,9 +143,9 @@ All depend only on Wave 1, except 202, which also follows 201 because
 certificate and deposit payouts are scheduled items. The rest can be in
 progress together (within the concurrency limit).
 
-Of 201 the API is built except for reminders, and the web for salaries, other
-income, expenses, subscriptions and variable bills. The API of 202 and 205 is
-built. The web for the rest and the mobile screens are not.
+Of 201 the API is built except for reminders, and the web and the phone app for
+salaries, other income, expenses, subscriptions and variable bills. The API of
+202 and 205 is built. The rest of their screens is not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|

@@ -261,6 +261,29 @@ void main() {
       }
     });
 
+    testWidgets('leads to the record it came from where a feature knows the way and the member may see it', (
+      tester,
+    ) async {
+      for (final (permission, leads) in [('dues.view', true), ('nothing.view', false)]) {
+        final h = ContactsHarness();
+        h.owed = [dueJson('d9', kind: 'other', origin: 'fixture')];
+        h.knowsDue('d9');
+        final opened = <String>[];
+        h.container.read(dueOriginsProvider.notifier).add('fixture', (
+          labelKey: 'dues.kind.invoice',
+          permission: permission,
+          open: (_, id) => opened.add(id),
+        ));
+        await h.start(tester, (c) => openDue(c, 'd9'));
+        final way = find.descendant(of: byKey('due-origin'), matching: find.byType(TextButton));
+        expect(way, leads ? findsOneWidget : findsNothing);
+        if (!leads) continue;
+        await tester.tap(way);
+        expect(opened, ['o1']);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     for (final (status, direction, sentence) in [
       ('settled', 'receivable', 'dues.you_got'),
       ('cancelled', 'receivable', 'dues.you_got'),

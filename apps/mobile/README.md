@@ -85,6 +85,7 @@ user picks another) and `LOCK_MAX_ATTEMPTS` (wrong PINs before the user is signe
      firstStep: (_) => const FirstBalancesScreen(),                 // rarely: what a new workspace fills in first
      welcome: (_) => const WelcomeScreen(),                         // rarely: the first page without a workspace
      onStart: (ref) => ref.read(oldReportsProvider),                // rarely: what an earlier run left on the phone
+     onReturn: (ref) => ref.invalidate(notificationsProvider),      // rarely: what changed while the app was away
    );
    ```
 
@@ -106,9 +107,14 @@ there. It is for cleaning up what an earlier run may have left on the phone, and
 its own screens (`transactions` gives accounts and contacts their links, so that neither imports it). It calls no API and
 shows nothing. `attachments` deletes with it the files it gave to other apps.
 
+`onReturn` runs when somebody signed in comes back to the app, at most once in five minutes and never while something
+typed is not saved. It loads again what may have changed elsewhere. The capabilities load again without it, and so does
+what follows `transactionChangesProvider`, such as most lists of the home page.
+
 Settings rows and header actions are not named by the capabilities: they show to every member who holds their
-`permission`, or to everybody without one. The API leaves a permission in the capabilities when its module is off, as
-on the web, so the screen behind such a row must still handle `403 module_disabled`.
+`permission`, or to everybody without one. The API leaves a permission in the capabilities when its module is off;
+`Capabilities.can` and `canProvider` say no then, as on the web. A module can be switched off by somebody else at any
+moment, so every screen must still handle `403 module_disabled`.
 
 Rules for a feature:
 
