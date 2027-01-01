@@ -23,7 +23,7 @@ export 'domain/transaction.dart'
         lastEntryDay,
         maxDescription,
         maxEntryAmount;
-export 'presentation/entry_form_screen.dart' show addTransaction;
+export 'presentation/entry_form_screen.dart' show addTransaction, moveMoneyInto;
 export 'presentation/entry_links.dart'
     show EntryHolder, EntryPart, EntrySplitter, entryHoldersProvider, entrySplitterProvider;
 export 'presentation/entry_projects.dart' show EntryProjects, entryProjectsDoorProvider;
@@ -45,6 +45,7 @@ export 'presentation/parts.dart'
         Segments,
         UnsureNotice,
         dayName,
+        entryTitle,
         isLost,
         mayBeRecorded,
         partError,

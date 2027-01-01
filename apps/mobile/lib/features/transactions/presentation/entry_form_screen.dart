@@ -41,6 +41,19 @@ Future<Transaction?> addTransaction(
   String? project,
 }) => _open(context, _Record(type: type, accountId: accountId, contact: contact, project: project));
 
+/// Opens the same form for money that is moved into the account [toId], such as what is to pay on a credit card. What
+/// arrives there starts as [amount] and can be changed. [title] stands over the form, and [about] says what it is for.
+Future<Transaction?> moveMoneyInto(
+  BuildContext context,
+  String toId, {
+  required Money? amount,
+  required String title,
+  required String? about,
+}) => _open(
+  context,
+  _Record(type: TransactionType.transfer, into: (id: toId, amount: amount, title: title, about: about)),
+);
+
 /// The same form filled with what [template] says, for one that has to be looked at before it can be recorded.
 Future<Transaction?> addFromTemplate(BuildContext context, Template template) =>
     _open(context, _Record(type: template.type, template: template));
@@ -67,13 +80,16 @@ sealed class _Purpose {
 }
 
 class _Record extends _Purpose {
-  const _Record({required this.type, this.accountId, this.contact, this.project, this.template});
+  const _Record({required this.type, this.accountId, this.contact, this.project, this.template, this.into});
 
   final TransactionType type;
   final String? accountId;
   final Named? contact;
   final String? project;
   final Template? template;
+
+  /// Where a transfer goes, with what arrives there.
+  final ({String id, Money? amount, String title, String? about})? into;
 }
 
 class _Change extends _Purpose {
@@ -136,6 +152,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// Something was typed as an amount or a rate, also when it is none yet.
   bool _touched = false;
 
+  /// The account the money goes into was looked up.
+  bool _intoSettled = false;
+
   /// What was picked by hand is not replaced once the accounts are there.
   bool _accountPicked = false;
   String? _rateProblem;
@@ -158,6 +177,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   _Purpose get _purpose => widget.purpose;
   bool get _isTemplate => _purpose is _MakeTemplate;
   bool get _isNew => _purpose is _Record;
+  ({String id, Money? amount, String title, String? about})? get _into => switch (_purpose) {
+    _Record(:final into) => into,
+    _ => null,
+  };
   Template? get _template => switch (_purpose) {
     _MakeTemplate(:final template) || _Record(:final template) => template,
     _Change() => null,
@@ -186,8 +209,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (_template == null) {
       switch (_purpose) {
         case _Record(:final type, :final contact, :final project):
-          _amountsShown = true;
+          _amountsShown = _amountsShown || _into?.amount == null;
           final draft = EntryDraft(type: type)
+            ..amount = _into?.amount
             ..contact = contact == null ? null : ContactSummary(id: contact.id, name: contact.name);
           if (project != null && ref.read(pickedProjectsProvider) != null) draft.parts.single.setProject(project);
           _begin(draft);
@@ -242,11 +266,25 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final draft = _draft;
     if (draft == null || !_isNew) return;
     final untouched = _signature == _start;
+    if (_into case final into? when !_intoSettled) {
+      _intoSettled = true;
+      if (accounts.find(into.id) case final account?) draft.to = DraftAccount.of(account);
+      if (into.amount case final amount?
+          when !accounts.inUse.any((account) => account.id != into.id && account.currency == amount.currency)) {
+        // It can only come from another currency: this is what arrives, and nobody knows yet what leaves.
+        draft
+          ..amount = null
+          ..received = amount;
+        _openCurrency = null;
+        _amountsShown = true;
+        _filled++;
+      }
+    }
     if (draft.account == null && !_accountPicked && _template == null) {
       final wanted = accounts.find((_purpose as _Record).accountId);
       final fitting = [
         for (final account in accounts.inUse)
-          if (_openCurrency == null || account.currency == _openCurrency) account,
+          if (account.id != _into?.id && (_openCurrency == null || account.currency == _openCurrency)) account,
       ];
       final account = fitting.contains(wanted) ? wanted : ref.read(lastAccountProvider).choose(fitting);
       if (account != null) draft.account = DraftAccount.of(account);
@@ -669,12 +707,14 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     });
     final accounts = ref.watch(accountsProvider);
     final draft = _draft;
-    final title = context.t(switch (_purpose) {
-      _Record() => 'transactions.add',
-      _Change() => 'transactions.edit',
-      _MakeTemplate(template: null) => 'templates.add',
-      _MakeTemplate() => 'templates.edit',
-    });
+    final title =
+        _into?.title ??
+        context.t(switch (_purpose) {
+          _Record() => 'transactions.add',
+          _Change() => 'transactions.edit',
+          _MakeTemplate(template: null) => 'templates.add',
+          _MakeTemplate() => 'templates.edit',
+        });
     if (draft == null) {
       return AppPage(
         title: title,
@@ -745,7 +785,11 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         NoticeCard(key: const Key('entry-kept'), icon: LucideIcons.link, message: entry.heldBy!),
         const SectionGap(),
       ],
-      if ((_purpose is! _Change || !draft.isTransfer) && !kept.contains(EntryPart.type)) ...[
+      if (_into?.about case final about?) ...[
+        NoticeCard(key: const Key('entry-about'), message: about),
+        const SectionGap(),
+      ],
+      if ((_purpose is! _Change || !draft.isTransfer) && _into == null && !kept.contains(EntryPart.type)) ...[
         Segments(
           choices: {for (final type in types) type: (key: 'type-${type.name}', label: typeName(strings, type))},
           selected: draft.type,
