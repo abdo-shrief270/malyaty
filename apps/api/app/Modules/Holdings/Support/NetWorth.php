@@ -98,6 +98,19 @@ final class NetWorth
     }
 
     /**
+     * The gold that had no price on one of the days.
+     *
+     * @param  list<Position>  $positions
+     * @return list<array{id: string, name: string}>
+     */
+    public static function withoutPrice(array $positions): array
+    {
+        $names = array_replace(...array_column($positions, 'withoutPrice'));
+
+        return array_map(fn (string $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($names), $names);
+    }
+
+    /**
      * What is not in it because the member has no right to see any of it.
      *
      * @return list<string>

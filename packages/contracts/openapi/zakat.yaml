@@ -99,7 +99,7 @@ paths:
       operationId: calculateZakat
       summary: Keep today's estimate as the zakat of the year
       description: >-
-        Needs `zakat.create`. Keeps the figures of today for `due_on` of `GET /zakat`, so that they can be paid and no longer move with the prices. Calculated again for the same day, it
+        Needs `zakat.create`. Keeps the figures of today for `due_on` of `GET /zakat`, so that they can be paid and no longer move with the prices. Calculated again for the same year, it
         takes the place of the one before while nothing was paid of it. Without a day in the profile it is for today.
       security: [{ session: [] }, { token: [] }]
       parameters:
@@ -112,7 +112,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
           description: >-
-            `zakat_has_payments`: something was paid of the one for this day already. `metal_price_missing`: no price of gold or silver is known, for the nisab or for gold that counts. `idempotency_in_progress`.
+            `zakat_has_payments`: something was paid of the one for this year already. `metal_price_missing`: no price of gold or silver is known, for the nisab or for gold that counts. `idempotency_in_progress`.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422":
           description: "`exchange_rate_missing`: something that counts cannot be converted, `details.currencies` says which. Choose that it does not count, or give a rate. `idempotency_key_reused`."
@@ -153,7 +153,7 @@ paths:
       summary: Record that zakat was paid, all of it or a part
       description: >-
         Needs `zakat.create` and `transactions.create`. Records an expense in the category "Zakat". It counts while that transaction is posted: cancelling it gives the amount back to `left`, and changing
-        its amount changes `paid`. Everybody who sees the account sees the expense, so choose a private account to keep it private.
+        its amount changes `paid`. Once its account is hidden from the caller, the payment stays as it was then. Everybody who sees the account sees the expense, so choose a private account to keep it private.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -252,9 +252,9 @@ components:
         rate_percent: { type: string, enum: ["2.5", "2.577"] }
         due: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Zero below the nisab. Null without one." }
         calendar: { $ref: "#/components/schemas/ZakatCalendar" }
-        due_on: { type: [string, "null"], format: date, description: "The day it is due. The last one that passed while it is not settled (not calculated, or calculated and not paid in full), or else the next one. One that passed more than 30 days before the profile was made is not asked for. Null without `hawl_starts_on`." }
+        due_on: { type: [string, "null"], format: date, description: "The day it is due. The last one that passed while it is not settled (not calculated, or calculated and not paid in full), or else the next one. One that passed more than 30 days before the profile was made is not asked for. When nothing was due it stays for 30 days, so that it can be calculated again. Null without `hawl_starts_on`." }
         due_on_hijri: { anyOf: [{ $ref: "#/components/schemas/HijriDate" }, { type: "null" }], description: Also with the gregorian calendar. }
-        calculation: { anyOf: [{ $ref: "#/components/schemas/ZakatCalculation" }, { type: "null" }], description: "The one that is kept for `due_on`, with what is left to pay. Without a day, the latest one." }
+        calculation: { anyOf: [{ $ref: "#/components/schemas/ZakatCalculation" }, { type: "null" }], description: "The one that is kept for the year that ends on `due_on`, with what is left to pay. Its own `due_on` is another day when the calendar or the day the year began was changed since. Without a day, the latest one." }
         missing_currencies: { type: array, items: { type: string }, description: Currencies without a rate. What is in them is not counted. }
         without_price: { type: array, items: { type: object, required: [id, name], additionalProperties: false, properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } } }, description: Gold that is not counted because no price is known. }
     ZakatProfile:
@@ -269,7 +269,7 @@ components:
         hawl_starts_on_hijri: { anyOf: [{ $ref: "#/components/schemas/HijriDate" }, { type: "null" }] }
         choices:
           type: array
-          description: Everything that can count or be taken off and is worth something, accounts first, then holdings, dues, and loans and instalments.
+          description: Everything that can count or be taken off and is worth something, or that the caller chose about, accounts first, then holdings, dues, and loans and instalments.
           items:
             type: object
             required: [type, id, name, kind, amount, is_deducted, counts, by_default]
@@ -279,7 +279,7 @@ components:
               id: { $ref: "#/components/schemas/Ulid" }
               name: { type: string }
               kind: { type: string, description: "The type of the account or the holding, the direction of the due, or the kind of the scheduled item." }
-              amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Above zero, in the currency of the workspace. Null without a rate or a price." }
+              amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Not below zero, in the currency of the workspace. Null without a rate or a price." }
               is_deducted: { type: boolean, description: True for what is owed. }
               counts: { type: boolean, description: Whether it is part of the estimate now. }
               by_default: { type: boolean, description: Whether it would be without a choice. }

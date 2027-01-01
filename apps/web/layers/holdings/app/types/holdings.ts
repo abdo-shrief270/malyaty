@@ -28,7 +28,7 @@ export interface HoldingPayout {
   next_on: string | null
   /** Null when none was chosen, and when it is hidden from the caller. */
   account: { id: string; name: string } | null
-  status: 'planned' | 'not_planned' | 'incomplete' | 'module_off'
+  status: 'planned' | 'not_planned' | 'incomplete' | 'module_off' | 'ended'
   scheduled_item_id: string | null
 }
 
@@ -112,7 +112,7 @@ export interface OwnedLine {
 }
 
 export interface OwedLine {
-  /** `account`, `due`, `more`, or the key of another module. */
+  /** `account`, `due`, `scheduled` (a loan or something paid in parts), `more`, or one that is not known here. */
   kind: string
   id: string | null
   name: string | null
@@ -124,6 +124,9 @@ export interface OwedLine {
   amount: Money
 }
 
+/** What a role may not show somebody. */
+export type WorthPart = 'accounts' | 'dues' | 'scheduled'
+
 export interface NetWorth {
   on: string
   net: Money
@@ -134,12 +137,12 @@ export interface NetWorth {
   owes: OwedLine[]
   missing_currencies: string[]
   without_price: { id: string; name: string }[]
-  leaves_out: ('accounts' | 'dues')[]
+  leaves_out: WorthPart[]
 }
 
 export interface NetWorthHistory {
   data: NetWorthPoint[]
-  meta: { currency: string; missing_currencies: string[] }
+  meta: { currency: string; missing_currencies: string[]; without_price: { id: string; name: string }[] }
 }
 
 /** The widget `net_worth`. */
@@ -150,4 +153,5 @@ export interface NetWorthWidgetData {
   change: NetWorthChange | null
   points: NetWorthPoint[]
   missing_currencies: string[]
+  without_price: { id: string; name: string }[]
 }

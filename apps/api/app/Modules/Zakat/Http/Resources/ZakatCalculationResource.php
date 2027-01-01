@@ -2,7 +2,7 @@
 
 namespace App\Modules\Zakat\Http\Resources;
 
-use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Kernel\Money\Money;
 use App\Modules\Zakat\Models\ZakatCalculation;
 use App\Modules\Zakat\Models\ZakatPayment;
 use App\Modules\Zakat\Support\HijriDate;
@@ -53,7 +53,7 @@ final class ZakatCalculationResource extends JsonResource
             'counted' => $lines($this->breakdown['counted']),
             'deducted' => $lines($this->breakdown['deducted']),
             'payments' => $calculation->payments->filter(fn (ZakatPayment $payment): bool => $payment->stands())
-                ->sortBy([fn (ZakatPayment $a, ZakatPayment $b): int => [$b->transaction->occurred_on, $b->id] <=> [$a->transaction->occurred_on, $a->id]])
+                ->sortBy([fn (ZakatPayment $a, ZakatPayment $b): int => [$b->known()['paid_on'], $b->id] <=> [$a->known()['paid_on'], $a->id]])
                 ->map(fn (ZakatPayment $payment): array => self::payment($payment, $calculation))->values()->all(),
             'created_at' => $this->created_at->toIso8601ZuluString(),
         ];
@@ -64,18 +64,17 @@ final class ZakatCalculationResource extends JsonResource
      */
     private static function payment(ZakatPayment $payment, ZakatCalculation $calculation): array
     {
-        $transaction = $payment->transaction;
-        // Its account can be somebody's private one by now.
-        $isSeen = $transaction->isVisibleTo((string) app(WorkspaceContext::class)->userId());
+        $known = $payment->known();
+        $isSeen = $payment->isSeen();
 
         return [
             'id' => $payment->id,
-            'amount' => $transaction->amount,
-            'base' => $calculation->money($transaction->base_amount),
-            'paid_on' => $transaction->occurred_on,
+            'amount' => Money::of($known['amount'], $known['currency']),
+            'base' => $calculation->money($known['base_amount']),
+            'paid_on' => $known['paid_on'],
             'counts' => $payment->counts(),
-            'account' => $isSeen ? $transaction->account->only(['id', 'name']) : null,
-            'transaction_id' => $isSeen ? $transaction->id : null,
+            'account' => $isSeen ? $payment->transaction->account->only(['id', 'name']) : null,
+            'transaction_id' => $isSeen ? $payment->transaction_id : null,
         ];
     }
 }

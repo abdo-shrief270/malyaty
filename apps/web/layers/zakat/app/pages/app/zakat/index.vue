@@ -36,9 +36,10 @@ const notBefore = computed(() => fixed.value?.id ?? (now.value?.calculation?.pay
 
 const hero = computed(() => (fixed.value && !fixed.value.is_paid ? openZakat(fixed.value) : (fixed.value?.due ?? now.value?.due ?? null)))
 const when = computed(() => {
-  const on = now.value?.due_on
-  if (!on) return null
-  const date = both(on, { calendar: now.value!.calendar, hijri: now.value!.due_on_hijri })
+  // What is fixed keeps the day and the calendar it was worked out with.
+  const { due_on: on, calendar, due_on_hijri: hijri } = (now.value?.due_on && fixed.value) || now.value || {}
+  if (!on || !calendar) return null
+  const date = both(on, { calendar, hijri: hijri ?? null })
   return t(on < today.value ? 'zakat.was_due' : 'zakat.due', { date })
 })
 const story = computed(() => {

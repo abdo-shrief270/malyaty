@@ -7,7 +7,7 @@ defineProps<{ widgetKey?: string; size?: string }>()
 const { t } = useI18n()
 const localePath = useLocalePath()
 const api = useWorkspaceApi()
-const { changed } = useHoldingText()
+const { changed, goldNames } = useHoldingText()
 
 const widget = useRecord(async () => {
   const { widgets } = await api.get<{ widgets: { key: string; data: NetWorthWidgetData | null }[] }>('/dashboard', { query: { keys: 'net_worth' } })
@@ -15,7 +15,7 @@ const widget = useRecord(async () => {
   if (!data) throw new Error('The dashboard has no data for this widget.')
   return data
 })
-const isNothing = computed(() => !widget.data.value?.assets.amount && !widget.data.value?.liabilities.amount)
+const isNothing = computed(() => !widget.data.value?.assets.amount && !widget.data.value?.liabilities.amount && !widget.data.value?.without_price.length)
 </script>
 
 <template>
@@ -32,6 +32,7 @@ const isNothing = computed(() => !widget.data.value?.assets.amount && !widget.da
         </div>
         <WorthChart v-if="widget.data.value.points.length > 1" plain label="" :points="widget.data.value.points.map((point) => ({ on: point.on, amount: point.net.amount }))" :currency="widget.data.value.net.currency" />
         <p v-if="widget.data.value.missing_currencies.length" class="text-caption text-muted">{{ t('worth.missing.currency', { currencies: widget.data.value.missing_currencies.join(t('worth.comma')) }) }}</p>
+        <p v-if="widget.data.value.without_price.length" class="text-caption text-muted" data-testid="widget-without-price">{{ t('worth.missing.price', { names: goldNames(widget.data.value.without_price) }) }}</p>
       </div>
     </UiAsync>
   </UiCard>

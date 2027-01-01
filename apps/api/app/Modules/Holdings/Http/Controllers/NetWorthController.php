@@ -36,7 +36,7 @@ final class NetWorthController
             ], $today->owns),
             'owes' => array_map(fn (OwedLine $line): array => [...$line->toArray(), 'due_on' => $line->dueOn ?? $cardDays[(string) $line->id] ?? null], $today->owes),
             'missing_currencies' => $today->missing,
-            'without_price' => array_map(fn (string $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($today->withoutPrice), $today->withoutPrice),
+            'without_price' => NetWorth::withoutPrice([$today]),
             'leaves_out' => $this->netWorth->leavesOut(),
         ]]);
     }
@@ -48,7 +48,7 @@ final class NetWorthController
 
         return new JsonResponse([
             'data' => array_map(fn (Position $position): array => $position->point(), $positions),
-            'meta' => ['currency' => $this->context->requireWorkspace()->baseCurrency(), 'missing_currencies' => NetWorth::missing($positions)],
+            'meta' => ['currency' => $this->context->requireWorkspace()->baseCurrency(), 'missing_currencies' => NetWorth::missing($positions), 'without_price' => NetWorth::withoutPrice($positions)],
         ]);
     }
 }

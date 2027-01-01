@@ -106,8 +106,62 @@ it('owes nothing below the nisab, and keeps that too', function () {
     Metals::own($this->workspace, '2027-02-09', 2000000);
     $zakat = ($this->calculate)()->assertCreated()->assertJsonPath('data.due', money(0))->assertJsonPath('data.is_paid', false)->json('data');
     ($this->pay)($zakat, ['amount' => money(1)])->assertApiError(409, 'zakat_nothing_left');
-    ($this->client)()->getJson('/api/v1/zakat')->assertJsonPath('data.due_on', '2028-01-28');
+    // It was the wrong price. What is kept for the year is put right, and no year is taken early.
+    ($this->client)()->getJson('/api/v1/zakat')->assertJsonPath('data.due_on', '2027-02-08')->assertJsonPath('data.calculation.id', $zakat['id']);
+    Metals::own($this->workspace, '2027-02-09', 620000);
+    ($this->calculate)()->assertCreated()->assertJsonPath('data.id', $zakat['id'])->assertJsonPath('data.due_on', '2027-02-08')->assertJsonPath('data.due', money(2500000));
 });
+
+it('leaves a year of nothing after a month, and asks again on the next day', function () {
+    Metals::own($this->workspace, '2027-02-09', 2000000);
+    ($this->calculate)()->assertCreated()->assertJsonPath('data.due', money(0));
+    $dueOn = fn () => ($this->client)()->getJson('/api/v1/zakat')->assertOk()->assertContract()->json('data.due_on');
+    $this->travelTo('2027-03-11 09:00:00');
+    expect($dueOn())->toBe('2028-01-28');
+    // Looked at before its day: that says nothing of the day itself.
+    ($this->calculate)()->assertCreated()->assertJsonPath('data.due_on', '2028-01-28')->assertJsonPath('data.due', money(0));
+    $this->travelTo('2028-02-27 21:00:00');
+    expect($dueOn())->toBe('2028-01-28');
+    ($this->calculate)()->assertCreated()->assertJsonPath('data.calculated_on', '2028-02-27');
+    $this->travelTo('2028-02-28 21:00:00');
+    expect($dueOn())->toBe('2029-01-16');
+});
+
+it('asks for no year twice when the calendar is changed', function () {
+    $zakat = ($this->calculate)()->json('data');
+    ($this->pay)($zakat, [])->assertCreated()->assertJsonPath('data.is_paid', true);
+    ($this->client)()->putJson('/api/v1/zakat/profile', ['calendar' => 'gregorian'])->assertOk();
+    // The day of this year by the other calendar is still to come, and it is paid.
+    ($this->client)()->getJson('/api/v1/zakat')->assertOk()->assertJsonPath('data.due_on', '2027-02-18')->assertJsonPath('data.calculation.is_paid', true);
+    ($this->calculate)()->assertApiError(409, 'zakat_has_payments');
+    $this->travelTo('2027-02-20 09:00:00');
+    ($this->client)()->getJson('/api/v1/zakat')->assertOk()->assertJsonPath('data.due_on', '2028-02-18')->assertJsonPath('data.calculation', null);
+    expect(DB::table('zakat_calculations')->count())->toBe(1);
+});
+
+it('moves what is not paid to the day of the other calendar', function () {
+    $zakat = ($this->calculate)()->json('data');
+    ($this->client)()->putJson('/api/v1/zakat/profile', ['calendar' => 'gregorian'])->assertOk();
+    ($this->calculate)()->assertCreated()->assertJsonPath('data.id', $zakat['id'])->assertJsonPath('data.due_on', '2027-02-18')->assertJsonPath('data.due', money(2577000));
+});
+
+it('tells nothing of what happens to a payment after its account was hidden', function (array $then) {
+    $karim = Tenants::member($this->workspace);
+    $his = Accounts::make($this->workspace, openingBalance: 100000, as: $karim);
+    $zakat = ($this->calculate)()->json('data');
+    $id = ($this->pay)($zakat, ['account_id' => $his->id, 'amount' => money(500)])->assertCreated()->json('data.payments.0.transaction_id');
+    // Seen, it follows.
+    ($this->client)()->patchJson("/api/v1/transactions/{$id}", ['amount' => money(700), 'occurred_on' => '2027-02-08'])->assertOk();
+    ($this->client)($karim)->patchJson("/api/v1/accounts/{$his->id}", ['visibility' => 'private'])->assertOk();
+    $now = fn () => ($this->client)()->getJson('/api/v1/zakat/calculations')->assertOk()->assertContract()->json('data.0');
+    $before = $now();
+    expect($before['paid'])->toBe(money(700))->and($before['payments'][0])->toMatchArray(['amount' => money(700), 'paid_on' => '2027-02-08', 'account' => null, 'transaction_id' => null]);
+    ($this->client)($karim)->{$then[0]}("/api/v1/transactions/{$id}{$then[1]}", $then[2])->assertOk();
+    expect($now())->toBe($before);
+    // Shared again, it says what is.
+    ($this->client)($karim)->patchJson("/api/v1/accounts/{$his->id}", ['visibility' => 'workspace'])->assertOk();
+    expect($now()['paid'])->not->toBe(money(700));
+})->with([[['patchJson', '', ['amount' => ['amount' => 99, 'currency' => 'EGP'], 'occurred_on' => '2027-02-02']]], [['postJson', '/void', ['reason' => 'Mistake']]]]);
 
 it('does not keep half a figure', function () {
     Accounts::make($this->workspace, ['currency' => 'USD'], 100);
@@ -117,11 +171,11 @@ it('does not keep half a figure', function () {
 });
 
 it('is kept for today without a day, and asks for no day long before the profile', function () {
+    ($this->client)()->putJson('/api/v1/zakat/profile', ['hawl_starts_on' => '2024-09-01', 'calendar' => 'gregorian'])->assertOk();
+    ($this->client)()->getJson('/api/v1/zakat')->assertJsonPath('data.due_on', '2027-09-01');
     ($this->client)()->putJson('/api/v1/zakat/profile', ['hawl_starts_on' => null])->assertOk();
     $id = ($this->calculate)()->assertCreated()->assertJsonPath('data.due_on', '2027-02-09')->json('data.id');
     ($this->client)()->getJson('/api/v1/zakat')->assertJsonPath('data.due_on', null)->assertJsonPath('data.calculation.id', $id);
-    ($this->client)()->putJson('/api/v1/zakat/profile', ['hawl_starts_on' => '2024-09-01', 'calendar' => 'gregorian'])->assertOk();
-    ($this->client)()->getJson('/api/v1/zakat')->assertJsonPath('data.due_on', '2027-09-01');
 });
 
 it('records a payment that is sent twice once', function () {

@@ -22,7 +22,7 @@ final readonly class Item
      * @param  string  $kind  the type of the account or the holding, the direction of the due, or the kind of the scheduled item
      * @param  string  $group  the line of the estimate it is in
      * @param  string  $currency  its own
-     * @param  Money|null  $amount  above zero, in the currency of the workspace; null without a rate or a price
+     * @param  Money|null  $amount  not below zero, in the currency of the workspace; null without a rate or a price
      * @param  bool  $isDeducted  it is owed
      */
     public function __construct(

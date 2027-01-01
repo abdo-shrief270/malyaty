@@ -14,6 +14,7 @@ use App\Modules\Scheduled\Models\ScheduledItem;
 use App\Modules\Scheduled\Support\OpenDebt;
 use App\Modules\Zakat\Models\ZakatProfile;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Everything the acting member sees that can count for their zakat or be taken off, at what it is worth today. What counts is the default of the
@@ -33,13 +34,14 @@ final class Wealth
     ) {}
 
     /**
-     * @return list<Item> accounts, holdings, dues and what is paid in parts; what is worth nothing left out
+     * @return list<Item> accounts, holdings, dues and what is paid in parts; what is worth nothing only when the member chose about it, so that the choice is not lost
      */
     public function of(ZakatProfile $profile): array
     {
         $userId = (string) $this->context->userId();
+        $chosen = fn (string $type): array => array_keys($profile->rules[$type] ?? []);
         $accounts = $this->context->can('accounts.view')
-            ? Account::query()->visibleTo($userId)->where('current_balance_amount', '<>', 0)->orderBy('sort')->orderBy('id')->get()->all() : [];
+            ? Account::query()->visibleTo($userId)->where(fn (Builder $any) => $any->where('current_balance_amount', '<>', 0)->orWhereIn('id', $chosen(Item::ACCOUNT)))->orderBy('sort')->orderBy('id')->get()->all() : [];
         $holdings = $this->context->can('holdings.view')
             ? Holding::query()->visibleTo($userId)->archived(false)->orderBy('name')->orderBy('id')->get()->all() : [];
         $this->worth->give($holdings);
@@ -63,7 +65,7 @@ final class Wealth
         }
         foreach ($holdings as $holding) {
             $worth = $holding->worth;
-            if ($worth?->amount?->isZero()) {
+            if ($worth?->amount?->isZero() && ! isset($profile->rules[Item::HOLDING][$holding->id])) {
                 continue;
             }
             $items[] = new Item(
@@ -85,7 +87,7 @@ final class Wealth
             // Of what they pay off, only what is to pay by today: the rest is paid over years. Of what others pay back to them, all that is left.
             $isOwed = $item->direction === ScheduledItem::OUTFLOW;
             $amount = $isOwed ? $due : $left;
-            if ($amount > 0) {
+            if ($amount > 0 || isset($profile->rules[Item::SCHEDULED][$item->id])) {
                 $items[] = new Item(
                     Item::SCHEDULED, $item->id, $item->title, $item->kind, $isOwed ? 'payables' : 'receivables', $item->currency,
                     $inBase(Money::of($amount, $item->currency)), $isOwed, true, $counts(Item::SCHEDULED, $item->id, true), person: $item->contact?->name, dueOn: $nextOn,

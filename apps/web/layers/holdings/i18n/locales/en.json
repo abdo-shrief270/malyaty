@@ -116,6 +116,7 @@
     },
     "until_year": "{pays}, until {year}",
     "until": "until {date}",
+    "over": "its time ended {date}",
     "ended_on": "ended {date}",
     "ended": "sold or ended",
     "basis": {
@@ -177,7 +178,8 @@
       "currency_ask": "Ask the owner to type an exchange rate.",
       "type_rate": "Type the exchange rate",
       "accounts": "Your role does not show you the accounts, so they are not counted here.",
-      "dues": "Your role does not show you what is owed, so it is not counted here."
+      "dues": "Your role does not show you what is owed, so it is not counted here.",
+      "scheduled": "Your role does not show you loans and what is paid in parts, so they are not counted here."
     },
     "price": {
       "title": "The price of gold",
@@ -277,8 +279,10 @@
         "amount": "Type the yearly rate or what it pays each time, and the payouts can be planned.",
         "day": "Say when it started or when it ends, and the payouts can be planned.",
         "account": "Choose the account it pays into, and the payouts can be planned.",
-        "over": "It has ended, so nothing more is paid. If you got your money back, choose \"Sold or gone\"."
+        "shared": "Only you see this, but the account it pays into is shared now. Choose one of your private accounts, and the payouts can be planned.",
+        "far": "The next payout is more than ten years away, so it is not planned yet."
       },
+      "ended": "It has ended, so nothing more is paid. If you got your money back, choose \"Sold or gone\".",
       "nothing": "You did not say what it pays yet.",
       "plan": "Plan the payouts",
       "done": "The payouts are planned.",

@@ -17,4 +17,5 @@ return [
     'not_archived' => 'The last day is for something that is archived.',
     'before_the_purchase' => 'This day is before you bought it.',
     'after_the_end' => 'This day is after you sold it or it ended.',
+    'may_not_change_plan' => 'Its payouts are planned, and your role does not let you change what is planned.',
 ];

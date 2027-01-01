@@ -16,7 +16,8 @@ What people own besides money in accounts, the prices of gold and silver, and th
 - **What another module knows to be owed** it registers in `Support\Liabilities` (see there). Loans and instalments of Scheduled are there already, those of a card too: the
   balance of the card has only the payments that were recorded, so each is owed once. Money that others owe is not part of the net worth.
 - **Payouts.** `Support\PayoutPlan` keeps a scheduled income for what a certificate pays. Scheduled is not in `requires`, and neither is CreditCards, which says by when a card is to pay: without Scheduled nothing
-  is planned, and the answer says so. The holding is as private as the account it pays into, and so is the plan.
+  is planned, and the answer says so. The holding is as private as the account it pays into, and so is the plan. Later the account may be shared and the holding not:
+  `Listeners\DropPayoutPlans` deletes the plan before Scheduled hands it to everybody, and nothing about a private holding is written to a shared item. A change pushes only what it changes.
 
 Lock order: the holding, then accounts, transactions and the turn of Scheduled. Nobody who holds one of those waits for a holding.
 

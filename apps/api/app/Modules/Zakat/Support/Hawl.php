@@ -13,10 +13,13 @@ final class Hawl
     /** One that passed so many days before the member said anything is still asked for: they may have come because of it. */
     private const int DAYS_BEFORE_THE_PROFILE = 30;
 
+    /** So long after the day a zakat of nothing can still be put right. */
+    private const int DAYS_TO_CORRECT = 30;
+
     /**
      * The day to show: the last one that passed while it is not settled, or else the next.
      *
-     * @param  callable(string): (ZakatCalculation|null)  $calculationFor  what is kept for a day
+     * @param  callable(string): (ZakatCalculation|null)  $calculationFor  what is kept for the year of a day, see ZakatCalculation::scopeNear()
      */
     public static function dueOn(ZakatProfile $profile, string $today, callable $calculationFor): ?string
     {
@@ -28,9 +31,12 @@ final class Hawl
             return $next;
         }
         $kept = $calculationFor($passed);
-        $isOpen = $kept === null
-            ? $passed >= Carbon::parse($profile->created_at)->subDays(self::DAYS_BEFORE_THE_PROFILE)->toDateString()
-            : $kept->left()->isPositive();
+        $isOpen = match (true) {
+            $kept === null => $passed >= Carbon::parse($profile->created_at)->subDays(self::DAYS_BEFORE_THE_PROFILE)->toDateString(),
+            // One of nothing from before its day says nothing of that day.
+            $kept->due_amount === 0 => $kept->calculated_on < $kept->due_on || $passed >= CarbonImmutable::parse($today, 'UTC')->subDays(self::DAYS_TO_CORRECT)->format('Y-m-d'),
+            default => $kept->left()->isPositive(),
+        };
 
         return $isOpen ? $passed : $next;
     }

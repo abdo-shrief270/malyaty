@@ -45,8 +45,10 @@ export function holdingOf(fields: Partial<Omit<Holding, 'payout'>> & Pick<Holdin
     const amount = typed ?? (made.return_rate && made.purchase_amount ? holdingPayoutOf({ put: made.purchase_amount, rate: made.return_rate, frequency: pays.frequency, first: made.purchased_on ?? '', last: made.matures_on ?? '' }) : null)
     const next = made.matures_on ?? (made.purchased_on ? addHoldingMonths(made.purchased_on, 12) : null)
     const isWhole = !!amount && !!pays.account && !!next
-    const status = !isWhole ? 'incomplete' : pays.status === 'incomplete' || !pays.status ? 'not_planned' : pays.status
-    made.payout = { frequency: pays.frequency, amount, is_typed: !!typed, next_on: pays.next_on === undefined ? next : pays.next_on, account: pays.account ?? null, status, scheduled_item_id: status === 'planned' ? id(40) : null }
+    const isEnded = made.is_archived || (!!made.matures_on && made.matures_on < today)
+    const isShown = made.visibility === 'private' && accounts.find((account) => account.id === pays.account?.id)?.visibility === 'workspace'
+    const status = isEnded ? 'ended' : !isWhole || isShown ? 'incomplete' : pays.status === 'incomplete' || !pays.status ? 'not_planned' : pays.status
+    made.payout = { frequency: pays.frequency, amount, is_typed: !!typed, next_on: isEnded ? null : pays.next_on === undefined ? next : pays.next_on, account: pays.account ?? null, status, scheduled_item_id: status === 'planned' ? id(40) : null }
   }
   return made
 }
@@ -63,7 +65,7 @@ export const holdings: Holding[] = [bike, car, gold, certificate]
 
 const owedLine = (fields: Partial<OwedLine> & Pick<OwedLine, 'kind' | 'amount'>): OwedLine => ({ id: null, name: null, person: null, account_type: null, due_on: null, payments_left: null, count: 1, ...fields })
 export const owes: OwedLine[] = [
-  owedLine({ kind: 'due', id: ids.fridge, name: 'Fridge in instalments', payments_left: 9, amount: egp(1_800_000) }),
+  owedLine({ kind: 'scheduled', id: ids.fridge, name: 'Fridge in instalments', person: 'The corner shop', payments_left: 9, due_on: '2027-01-05', amount: egp(1_800_000) }),
   owedLine({ kind: 'account', id: ids.card, name: 'Credit card', account_type: 'credit_card', due_on: '2027-01-25', amount: egp(840_000) }),
   owedLine({ kind: 'due', id: ids.hany, name: 'Loan from Hany', person: 'Hany', due_on: '2027-03-01', amount: egp(500_000) }),
 ]

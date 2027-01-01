@@ -116,6 +116,35 @@ describe('the estimate', () => {
   })
 })
 
+describe('a year that was kept with nothing due', () => {
+  const nothing = data.calculation({ id: ids.now, due: egp(0), zakatable: egp(0), due_on: '2026-12-10' })
+  it('follows today, and is calculated again when something is paid', async () => {
+    const api = new ZakatApi()
+    api.calculations = [nothing, data.lastYear]
+    api.estimate = { due_on: '2026-12-10', calculation: nothing }
+    const view = await openPage(ZAKAT, api)
+    expect(textOf(view, 'zakat-hero')).toContain('14,618.75')
+    expect(textOf(view, 'zakat-before')).not.toContain('nothing was due')
+    await view.press('zakat-paid')
+    await view.account('account', 'Salary')
+    await view.submit('zakat-form')
+    expect(api.calls('POST', '/zakat/calculate')).toHaveLength(1)
+    expect(payments(api)).toHaveLength(1)
+  })
+})
+
+describe('a year paid by the other calendar', () => {
+  it('is shown by the calendar it was calculated with', async () => {
+    const api = new ZakatApi()
+    const paid = data.calculation({ id: ids.now, due: egp(100_000), payments: [data.payment(ids.payment, 40_000, '2026-12-22')] })
+    api.estimate = { calendar: 'gregorian', rate_percent: '2.577', due_on: '2027-02-18', calculation: paid }
+    const view = await openPage(ZAKAT, api)
+    expect(textOf(view, 'zakat-story')).toBe('You paid EGP 400 of EGP 1,000.')
+    expect(line(view, 'due')).toContain('2.5% of it')
+    expect(textOf(view, 'zakat-when')).toBe('due on 1 Ramadan 1448, 8 Feb 2027')
+  })
+})
+
 describe('what is missing for it', () => {
   it('is the price of gold: it can be typed here', async () => {
     const api = new ZakatApi()
@@ -368,6 +397,26 @@ describe('what counts', () => {
     expect(view.has('to-usual')).toBe(false)
     await view.submit('zakat-profile')
     expect(api.calls('PUT', '/zakat/profile')[1]!.body).toEqual({ choices: [] })
+  })
+
+  it.each([['/en', 'Loan to Omar EGP 3,000 still to come back to you', 'Phone in parts EGP 1,200 to pay by today'], ['', '3,000 ج.م باقية لك', '1,200 ج.م تستحق حتى اليوم']])('has loans and what is paid in parts: %s', async (prefix, lent, owed) => {
+    const api = new ZakatApi()
+    const view = await openPage(`${prefix}/app/zakat/setup`, api)
+    expect(textOf(view, 'zakat-choices')).toContain(lent)
+    expect(textOf(view, 'zakat-choices')).toContain(owed)
+    await view.wrapper.get(`[name="${ids.phone}"]`).setValue(false)
+    await view.submit('zakat-profile')
+    expect(api.calls('PUT', '/zakat/profile')[0]!.body).toEqual({ choices: [{ type: 'scheduled_item', id: ids.phone, counts: false }] })
+  })
+
+  it('keeps what was said of an account that is empty now', async () => {
+    const api = new ZakatApi()
+    api.profile = { ...data.profile, choices: data.choices.map((choice) => (choice.id === ids.savings ? { ...choice, amount: egp(0), counts: false } : choice)) }
+    const view = await openPage(SETUP, api)
+    expect(textOf(view, 'zakat-choices')).toContain('Savings EGP 0')
+    await view.wrapper.get(`[name="${ids.car}"]`).setValue(true)
+    await view.submit('zakat-profile')
+    expect(api.calls('PUT', '/zakat/profile')[0]!.body).toEqual({ choices: [{ type: 'account', id: ids.savings, counts: false }, { type: 'holding', id: ids.car, counts: true }] })
   })
 
   it('has to be saved again when nobody knows, and asks before it is lost', async () => {

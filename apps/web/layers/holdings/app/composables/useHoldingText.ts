@@ -7,6 +7,7 @@ export function useHoldingText() {
   const { today } = useExchangeRates()
   const { money, counted } = useWorkText()
   const isAlone = useIsAlone()
+  const labels = useLabels()
 
   const day = (date: string): string => formatDate(date, locale.value)
   const typeName = (type: HoldingType): string => t(`worth.types.${type}`)
@@ -43,6 +44,7 @@ export function useHoldingText() {
     if (holding.is_archived) return holding.ended_on ? t('worth.ended_on', { date: day(holding.ended_on) }) : t('worth.ended')
     if (holding.grams && holding.karat) return labelsOf([t('worth.gold', { weight: weight(holding.grams), karat: holding.karat }), basis(holding)])
     if (isSavingsHolding(holding.type)) {
+      if (isOver(holding)) return t('worth.over', { date: day(holding.matures_on!) })
       const paid = holding.payout ? pays(holding.payout) : null
       if (paid && holding.payout!.frequency !== 'at_end') return holding.matures_on ? t('worth.until_year', { pays: paid, year: holding.matures_on.slice(0, 4) }) : paid
       const until = holding.matures_on ? t('worth.until', { date: day(holding.matures_on) }) : null
@@ -50,6 +52,10 @@ export function useHoldingText() {
     }
     return basis(holding)
   }
+  /** Its last day has passed, and nobody said yet what became of it. */
+  const isOver = (holding: Holding): boolean => !holding.is_archived && !!holding.matures_on && holding.matures_on < today.value
+  /** Gold that is not counted, by name. */
+  const goldNames = (gold: { name: string }[]): string => labels.list(gold.map(({ name }) => isolate(name)))
   const labelsOf = (parts: (string | null)[]): string => parts.filter(Boolean).join(t('worth.comma'))
 
   function ownedName(line: OwnedLine): string {
@@ -78,5 +84,5 @@ export function useHoldingText() {
     return t(`worth.change.${amount > 0 ? 'more' : amount < 0 ? 'less' : 'same'}`, { amount: money({ amount: Math.abs(amount), currency }) })
   }
 
-  return { money, counted, day, monthOf, typeName, weight, perGram, reckoned, pays, basis, about, ownedName, ownedAbout, owedName, owedAbout, changed, isOfToday }
+  return { money, counted, day, monthOf, typeName, weight, perGram, reckoned, pays, basis, about, ownedName, ownedAbout, owedName, owedAbout, changed, isOfToday, isOver, goldNames }
 }

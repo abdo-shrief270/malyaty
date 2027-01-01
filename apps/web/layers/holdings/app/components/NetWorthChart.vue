@@ -4,7 +4,7 @@ import type { NetWorthHistory, NetWorthPoint } from '../types/holdings'
 // The net worth of the last twelve months, as a line or as a table.
 const api = useWorkspaceApi()
 const { t } = useI18n()
-const { day } = useHoldingText()
+const { day, goldNames } = useHoldingText()
 const history = useRecord(() => api.get<NetWorthHistory>('/net-worth/history', { query: { months: 12 } }))
 defineExpose({ refresh: history.refresh })
 
@@ -36,6 +36,7 @@ const columns = computed(() => [
       </UiTable>
       <WorthChart v-else :points="points.map((point) => ({ on: point.on, amount: point.net.amount }))" :currency="history.data.value!.meta.currency" :label="t('worth.chart.label')" :lines="line" />
       <p v-if="history.data.value?.meta.missing_currencies.length" class="mt-3 text-caption text-muted" data-testid="history-missing">{{ t('worth.chart.missing', { currencies: history.data.value.meta.missing_currencies.join(t('worth.comma')) }) }}</p>
+      <p v-if="history.data.value?.meta.without_price.length" class="mt-3 text-caption text-muted" data-testid="history-without-price">{{ t('worth.missing.price', { names: goldNames(history.data.value.meta.without_price) }) }}</p>
     </UiAsync>
   </UiCard>
 </template>

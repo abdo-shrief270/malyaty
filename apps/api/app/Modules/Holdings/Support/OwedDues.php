@@ -4,6 +4,7 @@ namespace App\Modules\Holdings\Support;
 
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
+use App\Modules\Contacts\Support\DueStarts;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Support\ManyRows;
@@ -11,14 +12,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 /**
- * What was still to pay of the payable dues at the end of some days. A due counts from the day it was written down, or from its first
- * payment when that is of an earlier one, and a cancelled one never. Shared by all who hold `dues.view`, as the dues are.
+ * What was still to pay of the payable dues at the end of some days. A due counts from the day it was written down, or from an earlier one:
+ * that of its first payment, or that on which its money was borrowed (DueStarts). A cancelled one never counts. Shared by all who hold `dues.view`, as the dues are.
  *
  * @phpstan-type Owed array{due: Due, left: array<string, int>}
  */
 final class OwedDues
 {
-    public function __construct(private readonly WorkspaceContext $context) {}
+    public function __construct(private readonly WorkspaceContext $context, private readonly DueStarts $starts) {}
 
     /**
      * @param  non-empty-list<string>  $days  the earliest first
@@ -37,10 +38,13 @@ final class OwedDues
             ->get())->groupBy('due_id');
         $zone = $this->context->requireWorkspace()->workspaceTimezone();
 
+        $dues = ManyRows::read(fn () => $this->dues($days[0])->with('contact')->orderBy('dues.id')->get());
+        $starts = $this->starts->of((string) $this->context->userId(), $dues);
+
         $owed = [];
-        foreach (ManyRows::read(fn () => $this->dues($days[0])->with('contact')->orderBy('dues.id')->get()) as $due) {
+        foreach ($dues as $due) {
             $of = ($paid[$due->id] ?? collect())->all();
-            $since = min(Carbon::parse($due->created_at)->setTimezone($zone)->toDateString(), $of[0]->occurred_on ?? '9999-12-31');
+            $since = min(Carbon::parse($due->created_at)->setTimezone($zone)->toDateString(), $of[0]->occurred_on ?? '9999-12-31', $starts[$due->id] ?? '9999-12-31');
             $left = [];
             $amount = $due->amount->amount;
             foreach ($days as $day) {

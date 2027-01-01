@@ -85,7 +85,7 @@ it('changes the plan with the holding, and ends it with it', function () {
     expect(($this->item)($id)->only(['starts_on', 'ends_on']))->toBe(['starts_on' => '2026-11-25', 'ends_on' => '2027-11-25']);
 
     // Sold before the first payout: nothing is left to plan.
-    expect(($this->change)($holding['id'], ['is_archived' => true])['payout'])->toMatchArray(['status' => 'incomplete', 'next_on' => null, 'scheduled_item_id' => null])->and(($this->item)($id))->toBeNull();
+    expect(($this->change)($holding['id'], ['is_archived' => true])['payout'])->toMatchArray(['status' => 'ended', 'next_on' => null, 'scheduled_item_id' => null])->and(($this->item)($id))->toBeNull();
     expect($change(['is_archived' => false])['status'])->toBe('not_planned')->and($change(['plan_payouts' => true])['status'])->toBe('planned');
     expect($change(['plan_payouts' => false])['status'])->toBe('not_planned')->and($change(['payout_frequency' => null]))->toBeNull();
 });
@@ -156,4 +156,104 @@ it('pays into an account as private as it is', function () {
     ($this->client)($member)->patchJson("/api/v1/accounts/{$mine->id}", ['visibility' => 'private'])->assertOk();
     expect(($this->change)($holding['id'], ['name' => 'Y'])['payout'])->toMatchArray(['account' => null, 'scheduled_item_id' => null])
         ->and(($this->client)($member)->getJson("/api/v1/holdings/{$holding['id']}")->json('data.payout'))->toMatchArray(['account' => ['id' => $mine->id, 'name' => $mine->name], 'scheduled_item_id' => $item->id]);
+});
+
+it('drops the plan of a private holding before its account is shared', function () {
+    $member = Tenants::member($this->workspace);
+    $mine = Accounts::make($this->workspace, ['visibility' => 'private'], as: $member);
+    $holding = ($this->add)(['name' => 'Secret certificate', 'visibility' => 'private', 'payout_account_id' => $mine->id], $member);
+    $id = $holding['payout']['scheduled_item_id'];
+    // One that waits to be confirmed.
+    $this->travelTo('2026-10-20 09:00:00');
+    Tenants::within($this->workspace, fn () => app(ProcessDueOccurrences::class)->handle($id), as: $member);
+    ($this->client)($member)->patchJson("/api/v1/accounts/{$mine->id}", ['visibility' => 'workspace'])->assertOk();
+
+    expect(($this->item)($id))->toBeNull()->and(Tenants::within($this->workspace, fn () => Transaction::query()->pluck('status')->all()))->toBe(['void'])
+        ->and(($this->client)()->getJson('/api/v1/scheduled-items')->getContent())->not->toContain('Secret')
+        ->and(($this->client)()->getJson('/api/v1/activity?limit=100')->getContent())->not->toContain('Secret')->not->toContain($id);
+    // The holding stays as it was, and plans nothing there again.
+    expect(($this->client)($member)->getJson("/api/v1/holdings/{$holding['id']}")->assertOk()->json('data'))->toMatchArray(['visibility' => 'private', 'payout' => [...$holding['payout'], 'status' => 'incomplete', 'scheduled_item_id' => null]]);
+    expect(($this->change)($holding['id'], ['plan_payouts' => true, 'name' => 'Secret too'], $member)['payout']['scheduled_item_id'])->toBeNull()
+        ->and(Tenants::within($this->workspace, fn () => ScheduledItem::query()->count()))->toBe(0);
+});
+
+it('writes nothing of a private holding to a plan that everybody sees', function () {
+    $member = Tenants::member($this->workspace);
+    $mine = Accounts::make($this->workspace, ['visibility' => 'private'], as: $member);
+    $holding = ($this->add)(['name' => 'Secret', 'visibility' => 'private', 'payout_account_id' => $mine->id], $member);
+    $id = $holding['payout']['scheduled_item_id'];
+    // Taken to a shared account at the plan itself.
+    ($this->client)($member)->patchJson("/api/v1/scheduled-items/{$id}", ['title' => 'Income', 'account_id' => $this->bank->id])->assertOk();
+    expect(($this->change)($holding['id'], ['name' => 'Secret too', 'return_rate' => '30'], $member)['payout']['scheduled_item_id'])->toBeNull();
+    expect(($this->item)($id)->title)->toBe('Income')->and(($this->item)($id)->amount->amount)->toBe(450000);
+});
+
+it('loses no payout when it pays every year and not only at the end', function () {
+    $holding = ($this->add)(['payout_frequency' => 'at_end']);
+    $id = $holding['payout']['scheduled_item_id'];
+    expect(($this->item)($id)->starts_on)->toBe('2028-11-20');
+    ($this->change)($holding['id'], ['payout_frequency' => 'yearly']);
+    expect(($this->item)($id)->only(['starts_on', 'ends_on']))->toBe(['starts_on' => '2026-11-20', 'ends_on' => '2028-11-20']);
+    ($this->change)($holding['id'], ['payout_frequency' => 'at_end']);
+    expect(($this->item)($id)->starts_on)->toBe('2028-11-20');
+});
+
+it('cancels what waits to be confirmed from after the last day', function () {
+    $holding = ($this->add)();
+    $id = $holding['payout']['scheduled_item_id'];
+    foreach (['2026-10-20', '2026-11-20', '2026-12-20'] as $day) {
+        $this->travelTo("{$day} 09:00:00");
+        Tenants::within($this->workspace, fn () => app(ProcessDueOccurrences::class)->handle($id));
+    }
+    expect(($this->change)($holding['id'], ['is_archived' => true, 'ended_on' => '2026-11-20'])['payout']['status'])->toBe('ended');
+    expect(Tenants::within($this->workspace, fn () => Transaction::query()->orderBy('occurred_on')->pluck('status', 'occurred_on')->all()))->toBe(['2026-10-20' => 'pending', '2026-11-20' => 'pending', '2026-12-20' => 'void'])
+        ->and(Tenants::within($this->workspace, fn () => ($this->item)($id)->occurrences()->where('status', 'open')->orderBy('due_on')->pluck('due_on')->all()))->toBe(['2026-10-20', '2026-11-20']);
+});
+
+it('asks for the rights on what is scheduled to change or end a plan', function () {
+    $rights = ['accounts.view', 'holdings.view', 'holdings.create', 'holdings.update', 'holdings.delete', 'holdings.manage', 'transactions.create'];
+    $keeper = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Keeper', $rights));
+    $holding = ($this->add)();
+    $id = $holding['payout']['scheduled_item_id'];
+    $url = "/api/v1/holdings/{$holding['id']}";
+    foreach ([['name' => 'X'], ['return_rate' => '1'], ['plan_payouts' => false], ['is_archived' => true]] as $change) {
+        ($this->client)($keeper)->patchJson($url, $change)->assertForbidden()->assertContract();
+    }
+    ($this->client)($keeper)->deleteJson($url)->assertForbidden()->assertContract();
+    // What the plan says nothing of is theirs to change.
+    ($this->change)($holding['id'], ['is_zakatable' => false], $keeper);
+    expect(($this->item)($id)->title)->toBe('Savings certificate')->and(($this->client)()->getJson($url)->json('data.name'))->toBe('Savings certificate');
+    $planner = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Planner', [...$rights, 'scheduled.update', 'scheduled.delete']));
+    ($this->change)($holding['id'], ['name' => 'X'], $planner);
+    expect(($this->item)($id)->title)->toBe('X');
+    ($this->client)($planner)->deleteJson($url)->assertNoContent();
+    expect(($this->item)($id))->toBeNull();
+});
+
+it('takes the plan along that its owner hid, and tells nobody', function () {
+    $member = Tenants::member($this->workspace);
+    $mine = Accounts::make($this->workspace, as: $member);
+    $holding = ($this->add)(['payout_account_id' => $mine->id], $member);
+    $id = $holding['payout']['scheduled_item_id'];
+    ($this->client)($member)->patchJson("/api/v1/accounts/{$mine->id}", ['visibility' => 'private'])->assertOk();
+    ($this->change)($holding['id'], ['return_rate' => '20']);
+    expect(($this->item)($id)->amount->amount)->toBe(500000);
+    ($this->client)()->deleteJson("/api/v1/holdings/{$holding['id']}")->assertNoContent();
+    expect(($this->item)($id))->toBeNull()->and(($this->client)()->getJson('/api/v1/activity?limit=100')->getContent())->not->toContain('scheduled_item.updated')->not->toContain('scheduled_item.deleted');
+});
+
+it('leaves what somebody set at the plan itself', function () {
+    $holding = ($this->add)();
+    $id = $holding['payout']['scheduled_item_id'];
+    ($this->client)()->patchJson("/api/v1/scheduled-items/{$id}", ['amount' => money(440000), 'title' => 'After the fee of the bank'])->assertOk();
+    ($this->change)($holding['id'], ['matures_on' => '2027-11-20']);
+    expect(($this->item)($id)->only(['title', 'ends_on']))->toBe(['title' => 'After the fee of the bank', 'ends_on' => '2027-11-20'])->and(($this->item)($id)->amount->amount)->toBe(440000);
+    ($this->change)($holding['id'], ['return_rate' => '20']);
+    expect(($this->item)($id)->amount->amount)->toBe(500000)->and(($this->item)($id)->title)->toBe('After the fee of the bank');
+});
+
+it('has ended after its last day', function () {
+    $holding = ($this->add)(['matures_on' => '2026-11-20']);
+    $this->travelTo('2026-11-21 09:00:00');
+    expect(($this->client)()->getJson("/api/v1/holdings/{$holding['id']}")->assertOk()->assertContract()->json('data.payout'))->toMatchArray(['status' => 'ended', 'next_on' => null]);
 });

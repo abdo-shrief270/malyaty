@@ -37,7 +37,7 @@ final class ZakatController
         $profile = $this->estimator->profile();
         $estimate = $this->estimator->of($profile);
         $today = $rates->today();
-        $kept = fn (string $day): ?ZakatCalculation => $this->mine()->where('due_on', $day)->first();
+        $kept = fn (string $day): ?ZakatCalculation => $this->mine()->near($day)->first();
         $dueOn = Hawl::dueOn($profile, $today, $kept);
         $calculation = $dueOn === null ? $this->mine()->orderByDesc('due_on')->first() : $kept($dueOn);
         [, $karat, $grams] = Estimator::NISAB[$profile->nisab_basis];
