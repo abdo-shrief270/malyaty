@@ -131,7 +131,9 @@
       "owe": "What you owe, taken off",
       "usual": "Back to the usual",
       "nothing": "There is nothing that could count yet.",
-      "no_amount": "its worth is not known"
+      "no_amount": "its worth is not known",
+      "parts_owed": "{amount} to pay by today",
+      "parts_lent": "{amount} still to come back to you"
     }
   }
 }

@@ -1,11 +1,11 @@
-import type { HijriDate, ZakatCalculation, ZakatChoice, ZakatEstimate, ZakatGroup, ZakatPayment, ZakatProfile } from '#layers/zakat/app/types/zakat'
+import type { HijriDate, ZakatCalculation, ZakatChoice, ZakatChoiceType, ZakatEstimate, ZakatGroup, ZakatPayment, ZakatProfile } from '#layers/zakat/app/types/zakat'
 import { ids as accountIds } from '../../../accounts/tests/fixtures/accounts'
 import { egp, ids as holdingIds } from '../../../holdings/tests/fixtures/holdings'
 
 // Sample answers of /packages/contracts/openapi/zakat.yaml, checked against it by tests/contract.test.ts.
 
 const id = (n: number): string => `01jzak${String(n).padStart(20, '0')}`
-export const ids = { last: id(1), now: id(2), payment: id(10), spent: id(20), owedToUs: id(30), hany: id(31), ...{ bank: accountIds.bank, savings: accountIds.savings, card: accountIds.card, gold: holdingIds.gold, certificate: holdingIds.certificate, car: holdingIds.car } }
+export const ids = { last: id(1), now: id(2), payment: id(10), spent: id(20), owedToUs: id(30), hany: id(31), phone: id(32), lent: id(33), ...{ bank: accountIds.bank, savings: accountIds.savings, card: accountIds.card, gold: holdingIds.gold, certificate: holdingIds.certificate, car: holdingIds.car } }
 export const zakatKeys = ['zakat.view', 'zakat.create']
 export { egp }
 
@@ -13,16 +13,16 @@ const hijri = (year: number, month: number, day: number, text: string): HijriDat
 export const ramadan = { on: '2027-02-08', hijri: hijri(1448, 9, 1, '1 Ramadan 1448') }
 export const ramadanBefore = { on: '2026-02-18', hijri: hijri(1447, 9, 1, '1 Ramadan 1447') }
 
-const item = (type: 'account' | 'holding' | 'due', own: string, name: string, amount: number, more: Partial<NonNullable<ZakatGroup['items']>[number]> = {}) => ({ type, id: own, name, person: null, due_on: null, grams: null, karat: null, amount: egp(amount), ...more })
+const item = (type: ZakatChoiceType, own: string, name: string, amount: number, more: Partial<NonNullable<ZakatGroup['items']>[number]> = {}) => ({ type, id: own, name, person: null, due_on: null, grams: null, karat: null, amount: egp(amount), ...more })
 export const counted: ZakatGroup[] = [
   { kind: 'accounts', count: 2, amount: egp(4_625_000), items: [item('account', ids.bank, 'Salary', 4_500_000), item('account', ids.savings, 'Savings', 125_000)] },
   { kind: 'gold', count: 1, amount: egp(24_800_000), items: [item('holding', ids.gold, 'Gold', 24_800_000, { grams: '40', karat: 21 })] },
   { kind: 'certificate', count: 1, amount: egp(30_000_000), items: [item('holding', ids.certificate, 'Savings certificate', 30_000_000)] },
-  { kind: 'receivables', count: 1, amount: egp(390_000), items: [item('due', ids.owedToUs, 'Lunch', 390_000, { person: 'Mona' })] },
+  { kind: 'receivables', count: 2, amount: egp(390_000), items: [item('scheduled_item', ids.lent, 'Loan to Omar', 300_000, { person: 'Omar', due_on: '2027-01-01' }), item('due', ids.owedToUs, 'Lunch', 90_000, { person: 'Mona' })] },
 ]
 export const deducted: ZakatGroup[] = [
   { kind: 'owed_accounts', count: 1, amount: egp(840_000), items: [item('account', ids.card, 'Credit card', 840_000)] },
-  { kind: 'payables', count: 1, amount: egp(500_000), items: [item('due', ids.hany, 'Loan from Hany', 500_000, { person: 'Hany', due_on: '2027-03-01' })] },
+  { kind: 'payables', count: 2, amount: egp(500_000), items: [item('due', ids.hany, 'Loan from Hany', 380_000, { person: 'Hany', due_on: '2027-03-01' }), item('scheduled_item', ids.phone, 'Phone in parts', 120_000, { due_on: '2026-12-20' })] },
 ]
 
 const nisab = { basis: 'gold' as const, grams: 85, karat: 21, price_per_gram: egp(620_000), price_on: '2026-12-22', amount: egp(52_700_000) }
@@ -56,8 +56,10 @@ export const choices: ZakatChoice[] = [
   choice('holding', ids.gold, 'Gold', 'gold', 24_800_000, true),
   choice('holding', ids.certificate, 'Savings certificate', 'certificate', 30_000_000, true),
   choice('holding', ids.car, 'Car', 'vehicle', 38_000_000, false),
-  choice('due', ids.owedToUs, 'Lunch', 'receivable', 390_000, true),
-  choice('due', ids.hany, 'Loan from Hany', 'payable', 500_000, true, true),
+  choice('due', ids.owedToUs, 'Lunch', 'receivable', 90_000, true),
+  choice('due', ids.hany, 'Loan from Hany', 'payable', 380_000, true, true),
+  choice('scheduled_item', ids.lent, 'Loan to Omar', 'loan', 300_000, true),
+  choice('scheduled_item', ids.phone, 'Phone in parts', 'installment', 120_000, true, true),
 ]
 export const profile: ZakatProfile = { is_saved: true, nisab_basis: 'gold', calendar: 'hijri', hawl_starts_on: ramadanBefore.on, hawl_starts_on_hijri: ramadanBefore.hijri, choices }
 /** Before anything was said. */

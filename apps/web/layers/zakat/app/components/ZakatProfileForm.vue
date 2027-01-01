@@ -74,7 +74,11 @@ function toUsual(): void {
   for (const choice of props.profile.choices) draft.counts[choice.id] = choice.by_default
   void keepFocusOn('[data-testid="zakat-choices"] input')
 }
-const about = (choice: ZakatChoice): string => (choice.amount ? money(choice.amount) : t('zakat.setup.no_amount'))
+/** Of a loan that is paid off only what is to pay by today is taken off, which is not what is left of it. */
+function about(choice: ZakatChoice): string {
+  if (!choice.amount) return t('zakat.setup.no_amount')
+  return choice.type === 'scheduled_item' ? t(`zakat.setup.${choice.is_deducted ? 'parts_owed' : 'parts_lent'}`, { amount: money(choice.amount) }) : money(choice.amount)
+}
 
 // --- saving ------------------------------------------------------------------------------------------------------------------
 function changes(): ZakatProfileInput {

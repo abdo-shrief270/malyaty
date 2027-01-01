@@ -4,7 +4,8 @@ import type { Money } from '~/types/api'
 
 export type NisabBasis = 'gold' | 'silver'
 export type ZakatCalendar = 'hijri' | 'gregorian'
-export type ZakatChoiceType = 'account' | 'holding' | 'due'
+/** `scheduled_item`: a loan or something paid in parts. */
+export type ZakatChoiceType = 'account' | 'holding' | 'due' | 'scheduled_item'
 
 export interface HijriDate {
   year: number
