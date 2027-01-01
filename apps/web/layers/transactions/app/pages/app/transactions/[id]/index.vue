@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ApiData } from '~/types/api'
 import type { Attachment } from '#layers/attachments/app/types/attachments'
-import type { Transaction } from '../../../../types/transactions'
+import type { Transaction, TransactionLine } from '../../../../types/transactions'
 
 // One transaction (packages/contracts/openapi/transactions.yaml): all there is to know about it, its files, and what a person may
 // do with it, which `can` says.
@@ -45,21 +45,25 @@ const rate = computed(() => {
   return transaction.fx_rate && !cost.value ? rateSides({ base: own, quote: base, rate: transaction.fx_rate, derived: false, source: 'feed' })[0] : null
 })
 
-/** The projects its parts are for, by name: the parts carry ids only. */
+/** What its parts are for, by name: the parts carry ids only. */
 const names = useNamesOf()
-const projects = shallowRef<{ id: string; name: string }[]>([])
-let wantedProjects = ''
-watch(
-  () => [...new Set(shown.value?.lines.flatMap((line) => line.project_id ?? []))].join(),
-  async (now) => {
-    wantedProjects = now
-    const ids = now ? now.split(',') : []
-    projects.value = []
-    const found = await Promise.all(ids.map(async (project) => (await names.project(project)) ?? { id: '', name: t('transactions.form.no_name') }))
-    if (stillHere() && wantedProjects === now) projects.value = found
-  },
-  { immediate: true },
-)
+function namesIn(of: (line: TransactionLine) => string | null, find: (id: string) => Promise<{ id: string; name: string } | null>) {
+  const found = shallowRef<{ id: string; name: string }[]>([])
+  let wanted = ''
+  watch(
+    () => [...new Set(shown.value?.lines.flatMap((line) => of(line) ?? []))].join(),
+    async (now) => {
+      wanted = now
+      found.value = []
+      const all = await Promise.all((now ? now.split(',') : []).map(async (id) => (await find(id)) ?? { id: '', name: t('transactions.form.no_name') }))
+      if (stillHere() && wanted === now) found.value = all
+    },
+    { immediate: true },
+  )
+  return found
+}
+const projects = namesIn((line) => line.project_id, names.project)
+const costCenters = namesIn((line) => line.cost_center_id, names.costCenter)
 
 const attachments = computed<Attachment[]>({
   get: () => shown.value?.attachments ?? [],
@@ -269,6 +273,15 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
                 <template v-for="(project, at) in projects" :key="project.id || at">
                   <NuxtLink v-if="project.id && can('projects.view')" :to="localePath(`/app/projects/${project.id}`)" class="inline-flex min-h-11 items-center font-semibold text-primary hover:text-primary-strong"><bdi>{{ project.name }}</bdi></NuxtLink>
                   <bdi v-else>{{ project.name }}</bdi>
+                </template>
+              </dd>
+            </div>
+            <div v-if="costCenters.length" :class="rowClasses" data-testid="cost-center">
+              <dt class="text-body text-muted">{{ t('transactions.form.cost_center') }}</dt>
+              <dd class="flex flex-wrap justify-end gap-x-3 text-body text-ink">
+                <template v-for="(one, at) in costCenters" :key="one.id || at">
+                  <NuxtLink v-if="one.id && can('cost_centers.view')" :to="localePath(`/app/assets/${one.id}`)" class="inline-flex min-h-11 items-center font-semibold text-primary hover:text-primary-strong"><bdi>{{ one.name }}</bdi></NuxtLink>
+                  <bdi v-else>{{ one.name }}</bdi>
                 </template>
               </dd>
             </div>
