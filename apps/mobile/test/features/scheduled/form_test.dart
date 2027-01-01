@@ -282,6 +282,31 @@ void main() {
     expect(find.text('وصلت إلى الحد.'), findsOneWidget);
   });
 
+  testWidgets('of an item that keeps its days, only what is still to come is named and counted', (tester) async {
+    final h = ScheduledHarness();
+    h
+      ..changeItem('rent', {
+        'schedule': {
+          ...h.itemOf('rent')['schedule'] as Map<String, dynamic>,
+          'total_occurrences': 12,
+          'last_on': '2027-09-01',
+          // The one in January is paid already.
+          'continues_on': '2027-02-01',
+        },
+      })
+      ..preview = {
+        'days': ['2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01'],
+        'count': 12,
+        'last_on': '2027-09-01',
+      };
+    await edit(tester, h: h);
+    await scrollTo(tester, byKey('scheduled-preview'));
+    expect(inside('scheduled-preview', '1 يناير 2027'), findsNothing);
+    expect(inside('scheduled-preview', '1 فبراير 2027'), findsOneWidget);
+    final until = t('scheduled.form.until', params: {'count': 8, 'date': '1 سبتمبر 2027'});
+    expect(inside('scheduled-preview', until), findsOneWidget);
+  });
+
   testWidgets('a change sends only what is different', (tester) async {
     final h = await edit(tester);
     expect(find.text(t('scheduled.form.edit_text')), findsOneWidget);

@@ -82,6 +82,55 @@ void main() {
     expect(draft.changesOf(record), isEmpty);
   });
 
+  group('what is still to come', () {
+    Schedule plan(String starts, {Frequency by = Frequency.monthly, int every = 1, String? next, String? last}) =>
+        Schedule(rhythm: (frequency: by, interval: every), startsOn: starts, continuesOn: next, lastOn: last);
+
+    test('is without the days that were recorded ahead, and without those that passed', () {
+      const answer = SchedulePreview(days: ['2027-01-01', '2027-02-01', '2027-03-01'], count: 12, lastOn: '2027-09-01');
+      final rest = answer.restOf(plan('2026-10-01', next: '2027-02-01', last: '2027-09-01'))!;
+      expect(rest.days, ['2027-02-01', '2027-03-01']);
+      expect(rest.count, 8);
+      expect(rest.lastOn, '2027-09-01');
+    });
+
+    test('of one that goes on has no number', () {
+      const answer = SchedulePreview(days: ['2027-01-01', '2027-02-01']);
+      final rest = answer.restOf(plan('2026-10-01', next: '2027-01-01'))!;
+      expect((rest.days.length, rest.count), (2, null));
+    });
+
+    test('is nothing when the new end is before the next day', () {
+      const answer = SchedulePreview(days: ['2027-01-01'], count: 4, lastOn: '2027-01-01');
+      final rest = answer.restOf(plan('2026-10-01', next: '2027-02-01'))!;
+      expect(rest.days, isEmpty);
+      expect(rest.count, isNull);
+    });
+
+    test('of one that was over begins after its last day', () {
+      const answer = SchedulePreview(days: ['2026-12-31', '2027-01-31', '2027-02-28'], count: 5, lastOn: '2027-02-28');
+      final rest = answer.restOf(plan('2026-10-31', last: '2026-12-31'))!;
+      expect(rest.days, ['2027-01-31', '2027-02-28']);
+      expect(rest.count, 2);
+    });
+
+    test('names the next day also when more were recorded than the answer names', () {
+      const answer = SchedulePreview(days: ['2027-01-01', '2027-01-08'], count: 20, lastOn: '2027-05-14');
+      final rest = answer.restOf(plan('2027-01-01', by: Frequency.weekly, next: '2027-01-15', last: '2027-05-14'))!;
+      expect(rest.days, ['2027-01-15']);
+      expect(rest.count, 18);
+      expect(answer.restOf(plan('2027-01-01', by: Frequency.weekly, last: '2027-01-08')), isNull);
+    });
+
+    test('is counted in the steps of each rhythm', () {
+      expect(plan('2026-12-22', by: Frequency.custom, every: 30).numberOf('2027-02-20'), 2);
+      expect(plan('2026-12-22', by: Frequency.weekly, every: 2).numberOf('2027-01-19'), 2);
+      expect(plan('2026-08-31', every: 3).numberOf('2027-02-28'), 2);
+      expect(plan('2026-08-31', by: Frequency.quarterly).numberOf('2027-02-28'), 2);
+      expect(plan('2024-02-29', by: Frequency.yearly).numberOf('2027-02-28'), 3);
+    });
+  });
+
   test('one without a next day needs one only for another rhythm', () {
     final ended = item({'continues_on': null});
     final draft = ScheduledDraft.of(ended);
