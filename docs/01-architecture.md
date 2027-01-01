@@ -177,15 +177,19 @@ direction. `scheduled_occurrences` are the concrete dated instances.
 ## 9. Net worth
 
 - Liquid assets: account balances.
-- Non-liquid assets: `holdings` with `current_amount` and valuation history.
-- Liabilities: balance owed on cards, remaining principal on loans and
-  installments, open payable dues.
-- Gold holdings with `valuation_method = metal_price` are revalued daily from
-  `metal_prices` (workspace override first, then global).
+- Non-liquid assets: `holdings`, worth their latest estimate (`holding_valuations`).
+- Liabilities: balance owed on cards and accounts below zero, open payable
+  dues, and what other modules register in `Holdings\Support\Liabilities`
+  (instalments, loans). Receivables are not part of it.
+- Gold is worth its grams times the price of that day from `metal_prices` (the
+  latest one; the workspace's own price wins on its day). Nothing is revalued
+  or stored.
 - Certificates and deposits with payouts create a scheduled inflow item when
   the `scheduled` module is enabled. With it disabled the holding saves
   without one and the form offers to turn the module on.
-- A monthly job writes `net_worth_snapshots`.
+- The history is worked out from balances, estimates and prices of each day, not
+  from snapshots: a stored sum of everybody's would tell one member of
+  another's private money, and would not follow what is entered late.
 
 ## 10. Forecast and safe-to-spend
 
@@ -350,8 +354,6 @@ Event names: `transaction.posted`, `transaction.voided`,
 | Process due occurrences and reminders | Daily, per workspace timezone |
 | Close card statements | Daily |
 | Fetch exchange rates and metal prices | Daily |
-| Revalue gold holdings | Daily |
-| Net worth snapshot | Monthly |
 | Balance integrity check | Nightly |
 | Digests | Weekly, monthly |
 | Usage-based module suggestions | Daily |

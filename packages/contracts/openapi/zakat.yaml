@@ -1,0 +1,336 @@
+# Zakat (WP-306). The module `zakat`: needs `holdings`, off in a new workspace, offered in the settings.
+#
+# EVERYTHING HERE IS AN ESTIMATE (`is_estimate` is always true) and is to be labelled as one: it follows one common way to work it out, and somebody who knows should have the last word.
+#
+# PRIVATE. Every member has their own zakat: a profile, an estimate and calculations, worked out from what they see (the shared things and their own private ones). Nobody else can read it, the
+# owner of the workspace included, and no total, log entry of others or error tells of it. One thing is not private by itself: a payment is an ordinary expense. Paid from a
+# shared account, everybody who sees that account sees the expense in the category "Zakat", as any other. Paid from a private account, nobody does.
+#
+# HOW IT IS WORKED OUT, unless the profile says otherwise
+# - Counts: the money in cash, bank and wallet accounts, the holdings marked `is_zakatable` (gold, certificates and deposits from the start) at what they are worth today, and what others
+#   still owe the workspace (open receivable dues). Not the car and not the home.
+# - Less: what is owed now, which is cards and accounts below zero and the payable dues without a day or with one in the next twelve months. Not what other modules know of
+#   (instalments): those are paid over years.
+# - Nothing is due below the NISAB: the price of 85 g of 21 karat gold or of 595 g of silver today, by `GET /metal-prices` (the world price, or the workspace's own).
+# - Otherwise 2.5% of the whole for a hijri year (354 days) and 2.577% for a gregorian one, rounded half up.
+# - The hijri day is that of the Umm al-Qura calendar.
+openapi: 3.1.0
+info:
+  title: Zakat
+  version: 1.0.0
+paths:
+  /zakat:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showZakat
+      summary: The caller's zakat as it would be today, and the day it is due
+      description: Needs `zakat.view`. Stores nothing. Works without a profile too, with the defaults and no day.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { $ref: "#/components/schemas/ZakatEstimate" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /zakat/profile:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showZakatProfile
+      summary: How the caller's zakat is worked out, and all that can count
+      description: Needs `zakat.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ZakatProfileResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      operationId: saveZakatProfile
+      summary: Say how it is worked out
+      description: Needs `zakat.create`. What is left out stays as it is.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nisab_basis: { $ref: "#/components/schemas/NisabBasis" }
+                calendar: { $ref: "#/components/schemas/ZakatCalendar" }
+                hawl_starts_on:
+                  type: [string, "null"]
+                  format: date
+                  description: >-
+                    The day the year began, as a gregorian date: when what is owned first reached the nisab, or when zakat was paid last. Not after today. Zakat is due on the same day
+                    of each year of the chosen calendar.
+                choices:
+                  type: array
+                  maxItems: 500
+                  description: "What counts against the default. Takes the place of all choices made before, so `[]` goes back to the defaults."
+                  items:
+                    type: object
+                    required: [type, id, counts]
+                    properties:
+                      type: { $ref: "#/components/schemas/ZakatChoiceType" }
+                      id: { $ref: "#/components/schemas/Ulid" }
+                      counts: { type: boolean }
+      responses:
+        "200":
+          description: Saved.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ZakatProfileResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /zakat/calculate:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: calculateZakat
+      summary: Keep today's estimate as the zakat of the year
+      description: >-
+        Needs `zakat.create`. Keeps the figures of today for `due_on` of `GET /zakat`, so that they can be paid and no longer move with the prices. Calculated again for the same day, it
+        takes the place of the one before while nothing was paid of it. Without a day in the profile it is for today.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "201":
+          description: Kept.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ZakatCalculationResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: >-
+            `zakat_has_payments`: something was paid of the one for this day already. `metal_price_missing`: no price of gold or silver is known, so there is no nisab. `exchange_rate_missing`: with
+            the `currencies` that cannot be converted. `idempotency_in_progress`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /zakat/calculations:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listZakatCalculations
+      summary: The caller's zakat of this year and those before
+      description: Needs `zakat.view`. Cursor-paginated, the latest day first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/ZakatCalculation" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /zakat/calculations/{id}/pay:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: payZakat
+      summary: Record that zakat was paid, all of it or a part
+      description: >-
+        Needs `zakat.create` and `transactions.create`. Records an expense in the category "Zakat". It counts while that transaction is posted: cancelling it gives the amount back to `left`, and changing
+        its amount changes `paid`. Everybody who sees the account sees the expense, so choose a private account to keep it private.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [account_id]
+              properties:
+                account_id: { $ref: "#/components/schemas/Ulid", description: An account the caller sees that is not archived. }
+                amount:
+                  $ref: "#/components/schemas/Money"
+                  description: "Above zero, in the currency of the account. Needed when that is not the currency of the workspace; otherwise all that is left when it is left out. Not more than what is left."
+                occurred_on: { type: string, format: date, description: Not after today. Today when it is left out. }
+      responses:
+        "201":
+          description: Recorded.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ZakatCalculationResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`zakat_nothing_left`: all of it is paid or waiting to be approved, or nothing was due. `idempotency_in_progress`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`. `exchange_rate_missing`. `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+components:
+  schemas:
+    NisabBasis: { type: string, enum: [gold, silver], description: "`gold`: 85 g of 21 karat gold, the default. `silver`: 595 g of silver, which is far less." }
+    ZakatCalendar: { type: string, enum: [hijri, gregorian], description: "`hijri` is the default." }
+    ZakatChoiceType: { type: string, enum: [account, holding, due] }
+    HijriDate:
+      type: object
+      required: [year, month, day, text]
+      additionalProperties: false
+      properties:
+        year: { type: integer }
+        month: { type: integer, description: "One to twelve, nine is Ramadan." }
+        day: { type: integer }
+        text: { type: string, description: "In the language of the request, such as `1 Ramadan 1448`." }
+    ZakatNisab:
+      type: object
+      required: [basis, grams, karat, price_per_gram, price_on, amount]
+      additionalProperties: false
+      properties:
+        basis: { $ref: "#/components/schemas/NisabBasis" }
+        grams: { type: integer, enum: [85, 595] }
+        karat: { type: integer, enum: [21, 24] }
+        price_per_gram: { $ref: "#/components/schemas/Money" }
+        price_on: { type: string, format: date }
+        amount: { $ref: "#/components/schemas/Money" }
+    ZakatGroup:
+      type: object
+      required: [kind, count, amount]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [accounts, certificate, deposit, gold, vehicle, property, equipment, other, receivables, owed_accounts, payables]
+          description: "`accounts`: money in accounts. The types of holdings. `receivables`: owed to the workspace. Below them what is taken off: `owed_accounts` for cards and accounts below zero, `payables` for dues."
+        count: { type: integer }
+        amount: { $ref: "#/components/schemas/Money", description: "Above zero, in the currency of the workspace. That of `owed_accounts` and `payables` is taken off." }
+        items:
+          type: array
+          description: What it is made of, the largest first. Only in the estimate of today.
+          items:
+            type: object
+            required: [type, id, name, person, due_on, grams, karat, amount]
+            additionalProperties: false
+            properties:
+              type: { $ref: "#/components/schemas/ZakatChoiceType" }
+              id: { $ref: "#/components/schemas/Ulid" }
+              name: { type: string }
+              person: { type: [string, "null"], description: Whom a due is with. }
+              due_on: { type: [string, "null"], format: date }
+              grams: { type: [string, "null"] }
+              karat: { type: [integer, "null"] }
+              amount: { $ref: "#/components/schemas/Money" }
+    ZakatEstimate:
+      type: object
+      required: [is_estimate, has_profile, calculated_on, counted, deducted, zakatable, nisab, is_due, rate_percent, due, calendar, due_on, due_on_hijri, calculation, missing_currencies, without_price]
+      additionalProperties: false
+      properties:
+        is_estimate: { type: boolean, const: true }
+        has_profile: { type: boolean, description: False while the caller has not said anything and the defaults are used. }
+        calculated_on: { type: string, format: date, description: Today. }
+        counted: { type: array, items: { $ref: "#/components/schemas/ZakatGroup" }, description: What counts. }
+        deducted: { type: array, items: { $ref: "#/components/schemas/ZakatGroup" }, description: What is owed now. }
+        zakatable: { $ref: "#/components/schemas/Money", description: "`counted` less `deducted`, never below zero." }
+        nisab: { anyOf: [{ $ref: "#/components/schemas/ZakatNisab" }, { type: "null" }], description: Null while no price of the metal is known. }
+        is_due: { type: [boolean, "null"], description: "Whether `zakatable` reaches the nisab. Null without a nisab." }
+        rate_percent: { type: string, enum: ["2.5", "2.577"] }
+        due: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Zero below the nisab. Null without one." }
+        calendar: { $ref: "#/components/schemas/ZakatCalendar" }
+        due_on: { type: [string, "null"], format: date, description: "The day it is due: the next one, or the last one while it has not been calculated since. Null without `hawl_starts_on`." }
+        due_on_hijri: { anyOf: [{ $ref: "#/components/schemas/HijriDate" }, { type: "null" }], description: Also with the gregorian calendar. }
+        calculation: { anyOf: [{ $ref: "#/components/schemas/ZakatCalculation" }, { type: "null" }], description: "The latest one that is kept for `due_on`, or the latest that is not paid in full." }
+        missing_currencies: { type: array, items: { type: string }, description: Currencies without a rate. What is in them is not counted. }
+        without_price: { type: array, items: { type: object, required: [id, name], additionalProperties: false, properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } } }, description: Gold that is not counted because no price is known. }
+    ZakatProfile:
+      type: object
+      required: [is_saved, nisab_basis, calendar, hawl_starts_on, hawl_starts_on_hijri, choices]
+      additionalProperties: false
+      properties:
+        is_saved: { type: boolean }
+        nisab_basis: { $ref: "#/components/schemas/NisabBasis" }
+        calendar: { $ref: "#/components/schemas/ZakatCalendar" }
+        hawl_starts_on: { type: [string, "null"], format: date }
+        hawl_starts_on_hijri: { anyOf: [{ $ref: "#/components/schemas/HijriDate" }, { type: "null" }] }
+        choices:
+          type: array
+          description: Everything that can count or be taken off and is worth something, accounts first, then holdings, then dues.
+          items:
+            type: object
+            required: [type, id, name, kind, amount, is_deducted, counts, by_default]
+            additionalProperties: false
+            properties:
+              type: { $ref: "#/components/schemas/ZakatChoiceType" }
+              id: { $ref: "#/components/schemas/Ulid" }
+              name: { type: string }
+              kind: { type: string, description: "The type of the account or the holding, or the direction of the due." }
+              amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Above zero, in the currency of the workspace. Null without a rate or a price." }
+              is_deducted: { type: boolean, description: True for what is owed. }
+              counts: { type: boolean, description: Whether it is part of the estimate now. }
+              by_default: { type: boolean, description: Whether it would be without a choice. }
+    ZakatProfileResponse:
+      type: object
+      required: [data]
+      properties: { data: { $ref: "#/components/schemas/ZakatProfile" } }
+    ZakatCalculation:
+      type: object
+      required: [id, is_estimate, calculated_on, due_on, calendar, due_on_hijri, nisab_basis, nisab, zakatable, due, paid, waiting, left, is_paid, counted, deducted, payments, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        is_estimate: { type: boolean, const: true }
+        calculated_on: { type: string, format: date }
+        due_on: { type: string, format: date }
+        calendar: { $ref: "#/components/schemas/ZakatCalendar" }
+        due_on_hijri: { $ref: "#/components/schemas/HijriDate" }
+        nisab_basis: { $ref: "#/components/schemas/NisabBasis" }
+        nisab: { $ref: "#/components/schemas/Money" }
+        zakatable: { $ref: "#/components/schemas/Money" }
+        due: { $ref: "#/components/schemas/Money", description: Zero when it was below the nisab. }
+        paid: { $ref: "#/components/schemas/Money", description: What the posted payments come to in the currency of the workspace. }
+        waiting: { $ref: "#/components/schemas/Money", description: Payments that wait for an approval. }
+        left: { $ref: "#/components/schemas/Money", description: "`due` less `paid`, never below zero." }
+        is_paid: { type: boolean, description: Something was due and all of it is paid. }
+        counted: { type: array, items: { $ref: "#/components/schemas/ZakatGroup" } }
+        deducted: { type: array, items: { $ref: "#/components/schemas/ZakatGroup" } }
+        payments: { type: array, items: { $ref: "#/components/schemas/ZakatPayment" }, description: "The latest day first, without the cancelled ones." }
+        created_at: { type: string, format: date-time }
+    ZakatCalculationResponse:
+      type: object
+      required: [data]
+      properties: { data: { $ref: "#/components/schemas/ZakatCalculation" } }
+    ZakatPayment:
+      type: object
+      required: [id, amount, base, paid_on, counts, account, transaction_id]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        amount: { $ref: "#/components/schemas/Money", description: In the currency of the account. }
+        base: { $ref: "#/components/schemas/Money", description: In the currency of the workspace. }
+        paid_on: { type: string, format: date }
+        counts: { type: boolean, description: False while it waits for an approval. }
+        account:
+          description: Null when it is hidden from the caller by now.
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } }
+        transaction_id: { type: [string, "null"], description: 'For `GET /transactions/{id}`. Null when it is hidden from the caller by now.' }

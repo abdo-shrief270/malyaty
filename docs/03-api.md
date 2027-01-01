@@ -108,12 +108,12 @@ card-rewards               CRUD under /accounts/{id}/rewards
 holdings                   CRUD + POST /holdings/{id}/valuations
 metal-prices               GET /metal-prices?on=, PUT /metal-prices/override
 GET /net-worth             current breakdown
-GET /net-worth/history
+GET /net-worth/history     ?months=12, worked out, no snapshots
 loans                      thin wrapper: GET, POST /loans (creates a due of kind loan + transaction),
                            GET /loans/{id}, POST /loans/{id}/cancel; paid back at /dues/{id}/settle
 people-balances            GET: who owes what, dues of all kinds together
 shared-expenses            CRUD, of a new expense or one that is recorded
-zakat                      GET/PUT /zakat/profile, POST /zakat/calculate,
+zakat                      GET /zakat (today's estimate), GET/PUT /zakat/profile, POST /zakat/calculate,
                            GET /zakat/calculations, POST /zakat/calculations/{id}/pay
 ```
 
