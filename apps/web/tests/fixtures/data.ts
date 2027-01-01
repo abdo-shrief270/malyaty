@@ -115,6 +115,7 @@ export const emptyCapabilities: Capabilities = {
   nav_more: [],
   widgets: [],
   quick_actions: [],
+  quick_actions_more: [],
   fields: {},
   limits: { members: { used: 1, limit: 5, period: null } },
 }
@@ -147,6 +148,7 @@ export const fullCapabilities: Capabilities = {
     { key: 'fx_upcoming', size: 'lg' },
   ],
   quick_actions: ['fx.expense', 'fx.unknown', 'fx.income'],
+  quick_actions_more: [],
   fields: { 'transaction.project': false, 'transaction.cost_center': true },
   limits: { ai_credits: { used: 12, limit: 100, period: '2027-01' }, members: { used: 4, limit: 5, period: null } },
 }

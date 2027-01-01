@@ -3,7 +3,7 @@
   "title": "Capabilities",
   "description": "The answer of GET /me/capabilities: the only source web and mobile build their UI from (docs/04-modules-and-onboarding.md §3). Clients render what they are given and ignore keys they do not know.",
   "type": "object",
-  "required": ["workspace", "role", "permissions", "modules", "nav", "nav_more", "widgets", "quick_actions", "fields", "limits"],
+  "required": ["workspace", "role", "permissions", "modules", "nav", "nav_more", "widgets", "quick_actions", "quick_actions_more", "fields", "limits"],
   "additionalProperties": false,
   "properties": {
     "workspace": {
@@ -89,6 +89,11 @@
     },
     "quick_actions": {
       "type": "array",
+      "items": { "type": "string" }
+    },
+    "quick_actions_more": {
+      "type": "array",
+      "description": "Quick actions the member may use and that are not among `quick_actions`: what they can add to their own (PUT /me/ui-prefs).",
       "items": { "type": "string" }
     },
     "fields": {

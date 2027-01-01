@@ -102,6 +102,7 @@ shown when the user belongs to two or more workspaces.
                { "key": "forecast", "size": "lg" }],
   "quick_actions": ["transaction.expense", "transaction.income",
                     "transaction.transfer", "ai.receipt"],
+  "quick_actions_more": ["goal.contribution", "loan.create"],
   "fields": { "transaction.project": false, "transaction.cost_center": true,
               "transaction.branch": false, "transaction.department": false },
   "limits": { "ai_credits": { "used": 12, "limit": 100, "period": "2027-01" } }
@@ -224,6 +225,8 @@ Each answer adds modules on top of the persona.
 - Navigation, dashboard and quick-add are built from the capabilities
   response. No client code checks a module key to decide whether a nav item
   exists; it renders what it is given.
+- `quick_actions_more` is what the member may add to their own quick actions
+  (`PUT /me/ui-prefs`): the standard ones are about three.
 - Optional form fields check `fields[...]`.
 - The dashboard is a grid of widgets. Each widget is a self-contained
   component registered by key inside its module's layer or feature folder.

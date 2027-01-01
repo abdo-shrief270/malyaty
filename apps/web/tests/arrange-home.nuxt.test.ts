@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { useCapabilities, useWorkspaces } from '#imports'
-import { registerWidgets } from '~/utils/registries'
+import { registerQuickActions, registerWidgets } from '~/utils/registries'
 import * as data from './fixtures/data'
 import { holdAnswers, loseAnswers } from './support/answers'
 import { FakeApi, fail } from './support/fake-api'
@@ -86,6 +86,34 @@ describe('arranging the home page', () => {
     expect(document.activeElement).toBe(view.get('arrange-home').element)
   })
 
+  it('puts a quick action on the page and takes one off, and keeps what this app does not know', async () => {
+    registerQuickActions(Object.fromEntries(['one', 'two', 'three'].map((name) => [`fx.${name}`, { label: `fx.${name}`, icon: 'plus', to: '/app' }])))
+    addMessages({ ar: { fx: { one: 'أول', two: 'ثان', three: 'ثالث' } }, en: { fx: { one: 'One', two: 'Two', three: 'Three' } } })
+    const api = new FakeApi()
+    for (const id of Object.keys(api.capabilities)) api.capabilities[id] = { ...api.capabilities[id]!, widgets: [], quick_actions: ['fx.one', 'of.tomorrow'], quick_actions_more: ['fx.two', 'fx.three'] }
+    const layouts = new HomeLayouts(api)
+    layouts.prefs[data.ids.personal]!.quick_actions = []
+    const view = await openHome(api)
+    const tiles = () => view.wrapper.findAll('[data-quick-action]').map((tile) => tile.attributes('data-quick-action'))
+    const flip = (key: string) => view.part(`[data-arrange-action="${key}"] [data-toggle]`).element as HTMLButtonElement
+    expect(tiles()).toEqual(['fx.one'])
+    await view.press('arrange-home')
+    expect(flip('fx.one').disabled).toBe(true)
+    await view.click(flip('fx.two'))
+    expect(view.text('arrange-spoken')).toBe('Two: shown')
+    await view.click(flip('fx.one'))
+    expect(flip('fx.two').disabled).toBe(true)
+    await view.press('arrange-save')
+    expect(layouts.prefs[data.ids.personal]!.quick_actions).toEqual(['of.tomorrow', 'fx.two'])
+    expect(tiles()).toEqual(['fx.two'])
+
+    await view.press('arrange-home')
+    await view.press('arrange-standard')
+    expect(layouts.prefs[data.ids.personal]!.quick_actions).toEqual([])
+    expect(tiles()).toEqual(['fx.one'])
+    expect(flip('fx.one').disabled).toBe(true)
+  })
+
   it('keeps the focus on the button that moved, or on the other one at the end', async () => {
     const view = await openDialog(new HomeApi())
     await view.click(button(view, 'fx_month', up))
@@ -149,7 +177,7 @@ describe('arranging the home page', () => {
     await view.press('arrange-standard')
     expect(api.layouts.prefs[data.ids.personal]!).toMatchObject({ hidden_modules: ['zakat'], dashboard_layout: { order: [], hidden: [] } })
     expect(rows(view)).toEqual(standard)
-    expect(view.text('arrange-spoken')).toBe('The cards are in the standard order again.')
+    expect(view.text('arrange-spoken')).toBe('Your home page is in the standard order again.')
     expect(view.textOf('[data-arrange="fx_month"]')).toContain('Hidden')
     await view.press('arrange-save')
     expect(api.layouts.prefs[data.ids.personal]!.dashboard_layout).toEqual({ order: [], hidden: ['fx_month'] })
