@@ -502,11 +502,19 @@ exports [Reports] T
 ## O. Engagement
 
 ```
-notifications [Notifications]   (Laravel table) + workspace_id?
+notifications [Notifications] T   -- ids and days only, never a name or an amount
+  user_id fk | type | subject_type | subject_id | data jsonb (the day it is about)
+  dedupe_key unique per user | deliver_at? (push waits until then) | read_at?
+  created_at; deleted after 90 days
 
 notification_preferences [Notifications] T
-  user_id fk | event_key | channels jsonb
+  user_id fk | event_key (a group of kinds, a digest, or `reminders.days_before`)
+  channels jsonb (only what was chosen) | days_before? | last_sent_on?
   unique(workspace_id, user_id, event_key)
+
+push_devices [Notifications]   (of a user, in no workspace)
+  user_id fk | user_device_id fk unique | kind enum(web,fcm)
+  address, keys? (encrypted) | address_hash unique | language | last_used_at?
 
 product_events [Analytics]   (global, append-only, no updated_at)
   user_id? | workspace_id? | name | props jsonb | occurred_at

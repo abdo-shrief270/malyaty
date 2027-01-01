@@ -55,9 +55,9 @@ account. Everybody else who wants those holds the account first, which is locked
 |---|---|
 | Something that repeats (a certificate's payouts) | `Actions\CreateScheduledItem::handle([...])`, as the body of `POST /scheduled-items` with a `Money`. It checks no permission |
 | What is coming (forecast, calendar) | `ScheduledOccurrence::query()->visibleTo($user)->unrecorded()->expected()`. What waits with a transaction is left out, because that has a day of its own |
-| Tell somebody (WP-603) | `Events\ScheduledDue` and `Events\ScheduledPosted`, once for each occurrence, after the commit, with ids. Nobody listens yet |
+| Tell somebody | Done by `Support\ScheduledNotifications`. `Events\ScheduledDue` and `Events\ScheduledPosted` come once for each occurrence, `Events\ScheduledTried` each time the app itself tried to record one; after the commit, with ids |
 
 ## Later
 
-Loans with interest, gam'eya, card instalments, early settlement, reminders before the day, projects and cost centers on an
+Loans with interest, gam'eya, card instalments, early settlement, projects and cost centers on an
 item, an item in another currency than its account, and the mobile screens.

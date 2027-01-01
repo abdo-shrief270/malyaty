@@ -5,7 +5,7 @@ use App\Modules\Invoicing\InvoicingServiceProvider;
 // Invoices to clients, as a PDF and by email (WP-204). No taxes. README.md has the life of an invoice and the lock order.
 return [
     'key' => 'invoicing',
-    'requires' => ['tenancy', 'attachments', 'contacts', 'transactions', 'projects', 'dashboard'],
+    'requires' => ['tenancy', 'attachments', 'contacts', 'transactions', 'projects', 'dashboard', 'notifications'],
     'permissions' => [
         'invoicing.view',
         'invoicing.create',
