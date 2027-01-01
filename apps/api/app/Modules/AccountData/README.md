@@ -28,7 +28,7 @@ are gone (`infra/deploy/README.md`, "Backups").
 `POST /me/data-export` queues `BuildDataExportJob` on the `long` queue, which has its own Horizon worker. The zip lies on the
 attachments disk under `exports/` for seven days and is opened with a signed link of five minutes. Of a workspace the user
 owns it holds everything they see there; of somebody else's only what they recorded themselves. `WorkspaceExport` reads
-through `visibleTo`, the policies and the permissions of the role.
+through `visibleTo`, the policies and the permissions of the role. Chats and insights are in it for their own member only.
 
 ## For a new module
 

@@ -22,7 +22,7 @@ return [
         // Projects, invoices and time.
         'address' => 'العنوان البريدي', 'billable' => 'يدفع العميل مقابلها', 'billing_type' => 'طريقة الحساب', 'budget' => 'الميزانية', 'business_name' => 'الاسم على الفواتير',
         'contract_amount' => 'المبلغ المتفق عليه', 'discount' => 'الخصم', 'hourly_rate' => 'سعر الساعة', 'invoice_id' => 'معرّف الفاتورة',
-        'issued_on' => 'تاريخ الفاتورة', 'minutes' => 'الدقائق', 'number' => 'الرقم', 'paid' => 'المدفوع', 'payment_details' => 'طريقة الدفع',
+        'issued_on' => 'تاريخ الفاتورة', 'minutes' => 'الدقائق', 'month' => 'الشهر', 'number' => 'الرقم', 'paid' => 'المدفوع', 'payment_details' => 'طريقة الدفع',
         'price' => 'السعر', 'project' => 'المشروع', 'quantity' => 'الكمية', 'subtotal' => 'المجموع',
         'tagline' => 'السطر تحت الاسم', 'total' => 'الإجمالي', 'worked_by' => 'عمل عليها',
         // Shared expenses.

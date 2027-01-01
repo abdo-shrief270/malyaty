@@ -40,13 +40,10 @@ final class CreateAccount extends WriteTool
         return ['type', 'name'];
     }
 
-    public function switchesModules(): bool
-    {
-        return true;
-    }
-
     public function perform(ToolInput $input, InnerApi $api): Card
     {
+        // One in another currency switches a module on.
+        self::holdWorkspace();
         $currency = $input->text('currency') ?? $api->get('me/capabilities')['workspace']['base_currency'];
         $account = $api->ask('POST', 'accounts', [
             ...$input->only('type', 'name', 'institution'),

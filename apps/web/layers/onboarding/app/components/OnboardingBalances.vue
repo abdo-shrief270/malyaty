@@ -13,6 +13,12 @@ function setCurrency(account: DraftAccount, code: string | null): void {
   if (code) account.currency = code
 }
 
+/** Text that is no amount was not an answer: it is asked again, also when somebody leaves the page with it. */
+function setInvalid(account: DraftAccount, isInvalid: boolean): void {
+  invalid[account.id] = isInvalid
+  if (isInvalid) account.isAsked = false
+}
+
 function done(skip: boolean): void {
   if (!skip && blocked.value) return
   for (const account of draft.value.accounts) {
@@ -46,12 +52,13 @@ function done(skip: boolean): void {
         />
         <MoneyInput
           v-model="account.amount"
-          v-model:invalid="invalid[account.id]"
+          :invalid="invalid[account.id]"
           :currency="currencyOf(account)"
           :label="t('onboarding.balances.field', { account: nameOf(account) })"
           hide-label
           :negative="account.type === 'bank'"
           class="sm:w-44"
+          @update:invalid="setInvalid(account, $event)"
         />
       </li>
     </ul>

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -26,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property-read Conversation $conversation
  * @property-read Collection<int, ProposedAction> $actions
+ * @property-read bool|null $photo_exists after `withExists('photo')`
  */
 class Message extends Model
 {
@@ -59,6 +61,16 @@ class Message extends Model
     public function actions(): HasMany
     {
         return $this->hasMany(ProposedAction::class)->orderBy('id');
+    }
+
+    /**
+     * To ask whether there is one, or to add it. Do not load it with the messages.
+     *
+     * @return HasOne<Photo, $this>
+     */
+    public function photo(): HasOne
+    {
+        return $this->hasOne(Photo::class);
     }
 
     public function isThinking(): bool

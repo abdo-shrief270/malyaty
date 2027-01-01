@@ -15,6 +15,13 @@
 # Send an `Idempotency-Key` with a text. The same key again writes nothing and answers with the chat as it is now, for as long
 # as the chat is there: no copy of a response is kept.
 #
+# A text can come with a photo, such as one of a receipt: send `multipart/form-data` with `photo` and, when there is one,
+# `text`. Claude reads it and prepares cards as for a text; the photo is attached to what is saved from it, and the card says
+# so. Clients make it smaller first (at most 2,000 pixels on the longer side, as JPEG): a phone's own HEIC is not taken.
+# Speaking has no endpoint here: the phone or the browser turns it into text.
+#
+# `insights` are a few sentences of Claude about one month of the member's own money, written when they ask for it.
+#
 # While a super-admin acts as the user, every route here answers `403 impersonation_forbidden`.
 #
 # One message is one `ai_credits` of the workspace's plan (`limits` in the capabilities), given back when no answer comes.
@@ -101,7 +108,8 @@ paths:
         Needs `assistant.view`. Answers with the chat: the text, and the message of Claude that is being written. Refused with
         `403 ai_consent_required` before the member agreed, `409 assistant_busy` while an answer is on its way,
         `409 conversation_full` after 60 messages (start a new chat), `429 quota_exceeded` when the plan has none left this
-        month (`details.resets_on`), and `503 ai_unavailable` without a key. At most 20 a minute.
+        month (`details.resets_on`), and `503 ai_unavailable` without a key. `503 service_unavailable` when too many photos came
+        at once: nothing was sent, try again. At most 20 a minute.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -114,6 +122,75 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/AiUnavailable" }
+  /assistant/messages/{id}/photo:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showAssistantPhoto
+      summary: The photo the member sent with a message
+      description: >-
+        Needs `assistant.view`. Only their own. `404` when the message has none, or not any more: a photo is kept for 30 days,
+        and what was saved from it has its own copy. It needs the same headers as every request, so load it and show the blob.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /assistant/insights:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showAssistantInsight
+      summary: What Claude wrote about a month
+      description: >-
+        Needs `assistant.view`. `status: none` when nothing was asked yet. Asks Claude nothing and costs nothing. After the
+        `POST`, ask about every second until it is `done` or `failed`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: month
+          in: query
+          required: false
+          description: >-
+            Left out, it is the month worth looking at today, in the workspace's timezone: the last one during the first ten
+            days of a month, and then the current one. Not one to come, and at most 24 months back.
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }
+      responses:
+        "200": { $ref: "#/components/responses/AssistantInsight" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: askAssistantInsight
+      summary: Ask Claude to look at a month
+      description: >-
+        Needs `assistant.view` and the agreement (`403 ai_consent_required`). One `ai_credits`, given back when nothing comes
+        of it. It takes the place of what was written about the month before. While one is being written, the answer is that
+        one. `409 insight_no_data` when nothing was recorded in the month that the member can see. Otherwise as for a message.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [month]
+              properties:
+                month: { type: string, pattern: "^\\d{4}-\\d{2}$" }
+      responses:
+        "200": { $ref: "#/components/responses/AssistantInsight" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "503": { $ref: "#/components/responses/AiUnavailable" }
   /assistant/actions/{id}/confirm:
@@ -129,15 +206,27 @@ paths:
         the card says something else now. Nothing happened; load the chat, show the new card, and let them decide again.
         `409 assistant_action_failed`: the change is refused, `message` says why, and the card is closed.
         `409 assistant_action_closed`: it was dismissed or refused before. `503 service_unavailable`: nothing happened, try again.
+        `revision` is that of the card on the screen, so that nobody approves one they have not seen: with another one the answer
+        is `409 assistant_action_changed` too.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: integer, minimum: 1 }
       responses:
         "200": { $ref: "#/components/responses/AssistantAction" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
         "503": { $ref: "#/components/responses/AiUnavailable" }
   /assistant/actions/{id}/dismiss:
     parameters:
@@ -165,6 +254,13 @@ components:
             required: [text]
             properties:
               text: { type: string, maxLength: 2000 }
+        multipart/form-data:
+          schema:
+            type: object
+            required: [photo]
+            properties:
+              text: { type: string, maxLength: 2000 }
+              photo: { type: string, format: binary, description: "JPEG, PNG or WebP, up to 5 MB and 8 million pixels. The type is read from the content." }
   responses:
     AssistantConversation:
       description: ok
@@ -178,6 +274,15 @@ components:
                 allOf:
                   - { $ref: "#/components/schemas/AssistantConversation" }
                   - { type: object, required: [messages] }
+    AssistantInsight:
+      description: ok
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: "#/components/schemas/AssistantInsight" }
     AssistantAction:
       description: ok
       content:
@@ -197,14 +302,37 @@ components:
         title: { type: string, description: "The beginning of the first message." }
         last_message_at: { type: string, format: date-time }
         messages: { type: array, items: { $ref: "#/components/schemas/AssistantMessage" }, description: "Not in a list of chats." }
+    AssistantInsight:
+      type: object
+      required: [month, status, error, headline, points, written_at]
+      additionalProperties: false
+      properties:
+        month: { type: string, description: "Y-m." }
+        status: { type: string, enum: [none, thinking, done, failed] }
+        error: { type: [string, "null"], enum: [unavailable, refused, too_long, null] }
+        headline: { type: [string, "null"], description: "One plain sentence about the month. Null until it is done." }
+        points:
+          type: array
+          description: Two to four, the most telling first. Empty until it is done.
+          items:
+            type: object
+            required: [tone, title, text, amount]
+            additionalProperties: false
+            properties:
+              tone: { type: string, enum: [good, watch, plain], description: "`watch` is something to keep an eye on." }
+              title: { type: string, description: "Two to five words." }
+              text: { type: string, description: "One sentence, plain text." }
+              amount: { oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "The figure it is about, one that our reports gave." }
+        written_at: { type: [string, "null"], format: date-time }
     AssistantMessage:
       type: object
-      required: [id, role, content, figure, suggestions, status, error, actions, created_at]
+      required: [id, role, content, has_photo, figure, suggestions, status, error, actions, created_at]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
         role: { type: string, enum: [user, assistant] }
-        content: { type: string, description: "Plain text. Empty while Claude is thinking or when it failed." }
+        content: { type: string, description: "Plain text. Empty while Claude is thinking or when it failed, and for a photo without words." }
+        has_photo: { type: boolean, description: "There is a photo to load from `GET /assistant/messages/{id}/photo`." }
         figure:
           description: A figure to show under the text.
           oneOf:
@@ -232,15 +360,16 @@ components:
         created_at: { type: string, format: date-time }
     AssistantAction:
       type: object
-      required: [id, status, error, card]
+      required: [id, status, revision, error, card]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/Ulid" }
         status: { type: string, enum: [proposed, done, dismissed, failed] }
+        revision: { type: integer, description: "Goes up when the card says something else. Send it back with the approval." }
         error: { type: [string, "null"], description: "Why it could not be done, to show." }
         card:
           type: object
-          required: [title, icon, summary, amount, sign, is_danger, note, rows, link]
+          required: [title, icon, summary, amount, sign, is_danger, button, done, note, rows, link]
           additionalProperties: false
           properties:
             title: { type: string }
@@ -249,6 +378,8 @@ components:
             amount: { oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
             sign: { type: integer, enum: [0, 1], description: "1 for money that comes in." }
             is_danger: { type: boolean, description: "It takes something away." }
+            button: { type: string, description: "On the button that approves it, such as `Save`, `Delete` or `Send`." }
+            done: { type: string, description: "Of the one line that stays, such as `Saved`, `Deleted` or `Sent`." }
             note: { type: [string, "null"] }
             rows:
               type: array
@@ -269,5 +400,5 @@ components:
                   required: [type, id]
                   additionalProperties: false
                   properties:
-                    type: { type: string, enum: [transaction, account, category, contact, due, scheduled] }
+                    type: { type: string, enum: [transaction, account, category, contact, due, scheduled, project, invoice, time_entry] }
                     id: { $ref: "#/components/schemas/Ulid" }

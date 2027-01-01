@@ -36,6 +36,7 @@ final class SettleScheduled extends WriteTool
             'amount' => self::amount('What really moved, when it was another amount than planned.'),
             'date' => self::day('When it really happened, when the user says so.'),
             'account_id' => self::text('Another account than planned, this time only.'),
+            'attach_photo' => ReceiptPhoto::field(),
         ];
     }
 
@@ -67,13 +68,15 @@ final class SettleScheduled extends WriteTool
         $isIn = $day['item']['direction'] === 'inflow';
         $made = $day['transaction'];
 
-        return Card::of($isIn ? 'scheduled_arrived' : 'scheduled_paid', $isIn ? 'arrow-down-left' : 'arrow-up-right')
+        $card = Card::of($isIn ? 'scheduled_arrived' : 'scheduled_paid', $isIn ? 'arrow-down-left' : 'arrow-up-right')
             ->for($day['item']['title'])->amount($made['amount'] ?? $day['amount'], $isIn ? 1 : 0)
             ->row('for', $day['item']['title'])
             ->row($isIn ? 'into' : 'from', $account['name'] ?? $day['item']['account']['name'])
             ->row('date', $made['occurred_on'] ?? $day['due_on'], 'date')
             ->row('status', ($made['status'] ?? 'posted') === 'posted' ? null : $made['status'], 'choice')
             ->links('transaction', $made['id'] ?? null);
+
+        return ReceiptPhoto::attach($card, $input, $api, $made['id'] ?? null);
     }
 
     /** There is no route for one day. They come by day, so what the user means is near the front. */
