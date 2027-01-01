@@ -9,9 +9,11 @@ use App\Modules\Tenancy\Http\Middleware\ResolveWorkspace;
 use App\Modules\Tenancy\Models\Workspace;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Sanctum\TransientToken;
+use RuntimeException;
 
 /**
  * Asks our own API as the member, without leaving the process: the same routes, middleware, validation, policies and Actions
@@ -52,15 +54,48 @@ final class InnerApi
      */
     public function ask(string $method, string $path, array $body = []): array
     {
+        return $this->send(Request::create('/api/v1/'.$path, $method, server: ['CONTENT_TYPE' => 'application/json'],
+            content: $method === 'GET' ? null : (string) json_encode((object) $body)));
+    }
+
+    /**
+     * Sends a file, in the field `file`, with these other fields.
+     *
+     * @param  array<string, string>  $fields
+     * @return array<string, mixed>
+     *
+     * @throws Refusal
+     */
+    public function upload(string $path, array $fields, string $bytes, string $name, string $mime): array
+    {
+        // Gone from the disk when it is closed, also when the process ends before that.
+        $file = tmpfile() ?: throw new RuntimeException('There is no place for a temporary file.');
+        try {
+            fwrite($file, $bytes);
+            // `test`, because it did not come over HTTP.
+            $upload = new UploadedFile((string) (stream_get_meta_data($file)['uri'] ?? ''), $name, $mime, test: true);
+
+            return $this->send(Request::create('/api/v1/'.$path, 'POST', $fields, files: ['file' => $upload], server: ['CONTENT_TYPE' => 'multipart/form-data']));
+        } finally {
+            fclose($file);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws Refusal
+     */
+    private function send(Request $request): array
+    {
         $outer = $this->app->bound('request') ? $this->app->make('request') : null;
-        $request = Request::create('/api/v1/'.$path, $method, server: [
-            'CONTENT_TYPE' => 'application/json',
-            'HTTP_ACCEPT' => 'application/json',
-            'HTTP_ACCEPT_LANGUAGE' => $this->app->getLocale(),
-            'REMOTE_ADDR' => $outer?->ip(),
-            'HTTP_USER_AGENT' => $outer?->userAgent(),
-        ], content: $method === 'GET' ? null : (string) json_encode((object) $body));
-        $request->headers->set(ResolveWorkspace::HEADER, $this->workspace->id);
+        $request->server->add(['REMOTE_ADDR' => $outer?->ip()]);
+        $request->headers->add([
+            'Accept' => 'application/json',
+            'Accept-Language' => $this->app->getLocale(),
+            'User-Agent' => $outer?->userAgent(),
+            ResolveWorkspace::HEADER => $this->workspace->id,
+        ]);
 
         $locale = $this->app->getLocale();
         $driver = Auth::getDefaultDriver();

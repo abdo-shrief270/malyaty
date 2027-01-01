@@ -3,6 +3,7 @@
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Assistant\Models\ProposedAction;
+use App\Modules\Assistant\Support\Card;
 use App\Modules\Categories\Models\Category;
 use App\Modules\Contacts\Actions\SaveContact;
 use App\Modules\Contacts\Models\Contact;
@@ -80,7 +81,7 @@ it('lets nobody else touch a card', function () {
 
     confirm($this, $action['id'], $admin)->assertNotFound();
     api($this, $admin)->postJson("/api/v1/assistant/actions/{$action['id']}/dismiss")->assertNotFound();
-    api($this, in: Tenants::workspace($this->owner))->postJson("/api/v1/assistant/actions/{$action['id']}/confirm")->assertNotFound();
+    api($this, in: Tenants::workspace($this->owner))->postJson("/api/v1/assistant/actions/{$action['id']}/confirm", ['revision' => 1])->assertNotFound();
     expect(actionStatus($this, $action['id']))->toBe('proposed');
 });
 
@@ -98,11 +99,20 @@ it('shows the card again when something changed meanwhile', function () {
     $action = proposed($this, 'record_transaction', ['type' => 'expense', 'account_id' => $this->cash->id, 'amount' => '5']);
     Tenants::within($this->workspace, fn () => Account::query()->findOrFail($this->cash->id)->update(['name' => 'Drawer']));
 
-    confirm($this, $action['id'])->assertApiError(409, 'assistant_action_changed')->assertContract();
+    expect($action['revision'])->toBe(1);
+    confirm($this, $action['id'], revision: 1)->assertApiError(409, 'assistant_action_changed')->assertContract();
     expect(transactionsOf($this))->toBe(0)->and(actionStatus($this, $action['id']))->toBe('proposed');
 
-    $done = confirm($this, $action['id'])->assertOk()->json('data');
-    expect(rows($done['card'])['From'])->toBe('Drawer')->and(transactionsOf($this))->toBe(1);
+    // The old card is still on another screen, where nobody has seen the new one.
+    confirm($this, $action['id'], revision: 1)->assertApiError(409, 'assistant_action_changed');
+    api($this)->postJson("/api/v1/assistant/actions/{$action['id']}/confirm")->assertApiError(422, 'validation_failed')->assertContract();
+    expect(transactionsOf($this))->toBe(0);
+
+    $done = confirm($this, $action['id'], revision: 2)->assertOk()->json('data');
+    expect(rows($done['card'])['From'])->toBe('Drawer')->and($done['revision'])->toBe(2)->and(transactionsOf($this))->toBe(1);
+    // What is done answers with itself, whatever was on the screen.
+    confirm($this, $action['id'], revision: 1)->assertOk()->assertJsonPath('data.status', 'done');
+    expect(transactionsOf($this))->toBe(1);
 });
 
 it('says why it cannot be done any more, and does nothing', function () {
@@ -174,6 +184,22 @@ it('speaks the language of the request, on the same card', function () {
 
     api($this)->withHeader('Accept-Language', 'en')->getJson("/api/v1/assistant/conversations/{$chat['id']}")->assertJsonPath('data.messages.1.actions.0.card.title', 'Expense');
 });
+
+it('says what the button does, in both languages', function (string $title, string $en, string $ar) {
+    foreach (['en' => $en, 'ar' => $ar] as $locale => $words) {
+        app()->setLocale($locale);
+        $card = Card::of($title, 'x')->render('proposed');
+        expect("{$card['button']} / {$card['done']}")->toBe($words);
+    }
+})->with([
+    ['expense', 'Save / Saved', 'حفظ / تم الحفظ'],
+    ['delete_account', 'Delete / Deleted', 'حذف / تم الحذف'],
+    ['delete_stages', 'Delete / Deleted', 'حذف / تم الحذف'],
+    ['remove_income', 'Remove / Removed', 'إزالة / تمت الإزالة'],
+    ['send_invoice', 'Send / Sent', 'إرسال / تم الإرسال'],
+    ['cancel_invoice', 'Cancel the invoice / Cancelled', 'إلغاء الفاتورة / أُلغيت'],
+    ['feature_off', 'Switch off / Switched off', 'إيقاف / تم الإيقاف'],
+]);
 
 it('moves money between accounts', function () {
     $bank = Accounts::make($this->workspace, ['name' => 'CIB', 'type' => 'bank'], 500000);

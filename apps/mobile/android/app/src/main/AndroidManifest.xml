@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- The app lock: fingerprint or face (local_auth). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Speaking to Claude instead of typing (speech_to_text): the phone's own recognition listens and gives the app the
+         words. Asked for on the first tap of the microphone. A phone without one can still install the app. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <!-- open_filex asks for all photos, videos and music, to open files outside the app. Ours lie in the app's own cache,
          and photos are picked with the system's photo picker: neither needs a permission. Google Play reviews apps that
          ask for these. -->
@@ -69,6 +73,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Whether the phone can turn speech into words, and which app of it does. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>

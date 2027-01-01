@@ -159,7 +159,9 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     $claude = FakeClaude::install($user);
     $claude->says('Karim Unmistakable, you spent 45.');
     Tenants::as($this, $user, $joined)->postJson('/api/v1/assistant/conversations', ['text' => 'I am Karim Unmistakable'])->assertCreated();
-    expect(mentions('Karim Unmistakable'))->toHaveKeys(['assistant_conversations', 'assistant_messages', 'forecast_scenarios', 'calendar_feeds']);
+    $claude->gives(['headline' => 'Karim Unmistakable, a calm month.', 'points' => [['tone' => 'plain', 'title' => 'Lunch', 'text' => 'You paid for lunch.', 'amount' => null]]]);
+    Tenants::as($this, $user, $joined)->postJson('/api/v1/assistant/insights', ['month' => substr($lunch->occurred_on, 0, 7)])->assertOk()->assertJsonPath('data.status', 'done');
+    expect(mentions('Karim Unmistakable'))->toHaveKeys(['assistant_conversations', 'assistant_messages', 'assistant_insights', 'forecast_scenarios', 'calendar_feeds']);
     asSomebodyNew();
     signedInBrowser($user);
     fresh()->postJson('/api/v1/me/data-export')->assertStatus(202);
@@ -439,7 +441,7 @@ it('has decided for every table what happens to a person in it', function () {
         'activity_log.impersonated_by', 'activity_log.user_id', 'admin_audit_log.admin_id',
         // The record of support access: who, when and why, with no name in it.
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
-        // The chats of a person hang on `ai_consents`, not on `users`.
+        // The chats of a person, and what Claude wrote about their months, hang on `ai_consents`, not on `users`.
         'ai_consents.user_id', 'ai_jobs.user_id',
         'asset_logs.created_by', 'asset_reminders.created_by',
         'attachments.uploaded_by',

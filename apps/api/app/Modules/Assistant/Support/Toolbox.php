@@ -14,10 +14,12 @@ final class Toolbox
 {
     /** @var list<class-string<Tool>> */
     private const array TOOLS = [
-        Tools\FindTransactions::class, Tools\MoneyReport::class, Tools\ListContacts::class, Tools\ListDues::class, Tools\ListScheduled::class, Tools\ListFeatures::class,
+        Tools\FindTransactions::class, Tools\MoneyReport::class, Tools\ListContacts::class, Tools\ListDues::class, Tools\ListScheduled::class, Tools\ListProjects::class, Tools\ListInvoices::class, Tools\ListTime::class,
+        Tools\ListFeatures::class,
         Tools\RecordTransaction::class, Tools\RecordTransfer::class, Tools\ChangeTransaction::class, Tools\RemoveTransaction::class,
         Tools\CreateAccount::class, Tools\ChangeAccount::class, Tools\CorrectBalance::class,
-        Tools\SaveCategory::class, Tools\SaveContact::class, Tools\SaveDue::class, Tools\SettleDue::class, Tools\SaveScheduled::class, Tools\SettleScheduled::class, Tools\DeleteRecord::class,
+        Tools\SaveCategory::class, Tools\SaveContact::class, Tools\SaveDue::class, Tools\SettleDue::class, Tools\SaveScheduled::class, Tools\SettleScheduled::class,
+        Tools\SaveProject::class, Tools\SaveStages::class, Tools\SaveTime::class, Tools\SaveInvoice::class, Tools\SendInvoice::class, Tools\PayInvoice::class, Tools\CancelInvoice::class, Tools\DeleteRecord::class,
         Tools\SwitchFeature::class, Tools\ChangeSettings::class,
         Tools\ShowAnswer::class,
     ];
@@ -36,7 +38,20 @@ final class Toolbox
     /** @return list<array{name: string, description: string, inputSchema: array<string, mixed>}> for the acting member */
     public function definitions(): array
     {
-        return array_values(array_map(fn (Tool $tool) => $tool->definition(), array_filter($this->tools, fn (Tool $tool) => $tool->isOffered($this->context, $this->entitlements))));
+        return array_values(array_map($this->definition(...), array_filter($this->tools, fn (Tool $tool) => $tool->isOffered($this->context, $this->entitlements))));
+    }
+
+    /** @return array{name: string, description: string, inputSchema: array<string, mixed>} */
+    private function definition(Tool $tool): array
+    {
+        $definition = $tool->definition();
+        foreach ($tool->fieldsOfModules() as $field => $module) {
+            if (! $this->entitlements->enabled($module) || ! $this->context->can("{$module}.view")) {
+                unset($definition['inputSchema']['properties'][$field]);
+            }
+        }
+
+        return $definition;
     }
 
     public function reader(string $name): ?ReadTool
