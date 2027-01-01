@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malyaty/features/budgets/budgets_feature.dart';
 import 'package:malyaty/features/transactions/transactions_feature.dart' show transactionChangesProvider;
+import 'package:material_ui/material_ui.dart' show SizedBox;
 
 import 'support.dart';
 
@@ -100,5 +101,19 @@ void main() {
     h.container.read(budgetChangesProvider.notifier).reload();
     await tester.pumpAndSettle();
     expect(byKey('budgets-widget'), findsNothing);
+  });
+
+  testWidgets('without the projects their limits are not among them', (tester) async {
+    final rights = [...planRights.where((it) => !it.startsWith('projects.'))];
+    final h = BudgetHarness(permissions: rights);
+    await h.pump(tester, small: true);
+    expect(byKey('home-budget-project-shop'), findsNothing);
+    expect(byKey('home-budget-category-food'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    final bare = BudgetHarness(permissions: rights, mode: 'none');
+    await bare.pump(tester, small: true);
+    expect(byKey('home-budget-project-shop'), findsNothing);
+    expect(find.text(t('budgets.widget.empty')), findsOneWidget);
   });
 }

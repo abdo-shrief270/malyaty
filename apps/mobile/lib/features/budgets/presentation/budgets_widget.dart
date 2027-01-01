@@ -24,7 +24,13 @@ class BudgetsWidget extends ConsumerWidget {
     final loaded = ref.watch(budgetsWidgetProvider);
     // The API has nothing for it: the member may not see it any more.
     if (loaded.hasValue && loaded.value == null) return const SizedBox.shrink();
-    bool isEmpty(WidgetPlan plan) => plan.mode == BudgetMode.none && plan.rows.isEmpty;
+    // Without the projects nobody could say which one it is.
+    final seesProjects = ref.watch(canProvider('projects.view'));
+    List<WidgetRow> rowsOf(WidgetPlan plan) => [
+      for (final row in plan.rows)
+        if (seesProjects || row.type != PlanRowType.project) row,
+    ];
+    bool isEmpty(WidgetPlan plan) => plan.mode == BudgetMode.none && rowsOf(plan).isEmpty;
     final hasPlan = loaded.value != null && !isEmpty(loaded.value!);
     final canPlan = ref.watch(canProvider('budgets.manage'));
     return Column(
@@ -48,7 +54,7 @@ class BudgetsWidget extends ConsumerWidget {
                   actionIcon: LucideIcons.gauge,
                   onAction: canPlan ? () => openBudgetSetup(context) : null,
                 )
-              : _Plan(plan),
+              : _Plan(plan, rows: rowsOf(plan)),
         ),
       ],
     );
@@ -56,9 +62,12 @@ class BudgetsWidget extends ConsumerWidget {
 }
 
 class _Plan extends ConsumerWidget {
-  const _Plan(this.plan);
+  const _Plan(this.plan, {required this.rows});
 
   final WidgetPlan plan;
+
+  /// Those the member may see.
+  final List<WidgetRow> rows;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Material(
@@ -75,9 +84,9 @@ class _Plan extends ConsumerWidget {
             spacing: AppSpacing.md,
             children: [
               if (plan.total case final total?) _figure(context, ref, total),
-              if (plan.rows.isEmpty)
+              if (rows.isEmpty)
                 Text(context.t('budgets.widget.no_rows'), style: AppText.body.copyWith(color: AppColors.muted)),
-              for (final row in plan.rows) _Row(row, key: ValueKey('home-budget-${row.type.name}-${row.id}')),
+              for (final row in rows) _Row(row, key: ValueKey('home-budget-${row.type.name}-${row.id}')),
             ],
           ),
         ),

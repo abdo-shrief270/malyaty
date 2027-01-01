@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +12,7 @@ import '../../../core/privacy/balance_visibility.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../categories/categories_feature.dart' show BudgetGroup, CategoryList, categoriesLoaderProvider;
-import '../../currency/currency_feature.dart' show currenciesProvider, isoDay;
+import '../../currency/currency_feature.dart' show currenciesProvider;
 import '../../projects/projects_feature.dart'
     show Loaded, WorkError, WorkRecordLoader, WorkTried, isolate, leftWorkMessage, onlyOf, workOwnerProvider;
 import '../../transactions/transactions_feature.dart' show Loading, OwnerGuard, RoundIcon, maxEntryAmount;
@@ -46,10 +48,12 @@ class _StartLoader extends WorkRecordLoader<_Start> {
     var categories = const CategoryList([]);
     Map<String, Money>? lastMonth;
     await Future.wait([
-      api.planRaw().then((answer) => plan = answer),
+      api.planRaw().then((answer) async {
+        plan = answer;
+        lastMonth = await _lastMonth(api, before: asString(answer.status['month']));
+      }),
       if (ref.read(canProvider('categories.view')))
         ref.read(categoriesLoaderProvider.future).then((loaded) => categories = loaded.value),
-      _lastMonth(api).then((spent) => lastMonth = spent),
     ]);
     return (
       plan: MonthPlan.fromJson(plan.status, envelopes: plan.envelopes),
@@ -59,9 +63,9 @@ class _StartLoader extends WorkRecordLoader<_Start> {
   }
 
   /// Only a help beside the fields: without it they stand alone.
-  Future<Map<String, Money>?> _lastMonth(BudgetsApi api) async {
+  Future<Map<String, Money>?> _lastMonth(BudgetsApi api, {required String before}) async {
     if (!ref.read(canProvider('reports.view'))) return null;
-    final days = daysOf(addMonths(monthOf(isoDay(ref.read(clockProvider)().toLocal())), -1));
+    final days = daysOf(addMonths(before, -1));
     try {
       return await api.spentByCategory(from: days.from, to: days.to);
     } on ApiFailure {
@@ -135,7 +139,36 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
 
   static final _place = RegExp(r'^(?:limits|envelopes)\.(\d+)(?:\.|$)');
 
-  void _changed() => setState(() {});
+  /// Where a field stands, by `<way>-<category>` or the name of a part of the income.
+  final _places = <String, GlobalKey>{};
+  GlobalKey _placeOf(String name) => _places.putIfAbsent(name, GlobalKey.new);
+  String _rowName(String category) => '${_draft.way.name}-$category';
+
+  bool get _isWrong => _draft.isParts ? _draft.wantedTargets == null : _problems.isNotEmpty || _draft.isEmpty;
+
+  /// After a change of what [isIt] says of the fields of the API, what was wrong there is said no more.
+  void _forget(bool Function(String field) isIt) {
+    switch (_error) {
+      case FormatException() when !_isWrong:
+        _error = null;
+      case ValidationFailure(:final fields, :final message, :final details):
+        final left = {
+          for (final MapEntry(:key, :value) in fields.entries)
+            if (!isIt(key)) key: value,
+        };
+        if (left.length < fields.length) {
+          _error = left.isEmpty ? null : ValidationFailure(message: message, details: details, fields: left);
+        }
+      case _:
+    }
+  }
+
+  String? _categoryAt(String field) => switch (int.tryParse(_place.firstMatch(field)?[1] ?? '')) {
+    final at? when at < _draft.sent.length => _draft.sent[at],
+    _ => null,
+  };
+
+  void _changed(PlanRow row) => setState(() => _forget((field) => _categoryAt(field) == row.category.id));
 
   void _choose(BudgetMode way) => setState(() {
     _draft.way = way;
@@ -157,14 +190,35 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
   /// What the API said about the rows: it names them by their place in what was sent.
   Map<String, String> get _refused => {
     if (_error case ValidationFailure(:final fields))
-      for (final MapEntry(:key, :value) in fields.entries)
-        if (int.tryParse(_place.firstMatch(key)?[1] ?? '') case final at? when at < _draft.sent.length)
-          _draft.sent[at]: ?value.firstOrNull,
+      for (final MapEntry(:key, :value) in fields.entries) ?_categoryAt(key): ?value.firstOrNull,
   };
 
   void _fail(Object error) {
     setState(() => _error = error);
+    // The first field that is wrong may be out of sight.
+    final wrong = _draft.isParts ? _wrongPart : _wrongRow;
+    if (wrong == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_places[wrong]?.currentContext case final shown? when mounted) {
+        unawaited(Scrollable.ensureVisible(shown, duration: const Duration(milliseconds: 200), curve: Curves.easeOut));
+      }
+    });
   }
+
+  String? get _wrongRow {
+    final wrong = {..._refused.keys, ..._problems.keys};
+    final row = _draft.rows.where((row) => wrong.contains(row.category.id)).firstOrNull;
+    return row == null ? null : _rowName(row.category.id);
+  }
+
+  String? get _wrongPart {
+    final group = BudgetGroup.values.where((group) => _problemOfPart(group) != null).firstOrNull;
+    return group?.name ?? (_draft.wantedTargets == null ? 'sum' : null);
+  }
+
+  String? _problemOfPart(BudgetGroup group) => _checked && _draft.percents[group] == null
+      ? context.t('budgets.setup.whole')
+      : fieldError(_error, 'targets.${group.name}');
 
   Future<void> _save() async {
     if (_busy) return;
@@ -249,7 +303,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
                 ),
               ),
             switch (_error) {
-              FormatException(:final message) => _FormProblem(message),
+              FormatException(:final message) => FormProblem(message),
               final error => WorkError(
                 error,
                 fields: const ['limits', 'envelopes'],
@@ -285,6 +339,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
                   errors: {..._refused, if (_checked) ..._problems},
                   isHidden: _hidden,
                   onShow: () => setState(() => _hidden = false),
+                  placeOf: (category) => _placeOf(_rowName(category)),
                   onChanged: _changed,
                 ),
               if (!_draft.isParts) const SectionGap(),
@@ -342,7 +397,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
         SectionTitle(title: context.t('budgets.setup.targets')),
         Text(context.t('budgets.setup.targets_text'), style: AppText.caption),
         for (final group in BudgetGroup.values) ...[
-          const SizedBox(height: AppSpacing.lg),
+          SizedBox(key: _placeOf(group.name), height: AppSpacing.lg),
           _TargetField(
             key: Key('target-${group.name}'),
             label: context.t('budgets.setup.percent_of', {'name': context.t('budgets.groups.${group.name}')}),
@@ -353,16 +408,15 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
               }),
               _ => null,
             },
-            error: _checked && percents[group] == null
-                ? context.t('budgets.setup.whole')
-                : switch (_error) {
-                    final ValidationFailure failure => failure.first('targets.${group.name}'),
-                    _ => null,
-                  },
-            onChanged: (text) => setState(() => _draft.targets[group] = text),
+            error: _problemOfPart(group),
+            onChanged: (text) => setState(() {
+              _draft.targets[group] = text;
+              // Whether they fit is a question of all of them.
+              _forget((field) => field.split('.').first == 'targets');
+            }),
           ),
         ],
-        const SizedBox(height: AppSpacing.lg),
+        SizedBox(key: _placeOf('sum'), height: AppSpacing.lg),
         Semantics(
           liveRegion: true,
           child: Text(
@@ -374,25 +428,6 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
       ],
     );
   }
-}
-
-class _FormProblem extends StatelessWidget {
-  const _FormProblem(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.md),
-    child: Semantics(
-      liveRegion: true,
-      child: Text(
-        message,
-        key: const Key('form-error'),
-        style: AppText.body.copyWith(color: AppColors.danger),
-      ),
-    ),
-  );
 }
 
 /// A percent, with a text of its own that outlives the other fields.

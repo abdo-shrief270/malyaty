@@ -9,8 +9,7 @@ import '../../../core/api/api_failure.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../projects/projects_feature.dart' show Loaded, workOwnerProvider;
-import '../../transactions/transactions_feature.dart'
-    show EyeAction, LoadError, Loading, OfflineNotice, OwnerGuard, todayOnPhone;
+import '../../transactions/transactions_feature.dart' show EyeAction, LoadError, Loading, OfflineNotice, OwnerGuard;
 import '../domain/budget.dart';
 import '../domain/plan_month.dart';
 import 'budgets_providers.dart';
@@ -43,16 +42,17 @@ class _BudgetsState extends ConsumerState<_Budgets> {
   /// Null for the month that runs.
   String? _chosen;
 
-  String get _now => monthOf(todayOnPhone(ref));
-  String get _month => _chosen ?? _now;
+  /// The month that runs in the workspace, as its plan says. Null until that is there.
+  String? _now;
 
   void _show(String month) => setState(() => _chosen = month == _now ? null : month);
 
   @override
   Widget build(BuildContext context) {
-    final month = _month;
-    final loaded = ref.watch(monthPlanProvider(month));
-    void retry() => ref.invalidate(monthLoaderProvider(month));
+    final loaded = ref.watch(monthPlanProvider(_chosen));
+    if (loaded.value case final running? when _chosen == null) _now = running.value.month;
+    final now = _now;
+    void retry() => ref.invalidate(monthLoaderProvider(_chosen));
     if (!loaded.hasValue && loaded.error is ForbiddenFailure) {
       return AppPage(
         title: context.t('nav.budgets'),
@@ -62,10 +62,12 @@ class _BudgetsState extends ConsumerState<_Budgets> {
     return AppPage(
       title: context.t('nav.budgets'),
       actions: const [EyeAction()],
-      onRefresh: () => ref.read(monthLoaderProvider(month).notifier).refresh(),
+      onRefresh: () => ref.read(monthLoaderProvider(_chosen).notifier).refresh(),
       children: [
-        _MonthRow(month: month, now: _now, onShow: _show, mode: loaded.value?.value.mode),
-        const SectionGap(),
+        if (now != null) ...[
+          _MonthRow(month: _chosen ?? now, now: now, onShow: _show, mode: loaded.value?.value.mode),
+          const SectionGap(),
+        ],
         Loading<Loaded<MonthPlan>>(
           value: loaded,
           onRetry: retry,
@@ -73,7 +75,7 @@ class _BudgetsState extends ConsumerState<_Budgets> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (loaded.stale) OfflineNotice(onRetry: retry),
-              ..._content(context, loaded.value),
+              ..._content(context, loaded.value, _now!),
             ],
           ),
         ),
@@ -81,8 +83,8 @@ class _BudgetsState extends ConsumerState<_Budgets> {
     );
   }
 
-  List<Widget> _content(BuildContext context, MonthPlan plan) {
-    final monthIs = MonthIs.of(plan.month, now: _now);
+  List<Widget> _content(BuildContext context, MonthPlan plan, String now) {
+    final monthIs = MonthIs.of(plan.month, now: now);
     final capabilities = ref.watch(capabilitiesProvider).value;
     final hadOtherWay =
         monthIs == MonthIs.past && plan.mode != BudgetMode.none && plan.mode.api != capabilities?.budgetMode;
@@ -103,9 +105,9 @@ class _BudgetsState extends ConsumerState<_Budgets> {
         MonthPlan(mode: BudgetMode.limits) => LimitsPlan(plan, monthIs: monthIs),
         MonthPlan(mode: BudgetMode.envelopes, :final envelopes?) => EnvelopesPlan(envelopes, monthIs: monthIs),
         MonthPlan(mode: BudgetMode.parts, :final parts?) => PartsPlan(plan, parts, monthIs: monthIs),
-        _ => _NoPlan(month: plan.month, monthIs: monthIs, onNow: () => _show(_now)),
+        _ => _NoPlan(month: plan.month, monthIs: monthIs, onNow: () => _show(now)),
       },
-      if (ref.watch(canProvider('projects.view'))) ProjectLimits(plan, now: _now, onShow: _show),
+      if (ref.watch(canProvider('projects.view'))) ProjectLimits(plan, now: now, onShow: _show),
       // Everybody has the same plan, but not the same accounts.
       if ((capabilities?.limits['members']?.used ?? 1) > 1 && (hasPlan || plan.budgets.isNotEmpty)) ...[
         const SectionGap(),

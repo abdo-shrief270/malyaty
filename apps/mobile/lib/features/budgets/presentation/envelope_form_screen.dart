@@ -39,6 +39,12 @@ class _EnvelopeFormState extends ConsumerState<_EnvelopeForm> {
   bool _busy = false;
   Object? _error;
 
+  /// The key of why nothing was sent, where it is no answer of the API.
+  String? _problem;
+
+  /// The last try, while nobody knows whether it was saved: it must not be added a second time.
+  ({Money from, Money wanted, Money more})? _tried;
+
   /// The plan of the month as the phone knows it, without the envelope when it is gone.
   ({EnvelopeMonth month, Envelope envelope})? _in(MonthPlan? plan) {
     final month = plan?.envelopes;
@@ -46,22 +52,20 @@ class _EnvelopeFormState extends ConsumerState<_EnvelopeForm> {
     return envelope == null ? null : (month: month!, envelope: envelope);
   }
 
-  Future<void> _save(Envelope envelope) async {
+  Future<void> _save() async {
     if (_busy) return;
-    final there = envelope.usage.amount;
-    final problem =
-        amountProblem(context.strings, _amount) ??
-        (_amount!.amount + there.amount > maxEntryAmount ? context.t('amount.too_large') : null);
+    final problem = amountProblem(context.strings, _amount);
     if (problem != null) return setState(() => _error = localValidation({'amount': problem}));
-    // What goes in is the whole amount of the month, so sending it twice adds it once.
-    final wanted = Money(there.amount + _amount!.amount, there.currency);
+    final more = _amount!;
     setState(() {
       _busy = true;
       _error = null;
+      _problem = null;
     });
     // The answer may come after the user left the form or the workspace.
     final messages = LateMessages(context);
     final container = ProviderScope.containerOf(context, listen: false);
+    final writes = ref.read(budgetChangesProvider.notifier);
     final owner = container.read(workOwnerProvider);
     bool isHere() => container.read(workOwnerProvider) == owner;
     void done() {
@@ -70,17 +74,51 @@ class _EnvelopeFormState extends ConsumerState<_EnvelopeForm> {
       if (mounted) closePage<void>(context);
     }
 
+    void stop(String key) {
+      if (!mounted || !isPageOpen(context)) {
+        if (isHere()) messages.say(messages.strings.t(key));
+        return;
+      }
+      setState(() {
+        _busy = false;
+        _problem = key;
+      });
+    }
+
+    // What goes in is the whole amount of the month, and somebody else may have added to it meanwhile.
+    final plan = await planNow(container, widget.month);
+    if (!isHere()) return;
+    if (plan == null) return stop('budgets.envelopes.not_read');
+    final there = _in(plan)?.envelope.usage.amount;
+    final tried = _tried;
+    _tried = null;
+    // Every page shows what there is now.
+    if (there == null || (tried != null && there != tried.from)) writes.reload();
+    if (there == null) return stop('budgets.error.mode');
+    if (tried != null && there != tried.from) {
+      // The try that got no answer was saved after all, or nobody can tell.
+      return there == tried.wanted && more == tried.more ? done() : stop('budgets.envelopes.changed');
+    }
+    final wanted = Money(there.amount + more.amount, there.currency);
+    if (wanted.amount > maxEntryAmount) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = localValidation({'amount': context.t('amount.too_large')});
+        });
+      }
+      return;
+    }
     try {
-      await ref.read(budgetChangesProvider.notifier).fillEnvelopes(widget.month, [
+      await writes.fillEnvelopes(widget.month, [
         {'category_id': widget.category.id, 'amount': wanted.toJson()},
       ]);
       done();
     } on ApiFailure catch (failure) {
-      if (isBehind(failure) && mounted) {
-        // It loads again after every write.
-        final now = await _latest(container);
-        // It was saved after all.
-        if (isLost(failure) && _in(now)?.envelope.usage.amount == wanted) return done();
+      if (isLost(failure) && isHere()) {
+        final now = _in(await planNow(container, widget.month))?.envelope.usage.amount;
+        if (now == wanted) return done();
+        _tried = (from: there, wanted: wanted, more: more);
       }
       if (!mounted || !isPageOpen(context)) {
         if (isHere() && failure is! UnauthenticatedFailure) {
@@ -92,16 +130,6 @@ class _EnvelopeFormState extends ConsumerState<_EnvelopeForm> {
         _busy = false;
         _error = failure;
       });
-    }
-  }
-
-  /// The month as the API has it now, or null when it gives no answer.
-  Future<MonthPlan?> _latest(ProviderContainer container) async {
-    try {
-      final (:value, :stale) = (await container.read(monthLoaderProvider(widget.month).future)).value;
-      return stale ? null : value;
-    } on ApiFailure {
-      return null;
     }
   }
 
@@ -123,7 +151,9 @@ class _EnvelopeFormState extends ConsumerState<_EnvelopeForm> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (error is ApiFailure && isLost(error))
+                  if (_problem case final problem?)
+                    FormProblem(context.t(problem))
+                  else if (error is ApiFailure && isLost(error))
                     UnsureLine(context.t('budgets.unsure'))
                   else
                     WorkError(error, fields: const ['amount', 'envelopes'], tried: WorkTried.save, codes: budgetCodes),
@@ -131,7 +161,7 @@ class _EnvelopeFormState extends ConsumerState<_EnvelopeForm> {
                     key: const Key('envelope-save'),
                     label: context.t('budgets.envelopes.add'),
                     loading: _busy,
-                    onPressed: () => _save(now.envelope),
+                    onPressed: _save,
                   ),
                 ],
               ),
@@ -170,7 +200,10 @@ class _EnvelopeFormState extends ConsumerState<_EnvelopeForm> {
           autofocus: true,
           error: partError(_error, 'amount') ?? partError(_error, 'envelopes'),
           onUnreadable: (unreadable) => _unreadable = unreadable,
-          onChanged: (amount) => setState(() => _amount = amount),
+          onChanged: (amount) => setState(() {
+            _amount = amount;
+            _error = withoutFields(_error, const {'amount', 'envelopes'});
+          }),
           textInputAction: TextInputAction.done,
         ),
         const SizedBox(height: AppSpacing.md),

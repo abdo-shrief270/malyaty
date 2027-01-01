@@ -26,7 +26,7 @@ class ProjectLimits extends ConsumerWidget {
   final ValueChanged<String> onShow;
 
   Future<void> _add(BuildContext context) async {
-    final added = await addProjectLimit(context, currency: plan.expense.currency);
+    final added = await addProjectLimit(context, currency: plan.expense.currency, now: now);
     if (added == null || !added.isTotal || !context.mounted) return;
     // One for other days than those on the screen would seem to be lost.
     final (from, to) = (monthOf(added.startsOn), monthOf(added.endsOn ?? added.startsOn));

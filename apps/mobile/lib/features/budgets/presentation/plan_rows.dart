@@ -20,6 +20,7 @@ class PlanRows extends ConsumerWidget {
     required this.errors,
     required this.isHidden,
     required this.onShow,
+    required this.placeOf,
     required this.onChanged,
   });
 
@@ -31,13 +32,15 @@ class PlanRows extends ConsumerWidget {
   /// The saved amounts stay hidden while amounts are.
   final bool isHidden;
   final VoidCallback onShow;
-  final VoidCallback onChanged;
+
+  /// The key of the place of a category, to scroll there.
+  final Key Function(String category) placeOf;
+  final ValueChanged<PlanRow> onChanged;
 
   Future<void> _add(BuildContext context) async {
     final picked = (await pickCategory(context, kind: CategoryKind.expense))?.category;
     if (picked == null || !context.mounted) return;
-    draft.add(PlanCategory.of(picked));
-    onChanged();
+    onChanged(draft.add(PlanCategory.of(picked)));
   }
 
   @override
@@ -81,7 +84,7 @@ class PlanRows extends ConsumerWidget {
                   expand: false,
                   onPressed: () {
                     draft.bringBack(row);
-                    onChanged();
+                    onChanged(row);
                   },
                 ),
               ],
@@ -104,6 +107,7 @@ class PlanRows extends ConsumerWidget {
     // Beside the field, which has the name above it.
     Widget beside(Widget child) => Padding(padding: const EdgeInsetsDirectional.only(top: 30), child: child);
     return Padding(
+      key: placeOf(id),
       padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.lg),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,7 +127,7 @@ class PlanRows extends ConsumerWidget {
                     onUnreadable: (unreadable) => row.isUnreadable = unreadable,
                     onChanged: (money) {
                       row.amount = money?.amount;
-                      onChanged();
+                      onChanged(row);
                     },
                   ),
           ),
@@ -134,7 +138,7 @@ class PlanRows extends ConsumerWidget {
               label: context.t('budgets.setup.take_out', {'name': isolate(category.name)}),
               onPressed: () {
                 draft.takeOut(row);
-                onChanged();
+                onChanged(row);
               },
             ),
           ),

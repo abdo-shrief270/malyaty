@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/features/budgets/budgets_feature.dart';
+import 'package:material_ui/material_ui.dart' show SizedBox;
 
 import 'support.dart';
 
@@ -132,5 +133,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(byKey('envelope-save'), findsNothing);
     expect(saying('6,000'), findsNothing);
+  });
+
+  testWidgets('somebody else added to it meanwhile: both are in it', (tester) async {
+    final h = await openForm(tester);
+    h.envelopes[thisMonth]!['food'] = (amount: 800000, rollover: true);
+    await add(tester, '500');
+    expect(h.envelopes[thisMonth]!['food']!.amount, 850000);
+    expect(inside('envelope-food', '8,500'), findsOneWidget);
+  });
+
+  testWidgets('the month cannot be read: it says so, and nothing is written', (tester) async {
+    final h = await openForm(tester);
+    h.api.fails('GET /budgets/status', 500, 'server_error');
+    await add(tester, '500');
+    expect(inside('form-error', t('budgets.envelopes.not_read')), findsOneWidget);
+    expect(h.api.sent(route), isEmpty);
+    expect(fieldValue(tester, 'envelope-amount').text, '500');
+  });
+
+  testWidgets('it was saved although nobody could say so: trying again adds it no second time', (tester) async {
+    for (final meanwhile in [0, 10000]) {
+      final h = await openForm(tester);
+      h.losesAnswer(route, (request) {
+        final answer = h.fill(request);
+        h.api.offline = true;
+        return answer;
+      });
+      await add(tester, '500');
+      expect(byKey('unsure'), findsOneWidget);
+      h.api.offline = false;
+      h.envelopes[thisMonth]!['food'] = (amount: 650000 + meanwhile, rollover: true);
+      await tapKey(tester, 'envelope-save');
+      expect(h.api.sent(route), hasLength(1));
+      if (meanwhile == 0) {
+        expect(byKey('envelope-save'), findsNothing);
+      } else {
+        expect(inside('form-error', t('budgets.envelopes.changed')), findsOneWidget);
+        expect(saying('6,600'), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('what was wrong with the amount is said until it is another one', (tester) async {
+    await openForm(tester);
+    await add(tester, '0');
+    expect(find.text(t('transactions.error.amount')), findsOneWidget);
+    await fill(tester, 'envelope-amount', '5');
+    expect(find.text(t('transactions.error.amount')), findsNothing);
   });
 }

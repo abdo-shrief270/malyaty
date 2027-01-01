@@ -13,6 +13,7 @@ import '../../projects/projects_feature.dart'
         WorkChange,
         WorkChanges,
         WorkLoader,
+        addDays,
         onlyOf,
         projectChangesProvider,
         projectProvider,
@@ -67,17 +68,28 @@ void _followPlan(Ref ref) {
 // ---------------------------------------------------------------------------------------------------------------
 // A month
 
-/// The plan of one month (`YYYY-MM`). The one that runs is kept on the phone for display.
+/// The plan of [month] as the API has it now, or null when it gives no answer. For what is written on top of it.
+Future<MonthPlan?> planNow(ProviderContainer container, String month) async {
+  try {
+    final (:status, :envelopes) = await container.read(budgetsApiProvider).planRaw(month);
+    return MonthPlan.fromJson(status, envelopes: envelopes);
+  } on ApiFailure {
+    return null;
+  }
+}
+
+/// The plan of one month (`YYYY-MM`), or of the one that runs, which only the API knows: the phone may be in another
+/// timezone than the workspace. That one is kept on the phone for display.
 class MonthLoader extends WorkLoader<Loaded<MonthPlan>> {
   MonthLoader(this.month);
 
-  final String month;
+  final String? month;
 
   @override
   bool get isOfOneWorkspace => false;
 
   @override
-  String? get cacheName => month == monthOf(isoDay(ref.read(clockProvider)().toLocal())) ? 'budgets' : null;
+  String? get cacheName => month == null ? 'budgets' : null;
 
   @override
   void listen() {
@@ -111,8 +123,9 @@ class MonthLoader extends WorkLoader<Loaded<MonthPlan>> {
   @override
   Loaded<MonthPlan> cached(Json json) {
     final (status, envelopes) = (asJson(json['status']), json['envelopes']);
-    // The month that ran when it was kept.
-    if (status['month'] != month) throw const FormatException();
+    // The month that ran when it was kept: an earlier one is over. In the workspace it may still be yesterday.
+    final yesterday = addDays(isoDay(ref.read(clockProvider)().toLocal()), -1);
+    if (asString(status['month']).compareTo(monthOf(yesterday)) < 0) throw const FormatException();
     return (value: MonthPlan.fromJson(status, envelopes: envelopes is Json ? envelopes : null), stale: true);
   }
 
@@ -120,11 +133,11 @@ class MonthLoader extends WorkLoader<Loaded<MonthPlan>> {
   Loaded<MonthPlan> asLast(Loaded<MonthPlan> value) => (value: value.value, stale: true);
 }
 
-final monthLoaderProvider = AsyncNotifierProvider.autoDispose.family<MonthLoader, Owned<Loaded<MonthPlan>>, String>(
+final monthLoaderProvider = AsyncNotifierProvider.autoDispose.family<MonthLoader, Owned<Loaded<MonthPlan>>, String?>(
   MonthLoader.new,
 );
 
-final monthPlanProvider = Provider.autoDispose.family<AsyncValue<Loaded<MonthPlan>>, String>(
+final monthPlanProvider = Provider.autoDispose.family<AsyncValue<Loaded<MonthPlan>>, String?>(
   (ref, month) => onlyOf(ref.watch(monthLoaderProvider(month)), ref.watch(workOwnerProvider)),
 );
 

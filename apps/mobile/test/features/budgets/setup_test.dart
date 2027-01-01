@@ -378,4 +378,42 @@ void main() {
     await save(tester);
     expect(jsonDecode(h.api.sent(limits).single.body), isNotEmpty);
   });
+
+  testWidgets('the first field that is wrong comes into sight, and is red until it is corrected', (tester) async {
+    final h = await openSetup(tester, BudgetHarness());
+    bool isSeen(String key) => byKey(key).hitTestable().evaluate().isNotEmpty;
+    await fill(tester, field('food'), '');
+    await scrollTo(tester, byKey('add-category'));
+    expect(isSeen(field('food')), isFalse);
+    await save(tester);
+    expect(isSeen(field('food')), isTrue);
+    expect(byKey('form-error'), findsOneWidget);
+    await fill(tester, field('food'), '7000');
+    expect(byKey('form-error'), findsNothing);
+
+    h.api.on(
+      limits,
+      (_) => FakeApi.error(422, 'validation_failed', 'No.', {
+        'fields': {
+          'limits.0.amount.amount': ['هذا المبلغ كثير.'],
+        },
+      }),
+    );
+    await scrollTo(tester, byKey('add-category'));
+    await save(tester);
+    expect(isSeen(field('food')), isTrue);
+    expect(find.text('هذا المبلغ كثير.'), findsOneWidget);
+    await fill(tester, field('groceries'), '1');
+    expect(find.text('هذا المبلغ كثير.'), findsOneWidget);
+    await fill(tester, field('food'), '6000');
+    expect(find.text('هذا المبلغ كثير.'), findsNothing);
+  });
+
+  testWidgets('what was spent is asked of the month before the one that runs in the workspace', (tester) async {
+    final h = BudgetHarness();
+    h.api.on('GET /budgets/status', (_) => FakeApi.jsonResponse({'data': h.status('2027-01')}));
+    await openSetup(tester, h);
+    final asked = queryOf(h.api.sent('GET /reports/by-category').single);
+    expect((asked['from'], asked['to']), ('2026-12-01', '2026-12-31'));
+  });
 }

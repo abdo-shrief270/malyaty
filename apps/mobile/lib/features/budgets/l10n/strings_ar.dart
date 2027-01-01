@@ -63,6 +63,8 @@ const budgetsAr = <String, String>{
   'budgets.envelopes.add': 'أضف',
   'budgets.envelopes.add_to': 'أضف مالًا إلى {name}',
   'budgets.envelopes.added': 'أضيف المال إلى {name}.',
+  'budgets.envelopes.not_read': 'لم نتمكن من معرفة ما في الظرف الآن، فلم يُضف شيء. تحقق من اتصالك وحاول مرة أخرى.',
+  'budgets.envelopes.changed': 'غيّر شخص آخر هذا الظرف في هذه الأثناء، وقد يكون مالك فيه بالفعل. انظر ما فيه الآن، ثم أضف مرة أخرى إن كان ناقصًا.',
   'budgets.envelopes.in_it': 'فيه {amount} لشهر {month}.',
   'budgets.envelopes.how_much': 'كم تضيف؟',
   'budgets.envelopes.then_left': 'يبقى لتوزّعه {amount}',
@@ -111,7 +113,8 @@ const budgetsAr = <String, String>{
   'budgets.projects.from_now': 'المبلغ الجديد يبدأ من هذا الشهر. تبقى الشهور السابقة كما كانت.',
   'budgets.projects.unsure_new': 'لم يصلنا رد، وقد يكون الحد حُفظ. احفظ مرة أخرى: إن كان موجودًا فلن يُضاف مرتين.',
   'budgets.projects.remove_title': 'حذف هذا الحد؟',
-  'budgets.projects.remove_text': 'ينتهي الحد من هذا الشهر. تبقى الشهور السابقة كما كانت، ولا تتغير المعاملات.',
+  'budgets.projects.remove_text':
+      'يُحذف الحد الآن، ويشمل ذلك هذا الشهر. تبقى الشهور السابقة كما كانت، ولا تتغير المعاملات.',
   'budgets.projects.removed': 'حُذف الحد.',
   'budgets.projects.pick_project': 'اختر مشروعًا',
   'budgets.projects.pick_day': 'اختر يومًا',

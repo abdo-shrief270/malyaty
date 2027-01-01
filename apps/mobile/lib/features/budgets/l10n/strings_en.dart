@@ -66,6 +66,9 @@ const budgetsEn = <String, String>{
   'budgets.envelopes.add': 'Add',
   'budgets.envelopes.add_to': 'Add money to {name}',
   'budgets.envelopes.added': 'Money added to {name}.',
+  'budgets.envelopes.not_read':
+      'We could not read what is in the envelope now, so nothing was added. Check your connection and try again.',
+  'budgets.envelopes.changed': 'Somebody changed this envelope meanwhile, and your money may be in it already. Look at what it has now, then add again if it is missing.',
   'budgets.envelopes.in_it': 'It has {amount} for {month}.',
   'budgets.envelopes.how_much': 'How much to add',
   'budgets.envelopes.then_left': 'Then {amount} is still to share out',
@@ -118,7 +121,7 @@ const budgetsEn = <String, String>{
       'No answer came back, so the limit may have been saved. Save again: if it is there, it is not added twice.',
   'budgets.projects.remove_title': 'Delete this limit?',
   'budgets.projects.remove_text':
-      'The limit ends with this month. Earlier months stay as they were, and no transaction changes.',
+      'The limit goes now, for this month too. Earlier months stay as they were, and no transaction changes.',
   'budgets.projects.removed': 'The limit was deleted.',
   'budgets.projects.pick_project': 'Choose a project',
   'budgets.projects.pick_day': 'Choose a day',

@@ -334,3 +334,23 @@ class UnsureLine extends StatelessWidget {
     ),
   );
 }
+
+/// Why a form was not sent, where that is no answer of the API.
+class FormProblem extends StatelessWidget {
+  const FormProblem(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.md),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        message,
+        key: const Key('form-error'),
+        style: AppText.body.copyWith(color: AppColors.danger),
+      ),
+    ),
+  );
+}

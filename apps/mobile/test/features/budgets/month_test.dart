@@ -28,7 +28,7 @@ void main() {
       await h.pump(tester, small: true);
       await tester.tap(byKey('nav-budgets'));
       await tester.pumpAndSettle();
-      expect(queryOf(h.api.sent(route).first)['month'], thisMonth);
+      expect(queryOf(h.api.sent(route).first)['month'], isNull, reason: 'the API knows which one runs');
       // 6,000 + 1,500 + 500, less 3,200, 1,720 and 500: groceries count in food.
       expect(inside('budget-figure', h.s('budgets.limits.left_now')), findsOneWidget);
       expect(inside('budget-figure', '2,580'), findsWidgets);
@@ -346,5 +346,35 @@ void main() {
     expect(find.textContaining('2,580', findRichText: true), findsNothing);
     expect(find.textContaining('258', findRichText: true), findsNothing);
     expect(find.textContaining('8,000', findRichText: true), findsNothing);
+  });
+
+  testWidgets('the month that runs is the one of the workspace, not of the phone', (tester) async {
+    final h = BudgetHarness();
+    h.api.on(route, (request) => FakeApi.jsonResponse({'data': h.status(queryOf(request)['month'] ?? '2027-01')}));
+    await openPlan(tester, h);
+    expect(queryOf(h.api.sent(route).first)['month'], isNull);
+    expect(find.text('يناير 2027'), findsWidgets);
+    expect(byKey('month-now'), findsNothing);
+    expect(byKey('change-plan'), findsOneWidget);
+    await tapKey(tester, 'month-before');
+    expect(queryOf(h.api.sent(route).last)['month'], thisMonth);
+    expect(byKey('change-plan'), findsNothing);
+    await tapKey(tester, 'month-after');
+    expect(byKey('change-plan'), findsOneWidget);
+  });
+
+  testWidgets('without a connection a month that is over is not shown as the one that runs', (tester) async {
+    for (final (month, shows) in [(thisMonth, true), (lastMonth, false)]) {
+      final before = BudgetHarness();
+      before.api.on(route, (_) => FakeApi.jsonResponse({'data': before.status(month)}));
+      await openPlan(tester, before);
+      await tester.pumpWidget(const SizedBox());
+      final h = BudgetHarness();
+      h.prefs.values.addAll(before.prefs.values);
+      h.api.fails(route, 500, 'server_error');
+      await openPlan(tester, h);
+      expect(byKey('limit-food'), shows ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }

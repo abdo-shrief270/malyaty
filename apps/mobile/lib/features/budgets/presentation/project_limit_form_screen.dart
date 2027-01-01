@@ -31,9 +31,9 @@ import 'budgets_providers.dart';
 import 'parts.dart';
 
 /// Opens the form for a limit of a project, in the [currency] of the workspace. Gives the new limit. It needs
-/// `budgets.create`.
-Future<Budget?> addProjectLimit(BuildContext context, {required String currency}) =>
-    _open(context, _LimitForm(currency: currency));
+/// `budgets.create`. [now] is the month that runs in the workspace: a limit for every month begins with it.
+Future<Budget?> addProjectLimit(BuildContext context, {required String currency, required String now}) =>
+    _open(context, _LimitForm(currency: currency, month: now));
 
 /// Changes [budget] of the project called [name], or deletes it. [month] is the one it was opened from.
 Future<Budget?> changeProjectLimit(
@@ -47,11 +47,13 @@ Future<Budget?> _open(BuildContext context, _LimitForm form) =>
     Navigator.of(context).push(MaterialPageRoute<Budget>(builder: (_) => OwnerGuard(child: form)));
 
 class _LimitForm extends ConsumerStatefulWidget {
-  const _LimitForm({required this.currency, this.budget, this.month, this.name = ''});
+  const _LimitForm({required this.currency, required this.month, this.budget, this.name = ''});
 
   final String currency;
   final Budget? budget;
-  final String? month;
+
+  /// The one it was opened from, and for a new limit the one that runs.
+  final String month;
   final String name;
 
   @override
@@ -81,6 +83,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
   Object? _error;
 
   static const _fields = ['scope_id', 'amount', 'starts_on', 'ends_on'];
+  static const _days = {'starts_on', 'ends_on'};
 
   bool get _isTotal => _period == BudgetPeriod.total;
   Object get _typed => (_project, _period, _amount, _from, _to, _near, _used, _carry);
@@ -90,6 +93,12 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
     super.initState();
     _before;
   }
+
+  /// Something of the [fields] is changed: what was wrong there is said no more.
+  void _change(Set<String> fields, void Function() change) => setState(() {
+    change();
+    _error = withoutFields(_error, fields);
+  });
 
   void _show(Object error) {
     setState(() {
@@ -123,7 +132,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
 
   /// After a try that got no answer: two limits for one project never share a day, so one that is just like this is this
   /// one.
-  Future<Budget?> _findSaved(BudgetsApi api, Json wanted, String now) async {
+  Future<Budget?> _findSaved(BudgetsApi api, Json wanted) async {
     try {
       return (await api.limits())
           .where(
@@ -134,7 +143,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
                 mapEquals(budget.amount.toJson(), asJson(wanted['amount'])) &&
                 (budget.isTotal
                     ? budget.startsOn == wanted['starts_on'] && budget.endsOn == wanted['ends_on']
-                    : monthOf(budget.startsOn) == now),
+                    : monthOf(budget.startsOn) == widget.month),
           )
           .firstOrNull;
     } on ApiFailure {
@@ -144,13 +153,9 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
 
   /// The limit as the API has it now. [known] is false when it gave no answer, and then nobody knows whether it is there.
   Future<({bool known, Budget? budget})> _latest(ProviderContainer container) async {
-    try {
-      final (:value, :stale) = (await container.read(monthLoaderProvider(widget.month!).future)).value;
-      final budget = value.projects.map((item) => item.budget).where((budget) => budget.id == _budget!.id).firstOrNull;
-      return (known: !stale, budget: budget);
-    } on ApiFailure {
-      return (known: false, budget: null);
-    }
+    final plan = await planNow(container, widget.month);
+    final budget = plan?.projects.map((item) => item.budget).where((one) => one.id == _budget!.id).firstOrNull;
+    return (known: plan != null, budget: budget);
   }
 
   Map<String, String> _missing() {
@@ -185,7 +190,6 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
     final messages = LateMessages(context);
     final container = ProviderScope.containerOf(context, listen: false);
     final owner = container.read(workOwnerProvider);
-    final now = monthOf(todayOnPhone(ref));
     final writes = ref.read(budgetChangesProvider.notifier);
     bool isHere() => container.read(workOwnerProvider) == owner;
     void done(Budget saved) {
@@ -198,7 +202,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
       done(budget == null ? await writes.add(wanted) : await writes.change(budget.id, wanted));
     } on ApiFailure catch (failure) {
       if (budget == null && isLost(failure) && isHere()) {
-        final saved = await _findSaved(container.read(budgetsApiProvider), wanted, now);
+        final saved = await _findSaved(container.read(budgetsApiProvider), wanted);
         if (saved != null) return done(saved);
       }
       if (budget != null && isBehind(failure) && mounted) {
@@ -268,7 +272,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
 
   Future<void> _pickProject() async {
     final picked = await pickProject(context, currentId: _project?.id);
-    if (picked != null && mounted) setState(() => _project = (id: picked.id, name: picked.name));
+    if (picked != null && mounted) _change(const {'scope_id'}, () => _project = (id: picked.id, name: picked.name));
   }
 
   Future<void> _pickDay({required bool isFirst}) async {
@@ -280,7 +284,8 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
       last: lastWorkDay,
       today: today,
     );
-    if (picked != null && mounted) setState(() => isFirst ? _from = picked : _to = picked);
+    // What is wrong with one may be where the other is.
+    if (picked != null && mounted) _change(_days, () => isFirst ? _from = picked : _to = picked);
   }
 
   @override
@@ -368,7 +373,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
                 key: Key('limit-${period.name}'),
                 label: context.t('budgets.projects.periods.${period.name}'),
                 selected: _period == period,
-                onTap: () => setState(() => _period = period),
+                onTap: () => _change(_days, () => _period = period),
               ),
           ],
         ),
@@ -382,7 +387,7 @@ class _LimitFormState extends ConsumerState<_LimitForm> {
           initialAmount: _amount?.amount,
           error: partError(_error, 'amount'),
           onUnreadable: (unreadable) => _unreadable = unreadable,
-          onChanged: (amount) => setState(() => _amount = amount),
+          onChanged: (amount) => _change(const {'amount'}, () => _amount = amount),
         )
       else
         AppListCard(

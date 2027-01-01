@@ -203,4 +203,32 @@ void main() {
     await goBack(tester);
     expect(find.text(t('leave.title')), findsOneWidget);
   });
+
+  testWidgets('a lost answer is found in the month of the workspace', (tester) async {
+    final h = BudgetHarness(mode: 'envelope')..budgets = [];
+    h.api.on(
+      'GET /budgets/status',
+      (request) => FakeApi.jsonResponse({'data': h.status(queryOf(request)['month'] ?? '2027-01')}),
+    );
+    await openPlan(tester, harness: h);
+    await openNew(tester);
+    h.losesAnswer(route, (request) {
+      final answer = h.addLimit(request);
+      h.budgets = [h.projectLimit('made0', 'shop', 300000, from: '2027-01-01')];
+      return answer;
+    });
+    await tapKey(tester, 'project-limit-save');
+    expect(find.text(t('budgets.projects.added')), findsOneWidget);
+  });
+
+  testWidgets('what is missing is said until it is there', (tester) async {
+    await openPlan(tester);
+    await tapKey(tester, 'project-limit-add');
+    await tapKey(tester, 'project-limit-save');
+    await choose(tester, 'متجر النور');
+    expect(find.text(t('budgets.projects.missing')), findsNothing);
+    expect(find.text(t('validation.required')), findsOneWidget);
+    await fill(tester, 'limit-amount', '5');
+    expect(find.text(t('validation.required')), findsNothing);
+  });
 }
