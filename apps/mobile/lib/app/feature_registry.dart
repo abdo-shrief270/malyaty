@@ -19,6 +19,7 @@ import '../features/goals/goals_feature.dart';
 import '../features/budgets/budgets_feature.dart';
 import '../features/holdings/holdings_feature.dart';
 import '../features/zakat/zakat_feature.dart';
+import '../features/cost_centers/cost_centers_feature.dart';
 import 'feature.dart';
 
 // APPEND-ONLY. This is the one shared file a feature's work package touches (docs/05-work-packages.md).
@@ -56,4 +57,5 @@ final List<Feature> featureRegistry = [
   budgetsFeature,
   holdingsFeature,
   zakatFeature,
+  costCentersFeature,
 ];
