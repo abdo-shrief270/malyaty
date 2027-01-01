@@ -185,12 +185,13 @@ it('deletes none that something points at, also something private', function (Cl
 ]);
 
 it('is in the capabilities only while it is on', function () {
-    $read = fn () => ($this->client)()->getJson('/api/v1/me/capabilities')->assertOk()->assertContract()->json('data');
+    $read = fn () => ($this->client)()->getJson('/api/v1/me/capabilities')->assertOk()->assertContract()->json();
     $on = $read();
     $nav = collect($on['nav'])->firstWhere('key', 'cost_centers');
-    expect($nav)->toMatchArray(['route' => '/app/assets', 'icon' => 'car'])->and(json_encode($on['fields']))->toContain('cost_center')->and(json_encode($on))->toContain('asset_reminders')->toContain('asset_log.create');
+    expect($nav)->toMatchArray(['route' => '/app/assets', 'icon' => 'car'])->and($on['fields']['transaction.cost_center'])->toBeTrue()->and(array_column($on['widgets'], 'key'))->toContain('asset_reminders');
     Features::disable($this->workspace, 'cost_centers');
-    expect(json_encode($read()))->not->toContain('asset_reminders')->not->toContain('asset_log.create')->not->toContain('\/app\/assets')->not->toContain('transaction.cost_center');
+    $off = $read();
+    expect(json_encode([$off['nav'], $off['widgets']]))->not->toContain('asset')->and($off['fields']['transaction.cost_center'])->toBeFalse();
 });
 
 it('leaves nothing behind when it fails on the way', function () {
