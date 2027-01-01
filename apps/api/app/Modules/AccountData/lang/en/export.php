@@ -40,5 +40,8 @@ return [
         'metal' => 'Metal', 'nisab' => 'Nisab', 'nisab_basis' => 'Nisab by', 'payout_amount' => 'Payout', 'payout_frequency' => 'Pays out',
         'purchase_amount' => 'Paid for it', 'purchased_on' => 'Bought on', 'return_rate' => 'Return, percent a year', 'zakat' => 'Zakat (estimate)',
         'zakat_id' => 'Zakat ID', 'zakatable' => 'What counts',
+        // Cars and other assets.
+        'cost_center' => 'Car or asset', 'due_odometer' => 'Due at the odometer', 'fuel_liters' => 'Litres', 'full_tank' => 'Full tank', 'last_done_on' => 'Done last on',
+        'model' => 'Model', 'odometer' => 'Odometer', 'plate' => 'Plate', 'repeat_distance' => 'Repeats every (km)', 'repeat_months' => 'Repeats every (months)',
     ],
 ];

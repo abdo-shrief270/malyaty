@@ -1,0 +1,706 @@
+# Cost centers and what is kept about them: fuel, odometer and reminders (WP-205). The module `cost_centers`: off in a new workspace.
+#
+# A cost center is a car or anything else with running costs. The whole workspace shares it, with its logs and reminders: there are no
+# private ones. Rights: `cost_centers.view` reads. `cost_centers.create` makes cost centers, and logs and reminders on every one of them: a
+# household shares its car. `cost_centers.update` and `cost_centers.delete` reach what the caller made, with `cost_centers.manage` everything.
+# Every `cost_centers.update` may mark any reminder as done or put it off. Each record says in `can` what the caller may do with it.
+#
+# Where the money comes from: a line of a transaction gets a cost center with `lines[].cost_center_id` (transactions.yaml), and
+# `GET /transactions` filters by it. "Other cost" on the screen is an ordinary expense with that field. Costs are the posted expense lines with
+# this cost center that the caller may see, in the base currency. A line in a private account counts for its owner only, so TWO MEMBERS CAN GET
+# DIFFERENT NUMBERS for one car, and neither is told so.
+#
+# A log can have an expense. Its amount is that of the lines of the expense with this cost center, so changing the expense at
+# `PATCH /transactions/{id}` changes the log. A log whose expense was cancelled, or is private to somebody else, has none: `expense` is null.
+#
+# Distances are kilometres.
+openapi: 3.1.0
+info:
+  title: Cost centers
+  version: 1.0.0
+paths:
+  /cost-centers:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listCostCenters
+      summary: The cars, homes and other things with running costs
+      description: >-
+        Needs `cost_centers.view`. Cursor-paginated, newest first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[type]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/CostCenterType" }
+        - name: "filter[is_archived]"
+          in: query
+          required: false
+          description: Without it the list has both. A picker asks for `false`.
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/CostCenter" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createCostCenter
+      summary: Add a cost center
+      description: >-
+        Needs `cost_centers.create`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/CostCenterInput" }
+                - { type: object, required: [type, name] }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CostCenterResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /cost-centers/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showCostCenter
+      summary: One cost center
+      description: >-
+        Needs `cost_centers.view`. For its screen ask for the summary, which has this in it.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CostCenterResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateCostCenter
+      summary: Change, archive or bring back a cost center
+      description: >-
+        Needs `cost_centers.update`, on one the caller made, or `cost_centers.manage`. Send only what changes. An archived one keeps its records
+        and takes no new ones (`409 cost_center_is_archived`, or `422` on `lines.0.cost_center_id` of a transaction), and its reminders rest.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CostCenterInput"
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CostCenterResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteCostCenter
+      summary: Delete a cost center nothing points at
+      description: >-
+        Needs `cost_centers.delete`, on one the caller made, or `cost_centers.manage`. Not when a transaction, a log, a reminder or a budget belongs to
+        it, also one the caller cannot see. Archive it instead.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `cost_center_in_use`: something belongs to it. The answer does not say what.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /cost-centers/{id}/summary:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showCostCenterSummary
+      summary: Everything the screen of a car shows
+      description: >-
+        Needs `cost_centers.view` and `transactions.view`. What it cost in the period and for what, its consumption, what is to be remembered and the
+        last fuel logs.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Both or neither. This year when they are left out.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CostCenterSummaryResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /cost-centers/{id}/logs:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: listAssetLogs
+      summary: Fuel and odometer
+      description: >-
+        Needs `cost_centers.view`. Cursor-paginated, the latest day first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AssetLog" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createAssetLog
+      summary: Write down fuel, the odometer or both
+      description: >-
+        Needs `cost_centers.create`. A log has litres, an odometer reading or both.
+
+
+        With `amount` and `account_id` the expense is recorded too, for this cost center and on the day of the log, in one go: both or neither. That
+        needs `transactions.create`. It is in `category_id`, or for fuel in the starting category "fuel" while the workspace has it. A rule of the
+        workspace can hold the expense back: it is `pending` then and not counted yet.
+
+
+        With `transaction_id` the log gets an expense that is recorded already, which needs `transactions.view`: a posted or pending one the caller
+        sees. It has a line for this cost center, or a single line without one, which gets it; that needs the right to change the transaction. One
+        expense belongs to one log.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewAssetLog"
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AssetLogResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `cost_center_is_archived`. `transaction_has_log`: that expense belongs to another log. `transaction_in_use` (`details.module`) and
+            `transaction_needs_approval`: the transaction cannot get the cost center. `idempotency_in_progress`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`, with the field in `details.fields`. An odometer below that of an earlier day or above that of a later one has that
+            log in `details.neighbour` (`logged_on`, `odometer`). `exchange_rate_missing`, `idempotency_key_reused`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /cost-centers/{id}/logs/{log}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: log, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    patch:
+      operationId: updateAssetLog
+      summary: Correct a log
+      description: >-
+        Needs `cost_centers.update`, on a log the caller made, or `cost_centers.manage`. Its expense is corrected at `PATCH /transactions/{id}`, the
+        day of it too.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetLogFields"
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AssetLogResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: >-
+            `validation_failed`, for the odometer with `details.neighbour` as in createAssetLog.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      operationId: deleteAssetLog
+      summary: Delete a log
+      description: >-
+        Needs `cost_centers.delete`, on a log the caller made, or `cost_centers.manage`. Its expense stays recorded, unless `cancel_transaction=true`,
+        which also needs the right to cancel it (`can.cancel_transaction`) and cancels all of it, also the lines that are not for this cost center. A
+        log without an expense the caller can see ignores that.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: cancel_transaction
+          in: query
+          required: false
+          schema: { type: string, enum: ["true", "false", "1", "0"], default: "false" }
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `transaction_in_use` (`details.module`): another record needs the expense.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /cost-centers/{id}/reminders:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: listAssetReminders
+      summary: What is to be remembered
+      description: >-
+        Needs `cost_centers.view`. All of them, at most 50, the nearest first and what is done last. A distance is compared with a day as if 40 km were
+        driven a day.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AssetReminderListResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      operationId: createAssetReminder
+      summary: Remember something
+      description: >-
+        Needs `cost_centers.create`. By day, by odometer or both: it is due when the first of them is reached.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/AssetReminderInput" }
+                - { type: object, required: [title] }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AssetReminderResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `cost_center_is_archived`. `reminder_limit_reached`: it has 50. Delete those that are done.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /cost-centers/{id}/reminders/{reminder}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: reminder, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    patch:
+      operationId: updateAssetReminder
+      summary: Change a reminder
+      description: >-
+        Needs `cost_centers.update`, on one the caller made, or `cost_centers.manage`. Another day or odometer opens one that is done or put off.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetReminderInput"
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AssetReminderResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteAssetReminder
+      summary: Delete a reminder
+      description: >-
+        Needs `cost_centers.delete`, on one the caller made, or `cost_centers.manage`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /cost-centers/{id}/reminders/{reminder}/done:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: reminder, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: completeAssetReminder
+      summary: It was done
+      description: >-
+        Needs `cost_centers.update`, on any reminder. One that repeats moves on, counted from the day and the odometer of doing it and not from when it
+        was due. Any other is `done`. Sending the same twice changes nothing more. It records no money and no log.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                done_on: { type: string, format: date, description: "Today when it is left out. Not after today, and not before it was done last." }
+                odometer:
+                  type: integer
+                  minimum: 0
+                  maximum: 9999999
+                  description: "The last one known on that day when it is left out. Needed (`422`) when it repeats by distance and none is known."
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AssetReminderResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `reminder_is_done`: it does not repeat, and it is done already.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: >-
+            `validation_failed`, for an odometer that does not fit the logs with `details.neighbour` as in createAssetLog.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /cost-centers/{id}/reminders/{reminder}/snooze:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+      - { name: reminder, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    post:
+      operationId: snoozeAssetReminder
+      summary: Not now
+      description: >-
+        Needs `cost_centers.update`, on any reminder. It rests until that day, and is then due or late as before.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [until]
+              properties:
+                until: { type: string, format: date, description: After today. }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/AssetReminderResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `reminder_is_done`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  schemas:
+    CostCenterType:
+      type: string
+      enum: [vehicle, property, equipment, general]
+      description: Only says what it is. Fuel, odometer and reminders work for all of them.
+    CostCenterInput:
+      type: object
+      properties:
+        type: { $ref: "#/components/schemas/CostCenterType" }
+        name: { type: string, maxLength: 150 }
+        plate: { type: [string, "null"], maxLength: 30 }
+        model: { type: [string, "null"], maxLength: 100 }
+        is_archived: { type: boolean, description: Only in a PATCH. }
+    CostCenterOdometer:
+      anyOf:
+        - type: object
+          required: [value, logged_on]
+          additionalProperties: false
+          properties:
+            value: { type: integer }
+            logged_on: { type: string, format: date }
+        - { type: "null" }
+      description: "The last reading. Null when there is none. \"500 km since the last time\" is what is typed minus this."
+    CostCenter:
+      type: object
+      required: [id, type, name, plate, model, odometer, is_archived, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        type: { $ref: "#/components/schemas/CostCenterType" }
+        name: { type: string }
+        plate: { type: [string, "null"] }
+        model: { type: [string, "null"] }
+        odometer: { $ref: "#/components/schemas/CostCenterOdometer" }
+        is_archived: { type: boolean }
+        can: { $ref: "#/components/schemas/CostCenterCan" }
+        created_at: { type: string, format: date-time }
+    CostCenterCan:
+      type: object
+      required: [update, delete]
+      additionalProperties: false
+      properties:
+        update: { type: boolean }
+        delete: { type: boolean, description: One in use is still refused. }
+    CostCenterResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/CostCenter" }
+
+    CostCenterFuel:
+      type: object
+      description: >-
+        Consumption can only be known between two full tanks: what was filled in after the first, up to and with the second, over the distance
+        between them. These are all such stretches together that end in the period, so the first one may begin before it.
+      required: [distance, per_100_km, per_100_km_missing, cost_per_km, cost_per_km_missing]
+      additionalProperties: false
+      properties:
+        distance: { type: integer, minimum: 0, description: Kilometres of all these stretches. }
+        per_100_km: { type: [string, "null"], description: "Litres for 100 km with one decimal, such as \"8.4\"." }
+        per_100_km_missing: { $ref: "#/components/schemas/CostCenterFuelMissing" }
+        cost_per_km:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: >-
+            Fuel money for one kilometre, in the base currency. Only over the stretches of which the caller sees the money of every fill.
+        cost_per_km_missing: { $ref: "#/components/schemas/CostCenterFuelMissing" }
+    CostCenterFuelMissing:
+      type: [string, "null"]
+      enum: [too_few_full_tanks, no_distance, no_fuel_money, null]
+      description: >-
+        Why there is no number, null when there is one. `too_few_full_tanks`: no two full tanks with an odometer. `no_distance`: the car did not
+        move between them. `no_fuel_money` (only for the cost): a fill of every stretch has no expense.
+    CostCenterSummary:
+      type: object
+      required: [cost_center, period, cost, months, average_per_month, categories, fuel, reminders, fuel_logs]
+      additionalProperties: false
+      properties:
+        cost_center: { $ref: "#/components/schemas/CostCenter" }
+        period:
+          type: object
+          required: [from, to]
+          additionalProperties: false
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        cost: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "All expenses with this cost center in the period, in the base currency. Income is not taken off." }
+        months: { type: integer, minimum: 1, description: "The calendar months of the period up to today, the present one included. In January of this year that is 1." }
+        average_per_month: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "`cost` over `months`." }
+        categories:
+          type: array
+          description: The cost by category, the largest first. They add up to it.
+          items:
+            type: object
+            required: [category, amount]
+            additionalProperties: false
+            properties:
+              category:
+                type: [object, "null"]
+                description: Null for what has no category.
+                required: [id, name, icon, color]
+                additionalProperties: false
+                properties:
+                  id: { $ref: "#/components/schemas/Ulid" }
+                  name: { type: string }
+                  icon: { type: [string, "null"] }
+                  color: { type: [string, "null"] }
+              amount: { $ref: "#/components/schemas/Money" }
+        fuel: { $ref: "#/components/schemas/CostCenterFuel" }
+        reminders:
+          type: array
+          description: What is not done, the nearest first, so the next one is the first. Of any day, not only of the period.
+          items: { $ref: "#/components/schemas/AssetReminder" }
+        fuel_logs:
+          type: array
+          maxItems: 5
+          description: The last five logs with litres, the latest day first. Of any day, not only of the period.
+          items: { $ref: "#/components/schemas/AssetLog" }
+    CostCenterSummaryResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/CostCenterSummary" }
+
+    AssetLogFields:
+      type: object
+      properties:
+        logged_on: { type: string, format: date, description: "Not after today. Today when it is left out of a new log, or the day of the expense it names." }
+        odometer:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 9999999
+          description: "Not below that of an earlier day, and not above that of a later one (`422` with `details.neighbour`)."
+        fuel_liters: { type: [string, "null"], pattern: '^\d{1,6}(\.\d{1,2})?$', description: "More than zero, at most two decimals: \"42\", \"41.5\"." }
+        is_full_tank: { type: boolean, description: "The tank was full afterwards. Only with litres; false when it is left out." }
+        note: { type: [string, "null"], maxLength: 200, description: Everybody reads it. }
+    NewAssetLog:
+      allOf:
+        - { $ref: "#/components/schemas/AssetLogFields" }
+        - type: object
+          properties:
+            amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "More than zero, in the currency of the account. With `account_id`, and not with `transaction_id`." }
+            account_id: { $ref: "#/components/schemas/Ulid" }
+            category_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: Of expenses. Only with `amount`. }
+            transaction_id: { $ref: "#/components/schemas/Ulid" }
+    AssetLogExpense:
+      anyOf:
+        - type: object
+          required: [transaction_id, amount, status]
+          additionalProperties: false
+          properties:
+            transaction_id: { $ref: "#/components/schemas/Ulid" }
+            amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "The part of the expense that is for this cost center, in the currency of its account." }
+            status: { type: string, enum: [pending, posted], description: "`pending`: it waits, and is not counted." }
+        - { type: "null" }
+      description: >-
+        Null when there is no expense, it was cancelled, it no longer names this cost center, or the caller may not see it. The answer does not say which.
+    AssetLog:
+      type: object
+      required: [id, logged_on, odometer, fuel_liters, is_full_tank, note, expense, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        logged_on: { type: string, format: date }
+        odometer: { type: [integer, "null"] }
+        fuel_liters: { type: [string, "null"], description: "Without decimals or with two: \"42\", \"41.50\"." }
+        is_full_tank: { type: boolean }
+        note: { type: [string, "null"] }
+        expense: { $ref: "#/components/schemas/AssetLogExpense" }
+        can:
+          type: object
+          required: [update, delete, cancel_transaction]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean }
+            cancel_transaction: { type: boolean, description: "There is an expense, and the caller may delete the log with `cancel_transaction=true`. Ask what to do with it then." }
+        created_at: { type: string, format: date-time }
+    AssetLogResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/AssetLog" }
+
+    AssetReminderInput:
+      type: object
+      properties:
+        title: { type: string, maxLength: 150 }
+        due_on: { type: [string, "null"], format: date, description: "A reminder has a day, an odometer or both. Can be in the past: it is late then." }
+        due_odometer: { type: [integer, "null"], minimum: 1, maximum: 9999999 }
+        repeat_months: { type: [integer, "null"], minimum: 1, maximum: 120, description: Only with `due_on`. }
+        repeat_distance: { type: [integer, "null"], minimum: 1, maximum: 1000000, description: "Kilometres. Only with `due_odometer`." }
+        amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "What it is going to cost, more than zero. Only shown: it records and plans nothing." }
+        scheduled_item_id:
+          type: [string, "null"]
+          description: A shared repeating item (scheduled.yaml) that pays for it. While `scheduled` is off there is none (`422`).
+    AssetReminder:
+      type: object
+      required: [id, cost_center, title, state, due_on, days_left, due_odometer, distance_left, repeat_months, repeat_distance, amount, scheduled_item, last_done_on, last_done_odometer, snoozed_until, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        cost_center:
+          type: object
+          required: [id, name, type]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            name: { type: string }
+            type: { $ref: "#/components/schemas/CostCenterType" }
+        title: { type: string }
+        state:
+          type: string
+          enum: [coming, due, late, snoozed, done]
+          description: >-
+            From today and the last odometer. `due`: its day is today or its odometer is reached exactly. `late`: one of them is passed. `snoozed`
+            until `snoozed_until`, whatever else it is.
+        due_on: { type: [string, "null"], format: date }
+        days_left: { type: [integer, "null"], description: "Until `due_on`. Negative when it has passed, null without one or when it is done." }
+        due_odometer: { type: [integer, "null"] }
+        distance_left: { type: [integer, "null"], description: "Kilometres until `due_odometer`. Negative when it is passed; null without one, when no odometer is known or when it is done." }
+        repeat_months: { type: [integer, "null"] }
+        repeat_distance: { type: [integer, "null"] }
+        amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+        scheduled_item:
+          type: [object, "null"]
+          description: Null also when the caller may not see it.
+          required: [id, title, amount, next_on]
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/Ulid" }
+            title: { type: string }
+            amount: { $ref: "#/components/schemas/Money" }
+            next_on: { type: [string, "null"], format: date }
+        last_done_on: { type: [string, "null"], format: date }
+        last_done_odometer: { type: [integer, "null"] }
+        snoozed_until: { type: [string, "null"], format: date, description: Null once that day has come. }
+        can:
+          type: object
+          required: [update, delete, complete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean }
+            complete: { type: boolean, description: Mark it as done or put it off. }
+        created_at: { type: string, format: date-time }
+    AssetReminderResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/AssetReminder" }
+    AssetReminderListResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/AssetReminder" } }
+    AssetRemindersWidget:
+      type: object
+      description: "The widget `asset_reminders` of `GET /dashboard`: the nearest five of all cost centers that are not archived, without those that are done or snoozed."
+      required: [reminders, count]
+      additionalProperties: false
+      properties:
+        reminders: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/AssetReminder" } }
+        count: { type: integer, minimum: 0, description: How many there are in all. }

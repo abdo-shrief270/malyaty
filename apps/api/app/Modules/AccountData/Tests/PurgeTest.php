@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
+require_once __DIR__.'/../../CostCenters/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
@@ -69,7 +70,7 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         receiptOn($this, $one, $one->owner, $entry);
         loanOf($one, contactOf($one), $account);
         splitOf($one, $account, contactOf($one));
-        Features::enable($one, 'projects', 'invoicing', 'time_tracking', 'budgets', 'goals', 'credit_cards');
+        Features::enable($one, 'projects', 'invoicing', 'time_tracking', 'budgets', 'goals', 'credit_cards', 'cost_centers');
         rewardOn($one, cardOf($one, account: ['opening_on' => '2020-01-01']));
         Tenants::as($this, $one->owner, $one)->postJson('/api/v1/scheduled-items', borrowed($account, ['schedule' => ['frequency' => 'monthly', 'starts_on' => now()->addDay()->toDateString(), 'total_occurrences' => 3]]))->assertCreated();
         putAside($one, goalOf($one), 5, Transactions::income($one, $account, 5));
@@ -82,6 +83,8 @@ it('removes a closed workspace with everything in it after thirty days, and noth
         Features::enable($one, 'holdings', 'zakat');
         holdingOf($one, ['type' => 'certificate', 'return_rate' => '12', 'payout_frequency' => 'monthly', 'matures_on' => '2040-01-01', 'payout_account_id' => $account->id]);
         zakatPaid($one, $one->owner, $account, 5);
+        reminderOf($one, $car = carOf($one));
+        fuelLogOf($one, $car, ['amount' => Money::of(5, 'EGP'), 'account_id' => $account->id]);
         $project = projectOf($one);
         invoiceOf($one, ['project_id' => $project->id, 'items' => [['description' => 'x', 'milestone_id' => milestoneOf($one, $project)->id], ['description' => 'x', 'time_entry_ids' => [timeOf($one, $project)->id], 'unit_amount' => Money::of(5, 'EGP')]]], isIssued: true);
     }
@@ -360,6 +363,28 @@ it('keeps the goals and budgets of a deleted account, and forgets what only it h
     Transactions::assertBalanced($workspace);
 });
 
+it('keeps what a deleted account wrote down about a shared car, without the money from a private account', function () {
+    $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'cost_centers', 'scheduled');
+    $user = Tenants::member($workspace, user: User::factory()->create(['name' => 'Karim Unmistakable']));
+    [$car, $jar, $later] = [carOf($workspace), privateAccount($workspace, $user), Accounts::make($workspace, as: $user)];
+    $gone = fuelLogOf($workspace, $car, ['amount' => Money::of(500, 'EGP'), 'account_id' => $jar->id, 'odometer' => 700], $user);
+    $kept = fuelLogOf($workspace, $car, ['amount' => Money::of(600, 'EGP'), 'account_id' => Accounts::make($workspace)->id], $user);
+    $item = repeatingItem($workspace, $later, ['schedule' => ['frequency' => 'monthly', 'starts_on' => now()->addMonth()->toDateString()]], $user);
+    $reminder = reminderOf($workspace, $car, ['scheduled_item_id' => $item->id], $user);
+    // Hidden after it was chosen.
+    Tenants::as($this, $user, $workspace)->patchJson("/api/v1/accounts/{$later->id}", ['visibility' => 'private'])->assertOk();
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Unmistakable'))->toBe([])->and(Tenants::within($workspace, fn () => Transaction::query()->pluck('id')->all()))->toBe([$kept->transaction_id])
+        ->and(Tenants::within($workspace, fn () => DB::table('asset_reminders')->where('id', $reminder->id)->value('scheduled_item_id')))->toBeNull();
+    $logs = Tenants::as($this, $workspace->owner, $workspace)->getJson("/api/v1/cost-centers/{$car->id}/logs")->assertOk()->assertContract()->json('data');
+    expect(array_map(fn (array $log) => [$log['id'], $log['odometer'], $log['expense']['amount']['amount'] ?? null], $logs))->toBe([[$kept->id, null, 600], [$gone->id, 700, null]]);
+});
+
 it('waits for a workspace that is not gone yet', function () {
     $user = User::factory()->create();
     $workspace = Tenants::workspace($user);
@@ -416,10 +441,11 @@ it('has decided for every table what happens to a person in it', function () {
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
         // The chats of a person hang on `ai_consents`, not on `users`.
         'ai_consents.user_id', 'ai_jobs.user_id',
+        'asset_logs.created_by', 'asset_reminders.created_by',
         'attachments.uploaded_by',
         // What only their own spending reached: gone.
         'budget_alerts.for_user_id',
-        'budgets.created_by', 'calendar_feeds.user_id', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id',
+        'budgets.created_by', 'calendar_feeds.user_id', 'categories.created_by', 'contacts.created_by', 'contacts.linked_user_id', 'cost_centers.created_by',
         'data_exports.user_id', 'due_payments.created_by', 'dues.created_by', 'forecast_scenarios.user_id', 'goal_contributions.created_by',
         'holdings.created_by',
         // Gone, with its estimates and its plan.

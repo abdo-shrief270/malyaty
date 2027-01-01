@@ -14,6 +14,9 @@ use App\Modules\Categories\Models\Category;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Contacts\Models\Due;
 use App\Modules\Contacts\Models\DuePayment;
+use App\Modules\CostCenters\Models\AssetLog;
+use App\Modules\CostCenters\Models\AssetReminder;
+use App\Modules\CostCenters\Models\CostCenter;
 use App\Modules\CreditCards\Models\CardReward;
 use App\Modules\CreditCards\Models\CardStatement;
 use App\Modules\CreditCards\Models\CreditCard;
@@ -122,6 +125,9 @@ final class WorkspaceExport
         }
         if ($this->context->can('zakat.view')) {
             $this->zakat($user, $folder);
+        }
+        if ($this->context->can('cost_centers.view')) {
+            $this->costCenters($user, $own, $folder);
         }
         if ($this->context->can('planning.view')) {
             $this->scenarios($user, $folder);
@@ -296,6 +302,41 @@ final class WorkspaceExport
         }
         $csv->close();
         $payments->close();
+    }
+
+    /**
+     * @param  \Closure(Builder<covariant Model>, string=): Builder<covariant Model>  $own
+     */
+    private function costCenters(User $user, \Closure $own, string $folder): void
+    {
+        $csv = $this->csv($folder, 'cost_centers', ['id', 'type', 'name', 'plate', 'model', 'archived']);
+        /** @var CostCenter $costCenter */
+        foreach ($own(CostCenter::query())->lazyById(500) as $costCenter) {
+            $csv->add([$costCenter->id, $costCenter->type, $costCenter->name, $costCenter->plate, $costCenter->model, $costCenter->is_archived]);
+        }
+        $csv->close();
+
+        $names = CostCenter::query()->pluck('name', 'id');
+        $seesExpenses = $this->context->can('transactions.view');
+        $csv = $this->csv($folder, 'asset_logs', ['id', 'cost_center', 'date', 'odometer', 'fuel_liters', 'full_tank', 'note', 'transaction_id']);
+        /** @var AssetLog $log */
+        foreach ($own(AssetLog::query()->with('transaction'))->lazyById(500) as $log) {
+            $csv->add([
+                $log->id, $names->get($log->cost_center_id), $log->logged_on, $log->odometer, $log->fuel_liters, $log->is_full_tank, $log->note,
+                $seesExpenses && $log->transaction?->isVisibleTo($user) ? $log->transaction_id : null,
+            ]);
+        }
+        $csv->close();
+
+        $csv = $this->csv($folder, 'asset_reminders', ['id', 'cost_center', 'title', 'status', 'due_on', 'due_odometer', 'repeat_months', 'repeat_distance', 'currency', 'amount', 'last_done_on']);
+        /** @var AssetReminder $reminder */
+        foreach ($own(AssetReminder::query())->lazyById(500) as $reminder) {
+            $csv->add([
+                $reminder->id, $names->get($reminder->cost_center_id), $reminder->title, $reminder->status, $reminder->due_on, $reminder->due_odometer, $reminder->repeat_months,
+                $reminder->repeat_distance, $reminder->currency, $this->money($reminder->amount), $reminder->last_done_on,
+            ]);
+        }
+        $csv->close();
     }
 
     /** Their own what-if scenarios, with a row for each change. Nobody has those of somebody else. A scheduled item they do not see has no name. */

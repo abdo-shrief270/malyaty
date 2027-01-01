@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Storage;
 require_once __DIR__.'/Helpers.php';
 require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
+require_once __DIR__.'/../../CostCenters/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
@@ -298,6 +299,25 @@ it('leaves out the account and the transaction of a goal that somebody else has 
     expect($read())->toBe(['Box', $income->id, '2.50']);
     Tenants::within($workspace, fn () => app(UpdateAccount::class)->handle($box, ['visibility' => 'private']), as: $member);
     expect($read())->toBe(['', '', '2.50']);
+});
+
+it('takes along cars with their logs and reminders, and no expense that somebody else has hidden', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'cost_centers', 'budgets');
+    $member = Tenants::member($workspace);
+    $car = carOf($workspace, ['plate' => 'ABC 123']);
+    $hidden = Accounts::make($workspace, ['visibility' => 'private'], as: $member);
+    $log = fuelLogOf($workspace, $car, ['odometer' => 900, 'is_full_tank' => true, 'amount' => Money::of(5, 'EGP'), 'account_id' => $hidden->id], $member);
+    reminderOf($workspace, $car, ['due_odometer' => 5000, 'repeat_distance' => 4000, 'amount' => Money::of(1800, 'EGP')]);
+    Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/budgets', ['scope_type' => 'cost_center', 'scope_id' => $car->id, 'amount' => money(500)])->assertCreated();
+    app()->setLocale('en');
+    $all = tablesOf($workspace, $workspace->owner, true);
+    expect($all['cost_centers'][0])->toMatchArray(['Type' => 'vehicle', 'Name' => 'Nissan Sunny', 'Plate' => 'ABC 123', 'Model' => '', 'Archived' => 'no'])
+        ->and($all['asset_logs'][0])->toMatchArray(['Car or asset' => 'Nissan Sunny', 'Odometer' => '900', 'Litres' => '40.00', 'Full tank' => 'yes', 'Transaction ID' => ''])
+        ->and($all['asset_reminders'][0])->toMatchArray(['Car or asset' => 'Nissan Sunny', 'Title' => 'Oil change', 'Due at the odometer' => '5000', 'Repeats every (km)' => '4000', 'Amount' => '18.00'])
+        ->and($all['budgets'][0]['Name'])->toBe('Nissan Sunny');
+    $own = tablesOf($workspace, $member, false);
+    expect([$own['cost_centers'], $own['asset_reminders'], $own['asset_logs'][0]['Transaction ID'], $own['asset_logs'][0]['Car or asset']])->toBe([[], [], $log->transaction_id, 'Nissan Sunny']);
 });
 
 it('leaves out what the role does not show', function () {

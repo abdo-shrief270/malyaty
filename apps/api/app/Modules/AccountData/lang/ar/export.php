@@ -40,5 +40,8 @@ return [
         'metal' => 'المعدن', 'nisab' => 'النصاب', 'nisab_basis' => 'أساس النصاب', 'payout_amount' => 'العائد الدوري', 'payout_frequency' => 'دورية العائد',
         'purchase_amount' => 'ثمن الشراء', 'purchased_on' => 'تاريخ الشراء', 'return_rate' => 'العائد السنوي بالمئة', 'zakat' => 'الزكاة (تقدير)',
         'zakat_id' => 'معرّف الزكاة', 'zakatable' => 'المال المحسوب',
+        // Cars and other assets.
+        'cost_center' => 'السيارة أو الأصل', 'due_odometer' => 'مستحق عند قراءة العداد', 'fuel_liters' => 'اللترات', 'full_tank' => 'خزان ممتلئ', 'last_done_on' => 'آخر مرة تم فيها',
+        'model' => 'الطراز', 'odometer' => 'العداد', 'plate' => 'رقم اللوحة', 'repeat_distance' => 'يتكرر كل (كم)', 'repeat_months' => 'يتكرر كل (أشهر)',
     ],
 ];
