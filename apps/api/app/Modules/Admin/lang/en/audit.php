@@ -16,8 +16,8 @@ return [
         ],
         'workspace' => [
             'plan_changed' => 'Plan changed',
-            'module_enabled' => 'Module switched on',
-            'module_disabled' => 'Module switched off',
+            'module_enabled' => 'Feature switched on',
+            'module_disabled' => 'Feature switched off',
             'closed' => 'Workspace closed',
             'restored' => 'Workspace restored',
             'allowance_given' => 'Workspace given more than its plan',
@@ -25,7 +25,7 @@ return [
         ],
         'plan' => [
             'created' => 'Plan created',
-            'updated' => 'Plan changed',
+            'updated' => 'Plan edited',
             'deleted' => 'Plan deleted',
         ],
         'impersonation' => [
@@ -41,7 +41,7 @@ return [
             'answered' => 'Message from a user answered',
         ],
         'ai' => [
-            'settings_changed' => 'Claude limits changed',
+            'settings_changed' => 'Claude settings changed',
         ],
         'announcement' => [
             'created' => 'Announcement created',
