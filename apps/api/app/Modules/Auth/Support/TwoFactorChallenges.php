@@ -23,7 +23,7 @@ final class TwoFactorChallenges
     public function start(string $userId, array $intent): string
     {
         $challenge = Str::random(64);
-        $this->cache->put($this->key($challenge), PendingSignIn::from($userId, $intent), now()->addMinutes(self::MINUTES_VALID));
+        $this->keep($challenge, PendingSignIn::from($userId, $intent));
 
         return $challenge;
     }
@@ -32,7 +32,12 @@ final class TwoFactorChallenges
     {
         $pending = $this->cache->get($this->key($challenge));
 
-        return $pending instanceof PendingSignIn ? $pending : null;
+        if (! is_array($pending)) {
+            return null;
+        }
+
+        /** @var array{userId: string, flow: 'session'|'token', remember: bool, device: array{name: string, platform: string, push_token: string|null}|null, attempts: int} $pending */
+        return new PendingSignIn(...$pending);
     }
 
     /** Counts a wrong code. After the last attempt the challenge is gone and the user signs in again. */
@@ -46,13 +51,19 @@ final class TwoFactorChallenges
         if ($pending->attempts >= self::MAX_ATTEMPTS) {
             $this->forget($challenge);
         } else {
-            $this->cache->put($this->key($challenge), $pending, now()->addMinutes(self::MINUTES_VALID));
+            $this->keep($challenge, $pending);
         }
     }
 
     public function forget(string $challenge): void
     {
         $this->cache->forget($this->key($challenge));
+    }
+
+    /** As an array: the cache gives no objects back (`serializable_classes` in config/cache.php). */
+    private function keep(string $challenge, PendingSignIn $pending): void
+    {
+        $this->cache->put($this->key($challenge), get_object_vars($pending), now()->addMinutes(self::MINUTES_VALID));
     }
 
     private function key(string $challenge): string

@@ -36,7 +36,8 @@ return [
 
         'array' => [
             'driver' => 'array',
-            'serialize' => false,
+            // As Redis does, so that the tests notice an object in the cache (see `serializable_classes`).
+            'serialize' => true,
         ],
 
         'database' => [
