@@ -4,9 +4,12 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Invoicing\Jobs\SendInvoiceMail;
 use App\Modules\Invoicing\Mail\InvoiceMail;
+use App\Modules\Tenancy\Models\Role;
+use App\Modules\Tenancy\Models\WorkspaceMember;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
@@ -78,6 +81,45 @@ it('mails after the commit, encrypted, and not what was cancelled', function () 
     $run();
     Mail::assertSent(InvoiceMail::class, 1);
     ($this->send)($id)->assertApiError(409, 'invoice_is_void')->assertContract();
+});
+
+it('mails only for a sender who may still send it', function (Closure $change, bool $isSent) {
+    Queue::fake();
+    Mail::fake();
+    $sender = Tenants::member($this->workspace, Role::MEMBER);
+    $id = invoiceOf($this->workspace, ['contact_id' => $this->contact->id], 2000000, by: $sender)->id;
+    ($this->send)($id, user: $sender)->assertOk();
+    $membership = fn (array $data) => Tenants::within($this->workspace, fn () => WorkspaceMember::query()->where('user_id', $sender->id)->sole()->forceFill($data)->save());
+    $change($sender, $membership);
+
+    $job = Queue::pushed(SendInvoiceMail::class)->sole();
+    Tenants::within($this->workspace, fn () => app()->call([$job, 'handle']));
+    Mail::assertSent(InvoiceMail::class, $isSent ? 1 : 0);
+})->with([
+    'as they were' => [fn () => null, true],
+    'an admin now' => [fn ($sender, $membership) => $membership(['role_id' => Role::system(Role::ADMIN)->id]), true],
+    'a viewer now' => [fn ($sender, $membership) => $membership(['role_id' => Role::system(Role::VIEWER)->id]), false],
+    'suspended in the workspace' => [fn ($sender, $membership) => $membership(['status' => WorkspaceMember::SUSPENDED]), false],
+    'not a member any more' => [fn ($sender) => DB::table('workspace_members')->where('user_id', $sender->id)->delete(), false],
+    'suspended by support' => [fn ($sender) => $sender->delete(), false],
+    'with another address' => [fn ($sender) => $sender->forceFill(['email_verified_at' => null])->save(), false],
+]);
+
+it('does not mail it twice to an address when it was sent there again meanwhile', function () {
+    Queue::fake();
+    Mail::fake();
+    $id = ($this->draft)();
+    foreach (['pay@nile.example', 'boss@nile.example', 'PAY@nile.example', 'third@nile.example'] as $to) {
+        ($this->send)($id, ['to' => $to])->assertOk();
+    }
+    $jobs = Queue::pushed(SendInvoiceMail::class);
+    // The first one failed, and a super-admin tries all of them again.
+    foreach ([3, 0, 2, 1] as $which) {
+        Tenants::within($this->workspace, fn () => app()->call([unserialize(serialize($jobs[$which])), 'handle']));
+    }
+    $to = Mail::sent(InvoiceMail::class)->map(fn (InvoiceMail $mail): string => $mail->to[0]['address'])->all();
+    expect($to)->toBe(['third@nile.example', 'PAY@nile.example', 'boss@nile.example']);
+    expect(logOf($this->workspace, $id)->toJson())->not->toContain('nile.example');
 });
 
 it('keeps the address out of the log when the mail fails, and the invoice issued', function () {

@@ -43,6 +43,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_sent_at
  * @property string|null $last_sent_to
  * @property int $sent_count
+ * @property array<string, int>|null $mailed_to for each address in small letters, the `sent_count` of the last mail to it
  * @property string|null $created_by
  * @property Carbon $created_at
  * @property-read Contact $contact
@@ -74,10 +75,10 @@ class Invoice extends Model
     public const array LANGUAGES = ['ar', 'en'];
 
     protected $fillable = ['contact_id', 'project_id', 'number', 'status', 'currency', 'subtotal', 'discount', 'total', 'issued_on', 'due_on', 'language', 'notes',
-        'sender', 'client', 'due_id', 'issued_at', 'last_sent_at', 'last_sent_to', 'sent_count', 'created_by'];
+        'sender', 'client', 'due_id', 'issued_at', 'last_sent_at', 'last_sent_to', 'sent_count', 'mailed_to', 'created_by'];
 
     /** Free text, and the personal data of a client, stay out of the activity log. */
-    protected $hidden = ['notes', 'sender', 'client', 'last_sent_to', 'search_key'];
+    protected $hidden = ['notes', 'sender', 'client', 'last_sent_to', 'mailed_to', 'search_key'];
 
     protected $attributes = ['status' => self::DRAFT, 'sent_count' => 0];
 
@@ -93,7 +94,7 @@ class Invoice extends Model
     {
         return [
             'subtotal' => MoneyCast::class, 'discount' => MoneyCast::class, 'total' => MoneyCast::class,
-            'sender' => 'array', 'client' => 'array', 'issued_at' => 'datetime', 'last_sent_at' => 'datetime', 'sent_count' => 'integer',
+            'sender' => 'array', 'client' => 'array', 'issued_at' => 'datetime', 'last_sent_at' => 'datetime', 'sent_count' => 'integer', 'mailed_to' => 'array',
         ];
     }
 
