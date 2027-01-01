@@ -44,7 +44,8 @@ for (const { name, prefix, tail, text, see } of [
     await expect(line).toContainText(text)
     await page.getByTestId('announcement-close').click()
     await expect(line).toBeEmpty()
-    expect(api.showing).toHaveLength(0)
+    // The line goes at once; the request may still be on its way.
+    await expect.poll(() => api.showing.length).toBe(0)
     await page.reload()
     await expect(page.getByTestId('page-title')).toBeVisible()
     await expect(line).toBeEmpty()
