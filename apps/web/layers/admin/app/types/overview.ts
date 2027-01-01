@@ -1,10 +1,22 @@
 // What the start page asks of other modules, only the parts it reads. The whole shapes are in their contracts
-// (/packages/contracts/openapi/feedback.yaml and ai.yaml) and in the layers that have their pages.
+// (/packages/contracts/openapi/feedback.yaml, operations.yaml and ai.yaml) and in the layers that have their pages.
 
 /** GET /admin/feedback/summary */
 export interface FeedbackSummary {
   counts: { new: number; planned: number; done: number; declined: number }
   newest_new: { id: string; title: string; kind: 'bug' | 'idea' | 'other' } | null
+}
+
+/** GET /admin/system/failed-tasks?limit=1 */
+export interface FailedTasks {
+  data: { failed_at: string }[]
+  meta: { total: number }
+}
+
+/** GET /admin/workspaces/near-limit */
+export interface NearLimit {
+  workspaces: number
+  metrics: { metric: string; workspaces: number }[]
 }
 
 /** GET /admin/ai */

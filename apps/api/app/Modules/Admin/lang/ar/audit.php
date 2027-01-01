@@ -16,8 +16,8 @@ return [
         ],
         'workspace' => [
             'plan_changed' => 'تغيير الباقة',
-            'module_enabled' => 'تفعيل وحدة',
-            'module_disabled' => 'إيقاف وحدة',
+            'module_enabled' => 'تفعيل ميزة',
+            'module_disabled' => 'إيقاف ميزة',
             'closed' => 'إغلاق مساحة عمل',
             'restored' => 'إعادة فتح مساحة عمل',
             'allowance_given' => 'أُعطيت مساحة العمل أكثر من باقتها',
@@ -41,7 +41,7 @@ return [
             'answered' => 'رُدّ على رسالة من مستخدم',
         ],
         'ai' => [
-            'settings_changed' => 'تغيّرت حدود Claude',
+            'settings_changed' => 'تغيّرت إعدادات Claude',
         ],
         'announcement' => [
             'created' => 'أُنشئ إعلان',

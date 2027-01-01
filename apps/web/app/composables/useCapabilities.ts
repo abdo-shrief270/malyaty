@@ -23,6 +23,8 @@ export function useCapabilities() {
   const capabilities = useState<Capabilities | null>('capabilities:data', () => null)
   const status = useState<CapabilitiesStatus>('capabilities:status', () => 'idle')
   const error = useState<unknown>('capabilities:error', () => null)
+  // A paused module whose page stays open because something typed in it is not saved: set by usePausedPage().
+  const kept = useState<string | null>('capabilities:kept', () => null)
 
   function reset(): void {
     capabilities.value = null
@@ -32,7 +34,7 @@ export function useCapabilities() {
 
   /**
    * Fetches the capabilities of the current workspace. Called on workspace switch, after modules or UI preferences
-   * change, and by the API client on `403 module_disabled`. Does not throw: `status` and `error` tell.
+   * change, and by the API client on `403 module_disabled` and `503 module_paused`. Does not throw: `status` and `error` tell.
    *
    * Pass `fresh` after changing something the answer depends on, so a request that was already on its way is not
    * taken for the new state.
@@ -74,10 +76,14 @@ export function useCapabilities() {
    * True when the member holds the permission key and its module is on in the workspace. A role keeps the permissions of a
    * module that is switched off, but the API refuses its routes then (`module_disabled`). A module the member only hid for
    * themselves still works. Decide by this, never by the role's name.
+   *
+   * A page that stays open although its module was paused (usePausedPage()) keeps its answers, and so its form.
    */
   function can(permission: string): boolean {
     if (!capabilities.value?.permissions.includes(permission)) return false
-    const state = moduleState(permission.split('.')[0]!)
+    const module = permission.split('.')[0]!
+    const state = moduleState(module)
+    if (module === kept.value && state === 'unavailable') return true
     return state !== 'available' && state !== 'unavailable'
   }
 

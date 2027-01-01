@@ -1,31 +1,44 @@
 <script setup lang="ts">
 import type { AdminFeedback, AdminFeedbackSummary, FeedbackStatus } from '../../../types/feedback'
+import type { AdminUserRef } from '#layers/admin/app/types/admin'
 import type { ApiData, ApiPage } from '~/types/api'
 
-// What people wrote to us (GET /admin/feedback), with search, filters and order in the address.
+// What people wrote to us (GET /admin/feedback), with search, filters and order in the address. The page of a user links here
+// with `user_id`, for what that one wrote.
 const { t } = useI18n()
 const api = useAdminApi()
 const labels = useAdminLabels()
 
 useHead({ title: () => t('feedback.admin.title') })
 
-const { filters, active, reset } = useQueryFilters(['search', 'status', 'kind', 'sort'])
+const { filters, active, reset } = useQueryFilters(['search', 'status', 'kind', 'user_id', 'sort'])
 const sorts = ['-created_at', 'created_at', '-votes'] as const
 const status = computed(() => oneOf(filters.status, FEEDBACK_STATUSES))
 
+// One typed by hand must not turn into a refused request.
+const userId = computed(() => (/^[0-9a-z]{26}$/i.test(filters.user_id) ? filters.user_id : undefined))
+
 const query = computed(() => ({
   search: filters.search.slice(0, 100),
-  filter: { status: status.value, kind: oneOf(filters.kind, FEEDBACK_KINDS) },
+  filter: { status: status.value, kind: oneOf(filters.kind, FEEDBACK_KINDS), user_id: userId.value },
   sort: oneOf(filters.sort, sorts),
 }))
 const list = useCursorList<AdminFeedback>((cursor) => api.get<ApiPage<AdminFeedback>>('/feedback', { query: { ...query.value, cursor, limit: 25 } }), {
   watch: [() => JSON.stringify(query.value)],
 })
 
+// Whose they are is known from the messages; it stays when a filter leaves none of them.
+const sender = ref<AdminUserRef | null>(null)
+watch(list.items, (items) => {
+  const user = items[0]?.user
+  if (userId.value && user?.id === userId.value) sender.value = user
+})
+const from = computed(() => (sender.value?.id === userId.value ? sender.value : null))
+
 // The numbers on the chips. Without them the chips still work.
-const summary = useLoad(async () => (await api.get<ApiData<AdminFeedbackSummary>>('/feedback/summary')).data)
+const summary = useLoad(async () => (await api.get<ApiData<AdminFeedbackSummary>>('/feedback/summary', { query: { filter: { user_id: userId.value } } })).data, { watch: [userId] })
 function chipLabel(value: FeedbackStatus): string {
-  const count = summary.data.value?.counts[value]
+  const count = summary.pending.value ? undefined : summary.data.value?.counts[value]
   const name = t(`feedback.admin.status.${value}`)
   return count === undefined ? name : `${name} ${labels.count(count)}`
 }
@@ -37,6 +50,10 @@ const sortOptions = computed(() => sorts.map((value) => ({ value: value === '-cr
 <template>
   <div>
     <UiPageHeader :title="t('feedback.admin.title')" :caption="t('feedback.admin.text')" />
+    <div v-if="userId" class="mb-[22px] flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink" data-testid="one-sender">
+      <p>{{ from ? t('feedback.admin.only_from', { name: isolate(from.name) }) : t('feedback.admin.only_one') }}</p>
+      <UiButton variant="link" class="-ms-1" data-testid="all-senders" @click="filters.user_id = ''">{{ t('feedback.admin.show_all') }}</UiButton>
+    </div>
     <div class="mb-[22px] flex flex-col gap-4" data-testid="filters">
       <div role="group" :aria-label="t('feedback.admin.status_label')" class="flex flex-wrap gap-2">
         <CategoryFilterChip v-for="value in FEEDBACK_STATUSES" :key="value" :label="chipLabel(value)" :pressed="status === value" :data-chip="value" @click="filters.status = value" />

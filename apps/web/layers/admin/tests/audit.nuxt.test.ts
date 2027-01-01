@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isolateTests, open, settle } from '../../../tests/support/nuxt'
+import { ok } from '../../../tests/support/fake-api'
+import { addPage, isolateTests, open, settle } from '../../../tests/support/nuxt'
 import * as admin from './fixtures/admin'
 import { AdminApi } from './support/admin-api'
 import { plain, type View } from './support/view'
@@ -29,6 +30,36 @@ describe('the audit log', () => {
     const links = (action: string) => view.get('audit-entries').get(`[data-action="${action}"]`).findAll('a').map((link) => link.attributes('href'))
     expect(links('user.suspended')).toEqual([`/en/admin/users/${admin.ids.karim}`])
     expect(links('plan.deleted')).toEqual([])
+  })
+
+  it('reads the later changes as sentences too, and links what has a page', async () => {
+    addPage('/admin/announcements')
+    addPage('/admin/feedback/:id()')
+    const view = await open('/en/admin/audit-log', new AdminApi().read('/admin/audit-log', () => ok({ data: admin.laterAudit, meta: { next_cursor: null } })))
+    const entries = rows(view)
+    expect(entries['module.paused']).toContain('Feature paused for everyone · Time tracking')
+    expect(entries['module.paused']).toContain('Message in English: We are fixing the timer.')
+    expect(entries['workspace.allowance_given']).toContain('What: Storage')
+    expect(entries['workspace.allowance_given']).toContain('How much more: 1.5 GB')
+    expect(entries['workspace.allowance_given']).toContain('Until: taken back')
+    expect(entries['user.note_changed']).toContain('Removed: yes')
+    expect(entries['system.task_retried']).toContain('How many: 4')
+    expect(entries['announcement.updated']).toContain('Who sees it: from Everybody to Freelance work')
+    expect(entries['announcement.updated']).toContain('Published: from no to yes')
+    expect(entries['announcement.updated']).toMatch(/Until: from .+ to nothing/)
+    const link = (action: string) => view.get('audit-entries').get(`[data-action="${action}"]`).find('a').attributes('href')
+    expect(link('module.paused')).toBe('/en/admin/modules')
+    expect(link('announcement.updated')).toBe('/en/admin/announcements')
+    expect(link('feedback.updated')).toBe(`/en/admin/feedback/${admin.laterAudit.at(-1)!.subject!.id}`)
+  })
+
+  it('names every field it may meet, in both languages', async () => {
+    const api = new AdminApi().read('/admin/audit-log', () => ok({ data: [...admin.audit, ...admin.laterAudit], meta: { next_cursor: null } }))
+    for (const path of ['/en/admin/audit-log', '/admin/audit-log']) {
+      const view = await open(path, api)
+      expect(view.get('audit-entries').text()).not.toMatch(/admin\.audit|[a-z]+_[a-z]+:|undefined|\[object/)
+      view.wrapper.unmount()
+    }
   })
 
   it('filters by the address, with the days of the reader as exact moments', async () => {

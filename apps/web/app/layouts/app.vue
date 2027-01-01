@@ -18,6 +18,7 @@ const toasts = useToasts()
 const describe = useApiErrorMessage()
 const installer = useInstall()
 const topLine = topLineComponent()
+const paused = usePausedPage()
 
 const moreOpen = ref(false)
 const moreId = useId()
@@ -160,7 +161,11 @@ async function signOut(): Promise<void> {
       </UiNotice>
       <UiSkeleton v-if="waiting" shape="card" />
       <UiErrorState v-else-if="blocked" :error="failure" @retry="retry" />
-      <slot v-else />
+      <ShellPausedPage v-else-if="paused.page.value && !paused.keeps.value" :paused="paused.page.value" />
+      <template v-else>
+        <ShellPausedPage v-if="paused.page.value" :paused="paused.page.value" beside-form />
+        <slot />
+      </template>
     </ShellFrame>
     <ShellInstallDialog />
     <UiToasts />

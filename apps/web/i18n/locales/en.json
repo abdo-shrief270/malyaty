@@ -27,6 +27,14 @@
     "error": "We could not load this.",
     "retry": "Try again"
   },
+  "paused": {
+    "title": "{name} is paused for now",
+    "text": "We are fixing something in it. What you recorded is safe.",
+    "unsaved": "What you typed is still here, but it cannot be saved until the feature is back. Copy what you need before you leave.",
+    "home": "Go to Home",
+    "again": "Check again",
+    "still": "It is still paused."
+  },
   "unsaved": {
     "title": "Leave without saving?",
     "text": "What you typed is not saved yet.",
@@ -516,6 +524,7 @@
       "plan": "Not in your plan",
       "workspace_type": "Not for this type of workspace",
       "role": "Not included in your role",
+      "paused": "Paused for now",
       "other": "Not available"
     }
   },

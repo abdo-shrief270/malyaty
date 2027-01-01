@@ -8,7 +8,7 @@ const list = <T extends object>(rows: T[], ...detail: string[]) => rows.map((row
 describe('admin fixtures follow the contract', () => {
   it.each<[string, unknown[]]>([
     ['AdminSession', [admin.session]],
-    ['AdminUser', list(admin.users, 'workspaces', 'devices')],
+    ['AdminUser', list(admin.users, 'workspaces', 'devices', 'support_note')],
     ['AdminUserDetail', admin.users],
     ['AdminWorkspace', list(admin.workspaces, 'members', 'usage', 'modules')],
     ['AdminWorkspaceDetail', admin.workspaces],
@@ -16,9 +16,10 @@ describe('admin fixtures follow the contract', () => {
     ['AdminPlan', admin.plans],
     ['AdminPlanOptions', [admin.planOptions]],
     ['AdminModule', admin.modules],
-    ['AdminAuditEntry', admin.audit],
+    ['AdminAuditEntry', [...admin.audit, ...admin.laterAudit]],
     ['AdminAi', [admin.claude]],
     ['AdminUserAi', [admin.userClaude]],
+    ['FailedTask', admin.failedTasks.data],
     ['StartedImpersonation', [admin.startedImpersonation]],
   ])('%s', (schema, values) => {
     expect(values.length).toBeGreaterThan(0)

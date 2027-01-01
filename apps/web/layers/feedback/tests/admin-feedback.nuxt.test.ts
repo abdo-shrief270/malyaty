@@ -51,6 +51,31 @@ describe('the messages in the panel', () => {
     expect(api.calls('GET', '/admin/feedback').at(-1)!.query.get('sort')).toBe('-votes')
   })
 
+  it('shows what one user wrote, from an address, and leads back to all', async () => {
+    const api = new AdminFeedbackApi()
+    const omar = data.messages[0]!.user!
+    const view = await open(`/en/admin/feedback?user_id=${omar.id}`, api)
+    expect(api.calls('GET', '/admin/feedback')[0]!.query.get('filter[user_id]')).toBe(omar.id)
+    expect(rows(view)).toBe(1)
+    expect(plain(view.get('one-sender').text())).toContain('Only messages from Omar Hassan')
+    expect(view.wrapper.get('[data-chip="new"]').text()).toBe('New 1')
+    // A status that leaves nothing does not forget whose they are.
+    await view.wrapper.get('[data-chip="done"]').trigger('click')
+    await settle()
+    expect(plain(view.get('one-sender').text())).toContain('Omar Hassan')
+    await click(view, 'all-senders')
+    expect(view.path()).toBe('/en/admin/feedback?status=done')
+    expect(view.find('one-sender').exists()).toBe(false)
+    expect(view.wrapper.get('[data-chip="new"]').text()).toBe('New 3')
+  })
+
+  it('does not ask for a user that cannot be one', async () => {
+    const api = new AdminFeedbackApi()
+    const view = await open('/en/admin/feedback?user_id=somebody', api)
+    expect(api.calls('GET', '/admin/feedback')[0]!.query.has('filter[user_id]')).toBe(false)
+    expect(view.find('one-sender').exists()).toBe(false)
+  })
+
   it('works without the numbers', async () => {
     const view = await open('/en/admin/feedback', new AdminFeedbackApi().read('/admin/feedback/summary', () => fail(500, 'server_error')))
     expect(view.wrapper.get('[data-chip="new"]').text()).toBe('New')
@@ -59,6 +84,16 @@ describe('the messages in the panel', () => {
 })
 
 describe('one message', () => {
+  it('counts the new ones in the navigation again when the status changed', async () => {
+    const api = new AdminFeedbackApi()
+    const view = await open(pathOf(data.ids.pdf), api)
+    const badge = () => view.wrapper.get('a[href="/en/admin/feedback"][data-nav-key="feedback"]').text()
+    expect(badge()).toContain('3')
+    api.summary = { ...data.summary, counts: { ...data.summary.counts, new: 2 } }
+    await choose(view, 'planned')
+    expect(badge()).toContain('2')
+  })
+
   it('shows what was written as text, and from where', async () => {
     const view = await open(pathOf(data.ids.pdf), new AdminFeedbackApi())
     const body = view.get('message-body')

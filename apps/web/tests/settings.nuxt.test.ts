@@ -227,6 +227,23 @@ describe('features', () => {
     expect(view.find('module-hide-projects').exists()).toBe(false)
   })
 
+  it('says what we tell people about a feature that is paused, without a switch', async () => {
+    const api = new FakeApi().on('GET', '/modules', ok({ data: [data.pausedModule] }))
+    const row = (await open(path, api)).get('features').get('[data-module="budgets"]')
+    expect(row.text()).toContain('Paused for now')
+    expect(row.text()).toContain('We are fixing budgets. Your records are safe.')
+    expect(row.find('button').exists()).toBe(false)
+  })
+
+  it('says it to a member who cannot manage too', async () => {
+    const api = asViewer()
+    api.capabilities[data.ids.personal] = { ...data.viewerCapabilities, permissions: [], modules: data.pausedCapabilities.modules }
+    const row = (await open(path, api)).get('features').get('[data-module="fx_ledger"]')
+    expect(row.text()).toContain('Paused for now')
+    expect(row.text()).toContain('We are fixing the list. Your records are safe.')
+    expect(row.find('button').exists()).toBe(false)
+  })
+
   it('switches a module on, names what came with it and rebuilds the navigation', async () => {
     const on = data.modules.map((item) => (item.key === 'projects' ? { ...item, state: 'enabled' as const, enabled: true } : item))
     const api = new FakeApi().on('PATCH', '/modules/*', ok({ data: on, meta: { changed: ['budgets', 'projects'] } }))

@@ -76,7 +76,20 @@ describe('needs you', () => {
     expect(plain(item.text())).toBe('3 new messages from usersThe newest is a problem: The invoice PDF does not open on my phone')
     expect(item.get('a').attributes('href')).toBe('/en/admin/feedback')
     // Claude is at 70%: that is nothing to do.
-    expect(view.get('attention').findAll('[data-item]')).toHaveLength(1)
+    expect(view.get('attention').findAll('[data-item]').map((row) => row.attributes('data-item'))).toEqual(['feedback', 'system', 'limits'])
+  })
+
+  it('counts the background tasks that failed, and the workspaces close to a limit, and leads to both', async () => {
+    addPage('/admin/system')
+    const api = new AdminApi()
+    const view = await open('/en/admin', api)
+    expect(api.calls('GET', '/admin/system/failed-tasks')[0]!.query.get('limit')).toBe('1')
+    const item = (key: string) => view.get('attention').get(`[data-item="${key}"]`)
+    expect(plain(item('system').text())).toContain('2 background tasks failed')
+    expect(plain(item('system').text())).toContain('The newest: 22 Dec')
+    expect(item('system').get('a').attributes('href')).toBe('/en/admin/system')
+    expect(plain(item('limits').text())).toBe('4 workspaces are close to a limitMessages to Claude: 3 · Storage: 1')
+    expect(item('limits').get('a').attributes('href')).toBe('/en/admin/workspaces?near_limit=true')
   })
 
   it('counts in Arabic as Arabic does', async () => {
@@ -95,7 +108,7 @@ describe('needs you', () => {
 
   it('is friendly when there is nothing', async () => {
     const quiet = { counts: { new: 0, planned: 1, done: 1, declined: 1 }, newest_new: null }
-    const view = await open('/en/admin', new AdminApi().read('/admin/feedback/summary', () => ok({ data: quiet })).read('/admin/ai', () => claudeAt({ monthly_limit_micros: null })))
+    const view = await open('/en/admin', new AdminApi().read('/admin/feedback/summary', () => ok({ data: quiet })).read('/admin/ai', () => claudeAt({ monthly_limit_micros: null })).read('/admin/system/failed-tasks', () => ok({ data: [], meta: { next_cursor: null, total: 0 } })).read('/admin/workspaces/near-limit', () => ok({ data: { workspaces: 0, metrics: [] } })))
     expect(view.get('nothing-to-do').text()).toBe('All is well. Nothing needs you now.')
     expect(text(view, 'claude-tile')).toContain('no limit')
   })

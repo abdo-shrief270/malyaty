@@ -77,7 +77,24 @@
       "claude_limit": "Claude reached its limit",
       "claude_limit_text": "It answers nobody until the limit is raised or the month ends",
       "claude_near": "Claude used {percent} of its limit",
-      "claude_near_text": "It stops for everybody when it reaches the limit"
+      "claude_near_text": "It stops for everybody when it reaches the limit",
+      "tasks_name": "Background tasks",
+      "tasks_newest": "The newest: {when}",
+      "tasks": {
+        "one": "{count} background task failed",
+        "two": "{count} background tasks failed",
+        "few": "{count} background tasks failed",
+        "many": "{count} background tasks failed",
+        "other": "{count} background tasks failed"
+      },
+      "limits_name": "Workspaces close to a limit",
+      "limits": {
+        "one": "{count} workspace is close to a limit",
+        "two": "{count} workspaces are close to a limit",
+        "few": "{count} workspaces are close to a limit",
+        "many": "{count} workspaces are close to a limit",
+        "other": "{count} workspaces are close to a limit"
+      }
     },
     "filters": {
       "all": "All",
@@ -173,6 +190,17 @@
         "few": "{count} requests",
         "many": "{count} requests",
         "other": "{count} requests"
+      },
+      "messages": "Messages to you",
+      "note": {
+        "title": "Notes for support",
+        "label": "Only admins see this",
+        "save": "Save note",
+        "empty_hint": "Save it empty to remove it.",
+        "by": "{name}, {when}",
+        "about": "Save the support note about {name}",
+        "saved": "Note saved.",
+        "removed": "Note removed."
       }
     },
     "impersonate": {
@@ -210,8 +238,7 @@
         "closed": "Closed"
       },
       "plan": {
-        "title": "Plan and usage",
-        "current": "On the plan {plan}",
+        "title": "Plan of {name}",
         "change_to": "Change to",
         "choose": "Choose a plan",
         "action": "Change the plan",
@@ -219,7 +246,8 @@
         "confirm_title": "Put {name} on the plan {plan}?",
         "confirm_text": "It takes effect at once. Features the new plan does not include go off until a plan includes them again. No data is deleted.",
         "done": "{name} is on the plan {plan} now.",
-        "same": "{name} was on the plan {plan} already."
+        "same": "{name} was on the plan {plan} already.",
+        "name": "{plan} plan"
       },
       "modules": {
         "text": "What the workspace uses. Turning a feature off hides it for every member and never deletes its data.",
@@ -249,7 +277,44 @@
         "confirm": "Its members can open it again, with everything it had.",
         "done": "{name} is open again."
       },
-      "last_used": "Last used"
+      "last_used": "Last used",
+      "near_limit": "Close to the limit",
+      "filters": {
+        "near_limit": "Limits",
+        "near_limit_true": "Close to a limit"
+      },
+      "give": {
+        "open": "Give more",
+        "title": "Give more than the plan",
+        "text": "Only for this workspace. The plan stays as it is.",
+        "what": "What",
+        "amount": "How many more",
+        "amount_month": "How many more each month",
+        "amount_size": "How much more",
+        "until": "Until",
+        "until_hint": "Empty: until you take it back.",
+        "why": "Why (only admins see it)",
+        "reason": "Why",
+        "replaces": "This takes the place of what was given before.",
+        "action": "Give it",
+        "save": "Save the change",
+        "change": "Change",
+        "take": "Take back",
+        "amount_invalid": "Type a whole number, 1 or more.",
+        "size_invalid": "Type a number such as 50 or 1.5.",
+        "until_past": "Choose today or a later day.",
+        "about": "Give more to {name}: {metric}",
+        "done": "{name} may use {limit} now: {metric}.",
+        "from_you": "{plan} from the plan and {amount} you gave",
+        "from_other": "{plan} from the plan and {amount} {name} gave",
+        "from_somebody": "{plan} from the plan and {amount} given",
+        "sum_until": "{sum}, until {date}",
+        "sum_open": "{sum}, with no end date",
+        "take_title": "Take back what {name} was given: {metric}?",
+        "take_text": "It goes back to what the plan gives at once: {plan}. Nothing in the workspace is deleted.",
+        "take_over": "It goes back to what the plan gives at once: {plan}. It has used {used} already, so it can use no more until there is room again. Nothing in the workspace is deleted.",
+        "taken": "{name} has what the plan gives again: {metric}."
+      }
     },
     "plans": {
       "new": "New plan",
@@ -316,14 +381,62 @@
       "terabyte": "TB"
     },
     "modules": {
-      "text": "The features of the app and how many open workspaces use each. To turn one on or off, open the workspace.",
+      "text": "What is on, what is used, and a switch for when something breaks",
       "empty": "There are no features yet. They appear here as they are released.",
       "enabled_of": "{count} of {total}",
       "no_plan": "In no plan",
       "columns": {
         "module": "Feature",
-        "enabled": "Workspaces that use it",
-        "types": "For"
+        "enabled": "Workspaces with it on",
+        "types": "For",
+        "people": "People this week",
+        "on": "On for everyone"
+      },
+      "core": "Core",
+      "all_plans": "In all plans",
+      "in_plans": "In: {plans}",
+      "more": "More about {name}",
+      "key": "Key in the API",
+      "needs": "Needs",
+      "needed_by": "Needed by",
+      "paused_since": "Paused for everyone since {when}",
+      "paused_by": "Paused for everyone since {when}, by {name}",
+      "switch": "{name}, on for everyone",
+      "people_failed": "We could not load how many people used each feature.",
+      "unknown": "Not known",
+      "standard": {
+        "ar": "هذه الميزة متوقفة مؤقتاً بينما نصلح شيئاً. ما سجلته محفوظ.",
+        "en": "This feature is resting while we fix something. What you recorded is safe."
+      },
+      "pause": {
+        "title": "Pause {name} for everyone?",
+        "text": "It goes off in every workspace at once. Nothing is deleted, and turning it back on brings everything back.",
+        "workspaces": {
+          "one": "{count} workspace has it on.",
+          "two": "{count} workspaces have it on.",
+          "few": "{count} workspaces have it on.",
+          "many": "{count} workspaces have it on.",
+          "other": "{count} workspaces have it on."
+        },
+        "needed_by": "These need it and stay on, so parts of them may not work: {modules}.",
+        "words": "What people read meanwhile",
+        "action": "Pause it",
+        "done": "{name} is paused for everyone."
+      },
+      "resume": {
+        "about": "Turn {name} back on for everyone",
+        "done": "{name} is on again for everyone who had it."
+      },
+      "words": {
+        "section": "What people see while a feature is paused",
+        "text": "Everybody who opens the feature reads this. Nothing is deleted, and turning it back on brings everything back.",
+        "title": "What people read about {name}",
+        "ar": "In Arabic",
+        "en": "In English",
+        "hint": "Empty: {text}",
+        "change": "Change the message",
+        "save": "Save the message",
+        "done": "People read the new message about {name} now."
       }
     },
     "audit": {
@@ -433,7 +546,23 @@
         "admin_note": "Note",
         "emailed": "Sent by email",
         "is_enabled": "Claude is on",
-        "monthly_limit_micros": "Limit for a month"
+        "monthly_limit_micros": "Limit for a month",
+        "message_ar": "Message in Arabic",
+        "message_en": "Message in English",
+        "paused_at": "Paused since",
+        "metric": "What",
+        "amount": "How much more",
+        "until": "Until",
+        "removed": "Removed",
+        "task": "Task",
+        "count": "How many",
+        "text_ar": "In Arabic",
+        "text_en": "In English",
+        "audience": "Who sees it",
+        "opens": "Opens",
+        "starts_at": "From",
+        "ends_at": "Until",
+        "is_published": "Published"
       },
       "ended": {
         "stopped": "ended by the super-admin",
@@ -446,6 +575,14 @@
         "planned": "Planned",
         "done": "Done",
         "declined": "Not now"
+      },
+      "no_end": "taken back",
+      "standard_message": "People read the standard message",
+      "audiences": {
+        "all": "Everybody",
+        "personal": "Personal",
+        "freelance": "Freelance work",
+        "company": "Companies"
       }
     },
     "errors": {
@@ -470,7 +607,10 @@
       "plan_in_use": "A workspace was on this plan before, and the plan is part of its history. It cannot be deleted.",
       "plan_in_use_now": "Workspaces are on this plan, so it cannot be deleted. Open workspaces on it now: {count}.",
       "cannot_impersonate_super_admin": "You cannot sign in as a super-admin.",
-      "cannot_impersonate_suspended": "You cannot sign in as a suspended user. Restore them first."
-    }
+      "cannot_impersonate_suspended": "You cannot sign in as a suspended user. Restore them first.",
+      "lost": "No answer came back, so this may have been saved. Look at what is here now before you try again.",
+      "metric_not_limited": "The plan does not limit this, so there is nothing more to give. Reload the page to see it as it is now."
+    },
+    "stale": "What you see may be old: we could not ask again."
   }
 }
