@@ -62,6 +62,6 @@ void main() {
       (day: '2026-01-01', amount: 120000000),
       (day: '2026-02-01', amount: 250000000),
     ], unit: 100);
-    expect([for (final tick in million.ticks) million.write(tick.value)], ['1M', '2M']);
+    expect([for (final tick in million.ticks) million.write(tick.value)], ['1M', '1.5M', '2M', '2.5M']);
   });
 }
