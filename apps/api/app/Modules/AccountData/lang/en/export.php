@@ -43,5 +43,7 @@ return [
         // Cars and other assets.
         'cost_center' => 'Car or asset', 'due_odometer' => 'Due at the odometer', 'fuel_liters' => 'Litres', 'full_tank' => 'Full tank', 'last_done_on' => 'Done last on',
         'model' => 'Model', 'odometer' => 'Odometer', 'plate' => 'Plate', 'repeat_distance' => 'Repeats every (km)', 'repeat_months' => 'Repeats every (months)',
+        // Branches and departments.
+        'branch' => 'Branch', 'code' => 'Code', 'department' => 'Department',
     ],
 ];

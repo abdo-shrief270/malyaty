@@ -92,6 +92,7 @@ export interface EntryLineInput {
   note?: string | null
   /** Left out, it stays as it is. */
   project_id?: string | null
+  department_id?: string | null
   cost_center_id?: string | null
 }
 
@@ -106,6 +107,7 @@ export interface EntryInput {
   occurred_on?: string
   description?: string | null
   contact_id?: string | null
+  branch_id?: string | null
   tag_ids?: string[]
   lines?: EntryLineInput[]
   fx_typed?: TypedRate | null

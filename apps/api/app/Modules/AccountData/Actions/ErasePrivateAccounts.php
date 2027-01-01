@@ -75,7 +75,7 @@ final class ErasePrivateAccounts
         DB::table('transaction_lines')->where('workspace_id', $workspaceId)->whereIn('transaction_id', $entries()->select('transactions.id'))
             ->update(['category_id' => null, 'project_id' => null, 'department_id' => null, 'cost_center_id' => null, 'note' => null]);
         $entries()->update([
-            'description' => null, 'source_ref' => null, 'fingerprint' => null, 'search_key' => '', 'meta' => '{}',
+            'description' => null, 'branch_id' => null, 'source_ref' => null, 'fingerprint' => null, 'search_key' => '', 'meta' => '{}',
             // Set for a void one and for no other. The person of a payment is the person of the due, which everybody sees; of a day of a
             // repeating item they see nothing.
             'void_reason' => DB::raw("case when void_reason is null then null else '' end"),
@@ -83,7 +83,7 @@ final class ErasePrivateAccounts
         ]);
         $accounts()->whereNotExists(fn (Builder $entry) => $entry->from('transactions')->whereColumn('transactions.account_id', 'accounts.id'))->delete();
         $accounts()->update([
-            'name' => '-', 'institution' => null, 'last_four' => null, 'is_archived' => true, 'include_in_safe_to_spend' => false,
+            'name' => '-', 'branch_id' => null, 'institution' => null, 'last_four' => null, 'is_archived' => true, 'include_in_safe_to_spend' => false,
             'opening_balance_amount' => 0,
             // The nightly check wants every balance to be the sum of what is posted.
             'current_balance_amount' => DB::raw("(select coalesce(sum(case t.direction when 'in' then t.amount else -t.amount end), 0) from transactions t where t.account_id = accounts.id and t.status = 'posted')"),

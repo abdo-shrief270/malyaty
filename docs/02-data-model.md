@@ -417,10 +417,10 @@ shared_expense_shares [SharedExpenses] T
 
 ```
 branches [Branches] T SD
-  name | code? | is_archived bool
+  name | code? (unique) | is_archived bool | created_by?
 
-departments [Departments] T SD
-  parent_id? fk self | name | is_archived bool
+departments [Departments] T SD   -- two levels: a part has no parts
+  parent_id? fk self | name | is_archived bool | created_by?
 
 approval_policies [Approvals] T
   applies_to enum(expense,vendor_payment,custody_expense,expense_claim)

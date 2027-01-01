@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Accounts\Testing\Accounts;
+use App\Modules\Departments\Models\Department;
 use App\Modules\Entitlements\Testing\Features;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Reports\Support\CustomQuestion;
@@ -106,7 +107,7 @@ it('says what the other reports say for the same question', function () {
 });
 
 it('takes a group from another module, and keeps back the names a member may not see', function () {
-    $ids = ['01k00000000000000000000001', '01k00000000000000000000002', '01k00000000000000000000003'];
+    $ids = Tenants::within($this->workspace, fn () => array_map(fn (string $name) => Department::query()->forceCreate(['name' => $name])->id, ['Design', 'Sales', 'Hidden']));
     Tenants::within($this->workspace, fn () => TransactionLine::query()->orderBy('id')->where(fn ($lines) => $lines->whereNull('category_id')->orWhereNotIn('category_id', [$this->lent->id, $this->borrowed->id]))->get()
         ->each(fn (TransactionLine $line, int $at) => TransactionLine::query()->whereKey($line->id)->update(['department_id' => $ids[$at % 3]])));
     app(ReportGroups::class)->register(new ReportGroup('test_team', 'reports::custom.groups.tag', 'reports::custom.none.tag', 'transaction_lines.department_id',

@@ -40,8 +40,8 @@ async function focusIn(key: string, selector: string): Promise<void> {
 
 /** For the project and the car of the others, when they have one. */
 function another(): DraftLine {
-  const { project, costCenter } = lines.value[0] ?? {}
-  return newLine({ ...(project ? { project } : {}), ...(costCenter ? { costCenter } : {}) })
+  const { project, costCenter, department } = lines.value[0] ?? {}
+  return newLine({ ...(project ? { project } : {}), ...(costCenter ? { costCenter } : {}), ...(department ? { department } : {}) })
 }
 
 function split(): void {

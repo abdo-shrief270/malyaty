@@ -163,8 +163,8 @@ GET  /exports/{id}         GET /exports/{id}/download      the caller's own, for
 ### Business
 
 ```
-branches                   CRUD
-departments                CRUD
+branches                   CRUD + PUT /branches/{id}/accounts   GET /branches/summary?from=&to=
+departments                CRUD + GET /departments/summary?from=&to=
 vendor-bills               CRUD + POST /vendor-bills/{id}/pay
 approval-policies          CRUD
 approvals                  GET (inbox), POST /approvals/{id}/approve | /reject

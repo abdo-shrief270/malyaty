@@ -1,0 +1,53 @@
+{
+  "departments": {
+    "title": "Departments",
+    "add": "New department",
+    "edit_all": "Edit departments",
+    "edit_of": "Edit {name}",
+    "without": "Without a department",
+    "empty": "Add your departments to see what each one spends.",
+    "empty_viewer": "There are no departments yet.",
+    "picker": {
+      "none": "No department",
+      "failed": "The departments could not be loaded."
+    },
+    "spending": {
+      "title": "Spending by department",
+      "part_of": "{part} is a part of {parent}",
+      "parts": "Each part stands under its department and is counted in it.",
+      "empty": "No spending in this month."
+    },
+    "form": {
+      "name": "Name",
+      "parent": "Part of",
+      "no_parent": "No other department",
+      "has_parts": "It has parts of its own, so it cannot be a part itself.",
+      "add": "Add department",
+      "added": "{name} was added.",
+      "missing_name": "Write a name.",
+      "unsure": "No answer came back, so the department may be there already. Close this and look before you add it again."
+    },
+    "archive": {
+      "action": "Archive",
+      "title": "Archive {name}?",
+      "text": "It and its parts take no new records. What is recorded for them stays, and you can bring them back.",
+      "done": "{name} was archived."
+    },
+    "remove": {
+      "title": "Delete {name}?",
+      "text": "This cannot be undone.",
+      "done": "{name} was deleted."
+    },
+    "in_use": {
+      "title": "{name} is in use",
+      "text": "Spending is recorded for it, so it cannot be deleted. You can archive it: it takes no new records, and what is there stays.",
+      "archived": "Spending is recorded for it, so it cannot be deleted. It is archived already.",
+      "ask": "Spending is recorded for it, so it cannot be deleted. Ask somebody who may archive it."
+    },
+    "restore": {
+      "title": "Archived departments",
+      "text": "They take no new records. Each one comes back by itself.",
+      "done": "{name} is back."
+    }
+  }
+}

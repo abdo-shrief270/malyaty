@@ -1,0 +1,202 @@
+# Departments of a company (WP-207). The module `departments`: only in a business workspace, and off in a new one.
+#
+# A department can have parts, and a part has none of its own: two levels, as categories have. The whole workspace shares them; there are no
+# private ones. Rights: `departments.view` reads, `departments.create` adds, `departments.update` and `departments.delete` reach what the caller
+# made, with `departments.manage` everything. Each department says in `can` what the caller may do with it.
+#
+# A line of a transaction gets a department with `lines[].department_id` (transactions.yaml), and `GET /transactions` filters by it.
+#
+# The numbers are posted expenses the caller may see, in the base currency, without money that only changes hands (reports.yaml). A private
+# expense counts for its owner only, so TWO MEMBERS CAN GET DIFFERENT NUMBERS.
+openapi: 3.1.0
+info:
+  title: Departments
+  version: 1.0.0
+paths:
+  /departments:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listDepartments
+      summary: All departments
+      description: >-
+        Needs `departments.view`. Not paged: a workspace has at most 200. Each department is followed by its parts, the oldest first.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: "filter[is_archived]"
+          in: query
+          required: false
+          description: Without it the list has both. A picker asks for `false`.
+          schema: { type: string, enum: ["true", "false", "1", "0"] }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/DepartmentListResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createDepartment
+      summary: Add a department
+      description: >-
+        Needs `departments.create`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/DepartmentInput" }
+                - { type: object, required: [name] }
+      responses:
+        "201":
+          description: Created.
+          content: { application/json: { schema: { $ref: "#/components/schemas/DepartmentResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: >-
+            `department_limit_reached` (`details.limit`): there are 200.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /departments/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    patch:
+      operationId: updateDepartment
+      summary: Change, archive or bring back a department
+      description: >-
+        Needs `departments.update`, on one the caller made, or `departments.manage`. Send only what changes. An archived one keeps what it has and takes nothing
+        new (`422` on `lines.0.department_id` of a transaction). Archiving one archives its parts too; bringing it back brings back only itself.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/DepartmentInput" }
+                - { type: object, properties: { is_archived: { type: boolean } } }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/DepartmentResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `department_parent_archived`: bring back the department it is a part of first, or move it.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteDepartment
+      summary: Delete a department nothing points at
+      description: >-
+        Needs `departments.delete`, on one the caller made, or `departments.manage`. Not when an expense belongs to it, also one the caller cannot see, and
+        not while it has parts. Archive it instead.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `department_has_children`: it has parts. `department_in_use`: something belongs to it. The answer does not say what.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /departments/summary:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showDepartmentsSummary
+      summary: Expenses by department
+      description: >-
+        Needs `departments.view` and `transactions.view`. The departments with the largest `amount` first, each followed by its parts, the largest first. One
+        without expenses is there too, unless it is archived.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Both or neither. This month when they are left out. At most five years.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/DepartmentsSummaryResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  schemas:
+    DepartmentInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 150 }
+        parent_id: { type: [string, "null"], description: "The department it is a part of. Not one that is archived or is a part itself, and not for one that has parts." }
+    Department:
+      type: object
+      required: [id, parent_id, name, is_archived, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        parent_id: { type: [string, "null"] }
+        name: { type: string }
+        is_archived: { type: boolean }
+        can:
+          type: object
+          required: [update, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean }
+        created_at: { type: string, format: date-time }
+    DepartmentResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Department" }
+    DepartmentListResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/Department" } }
+    DepartmentsSummary:
+      type: object
+      required: [period, departments, without, total]
+      additionalProperties: false
+      properties:
+        period:
+          type: object
+          required: [from, to]
+          additionalProperties: false
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        departments:
+          type: array
+          items:
+            type: object
+            required: [department, own_amount, amount]
+            additionalProperties: false
+            properties:
+              department: { $ref: "#/components/schemas/Department" }
+              own_amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: Recorded for itself and not for one of its parts. }
+              amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "With its parts. The parts stand in the list too, so add up `own_amount` and never this." }
+        without: { allOf: [{ $ref: "#/components/schemas/Money" }], description: What was recorded for no department. }
+        total: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Everything once: each `own_amount` and `without`." }
+    DepartmentsSummaryResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/DepartmentsSummary" }

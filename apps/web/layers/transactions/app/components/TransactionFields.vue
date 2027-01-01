@@ -10,11 +10,12 @@ import type { EntryDraftForm } from '../composables/useEntryDraft'
 //   types       the ones it can be; with one there is nothing to choose
 //   problemOf   what is wrong with a field, by its name in the API
 //   template    everything can stay open
+//   isNew       nothing is recorded yet: the branch of the account is proposed
 //   #after-accounts, #after-category, #more   what only a transaction has
 const draft = defineModel<EntryDraft>('draft', { required: true })
 const props = withDefaults(
-  defineProps<{ entry: EntryDraftForm; types: readonly TransactionType[]; problemOf: (...names: string[]) => string | undefined; template?: boolean; moreOpen?: boolean; focusAmount?: boolean }>(),
-  { template: false, moreOpen: false, focusAmount: false },
+  defineProps<{ entry: EntryDraftForm; types: readonly TransactionType[]; problemOf: (...names: string[]) => string | undefined; template?: boolean; isNew?: boolean; moreOpen?: boolean; focusAmount?: boolean }>(),
+  { template: false, isNew: false, moreOpen: false, focusAmount: false },
 )
 
 const { t } = useI18n()
@@ -31,11 +32,16 @@ const showsProject = computed(() => !props.template && !isTransfer.value && ((fi
 
 /** A cost of a car: nothing that came in is one. */
 const showsCostCenter = computed(() => !props.template && !isTransfer.value && ((kind.value === 'expense' && field('transaction.cost_center') && can('cost_centers.view')) || draft.value.lines.some((line) => line.costCenter)))
-const moreLabel = computed(() => `transactions.form.${props.template ? 'more_template' : ['more', showsProject.value && 'project', showsCostCenter.value && 'cost_center'].filter(Boolean).join('_')}`)
+const showsDepartment = computed(() => !props.template && !isTransfer.value && ((field('transaction.department') && can('departments.view')) || draft.value.lines.some((line) => line.department)))
+/** What is under "More" only for some: the words between the contact and the tags. */
+const moreParts = computed(() => ([[showsProject, 'project'], [showsCostCenter, 'cost_center'], [showsDepartment, 'department']] as const).map(([isShown, name]) => (isShown.value ? t(`transactions.form.more_parts.${name}`) : '')).join(''))
+const moreLabel = computed(() => (props.template ? t('transactions.form.more_template') : t('transactions.form.more', { parts: moreParts.value })))
+/** It follows from the account, so it is in sight and not under "More". */
+const showsBranch = computed(() => !props.template && ((field('transaction.branch') && can('branches.view')) || !!draft.value.branch))
 
-const isOpen = ref(props.moreOpen || draft.value.lines.some((line) => line.project || line.costCenter) || !!draft.value.contact || draft.value.tags.length > 0)
+const isOpen = ref(props.moreOpen || draft.value.lines.some((line) => line.project || line.costCenter || line.department) || !!draft.value.contact || draft.value.tags.length > 0)
 watch(
-  () => props.problemOf('contact_id', 'tag_ids', 'status', ...draft.value.lines.flatMap((_, at) => [`lines.${at}.project_id`, `lines.${at}.cost_center_id`])),
+  () => props.problemOf('contact_id', 'tag_ids', 'status', ...draft.value.lines.flatMap((_, at) => [`lines.${at}.project_id`, `lines.${at}.cost_center_id`, `lines.${at}.department_id`])),
   (problem) => problem && (isOpen.value = true),
 )
 const cost = computed(() => (props.entry.amounts.value ? unitCost(props.entry.amounts.value.out, props.entry.amounts.value.arrived) : null))
@@ -96,6 +102,7 @@ onMounted(() => {
     </div>
     <UiNotice v-if="entry.asksAgain.value" data-testid="asks-again">{{ t('transactions.form.currency_changed') }}</UiNotice>
     <slot name="after-accounts" />
+    <TransactionBranch v-if="showsBranch" v-model:draft="draft" :propose="isNew" :error="problemOf('branch_id')" />
 
     <TransactionSplit
       v-if="kind"
@@ -111,15 +118,16 @@ onMounted(() => {
     <slot name="after-category" />
     <UiInput v-model="draft.description" :label="t('transactions.form.description')" :hint="t('transactions.form.description_hint')" name="description" autocomplete="off" :maxlength="500" :error="problemOf('description')" />
 
-    <div v-if="showsContact || showsProject || showsCostCenter || showsTags || $slots.more">
+    <div v-if="showsContact || showsProject || showsCostCenter || showsDepartment || showsTags || $slots.more">
       <UiButton variant="link" :aria-expanded="isOpen" :aria-controls="`${id}-more`" data-testid="more-fields" @click="isOpen = !isOpen">
-        {{ t(moreLabel) }}
+        {{ moreLabel }}
         <UiIcon name="chevron-down" :size="20" :class="{ 'rotate-180': isOpen }" />
       </UiButton>
       <div v-show="isOpen" :id="`${id}-more`" class="mt-3 flex flex-col gap-5" data-testid="more">
         <ContactPicker v-if="showsContact" v-model="draft.contact" :label="t('transactions.form.contact')" :flow="kind === 'income' ? 'in' : 'out'" :error="problemOf('contact_id')" />
         <TransactionProject v-if="showsProject" v-model="draft.lines" :error="problemOf(...draft.lines.map((_, at) => `lines.${at}.project_id`))" />
         <TransactionCostCenter v-if="showsCostCenter" v-model="draft.lines" :error="problemOf(...draft.lines.map((_, at) => `lines.${at}.cost_center_id`))" />
+        <TransactionDepartment v-if="showsDepartment" v-model="draft.lines" :error="problemOf(...draft.lines.map((_, at) => `lines.${at}.department_id`))" />
         <TagPicker v-if="showsTags" v-model="draft.tags" :label="t('transactions.form.tags')" :error="problemOf('tag_ids')" />
         <slot name="more" />
       </div>
