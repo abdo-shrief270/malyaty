@@ -27,6 +27,9 @@ final class WhatIf
 
     public const string RATE_MISSING = 'rate_missing';
 
+    /** All days of the item are in an account whose money does not count, such as a credit card. */
+    public const string NOT_COUNTED = 'not_counted';
+
     /**
      * @param  array{per_day: int, from: string, to: string}|null  $everyday
      */
@@ -57,7 +60,7 @@ final class WhatIf
                 isset($one['item_id']) && ! isset($seen[$one['item_id']]) => self::ITEM_MISSING,
                 $one['type'] === Scenario::PURCHASE && $one['on'] < $this->outlook->today => self::DAY_PASSED,
                 isset($one['amount']) && ! isset($worth[$index]) => self::RATE_MISSING,
-                default => null,
+                default => isset($one['item_id']) ? $this->uncounted($one['item_id']) : null,
             };
             if ($reason !== null) {
                 $ignored[] = ['index' => $index, 'reason' => $reason];
@@ -78,6 +81,17 @@ final class WhatIf
         usort($movements, fn (Movement $a, Movement $b) => $a->on($this->outlook->today) <=> $b->on($this->outlook->today));
 
         return ['curve' => Curve::of($this->outlook, $movements, $this->everyday['per_day'] ?? 0), 'ignored' => $ignored];
+    }
+
+    /** Why the forecast has the days of an item and counts none of them. Null when one counts, or when there are none. */
+    private function uncounted(string $itemId): ?string
+    {
+        $days = array_filter($this->outlook->movements, fn (Movement $movement) => $movement->itemId === $itemId);
+        if ($days === [] || array_any($days, fn (Movement $movement) => $movement->counts)) {
+            return null;
+        }
+
+        return array_any($days, fn (Movement $movement) => $movement->worth === null) ? self::RATE_MISSING : self::NOT_COUNTED;
     }
 
     /** @return list<string> */
