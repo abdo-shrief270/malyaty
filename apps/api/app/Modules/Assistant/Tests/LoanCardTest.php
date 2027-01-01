@@ -216,7 +216,7 @@ it('tells Claude which categories are not for ordinary expenses', function () {
     say($this, 'Hi');
     preg_match('/<app_context>\n(.*)\n<\/app_context>/s', array_last($this->claude->requests)['messages'][0]['content'][0]['text'], $found);
     $apart = array_filter(json_decode($found[1], true)['categories'], fn (array $one): bool => $one['only_for_loans_and_shared_costs'] ?? false);
-    expect(array_column($apart, 'name'))->toBe(['Money lent']);
+    expect(array_column($apart, 'name'))->toEqualCanonicalizing(['Money lent', 'Money paid back to me', 'Money I paid back', "Put into a gam'eya", "Received from a gam'eya"]);
 });
 
 it('has every word of these cards in Arabic', function () {

@@ -134,7 +134,8 @@ it('tells about projects and cost centers in every mode, once for all days of a 
     planBy($this->workspace, 'none');
     $project = projectOf($this->workspace);
     $monthly = ($this->limit)(['scope_type' => 'project', 'scope_id' => $project->id, 'amount' => money(100), 'alert_thresholds' => [100]]);
-    $center = costCenter();
+    Features::enable($this->workspace, 'cost_centers');
+    $center = carOf($this->workspace)->id;
     $total = ($this->limit)(['scope_type' => 'cost_center', 'scope_id' => $center, 'period' => 'total', 'starts_on' => '2026-12-05', 'ends_on' => '2027-02-10', 'amount' => money(100), 'alert_thresholds' => [100]]);
     $line = [['category_id' => $this->food->id, 'project_id' => $project->id, 'cost_center_id' => $center]];
     ($this->spend)(60, ['lines' => $line, 'occurred_on' => '2026-12-10']);

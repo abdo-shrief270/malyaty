@@ -11,7 +11,7 @@ switched off.
 | Know that a threshold was reached | the event `Events\BudgetThresholdReached`. Read who may be told before you tell anybody |
 | The current mode | `workspaces.budget_mode`. Written only by `Actions\SwitchBudgetMode` |
 
-It adds itself to `Support\ProjectUsage` of Projects, so that a project with a budget is not deleted. Projects is not in `requires`, because
+It adds itself to `Support\ProjectUsage` of Projects and `Support\CostCenterUsage` of CostCenters, so that none with a budget is deleted. They are not in `requires`, because
 budgets work without it: this is a named exception to golden rule 5.
 
 ## What counts

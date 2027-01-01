@@ -78,9 +78,14 @@ jobs:
       - name: Behind a front door
         run: bash infra/deploy/tests/entry.sh malyaty-web:check
 
+  # Like in api.yml, each of the runners takes its part of the tests.
   dev-stack:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       # Production's Compose project is `malyaty`. With the same name here, `make up` and `make reset` on a server
@@ -101,7 +106,7 @@ jobs:
           docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
           test -z "$(docker compose ps --format '{{.Service}} {{.Health}}' | grep -v -E ' (healthy|)$')"
       - name: API tests inside the stack
-        run: make test
+        run: make test args=--shard=${{ matrix.shard }}/4
       - name: Logs on failure
         if: failure()
         run: docker compose logs --tail 80

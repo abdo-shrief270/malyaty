@@ -89,6 +89,10 @@ const Map<String, String> scheduledAr = {
   'scheduled.kinds.variable_bill': 'فاتورة يتغيّر مبلغها',
   'scheduled.kinds.salary': 'راتب',
   'scheduled.kinds.recurring_income': 'دخل آخر',
+  'scheduled.kinds.loan': 'قرض',
+  'scheduled.kinds.installment': 'يُدفع على أقساط',
+  'scheduled.kinds.card_installment': 'أقساط على بطاقة',
+  'scheduled.kinds.gameya': 'جمعية',
   'scheduled.each_time.outflow': 'تدفع كل مرة',
   'scheduled.each_time.inflow': 'يصلك كل مرة',
   'scheduled.statuses.paused': 'متوقف مؤقتًا',
@@ -186,4 +190,5 @@ const Map<String, String> scheduledAr = {
   'activity.action.scheduled_item.visibility_changed': 'غيّر من يرى شيئًا يتكرر',
   'activity.action.scheduled_item.occurrence_skipped': 'تخطى يومًا من شيء يتكرر',
   'activity.action.scheduled_item.occurrence_reopened': 'أعاد يومًا من شيء يتكرر',
+  'activity.action.scheduled_item.settled_early': 'سدد كل الباقي مرة واحدة',
 };

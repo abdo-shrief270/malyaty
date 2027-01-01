@@ -8,8 +8,10 @@ const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const { rhythm } = useScheduleText()
 
+const { progress, left, turn } = usePlanText()
+
 const facts = computed(() => [
-  rhythm(props.item.schedule),
+  ...(props.item.plan ? [progress(props.item), ...(props.item.plan.left.amount ? [left(props.item)] : []), ...(turn(props.item) ? [turn(props.item)] : [])] : [rhythm(props.item.schedule)]),
   ...(props.item.status === 'active' && props.item.next_on ? [t('scheduled.next', { date: formatDate(props.item.next_on, locale.value) })] : []),
   isolate(props.item.account.name),
 ])

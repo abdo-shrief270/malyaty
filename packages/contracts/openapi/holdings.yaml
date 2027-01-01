@@ -1,0 +1,558 @@
+# Holdings and net worth (WP-202). The module `holdings`: off in a new workspace, offered in the settings and in onboarding.
+#
+# A holding is something a person owns that is not money in an account: a savings certificate, a deposit, gold, a car, a home. It is never money that can be spent, and no
+# transaction is recorded for it here. What was paid for it, what it brought when it was sold and what a certificate pays are recorded at `/transactions`. Something that
+# was sold or came to its end is archived with its last day (`ended_on`).
+#
+# WHAT IT IS WORTH
+# - Gold: grams × today's price of a gram of its karat, rounded half up. The price of a gram is a whole number of minor units, so the sum can be redone by hand.
+# - Everything else: the latest estimate somebody typed. Until there is one, what was paid for it (a certificate or a deposit: what was put in).
+# - Before the first estimate, when the day and the price of the purchase are not both known, the first estimate stands for the days before it too.
+#
+# THE PRICE OF GOLD is the WORLD price of an ounce, by the feed, divided by 31.1034768 and by karat / 24, in the currency of the workspace at that day's exchange rate.
+# Shops in Egypt sell above it, and buy below what they sell at. So anybody with `holdings.manage` can type the workspace's own price of a day (`PUT /metal-prices/override`),
+# which wins over the feed's price of that day. A day without a price has the latest one before it.
+#
+# PRIVATE holdings are seen by their owner only, as private accounts are: in every list, total, chart, widget and export, and in the activity log. For everybody
+# else a private holding answers like one that does not exist (`404`), and nothing says that there is one. So two members can see two different net worths, both right.
+#
+# PAYOUTS. A certificate or deposit that pays into an account can plan its payouts: a scheduled income (scheduled.yaml) that waits to be confirmed each time and ends
+# with the holding. That needs the module `scheduled`; without it the holding is saved all the same and `payout.status` is `module_off`. When the module is
+# switched off later, the plan rests and is still there when it comes back. A change of the holding changes in the plan what follows from it, and nothing that was set at the plan itself.
+# It takes the rights on scheduled items that changing or deleting the plan takes (`scheduled.update` with `transactions.create`, `scheduled.delete`): without them such a change answers
+# `403`. A plan is as private as the account it pays into. When somebody shares the account of a private holding, the plan is deleted, and `payout.status` is `incomplete` until it pays into a private one.
+#
+# Rights: `holdings.view` reads, also the net worth. `holdings.create` adds. `holdings.update` and `holdings.delete` reach the holdings the caller added, with `holdings.manage`
+# every one they see. `can` says it for each.
+openapi: 3.1.0
+info:
+  title: Holdings and net worth
+  version: 1.0.0
+paths:
+  /holdings:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listHoldings
+      summary: What the workspace owns, as far as the caller sees it
+      description: Needs `holdings.view`. Cursor-paginated, by name. Archived ones are left out unless they are asked for.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - name: "filter[type]"
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/HoldingType" }
+        - name: "filter[is_archived]"
+          in: query
+          required: false
+          description: "`true` for the archived ones, `false` (the default) for the others."
+          schema: { type: string, enum: ["true", "false"] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Holding" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: createHolding
+      summary: Add something that is owned
+      description: >-
+        Needs `holdings.create`. Records no transaction. `gold` needs `grams` and `karat`. `certificate` and `deposit` need `purchase_amount`, which is what was put in.
+        The other types need `worth`, the estimate of today.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, name]
+              properties:
+                type: { $ref: "#/components/schemas/HoldingType" }
+                name: { type: string, maxLength: 150 }
+                visibility: { $ref: "#/components/schemas/HoldingVisibility", description: "`workspace`, which is shared, when it is left out." }
+                worth: { $ref: "#/components/schemas/Money", description: "What it is worth today by the caller's estimate, in any currency of `GET /currencies`. Not for gold." }
+                grams: { $ref: "#/components/schemas/Grams" }
+                karat: { $ref: "#/components/schemas/Karat" }
+                purchase_amount: { $ref: "#/components/schemas/HoldingPurchaseAmount" }
+                purchased_on: { type: [string, "null"], format: date, description: "Not after today. It counts in the net worth from this day on; without one, as if it had always been there." }
+                is_zakatable: { type: boolean, description: "Whether it counts for zakat unless a member says otherwise in their own profile (zakat.yaml). When it is left out: true for gold, certificates and deposits." }
+                return_rate: { $ref: "#/components/schemas/ReturnRate" }
+                payout_frequency: { $ref: "#/components/schemas/PayoutFrequency" }
+                payout_amount: { $ref: "#/components/schemas/PayoutAmount" }
+                payout_account_id: { $ref: "#/components/schemas/PayoutAccountId" }
+                matures_on: { type: [string, "null"], format: date, description: The last day of a certificate or deposit. Not before today when it is new. }
+                plan_payouts: { $ref: "#/components/schemas/PlanPayouts" }
+      responses:
+        "201":
+          description: Added.
+          content: { application/json: { schema: { $ref: "#/components/schemas/HoldingResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`holdings_limit_reached`: the caller has added 500 that still exist. `scheduled_limit_reached`. `idempotency_in_progress`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`. `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /holdings/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showHolding
+      summary: One holding
+      description: Needs `holdings.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/HoldingResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateHolding
+      summary: Change a holding, archive it or bring it back
+      description: >-
+        See `can.update`. Send only what changes. The type and the currency stay. Planned payouts follow at once: their amount, their account, their days and their end. A new estimate is
+        `POST /holdings/{id}/valuations`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 150 }
+                visibility:
+                  $ref: "#/components/schemas/HoldingVisibility"
+                  description: "See `can.change_visibility`. Whoever makes it private becomes its owner. The account it pays into has to be as private or as shared as the holding: send another one, or null, with it."
+                grams: { $ref: "#/components/schemas/Grams" }
+                karat: { $ref: "#/components/schemas/Karat" }
+                purchase_amount: { $ref: "#/components/schemas/HoldingPurchaseAmount" }
+                purchased_on: { type: [string, "null"], format: date, description: Not after today and not after the first estimate. }
+                is_zakatable: { type: boolean }
+                return_rate: { $ref: "#/components/schemas/ReturnRate" }
+                payout_frequency: { $ref: "#/components/schemas/PayoutFrequency" }
+                payout_amount: { $ref: "#/components/schemas/PayoutAmount" }
+                payout_account_id: { $ref: "#/components/schemas/PayoutAccountId" }
+                matures_on: { type: [string, "null"], format: date }
+                plan_payouts: { $ref: "#/components/schemas/PlanPayouts" }
+                is_archived: { type: boolean, description: "`true` archives it, and what it still would have paid is not planned any more. What waits to be confirmed from after that day is cancelled." }
+                ended_on: { type: string, format: date, description: "The day it was sold or ended, together with `is_archived: true` or for one that is archived. From this day on it is not counted. Not after today, not before `purchased_on`. Today when it is left out." }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/HoldingResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`scheduled_limit_reached`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteHolding
+      summary: Delete a holding that was added by mistake
+      description: See `can.delete`. It leaves the net worth of every day, past ones too, and its planned payouts go with it. Something that was sold is archived instead. No transaction changes.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /holdings/{id}/valuations:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: listHoldingValuations
+      summary: What it was worth, by the estimates that were typed
+      description: Needs `holdings.view`. Cursor-paginated, the latest day first. Empty for gold, which follows the price of each day.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/HoldingValuation" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      operationId: addHoldingValuation
+      summary: Say what it is worth, on a day
+      description: See `can.update`. One estimate a day; another one for the same day replaces it.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { $ref: "#/components/schemas/Money", description: "Zero or more, in the currency of the holding." }
+                valued_on: { type: string, format: date, description: "Not after today, not before `purchased_on`, not after `ended_on`. Today when it is left out." }
+      responses:
+        "201":
+          description: Noted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: "#/components/schemas/HoldingValuation" }
+                  meta: { type: object, required: [holding], properties: { holding: { $ref: "#/components/schemas/Holding", description: The holding as it is now. } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`holding_follows_price`: gold is worth what its grams cost that day. `idempotency_in_progress`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`validation_failed`. `idempotency_key_reused`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /metal-prices:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listMetalPrices
+      summary: What a gram of gold and silver costs on a day
+      description: >-
+        Needs `holdings.view`. The price of the feed is the WORLD price: a shop in Egypt asks more. One line for each karat of gold (18, 21, 22, 24) and one for pure silver (24), always in this order.
+        With `grams` each line also has what that many cost, which is the figure to show while gold is being added.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { name: "on", in: query, required: false, description: Not after today. Today when it is left out., schema: { type: string, format: date } }
+        - { name: grams, in: query, required: false, schema: { $ref: "#/components/schemas/Grams" } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { type: array, items: { $ref: "#/components/schemas/MetalPrice" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /metal-prices/override:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    put:
+      operationId: overrideMetalPrice
+      summary: Type the workspace's own price of a gram for a day
+      description: >-
+        Needs `holdings.manage`. It wins over the price of the feed for that day, that metal and that karat, for the whole workspace, and until a later price is known. The other
+        karats do not follow it. Everybody in the workspace sees it, and that it was typed.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [metal, karat, price_per_gram]
+              properties:
+                metal: { $ref: "#/components/schemas/Metal" }
+                karat: { $ref: "#/components/schemas/Karat", description: Silver has only 24. }
+                price_on: { type: string, format: date, description: Not after today. Today when it is left out. }
+                price_per_gram:
+                  anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+                  description: Above zero, in the currency of the workspace. Null takes the own price of that day away again.
+      responses:
+        "200":
+          description: The price that counts for that day now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { $ref: "#/components/schemas/MetalPrice" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /net-worth:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showNetWorth
+      summary: What the caller owns less what they owe, today
+      description: >-
+        Needs `holdings.view`. Worked out each time from the balances, the holdings and the dues the caller sees, in the currency of the workspace at today's rates. Every line is rounded once
+        and the totals are the sum of the lines.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { $ref: "#/components/schemas/NetWorth" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /net-worth/history:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showNetWorthHistory
+      summary: The net worth month by month
+      description: >-
+        Needs `holdings.view`. The same day of each month as today, the last point is today, so twelve months have thirteen points. Worked out from the balances, estimates and prices of
+        those days with today's rights, so an entry that is added late changes the past. Something made private leaves the whole line of the others. Points from before the first account
+        was opened are left out.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { name: months, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 60, default: 12 } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/NetWorthPoint" } }
+                  meta:
+                    type: object
+                    required: [currency, missing_currencies, without_price]
+                    properties:
+                      currency: { type: string }
+                      missing_currencies: { type: array, items: { type: string }, description: Currencies without a rate on one of the days. Their amounts are left out of that point. }
+                      without_price:
+                        type: array
+                        items: { type: object, required: [id, name], additionalProperties: false, properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } } }
+                        description: Gold that is left out because no price is known.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  schemas:
+    HoldingType: { type: string, enum: [certificate, deposit, gold, vehicle, property, equipment, other] }
+    HoldingVisibility: { type: string, enum: [workspace, private] }
+    Metal: { type: string, enum: [gold, silver] }
+    Karat: { type: integer, enum: [18, 21, 22, 24] }
+    Grams: { type: string, pattern: '^\d{1,7}(\.\d{1,4})?$', description: "Above zero, with up to four decimals, as text: `\"12.5\"`.", example: "12.5" }
+    HoldingPurchaseAmount:
+      anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+      description: What was paid for it. For a certificate or a deposit, what was put in; it cannot be null there. Above zero, in the currency of the holding.
+    ReturnRate:
+      type: [string, "null"]
+      pattern: '^\d{1,3}(\.\d{1,4})?$'
+      description: "The yearly rate of a certificate or a deposit in percent, as text: `\"18\"`."
+    PayoutFrequency:
+      type: [string, "null"]
+      enum: [monthly, quarterly, yearly, at_end, null]
+      description: "How often a certificate or a deposit pays. `at_end` pays once, on `matures_on`, and needs that day."
+    PayoutAmount:
+      anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+      description: >-
+        What it pays each time. Null works it out: what was put in × the rate / 12, / 4 or / 1, and at the end for the whole months (or else days / 365) between `purchased_on` and `matures_on`. Simple
+        interest, rounded half up. A bank may round otherwise, so it can be typed.
+    PayoutAccountId:
+      anyOf: [{ $ref: "#/components/schemas/Ulid" }, { type: "null" }]
+      description: "The account it pays into: not archived, in the currency of the holding, shared for a shared holding and the owner's private one for a private holding."
+    PlanPayouts:
+      type: boolean
+      description: >-
+        Whether the payouts are planned as a scheduled income that waits to be confirmed. True for a new holding when it is left out, as far as it is possible. It takes a payout, an account
+        for it, the module `scheduled` and the right to plan (`scheduled.create` and `transactions.create`). `payout.status` says what came of it. `false` takes the plan away.
+    Holding:
+      type: object
+      required: [id, type, name, visibility, currency, worth, grams, karat, purchase_amount, purchased_on, return_rate, matures_on, payout, is_zakatable, is_archived, ended_on, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        type: { $ref: "#/components/schemas/HoldingType" }
+        name: { type: string }
+        visibility: { $ref: "#/components/schemas/HoldingVisibility" }
+        currency: { type: string }
+        worth: { $ref: "#/components/schemas/HoldingWorth" }
+        grams: { type: [string, "null"], description: "Without zeros at the end: `\"40\"`, `\"12.5\"`." }
+        karat: { type: [integer, "null"] }
+        purchase_amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
+        purchased_on: { type: [string, "null"], format: date }
+        return_rate: { type: [string, "null"] }
+        matures_on: { type: [string, "null"], format: date }
+        payout:
+          description: Null when it pays nothing.
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [frequency, amount, is_typed, next_on, account, status, scheduled_item_id]
+              additionalProperties: false
+              properties:
+                frequency: { type: string, enum: [monthly, quarterly, yearly, at_end] }
+                amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "Null when it cannot be worked out: no rate, or no first day for what is paid at the end." }
+                is_typed: { type: boolean, description: False when the amount was worked out. }
+                next_on: { type: [string, "null"], format: date, description: "The next day it pays: counted back from `matures_on`, or else on from `purchased_on`. Null without either, and when it has ended." }
+                account:
+                  description: Null when none was chosen, and when it is hidden from the caller.
+                  anyOf:
+                    - type: "null"
+                    - type: object
+                      required: [id, name]
+                      additionalProperties: false
+                      properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } }
+                status:
+                  type: string
+                  enum: [planned, not_planned, incomplete, module_off, ended]
+                  description: >-
+                    `planned`: they are among the upcoming entries. `not_planned`: they could be, with `plan_payouts: true`. `incomplete`: the amount, the account or a day to count from is missing, the holding is private and the account is not, or the next one is more than ten years away. `ended`: it is archived or `matures_on` has passed, whether there is a plan or not. `module_off`: they could be, once the
+                    module `scheduled` is switched on (a plan made before is resting).
+                scheduled_item_id: { type: [string, "null"], description: 'For `GET /scheduled-items/{id}`. Null when it is not planned, and when it is hidden from the caller.' }
+        is_zakatable: { type: boolean }
+        is_archived: { type: boolean }
+        ended_on: { type: [string, "null"], format: date, description: "The day it was sold or ended: it counts in the net worth until the day before. Null while it is not archived." }
+        can:
+          type: object
+          required: [update, delete, change_visibility]
+          additionalProperties: false
+          properties: { update: { type: boolean }, delete: { type: boolean }, change_visibility: { type: boolean } }
+        created_at: { type: string, format: date-time }
+    HoldingWorth:
+      type: object
+      required: [amount, base, basis, "on", price_per_gram]
+      additionalProperties: false
+      description: "What it is worth today, or was on `ended_on` for one that is archived."
+      properties:
+        amount: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: Null only for gold while no price is known. }
+        base: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: The same in the currency of the workspace. Null without an exchange rate. }
+        basis: { type: string, enum: [estimate, purchase, price], description: "`estimate` was typed, `purchase` is what was paid or put in, `price` is the price of gold." }
+        "on": { type: [string, "null"], format: date, description: "The day of the estimate, of the purchase or of the price." }
+        price_per_gram: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: For gold only. }
+    HoldingResponse:
+      type: object
+      required: [data]
+      properties: { data: { $ref: "#/components/schemas/Holding" } }
+    HoldingValuation:
+      type: object
+      required: [id, valued_on, amount, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        valued_on: { type: string, format: date }
+        amount: { $ref: "#/components/schemas/Money" }
+        created_at: { type: string, format: date-time }
+    MetalPrice:
+      type: object
+      required: [metal, karat, price_per_gram, price_on, source, worth]
+      additionalProperties: false
+      properties:
+        metal: { $ref: "#/components/schemas/Metal" }
+        karat: { $ref: "#/components/schemas/Karat" }
+        price_per_gram: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: In the currency of the workspace. Null while none is known. }
+        price_on: { type: [string, "null"], format: date, description: The day the price is of. Can be before the day that was asked for. }
+        source: { type: [string, "null"], enum: [feed, own, null], description: "`feed` is the world price, `own` was typed in this workspace." }
+        worth: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: What `grams` cost. Null when they were not asked for. }
+    NetWorthPoint:
+      type: object
+      required: ["on", net, assets, liabilities]
+      additionalProperties: false
+      properties:
+        "on": { type: string, format: date }
+        net: { $ref: "#/components/schemas/Money", description: Can be below zero. }
+        assets: { $ref: "#/components/schemas/Money" }
+        liabilities: { $ref: "#/components/schemas/Money", description: "What is owed, above zero." }
+    NetWorthChange:
+      description: "Against the same day a year ago. Null when there is nothing to compare with: nothing was recorded then, or a rate or a price is missing."
+      anyOf:
+        - type: "null"
+        - type: object
+          required: [amount, since]
+          additionalProperties: false
+          properties: { amount: { $ref: "#/components/schemas/Money", description: Can be below zero. }, since: { type: string, format: date } }
+    NetWorth:
+      type: object
+      required: ["on", net, assets, liabilities, change, owns, owes, missing_currencies, without_price, leaves_out]
+      additionalProperties: false
+      properties:
+        "on": { type: string, format: date }
+        net: { $ref: "#/components/schemas/Money" }
+        assets: { $ref: "#/components/schemas/Money", description: The sum of `owns`. }
+        liabilities: { $ref: "#/components/schemas/Money", description: "The sum of `owes`, above zero." }
+        change: { $ref: "#/components/schemas/NetWorthChange" }
+        owns: { type: array, items: { $ref: "#/components/schemas/OwnedLine" }, description: The largest first. }
+        owes: { type: array, items: { $ref: "#/components/schemas/OwedLine" }, description: "The largest first, `more` last." }
+        missing_currencies: { type: array, items: { type: string }, description: Currencies without a rate today. What is in them is in no line and no total. }
+        without_price: { type: array, items: { type: object, required: [id, name], additionalProperties: false, properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } } }, description: Gold that is left out because no price is known. }
+        leaves_out: { type: array, items: { type: string, enum: [accounts, dues, scheduled] }, description: "Parts the caller has no right to see (`accounts.view`, `dues.view`, and `scheduled.view` for loans and instalments) and that are not counted." }
+    OwnedLine:
+      type: object
+      required: [kind, count, amount, holding]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [accounts, certificate, deposit, gold, vehicle, property, equipment, other], description: "`accounts` is all the money in accounts and cash. The others are the holdings of a type." }
+        count: { type: integer, description: "How many accounts with money in them, or how many holdings." }
+        amount: { $ref: "#/components/schemas/Money", description: In the currency of the workspace. }
+        holding: { anyOf: [{ $ref: "#/components/schemas/Holding" }, { type: "null" }], description: "The holding itself when the line is of a single one, for its name and its story." }
+    OwedLine:
+      type: object
+      required: [kind, id, name, person, account_type, due_on, payments_left, count, amount]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          description: "`account`: a card or an account below zero. `due`: something to pay to a person or shop. `more`: the smaller dues together, from the twenty-first on. `scheduled`: a loan or something paid in instalments, with what is left of it without the interest to come. Instalments of a card are their own line until each is paid, and then part of the card: never both. Ignore one you do not know."
+        id: { type: [string, "null"], description: "Of the account, the due or the record of the other module. Null for `more`." }
+        name: { type: [string, "null"], description: "The name of the account or what the due is for. Null for `more`." }
+        person: { type: [string, "null"], description: "Whom the due is owed to, when it names somebody." }
+        account_type: { type: [string, "null"], description: "For `account`, such as `credit_card`." }
+        due_on: { type: [string, "null"], format: date, description: "The next day to pay by. Of a card that of its last statement, null when nothing of it is left to pay." }
+        payments_left: { type: [integer, "null"], description: How many payments are left of a loan or instalments. }
+        count: { type: integer, description: "One, except for `more`." }
+        amount: { $ref: "#/components/schemas/Money", description: "What is still owed, above zero, in the currency of the workspace." }
+    NetWorthWidget:
+      type: object
+      description: "The widget `net_worth` of `GET /dashboard`."
+      required: [net, assets, liabilities, change, points, missing_currencies, without_price]
+      additionalProperties: false
+      properties:
+        net: { $ref: "#/components/schemas/Money" }
+        assets: { $ref: "#/components/schemas/Money" }
+        liabilities: { $ref: "#/components/schemas/Money" }
+        change: { $ref: "#/components/schemas/NetWorthChange" }
+        points: { type: array, items: { $ref: "#/components/schemas/NetWorthPoint" }, description: "The last twelve months, as `GET /net-worth/history`." }
+        missing_currencies: { type: array, items: { type: string } }
+        without_price:
+          type: array
+          items: { type: object, required: [id, name], additionalProperties: false, properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } } }
+          description: Gold that is left out because no price is known.

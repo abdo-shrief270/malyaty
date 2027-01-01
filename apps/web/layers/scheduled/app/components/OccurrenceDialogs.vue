@@ -26,7 +26,7 @@ async function onRecorded(now: ScheduledOccurrence): Promise<void> {
   props.actions.close()
   // A rule of the workspace can keep it waiting.
   const isPosted = now.status === 'posted'
-  await props.actions.changed(t(isPosted ? `scheduled.confirm.${now.item.direction}.done` : 'transactions.done.approval'), isPosted ? 'positive' : 'attention')
+  await props.actions.changed(t(isPosted ? `scheduled.confirm.${now.direction}.done` : 'transactions.done.approval'), isPosted ? 'positive' : 'attention')
 }
 /** Somebody else decided first: the list says how. */
 async function onBehind(message: string): Promise<void> {
@@ -57,7 +57,7 @@ async function skip(): Promise<void> {
   <UiConfirmDialog
     v-model:open="skipOpen"
     :title="t('scheduled.skip.title', { title: isolate(occurrence?.item.title), date: formatDate(occurrence?.due_on, locale) })"
-    :message="t('scheduled.skip.text')"
+    :message="t(occurrence && isPlanKind(occurrence.item.kind) ? 'scheduled.skip.text_plan' : 'scheduled.skip.text')"
     :confirm-label="t('scheduled.skip.action')"
     :pending="form.pending.value"
     :error="form.error.value"

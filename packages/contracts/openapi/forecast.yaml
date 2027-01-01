@@ -1,0 +1,283 @@
+# Looking ahead (WP-302): what can be spent, and the balance day by day. The module `forecast`, which needs `scheduled`.
+#
+# Both start from the same money: the balances now of the accounts the caller sees that are not archived, count for spending (`include_in_safe_to_spend`) and
+# are no credit card. To it comes everything that is expected to move:
+#
+#   scheduled items   their open days that nothing was recorded for
+#   dues              those with a day, in both directions, as far as nobody paid them or recorded a payment
+#   transactions      pending ones, with the drafts that pay a due. A transfer between two of these accounts moves nothing and is left out
+#   goals             only when the settings say so. What they suggest to put aside each month, less what waits to go to the account of the goal: what is left of this month's
+#                     part counts today, the others on the 1st. And what was put aside already and is still in one of these accounts, such as a contribution without a transaction: it
+#                     counts today and is in no list, because nothing moves
+#   credit cards      what is to pay for each card on its day, in full or the least, as the settings say: what is left of the last statement, and an estimate (`is_estimate`) of each
+#                     one that is not closed yet, from what the card owes now and what is planned on it until then. A card whose days nobody has set is in no number
+#
+# What was expected before today and has not happened counts today. A movement in an account that is not one of those above does not
+# count here; the calendar still shows it. What is planned on a credit card, such as instalments, is one of these, because it is paid with the statement of the card. One without an account, such as a due, counts.
+#
+# Everything is read for the caller: two members of a workspace can get different numbers, and what the caller's role does not show them (`dues.view`,
+# `goals.view`) is in none. Amounts of other currencies are converted at the rates of today, also for days to come. A currency without a rate is left out and named in
+# `missing_currencies`.
+#
+# Rights: `forecast.view` with `accounts.view` reads the numbers, because all of them stand on the balances. `forecast.manage` changes the settings, which are those
+# of the whole workspace.
+openapi: 3.1.0
+info:
+  title: Forecast
+  version: 1.0.0
+paths:
+  /safe-to-spend:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showSafeToSpend
+      summary: What can be spent until the next income
+      description: Needs `forecast.view` and `accounts.view`. The widget `safe_to_spend` of `GET /dashboard` has the same data, and null without `accounts.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { $ref: "#/components/schemas/SafeToSpend" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /forecast:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showForecast
+      summary: The balance of each day to come
+      description: Needs `forecast.view` and `accounts.view`. The widget `forecast_chart` of `GET /dashboard` has the same data, for three months and without `variable`, and null without `accounts.view`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ForecastMonths" }
+        - { $ref: "#/components/parameters/ForecastVariable" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { $ref: "#/components/schemas/Forecast" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /forecast/settings:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showForecastSettings
+      summary: What the numbers count
+      description: Needs `forecast.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ForecastSettingsResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      operationId: saveForecastSettings
+      summary: Change what the numbers count, for everybody
+      description: Needs `forecast.manage`.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [card_payment, with_goals]
+              properties:
+                card_payment: { $ref: "#/components/schemas/ForecastCardPayment" }
+                with_goals: { type: boolean }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/ForecastSettingsResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+components:
+  parameters:
+    ForecastMonths:
+      name: months
+      in: query
+      required: false
+      description: How far to look, from today to the same day of that month.
+      schema: { type: integer, minimum: 1, maximum: 12, default: 3 }
+    ForecastVariable:
+      name: variable
+      in: query
+      required: false
+      description: >-
+        `1` also takes off what the caller spends on an average day, from tomorrow on. That is what was spent in the last three whole months from the accounts that count and with credit cards, without
+        what scheduled items recorded and what only changed hands, over the days of these months. A role without `transactions.view` gets the answer without it.
+      schema: { type: boolean, default: false }
+
+  schemas:
+    MissingCurrencies:
+      type: array
+      description: Currencies without an exchange rate. What is in them is in no number.
+      items: { type: string }
+    ForecastCardPayment: { type: string, enum: [full, minimum], description: Whether a card is paid in full or with the least it asks for. }
+    ForecastSettingsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [card_payment, with_goals, can]
+          additionalProperties: false
+          properties:
+            card_payment: { $ref: "#/components/schemas/ForecastCardPayment" }
+            with_goals: { type: boolean, description: "Whether what goals suggest to put aside counts, and what was put aside and is still in the accounts. Off at first." }
+            can: { type: object, required: [update], additionalProperties: false, properties: { update: { type: boolean } } }
+    ForecastGroup:
+      type: string
+      enum: [income, bills, card, gameya, loans, dues, goals, waiting]
+      description: >-
+        `income` and `bills` are what repeats, in and out. `waiting` is a transaction that waits to be confirmed and belongs to none of the others. `loans` are loans with a plan and what is
+        paid in instalments. `dues`, `gameya` and `loans` go both ways: the turn of a gam'eya comes in.
+    ForecastMovement:
+      type: object
+      description: Money that is expected to move on a day.
+      required: [on, planned_on, direction, amount, worth, group, kind, title, contact, account_id, record, scheduled_item_id, is_estimate, counts]
+      additionalProperties: false
+      properties:
+        on: { type: string, format: date, description: The day it counts on. Never before today. }
+        planned_on: { type: string, format: date, description: The day it was meant for. Before `on` when it is late. }
+        direction: { type: string, enum: [in, out] }
+        amount: { $ref: "#/components/schemas/Money", description: "Above zero, in its own currency." }
+        worth:
+          anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+          description: The same in the base currency at the rate of today. Null without a rate.
+        group: { $ref: "#/components/schemas/ForecastGroup" }
+        kind: { type: string, description: "More exactly: the kind of the scheduled item (`salary`) or the due (`invoice`), the type of the transaction, `goal`, `card_statement`. Ignore one you do not know." }
+        title: { type: [string, "null"] }
+        contact:
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } }
+        account_id: { type: [string, "null"], description: "Null when it is not known yet, as for a due." }
+        record:
+          type: object
+          description: "What it comes from: `scheduled_occurrence`, `transaction`, `due`, `goal`, `credit_card` with the id of its account (`GET /accounts/{id}/card`). Ignore a type you do not know."
+          required: [type, id]
+          additionalProperties: false
+          properties: { type: { type: string }, id: { type: string } }
+        scheduled_item_id: { type: [string, "null"], description: "The scheduled item it belongs to, also for a pending transaction of one." }
+        is_estimate: { type: boolean }
+        counts: { type: boolean, description: "Whether it changes the money this file is about. False for one in an account that does not count, such as a credit card, and for one without a rate." }
+    ForecastNextIncome:
+      type: object
+      description: The next salary or other income that repeats. A due somebody may pay late is none, and neither is the turn of a gam'eya, which comes once, or a loan that is paid back.
+      required: [on, title]
+      additionalProperties: false
+      properties: { on: { type: string, format: date }, title: { type: [string, "null"] } }
+    ForecastLowest:
+      type: object
+      description: The first of the days with the lowest balance.
+      required: [on, balance, next_income]
+      additionalProperties: false
+      properties:
+        on: { type: string, format: date }
+        balance: { $ref: "#/components/schemas/Money" }
+        next_income:
+          anyOf: [{ $ref: "#/components/schemas/ForecastNextIncome" }, { type: "null" }]
+          description: "The first one after that day. Null when there is none in the time that was asked for."
+    ForecastEveryday:
+      type: object
+      required: [per_day, from, to]
+      additionalProperties: false
+      properties:
+        per_day: { $ref: "#/components/schemas/Money" }
+        from: { type: string, format: date, description: First day of the three months it is taken from. }
+        to: { type: string, format: date }
+    Forecast:
+      type: object
+      required: [from, to, in_accounts, points, lowest, months, everyday, missing_currencies]
+      additionalProperties: false
+      properties:
+        from: { type: string, format: date, description: Today in the workspace. }
+        to: { type: string, format: date }
+        in_accounts: { $ref: "#/components/schemas/Money", description: What is there now. }
+        points:
+          type: array
+          description: "One for each day from `from` to `to`, both with them: the balance at the end of that day."
+          items:
+            type: object
+            required: [on, balance]
+            additionalProperties: false
+            properties: { on: { type: string, format: date }, balance: { $ref: "#/components/schemas/Money" } }
+        lowest: { $ref: "#/components/schemas/ForecastLowest" }
+        months:
+          type: array
+          description: The same as a table, a row for each calendar month. The first and the last are only as long as the forecast is.
+          items:
+            type: object
+            required: [month, money_in, money_out, everyday, balance]
+            additionalProperties: false
+            properties:
+              month: { type: string, description: "`2027-01`." }
+              money_in: { $ref: "#/components/schemas/Money" }
+              money_out: { $ref: "#/components/schemas/Money", description: Without `everyday`. Not below zero. }
+              everyday: { $ref: "#/components/schemas/Money", description: What the everyday spending comes to. Zero without `variable`. }
+              balance: { $ref: "#/components/schemas/Money", description: On its last day. }
+        everyday:
+          anyOf: [{ $ref: "#/components/schemas/ForecastEveryday" }, { type: "null" }]
+          description: Null without `variable`, and for a role without `transactions.view`.
+        missing_currencies: { $ref: "#/components/schemas/MissingCurrencies" }
+    SafeToSpend:
+      type: object
+      required: [amount, in_accounts, goes_out, groups, until, days, per_day, waiting_income, coming_up, missing_currencies]
+      additionalProperties: false
+      properties:
+        amount: { $ref: "#/components/schemas/Money", description: "`in_accounts` less `goes_out`. Below zero when what is there is not enough." }
+        in_accounts: { $ref: "#/components/schemas/Money" }
+        goes_out: { $ref: "#/components/schemas/Money", description: "What is to be paid until `until.on`, with that day. What may come in before is not counted. Not below zero." }
+        groups:
+          type: array
+          description: What `goes_out` is made of, always in this order. A group with nothing in it is left out.
+          items:
+            type: object
+            required: [group, amount, count]
+            additionalProperties: false
+            properties:
+              group: { $ref: "#/components/schemas/ForecastGroup" }
+              amount: { $ref: "#/components/schemas/Money", description: Above zero. }
+              count: { type: integer, description: "How many payments, or for goals also amounts put aside." }
+        until:
+          type: object
+          required: [on, reason, title]
+          additionalProperties: false
+          properties:
+            on: { type: string, format: date }
+            reason: { type: string, enum: [income, month_end], description: "`income`: the next salary or other income that repeats, after today and within a year. `month_end`: there is none." }
+            title: { type: [string, "null"], description: What that income is called. Null for `month_end`. }
+        days: { type: integer, minimum: 1, description: "How many days it has to last: from today to the day before the income, or to the last day of the month." }
+        per_day: { $ref: "#/components/schemas/Money", description: "`amount` over `days`, rounded down. Zero when there is nothing left." }
+        waiting_income:
+          type: array
+          maxItems: 5
+          description: >-
+            Scheduled income that was due up to today and waits for a confirmation, such as the salary on payday. It is not in `amount`: the money may not have arrived. Once it is
+            confirmed it is in the balance. At most five, the oldest first.
+          items: { $ref: "#/components/schemas/ForecastMovement" }
+        coming_up:
+          type: array
+          description: The next five movements of all kinds, in and out, the first one first.
+          items: { $ref: "#/components/schemas/ForecastMovement" }
+        missing_currencies: { $ref: "#/components/schemas/MissingCurrencies" }

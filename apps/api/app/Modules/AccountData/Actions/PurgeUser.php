@@ -30,10 +30,19 @@ final class PurgeUser
             foreach (DB::table('data_exports')->where('user_id', $userId)->whereNotNull('path')->get(['disk', 'path']) as $file) {
                 StoredFiles::delete((string) $file->disk, (string) $file->path);
             }
+            // All of it was theirs alone. What they paid is an expense like any other.
+            DB::table('zakat_profiles')->where('owner_user_id', $userId)->delete();
+            DB::table('zakat_calculations')->where('owner_user_id', $userId)->delete();
+            // Before the accounts, as whoever changes one does. What a shared one is worth, and who entered it, stays.
+            DB::table('holdings')->where('owner_user_id', $userId)->delete();
             $this->erasePrivateAccounts->handle($userId);
 
             // Their chats with Claude go with the consent.
             foreach (['ai_consents', 'ai_jobs', 'onboarding_responses', 'data_exports', 'user_devices', 'user_ui_prefs', 'transaction_templates', 'workspace_members', 'sessions'] as $table) {
+                DB::table($table)->where('user_id', $userId)->delete();
+            }
+            // What only they have ever seen.
+            foreach (['calendar_feeds', 'forecast_scenarios'] as $table) {
                 DB::table($table)->where('user_id', $userId)->delete();
             }
             // What only their own spending reached.

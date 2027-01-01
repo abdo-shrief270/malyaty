@@ -24,9 +24,9 @@ export function useBudgetLinks() {
   const localePath = useLocalePath()
   const { can } = useCapabilities()
 
-  function spent(what: { category: string | null } | { project: string }, days: { from: string; to: string }): string | undefined {
+  function spent(what: { category: string | null } | { project: string } | { costCenter: string }, days: { from: string; to: string }): string | undefined {
     if (!can('transactions.view')) return undefined
-    const which = 'project' in what ? { project: what.project } : what.category ? { category: what.category } : { uncategorised: 'true' }
+    const which = 'project' in what ? { project: what.project } : 'costCenter' in what ? { cost_center: what.costCenter } : what.category ? { category: what.category } : { uncategorised: 'true' }
     return localePath({ path: '/app/transactions', query: { type: 'expense', status: 'posted', ...which, ...days } } as RouteLocationRaw)
   }
 

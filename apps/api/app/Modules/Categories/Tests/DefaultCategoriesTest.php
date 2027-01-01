@@ -17,12 +17,15 @@ const BUILT_IN = [
     'bank_fees', 'card_annual_fee', 'card_interest', 'card_late_fee', 'cash_advance_fee', 'loan_interest', 'reconciliation_expense', 'reconciliation_income',
 ];
 
+/** A new workspace has Scheduled switched on, which makes these with it. */
+const OF_SCHEDULED = ['gameya_paid', 'gameya_received', 'loan_interest_earned', 'loan_paid_back_by_me', 'loan_paid_back_to_me'];
+
 it('gives a new workspace its categories in its language, each complete', function (string $type, string $locale) {
     $user = User::factory()->create();
     $id = $this->actingAs($user, 'sanctum')->postJson('/api/v1/workspaces', ['type' => $type, 'name' => 'Home', 'locale' => $locale])->assertCreated()->json('data.id');
 
     Tenants::within(Workspace::query()->findOrFail($id), function () use ($type, $locale, $user) {
-        $all = Category::query()->get();
+        $all = Category::query()->get()->whereNotIn('system_key', OF_SCHEDULED);
         $names = require dirname(__DIR__)."/lang/{$locale}/defaults.php";
 
         expect($all->whereNotNull('system_key')->pluck('system_key')->sort()->values()->all())->toBe(BUILT_IN)
@@ -119,11 +122,11 @@ it('does not bring back the defaults to people who deleted all of them', functio
 
         return Category::query()->pluck('system_key')->sort()->values()->all();
     });
-    expect($system())->toBe(BUILT_IN);
+    expect($system())->toEqualCanonicalizing([...BUILT_IN, ...OF_SCHEDULED]);
 
     $this->artisan('categories:seed-defaults')->assertSuccessful();
 
-    expect(Tenants::within($workspace, fn () => Category::query()->pluck('system_key')->sort()->values()->all()))->toBe(BUILT_IN);
+    expect(Tenants::within($workspace, fn () => Category::query()->pluck('system_key')->sort()->values()->all()))->toEqualCanonicalizing([...BUILT_IN, ...OF_SCHEDULED]);
 });
 
 it('keeps to the categories people made before the first run, also after they delete them', function () {

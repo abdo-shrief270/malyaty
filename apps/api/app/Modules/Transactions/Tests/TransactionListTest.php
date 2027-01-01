@@ -65,6 +65,8 @@ it('filters', function () {
     expect(($this->ids)([]))->toBe([$pending, $draft, $in, $out, $domain, $pay, $mixed, $lunch])
         ->and(($this->ids)(['account_id' => strtoupper($this->dollars->id)]))->toBe([$domain])
         ->and(($this->ids)(['type' => 'transfer']))->toBe([$in, $out])
+        ->and(($this->ids)(['direction' => 'in']))->toBe([$in, $pay])
+        ->and(($this->ids)(['direction' => 'out', 'account_id' => $this->account->id, 'status' => 'posted']))->toBe([$out, $mixed, $lunch])
         ->and(($this->ids)(['status' => 'void']))->toBe([$void])
         ->and(($this->ids)(['status' => 'draft,pending,void']))->toBe([$void, $pending, $draft])
         // A category with its children, a child alone.
@@ -101,6 +103,7 @@ it('refuses a filter or a cursor that is none', function (array $query, string $
     'a filter that is no list' => [['filter' => 'x'], 'filter'],
     'an account that is no id' => [['filter' => ['account_id' => 'x']], 'filter.account_id'],
     'an account that is a list' => [['filter' => ['account_id' => ['x']]], 'filter.account_id'],
+    'a direction' => [['filter' => ['direction' => 'inflow']], 'filter.direction'],
     'a type' => [['filter' => ['type' => 'loan']], 'filter.type'],
     'a status' => [['filter' => ['status' => 'draft,gone']], 'filter.status'],
     'a status that is a list' => [['filter' => ['status' => ['draft']]], 'filter.status'],

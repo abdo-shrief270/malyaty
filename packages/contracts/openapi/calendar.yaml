@@ -1,0 +1,250 @@
+# The calendar (WP-303): what is to come and what was recorded, by day, and feeds that a phone's calendar follows. The module `calendar`, which needs `scheduled`.
+#
+# What is to come is what the forecast counts (see forecast.yaml), also while the module `forecast` is off. Everything is read for the caller, and what
+# their role does not show them is left out.
+#
+# A feed is an address with a secret in it. Whoever has it can read the feed without signing in, so it is shown once, when the feed is made, and only its hash is kept.
+# It shows what the member who made it may see at the moment it is read, and ends when they leave the workspace or are suspended, when the module is switched off,
+# their role loses `calendar.view`, or the feed is deleted. All feeds of a user are deleted when their password changes or they are signed out everywhere. Everybody has their own feeds and sees no others.
+#
+# Rights: `calendar.view` reads and deletes one's own feeds. `calendar.create` and `calendar.update` make and change them. Support that acts as a user makes no
+# feed (`403 impersonation_forbidden`).
+openapi: 3.1.0
+info:
+  title: Calendar
+  version: 1.0.0
+paths:
+  /calendar:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: showCalendar
+      summary: What happens and happened on each day
+      description: >-
+        Needs `calendar.view`. On past days and today: what was recorded. From today on: what is to come. What is late and open stands under today, with its day in `planned_on`.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, description: At most 62 days with the first one., schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [from, to, today, still_in, still_out, days, missing_currencies]
+                    additionalProperties: false
+                    properties:
+                      from: { type: string, format: date }
+                      to: { type: string, format: date }
+                      today: { type: string, format: date }
+                      still_in: { $ref: "#/components/schemas/Money", description: "What is still to come in between `from` and `to`, counted as in the forecast (`counts`)." }
+                      still_out: { $ref: "#/components/schemas/Money", description: The same for what goes out. Not below zero. }
+                      days:
+                        type: array
+                        description: Only days with something on them, in order.
+                        items:
+                          type: object
+                          required: [on, entries, more]
+                          additionalProperties: false
+                          properties:
+                            on: { type: string, format: date }
+                            entries: { type: array, description: "At most five. First what is to come, then what was recorded, the biggest first.", items: { $ref: "#/components/schemas/CalendarEntry" } }
+                            more: { type: integer, minimum: 0, description: How many more there are that day. }
+                      missing_currencies: { $ref: "#/components/schemas/MissingCurrencies" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /calendar-feeds:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    get:
+      operationId: listCalendarFeeds
+      summary: The caller's feeds
+      description: Needs `calendar.view`. All of them, at most ten, the newest first. Never with their address.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { type: array, items: { $ref: "#/components/schemas/CalendarFeed" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createCalendarFeed
+      summary: Make a feed and get its address
+      description: Needs `calendar.create`. The address is in this answer and never again.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 100, description: The name of the calendar on the phone. }
+                include: { $ref: "#/components/schemas/CalendarFeedInclude" }
+                shows_amounts: { type: boolean, default: false, description: Leave it off unless the person asks for it. The company that runs their calendar reads the feed. }
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: "#/components/schemas/CalendarFeed" }
+                  meta:
+                    type: object
+                    required: [url]
+                    additionalProperties: false
+                    properties: { url: { type: string, description: "The address, `https://`. With `webcal://` in front instead, a tap opens the phone's calendar." } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`feed_limit_reached`: the caller has ten already."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /calendar-feeds/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/Ulid" } }
+    get:
+      operationId: showCalendarFeed
+      summary: One feed
+      description: Needs `calendar.view`.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CalendarFeedResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateCalendarFeed
+      summary: Change what a feed shows
+      description: Needs `calendar.update`. The address stays. Phones read a feed a few times a day, so a change takes a while to arrive.
+      security: [{ session: [] }, { token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100 }
+                include: { $ref: "#/components/schemas/CalendarFeedInclude" }
+                shows_amounts: { type: boolean }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/CalendarFeedResponse" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteCalendarFeed
+      summary: Take a feed back
+      description: Needs `calendar.view`. Its address answers `404` at once. What a phone copied before stays there until it asks again.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "204": { description: Gone. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /ics/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: readCalendarFeed
+      summary: The feed itself, for calendar apps
+      description: >-
+        No session, token or workspace header: the address says it all. iCalendar (RFC 5545) with an all-day event for each entry, in the language of the member. A year ahead: everything to come. A month back: what
+        was recorded for a scheduled item or paid a due, and what is late. What a scheduled item plans keeps its UID when it is recorded.
+
+
+        Can be kept for an hour (`Cache-Control: private`), and answers `304` to a matching `If-None-Match`.
+      security: []
+      responses:
+        "200":
+          description: ok
+          content: { text/calendar: { schema: { type: string } } }
+        "304": { description: Nothing has changed. }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+components:
+  schemas:
+    CalendarEntry:
+      type: object
+      description: A `ForecastMovement`, or a recorded transaction in the same shape.
+      required: [on, planned_on, direction, amount, worth, group, kind, title, contact, account_id, record, scheduled_item_id, is_estimate, counts, is_done]
+      additionalProperties: false
+      properties:
+        on: { type: string, format: date }
+        planned_on: { type: string, format: date, description: Before `on` when it is late. }
+        direction: { type: string, enum: [in, out] }
+        amount: { $ref: "#/components/schemas/Money" }
+        worth: { anyOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: Null for what was recorded. }
+        group:
+          anyOf: [{ $ref: "#/components/schemas/ForecastGroup" }, { type: "null" }]
+          description: Null for what was recorded.
+        kind: { type: string, description: "As in `ForecastMovement`. For what was recorded the type of the transaction: `income`, `expense`, `transfer`." }
+        title: { type: [string, "null"], description: "For a transaction without a description its contact or its category." }
+        contact:
+          anyOf:
+            - type: "null"
+            - type: object
+              required: [id, name]
+              additionalProperties: false
+              properties: { id: { $ref: "#/components/schemas/Ulid" }, name: { type: string } }
+        account_id: { type: [string, "null"] }
+        record:
+          type: object
+          required: [type, id]
+          additionalProperties: false
+          properties: { type: { type: string }, id: { type: string } }
+        scheduled_item_id: { type: [string, "null"] }
+        is_estimate: { type: boolean }
+        counts: { type: boolean, description: "Whether it is in `still_in` or `still_out`. Never for what was recorded." }
+        is_done: { type: boolean, description: Recorded and in the balance. }
+    CalendarFeedInclude:
+      type: array
+      minItems: 1
+      description: "What is in it: `in` and `out` without the dues, and `dues` in both directions. All three when it is left out."
+      items: { type: string, enum: [in, out, dues] }
+    CalendarFeed:
+      type: object
+      required: [id, name, include, shows_amounts, can, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/Ulid" }
+        name: { type: string }
+        include: { $ref: "#/components/schemas/CalendarFeedInclude" }
+        shows_amounts: { type: boolean }
+        can:
+          type: object
+          required: [update, delete]
+          additionalProperties: false
+          properties: { update: { type: boolean }, delete: { type: boolean } }
+        created_at: { type: string, format: date-time }
+    CalendarFeedResponse:
+      type: object
+      required: [data]
+      properties: { data: { $ref: "#/components/schemas/CalendarFeed" } }

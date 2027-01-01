@@ -15,8 +15,8 @@ reset: ## drop the database volume too
 migrate:
 	docker compose exec -T api php artisan migrate
 
-test: ## API tests against the stack's Postgres (database malyaty_test)
-	docker compose exec -T -e DB_DATABASE=malyaty_test api composer test
+test: ## API tests against the stack's Postgres (database malyaty_test); a part of them: make test args=--shard=1/4
+	docker compose exec -T -e DB_DATABASE=malyaty_test api composer test -- $(args)
 
 test-db: ## create one more test database, e.g. for a worktree: make test-db name=malyaty_test_wp101_api
 	docker compose exec -T postgres createdb -U malyaty -O malyaty $(name)

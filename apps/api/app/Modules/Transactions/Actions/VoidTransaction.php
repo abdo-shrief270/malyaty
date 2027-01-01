@@ -18,8 +18,9 @@ final class VoidTransaction
     /**
      * @param  string  $reason  for the history, longer than 500 characters it is cut
      * @param  string|null  $by  the key of the module that does this, whose own hold does not count
+     * @param  bool  $withoutActor  the activity log does not say who did it, because of something private
      */
-    public function handle(Transaction $transaction, string $reason, ?string $by = null): Transaction
+    public function handle(Transaction $transaction, string $reason, ?string $by = null, bool $withoutActor = false): Transaction
     {
         return $this->book->change($transaction->id, function (Transaction $transaction) use ($reason): void {
             if (! in_array($transaction->status, [Transaction::PENDING, Transaction::POSTED], true)) {
@@ -30,6 +31,6 @@ final class VoidTransaction
                 $side->voided_at = now();
                 $side->void_reason = mb_substr($reason, 0, 500);
             }
-        }, TransactionHold::VOID, $by);
+        }, TransactionHold::VOID, $by, $withoutActor);
     }
 }

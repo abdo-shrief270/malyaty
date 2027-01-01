@@ -2,9 +2,9 @@
 import type { ApiData } from '~/types/api'
 import type { Transaction, TransactionStatus, TransactionTemplate } from '../../../types/transactions'
 
-// Records an expense, an income or a transfer. In the address: `type` (the quick actions), `account`, `contact` and
-// `project` (what the page before was about), `template` (one that needs something before it can be used). Files are chosen before it is
-// saved and sent after it; when some do not arrive, nothing is saved again: the page goes on with the files alone.
+// Records an expense, an income or a transfer. In the address: `type` (the quick actions), `account`, `contact`,
+// `project` and `cost_center` (what the page before was about), `template` (one that needs something before it can be used). Files are
+// chosen before it is saved and sent after it; when some do not arrive, nothing is saved again: the page goes on with the files alone.
 const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
@@ -41,6 +41,10 @@ const start = useLoad(async () => {
   if (field('transaction.project') && can('projects.view') && draft.type !== 'transfer') {
     const project = await names.project(asked('project'))
     if (project) for (const line of draft.lines) line.project = project.id
+  }
+  if (field('transaction.cost_center') && can('cost_centers.view') && draft.type === 'expense') {
+    const costCenter = await names.costCenter(asked('cost_center'))
+    if (costCenter) for (const line of draft.lines) line.costCenter = costCenter.id
   }
   return { template: null, draft }
 })

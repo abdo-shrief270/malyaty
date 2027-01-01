@@ -4,10 +4,10 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Budgets\Actions\SwitchBudgetMode;
 use App\Modules\Tenancy\Models\Workspace;
 use App\Modules\Tenancy\Testing\Tenants;
-use App\Modules\Transactions\Support\Dimensions;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
+require_once __DIR__.'/../../CostCenters/Tests/Helpers.php';
 require_once __DIR__.'/../../Transactions/Tests/Helpers.php';
 
 /** Another mode from the month it is now. The object goes along, as a request would read it. */
@@ -44,14 +44,6 @@ function usageOf(array $usage): array
 function usagesByName(array $rows): array
 {
     return array_combine(array_map(fn (array $row) => ($row['category'] ?? $row['budget']['category'])['name'], $rows), array_map(usageOf(...), $rows));
-}
-
-/** A cost center for the tests, whose module does not exist yet. */
-function costCenter(): string
-{
-    app(Dimensions::class)->register('cost_center_id', fn () => null);
-
-    return '01j0000000000000000000c0st';
 }
 
 /** The 20th of this month, later. */

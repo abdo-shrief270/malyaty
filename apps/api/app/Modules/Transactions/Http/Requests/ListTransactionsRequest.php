@@ -3,6 +3,7 @@
 namespace App\Modules\Transactions\Http\Requests;
 
 use App\Modules\Categories\Models\Category;
+use App\Modules\Categories\Models\Taggable;
 use App\Modules\Currency\Rules\KnownCurrency;
 use App\Modules\Transactions\Models\Transaction;
 use App\Modules\Transactions\Models\TransactionLine;
@@ -27,12 +28,14 @@ final class ListTransactionsRequest extends FormRequest
             'filter' => ['sometimes', 'nullable', 'array'],
             'filter.account_id' => $id,
             'filter.type' => ['sometimes', 'nullable', Rule::in(Transaction::TYPES)],
+            'filter.direction' => ['sometimes', 'nullable', Rule::in([Transaction::IN, Transaction::OUT])],
             'filter.status' => ['sometimes', 'nullable', 'bail', 'string', 'max:100', self::statuses(...)],
             'filter.category_id' => $id,
             'filter.uncategorised' => ['sometimes', 'nullable', Rule::in(['true', 'false', '1', '0'])],
             'filter.tag_id' => $id,
             'filter.contact_id' => $id,
             'filter.project_id' => $id,
+            'filter.cost_center_id' => $id,
             'filter.source' => ['sometimes', 'nullable', Rule::in(Transaction::SOURCES)],
             'filter.visibility' => ['sometimes', 'nullable', Rule::in([Transaction::VISIBILITY_WORKSPACE, Transaction::VISIBILITY_PRIVATE])],
             'filter.occurred_on' => ['sometimes', 'nullable', 'array:from,to'],
@@ -53,7 +56,7 @@ final class ListTransactionsRequest extends FormRequest
      */
     public function filter(Builder $transactions): Builder
     {
-        foreach (['account_id' => 'account_id', 'contact_id' => 'contact_id', 'type' => 'type', 'source' => 'source', 'visibility' => 'visibility', 'amount.currency' => 'currency'] as $field => $column) {
+        foreach (['account_id' => 'account_id', 'contact_id' => 'contact_id', 'type' => 'type', 'direction' => 'direction', 'source' => 'source', 'visibility' => 'visibility', 'amount.currency' => 'currency'] as $field => $column) {
             if (($value = $this->validated("filter.{$field}")) !== null) {
                 $transactions->where($column, Str::endsWith($column, '_id') ? Str::lower($value) : $value);
             }
@@ -83,10 +86,13 @@ final class ListTransactionsRequest extends FormRequest
             in_array($uncategorised, ['true', '1'], true) ? $transactions->where($without) : $transactions->whereNot($without);
         }
         if (($tagId = $this->validated('filter.tag_id')) !== null) {
-            $transactions->taggedWith([Str::lower($tagId)]);
+            // Not taggedWith(), which joins the tags and is slow with many links: see PostedLines of Reports.
+            $transactions->whereIn('id', Taggable::query()->select('taggable_id')->where('taggable_type', (new Transaction)->getMorphClass())->where('tag_id', Str::lower($tagId)));
         }
-        if (($projectId = $this->validated('filter.project_id')) !== null) {
-            $transactions->whereIn('id', TransactionLine::query()->select('transaction_id')->where('project_id', Str::lower($projectId)));
+        foreach (['project_id', 'cost_center_id'] as $dimension) {
+            if (($value = $this->validated("filter.{$dimension}")) !== null) {
+                $transactions->whereIn('id', TransactionLine::query()->select('transaction_id')->where($dimension, Str::lower($value)));
+            }
         }
         if (($search = $this->validated('filter.search')) !== null) {
             $transactions->search($search);

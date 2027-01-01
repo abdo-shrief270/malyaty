@@ -19,10 +19,10 @@ final class TransactionTotals
      */
     public function of(Builder $transactions): array
     {
-        $sums = (clone $transactions)->posted()->toBase()
+        $sums = ManyRows::read(fn () => (clone $transactions)->posted()->toBase()
             ->selectRaw("coalesce(sum(base_amount) filter (where type = 'income'), 0)::text as income")
             ->selectRaw("coalesce(sum(base_amount) filter (where type = 'expense'), 0)::text as expense")
-            ->first();
+            ->first());
         $base = $this->context->requireWorkspace()->baseCurrency();
         $income = self::money($sums->income ?? '0', $base);
         $expense = self::money($sums->expense ?? '0', $base);

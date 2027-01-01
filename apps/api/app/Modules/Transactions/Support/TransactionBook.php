@@ -194,10 +194,11 @@ final class TransactionBook
      *                                              transfer, and does not save
      * @param  string|null  $what  a constant of TransactionHold, or null when it follows from what is different
      * @param  string|null  $by  the module that is doing this
+     * @param  bool  $withoutActor  see ActivityLogger::record
      */
-    public function change(string $id, Closure $change, ?string $what = null, ?string $by = null): Transaction
+    public function change(string $id, Closure $change, ?string $what = null, ?string $by = null, bool $withoutActor = false): Transaction
     {
-        return $this->together(function () use ($id, $change, $what, $by): Transaction {
+        return $this->together(function () use ($id, $change, $what, $by, $withoutActor): Transaction {
             $transaction = $this->lock([$id])[$id] ?? throw self::notFound($id);
             if (! $transaction->isWhollyVisibleTo((string) $this->context->userId())) {
                 throw Refused::sideHidden();
@@ -219,7 +220,7 @@ final class TransactionBook
                 $this->forget(array_values($sides->modelKeys()));
                 $isHalfHidden = self::isHalfHidden($sides);
                 foreach ($changed as $index => $side) {
-                    $this->store($side, $before[$index], $isHalfHidden);
+                    $this->store($side, $before[$index], $isHalfHidden, $withoutActor);
                 }
             }
 
@@ -309,7 +310,7 @@ final class TransactionBook
      *                                                                             summary() and their ids
      * @param  bool  $isHalfHidden  one side of a transfer whose other side somebody does not see
      */
-    private function store(Transaction $transaction, array $was = [null, [], []], bool $isHalfHidden = false): void
+    private function store(Transaction $transaction, array $was = [null, [], []], bool $isHalfHidden = false, bool $withoutActor = false): void
     {
         [$before, $linesBefore, $lineIds] = $was;
         $isNew = ! $transaction->exists;
@@ -324,7 +325,7 @@ final class TransactionBook
         } else {
             $summary = self::summary($transaction);
             $action = $status === $transaction->status ? 'updated' : [Transaction::PENDING => 'submitted', Transaction::POSTED => 'posted', Transaction::VOID => 'voided'][$transaction->status];
-            $this->record($transaction, "transaction.{$action}", $linesBefore === $summary ? [] : ['lines' => ['old' => $linesBefore, 'new' => $summary]], $isHalfHidden);
+            $this->record($transaction, "transaction.{$action}", $linesBefore === $summary ? [] : ['lines' => ['old' => $linesBefore, 'new' => $summary]], $isHalfHidden, $withoutActor);
             // Also when only a line is different.
             $transaction->setUpdatedAt($transaction->freshTimestamp())->save();
         }
@@ -406,20 +407,20 @@ final class TransactionBook
      *
      * @param  array<string, mixed>  $more
      */
-    private function record(Transaction $transaction, string $action, array $more, bool $isHalfHidden): void
+    private function record(Transaction $transaction, string $action, array $more, bool $isHalfHidden, bool $withoutActor): void
     {
         $changes = Arr::except(ActivityLogger::changes($transaction), $isHalfHidden ? ['base_amount', 'fx_rate'] : []);
         $visibility = $changes['visibility'] ?? null;
         unset($changes['visibility'], $changes['owner_user_id']);
         $changes += $more;
         if ($visibility === null) {
-            $this->activity->record($action, $transaction, $changes);
+            $this->activity->record($action, $transaction, $changes, withoutActor: $withoutActor);
 
             return;
         }
 
-        $this->activity->record($action, self::asPrivate($transaction), $changes);
-        $this->activity->record('transaction.visibility_changed', $transaction, ['visibility' => $visibility]);
+        $this->activity->record($action, self::asPrivate($transaction), $changes, withoutActor: $withoutActor);
+        $this->activity->record('transaction.visibility_changed', $transaction, ['visibility' => $visibility], withoutActor: $withoutActor);
     }
 
     /** A copy for the log, as the private row that it is still or already. */
