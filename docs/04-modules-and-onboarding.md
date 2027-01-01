@@ -25,7 +25,7 @@ return [
     'fields' => [],
     'auto_enable_on' => ['account.created:type=credit_card'],
     'suggest_when' => [],
-    'forecast_contributor' => CardStatementContributor::class,
+    'forecast_contributor' => StatementsContributor::class,
 ];
 ```
 

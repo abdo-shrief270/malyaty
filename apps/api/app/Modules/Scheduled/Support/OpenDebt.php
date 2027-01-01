@@ -9,6 +9,7 @@ use App\Modules\Scheduled\Models\ScheduledOccurrence;
 use App\Modules\Transactions\Models\Transaction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Collection;
 
 /**
  * What is still owed on loans and instalments, for net worth, cards and the debt plan. Owed is what is still open: the principal of a loan
@@ -42,7 +43,7 @@ final class OpenDebt
      * What they still owed at the end of some days on what the member sees now, by the day of each transaction. A debt is there from the day it was written down, or
      * from its first payment when that is of an earlier one. What was skipped was never owed.
      *
-     * @param  non-empty-list<string>  $days  Y-m-d, the earliest first
+     * @param  list<string>  $days  Y-m-d, the earliest first
      * @return list<array{item: ScheduledItem, left: array<string, int>, next_on: string|null, payments: int}> `left` has the days on which something was owed; the last two are as of now
      */
     public function owedOn(string $userId, array $days): array
@@ -59,6 +60,7 @@ final class OpenDebt
 
         $debts = [];
         foreach ($items as $item) {
+            /** @var Collection<int, object{paid_on: string|null, amount: int, first_on: string, payments: int}> $of by the day they were paid, null for what is open */
             $of = $parts->get($item->id) ?? collect();
             $open = $of->firstWhere('paid_on', null);
             $since = min($item->created_at->setTimezone($zone)->toDateString(), $of->whereNotNull('paid_on')->min('paid_on') ?? '9999-12-31');
