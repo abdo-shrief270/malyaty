@@ -1,5 +1,6 @@
+import type { DOMWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { AttachmentPicker, AttachmentsPanel } from '#components'
 import { useAttachmentUploads, useRouter, useWorkspaceApi, useWorkspaces } from '#imports'
 import { registerWidgets } from '~/utils/registries'
@@ -49,12 +50,17 @@ const DuePage = (can: { update: boolean }) =>
     },
   })
 
-const NewDue = defineComponent({
+/** `first`: the panel takes the place of the form before the files are sent, as on the pages for a new due and transaction. */
+const newDue = (first: boolean) => defineComponent({
   setup() {
     const files = useAttachmentUploads({ defaultKind: 'invoice' })
     const load = useDue()
     const left = ref(0)
     const save = async () => {
+      if (first) {
+        left.value = 1
+        await nextTick()
+      }
       await files.upload({ type: 'due', id: ids.due }).then(
         (result) => {
           left.value = result.left
@@ -69,6 +75,8 @@ const NewDue = defineComponent({
         : h('form', { 'data-testid': 'new-due', onSubmit: (event: Event) => (event.preventDefault(), save()) }, [h(AttachmentPicker, { uploads: files })])
   },
 })
+
+const NewDue = newDue(false)
 
 async function openWidget(component: ReturnType<typeof defineComponent>, api: AttachmentsApi, language = 'en') {
   registerWidgets({ fx_files: component })
@@ -314,6 +322,33 @@ describe('adding', () => {
     await view.draft('new.jpg').get('select').setValue('receipt')
     await view.press('upload')
     expect(uploads.all[0]!.body).not.toHaveProperty('expires_on')
+  })
+
+  /** What the browser knows of a date field that is typed half. */
+  const halfType = async (field: DOMWrapper<Element>, badInput: boolean) => {
+    Object.defineProperty(field.element, 'validity', { value: { badInput }, configurable: true })
+    await field.trigger('input')
+  }
+
+  it('does not take a half-typed end date for none, and sends the others', async () => {
+    const api = new AttachmentsApi(data.allKeys, [])
+    const uploads = useFakeUploads(api)
+    const view = await openPanel(api)
+    await view.choose(jpeg(), pdf())
+    await view.draft('new.pdf').get('select').setValue('warranty')
+    const field = () => view.draft('new.pdf').get('input[name="expires_on"]')
+    await halfType(field(), true)
+    await view.press('upload')
+    expect(uploads.all.map((item) => item.body.kind)).toEqual(['receipt'])
+    expect(view.statuses()).toEqual(['new.pdf: ready'])
+    expect(view.draft('new.pdf').text()).toContain('Type the whole date, or leave it empty.')
+    expect(field().attributes('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(field().element)
+    await halfType(field(), false)
+    expect(field().attributes('aria-invalid')).toBeUndefined()
+    await field().setValue('2028-01-31')
+    await view.press('upload')
+    expect(uploads.all[1]!.body).toMatchObject({ kind: 'warranty', expires_on: '2028-01-31' })
   })
 
   it('names what cannot be sent and sends the rest', async () => {
@@ -566,6 +601,22 @@ describe('a form whose record does not exist yet', () => {
     await settle()
     expect(uploads.all[0]!.body).toMatchObject({ attachable_id: ids.due, kind: 'invoice' })
     expect(formResult).toHaveBeenCalledWith({ left: 0 })
+  })
+
+  it.each([['after', true], ['before', false]])('keeps a file whose end date is half typed, sent %s the form went away, and says so in the panel', async (_when, first) => {
+    const api = new AttachmentsApi(data.allKeys, [])
+    const uploads = useFakeUploads(api)
+    const view = await openWidget(newDue(first), api)
+    await view.choose(pdf())
+    await view.draft('new.pdf').get('select').setValue('contract')
+    Object.defineProperty(view.draft('new.pdf').get('input[name="expires_on"]').element, 'validity', { value: { badInput: true }, configurable: true })
+    await view.get('new-due').trigger('submit')
+    await settle()
+    expect(uploads.all).toHaveLength(0)
+    expect(formResult).toHaveBeenCalledWith({ left: 1 })
+    expect(view.draft('new.pdf').text()).toContain('Type the whole date, or leave it empty.')
+    await view.press('upload')
+    expect(uploads.all[0]!.body).not.toHaveProperty('expires_on')
   })
 
   it('goes on in the panel with what did not arrive', async () => {

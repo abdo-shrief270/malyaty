@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AttachmentUploads } from '../composables/useAttachmentUploads'
+import type { AttachmentDraft, AttachmentUploads } from '../composables/useAttachmentUploads'
 
 // Choose files, drop them here or take a photo, say what each one is, and follow it on its way. The files live in
 // `uploads` (useAttachmentUploads(), which also says how a form sends them once its record exists).
@@ -27,6 +27,12 @@ function onChosen(event: Event): void {
   props.uploads.add(input.files ?? [])
   // So that the same file can be chosen again.
   input.value = ''
+}
+
+// --- an end date that is typed half -------------------------------------------------------------------------------------
+props.uploads.onAskDate((key) => isDateHalfTyped(root.value?.querySelector(`[data-draft-key="${key}"]`), 'expires_on'))
+function onDate(event: Event, draft: AttachmentDraft): void {
+  if (!(event.target as HTMLInputElement).validity?.badInput) draft.isDateHalfTyped = false
 }
 
 // --- drop -----------------------------------------------------------------------------------------------------------
@@ -97,7 +103,7 @@ watch(
     </div>
 
     <ul v-if="drafts.length" class="flex flex-col gap-3" :aria-label="t('attachments.chosen')" data-testid="drafts">
-      <li v-for="draft in drafts" :key="draft.key" tabindex="-1" class="flex flex-col gap-3 rounded-tile bg-ground p-4" :data-draft="draft.file.name" :data-status="draft.status">
+      <li v-for="draft in drafts" :key="draft.key" tabindex="-1" class="flex flex-col gap-3 rounded-tile bg-ground p-4" :data-draft="draft.file.name" :data-draft-key="draft.key" :data-status="draft.status">
         <div class="flex items-center gap-3">
           <img v-if="draft.preview" :src="draft.preview" alt="" class="size-12 shrink-0 rounded-nav object-cover">
           <span v-else class="inline-flex size-12 shrink-0 items-center justify-center rounded-nav bg-surface text-muted"><UiIcon :name="fileIcon(draft.file.type)" /></span>
@@ -120,8 +126,8 @@ watch(
 
         <div v-if="draft.status === 'ready' || draft.status === 'failed'" class="grid gap-3 sm:grid-cols-2">
           <UiSelect v-model="draft.kind" :label="t('attachments.kind')" :options="kinds" name="kind" />
-          <UiField v-if="canExpire(draft.kind)" v-slot="{ id: field, describedBy }" :label="t('attachments.expires_on')" :hint="t('attachments.expires_hint')">
-            <input :id="field" v-model="draft.expiresOn" type="date" name="expires_on" min="1900-01-01" max="2200-12-31" :aria-describedby="describedBy" class="min-h-11 w-full rounded-field border border-muted/70 bg-ground px-4 text-body text-ink">
+          <UiField v-if="canExpire(draft.kind)" v-slot="{ id: field, describedBy, invalid }" :label="t('attachments.expires_on')" :hint="t('attachments.expires_hint')" :error="draft.isDateHalfTyped ? t('attachments.errors.half_date') : undefined">
+            <input :id="field" v-model="draft.expiresOn" type="date" name="expires_on" min="1900-01-01" max="2200-12-31" :aria-describedby="describedBy" :aria-invalid="invalid || undefined" class="min-h-11 w-full rounded-field border bg-ground px-4 text-body text-ink" :class="invalid ? 'border-danger' : 'border-muted/70'" @input="onDate($event, draft)" @blur="onDate($event, draft)">
           </UiField>
         </div>
 
