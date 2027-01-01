@@ -34,13 +34,7 @@ class _GoalContributionsState extends ConsumerState<GoalContributions> {
   String get _goalId => widget.goal.id;
 
   /// Its note, or the month it was put in.
-  String _title(GoalContribution one) {
-    final day = DateTime.tryParse(one.day);
-    if (one.note case final note?) return note;
-    if (day == null) return one.day;
-    final month = context.t('date.month.${day.month}');
-    return one.day.substring(0, 4) == todayOnPhone(ref).substring(0, 4) ? month : '$month ${day.year}';
-  }
+  String _title(GoalContribution one) => one.note ?? monthName(context.strings, one.day, today: todayOnPhone(ref));
 
   String _about(GoalContribution one) {
     final date = formatIsoDay(context.strings, one.day);

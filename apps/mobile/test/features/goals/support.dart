@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
-import '../../support/fakes.dart';
 import '../projects/support.dart';
 
 export '../projects/support.dart';
@@ -191,7 +190,7 @@ class GoalHarness extends WorkHarness {
   final _once = <String, String>{};
 
   /// How many goals and contributions were really made.
-  int get made => _once.length;
+  int get addedOnce => _once.length;
 
   /// Adds a goal, once for each key.
   http.Response create(http.Request request) {

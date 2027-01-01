@@ -32,7 +32,7 @@ void main() {
       expect(inside('goal-tiles', '9,000'), findsOneWidget);
       expect(inside('goal-tiles', '1,500'), findsOneWidget);
       await scrollTo(tester, byKey('contribution-p2'));
-      expect(inside('contribution-p1', h.s('date.month.12')), findsWidgets);
+      expect(inside('contribution-p1', h.s('month.12')), findsWidgets);
       expect(inside('contribution-p2', '2025'), findsWidgets, reason: 'another year is said');
       await scrollTo(tester, byKey('contribution-p4'));
       expect(inside('contribution-p3', 'عيدية'), findsOneWidget);

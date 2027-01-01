@@ -44,6 +44,7 @@ void main() {
     final made = {
       'nav.goals',
       'home.widget.goals',
+      for (var month = 1; month <= 12; month++) 'month.$month',
       for (final form in ['one', 'two', 'few', 'many', 'other']) 'goals.about.months.$form',
       for (final words in ['goals.put.unsure', 'goals.form.unsure'])
         for (final state in ['lost', 'running', 'stuck']) '$words.$state',

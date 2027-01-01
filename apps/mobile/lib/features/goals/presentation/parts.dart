@@ -54,6 +54,13 @@ String goalAbout(BuildContext context, WidgetRef ref, Goal goal) {
       : context.t('goals.about.this_month', values);
 }
 
+/// The name of the month of [day] (`YYYY-MM` or a whole day), with its year when that is not the one of [today].
+String monthName(AppStrings strings, String day, {required String today}) {
+  final (year, month) = (day.substring(0, 4), int.parse(day.substring(5, 7)));
+  final name = strings.t('month.$month');
+  return today.startsWith(year) ? name : '$name $year';
+}
+
 /// How much of it is there. The amounts beside it say the same.
 class GoalProgress extends StatelessWidget {
   const GoalProgress(this.goal, {super.key});

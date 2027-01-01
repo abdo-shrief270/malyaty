@@ -86,7 +86,7 @@ void main() {
     expect(find.text(t('goals.put.unsure.running')), findsOneWidget);
     h.knowsGoal('aswan');
     await tapKey(tester, 'contribution-save');
-    expect(h.made, 1);
+    expect(h.addedOnce, 1);
     expect(h.keysOf(route).toSet(), hasLength(1));
     expect(find.text(t('goals.put.text')), findsNothing);
   });
@@ -103,7 +103,7 @@ void main() {
     h.knowsGoal('aswan');
     await tapKey(tester, 'unsure-again');
     expect(h.keysOf(route).toSet(), hasLength(2));
-    expect(h.made, 1);
+    expect(h.addedOnce, 1);
   });
 
   testWidgets('a goal that was archived meanwhile says so, and what is typed stays', (tester) async {
@@ -175,7 +175,7 @@ void main() {
     expect(inside('contribution-goal', 'رحلة أسوان'), findsOneWidget);
     await typeAmount(tester, '100');
     await tapKey(tester, 'contribution-save');
-    expect(h.made, 1);
+    expect(h.addedOnce, 1);
   });
 
   testWidgets('without a goal the quick action leads to the first one, and then opens the form', (tester) async {

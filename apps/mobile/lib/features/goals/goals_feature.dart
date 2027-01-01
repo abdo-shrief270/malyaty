@@ -13,6 +13,7 @@ export 'domain/goal.dart';
 export 'presentation/goal_screen.dart' show openGoal;
 export 'presentation/goals_providers.dart' show GoalChanges, goalChangesProvider;
 export 'presentation/goals_screen.dart' show openGoals;
+export 'presentation/parts.dart' show monthName;
 
 /// Goals (WP-206): the `goals` entry of the navigation, the `goals` widget and the quick action `goal.contribution`. Other
 /// features import this file for [openGoals] and [openGoal]. After a write of their own that changes what was put aside
