@@ -31,7 +31,14 @@ enum ScheduledKind {
   subscription('subscription', FlowDirection.outflow),
   bill('variable_bill', FlowDirection.outflow),
   salary('salary', FlowDirection.inflow),
-  income('recurring_income', FlowDirection.inflow);
+  income('recurring_income', FlowDirection.inflow),
+
+  // Paid in parts. The phone shows them and records their days; they are made and changed on the web.
+  // A loan goes either way, which its item says.
+  loan('loan', FlowDirection.outflow),
+  installment('installment', FlowDirection.outflow),
+  cardInstallment('card_installment', FlowDirection.outflow),
+  gameya('gameya', FlowDirection.outflow);
 
   const ScheduledKind(this.api, this.direction);
 
@@ -41,6 +48,12 @@ enum ScheduledKind {
 
   final String api;
   final FlowDirection direction;
+
+  /// The ones the form knows.
+  static Iterable<ScheduledKind> get simple => values.where((kind) => !kind.isInParts);
+
+  /// It has terms of its own, such as interest or a turn, and the form has no fields for them.
+  bool get isInParts => index >= loan.index;
 
   /// Its amount is another one each time, so it is always asked for.
   bool get isEstimate => this == bill;

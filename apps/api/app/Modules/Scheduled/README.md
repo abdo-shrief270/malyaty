@@ -87,4 +87,4 @@ account. Everybody else who wants those holds the account first, which is locked
 ## Later
 
 Reminders before the day, projects and cost centers on an item, an item in another currency than its account, and a rate that
-changes during a loan.
+changes during a loan. On the phone: loans, instalments and gam'eya.

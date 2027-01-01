@@ -569,7 +569,7 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
         const SectionGap(),
       ],
       PartLabel(context.t('scheduled.form.kind')),
-      for (final kind in ScheduledKind.values)
+      for (final kind in ScheduledKind.simple)
         // Money in never becomes money out.
         if (item == null || kind.direction == item.direction)
           ChoiceRow(

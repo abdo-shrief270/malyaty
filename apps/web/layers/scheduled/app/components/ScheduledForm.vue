@@ -226,7 +226,7 @@ watch(
     refusal.value = null
     if (!body) return void (preview.value = null)
     timer = window.setTimeout(async () => {
-      const { asked, kept } = JSON.parse(body) as { asked: PreviewInput | ScheduleInput; kept: ScheduledItem['schedule'] | null }
+      const { asked, kept } = JSON.parse(body) as { asked: PreviewInput; kept: ScheduledItem['schedule'] | null }
       try {
         const answer = await api.post<ApiData<SchedulePreview>>('/scheduled-items/preview', asked)
         if (ask === asks) preview.value = kept ? restOf(answer.data, kept) : answer.data
