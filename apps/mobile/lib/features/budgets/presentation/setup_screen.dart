@@ -94,12 +94,20 @@ class _Setup extends ConsumerWidget {
         Loading<Loaded<_Start>>(
           value: loaded,
           onRetry: () => ref.invalidate(_startLoaderProvider),
-          builder: (context, _) =>
-              NoticeCard(key: const Key('setup-elsewhere'), message: context.t('budgets.setup.elsewhere')),
+          builder: (context, _) => const _Elsewhere(),
         ),
       ],
     );
   }
+}
+
+/// Only the envelopes are for who may not choose the way.
+class _Elsewhere extends StatelessWidget {
+  const _Elsewhere();
+
+  @override
+  Widget build(BuildContext context) =>
+      NoticeCard(key: const Key('setup-elsewhere'), message: context.t('budgets.setup.elsewhere'));
 }
 
 class _SetupForm extends ConsumerStatefulWidget {
@@ -217,6 +225,10 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     // The fields learn from it how many decimals a currency has.
     ref.watch(currenciesProvider);
     final canChoose = ref.watch(canProvider('budgets.manage'));
+    // Somebody chose another way meanwhile.
+    if (!canChoose && _draft.mode != BudgetMode.envelopes) {
+      return AppPage(title: widget.title, children: const [_Elsewhere()]);
+    }
     return LeaveGuard(
       unsaved: _draft.isDirty,
       saving: _busy,

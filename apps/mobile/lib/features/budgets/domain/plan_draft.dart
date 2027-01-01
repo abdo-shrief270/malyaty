@@ -101,7 +101,7 @@ bool sameThresholds(List<int> one, List<int> other) =>
 /// The whole percent somebody typed, 0 to 100, in any digits. Null when it is none.
 int? readWholePercent(String text) {
   final typed = westernDigits(text).replaceAll(RegExp(r'[%٪\s]'), '');
-  final whole = RegExp(r'^0*(\d{1,3})(?:[.,٫]0*)?$').firstMatch(typed)?[1];
+  final whole = RegExp(r'^0*(\d{1,3})(?:[.٫]0*|,0{1,2})?$').firstMatch(typed)?[1];
   final percent = whole == null ? null : int.parse(whole);
   return percent == null || percent > 100 ? null : percent;
 }

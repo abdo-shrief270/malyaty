@@ -116,6 +116,7 @@ const budgetsAr = <String, String>{
   'budgets.projects.pick_project': 'اختر مشروعًا',
   'budgets.projects.pick_day': 'اختر يومًا',
   'budgets.projects.days': '{from} – {to}',
+  'budgets.projects.remove': 'حذف الحد',
   'budgets.setup.title': 'كيف تريد أن تخطط؟',
   'budgets.setup.title_envelopes': 'أظرف هذا الشهر',
   'budgets.setup.elsewhere': 'اختيار الخطة لمن يدير الميزانية في مساحة العمل.',

@@ -123,6 +123,7 @@ const budgetsEn = <String, String>{
   'budgets.projects.pick_project': 'Choose a project',
   'budgets.projects.pick_day': 'Choose a day',
   'budgets.projects.days': '{from} – {to}',
+  'budgets.projects.remove': 'Delete the limit',
   'budgets.setup.title': 'How do you want to plan?',
   'budgets.setup.title_envelopes': "This month's envelopes",
   'budgets.setup.elsewhere': 'The plan is chosen by who manages the budgets of this workspace.',
