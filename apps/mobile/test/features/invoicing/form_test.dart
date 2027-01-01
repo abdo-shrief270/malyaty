@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/features/invoicing/presentation/invoice_form_screen.dart';
+import 'package:malyaty/features/invoicing/presentation/invoicing_providers.dart' show invoiceLoaderProvider;
 import 'package:malyaty/features/projects/projects_feature.dart' show Project;
 
 import 'support.dart';
@@ -315,6 +316,48 @@ void main() {
       expect(app.madeInvoices, 1);
     });
 
+    testWidgets('that did not load does not keep what is written by hand from being saved', (tester) async {
+      final app = InvoicesHarness();
+      final answer = Completer<http.Response>();
+      app.api.on('GET /projects/site', (_) => answer.future);
+      await openForSite(tester, app: app, stages: ['s1'], withTime: true);
+      await addLine(tester, 'شعار', '1000');
+      // While it is on its way, nothing is saved without it.
+      await tapKey(tester, 'form-save');
+      expect(app.api.sent(create), isEmpty);
+      answer.complete(FakeApi.error(500, 'server_error', 'No.'));
+      await tester.pumpAndSettle();
+      expect(byKey('work-failed'), findsOneWidget);
+      await tapKey(tester, 'form-save');
+      expect(app.madeInvoices, 1);
+    });
+
+    testWidgets('a discount the new currency has no decimals for stays, and says what is wrong', (tester) async {
+      final app = InvoicesHarness();
+      app.projects = [
+        app.projects.first,
+        projectJson('shop', 'متجر منى', client: (id: 'mona', name: 'منى السيد'), currency: 'JPY'),
+      ];
+      await openNew(tester, app: app);
+      await addLine(tester, 'شعار', '1000');
+      await tapKey(tester, 'form-more');
+      await fill(tester, 'form-discount', '12.50');
+      await tapKey(tester, 'form-more');
+      expect(byKey('form-discount'), findsNothing);
+      await tapKey(tester, 'form-project');
+      await tapKey(tester, 'pick-project-shop');
+      await scrollTo(tester, byKey('form-discount'));
+      expect(inside('form-discount', '12.50'), findsOneWidget);
+      expect(find.text(t('amount.no_decimals', params: {'currency': 'JPY'})), findsOneWidget);
+      // It cannot be folded away as long as it is wrong.
+      await tapKey(tester, 'form-more');
+      await tapKey(tester, 'form-save');
+      expect(app.api.sent(create), isEmpty);
+      await fill(tester, 'form-discount', '12');
+      await tapKey(tester, 'form-save');
+      expect(sent(app)['discount'], money(12, 'JPY'));
+    });
+
     testWidgets('without projects and time there is only what is typed', (tester) async {
       final app = InvoicesHarness(permissions: [...invoiceRights, 'contacts.view']);
       await openNew(tester, app: app);
@@ -418,6 +461,45 @@ void main() {
       // The invoice behind it is up to date.
       await scrollTo(tester, byKey('invoice-sheet'));
       expect(inside('invoice-sheet', 'شكرًا لك'), findsOneWidget);
+    });
+
+    testWidgets('that somebody else changed meanwhile keeps both, and sends only what was typed here', (tester) async {
+      final app = await openDraft(tester);
+      await tapKey(tester, 'form-more');
+      await fill(tester, 'form-notes', 'شكرًا لك');
+      app.put(
+        invoiceJson(
+          'i3',
+          status: 'draft',
+          project: InvoicesHarness.site,
+          items: [itemJson('صيانة', 80000), itemJson('استضافة', 20000)],
+          discount: 5000,
+          dueOn: '2027-02-01',
+          language: 'en',
+        ),
+      );
+      app.container.invalidate(invoiceLoaderProvider('i3'));
+      await tester.pumpAndSettle();
+      // What nobody typed in follows.
+      expect(inside('form-total', '950'), findsOneWidget);
+      expect(inside('line-1', 'استضافة'), findsOneWidget);
+      await scrollTo(tester, byKey('form-discount'));
+      expect(inside('form-discount', '50'), findsOneWidget);
+      await tapKey(tester, 'form-save');
+      expect(app.api.lastBody(change), {'notes': 'شكرًا لك'});
+    });
+
+    testWidgets('that somebody else changed is not put back after a refusal', (tester) async {
+      final app = await openDraft(tester);
+      await tapKey(tester, 'form-more');
+      await fill(tester, 'form-notes', 'شكرًا لك');
+      app.put(invoiceJson('i3', status: 'draft', project: InvoicesHarness.site, dueOn: '2027-02-01'));
+      app.api.fails(change, 409, 'work_already_invoiced');
+      await tapKey(tester, 'form-save');
+      app.api.on(change, (request) => app.save('i3', request));
+      await tapKey(tester, 'form-save');
+      expect(app.api.lastBody(change), {'notes': 'شكرًا لك'});
+      expect(app.invoiceOf('i3')!['due_on'], '2027-02-01');
     });
 
     testWidgets('that nobody changed is not sent at all', (tester) async {

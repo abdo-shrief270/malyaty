@@ -145,6 +145,20 @@ class Schedule {
   /// The next day nobody decided about yet: where a changed plan goes on.
   final String? continuesOn;
 
+  /// How many of its days come before [day], which is one of them.
+  int numberOf(String day) {
+    final (from, to) = (DateTime.parse('${startsOn}T00:00:00Z'), DateTime.parse('${day}T00:00:00Z'));
+    final months = (to.year - from.year) * 12 + to.month - from.month;
+    return switch (rhythm.frequency) {
+          Frequency.custom => to.difference(from).inDays,
+          Frequency.weekly => to.difference(from).inDays ~/ 7,
+          Frequency.monthly => months,
+          Frequency.quarterly => months ~/ 3,
+          Frequency.yearly => months ~/ 12,
+        } ~/
+        rhythm.interval;
+  }
+
   /// The part the API takes.
   Json toJson() => {
     'frequency': rhythm.frequency.name,
@@ -384,7 +398,27 @@ class SchedulePreview {
 
   final List<String> days;
 
-  /// How many days are left, when it ends.
+  /// How many there are in all, when it ends; in [restOf] how many are still to come.
   final int? count;
   final String? lastOn;
+
+  /// What is still to come of an item that keeps the days of [plan]. The answer is counted from the very first day, and
+  /// names every day from today on, also those that were recorded ahead. Null when it cannot be told.
+  SchedulePreview? restOf(Schedule plan) {
+    final Schedule(:continuesOn, lastOn: before) = plan;
+    bool isLeft(String day) =>
+        continuesOn != null ? day.compareTo(continuesOn) >= 0 : before == null || day.compareTo(before) > 0;
+    final left = [...days.where(isLeft)];
+    if (left.isEmpty && days.isNotEmpty && (lastOn == null || isLeft(lastOn!))) {
+      // There are more than the answer names.
+      if (continuesOn == null) return null;
+      left.add(continuesOn);
+    }
+    if (left.isEmpty) return const SchedulePreview(days: []);
+    return SchedulePreview(
+      days: left,
+      count: count == null ? null : count! - plan.numberOf(left.first),
+      lastOn: lastOn,
+    );
+  }
 }

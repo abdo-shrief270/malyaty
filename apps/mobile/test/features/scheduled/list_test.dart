@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/core/widgets/widgets.dart';
+import 'package:malyaty/features/scheduled/presentation/scheduled_providers.dart' show upcomingProvider;
 import 'package:malyaty/features/scheduled/presentation/scheduled_screen.dart';
 import 'package:malyaty/features/transactions/transactions_feature.dart' show transactionChangesProvider;
 import 'package:material_ui/material_ui.dart';
@@ -137,6 +138,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(byKey('item-rent'), findsNothing);
     expect(byKey('day-rent-dec'), findsNothing);
+  });
+
+  testWidgets('an older answer that comes after a refusal is not kept on the phone', (tester) async {
+    final h = ScheduledHarness();
+    await h.openRepeating(tester);
+    const meta = {'next_cursor': null};
+    final answers = {
+      'GET /scheduled-items': {'data': h.items, 'meta': meta},
+      'GET /scheduled-occurrences': {'data': h.days, 'meta': meta},
+      'GET /dashboard': {
+        'widgets': [
+          {
+            'key': 'upcoming',
+            'data': {'occurrences': h.days, 'count': h.days.length},
+          },
+        ],
+      },
+    };
+    final late = Completer<void>();
+    for (final MapEntry(key: route, value: answer) in answers.entries) {
+      h.api.on(route, (_) => late.future.then((_) => FakeApi.jsonResponse(answer)));
+    }
+    // The home page is behind this one, and asks only while somebody looks at it.
+    h.container.listen(upcomingProvider, (_, _) {});
+    h.container.read(transactionChangesProvider.notifier).reload();
+    await tester.pump();
+    for (final route in answers.keys) {
+      h.api.fails(route, 403, 'forbidden', message: 'لا يمكنك.');
+    }
+    h.container.read(transactionChangesProvider.notifier).reload();
+    await tester.pumpAndSettle();
+    expect(h.kept, isNot(contains('الإيجار')));
+    late.complete();
+    await tester.pumpAndSettle();
+    expect(h.kept, isNot(contains('الإيجار')));
+    expect(find.text('لا يمكنك.'), findsOneWidget);
   });
 
   testWidgets('without a connection the last list stays, says so, and answers nothing', (tester) async {

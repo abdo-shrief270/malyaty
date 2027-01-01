@@ -181,7 +181,8 @@ const rowClasses = 'flex flex-wrap items-baseline justify-between gap-x-4 py-3'
         {{ t('transactions.stale') }}
         <template #action><UiButton variant="secondary" size="sm" @click="retry(record.refresh)">{{ t('states.retry') }}</UiButton></template>
       </UiNotice>
-      <UiNotice v-if="shown.in_use_by" data-testid="in-use">{{ shown.in_use_by.message }}</UiNotice>
+      <!-- Of a cancelled one the API still says to cancel it. -->
+      <UiNotice v-if="shown.in_use_by && shown.status !== 'void'" data-testid="in-use">{{ shown.in_use_by.message }}</UiNotice>
 
       <div class="grid items-start gap-[22px] lg:grid-cols-2">
         <UiCard as="div">

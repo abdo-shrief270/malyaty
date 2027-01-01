@@ -49,7 +49,7 @@ async function retry(): Promise<void> {
     <SettingsNoAccess v-if="!canView" />
     <UiSkeleton v-else-if="record.pending.value" shape="form" :count="5" />
     <ContactRecordError v-else-if="!shown" :error="record.error.value" :gone="t('transactions.gone')" @retry="retry" />
-    <UiNotice v-else-if="!shown.can.update" kind="attention" data-testid="no-change">{{ shown.in_use_by?.message ?? t('transactions.no_change') }}</UiNotice>
+    <UiNotice v-else-if="!shown.can.update" kind="attention" data-testid="no-change">{{ (shown.status !== 'void' && shown.in_use_by?.message) || t('transactions.no_change') }}</UiNotice>
     <TransactionForm v-else :transaction="shown" :reload="record.refresh" @saved="onSaved" @cancel="navigateTo(back)" />
   </div>
 </template>

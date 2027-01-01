@@ -8,6 +8,7 @@ import 'l10n/strings_en.dart';
 import 'presentation/entry_form_screen.dart';
 import 'presentation/links.dart';
 import 'presentation/recent_transactions.dart';
+import 'presentation/transactions_providers.dart' show transactionChangesProvider;
 import 'presentation/transactions_screen.dart';
 
 export 'domain/transaction.dart'
@@ -76,6 +77,8 @@ final transactionsFeature = Feature(
     'transaction.transfer': _action(TransactionType.transfer, LucideIcons.arrowLeftRight),
   },
   onStart: addTransactionLinks,
+  // The lists of other features that follow the transactions load again with them.
+  onReturn: (ref) => ref.read(transactionChangesProvider.notifier).reload(),
   icons: const {'arrow-left-right': LucideIcons.arrowLeftRight},
 );
 

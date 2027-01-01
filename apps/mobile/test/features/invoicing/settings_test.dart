@@ -109,6 +109,24 @@ void main() {
     expect(find.text('شعارات'), findsOneWidget);
   });
 
+  testWidgets('what is typed while it is saved stays, and is still to be saved', (tester) async {
+    final app = await open(tester);
+    final answer = Completer<http.Response>();
+    app.api.on(save, (_) => answer.future);
+    await fill(tester, 'details-tagline', 'هوية');
+    await tester.tap(byKey('details-save'));
+    await tester.pump();
+    await type(tester, 'details-tagline', 'هوية بصرية');
+    await type(tester, 'details-address', 'الجيزة');
+    app.settings = {...app.settings, 'tagline': 'هوية'};
+    answer.complete(FakeApi.jsonResponse({'data': app.settings}));
+    await tester.pumpAndSettle();
+    expect(find.text('هوية بصرية'), findsOneWidget);
+    expect(find.text('الجيزة'), findsOneWidget);
+    await tapKey(tester, 'details-save');
+    expect(app.api.lastBody(save), {'tagline': 'هوية بصرية', 'address': 'الجيزة'});
+  });
+
   testWidgets('asks before what was typed is lost', (tester) async {
     await open(tester);
     await fill(tester, 'details-payment_details', 'IBAN');

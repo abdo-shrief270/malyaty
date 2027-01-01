@@ -167,8 +167,11 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
   void _askForDays({Duration? pause}) {
     final wrong = _draft.problems(_item, today: _today, most: maxEntryAmount).keys;
     final body = wrong.any((name) => name.startsWith('schedule')) ? '' : jsonEncode(_draft.scheduleJson(_item));
-    if (body == _previewOf) return;
-    _previewOf = body;
+    // Of a plan that stays, only what is still to come is shown.
+    final plan = _draft.keepsDays(_item) ? _item!.schedule : null;
+    final asked = body.isEmpty ? '' : '$body ${plan?.continuesOn} ${plan?.lastOn}';
+    if (asked == _previewOf) return;
+    _previewOf = asked;
     _previewLater?.cancel();
     final ask = ++_previews;
     if (body.isEmpty) {
@@ -182,7 +185,8 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
       } on ApiFailure {
         // It only helps: without an answer the form is just as good.
       }
-      if (mounted && ask == _previews) setState(() => _preview = preview);
+      if (!mounted || ask != _previews) return;
+      setState(() => _preview = plan == null ? preview : preview?.restOf(plan));
     }
 
     pause == null ? unawaited(load()) : _previewLater = Timer(pause, load);

@@ -143,11 +143,15 @@ class LongField extends StatelessWidget {
     this.hint,
     this.enabled = true,
     this.autofocus = false,
+    this.direction,
     this.onChanged,
   });
 
   final String label;
   final TextEditingController controller;
+
+  /// Of what is typed, when it is in another language than the app.
+  final TextDirection? direction;
 
   /// The longest text the API takes.
   final int maxLength;
@@ -181,6 +185,7 @@ class LongField extends StatelessWidget {
         keyboardType: TextInputType.multiline,
         inputFormatters: [LengthLimitingTextInputFormatter(maxLength)],
         onChanged: onChanged,
+        textDirection: direction,
         style: AppText.body,
         decoration: InputDecoration(hintText: hint, errorText: error, errorMaxLines: 3),
       ),

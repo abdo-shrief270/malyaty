@@ -119,7 +119,10 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
     ref.listen(transactionProvider(widget.id), (before, now) {
       // Gone, or hidden with its account by somebody else: the lists behind this screen still name it.
       if (now.error is NotFoundFailure && before?.error is! NotFoundFailure) {
-        ref.read(transactionChangesProvider.notifier).gone(widget.id);
+        // Not while the providers are at it: the same answer may be loading the lists again right now.
+        scheduleMicrotask(() {
+          if (mounted) ref.read(transactionChangesProvider.notifier).gone(widget.id);
+        });
       }
     });
     final loaded = ref.watch(transactionProvider(widget.id));
@@ -144,7 +147,7 @@ class _TransactionPageState extends ConsumerState<_TransactionPage> {
     final status = statusName(strings, entry.status);
     return [
       if (stale) OfflineNotice(onRetry: () => unawaited(_reload())),
-      if (entry.heldBy case final reason?) ...[
+      if (entry.heldBy case final reason? when !entry.isCancelled) ...[
         NoticeCard(key: const Key('entry-held'), icon: LucideIcons.link, message: reason),
         const SectionGap(),
       ],

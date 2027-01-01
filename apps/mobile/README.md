@@ -86,6 +86,7 @@ user picks another) and `LOCK_MAX_ATTEMPTS` (wrong PINs before the user is signe
      firstStep: (_) => const FirstBalancesScreen(),                 // rarely: what a new workspace fills in first
      welcome: (_) => const WelcomeScreen(),                         // rarely: the first page without a workspace
      onStart: (ref) => ref.read(oldReportsProvider),                // rarely: what an earlier run left on the phone
+     onReturn: (ref) => ref.invalidate(notificationsProvider),      // rarely: what changed while the app was away
    );
    ```
 
@@ -107,6 +108,10 @@ there. It is for cleaning up what an earlier run may have left on the phone, and
 its own screens (`transactions` gives accounts and contacts their links, so that neither imports it). It calls no API and
 shows nothing. `attachments` deletes with it the files it gave to other apps. `notifications` starts what waits for no screen: push
 on this phone, and opening what a tapped push is about once somebody is signed in and the app lock is open.
+
+`onReturn` runs when somebody signed in comes back to the app, at most once in five minutes and never while something
+typed is not saved. It loads again what may have changed elsewhere. The capabilities load again without it, and so does
+what follows `transactionChangesProvider`, such as most lists of the home page.
 
 Settings rows and header actions are not named by the capabilities: they show to every member who holds their
 `permission`, or to everybody without one. The API leaves a permission in the capabilities when its module is off;

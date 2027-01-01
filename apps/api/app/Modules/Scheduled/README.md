@@ -59,5 +59,5 @@ account. Everybody else who wants those holds the account first, which is locked
 
 ## Later
 
-Loans with interest, gam'eya, card instalments, early settlement, projects and cost centers on an
-item, an item in another currency than its account, and the mobile screens.
+Loans with interest, gam'eya, card instalments, early settlement, projects and cost centers on an item, and an item in
+another currency than its account.

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/features/projects/projects_feature.dart' show duration;
 import 'package:malyaty/features/time_tracking/presentation/time_form_screen.dart' show changeTime;
+import 'package:malyaty/features/time_tracking/presentation/time_providers.dart' show lastProjectProvider;
 import 'package:malyaty/features/time_tracking/time_tracking_feature.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -86,6 +87,22 @@ void main() {
     addTime(tester.element(find.byType(Scaffold).first)).ignore();
     await tester.pumpAndSettle();
     expect(inside('time-project', 'منى، كل شهر'), findsOneWidget);
+  });
+
+  testWidgets('an answer after a switch of the workspace leaves no project behind there', (tester) async {
+    final h = await add(tester);
+    await choose(tester, 'talks');
+    await fill(tester, 'time-hours', '1');
+    final answer = Completer<http.Response>();
+    h.api.on(create, (_) => answer.future);
+    await tester.tap(byKey('time-save'));
+    await tester.pump();
+    h.switchWorkspace('01WSSHOP');
+    await tester.pumpAndSettle();
+    answer.complete(FakeApi.jsonResponse({'data': h.times.first}, 201));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lastProjectProvider).value, isNull);
+    expect(h.kept, isNot(contains('time.last_project')));
   });
 
   testWidgets('a project of last time that is gone is not offered', (tester) async {

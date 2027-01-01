@@ -5,13 +5,13 @@ import '../features/accounts/accounts_feature.dart';
 import '../features/contacts/contacts_feature.dart';
 import '../features/transactions/transactions_feature.dart';
 import '../features/reports/reports_feature.dart';
-import '../features/ai/ai_feature.dart';
-import '../features/assistant/assistant_feature.dart';
-import '../features/onboarding/onboarding_feature.dart';
 import '../features/projects/projects_feature.dart';
 import '../features/time_tracking/time_tracking_feature.dart';
 import '../features/invoicing/invoicing_feature.dart';
 import '../features/scheduled/scheduled_feature.dart';
+import '../features/ai/ai_feature.dart';
+import '../features/assistant/assistant_feature.dart';
+import '../features/onboarding/onboarding_feature.dart';
 import '../features/notifications/notifications_feature.dart';
 import 'feature.dart';
 
@@ -36,12 +36,12 @@ final List<Feature> featureRegistry = [
   contactsFeature,
   transactionsFeature,
   reportsFeature,
-  aiFeature,
-  assistantFeature,
-  onboardingFeature,
   projectsFeature,
   timeTrackingFeature,
   invoicingFeature,
   scheduledFeature,
+  aiFeature,
+  assistantFeature,
+  onboardingFeature,
   notificationsFeature,
 ];

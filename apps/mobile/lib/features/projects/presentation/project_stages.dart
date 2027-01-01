@@ -71,7 +71,8 @@ class _ProjectStagesState extends ConsumerState<ProjectStages> {
       if (mounted &&
           isLost(failure) &&
           await _isNow(stage.id, isDone ? MilestoneStatus.due : MilestoneStatus.planned)) {
-        // It is as it was wanted, by this or by somebody else.
+        // It is as it was wanted, by this or by somebody else. What is asked for after it is undone is something new.
+        _once.remove(stage.id);
         if (isHere()) messages.say(done);
       } else if (mounted && isPageOpen(context)) {
         setState(() => _refused = (id: stage.id, error: failure));

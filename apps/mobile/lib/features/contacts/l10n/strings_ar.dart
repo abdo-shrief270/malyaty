@@ -6,6 +6,7 @@ const Map<String, String> contactsAr = {
   'home.widget.dues_receivable': 'لك عند الناس',
   'home.widget.dues_payable': 'عليك للناس',
   'modules.dues.name': 'لك وعليك',
+  'modules.dues.description': 'ما لك عند الناس وما عليك لهم.',
 
   // The list of contacts
   'contacts.filter': 'ماذا تعرض القائمة',

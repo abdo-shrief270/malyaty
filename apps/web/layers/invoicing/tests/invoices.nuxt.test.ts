@@ -103,7 +103,7 @@ describe('sending', () => {
   it('says what happens before it does, and emails it', async () => {
     const api = verified()
     const view = await openPage(send, api)
-    expect(bare(view.text('what-happens'))).toBe('It gets its number and its date now, and EGP 4,800 is added to what منى عادل owes you. After that it can be cancelled, but not changed.')
+    expect(bare(view.text('what-happens'))).toBe('It gets its number and its date now, and منى عادل owes you EGP 4,800 for it. After that it can be cancelled, but not changed.')
     expect(bare(view.text('sheet'))).toMatch(/INV-0013.*December 22, 2026.*January 5, 2027/)
     expect(view.field('message')).toBe('Hello,\nHere is the invoice for A small shop.\nThank you, Abdo')
     await view.submit('send-form')
@@ -130,6 +130,11 @@ describe('sending', () => {
     expect(api.calls('POST', `/invoices/${ids.draft}/issue`)).toHaveLength(1)
     expect(api.calls('POST', `/invoices/${ids.draft}/send`)).toHaveLength(0)
     expect(bare(view.text('invoice-ready'))).toContain('INV-0013 is ready.')
+    // Cancelled, it is not for sending any more.
+    await view.press('invoice-more')
+    await view.inDialog('confirm')
+    expect(bare(view.text('invoice-hero'))).toContain('Cancelled.')
+    expect(view.has('invoice-ready')).toBe(false)
   })
 
   it('needs the own email address of the sender confirmed first', async () => {

@@ -180,7 +180,7 @@
       "copy": "Send me a copy",
       "email": "Send by email",
       "myself": "I will send it myself",
-      "what_happens": "It gets its number and its date now, and {amount} is added to what {name} owes you. After that it can be cancelled, but not changed.",
+      "what_happens": "It gets its number and its date now, and {name} owes you {amount} for it. After that it can be cancelled, but not changed.",
       "sent": "{number} is on its way to {to}.",
       "ready": "{number} is ready. Save the PDF and send it to your client.",
       "open_pdf": "Open the PDF",
@@ -337,7 +337,7 @@
     "actions": {
       "invoice": {
         "created": "Wrote an invoice",
-        "updated": "Changed a draft invoice",
+        "updated": "Changed an invoice",
         "deleted": "Deleted a draft invoice",
         "issued": "Made an invoice count",
         "emailed": "Emailed an invoice",

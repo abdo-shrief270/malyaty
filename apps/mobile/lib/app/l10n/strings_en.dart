@@ -478,6 +478,9 @@ const Map<String, String> stringsEn = {
   'modules.calendar.description': 'What you pay and receive, on one calendar.',
   'modules.zakat.name': 'Zakat',
   'modules.zakat.description': 'Work out zakat on your savings and gold.',
+  'modules.ai.name': 'Claude',
+  'modules.ai.description':
+      'Claude reads what you type, answers questions about your money and prepares entries for you to approve.',
   'modules.ai_entry.name': 'Smart entry',
   'modules.ai_entry.description': 'Add a transaction from a receipt photo, a sentence or your voice.',
   'modules.assistant.name': 'Claude',

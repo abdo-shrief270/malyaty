@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:malyaty/features/invoicing/invoicing_feature.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
 
@@ -122,6 +126,48 @@ void main() {
       expect(byKey('invoice-i3'), findsNothing);
     });
 
+    for (final (status, code, says) in [
+      (200, '', 'invoices.one.cancel.done'),
+      (409, 'invoice_is_void', 'leave.not_saved'),
+      (502, 'bad_gateway', 'invoices.lost.change'),
+    ]) {
+      testWidgets('cancelling that is answered with $status after the page was left says how it went', (tester) async {
+        final app = await open(tester, 'i1');
+        final answer = Completer<http.Response>();
+        app.api.on('POST /invoices/i1/void', (_) => answer.future);
+        await scrollTo(tester, byKey('invoice-cancel'));
+        await tester.tap(byKey('invoice-cancel'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(t('invoices.one.cancel.action')).last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(byKey('invoice-hero'), findsNothing);
+        answer.complete(status == 200 ? app.answer('i1') : FakeApi.error(status, code, 'No.'));
+        await tester.pumpAndSettle();
+        final words = t(
+          says,
+          params: {'number': '\u2068INV-0012\u2069', 'reason': t('invoices.error.invoice_is_void')},
+        );
+        expect(find.text(words), findsOneWidget);
+      });
+    }
+
+    testWidgets('who cannot change a payment is not led to them', (tester) async {
+      await open(tester, 'i2', app: InvoicesHarness(permissions: seeingRights));
+      await scrollTo(tester, byKey('invoice-payments'));
+      expect(byKey('payment-p1'), findsOneWidget);
+      expect(find.text(t('invoices.one.payments.change')), findsNothing);
+    });
+
+    testWidgets('who can is', (tester) async {
+      await open(tester, 'i2');
+      await scrollTo(tester, byKey('invoice-payments'));
+      expect(find.text(t('invoices.one.payments.change')), findsOneWidget);
+    });
+
     testWidgets('one that is gone says so, and the list drops it', (tester) async {
       final app = InvoicesHarness();
       await app.openInvoiceList(tester, small: false);
@@ -211,6 +257,28 @@ void main() {
       expect(byKey('invoice-ready'), findsOneWidget);
       await tapKey(tester, 'ready-pdf');
       expect(app.opener.opened.single.name, 'INV-0013.pdf');
+      // Cancelled, it is not for sending any more.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, byKey('invoice-cancel'));
+      await tapKey(tester, 'invoice-cancel');
+      await tester.tap(find.text(t('invoices.one.cancel.action')).last);
+      await tester.pumpAndSettle();
+      expect(app.api.sent('POST /invoices/i3/void'), hasLength(1));
+      expect(byKey('invoice-ready'), findsNothing);
+    });
+
+    testWidgets('the message is written in the direction of the invoice, not of the app', (tester) async {
+      for (final (id, language, direction) in [('i3', 'en', TextDirection.ltr), ('i3', 'ar', TextDirection.rtl)]) {
+        final app = InvoicesHarness(language: language == 'en' ? 'ar' : 'en')
+          ..invoices = [invoiceJson(id, status: 'draft', language: language)];
+        await open(tester, id, app: app);
+        await tapKey(tester, 'invoice-send');
+        await scrollTo(tester, byKey('send-message'));
+        final field = find.descendant(of: byKey('send-message'), matching: find.byType(TextField));
+        expect(tester.widget<TextField>(field).textDirection, direction);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     });
 
     testWidgets('again: the one that is out opens as a PDF by hand, and gets no second number', (tester) async {

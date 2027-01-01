@@ -261,7 +261,7 @@ abstract class _FeedLoader<T> extends AsyncNotifier<Owned<Feed<T>>> with _KeepsR
     final session = ref.read(sessionProvider.notifier);
     final name = cacheName == null ? null : '$cacheName.$userId.$workspaceId';
     void keep(Json json) {
-      if (name != null && session.isUser(userId)) unawaited(cache.write(name, json));
+      if (name != null && load == _load && session.isUser(userId)) unawaited(cache.write(name, json));
     }
 
     try {
@@ -567,7 +567,7 @@ class UpcomingLoader extends AsyncNotifier<Owned<Upcoming>> with _KeepsRefusal<U
     final session = ref.read(sessionProvider.notifier);
     final name = 'scheduled.upcoming.$userId.$workspaceId';
     void keep(Json json) {
-      if (session.isUser(userId)) unawaited(cache.write(name, json));
+      if (load == _load && session.isUser(userId)) unawaited(cache.write(name, json));
     }
 
     try {

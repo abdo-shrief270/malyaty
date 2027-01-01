@@ -337,6 +337,8 @@ class _SendPageState extends ConsumerState<_SendPage> {
         key: const Key('send-message'),
         controller: _message,
         label: context.t('invoices.send.message'),
+        // It is written to the client, in the language of the invoice.
+        direction: invoice.language == InvoiceLanguage.ar ? TextDirection.rtl : TextDirection.ltr,
         lines: 3,
         maxLength: 1000,
         error: partError(_error, 'message'),
