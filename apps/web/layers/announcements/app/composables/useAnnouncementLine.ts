@@ -89,7 +89,8 @@ export function useAnnouncementLine() {
   }
 
   return {
-    shown: computed(() => state.value.shown),
+    // Nuxt may have emptied its state.
+    shown: computed(() => state.value?.shown ?? null),
     isActing,
     ask,
     turnPage,
