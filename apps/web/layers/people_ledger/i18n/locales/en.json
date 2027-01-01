@@ -110,6 +110,10 @@
       },
       "no_account": "None: no balance changed",
       "hidden": "An account you cannot see",
+      "moved": {
+        "lent": "{amount} left the account when it was recorded. The amount owed was changed later, and the balance stayed as it was.",
+        "borrowed": "{amount} came into the account when it was recorded. The amount owed was changed later, and the balance stayed as it was."
+      },
       "cancel": {
         "action": "Cancel this loan",
         "title": "Cancel this loan?",

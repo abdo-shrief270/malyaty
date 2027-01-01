@@ -8,12 +8,14 @@ import type { ContactSummary, Due, DueDirection, DueInput } from '../types/conta
 //
 //   contact, direction   what a new one starts with
 //   uploads              files for a new one; the page sends them after `saved`
+//   recorded             a loan that moved money in an account, which keeps what its transaction says
 //   reload               gets the newest version into `due`: asked for when a change got no answer or was refused
-const props = withDefaults(defineProps<{ due?: Due | null; contact?: ContactSummary | null; direction?: DueDirection | null; uploads?: AttachmentUploads; reload?: () => Promise<void> }>(), {
+const props = withDefaults(defineProps<{ due?: Due | null; contact?: ContactSummary | null; direction?: DueDirection | null; uploads?: AttachmentUploads; recorded?: boolean; reload?: () => Promise<void> }>(), {
   due: null,
   contact: null,
   direction: null,
   uploads: undefined,
+  recorded: false,
   reload: undefined,
 })
 const emit = defineEmits<{ saved: [due: Due]; cancel: [] }>()
@@ -47,8 +49,8 @@ const saved = ref(false)
 
 /** Paid of it, or waiting to be. */
 const taken = computed(() => (props.due ? takenOf(props.due) : null))
-/** What a payment was about stays. */
-const isFixed = computed(() => !!taken.value?.amount)
+/** What a payment or the transaction of a loan was about stays. */
+const isFixed = computed(() => props.recorded || !!taken.value?.amount)
 
 watch(
   () => props.due,
@@ -183,7 +185,7 @@ const isAlone = computed(() => capabilities.value?.workspace.type === 'personal'
 <template>
   <form ref="element" class="flex max-w-xl flex-col gap-5" novalidate autocomplete="off" data-testid="due-form" @submit.prevent="save">
     <p v-if="!isAlone" class="text-body text-muted" data-testid="due-shared">{{ t('dues.form.shared') }}</p>
-    <UiNotice v-if="isFixed" data-testid="due-fixed">{{ t('dues.form.fixed') }}</UiNotice>
+    <UiNotice v-if="isFixed" data-testid="due-fixed">{{ t(recorded ? 'dues.form.recorded_loan' : 'dues.form.fixed') }}</UiNotice>
 
     <fieldset :disabled="isFixed" :data-invalid="problem('direction', 'direction') ? '' : undefined" :aria-describedby="problem('direction', 'direction') ? `${id}-direction` : undefined">
       <legend class="mb-1.5 text-body font-semibold text-ink">{{ t('dues.form.direction') }} <span aria-hidden="true" class="text-danger">*</span></legend>

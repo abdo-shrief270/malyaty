@@ -292,6 +292,7 @@ describe('one loan', () => {
     expect(view.get('loan-edit').attributes('href')).toBe(`/en/app/dues/${ids.lent}/edit`)
     // Something is paid back: it says why it stays.
     expect(view.has('loan-undo')).toBe(false)
+    expect(view.has('loan-moved')).toBe(false)
     expect(view.text('why-not')).toContain('something was paid back')
   })
 
@@ -306,6 +307,36 @@ describe('one loan', () => {
     const view = await openPage(of(ids.lent), api)
     expect(view.text('loan-account')).toContain('An account you cannot see')
     expect(view.text('why-not')).toContain('Ask the person who recorded it')
+  })
+
+  const edit = (id: string) => `/en/app/dues/${id}/edit`
+  const changed = () => {
+    const api = unpaid()
+    api.contactsApi.dues = api.contactsApi.dues.map((due) => (due.id === ids.lent ? { ...due, amount: egp(600_000), remaining: egp(600_000) } : due))
+    return api
+  }
+
+  it('says that a new amount changes what is owed and no balance, and keeps the rest', async () => {
+    const api = unpaid()
+    const view = await openPage(edit(ids.lent), api)
+    expect(view.text('due-fixed')).toContain('the transaction and the balance of the account stay as they are')
+    expect(view.get('contact-picker').attributes('disabled')).toBeDefined()
+    await view.fill({ amount: '6,000' })
+    await view.submit('due-form')
+    expect(api.calls('PATCH', `/dues/${ids.lent}`)[0]!.body).toEqual({ amount: egp(600_000) })
+  })
+
+  it('says nothing of an account in the form of an old loan', async () => {
+    const view = await openPage(edit(ids.borrowed), new PeopleApi())
+    expect(view.has('due-form')).toBe(true)
+    expect(view.wrapper.text()).not.toContain('recorded in an account')
+  })
+
+  it('shows what moved when the amount was changed later, until that is cancelled', async () => {
+    const view = await openPage(of(ids.lent), changed())
+    expect(view.text('loan-moved')).toBe('EGP 5,000 left the account when it was recorded. The amount owed was changed later, and the balance stayed as it was.')
+    await confirm(view)
+    expect(view.has('loan-moved')).toBe(false)
   })
 
   it('is cancelled after asking', async () => {
