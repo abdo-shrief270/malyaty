@@ -86,5 +86,5 @@ account. Everybody else who wants those holds the account first, which is locked
 
 ## Later
 
-Reminders before the day, projects and cost centers on an item, an item in another currency than its account, a rate that changes during a loan, and the
-mobile screens.
+Reminders before the day, projects and cost centers on an item, an item in another currency than its account, and a rate that
+changes during a loan.

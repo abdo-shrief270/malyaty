@@ -4,6 +4,7 @@ namespace App\Modules\Assistant\Tools;
 
 use App\Modules\Assistant\Support\Card;
 use App\Modules\Assistant\Support\InnerApi;
+use App\Modules\Assistant\Support\Refusal;
 use App\Modules\Assistant\Support\ToolInput;
 
 final class SettleDue extends WriteTool
@@ -14,6 +15,9 @@ final class SettleDue extends WriteTool
         'milestone' => ['open' => 'due', 'partial' => 'due', 'settled' => 'paid'],
     ];
 
+    /** Money that only comes back, in a category of the API's that no report counts. With another one it would be income or spending. */
+    private const array PAID_BACK = ['loan', 'shared_expense'];
+
     public function name(): string
     {
         return 'settle_due';
@@ -21,7 +25,7 @@ final class SettleDue extends WriteTool
 
     public function description(): string
     {
-        return 'Prepares the payment, whole or in part, of money that was owed. It records the income or expense too, so do not call `record_transaction` for it.';
+        return 'Prepares the payment, whole or in part, of money that was owed. It records the money in the account too, so do not call `record_transaction` for it. What is paid back of a loan or a shared cost counts as neither income nor spending.';
     }
 
     protected function permissions(): array
@@ -36,7 +40,7 @@ final class SettleDue extends WriteTool
             'account_id' => self::text('The account it was paid into or from.'),
             'amount' => self::amount('How much of it was paid, in the currency of what is owed. All that is left when left out.'),
             'paid' => self::amount('What arrived in or left the account, in its currency. Only when that is another currency and the user says it.'),
-            'category_id' => self::text('The category that fits, of the kind `income` for a receivable and `expense` for a payable.'),
+            'category_id' => self::text('The category that fits, of the kind `income` for a receivable and `expense` for a payable. Never for a `loan` or a `shared_expense`: the app has one for these.'),
             'date' => self::day('The day it was paid. Today when left out.'),
             'attach_photo' => ReceiptPhoto::field(),
         ];
@@ -56,6 +60,10 @@ final class SettleDue extends WriteTool
     {
         $path = 'dues/'.$input->id('due_id');
         $before = $api->get($path)['data'];
+        $isPaidBack = in_array($before['kind'], self::PAID_BACK, true);
+        if ($isPaidBack && $input->has('category_id')) {
+            throw Refusal::input('This is money that is paid back, which is neither income nor spending. Leave `category_id` out.');
+        }
         $account = $api->get('accounts/'.$input->id('account_id'))['data'];
         $after = $api->ask('POST', $path.'/settle', [
             'account_id' => $account['id'],
@@ -78,11 +86,17 @@ final class SettleDue extends WriteTool
             ->row('category', TransactionCards::categories($transaction))
             ->row('date', $transaction['occurred_on'], 'date')
             ->row('still_owed', $rest['amount'] === 0 ? null : $rest, 'money')
+            // The transaction is hidden with its account. That so much was paid on that day is not.
+            ->row('visibility', $transaction['visibility'] === 'private' ? 'paid_only' : null, 'choice')
             ->row('status', $transaction['status'] === 'posted' ? null : $transaction['status'], 'choice')
             ->links('due', $after['id']);
         $follower = self::FOLLOWERS[$before['kind']] ?? null;
         if ($follower !== null) {
             $card->change("status_of_{$before['kind']}", $follower[$before['status']] ?? null, $follower[$after['status']] ?? null, 'choice');
+        }
+
+        if ($isPaidBack) {
+            $card->note($isIn ? 'paid_back_to_me' : 'paid_back_by_me');
         }
 
         return ReceiptPhoto::attach($card, $input, $api, $transaction['id']);

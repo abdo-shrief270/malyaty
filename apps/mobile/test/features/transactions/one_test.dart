@@ -129,6 +129,19 @@ void main() {
     expect(inside('entry-held', 'سداد لمبلغ لك.'), findsOneWidget);
   });
 
+  testWidgets('once it is cancelled, nothing says how to', (tester) async {
+    await open(
+      tester,
+      'e1',
+      prepare: (h) => h.change('e1', {
+        'status': 'void',
+        'in_use_by': {'module': 'dues', 'message': 'ألغِها أولًا.'},
+      }),
+    );
+    expect(find.text(t('transactions.status.cancelled')), findsOneWidget);
+    expect(byKey('entry-held'), findsNothing);
+  });
+
   testWidgets('recording it moves it out of waiting and loads the balances again', (tester) async {
     final h = await open(tester, 'e3');
     expect(find.text(t('transactions.not_counted')), findsOneWidget);

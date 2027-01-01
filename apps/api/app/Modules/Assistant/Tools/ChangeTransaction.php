@@ -52,6 +52,9 @@ final class ChangeTransaction extends WriteTool
     {
         $path = 'transactions/'.$input->id('transaction_id');
         $before = $api->get($path)['data'];
+        if (($before['in_use_by']['module'] ?? null) === 'shared_expenses' && ($input->has('amount') || $input->has('account_id') || $input->has('category_id'))) {
+            throw Refusal::input('It is shared with others. The category of the user\'s part is changed with `split_expense`: `list_shared_expenses` finds the split with this `transaction_id`. Its amount and account stay until the split is removed.');
+        }
         $changes = $input->only('description', 'contact_id', 'account_id');
         if ($input->has('date')) {
             $changes['occurred_on'] = $input->text('date');

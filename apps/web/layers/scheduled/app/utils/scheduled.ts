@@ -1,4 +1,4 @@
-import type { ConfirmInput, ScheduledDirection, ScheduledFrequency, ScheduledItem, ScheduledOccurrence, ScheduleInput, SimpleKind } from '../types/scheduled'
+import type { ConfirmInput, ScheduledDirection, ScheduledFrequency, ScheduledItem, ScheduledOccurrence, ScheduleInput, SchedulePreview, SimpleKind } from '../types/scheduled'
 
 /** What simply repeats and the way its money goes, in the order of the form. What is paid in parts is in schedule-plan.ts. */
 export const scheduledKinds = { recurring_expense: 'outflow', subscription: 'outflow', variable_bill: 'outflow', salary: 'inflow', recurring_income: 'inflow' } as const satisfies Record<SimpleKind, ScheduledDirection>
@@ -47,3 +47,30 @@ export const isSameRhythm = (item: ScheduledItem, schedule: Rhythm & { day: stri
 
 /** What a payment takes off a loan or off instalments: it stays when another amount is paid, and the rest is interest or the fee of the bank. */
 export const fixedPartOf = (occurrence: ScheduledOccurrence): Money | null => (occurrence.item.kind === 'gameya' ? null : occurrence.principal)
+
+/** How many days of a plan come before `day`, which is one of them. */
+export function numberOf({ frequency, interval, starts_on }: Pick<ScheduleInput, 'frequency' | 'interval' | 'starts_on'>, day: string): number {
+  const [from, to] = [new Date(`${starts_on}T00:00:00Z`), new Date(`${day}T00:00:00Z`)]
+  const days = Math.round((to.getTime() - from.getTime()) / 86_400_000)
+  const months = (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth()
+  const steps = { custom: days, weekly: days / 7, monthly: months, quarterly: months / 3, yearly: months / 12 }[frequency]
+  return Math.floor(steps / interval)
+}
+
+/**
+ * What is still to come of an item that keeps its days. The API counts from the very first day, and names every day from
+ * today on, also those that were recorded ahead. Null when it cannot be told.
+ */
+export function restOf(preview: SchedulePreview, plan: ScheduledItem['schedule']): SchedulePreview | null {
+  const { continues_on: next, last_on: before } = plan
+  const isLeft = (day: string): boolean => (next ? day >= next : !before || day > before)
+  const left = preview.days.filter(isLeft)
+  if (!left.length && preview.days.length && (!preview.last_on || isLeft(preview.last_on))) {
+    // There are more than the answer names.
+    if (!next) return null
+    left.push(next)
+  }
+  const [first] = left
+  if (!first) return { days: [], count: null, last_on: null }
+  return { days: left, count: preview.count === null ? null : preview.count - numberOf(plan, first), last_on: preview.last_on }
+}

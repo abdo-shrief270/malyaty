@@ -38,6 +38,21 @@ void main() {
     expect(capabilities.limits['members']!.limit, isNull);
   });
 
+  test('a role keeps the permissions of a module that is off, but they are worth nothing', () {
+    bool canWhen(String? state) => Capabilities.fromJson({
+      ...capabilitiesJson(permissions: ['time_tracking.create']),
+      'modules': {
+        if (state != null) 'time_tracking': {'state': state},
+      },
+    }).can('time_tracking.create');
+    expect(canWhen('enabled'), isTrue);
+    // Hidden by this member only: it works.
+    expect(canWhen('hidden'), isTrue);
+    expect(canWhen(null), isTrue);
+    expect(canWhen('available'), isFalse);
+    expect(canWhen('unavailable'), isFalse);
+  });
+
   test('does not fall over missing or unexpected values', () {
     final empty = Capabilities.fromJson(const {});
     expect(empty.nav, isEmpty);
