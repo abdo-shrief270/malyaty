@@ -15,11 +15,15 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
+ * @phpstan-import-type ItemData from ItemInput
+ *
  * Changes what has not been recorded yet. Transactions stay as they are, also one that waits.
  *
  * A new schedule takes the place of the old one from its first day on: what was planned from today on goes, and what was
  * recorded or is overdue stays. One with the first day and the rhythm of the old one only ends at another time: it still counts
  * from that first day, so the 31st stays the 31st.
+ *
+ * What is paid in parts is made anew with other terms, and only while nothing happened to any of its payments.
  */
 final class UpdateScheduledItem
 {
@@ -31,7 +35,7 @@ final class UpdateScheduledItem
     ) {}
 
     /**
-     * @param  array{kind?: string, title?: string, amount?: Money, account_id?: string, category_id?: string|null, contact_id?: string|null, posting_mode?: string, schedule?: array{frequency: string, interval?: int, starts_on: string, ends_on?: string|null, total_occurrences?: int|null}}  $data  only what changes
+     * @param  ItemData  $data  only what changes
      */
     public function handle(ScheduledItem $item, array $data): ScheduledItem
     {
@@ -46,7 +50,10 @@ final class UpdateScheduledItem
                 throw Refused::conflict('scheduled_item_changed');
             }
 
-            if (isset($data['schedule'])) {
+            $waitsUntil = null;
+            if ($item->isPaidInParts() && array_intersect_key($data, array_flip(ItemInput::TERMS)) !== []) {
+                $waitsUntil = $this->startAnew($item);
+            } elseif (isset($data['schedule'])) {
                 $this->clearTheWay($item, $read->schedule());
             }
             if ($read->isPrivate() && ! $item->isPrivate()) {
@@ -57,12 +64,28 @@ final class UpdateScheduledItem
             $this->log($item);
             $item->save();
             // Also when only the title is another: what could not be recorded is tried again.
-            $item->occurrences()->unrecorded()->update(['amount' => $item->amount->amount, 'currency' => $item->currency, 'problem' => null, 'tried_on' => null]);
+            $item->occurrences()->unrecorded()->update(['problem' => null, 'tried_on' => null, ...$item->isPaidInParts() ? [] : ['amount' => $item->amount->amount, 'currency' => $item->currency]]);
             $this->book->bringUpToDate($item);
+            if ($waitsUntil !== null) {
+                $item->occurrences()->where('due_on', '<=', $waitsUntil)->update(['needs_person' => true]);
+            }
             ProcessScheduled::dispatch($item->workspace_id, $item->id)->afterCommit();
 
             return $item;
         });
+    }
+
+    /** @return string|null up to which day a person decides: somebody took a payment back, and it is not recorded by itself again */
+    private function startAnew(ScheduledItem $item): ?string
+    {
+        if ($item->occurrences()->recorded()->exists()) {
+            throw Refused::conflict('terms_are_fixed');
+        }
+        $waitsUntil = $item->occurrences()->where('needs_person', true)->max('due_on');
+        $item->occurrences()->delete();
+        $item->generated_until = Schedule::BEFORE_ALL;
+
+        return $waitsUntil;
     }
 
     private function clearTheWay(ScheduledItem $item, Schedule $before): void

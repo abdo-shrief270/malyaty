@@ -19,7 +19,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $workspace_id
  * @property string $scheduled_item_id
  * @property string $due_on Y-m-d
+ * @property string $direction that of the item, but the turn of a gam'eya comes in
  * @property Money $amount what was planned
+ * @property Money|null $principal what it takes off a plan
+ * @property Money|null $interest of a loan, or the fee of a card, in `amount` on top of the principal
+ * @property string|null $settled_with_id the occurrence that paid all that was left, this one included
  * @property string $currency
  * @property string $status
  * @property string|null $transaction_id
@@ -50,7 +54,7 @@ class ScheduledOccurrence extends Model
      */
     protected function casts(): array
     {
-        return ['amount' => MoneyCast::class.':amount', 'needs_person' => 'boolean'];
+        return ['amount' => MoneyCast::class.':amount', 'principal' => MoneyCast::class, 'interest' => MoneyCast::class, 'needs_person' => 'boolean'];
     }
 
     /**
@@ -105,6 +109,16 @@ class ScheduledOccurrence extends Model
     public function scopeUnrecorded(Builder $query): void
     {
         $query->where($this->qualifyColumn('status'), self::OPEN)->whereNull($this->qualifyColumn('transaction_id'));
+    }
+
+    /**
+     * Something happened to it: it is posted, waits as a transaction, or is skipped.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeRecorded(Builder $query): void
+    {
+        $query->where(fn (Builder $any) => $any->where($this->qualifyColumn('status'), '<>', self::OPEN)->orWhereNotNull($this->qualifyColumn('transaction_id')));
     }
 
     /**

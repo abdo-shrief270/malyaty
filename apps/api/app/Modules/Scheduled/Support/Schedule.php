@@ -19,6 +19,9 @@ final readonly class Schedule
 
     public const string LAST_DAY = '2200-12-31';
 
+    /** Earlier than any day here. */
+    public const string BEFORE_ALL = '0001-01-01';
+
     private const array MONTHS = ['monthly' => 1, 'quarterly' => 3, 'yearly' => 12];
 
     /**
@@ -101,6 +104,16 @@ final readonly class Schedule
     public function count(): ?int
     {
         return $this->total ?? ($this->endsOn === null ? null : $this->firstAfter($this->endsOn));
+    }
+
+    /**
+     * What part of a year lies between two days, as interest counts it: 12 months, 52 weeks, 365 days.
+     *
+     * @return array{int, int} numerator and denominator
+     */
+    public function partOfYear(): array
+    {
+        return isset(self::MONTHS[$this->frequency]) ? [self::MONTHS[$this->frequency] * $this->interval, 12] : [$this->interval, $this->frequency === 'weekly' ? 52 : 365];
     }
 
     /** The number of the first day after this one. */

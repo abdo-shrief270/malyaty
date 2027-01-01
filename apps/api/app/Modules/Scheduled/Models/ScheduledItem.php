@@ -11,6 +11,7 @@ use App\Modules\Kernel\Concerns\HasVisibility;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Money\MoneyCast;
 use App\Modules\Scheduled\Support\Schedule;
+use App\Modules\Transactions\Models\Transaction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -46,6 +47,12 @@ use Illuminate\Support\Carbon;
  * @property string $visibility
  * @property string|null $owner_user_id
  * @property string|null $created_by
+ * @property Money|null $total of what is paid in parts, without interest and fee: the principal of a loan, else all payments together
+ * @property numeric-string|null $annual_rate percent, of a loan
+ * @property string|null $rate_method
+ * @property int $paid_before how many payments were made before the app was used
+ * @property int|null $turn of a gam'eya, counted with `paid_before`
+ * @property Money|null $fee of instalments on a card, with the first payment
  * @property Carbon $created_at
  * @property-read Account $account
  * @property-read Category|null $category
@@ -61,13 +68,31 @@ class ScheduledItem extends Model
 
     public const string VARIABLE_BILL = 'variable_bill';
 
-    /** Every kind and the way its money goes. */
+    public const string LOAN = 'loan';
+
+    public const string INSTALLMENT = 'installment';
+
+    public const string CARD_INSTALLMENT = 'card_installment';
+
+    public const string GAMEYA = 'gameya';
+
+    /** What is paid in parts: it has terms, an end, and all of its days at once. See Support\Plan. */
+    public const array PLANS = [self::LOAN, self::INSTALLMENT, self::CARD_INSTALLMENT, self::GAMEYA];
+
+    /** Of those, what is owed. A gam'eya is saving. */
+    public const array DEBTS = [self::LOAN, self::INSTALLMENT, self::CARD_INSTALLMENT];
+
+    /** Every kind and the way its money goes. A loan is either: this is what it is when nothing is said. */
     public const array KINDS = [
         'salary' => self::INFLOW,
         'recurring_income' => self::INFLOW,
         'recurring_expense' => self::OUTFLOW,
         'subscription' => self::OUTFLOW,
         self::VARIABLE_BILL => self::OUTFLOW,
+        self::LOAN => self::OUTFLOW,
+        self::INSTALLMENT => self::OUTFLOW,
+        self::CARD_INSTALLMENT => self::OUTFLOW,
+        self::GAMEYA => self::OUTFLOW,
     ];
 
     public const string AUTO = 'auto';
@@ -84,18 +109,21 @@ class ScheduledItem extends Model
 
     public const int MAX_TITLE = 150;
 
+    public const int MAX_AMOUNT = Transaction::MAX_AMOUNT;
+
     protected $guarded = [];
 
     protected $hidden = ['next_sort', 'generated_until', 'next_on'];
 
-    protected $attributes = ['status' => self::ACTIVE];
+    protected $attributes = ['status' => self::ACTIVE, 'paid_before' => 0];
 
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
-        return ['amount' => MoneyCast::class.':amount', 'interval' => 'integer', 'total_occurrences' => 'integer'];
+        return ['amount' => MoneyCast::class.':amount', 'interval' => 'integer', 'total_occurrences' => 'integer',
+            'total' => MoneyCast::class, 'fee' => MoneyCast::class, 'paid_before' => 'integer', 'turn' => 'integer'];
     }
 
     /**
@@ -136,9 +164,36 @@ class ScheduledItem extends Model
         return $this->kind === self::VARIABLE_BILL;
     }
 
+    public function isPaidInParts(): bool
+    {
+        return in_array($this->kind, self::PLANS, true);
+    }
+
+    /** Whether the app records it in system categories, so that nobody chooses one: its money only changes hands. */
+    public function hasOwnCategories(): bool
+    {
+        return in_array($this->kind, [self::LOAN, self::GAMEYA], true);
+    }
+
     public function schedule(): Schedule
     {
         return new Schedule($this->frequency, $this->interval, $this->starts_on, $this->ends_on, $this->total_occurrences);
+    }
+
+    /**
+     * Reads with the items how far a plan is: `paid_count`, `left_amount` and `is_fixed`. They are terms of the item, so whoever
+     * sees it sees all of them, also when a payment came from an account of somebody else.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeWithProgress(Builder $query): void
+    {
+        $days = fn (): Builder => ScheduledOccurrence::query()->whereColumn('scheduled_item_id', 'scheduled_items.id');
+        $query->addSelect([
+            'paid_count' => $days()->whereNotNull('principal_amount')->where(fn (Builder $any) => $any->where('status', ScheduledOccurrence::POSTED)->orWhereNotNull('settled_with_id'))->selectRaw('count(*)'),
+            'left_amount' => $days()->where('status', ScheduledOccurrence::OPEN)->selectRaw('coalesce(sum(principal_amount), 0)::bigint'),
+            'is_fixed' => $days()->recorded()->selectRaw('count(*) > 0'),
+        ]);
     }
 
     /**
