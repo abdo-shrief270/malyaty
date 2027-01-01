@@ -142,6 +142,7 @@ describe('the phone calendar', () => {
     await view.press('feed-done')
     expect(wordsOf(view.wrapper)).not.toContain('secret')
     expect(words(view, 'feeds')).toContain('Malyaty money in and money out · without amounts · made 12 Jan 2027')
+    expect(words(view, 'feeds-password')).toBe('When you change your password, all of them stop working and you make new ones.')
   })
 
   it('asks for a name and for something to show', async () => {

@@ -12,7 +12,8 @@ const accounts = useAccounts()
 const { lowestText, missingText, day } = useForecastText()
 useHead({ title: () => t('forecast.title') })
 
-const canView = computed(() => can('forecast.view'))
+/** The numbers stand on the balances. */
+const canView = computed(() => can('forecast.view') && can('accounts.view'))
 const { filters } = useQueryFilters(['months', 'scenario'])
 const spans = ['3', '6', '12'] as const
 const months = computed(() => Number(oneOf(filters.months, spans) ?? '3'))

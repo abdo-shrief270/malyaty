@@ -19,7 +19,7 @@ export interface ScenarioDifference {
   lowest: Money
   end: Money
 }
-export type ScenarioIgnored = { index: number; reason: 'item_missing' | 'day_passed' | 'rate_missing' }[]
+export type ScenarioIgnored = { index: number; reason: 'item_missing' | 'day_passed' | 'rate_missing' | 'not_counted' }[]
 
 export interface ScenarioOutcome {
   lowest: ScenarioLowest

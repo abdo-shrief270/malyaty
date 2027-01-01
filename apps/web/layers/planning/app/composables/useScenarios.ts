@@ -12,7 +12,8 @@ export function useScenarios(chosenId: () => string, months: () => number) {
   const api = useWorkspaceApi()
   const { can } = useCapabilities()
 
-  const canView = computed(() => can('planning.view'))
+  // Each answer is the forecast, so it takes what that takes.
+  const canView = computed(() => can('planning.view') && can('forecast.view') && can('accounts.view'))
   const list = useRecord<Scenario[]>(async () => (canView.value ? (await api.get<ApiData<Scenario[]>>('/scenarios', { query: { months: months() } })).data : []))
   const chosen = computed(() => list.data.value?.find((scenario) => scenario.id === chosenId()) ?? null)
 

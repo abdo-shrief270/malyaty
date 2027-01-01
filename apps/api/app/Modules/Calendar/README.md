@@ -19,12 +19,14 @@ switch the calendar off together with it: a named exception to golden rule 5.
 - **The token only says which feed it is.** `Support\FeedAccess` asks each time whether the member who made it is active and may read the calendar, whether the
   user is not suspended and whether the module is on. The feed shows what they may see at that moment. Everything else is one and the same `404`.
 - **It goes with the membership** (`member_id`): who leaves and comes back makes a new one.
+- **It ends with a new password** and when the user is signed out everywhere, in all their workspaces (`Actions\EndFeeds`, told by `Auth\Events\AccessRevoked`).
 - **Amounts are off** unless the member asks for them, because the company that runs their calendar reads the feed.
 - **Support makes none** while it acts as a user: the address would outlast that.
 - **Events keep their UID**: an occurrence by its own id, also when it waits as a transaction or is recorded. They stand on the day that was planned. What is
   late for more than a month is not in it.
 - `Support\ICalendar` writes the text (RFC 5545). The same content on the same day is the same text, so that `ETag` works.
-- **The token in logs**: the application logs no paths. A proxy in front of it must not log those under `/api/v1/ics/`.
+- **The token in logs**: the application logs no paths, also when a feed fails. The Caddy of `infra/deploy` takes it out of its log. Any other proxy in front must not
+  log the paths under `/api/v1/ics/`.
 
 ## Lock order
 

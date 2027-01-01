@@ -2,7 +2,7 @@ import type { Money } from '~/types/api'
 
 // The shapes of /packages/contracts/openapi/forecast.yaml.
 
-export type ForecastGroup = 'income' | 'bills' | 'card' | 'gameya' | 'dues' | 'goals' | 'waiting'
+export type ForecastGroup = 'income' | 'bills' | 'card' | 'gameya' | 'loans' | 'dues' | 'goals' | 'waiting'
 
 /** Money that is expected to move on a day. */
 export interface ForecastMovement {
@@ -17,7 +17,9 @@ export interface ForecastMovement {
   kind: string
   title: string | null
   contact: { id: string; name: string } | null
+  /** Null when it is open, and for an account that was closed. */
   account_id: string | null
+  /** Of a card the id of its account, as in the page of the card. */
   record: { type: string; id: string }
   scheduled_item_id: string | null
   is_estimate: boolean
@@ -34,6 +36,8 @@ export interface SafeToSpend {
   until: { on: string; reason: 'income' | 'month_end'; title: string | null }
   days: number
   per_day: Money
+  /** Due and not confirmed, such as the salary on payday: not in `amount`. */
+  waiting_income: ForecastMovement[]
   coming_up: ForecastMovement[]
   missing_currencies: string[]
 }
@@ -56,6 +60,7 @@ export interface Forecast {
   points: ForecastPoint[]
   lowest: ForecastLowest
   months: { month: string; money_in: Money; money_out: Money; everyday: Money; balance: Money }[]
+  /** Null when it was not asked for, and without `transactions.view`. */
   everyday: { per_day: Money; from: string; to: string } | null
   missing_currencies: string[]
 }

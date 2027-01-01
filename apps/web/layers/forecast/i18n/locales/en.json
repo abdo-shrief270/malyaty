@@ -5,6 +5,12 @@
     "your_salary": "your salary",
     "next_income": "your next income",
     "missing": "Without {currencies}: there is no exchange rate for it.",
+    "no_access": "Your role does not show balances, so this is not here.",
+    "waiting": {
+      "today": "{title} ({amount}) is due today and not counted yet. Confirm it once it has arrived.",
+      "late": "{title} ({amount}) was due on {day} and is not counted yet. Confirm it once it has arrived.",
+      "open": "Open it"
+    },
     "safe": {
       "title": "You can spend",
       "short": "You will be short by",
@@ -94,7 +100,7 @@
         "minimum": "Cards count with the least you have to pay."
       },
       "goals": {
-        "yes": "What your goals need is counted.",
+        "yes": "What your goals need is counted, with what you put aside for them.",
         "no": "Your goals are not counted."
       }
     },
@@ -103,6 +109,7 @@
       "bills": "Bills and rent",
       "card": "Card",
       "gameya": "Gam'eya",
+      "loans": "Loans and instalments",
       "dues": "What you owe",
       "goals": "Goals",
       "waiting": "Waiting to be confirmed",
@@ -147,7 +154,7 @@
         "minimum": "The least you have to pay"
       },
       "goals": "Count my goals",
-      "goals_hint": "What a goal needs each month is taken off, as if you put it aside."
+      "goals_hint": "What a goal needs each month is taken off. What you put aside for it stays off until you archive the goal."
     }
   },
   "dashboard": {

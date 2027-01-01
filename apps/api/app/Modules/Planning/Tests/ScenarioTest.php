@@ -136,6 +136,22 @@ it('ignores what has no effect, and names it', function () {
     expect(($this->try)([$changes[0]])['ignored'])->toBe([['index' => 0, 'reason' => 'item_missing']]);
 });
 
+it('says when an item is in an account whose money does not count', function () {
+    Features::enable($this->workspace, 'credit_cards', 'multi_currency');
+    $fridge = monthly($this->workspace, Accounts::make($this->workspace, ['type' => 'credit_card', 'credit_limit' => 9000000]), 'Fridge', 20000, '2026-12-20');
+    $club = monthly($this->workspace, Accounts::make($this->workspace, ['include_in_safe_to_spend' => false], 5000), 'Club', 100, '2026-12-20');
+    $hosting = monthly($this->workspace, Accounts::make($this->workspace, ['currency' => 'KWD'], 5000), 'Hosting', 100, '2026-12-20');
+    $rent = monthly($this->workspace, $this->bank, 'Rent', 1000, '2026-12-20');
+    $change = ['type' => 'change_item', 'from' => '2026-12', 'amount' => money(5)];
+    $data = ($this->try)([
+        ['type' => 'leave_out', 'item_id' => $fridge->id], [...$change, 'item_id' => $club->id],
+        ['type' => 'leave_out', 'item_id' => $hosting->id], ['type' => 'leave_out', 'item_id' => $rent->id],
+    ], ['months' => 1]);
+    expect($data['ignored'])->toBe([
+        ['index' => 0, 'reason' => 'not_counted'], ['index' => 1, 'reason' => 'not_counted'], ['index' => 2, 'reason' => 'rate_missing'],
+    ])->and(($this->steps)($data))->toBe(['2026-12-20' => 1000]);
+});
+
 it('refuses what is no list of changes', function (mixed $adjustments, string $field) {
     foreach (['scenarios' => ['name' => 'X'], 'scenarios/preview' => []] as $url => $more) {
         ($this->client)()->postJson("/api/v1/{$url}", [...$more, 'adjustments' => $adjustments])->assertValidationFailed([$field])->assertContract();
@@ -191,11 +207,28 @@ it('asks for the permissions, and for the item those of the scheduled items', fu
     $none = Tenants::member($this->workspace, Tenants::role($this->workspace, 'None', ['forecast.view']));
     ($this->client)($none)->getJson('/api/v1/scenarios')->assertApiError(403, 'forbidden')->assertContract();
     ($this->client)($none)->postJson('/api/v1/scenarios/preview', ['adjustments' => [$this->purchase]])->assertApiError(403, 'forbidden')->assertContract();
-    $planner = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Planner', ['planning.view', 'planning.create']));
+    $planner = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Planner', ['planning.view', 'planning.create', 'forecast.view', 'accounts.view']));
     ($this->post)([['type' => 'leave_out', 'item_id' => $rent->id]], $planner)->assertValidationFailed(['adjustments.0.item_id']);
     $id = ($this->post)([$this->purchase], $planner)->assertCreated()->assertJsonPath('data.can', ['update' => false, 'delete' => false])->json('data.id');
     ($this->client)($planner)->patchJson("/api/v1/scenarios/{$id}", ['name' => 'X'])->assertApiError(403, 'forbidden')->assertContract();
     ($this->client)($planner)->deleteJson("/api/v1/scenarios/{$id}")->assertApiError(403, 'forbidden')->assertContract();
+
+    // The answers are the forecast, so they take what that takes.
+    foreach (['forecast.view', 'accounts.view'] as $missing) {
+        $blind = Tenants::member($this->workspace, Tenants::role($this->workspace, "Without {$missing}", array_values(array_diff(
+            ['planning.view', 'planning.create', 'planning.update', 'planning.delete', 'forecast.view', 'accounts.view'], [$missing],
+        ))));
+        ($this->client)($blind)->getJson('/api/v1/scenarios')->assertApiError(403, 'forbidden')->assertContract();
+        ($this->client)($blind)->postJson('/api/v1/scenarios/preview', ['adjustments' => [$this->purchase]])->assertApiError(403, 'forbidden')->assertContract();
+        ($this->post)([$this->purchase], $blind)->assertApiError(403, 'forbidden')->assertContract();
+        // One from before, when the role still had it.
+        $id = Tenants::within($this->workspace, fn () => Scenario::query()->create(['user_id' => $blind->id, 'name' => 'Old', 'adjustments' => [$this->purchase]])->id);
+        foreach (['', '/forecast'] as $path) {
+            ($this->client)($blind)->getJson("/api/v1/scenarios/{$id}{$path}")->assertApiError(403, 'forbidden')->assertContract();
+        }
+        ($this->client)($blind)->patchJson("/api/v1/scenarios/{$id}", ['name' => 'X'])->assertApiError(403, 'forbidden')->assertContract();
+        ($this->client)($blind)->deleteJson("/api/v1/scenarios/{$id}")->assertNoContent();
+    }
 
     Features::disable($this->workspace, 'planning');
     ($this->client)()->getJson('/api/v1/scenarios')->assertApiError(403, 'module_disabled')->assertContract();

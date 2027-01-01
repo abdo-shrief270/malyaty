@@ -112,8 +112,10 @@ it('shows each member only what they may see', function () {
         // For her it went from one of her accounts to another.
         ->and(json_encode(($this->calendar)(user: $mona)))->not->toContain('444');
 
+    // A role without the accounts does not learn that there is one in another currency.
+    Accounts::make($this->workspace, ['currency' => 'KWD'], 5);
     $none = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Days', ['calendar.view']));
-    expect(($this->calendar)(user: $none)['days'])->toBe([]);
+    expect(($this->calendar)(user: $none))->toMatchArray(['days' => [], 'missing_currencies' => []])->and(($this->calendar)()['missing_currencies'])->toBe(['KWD']);
     $other = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Other', ['transactions.view']));
     ($this->client)($other)->getJson('/api/v1/calendar?from=2026-12-01&to=2026-12-31')->assertApiError(403, 'forbidden')->assertContract();
 });

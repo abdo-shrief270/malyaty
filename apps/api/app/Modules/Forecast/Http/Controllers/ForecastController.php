@@ -20,14 +20,14 @@ final class ForecastController
 
     public function safeToSpend(SafeToSpend $safeToSpend): JsonResponse
     {
-        $this->context->authorize('forecast.view');
+        $this->authorizeNumbers();
 
         return new JsonResponse(['data' => $safeToSpend->of()]);
     }
 
     public function show(ShowForecastRequest $request, Ahead $ahead, EverydaySpending $spending): JsonResponse
     {
-        $this->context->authorize('forecast.view');
+        $this->authorizeNumbers();
         $outlook = $ahead->until($ahead->dayIn($request->months()));
         $everyday = $request->withEveryday() ? $spending->of($outlook) : null;
 
@@ -46,6 +46,13 @@ final class ForecastController
         $this->context->authorize('forecast.manage');
 
         return $this->answer($save->handle($request->settings()));
+    }
+
+    /** All of them stand on the balances. */
+    private function authorizeNumbers(): void
+    {
+        $this->context->authorize('forecast.view');
+        $this->context->authorize('accounts.view');
     }
 
     private function answer(ForecastSettings $settings): JsonResponse

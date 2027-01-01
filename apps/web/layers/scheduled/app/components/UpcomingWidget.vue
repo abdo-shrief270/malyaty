@@ -18,7 +18,7 @@ const load = async () => {
   return data
 }
 const upcoming = useRecord(load)
-const hasForecast = computed(() => can('forecast.view'))
+const hasForecast = computed(() => can('forecast.view') && can('accounts.view'))
 const safe = useSafeToSpend(() => hasForecast.value)
 const actions = useOccurrenceActions(async () => {
   await Promise.all([upcoming.refresh(), hasForecast.value ? safe.refresh() : undefined])
@@ -28,8 +28,9 @@ const more = computed(() => (upcoming.data.value && !hasForecast.value ? upcomin
 
 const movements = computed(() => (hasForecast.value ? (safe.data.value?.coming_up ?? []) : []))
 /** What waits for the member; without an answer there are only no buttons. */
-const waiting = computed(() => new Map((upcoming.data.value?.occurrences ?? []).filter(isWaitingForYou).map((occurrence) => [occurrence.id, occurrence])))
-const waitingOf = (record: { type: string; id: string }) => (record.type === 'scheduled_occurrence' ? (waiting.value.get(record.id) ?? null) : null)
+const waiting = computed(() => new Map((upcoming.data.value?.occurrences ?? []).filter(isWaitingForYou).flatMap((occurrence) => [[occurrence.id, occurrence] as const, ...(occurrence.transaction ? [[occurrence.transaction.id, occurrence] as const] : [])])))
+/** Once its day has come the forecast has the transaction that waits, and no longer the day. */
+const waitingOf = (record: { type: string; id: string }) => (record.type === 'scheduled_occurrence' || record.type === 'transaction' ? (waiting.value.get(record.id) ?? null) : null)
 const pending = computed(() => (hasForecast.value ? safe.pending.value : upcoming.pending.value))
 const error = computed(() => (hasForecast.value ? safe.error.value : upcoming.error.value))
 const isEmpty = computed(() => (hasForecast.value ? !movements.value.length : !upcoming.data.value?.occurrences.length))

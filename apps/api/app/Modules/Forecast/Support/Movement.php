@@ -36,6 +36,7 @@ final readonly class Movement
      * @param  string|null  $accountId  the account it moves in, null when that is open. One in an account that does not count is shown and not counted
      * @param  bool  $isPayday  a salary or other income that repeats, until which the money has to last
      * @param  string|null  $transferId  both sides of a transfer have the same
+     * @param  bool  $isSetAside  money that stays where it is and is not to be spent, such as what was put in for a goal. It counts and is in no list: see Outlook::coming()
      * @param  int|null  $worth  the amount in the base currency, null without a rate
      */
     public function __construct(
@@ -53,6 +54,7 @@ final readonly class Movement
         public ?string $transferId = null,
         public bool $isEstimate = false,
         public bool $isPayday = false,
+        public bool $isSetAside = false,
         public ?int $worth = null,
         public bool $counts = false,
     ) {}

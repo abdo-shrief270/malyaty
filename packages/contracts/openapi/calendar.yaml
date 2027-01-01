@@ -5,7 +5,7 @@
 #
 # A feed is an address with a secret in it. Whoever has it can read the feed without signing in, so it is shown once, when the feed is made, and only its hash is kept.
 # It shows what the member who made it may see at the moment it is read, and ends when they leave the workspace or are suspended, when the module is switched off,
-# their role loses `calendar.view`, or the feed is deleted. Everybody has their own feeds and sees no others.
+# their role loses `calendar.view`, or the feed is deleted. All feeds of a user are deleted when their password changes or they are signed out everywhere. Everybody has their own feeds and sees no others.
 #
 # Rights: `calendar.view` reads and deletes one's own feeds. `calendar.create` and `calendar.update` make and change them. Support that acts as a user makes no
 # feed (`403 impersonation_forbidden`).

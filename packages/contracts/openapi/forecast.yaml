@@ -6,7 +6,9 @@
 #   scheduled items   their open days that nothing was recorded for
 #   dues              those with a day, in both directions, as far as nobody paid them or recorded a payment
 #   transactions      pending ones, with the drafts that pay a due. A transfer between two of these accounts moves nothing and is left out
-#   goals             what the goals suggest to put aside each month, only when the settings say so: what is left of this month's part counts today, the others on the 1st
+#   goals             only when the settings say so. What they suggest to put aside each month, less what waits to go to the account of the goal: what is left of this month's
+#                     part counts today, the others on the 1st. And what was put aside already and is still in one of these accounts, such as a contribution without a transaction: it
+#                     counts today and is in no list, because nothing moves
 #   credit cards      what is to pay for each card on its day, in full or the least, as the settings say: what is left of the last statement, and an estimate (`is_estimate`) of each
 #                     one that is not closed yet, from what the card owes now and what is planned on it until then. A card whose days nobody has set is in no number
 #
@@ -17,7 +19,8 @@
 # `goals.view`) is in none. Amounts of other currencies are converted at the rates of today, also for days to come. A currency without a rate is left out and named in
 # `missing_currencies`.
 #
-# Rights: `forecast.view` reads, `forecast.manage` changes the settings, which are those of the whole workspace.
+# Rights: `forecast.view` with `accounts.view` reads the numbers, because all of them stand on the balances. `forecast.manage` changes the settings, which are those
+# of the whole workspace.
 openapi: 3.1.0
 info:
   title: Forecast
@@ -29,7 +32,7 @@ paths:
     get:
       operationId: showSafeToSpend
       summary: What can be spent until the next income
-      description: Needs `forecast.view`. The widget `safe_to_spend` of `GET /dashboard` has the same data.
+      description: Needs `forecast.view` and `accounts.view`. The widget `safe_to_spend` of `GET /dashboard` has the same data, and null without `accounts.view`.
       security: [{ session: [] }, { token: [] }]
       responses:
         "200":
@@ -49,7 +52,7 @@ paths:
     get:
       operationId: showForecast
       summary: The balance of each day to come
-      description: Needs `forecast.view`. The widget `forecast_chart` of `GET /dashboard` has the same data, for three months and without `variable`.
+      description: Needs `forecast.view` and `accounts.view`. The widget `forecast_chart` of `GET /dashboard` has the same data, for three months and without `variable`, and null without `accounts.view`.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/ForecastMonths" }
@@ -118,7 +121,7 @@ components:
       required: false
       description: >-
         `1` also takes off what the caller spends on an average day, from tomorrow on. That is what was spent in the last three whole months from the accounts that count and with credit cards, without
-        what scheduled items recorded and what only changed hands, over the days of these months.
+        what scheduled items recorded and what only changed hands, over the days of these months. A role without `transactions.view` gets the answer without it.
       schema: { type: boolean, default: false }
 
   schemas:
@@ -137,7 +140,7 @@ components:
           additionalProperties: false
           properties:
             card_payment: { $ref: "#/components/schemas/ForecastCardPayment" }
-            with_goals: { type: boolean, description: Whether what goals suggest to put aside counts. Off at first. }
+            with_goals: { type: boolean, description: "Whether what goals suggest to put aside counts, and what was put aside and is still in the accounts. Off at first." }
             can: { type: object, required: [update], additionalProperties: false, properties: { update: { type: boolean } } }
     ForecastGroup:
       type: string
@@ -235,11 +238,11 @@ components:
               balance: { $ref: "#/components/schemas/Money", description: On its last day. }
         everyday:
           anyOf: [{ $ref: "#/components/schemas/ForecastEveryday" }, { type: "null" }]
-          description: Null without `variable`.
+          description: Null without `variable`, and for a role without `transactions.view`.
         missing_currencies: { $ref: "#/components/schemas/MissingCurrencies" }
     SafeToSpend:
       type: object
-      required: [amount, in_accounts, goes_out, groups, until, days, per_day, coming_up, missing_currencies]
+      required: [amount, in_accounts, goes_out, groups, until, days, per_day, waiting_income, coming_up, missing_currencies]
       additionalProperties: false
       properties:
         amount: { $ref: "#/components/schemas/Money", description: "`in_accounts` less `goes_out`. Below zero when what is there is not enough." }
@@ -255,7 +258,7 @@ components:
             properties:
               group: { $ref: "#/components/schemas/ForecastGroup" }
               amount: { $ref: "#/components/schemas/Money", description: Above zero. }
-              count: { type: integer, description: How many payments. }
+              count: { type: integer, description: "How many payments, or for goals also amounts put aside." }
         until:
           type: object
           required: [on, reason, title]
@@ -266,6 +269,13 @@ components:
             title: { type: [string, "null"], description: What that income is called. Null for `month_end`. }
         days: { type: integer, minimum: 1, description: "How many days it has to last: from today to the day before the income, or to the last day of the month." }
         per_day: { $ref: "#/components/schemas/Money", description: "`amount` over `days`, rounded down. Zero when there is nothing left." }
+        waiting_income:
+          type: array
+          maxItems: 5
+          description: >-
+            Scheduled income that was due up to today and waits for a confirmation, such as the salary on payday. It is not in `amount`: the money may not have arrived. Once it is
+            confirmed it is in the balance. At most five, the oldest first.
+          items: { $ref: "#/components/schemas/ForecastMovement" }
         coming_up:
           type: array
           description: The next five movements of all kinds, in and out, the first one first.

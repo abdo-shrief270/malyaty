@@ -601,7 +601,7 @@
     "budgets": { "name": "Budgets", "description": "Decide what to spend each month and follow it." },
     "goals": { "name": "Goals", "description": "Save for something and watch your progress." },
     "forecast": { "name": "Forecast", "description": "Your balance in the coming months, and what you can spend." },
-    "planning": { "name": "Debt plan", "description": "Order your debts, and try what-if scenarios." },
+    "planning": { "name": "Planning", "description": "Try a purchase or a new cost, and see what it does to your balance." },
     "calendar": { "name": "Calendar", "description": "What you pay and receive, on one calendar." },
     "zakat": { "name": "Zakat", "description": "Work out zakat on your savings and gold." },
     "ai_entry": { "name": "Smart entry", "description": "Add a transaction from a receipt photo, a sentence or your voice." },

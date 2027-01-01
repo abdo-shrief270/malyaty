@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Contacts\Actions\RecordDuePayment;
 use App\Modules\Currency\Testing\Rates;
@@ -8,6 +9,7 @@ use App\Modules\Forecast\Support\Ahead;
 use App\Modules\Forecast\Support\ForecastContributors;
 use App\Modules\Forecast\Support\Movement;
 use App\Modules\Forecast\Support\Window;
+use App\Modules\Goals\Actions\SaveGoal;
 use App\Modules\Kernel\Modules\Manifest;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Scheduled\Actions\ConfirmOccurrence;
@@ -49,7 +51,7 @@ it('answers the numbers of the screen', function () {
             ['group' => 'dues', 'amount' => money(200000), 'count' => 1],
         ],
         'until' => ['on' => '2027-01-01', 'reason' => 'income', 'title' => 'Salary'],
-        'days' => 20, 'per_day' => money(135000), 'missing_currencies' => [],
+        'days' => 20, 'per_day' => money(135000), 'waiting_income' => [], 'missing_currencies' => [],
     ])->and(array_map(fn (array $one) => [$one['on'], $one['direction'], $one['title'], $one['amount']['amount'], $one['is_estimate']], $data['coming_up']))->toBe([
         ['2026-12-14', 'out', 'Internet', 65000, false],
         ['2026-12-16', 'in', 'Work', 900000, false],
@@ -160,15 +162,134 @@ it('puts aside for the goals only when the workspace wants it', function () {
         ->assertJsonPath('data', ['card_payment' => 'full', 'with_goals' => true, 'can' => ['update' => true]]);
     // This month's now, and those of January and of the day of the salary.
     expect(($this->groups)(($this->safe)()))->toBe(['goals' => [90000, 3]]);
-    // What was put aside this month is not asked for again.
+    // What was put aside this month is not asked for again, and it does not come back either: it is still in an account.
     putAside($this->workspace, $goal, 10000);
-    expect(($this->groups)(($this->safe)()))->toBe(['goals' => [80000, 3]])
+    expect(($this->groups)(($this->safe)()))->toBe(['goals' => [90000, 4]])
         ->and(array_column(array_column(($this->safe)()['coming_up'], 'amount'), 'amount'))->toContain(20000, 30000);
     putAside($this->workspace, $goal, 30000);
-    expect(($this->groups)(($this->safe)()))->toBe(['goals' => [50000, 2]]);
+    expect(($this->groups)(($this->safe)()))->toBe(['goals' => [90000, 3]])
+        // No list shows it, because nothing moves.
+        ->and(array_map(fn (array $one) => [$one['amount']['amount'], $one['on']], ($this->safe)()['coming_up']))->toBe([[25000, '2027-01-01'], [25000, '2027-02-01'], [3200000, '2027-02-01'], [3200000, '2027-03-01'], [3200000, '2027-04-01']]);
 
     Features::disable($this->workspace, 'goals');
     expect(($this->safe)()['groups'])->toBe([]);
+});
+
+it('keeps what is put aside for a goal out of what can be spent, as long as it is in an account that counts', function () {
+    Features::enable($this->workspace, 'goals');
+    ($this->client)()->putJson('/api/v1/forecast/settings', ['card_payment' => 'full', 'with_goals' => true])->assertOk();
+    $savings = Accounts::make($this->workspace, ['include_in_safe_to_spend' => false]);
+    $aside = fn () => (($this->groups)(($this->safe)())['goals'] ?? [0, 0])[0];
+    $last = 0;
+    $adds = function (int $expected) use ($aside, &$last) {
+        $now = $aside();
+        expect($now - $last)->toBe($expected);
+        $last = $now;
+    };
+
+    // Only noted: the money is where the goal is kept, and in one of the accounts when that is open.
+    $open = goalOf($this->workspace, 9000000);
+    putAside($this->workspace, $open, 1000, data: ['contributed_on' => '2026-03-01']);
+    $adds(1000);
+    putAside($this->workspace, goalOf($this->workspace, 9000000, ['account_id' => $this->cash->id]), 200);
+    $adds(200);
+    putAside($this->workspace, goalOf($this->workspace, 9000000, ['account_id' => $savings->id]), 30);
+    $adds(0);
+    // With a transaction: what came in or went from one account to the other is there, what was spent or went to the savings is not.
+    putAside($this->workspace, $open, 4, Transactions::income($this->workspace, $this->bank, 4));
+    $adds(4);
+    putAside($this->workspace, $open, 50, Transactions::transfer($this->workspace, $this->bank, $this->cash, 50)[0]);
+    $adds(50);
+    putAside($this->workspace, $open, 600, Transactions::transfer($this->workspace, $this->bank, $savings, 600)[0]);
+    putAside($this->workspace, $open, 7000, Transactions::expense($this->workspace, $this->bank, 7000));
+    $adds(0);
+
+    // A goal that is reached keeps it, and one that is archived or deleted gives it back.
+    $done = goalOf($this->workspace, 80000);
+    putAside($this->workspace, $done, 80000);
+    $adds(80000);
+    Tenants::within($this->workspace, fn () => app(SaveGoal::class)->handle($done->refresh(), ['is_archived' => true]), as: $this->workspace->owner);
+    $adds(-80000);
+
+    // The forecast has the same, and no list shows it.
+    expect(($this->client)()->getJson('/api/v1/forecast?months=1')->assertOk()->json('data.points.0.balance'))->toBe(money(4625000 + 4 - 600 - 7000 - $last))
+        ->and(($this->safe)()['coming_up'])->toBe([]);
+    Features::enable($this->workspace, 'calendar');
+    expect(array_merge(...array_column(($this->client)()->getJson('/api/v1/calendar?from=2026-12-12&to=2026-12-31')->assertOk()->assertContract()->json('data.days'), 'entries')))->each->toMatchArray(['is_done' => true]);
+});
+
+it('does not ask for what waits to go to the account of a goal', function (array $waiting, array $goals, int $sum) {
+    Features::enable($this->workspace, 'goals');
+    ($this->client)()->putJson('/api/v1/forecast/settings', ['card_payment' => 'full', 'with_goals' => true])->assertOk();
+    monthly($this->workspace, $this->bank, 'Salary', 3200000, '2027-02-27', 'salary');
+    $savings = Accounts::make($this->workspace, ['include_in_safe_to_spend' => false]);
+    // Three months with this one.
+    goalOf($this->workspace, 90000, ['target_on' => '2027-02-20', 'account_id' => $savings->id]);
+    foreach ($waiting as [$on, $amount]) {
+        Transactions::transfer($this->workspace, $this->bank, $savings, $amount, ['status' => 'pending', 'occurred_on' => $on]);
+    }
+    $groups = ($this->groups)(($this->safe)());
+    expect($groups['goals'] ?? [0, 0])->toBe($goals)->and($groups['waiting'][0])->toBe(array_sum(array_column($waiting, 1)))->and($groups['waiting'][0] + $goals[0])->toBe($sum);
+})->with([
+    'this part' => [[['2026-12-20', 30000]], [60000, 2], 90000],
+    'less than this part' => [[['2026-12-20', 10000]], [80000, 3], 90000],
+    'late' => [[['2026-11-20', 30000]], [60000, 2], 90000],
+    'the next part' => [[['2027-01-15', 30000]], [60000, 2], 90000],
+    'all of it later' => [[['2027-01-15', 90000]], [0, 0], 90000],
+    'more than it wants' => [[['2026-12-15', 50000], ['2027-02-25', 70000]], [0, 0], 120000],
+]);
+
+it('takes what waits off once, and not when the transfer takes nothing off', function () {
+    Features::enable($this->workspace, 'goals');
+    ($this->client)()->putJson('/api/v1/forecast/settings', ['card_payment' => 'full', 'with_goals' => true])->assertOk();
+    $savings = Accounts::make($this->workspace, ['include_in_safe_to_spend' => false]);
+    foreach ([1000, 1000] as $target) {
+        goalOf($this->workspace, $target, ['target_on' => '2026-12-31', 'account_id' => $savings->id]);
+    }
+    goalOf($this->workspace, 50, ['target_on' => '2026-12-31', 'account_id' => $this->cash->id]);
+    Transactions::transfer($this->workspace, $this->bank, $savings, 1200, ['status' => 'pending']);
+    Transactions::transfer($this->workspace, $this->bank, $this->cash, 50, ['status' => 'pending']);
+    expect(($this->groups)(($this->safe)()))->toBe(['goals' => [800 + 50, 2], 'waiting' => [1200, 1]]);
+    // For who does not see the transactions no transfer is taken off.
+    $blind = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Blind', ['forecast.view', 'accounts.view', 'goals.view']));
+    expect(($this->groups)(($this->safe)($blind)))->toBe(['goals' => [2050, 3]]);
+});
+
+it('counts what is planned in an account that was closed', function () {
+    $old = Accounts::make($this->workspace, ['name' => 'Old'], 0);
+    $card = Accounts::make($this->workspace, ['type' => 'credit_card', 'credit_limit' => 100000]);
+    monthly($this->workspace, $old, 'Rent', 1000, '2026-12-20');
+    monthly($this->workspace, $card, 'Club', 30, '2026-12-21');
+    $before = ($this->safe)();
+    expect(($this->groups)($before))->toBe(['bills' => [1000, 1]]);
+    Tenants::within($this->workspace, fn () => Account::query()->whereKey([$old->id, $card->id])->update(['is_archived' => true]));
+    $data = ($this->safe)();
+    expect(($this->groups)($data))->toBe(['bills' => [1030, 2]])
+        ->and(array_map(fn (array $one) => [$one['account_id'], $one['counts']], $data['coming_up']))->each->toBe([null, true]);
+});
+
+it('names the salary that is due and waits', function () {
+    Carbon::setTestNow('2026-12-11 10:00:00');
+    $item = monthly($this->workspace, $this->bank, 'Salary', 2200000, '2026-12-12', 'salary');
+    monthly($this->workspace, $this->bank, 'Rent', 1000, '2026-12-12');
+    expect(($this->safe)())->toMatchArray(['waiting_income' => [], 'until' => ['on' => '2026-12-12', 'reason' => 'income', 'title' => 'Salary']]);
+    // The payday, before and after the scheduler made a transaction of it.
+    Carbon::setTestNow('2026-12-12 10:00:00');
+    $check = function (string $type): void {
+        $data = ($this->safe)();
+        expect($data['amount'])->toBe(money(4623000))->and($data['until']['on'])->toBe('2027-01-12')
+            ->and($data['waiting_income'])->toHaveCount(1)->and($data['waiting_income'][0])->toMatchArray(['title' => 'Salary', 'amount' => money(2200000), 'on' => '2026-12-12', 'direction' => 'in'])
+            ->and($data['waiting_income'][0]['record']['type'])->toBe($type);
+    };
+    $check('scheduled_occurrence');
+    $this->artisan('scheduled:process --all')->assertSuccessful();
+    $check('transaction');
+    // Days later it still waits.
+    Carbon::setTestNow('2026-12-15 10:00:00');
+    expect(($this->safe)()['waiting_income'][0])->toMatchArray(['on' => '2026-12-15', 'planned_on' => '2026-12-12']);
+
+    Tenants::within($this->workspace, fn () => app(ConfirmOccurrence::class)->handle(occurrenceOf($this->workspace, $item, '2026-12-12')), as: $this->workspace->owner);
+    expect(($this->safe)())->toMatchArray(['waiting_income' => [], 'amount' => money(4623000 + 2200000)]);
 });
 
 it('asks the contributor that a module names in its manifest, while the module is on and the member may see it', function () {
@@ -189,7 +310,7 @@ it('tells a contributor for whom, for how long and how the card is paid', functi
         return [];
     });
     ($this->safe)();
-    expect((array) $seen)->toBe(['userId' => $this->workspace->owner_id, 'today' => '2026-12-12', 'until' => '2027-12-12', 'cardInFull' => true, 'withGoals' => false])
+    expect((array) $seen)->toBe(['userId' => $this->workspace->owner_id, 'today' => '2026-12-12', 'until' => '2027-12-12', 'accountIds' => collect([$this->bank->id, $this->cash->id])->sort()->values()->all(), 'cardInFull' => true, 'withGoals' => false])
         ->and(Movement::GROUPS)->toHaveCount(8);
 });
 

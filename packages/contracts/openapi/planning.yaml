@@ -6,10 +6,11 @@
 # A change that has no effect is ignored and named in `ignored`, and the others still count:
 #   item_missing   the scheduled item was deleted, or the caller does not see it any more
 #   day_passed     the day of a purchase is before today
-#   rate_missing   its currency has no exchange rate
+#   rate_missing   its currency, or that of the scheduled item, has no exchange rate
+#   not_counted    the scheduled item is in an account whose money does not count, such as a credit card: the forecast has only the payment of the card
 #
 # Rights: `planning.view` reads and tries, `planning.create`, `planning.update` and `planning.delete` are for the caller's own scenarios. What the
-# caller may not see in the forecast is not here either.
+# caller may not see in the forecast is not here either. All but deleting need `forecast.view` and `accounts.view` as well, like the forecast.
 openapi: 3.1.0
 info:
   title: Planning
@@ -264,7 +265,7 @@ components:
         additionalProperties: false
         properties:
           index: { type: integer, description: "Its place in `adjustments`, from 0." }
-          reason: { type: string, enum: [item_missing, day_passed, rate_missing] }
+          reason: { type: string, enum: [item_missing, day_passed, rate_missing, not_counted] }
     ScenarioForecastResponse:
       type: object
       required: [data]

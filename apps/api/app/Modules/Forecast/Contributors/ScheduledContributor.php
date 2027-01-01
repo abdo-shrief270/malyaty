@@ -30,10 +30,11 @@ final class ScheduledContributor implements ForecastContributor
         $rows = ManyRows::read(fn () => ScheduledOccurrence::query()->visibleTo($window->userId)->unrecorded()->expected()
             ->where('scheduled_occurrences.due_on', '<=', $window->until)
             ->join('scheduled_items as item', 'item.id', '=', 'scheduled_occurrences.scheduled_item_id')
+            ->leftJoin('accounts as account', 'account.id', '=', 'item.account_id')
             ->leftJoin('contacts as contact', 'contact.id', '=', 'item.contact_id')
             ->toBase()->get([
                 'scheduled_occurrences.id', 'scheduled_occurrences.due_on', 'scheduled_occurrences.amount', 'scheduled_occurrences.currency', 'item.id as item_id',
-                'scheduled_occurrences.direction', 'item.kind', 'item.title', 'item.account_id', 'item.contact_id', 'contact.name as contact_name',
+                'scheduled_occurrences.direction', 'item.kind', 'item.title', 'item.account_id', 'account.is_archived', 'account.deleted_at as account_deleted_at', 'item.contact_id', 'contact.name as contact_name',
             ]));
 
         foreach ($rows as $row) {
@@ -46,7 +47,8 @@ final class ScheduledContributor implements ForecastContributor
                 kind: $row->kind,
                 record: ['scheduled_occurrence', $row->id],
                 title: $row->title,
-                accountId: $row->account_id,
+                // Nothing moves in an account that is closed, but the rent is still to be paid from somewhere.
+                accountId: $row->is_archived === false && $row->account_deleted_at === null ? $row->account_id : null,
                 contactId: $row->contact_id,
                 contactName: $row->contact_name,
                 itemId: $row->item_id,

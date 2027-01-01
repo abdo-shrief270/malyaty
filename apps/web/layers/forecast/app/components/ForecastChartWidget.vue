@@ -35,10 +35,11 @@ async function retry(): Promise<void> {
 
 <template>
   <UiCard :title="title" data-testid="forecast-widget">
-    <template #action>
+    <template v-if="safe.canSee.value" #action>
       <NuxtLink :to="localePath('/app/ahead')" class="-my-2 inline-flex min-h-11 items-center text-button text-primary hover:text-primary-strong" data-testid="look-ahead">{{ t('forecast.widget.ahead') }}</NuxtLink>
     </template>
-    <UiAsync :pending="pending" :error="error" :empty="isFlat" skeleton="card" @retry="retry">
+    <p v-if="!safe.canSee.value" class="text-body text-muted" data-testid="chart-closed">{{ t('forecast.no_access') }}</p>
+    <UiAsync v-else :pending="pending" :error="error" :empty="isFlat" skeleton="card" @retry="retry">
       <template #empty><UiEmptyState :message="t('forecast.widget.empty')" /></template>
       <ForecastChart :points="points" :currency="forecast.data.value!.in_accounts.currency" :label="title" :last-label="lastLabel" />
     </UiAsync>

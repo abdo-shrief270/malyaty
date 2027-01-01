@@ -13,6 +13,8 @@ final class SafeToSpend
 
     private const int COMING_UP = 5;
 
+    private const int WAITING_INCOME = 5;
+
     public function __construct(private readonly Ahead $ahead) {}
 
     /**
@@ -35,8 +37,12 @@ final class SafeToSpend
                 $groups[$movement->group] = ['amount' => Sum::of($group['amount'], -(int) $movement->worth), 'count' => $group['count'] + 1];
             }
         }
+        // Due and not confirmed, so the money may not be there yet. It is named, or a payday would show nothing of the salary.
+        $waiting = array_filter($movements, fn (Movement $movement) => $movement->isPayday && $movement->comesIn() && $movement->plannedOn <= $outlook->today);
         $goesOut = Sum::of(...array_column($groups, 'amount'));
         $amount = Sum::of($outlook->inAccounts, -$goesOut);
+
+        $list = fn (array $some): array => array_map(fn (Movement $movement) => MovementResource::of($movement, $outlook), $some);
 
         return [
             'amount' => $outlook->money($amount),
@@ -49,7 +55,8 @@ final class SafeToSpend
             'until' => ['on' => $until, 'reason' => $payday === null ? 'month_end' : 'income', 'title' => $payday?->title],
             'days' => $days,
             'per_day' => $outlook->money(max(intdiv($amount, $days), 0)),
-            'coming_up' => array_map(fn (Movement $movement) => MovementResource::of($movement, $outlook), array_slice($outlook->movements, 0, self::COMING_UP)),
+            'waiting_income' => $list(array_slice($waiting, 0, self::WAITING_INCOME)),
+            'coming_up' => $list(array_slice($outlook->coming(), 0, self::COMING_UP)),
             'missing_currencies' => $outlook->missingCurrencies,
         ];
     }

@@ -57,6 +57,7 @@ async function retry(): Promise<void> {
           <dd><UiMoney :amount="Math.abs(safe.data.value.amount.amount)" :currency="safe.data.value.amount.currency" class="text-amount text-ink" /></dd>
         </div>
       </dl>
+      <ForecastWaitingIncome v-if="safe.data.value" :movements="safe.data.value.waiting_income" class="mt-2" />
       <p v-if="safe.data.value?.missing_currencies.length" class="mt-2 text-caption text-attention" data-testid="worked-out-missing">{{ missingText(safe.data.value.missing_currencies) }}</p>
       <p class="mt-2 text-caption text-muted" data-testid="worked-out-notes">{{ notes.join(' ') }}</p>
       <UiButton v-if="canChange" variant="secondary" size="sm" icon="sliders" class="mt-3" data-testid="change-settings" @click="isChanging = true">{{ t('forecast.settings.open') }}</UiButton>

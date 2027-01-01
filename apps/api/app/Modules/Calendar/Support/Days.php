@@ -24,7 +24,7 @@ final class Days
     {
         $outlook = $this->ahead->until($to);
         $coming = $sums = [];
-        foreach ($outlook->movements as $movement) {
+        foreach ($outlook->coming() as $movement) {
             $on = $movement->on($outlook->today);
             if ($on < $from) {
                 continue;

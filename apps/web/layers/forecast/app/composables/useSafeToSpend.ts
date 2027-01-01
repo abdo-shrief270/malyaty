@@ -26,7 +26,8 @@ export function useSafeToSpendReset(): () => void {
 /**
  * GET /safe-to-spend for everything on a page that has it: the number at the top of the home page, the tile, the chart and
  * what is coming up ask once together. It is asked for again when a balance changes, and not kept when the last of them
- * goes away. `isWanted` is for a component that has other data without this one.
+ * goes away. `isWanted` is for a component that has other data without this one. It stands on the balances, so without the right
+ * to see those (`canSee`) nothing is asked for.
  */
 export function useSafeToSpend(isWanted: () => boolean = () => true) {
   const api = useWorkspaceApi()
@@ -34,6 +35,9 @@ export function useSafeToSpend(isWanted: () => boolean = () => true) {
   const accounts = useAccounts()
   const { data, error } = useSafeState()
   const reset = useSafeToSpendReset()
+  const { can } = useCapabilities()
+  const canSee = computed(() => can('accounts.view'))
+  const isNeeded = (): boolean => canSee.value && isWanted()
 
   function ask(): Promise<void> {
     const call = ++newest
@@ -73,13 +77,13 @@ export function useSafeToSpend(isWanted: () => boolean = () => true) {
 
   let isReader = false
   function read(): void {
-    if (isReader || !isWanted()) return
+    if (isReader || !isNeeded()) return
     isReader = true
     readers += 1
     if (!error.value) void load()
   }
   onMounted(read)
-  watch(isWanted, read)
+  watch(isNeeded, read)
   watch(
     () => accounts.list.value?.map((account) => `${account.id} ${account.current_balance.amount}`).join() ?? null,
     (now, before) => isReader && now !== null && before !== null && void refresh(),
@@ -90,5 +94,5 @@ export function useSafeToSpend(isWanted: () => boolean = () => true) {
     if (!readers) reset()
   })
 
-  return { data: readonly(data) as Readonly<Ref<SafeToSpend | null>>, error, pending: computed(() => !data.value && !error.value), refresh, retry }
+  return { canSee, data: readonly(data) as Readonly<Ref<SafeToSpend | null>>, error, pending: computed(() => !data.value && !error.value), refresh, retry }
 }

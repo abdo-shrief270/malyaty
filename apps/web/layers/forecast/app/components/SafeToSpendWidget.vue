@@ -20,7 +20,11 @@ async function retry(): Promise<void> {
 
 <template>
   <section class="outline-none" tabindex="-1" :aria-label="t('forecast.safe.title')" data-testid="safe-to-spend">
-    <div v-if="safe.pending.value" role="status" data-testid="loading">
+    <template v-if="!safe.canSee.value">
+      <p class="text-section font-medium! text-muted">{{ t('forecast.safe.title') }}</p>
+      <p class="mt-1 text-body text-muted" data-testid="safe-closed">{{ t('forecast.no_access') }}</p>
+    </template>
+    <div v-else-if="safe.pending.value" role="status" data-testid="loading">
       <span class="sr-only">{{ t('states.loading') }}</span>
       <div aria-hidden="true" class="skeleton h-[136px] max-w-md rounded-card" />
     </div>
@@ -37,6 +41,7 @@ async function retry(): Promise<void> {
         <span data-testid="safe-until">{{ untilText(safe.data.value) }}</span>
         <NuxtLink :to="localePath({ path: '/app/ahead', hash: '#worked-out' })" class="inline-flex min-h-11 items-center text-button text-primary hover:text-primary-strong" data-testid="safe-how">{{ t('forecast.safe.how') }}</NuxtLink>
       </p>
+      <ForecastWaitingIncome :movements="safe.data.value.waiting_income" />
       <p v-if="safe.data.value.missing_currencies.length" class="text-caption text-attention" data-testid="safe-missing">{{ missingText(safe.data.value.missing_currencies) }}</p>
     </template>
   </section>

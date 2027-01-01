@@ -28,6 +28,16 @@ final readonly class Outlook
         return Money::of($amount, $this->currency);
     }
 
+    /**
+     * What a list may show: all that really moves.
+     *
+     * @return list<Movement>
+     */
+    public function coming(): array
+    {
+        return array_values(array_filter($this->movements, fn (Movement $movement) => ! $movement->isSetAside));
+    }
+
     /** @return list<Movement> */
     public function counted(): array
     {

@@ -40,21 +40,22 @@ final class Ahead
         $userId = $this->context->userId() ?? throw new LogicException('A forecast is made for a member, and nobody acts here.');
         [$today, $base, $settings] = [$this->rates->today(), $this->context->requireWorkspace()->baseCurrency(), ForecastSettings::current()];
         $accounts = self::accounts($userId);
-        $totals = $this->totals->of($accounts);
+        // What is there is for who may see the accounts. What is to come has its own permissions.
+        $totals = $this->context->can('accounts.view') ? $this->totals->of($accounts) : null;
         /** @var list<string> $accountIds */
         $accountIds = $accounts->pluck('id')->all();
 
         $movements = $until < $today ? [] : $this->contributors->movements(
-            new Window($userId, $today, $until, cardInFull: $settings->card_payment === ForecastSettings::FULL, withGoals: $settings->with_goals),
+            new Window($userId, $today, $until, $accountIds, cardInFull: $settings->card_payment === ForecastSettings::FULL, withGoals: $settings->with_goals),
         );
         [$movements, $missing] = $this->valued($this->withoutOwnTransfers($movements, $accountIds), $accountIds, $base);
         // The day first, then what was planned first. The last one only keeps the order the same each time.
         usort($movements, fn (Movement $a, Movement $b) => [$a->on($today), $a->plannedOn, $a->record] <=> [$b->on($today), $b->plannedOn, $b->record]);
 
-        $missing = array_values(array_unique([...$totals['missing_currencies'], ...$missing]));
+        $missing = array_values(array_unique([...$totals['missing_currencies'] ?? [], ...$missing]));
         sort($missing);
 
-        return new Outlook($today, $until, $base, $totals['net']->amount, $movements, $accountIds, $missing);
+        return new Outlook($today, $until, $base, $totals['net']->amount ?? 0, $movements, $accountIds, $missing);
     }
 
     /**

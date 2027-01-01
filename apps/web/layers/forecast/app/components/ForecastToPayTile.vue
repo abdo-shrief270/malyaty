@@ -15,7 +15,8 @@ const label = computed(() => {
 </script>
 
 <template>
-  <div v-if="safe.pending.value" class="skeleton h-[84px] rounded-tile" aria-hidden="true" />
+  <p v-if="!safe.canSee.value" class="h-full min-h-[84px] rounded-tile bg-surface px-[18px] py-4 text-caption text-muted" data-testid="to-pay-closed">{{ t('forecast.no_access') }}</p>
+  <div v-else-if="safe.pending.value" class="skeleton h-[84px] rounded-tile" aria-hidden="true" />
   <NuxtLink v-else :to="localePath({ path: '/app/ahead', hash: '#worked-out' })" class="block h-full min-h-[84px] rounded-tile bg-surface px-[18px] py-4 hover:bg-line" data-testid="to-pay">
     <template v-if="safe.data.value">
       <span class="block text-caption text-muted">{{ label }}</span>

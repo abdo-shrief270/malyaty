@@ -58,6 +58,7 @@
       },
       "list": "Addresses you made",
       "none": "You made none yet.",
+      "password": "When you change your password, all of them stop working and you make new ones.",
       "shows": "Shows {what}",
       "with_amounts": "with amounts",
       "without_amounts": "without amounts",
