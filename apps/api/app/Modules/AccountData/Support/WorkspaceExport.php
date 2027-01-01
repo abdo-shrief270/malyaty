@@ -4,6 +4,7 @@ namespace App\Modules\AccountData\Support;
 
 use App\Modules\Accounts\Models\Account;
 use App\Modules\Accounts\Models\Reconciliation;
+use App\Modules\Assistant\Models\Insight;
 use App\Modules\Attachments\Models\Attachment;
 use App\Modules\Attachments\Support\FileName;
 use App\Modules\Attachments\Support\FileType;
@@ -89,19 +90,44 @@ final class WorkspaceExport
             $this->scheduled($user, $own, $folder);
         }
         $this->chats($user, $folder);
+        $this->insights($user, $folder);
     }
 
-    /** What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. */
+    /**
+     * What they wrote to Claude and its answers. Only ever their own, also in a workspace that is theirs. Of a photo only that
+     * there is one: it is kept for some days, and what was saved from it is among the files.
+     */
     private function chats(User $user, string $folder): void
     {
         $messages = DB::table('assistant_messages as m')->join('assistant_conversations as c', 'c.id', '=', 'm.conversation_id')
-            ->where('c.workspace_id', $this->context->requireWorkspace()->workspaceId())->where('c.user_id', $user->id)->where('m.content', '!=', '');
+            ->leftJoin('assistant_photos as p', 'p.message_id', '=', 'm.id')
+            ->where('c.workspace_id', $this->context->requireWorkspace()->workspaceId())->where('c.user_id', $user->id)
+            ->where(fn ($some) => $some->where('m.content', '!=', '')->orWhereNotNull('p.message_id'));
         if ($messages->doesntExist()) {
             return;
         }
         $csv = $this->csv($folder, 'chats', ['id', 'title', 'recorded_at', 'role', 'text']);
-        foreach ($messages->select(['m.id', 'c.id as chat', 'c.title', 'm.created_at', 'm.role', 'm.content'])->lazyById(500, 'm.id', 'id') as $row) {
-            $csv->add([$row->chat, $row->title, Carbon::parse($row->created_at)->toIso8601ZuluString(), $row->role, $row->content]);
+        foreach ($messages->select(['m.id', 'c.id as chat', 'c.title', 'm.created_at', 'm.role', 'm.content', 'p.message_id as photo'])->lazyById(500, 'm.id', 'id') as $row) {
+            $csv->add([$row->chat, $row->title, Carbon::parse($row->created_at)->toIso8601ZuluString(), $row->role, implode(': ', array_filter([$row->photo === null ? '' : (string) __('assistant::chat.photo'), $row->content], fn (string $part) => $part !== ''))]);
+        }
+        $csv->close();
+    }
+
+    /** What Claude wrote about their months: a row for its line and one for each point. Only ever their own, like the chats. */
+    private function insights(User $user, string $folder): void
+    {
+        $insights = Insight::query()->of($user->id)->where('status', Insight::DONE);
+        if ($insights->doesntExist()) {
+            return;
+        }
+        $csv = $this->csv($folder, 'insights', ['month', 'recorded_at', 'title', 'text', 'currency', 'amount']);
+        foreach ($insights->lazyById(500) as $insight) {
+            $about = [$insight->month, $insight->written_at?->toIso8601ZuluString()];
+            $csv->add([...$about, null, $insight->headline, null, null]);
+            foreach ($insight->points ?? [] as $point) {
+                $amount = $point['amount'] === null ? null : Money::fromArray($point['amount']);
+                $csv->add([...$about, $point['title'], $point['text'], $amount?->currency, $this->money($amount)]);
+            }
         }
         $csv->close();
     }

@@ -58,8 +58,15 @@ that way: what it stored of somebody's money would stay on the phone after they 
 
 `layers/ai` knows whether Claude can be used and whether the user agreed (`useClaude()`), and has the box to write in. It is what
 `layers/onboarding` (`/app/welcome`, where somebody without a workspace starts: `registerWelcome()`) and `layers/assistant` (the
-chat at `/app/assistant`) build on. What Claude writes is shown as text, never as HTML, and nothing it prepares is sent on without
-a tap on its card. When the words of the agreement change (`claude.consent`), raise `consent_version` in the API as well.
+chat at `/app/assistant`, and the widgets `ask_assistant` and `month_insight` of the home page) build on. What Claude writes is
+shown as text, never as HTML, and nothing it prepares is sent on without a tap on its card. When the words of the agreement
+change (`claude.consent`), raise `consent_version` in the API as well.
+
+`<ClaudeBox>` takes a photo where its parent says `photos`. `shrinkPhoto()` makes it a JPEG of at most 2,000 pixels first, which
+also drops what the camera wrote into the file. The microphone is the browser's own speech recognition (`useDictation()`): it is
+hidden where there is none (Firefox), and the words only come into the box. The maker of the browser may process the sound, which
+is said once on each device before the microphone opens. A card of the chat links to what was saved by `placeOf()` in
+`layers/assistant/app/utils/assistant.ts`; a kind it does not know has no link.
 
 ## Add a feature layer
 

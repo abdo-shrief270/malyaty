@@ -32,8 +32,8 @@ are gone (`infra/deploy/README.md`, "Backups").
 tried again from the system page of the panel, also days later. The zip lies on the
 attachments disk under `exports/` for seven days and is opened with a signed link of five minutes. Of a workspace the user
 owns it holds everything they see there; of somebody else's only what they recorded themselves. `WorkspaceExport` reads
-through `visibleTo`, the policies and the permissions of the role. What belongs to the person and to no workspace is in
-`BuildDataExport`: the profile, the devices, what they wrote to us.
+through `visibleTo`, the policies and the permissions of the role. Chats and insights are in it for their own member only. What
+belongs to the person and to no workspace is in `BuildDataExport`: the profile, the devices, what they wrote to us.
 
 ## For a new module
 

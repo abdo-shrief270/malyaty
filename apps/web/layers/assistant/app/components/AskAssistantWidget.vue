@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The home page's widget `ask_assistant`: a box to write to Claude, which opens the chat with it.
+// The home page's widget `ask_assistant`: a box to write to Claude or send it a photo, which opens the chat with it.
 defineProps<{ widgetKey?: string; size?: string }>()
 
 const { t } = useI18n()
@@ -9,20 +9,24 @@ const claude = useClaude()
 onMounted(() => claude.load())
 
 const text = ref('')
-const guard = useUnsavedGuard(() => !!text.value.trim())
+const photo = shallowRef<File | null>(null)
+const guard = useUnsavedGuard(() => !!text.value.trim() || photo.value !== null)
 
-async function send(words: string): Promise<void> {
-  draft.value = words
+async function send(words: string, picture: File | null): Promise<void> {
+  draft.value = { text: words, photo: picture }
   // The chat has them from here on.
   text.value = ''
+  photo.value = null
   await navigateTo(localePath('/app/assistant'))
 }
 </script>
 
 <template>
   <div>
-    <ClaudePaused v-if="claude.isPaused.value" :unsent="text.trim() || undefined" />
-    <ClaudeBox v-else v-model="text" :placeholder="t('assistant.home_placeholder')" @send="send" />
+    <ClaudePaused v-if="claude.isPaused.value" :unsent="text.trim() || undefined" :photo="photo ?? undefined">
+      <template v-if="photo" #photo><AssistantPhoto :load="() => photo!" /></template>
+    </ClaudePaused>
+    <ClaudeBox v-else v-model="text" v-model:photo="photo" photos :placeholder="t('assistant.home_placeholder')" @send="send" />
     <UnsavedQuestion :guard="guard" />
   </div>
 </template>

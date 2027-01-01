@@ -85,6 +85,11 @@ export function useCategories() {
     return load()
   }
 
+  /** For other layers, after something they did may have changed a category. Asks for nothing when nobody has the list. */
+  function changedElsewhere(): Promise<void> {
+    return list.value || inFlight ? refresh() : Promise.resolve()
+  }
+
   /** Replaces what the list has of these categories, and adds the ones it does not have. */
   function put(changed: Category[]): void {
     const next = new Map((list.value ?? []).map((category) => [category.id, category]))
@@ -148,5 +153,5 @@ export function useCategories() {
     list.value = (list.value ?? []).map((category) => (ids.includes(category.id) ? { ...category, sort: ids.indexOf(category.id) + 1 } : category))
   }
 
-  return { list, error, pending, canView, find, load, freshen, refresh, create, update, setArchived, remove, arrange }
+  return { list, error, pending, canView, find, load, freshen, changedElsewhere, refresh, create, update, setArchived, remove, arrange }
 }

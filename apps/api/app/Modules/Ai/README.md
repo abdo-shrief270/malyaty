@@ -9,6 +9,7 @@ module: always on. Contract: `/packages/contracts/openapi/ai.yaml`. Specs: docs/
 |---|---|
 | Is there a key, did the user agree? | `Support\AiConsents`: refuse with its exceptions (`503 ai_unavailable`, `503 ai_paused`, `403 ai_consent_required`) before anything is saved or a credit is taken |
 | Ask | `Support\AiGateway::ask(new AiRequest(...))` with a system prompt, the messages, and either tools or a JSON schema. Call it from a job when somebody would wait more than a few seconds |
+| Show it a picture | An `image` block in a message: `['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => ..., 'data' => ...]]`. Without its metadata, see `Assistant\Support\PhotoFile` |
 | No answer | It throws `AiFailed` with a reason. Refusals, cut-off answers and network failures all end there |
 | An amount from a model or a person | `Support\SpokenMoney`: digits only, no floats, `null` when it is not certain |
 | Tests | `Testing\FakeClaude::install($userWhoAgreed)`, then `says()`, `gives()`, `calls()`, `fails()` or `timesOut()`. Nothing leaves the machine |

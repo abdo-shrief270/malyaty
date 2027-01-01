@@ -41,6 +41,7 @@ class SettingsSection {
     required this.labelKey,
     required this.builder,
     this.permission,
+    this.isShown,
     this.order = 100,
   });
 
@@ -56,6 +57,9 @@ class SettingsSection {
 
   /// Shown only to members who hold this permission key in the capabilities.
   final String? permission;
+
+  /// For a row that depends on something the capabilities do not say. Watch providers with `ref`.
+  final bool Function(WidgetRef ref)? isShown;
 
   /// The place inside the group. The shell's own rows use 10, 20, 30...
   final int order;
@@ -102,6 +106,7 @@ class Feature {
     this.icons = const {},
     this.strings = const {},
     this.firstStep,
+    this.welcome,
     this.onStart,
   });
 
@@ -133,6 +138,10 @@ class Feature {
   /// for itself when there is nothing to do, and can always be left for later. The first feature with one wins.
   final WidgetBuilder? firstStep;
 
+  /// The first page of somebody who has no workspace yet, in the place of the shell's own form for one. Adding a
+  /// workspace to the list closes it. No [firstStep] follows. The first feature with one wins.
+  final WidgetBuilder? welcome;
+
   /// Runs once, right after the first frame of the app, also when nobody is signed in: for what an earlier run may have
   /// left on the phone. The capabilities are not there yet, so it asks the API for nothing and shows nothing.
   final void Function(WidgetRef ref)? onStart;
@@ -143,6 +152,7 @@ class FeatureIndex {
   FeatureIndex(List<Feature> features) {
     for (final feature in features) {
       firstStep ??= feature.firstStep;
+      welcome ??= feature.welcome;
       if (feature.onStart case final start?) starts.add(start);
       // The first registration of a key wins, so a later feature cannot take over an earlier one's screen.
       feature.screens.forEach((key, value) => _screens.putIfAbsent(key, () => value));
@@ -171,6 +181,9 @@ class FeatureIndex {
 
   /// The [Feature.firstStep] of a new workspace, if a feature has one.
   WidgetBuilder? firstStep;
+
+  /// The [Feature.welcome] of somebody without a workspace, if a feature has one.
+  WidgetBuilder? welcome;
 
   /// The features' [Feature.onStart], in the order of the registry.
   final starts = <void Function(WidgetRef ref)>[];

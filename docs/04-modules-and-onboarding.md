@@ -124,7 +124,8 @@ people, not the machine: jobs and records of other modules go on.
 
 ## 4. Onboarding flow
 
-**What works today.** `/app/welcome` on the web asks one question at a time:
+**What works today.** `/app/welcome` on the web and the first page of the phone
+app ask one question at a time:
 what it is for (own money, freelance work, a company and its name), where the
 money is, the main currency, how much is in each place, and then shows
 everything once for approval. Buttons answer at once and need no AI. Whoever
@@ -181,8 +182,9 @@ wins over them. A switch changes navigation and home actions; it leaves modules
 and categories as they are. On web, a new user is taken to `/app/welcome`
 (above); another workspace is made at `/app/workspaces/new`, followed by the
 first accounts (`/app/accounts/start`, which a layer names with
-`registerFirstStep`). The phone app still has these two screens for everybody;
-there a feature names the second one with `Feature.firstStep`.
+`registerFirstStep`). The phone app does the same: `Feature.welcome` for
+somebody without a workspace, the shell's form and `Feature.firstStep` for
+another one.
 
 ### Situation questions
 

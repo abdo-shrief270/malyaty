@@ -8,11 +8,11 @@ use App\Modules\Assistant\Support\InnerApi;
 use App\Modules\Assistant\Support\Members;
 use App\Modules\Assistant\Support\Refusal;
 use App\Modules\Assistant\Support\Toolbox;
+use App\Modules\Assistant\Support\ToolInput;
 use App\Modules\Auth\Models\User;
 use App\Modules\Entitlements\Support\CapabilitiesCache;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Http\Errors\ApiException;
-use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,14 +22,14 @@ use Illuminate\Support\Facades\DB;
 final class ConfirmAction
 {
     public function __construct(
-        private readonly WorkspaceContext $context,
         private readonly Toolbox $tools,
         private readonly Members $members,
         private readonly ActivityLogger $activity,
         private readonly CapabilitiesCache $capabilities,
     ) {}
 
-    public function handle(User $user, string $actionId): ProposedAction
+    /** @param  int  $revision  of the card they saw */
+    public function handle(User $user, string $actionId, int $revision): ProposedAction
     {
         $changed = null;
         DB::beginTransaction();
@@ -45,8 +45,12 @@ final class ConfirmAction
             if ($action->status !== ProposedAction::PROPOSED || $tool === null) {
                 throw ApiException::conflict('assistant_action_closed', (string) __('assistant::errors.assistant_action_closed'));
             }
+            if ($action->revision !== $revision) {
+                // It was shown again since, perhaps on another device.
+                throw self::changed();
+            }
 
-            $card = PrepareAction::perform($tool, $action->input, InnerApi::for($user, $this->members->workspace()), $this->context);
+            $card = $tool->perform(new ToolInput($action->input), InnerApi::for($user, $this->members->workspace()));
             if ($card->says($action->card())) {
                 $action->update(['status' => ProposedAction::DONE, 'card' => $card->toArray(), 'decided_at' => now()]);
                 $this->activity->record('assistant.action_done', $action, ['tool' => $action->tool]);
@@ -67,7 +71,7 @@ final class ConfirmAction
             throw $e;
         }
 
-        $this->showAgain($user, $actionId, $changed);
+        $this->showAgain($user, $actionId, $revision, $changed);
     }
 
     /** The API does not take it any more. Something that may pass leaves the card open. */
@@ -83,10 +87,17 @@ final class ConfirmAction
     }
 
     /** Something else changed since the card was made. They approve what they see, so they see it first. */
-    private function showAgain(User $user, string $actionId, Card $card): never
+    private function showAgain(User $user, string $actionId, int $revision, Card $card): never
     {
-        ProposedAction::query()->of($user->id)->whereKey($actionId)->where('status', ProposedAction::PROPOSED)->update(['card' => json_encode($card->toArray())]);
+        // Of two taps at once, one.
+        ProposedAction::query()->of($user->id)->whereKey($actionId)->where('status', ProposedAction::PROPOSED)->where('revision', $revision)
+            ->update(['card' => json_encode($card->toArray()), 'revision' => $revision + 1]);
 
-        throw ApiException::conflict('assistant_action_changed', (string) __('assistant::errors.assistant_action_changed'));
+        throw self::changed();
+    }
+
+    private static function changed(): ApiException
+    {
+        return ApiException::conflict('assistant_action_changed', (string) __('assistant::errors.assistant_action_changed'));
     }
 }

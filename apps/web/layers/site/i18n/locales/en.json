@@ -100,7 +100,7 @@
             "money": "What you record: accounts and balances, transactions, categories, notes, and money owed.",
             "people": "People you add as contacts: a name, and a phone number, email address or notes if you write them. Add only what you need, and only what you may share.",
             "files": "Files you attach, such as receipts. A photo can hold the place where it was taken. Remove that first if you do not want us to keep it.",
-            "chats": "Your chats with Claude, if you use it, and what it prepared for you in them. Only you can read them.",
+            "chats": "Your chats with Claude, if you use it: what you write, the photos you send, what it prepared for you, and what it wrote about your month. Only you can read them. We remove the place and other hidden details from a photo before we keep it. If you speak instead of typing, your browser or phone turns the sound into text, and its maker may process the sound for that. We never get the sound.",
             "messages": "What you write to us from the app: a problem, an idea or something else, with our answer and the ideas you voted for. With it goes where you wrote it: the page, the workspace, and whether it was the website or the phone app.",
             "technical": "Sign-ins and changes: the kind of device or browser, the IP address, the time, and what was changed. This protects your account and shows the members of a workspace who did what.",
             "use": "How the app is used: the days you use it, and which parts of it in which workspace, such as budgets or invoices. Never amounts, names or what you write.",
@@ -126,7 +126,7 @@
             "ideas": "Other people who use {app} see an idea you sent us, once we allow it and without your name, so that they can vote for it. A problem or anything else you write to us is read only by our team.",
             "support": "Our support team, only when it is needed to help you or to protect the service. Opening your account needs a written reason, lasts a limited time and is recorded.",
             "providers": "The companies that host our servers, keep our backups and deliver our emails. They work for us and may not use the data for themselves. Some of them may be outside your country.",
-            "claude": "Anthropic, the company that makes Claude, only if you agree to it in the app. What you write to Claude goes there, with the money data needed to answer: accounts, amounts, categories, and the names of contacts. Anthropic is outside your country. It deletes this within 30 days, and keeps it longer only where the law or its rules against misuse need it.",
+            "claude": "Anthropic, the company that makes Claude, only if you agree to it in the app. What you write to Claude and the photos you send it go there, with the money data needed to answer, or to write about your month when you ask for it. That can be accounts, amounts, categories, descriptions and notes, the titles of what is owed and of what repeats, contacts with their phone number and email address, and your projects, invoices and recorded time with their notes if you use those. Anthropic is outside your country. It deletes this within 30 days, and keeps it longer only where the law or its rules against misuse need it.",
             "authorities": "Authorities, only where the law obliges us."
           },
           "after": "Daily exchange rates come from a public source. We send it nothing about you."
@@ -145,7 +145,7 @@
           "title": "How long we keep it",
           "items": {
             "open": "As long as your account is open.",
-            "chats": "Your chats with Claude until you delete them, or stop using Claude in Settings.",
+            "chats": "Your chats with Claude until you delete them, or stop using Claude in Settings. What it wrote about your months until you stop using it. Photos in a chat are deleted after 30 days. A photo that was attached to something you saved stays with it.",
             "messages": "What you wrote to us until you delete it or your account is deleted. If we showed an idea to others, its text stays after your account is gone, without your name. Delete it first if you do not want that.",
             "use": "The days you used the app and the parts you used: 400 days, or until your account is deleted if that is sooner.",
             "closed": "When you delete your account or close a workspace, access ends at once. After 30 days the data is removed for good.",
@@ -166,7 +166,7 @@
         },
         "cookies": {
           "title": "Cookies",
-          "text": "We use only the cookies that sign-in needs: one for your session, one that protects your requests, and one that keeps you signed in if you ask for it. Your browser also remembers the workspace and account you used last. There are no advertising or tracking cookies."
+          "text": "We use only the cookies that sign-in needs: one for your session, one that protects your requests, and one that keeps you signed in if you ask for it. Your browser also remembers the workspace and account you used last, and which notices you have read. There are no advertising or tracking cookies."
         },
         "age": {
           "title": "Age",

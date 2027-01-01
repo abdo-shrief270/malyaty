@@ -102,6 +102,30 @@ it('offers a viewer only what they may do', function () {
         ->and($message['actions'])->toBe([]);
 });
 
+it('answers a role that may not look at the workspace', function () {
+    $role = Tenants::role($this->workspace, 'Helper', ['assistant.view', 'accounts.view']);
+    $helper = Tenants::member($this->workspace, $role);
+    AiConsent::query()->create(['user_id' => $helper->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
+    api($this, $helper)->getJson("/api/v1/workspaces/{$this->workspace->id}")->assertApiError(403, 'forbidden');
+    $this->claude->says('Hello');
+
+    expect(say($this, 'Hi', $helper))->toMatchArray(['status' => 'done', 'content' => 'Hello'])
+        ->and($this->claude->requests[0]['messages'][0]['content'][0]['text'])
+        ->toContain('"workspace":{"name":"Test workspace","persona":"essentials","base_currency":"EGP","country":"EG","timezone":"Africa/Cairo"}')
+        ->toContain($this->cash->id)->not->toContain('"categories"');
+});
+
+it('changes the settings for a role that may do that and not look at them', function () {
+    $keeper = Tenants::member($this->workspace, Tenants::role($this->workspace, 'Keeper', ['assistant.view', 'tenancy.manage']));
+    AiConsent::query()->create(['user_id' => $keeper->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
+    $this->claude->calls('change_settings', ['name' => 'Studio']);
+
+    [$action] = say($this, 'Call it Studio', $keeper)['actions'];
+    expect(rows($action['card']))->toBe(['Name' => ['Test workspace', 'Studio']])->and($this->workspace->refresh()->name)->toBe('Test workspace');
+    confirm($this, $action['id'], $keeper)->assertOk();
+    expect($this->workspace->refresh()->name)->toBe('Studio');
+});
+
 it('goes on in the same chat, with what was said before', function () {
     $this->claude->says('Hello')->says('Still here');
     $id = api($this)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->json('data.id');
@@ -212,6 +236,31 @@ it('answers nobody who left the workspace meanwhile', function () {
 
     expect($this->claude->requests)->toBe([])
         ->and(Tenants::within($this->workspace, fn () => Message::query()->findOrFail($message['id'])->status))->toBe('failed');
+});
+
+it('sends and saves nothing more for a member who leaves while Claude answers', function (bool $isLast) {
+    $member = Tenants::member($this->workspace);
+    AiConsent::query()->create(['user_id' => $member->id, 'version' => AiConsents::version(), 'agreed_at' => now()]);
+    $isLast ? $this->claude->says('Unmistakable') : $this->claude->calls('find_transactions');
+    $this->claude->meanwhile = fn () => DB::table('workspace_members')->where('user_id', $member->id)->update(['status' => 'suspended']);
+
+    Queue::fake();
+    $message = say($this, 'Hi', $member);
+    Tenants::within($this->workspace, fn () => app()->call([Queue::pushed(AnswerMessageJob::class)->sole(), 'handle']));
+
+    expect($this->claude->requests)->toHaveCount(1)
+        ->and(Tenants::within($this->workspace, fn () => Message::query()->findOrFail($message['id'])->only(['status', 'content', 'error'])))->toBe(['status' => 'failed', 'content' => '', 'error' => 'unavailable'])
+        ->and(creditsUsed($this))->toBe(0);
+})->with(['before the next question' => false, 'before it is saved' => true]);
+
+it('gives Claude the phone and the email of a contact only when it asks for that one', function () {
+    $contact = api($this)->postJson('/api/v1/contacts', ['name' => 'Delta', 'is_client' => true, 'phone' => '01001234567', 'email' => 'pay@delta.example', 'notes' => 'Behind the station'])->assertCreated()->json('data');
+    $this->claude->calls('list_contacts', ['search' => '0100123'])->calls('list_contacts', ['contact_id' => $contact['id']])->says('Here.');
+    say($this, 'How do I reach Delta?');
+
+    $listed = $this->claude->toolResult(1);
+    expect($listed['data'][0])->toMatchArray(['id' => $contact['id'], 'name' => 'Delta', 'is_client' => true])->not->toHaveKeys(['phone', 'email', 'notes'])
+        ->and($this->claude->toolResult(2)['data'])->toMatchArray(['phone' => '01001234567', 'email' => 'pay@delta.example', 'notes' => 'Behind the station']);
 });
 
 it('is full after sixty messages', function () {

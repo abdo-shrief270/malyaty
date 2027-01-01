@@ -17,6 +17,7 @@ final class ActionResource extends JsonResource
         return [
             'id' => $this->id,
             'status' => $this->status,
+            'revision' => $this->revision,
             'error' => $this->error,
             'card' => $this->resource->card()->render($this->status),
         ];

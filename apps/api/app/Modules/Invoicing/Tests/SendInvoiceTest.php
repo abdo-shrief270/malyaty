@@ -176,6 +176,27 @@ it('refuses an address that no mail can go to', function () {
     }
 });
 
+it('counts no mail that a transaction around it takes back', function () {
+    Queue::fake();
+    $id = ($this->draft)();
+    $counted = fn (): array => array_map(fn (string $key): int => (int) RateLimiter::attempts("invoice-mails:{$key}"), ["user:{$this->workspace->owner->id}", "workspace:{$this->workspace->id}"]);
+    ($this->send)($id)->assertOk();
+    expect($counted())->toBe([1, 1]);
+
+    DB::beginTransaction();
+    ($this->send)($id)->assertOk();
+    expect($counted())->toBe([2, 2]);
+    DB::rollBack();
+    expect($counted())->toBe([1, 1]);
+
+    // One that fails by itself comes back once, not again with what is around it.
+    DB::beginTransaction();
+    ($this->send)(invoiceOf($this->workspace, ['contact_id' => $this->contact->id], 0)->id)->assertApiError(422, 'invoice_total_zero');
+    expect($counted())->toBe([1, 1]);
+    DB::rollBack();
+    expect($counted())->toBe([1, 1]);
+});
+
 it('sends only so many', function () {
     Mail::fake();
     config(['invoicing.mails_per_hour' => 2, 'invoicing.mails_per_day' => 3]);
