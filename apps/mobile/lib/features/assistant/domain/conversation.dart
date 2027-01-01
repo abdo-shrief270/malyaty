@@ -260,3 +260,9 @@ class CardRow {
   /// What it is until then. Null when there is nothing to compare.
   final Object? was;
 }
+
+/// Something Claude wrote: an answer in a chat, or about a month ("2026-12").
+typedef Reported = ({String? messageId, String? month});
+
+/// Why somebody reports it. The names are those of the contract.
+enum ReportReason { offensive, wrong, other }

@@ -74,6 +74,21 @@
       "failed": "Claude could not write it this time. It did not count as a message.",
       "refused": "Claude cannot write about this month.",
       "lost": "We could not see whether it is there. Check your connection."
+    },
+    "report": {
+      "open": "Report",
+      "title": "Report what Claude wrote",
+      "reason": "What is the matter?",
+      "reasons": {
+        "offensive": "Offensive or harmful",
+        "wrong": "Wrong",
+        "other": "Something else"
+      },
+      "note": "Anything to add? (optional)",
+      "along": "We get what Claude wrote here, with the names and amounts in it, and read it. Nothing else of your chats goes along.",
+      "send": "Send",
+      "sent": "Reported. Thank you.",
+      "too_many": "You sent us as many messages as one day allows. Report this one tomorrow."
     }
   },
   "dashboard": {

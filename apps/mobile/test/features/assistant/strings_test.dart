@@ -28,6 +28,7 @@ void main() {
       for (final origin in PhotoOrigin.values) 'assistant.photo.${origin.name}',
       for (final problem in PhotoProblem.values) 'assistant.photo.${problem.name}',
       for (final tone in [InsightTone.good, InsightTone.watch]) 'assistant.insight.${tone.name}',
+      for (final reason in ReportReason.values) 'assistant.report.${reason.name}',
     ];
     expect(assistantAr.keys, containsAll(made));
     expect(assistantAr.keys.where((key) => !used.contains(key) && !made.contains(key)), isEmpty);

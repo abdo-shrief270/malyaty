@@ -91,3 +91,6 @@ export interface AssistantInsight {
   points: InsightPoint[]
   written_at: string | null
 }
+
+/** Why somebody reports what Claude wrote. */
+export type AnswerReason = 'offensive' | 'wrong' | 'other'

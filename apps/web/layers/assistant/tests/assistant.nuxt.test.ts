@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveIcon, useCapabilities, useClaude, useRouter } from '#imports'
 import { ids as workspaces, impersonation } from '../../../tests/fixtures/data'
-import { type FakeApi, fail } from '../../../tests/support/fake-api'
+import { type FakeApi, fail, noContent } from '../../../tests/support/fake-api'
 import { isolateTests, open, settle } from '../../../tests/support/nuxt'
 import { withClaude } from '../../ai/tests/support/claude-api'
 import * as data from './fixtures/assistant'
@@ -166,6 +166,30 @@ describe('the chat', () => {
     await view.get('suggestions').get('button').trigger('click')
     await settle()
     expect(api.requests.findLast((request) => request.method === 'POST')).toMatchObject({ path: expect.stringMatching(/\/messages$/), body: { text: 'Show the restaurants' } })
+  })
+
+  it('tells us about a bad answer, and says first what goes along', async () => {
+    const api = new AssistantApi()
+    const view = await open(path, api)
+    await say(view, 'How much for food?')
+    await appears(view, 'report')
+    expect(view.find('report-form').exists()).toBe(false)
+    await view.get('report').trigger('click')
+    await settle()
+    expect(view.get('report-form').text()).toContain('We get what Claude wrote here')
+    await view.get('report-form').get('[data-choice="wrong"]').trigger('click')
+    await view.get('report-form').get('textarea').setValue(' It was 900. ')
+    api.on('POST', '/assistant/reports', () => fail(429, 'rate_limited'))
+    await view.get('report-form').trigger('submit')
+    await settle()
+    expect(view.get('report-form').text()).toContain('as many messages as one day allows')
+    api.on('POST', '/assistant/reports', () => noContent())
+    await view.get('report-form').trigger('submit')
+    await settle()
+    const answer = api.chats[0]!.messages.at(-1)!
+    expect(api.requests.at(-1)).toMatchObject({ path: expect.stringMatching(/\/assistant\/reports$/), body: { message_id: answer.id, reason: 'wrong', note: 'It was 900.' } })
+    expect(view.get('reported').text()).toBe('Reported. Thank you.')
+    expect(view.find('report').exists()).toBe(false)
   })
 
   it('shows a card that changed meanwhile again, and why one was refused', async () => {
@@ -646,6 +670,12 @@ describe('the month', () => {
     const points = view.get('insight-points').findAll('li').map((item) => flat(item.text()))
     expect(points).toHaveLength(3)
     expect(points[1]).toMatch(/^Keep an eye on: ?Restaurants are up ?EGP ?1,260/)
+    await view.get('report').trigger('click')
+    await settle()
+    await view.get('report-form').trigger('submit')
+    await settle()
+    expect(api.calls('POST', '/assistant/reports')[0]!.body).toEqual({ month: '2026-12', reason: 'offensive', note: null })
+    expect(view.find('reported').exists()).toBe(true)
 
     await view.get('insight-ask').trigger('click')
     await settle()

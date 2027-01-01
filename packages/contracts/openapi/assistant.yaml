@@ -199,6 +199,40 @@ paths:
         "422": { $ref: "#/components/responses/ValidationFailed" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "503": { $ref: "#/components/responses/AiUnavailable" }
+  /assistant/reports:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+    post:
+      operationId: reportAssistantAnswer
+      summary: Say that Claude wrote something offensive or wrong
+      description: >-
+        Needs `assistant.view`. Of an answer in one of the caller's own chats, or of what was written about a month. The words of Claude in
+        it go to the people who run the app, with the reason and the note: say so before it is sent. Nothing the caller wrote to Claude goes along. It is a
+        message of feedback.yaml from then on: `GET /feedback` has it, `DELETE /feedback/{id}` takes it back, and it counts with
+        the ten that a person can send in 24 hours, then `429 rate_limited`. It stays when the chat is deleted.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AcceptLanguage" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              description: One of `message_id` and `month`, never both.
+              properties:
+                message_id: { allOf: [{ $ref: "#/components/schemas/Ulid" }], description: "A message of Claude with a text." }
+                month: { type: string, pattern: '^\d{4}-\d{2}$', description: "The month of an insight that is `done`." }
+                reason: { type: string, enum: [offensive, wrong, other] }
+                note: { type: [string, "null"], maxLength: 500 }
+      responses:
+        "204": { description: Sent. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /assistant/actions/{id}/confirm:
     parameters:
       - { $ref: "#/components/parameters/WorkspaceId" }

@@ -37,3 +37,6 @@ export const failedKey = (error: string | null): string => `assistant.failed.${e
 export const waitBeforeAsking = (asked: number): number => (asked < 15 ? 1000 : 2500)
 /** The API gives up after a minute and a half. */
 export const MOST_QUESTIONS = 60
+
+/** What somebody can say is the matter with an answer. */
+export const ANSWER_REASONS = ['offensive', 'wrong', 'other'] as const

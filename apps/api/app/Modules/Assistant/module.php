@@ -9,7 +9,7 @@ use App\Modules\Assistant\AssistantServiceProvider;
 // switch it off for everybody.
 return [
     'key' => 'assistant',
-    'requires' => ['ai', 'tenancy', 'entitlements', 'accounts', 'categories', 'contacts', 'transactions', 'reports', 'attachments'],
+    'requires' => ['ai', 'tenancy', 'entitlements', 'accounts', 'categories', 'contacts', 'transactions', 'reports', 'attachments', 'feedback'],
     'permissions' => [
         // Chatting. What Claude may read and prepare is what the member may do.
         'assistant.view',
