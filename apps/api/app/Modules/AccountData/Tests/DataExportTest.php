@@ -86,6 +86,7 @@ function rowsOf(string $csv): array
 }
 
 it('writes cells that run nothing, wherever a spreadsheet splits the lines', function () {
+    app()->setLocale('en');
     $path = (string) tempnam(sys_get_temp_dir(), 'csv-');
     $csv = new Csv($path, ['Name', 'Amount', 'Yours']);
     $csv->add(["x;=cmd|'/Ccalc'!A0", '-10.50', true]);
