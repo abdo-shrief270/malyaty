@@ -265,7 +265,8 @@ paths:
       summary: Delete a log
       description: >-
         Needs `cost_centers.delete`, on a log the caller made, or `cost_centers.manage`. Its expense stays recorded, unless `cancel_transaction=true`,
-        which also needs the right to cancel it (`can.cancel_transaction`). A log without an expense the caller can see ignores that.
+        which also needs the right to cancel it (`can.cancel_transaction`) and cancels all of it, also the lines that are not for this cost center. A
+        log without an expense the caller can see ignores that.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - name: cancel_transaction
@@ -279,7 +280,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
-            `transaction_in_use` (`details.module`): another record needs the expense. `transaction_is_void`: it was cancelled at this moment.
+            `transaction_in_use` (`details.module`): another record needs the expense.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/ValidationFailed" }
 
@@ -401,7 +402,10 @@ paths:
           description: >-
             `reminder_is_done`: it does not repeat, and it is done already.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
-        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "422":
+          description: >-
+            `validation_failed`, for an odometer that does not fit the logs with `details.neighbour` as in createAssetLog.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /cost-centers/{id}/reminders/{reminder}/snooze:
     parameters:

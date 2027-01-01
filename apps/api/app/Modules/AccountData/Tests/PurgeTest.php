@@ -332,6 +332,28 @@ it('keeps the goals and budgets of a deleted account, and forgets what only it h
     Transactions::assertBalanced($workspace);
 });
 
+it('keeps what a deleted account wrote down about a shared car, without the money from a private account', function () {
+    $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
+    Features::enable($workspace, 'cost_centers', 'scheduled');
+    $user = Tenants::member($workspace, user: User::factory()->create(['name' => 'Karim Unmistakable']));
+    [$car, $jar, $later] = [carOf($workspace), privateAccount($workspace, $user), Accounts::make($workspace, as: $user)];
+    $gone = fuelLogOf($workspace, $car, ['amount' => Money::of(500, 'EGP'), 'account_id' => $jar->id, 'odometer' => 700], $user);
+    $kept = fuelLogOf($workspace, $car, ['amount' => Money::of(600, 'EGP'), 'account_id' => Accounts::make($workspace)->id], $user);
+    $item = repeatingItem($workspace, $later, ['schedule' => ['frequency' => 'monthly', 'starts_on' => now()->addMonth()->toDateString()]], $user);
+    $reminder = reminderOf($workspace, $car, ['scheduled_item_id' => $item->id], $user);
+    // Hidden after it was chosen.
+    Tenants::as($this, $user, $workspace)->patchJson("/api/v1/accounts/{$later->id}", ['visibility' => 'private'])->assertOk();
+    asSomebodyNew();
+    deleteAccountOf($user);
+    $this->travel(31)->days();
+    $this->artisan('account:purge')->assertSuccessful();
+
+    expect(mentions('Unmistakable'))->toBe([])->and(Tenants::within($workspace, fn () => Transaction::query()->pluck('id')->all()))->toBe([$kept->transaction_id])
+        ->and(Tenants::within($workspace, fn () => DB::table('asset_reminders')->where('id', $reminder->id)->value('scheduled_item_id')))->toBeNull();
+    $logs = Tenants::as($this, $workspace->owner, $workspace)->getJson("/api/v1/cost-centers/{$car->id}/logs")->assertOk()->assertContract()->json('data');
+    expect(array_map(fn (array $log) => [$log['id'], $log['odometer'], $log['expense']['amount']['amount'] ?? null], $logs))->toBe([[$kept->id, null, 600], [$gone->id, 700, null]]);
+});
+
 it('waits for a workspace that is not gone yet', function () {
     $user = User::factory()->create();
     $workspace = Tenants::workspace($user);

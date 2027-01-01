@@ -132,9 +132,9 @@ time-entries               CRUD
 ### Planning
 
 ```
-cost-centers               CRUD + GET /cost-centers/{id}/summary
-asset-logs                 CRUD under /cost-centers/{id}/logs
-asset-reminders            CRUD under /cost-centers/{id}/reminders + POST .../{id}/done
+cost-centers               CRUD + GET /cost-centers/{id}/summary?from=&to=
+asset-logs                 GET POST /cost-centers/{id}/logs   PATCH DELETE .../{log}?cancel_transaction=   (POST can record the expense)
+asset-reminders            GET POST /cost-centers/{id}/reminders   PATCH DELETE .../{reminder} + POST .../done   .../snooze
 budgets                    CRUD + GET /budgets/status?month=   PUT /budgets/category-limits
 envelopes                  GET/PUT /envelopes?month=
 PUT  /workspace/budget-mode

@@ -334,17 +334,20 @@ time_entries [TimeTracking] T
 ```
 cost_centers [CostCenters] T SD
   type enum(vehicle,property,equipment,general) | name
-  holding_id? | meta jsonb (plate, model, distance unit...) | is_archived bool
+  plate? | model? | is_archived bool | created_by?
+  -- Distances are kilometres. `holding_id` comes with holdings.
 
-asset_logs [CostCenters] T
+asset_logs [CostCenters] T   -- litres, an odometer or both
   cost_center_id fk | logged_on | odometer int?
-  fuel_liters numeric(8,2)? | is_full_tank bool? | transaction_id? | note?
+  fuel_liters numeric(8,2)? | is_full_tank bool | note? | created_by?
+  transaction_id? unique   -- the expense; its amount is that of its lines with this cost center
 
-asset_reminders [CostCenters] T
+asset_reminders [CostCenters] T   -- due_on, due_odometer or both
   cost_center_id fk | title | due_on? | due_odometer int?
   repeat_months int? | repeat_distance int?
+  amount? + currency? (only shown) | scheduled_item_id?
   last_done_on? | last_done_odometer int?
-  status enum(active,done,snoozed)
+  status enum(active,done) | snoozed_until? | announced_at? | created_by?
 ```
 
 ## J. Budgets and goals
@@ -553,5 +556,6 @@ referrals [Feedback]
 | Safe-to-spend | See architecture section 10 |
 | Budget remaining | Budget amount, plus what is carried over, minus the posted expense lines in the period the member may see |
 | Envelope balance | Allocations plus rollover minus spending |
-| Fuel consumption, cost per km | `asset_logs` between full tanks |
+| Fuel consumption, cost per km | Litres and money between two full tanks over the distance between them, for all such stretches that end in the period. The money only over stretches of which the reader sees all of it |
 | Goal progress | Sum of `goal_contributions`, without those whose transaction is no longer posted |
+| State of an asset reminder | From today and the last odometer of its cost center: coming, due, late, or snoozed until its day |
