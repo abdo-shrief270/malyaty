@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:malyaty/features/contacts/contacts_feature.dart' show contactsChangesProvider;
 import 'package:malyaty/features/projects/projects_feature.dart';
+import 'package:malyaty/features/transactions/transactions_feature.dart' show transactionChangesProvider;
 import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
@@ -205,6 +206,15 @@ void main() {
     await tapKey(tester, 'stage-done-s3');
     expect(inside('stage-s3', t('projects.stage.status.due')), findsOneWidget);
     expect(find.text(t('projects.unsure.act')), findsNothing);
+    // Somebody undoes it on the web. Done once more it is another request, which the API must not answer with the first.
+    await waitForMessage(tester);
+    h.setStages('shop', [
+      for (final s in h.stagesOf('shop')) s['id'] == 's3' ? stageJson('s3', 'الإطلاق', 1500000) : s,
+    ]);
+    h.container.read(transactionChangesProvider.notifier).reload();
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'stage-done-s3');
+    expect({for (final request in h.api.sent(done)) request.headers['Idempotency-Key']}, hasLength(2));
   });
 
   testWidgets('a lost answer that did nothing is told, and is sent again with the same key', (tester) async {

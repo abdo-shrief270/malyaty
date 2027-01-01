@@ -86,7 +86,8 @@ class _FormState extends ConsumerState<_Form> {
 
   /// The project of last time may have another name by now, another way to be paid, or be gone.
   Future<void> _checkLast(String id) async {
-    bool isStillLast() => mounted && _project?.id == id;
+    final owner = ref.read(workOwnerProvider);
+    bool isStillLast() => mounted && _project?.id == id && ref.read(workOwnerProvider) == owner;
     try {
       final project = await ref.read(projectsApiProvider).project(id);
       if (isStillLast()) {
@@ -139,8 +140,9 @@ class _FormState extends ConsumerState<_Form> {
     String button,
     WorkTried tried,
     Future<void> Function(TimeChanges changes) write,
-    String done,
-  ) async {
+    String done, {
+    TimedProject? remember,
+  }) async {
     setState(() {
       _busy = button;
       _error = null;
@@ -156,6 +158,8 @@ class _FormState extends ConsumerState<_Form> {
     try {
       await write(ref.read(timeChangesProvider.notifier));
       if (!isHere()) return;
+      // Only now: what is read then says for whom and in which workspace it is kept.
+      if (remember != null) container.read(lastProjectProvider).remember(remember);
       messages.say(messages.strings.t(done));
       if (mounted) closePage<void>(context);
     } on ApiFailure catch (failure) {
@@ -189,18 +193,20 @@ class _FormState extends ConsumerState<_Form> {
       return _run('save', WorkTried.save, (time) => time.save(entry.id, changes), 'common.saved');
     }
     final project = _project!;
-    final last = ref.read(lastProjectProvider);
-    final isBillable = _isBillable;
-    await _run('save', WorkTried.act, (time) async {
-      await time.create({
-        'project_id': project.id,
-        'worked_on': ?_day,
-        'minutes': minutes,
-        'note': ?_noteText,
-        'billable': isBillable,
-      });
-      last.remember((id: project.id, name: project.name, isPaid: isBillable));
-    }, 'time.added');
+    final body = {
+      'project_id': project.id,
+      'worked_on': ?_day,
+      'minutes': minutes,
+      'note': ?_noteText,
+      'billable': _isBillable,
+    };
+    await _run(
+      'save',
+      WorkTried.act,
+      (time) => time.create(body),
+      'time.added',
+      remember: (id: project.id, name: project.name, isPaid: _isBillable),
+    );
   }
 
   Future<void> _delete(TimeEntry entry) async {
