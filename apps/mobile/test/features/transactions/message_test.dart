@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malyaty/core/widgets/widgets.dart';
 import 'package:malyaty/features/transactions/presentation/templates_screen.dart';
@@ -69,5 +71,49 @@ void main() {
     await tapText(tester, t('transactions.delete'));
     expect(find.text(t('transactions.deleted')), findsOneWidget);
     expect(message(tester).bottom, lessThanOrEqualTo(tester.getRect(byKey('transactions-add')).top));
+  });
+
+  testWidgets('it makes room for the button of a page that is opened while it is there', (tester) async {
+    final h = EntriesHarness();
+    // No button is pinned to the page of a transaction, and one is to its form.
+    await h.start(tester, (context) => openTransaction(context, 'e3'));
+    await tapKey(tester, 'entry-post');
+    expect(message(tester).bottom, greaterThan(600));
+    await tapKey(tester, 'entry-edit');
+    final button = tester.getRect(byKey('entry-save'));
+    expect(find.text(t('transactions.added')).hitTestable(), findsOneWidget);
+    expect(message(tester).bottom, lessThanOrEqualTo(button.top));
+    await tester.tap(byKey('entry-save'));
+    await tester.pumpAndSettle();
+    // It leaves when it would have, and the next one comes as ever.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    showAppMessage(tester.element(find.byType(AppPage).last), 'x');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('x').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('moving does not make it stay longer, and a question leaves it where it is', (tester) async {
+    final h = EntriesHarness();
+    await h.start(tester, (context) => openTransaction(context, 'e3'));
+    final page = tester.element(find.byType(AppPage).last);
+    showAppMessage(page, 'x');
+    await tester.pumpAndSettle();
+    final low = message(tester).bottom;
+    unawaited(showAppConfirm(page, title: 'a', message: 'b', confirmLabel: 'c'));
+    await tester.pumpAndSettle();
+    expect(message(tester).bottom, low);
+    await tester.tap(find.text('c'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'entry-edit');
+    expect(message(tester).bottom, lessThan(low));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
   });
 }

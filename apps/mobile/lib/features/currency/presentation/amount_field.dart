@@ -27,6 +27,7 @@ class AmountField extends ConsumerStatefulWidget {
     required this.currency,
     required this.onChanged,
     this.initialAmount,
+    this.initialText,
     this.emptyIsZero = false,
     this.onCurrencyTap,
     this.error,
@@ -45,6 +46,9 @@ class AmountField extends ConsumerStatefulWidget {
 
   /// In minor units.
   final int? initialAmount;
+
+  /// Instead of [initialAmount], for what is no amount of [currency]: the field says at once what is wrong with it.
+  final String? initialText;
 
   /// An empty field counts as 0, which it shows as its hint.
   final bool emptyIsZero;
@@ -79,7 +83,9 @@ class _AmountFieldState extends ConsumerState<AmountField> {
   void initState() {
     super.initState();
     final initial = widget.initialAmount;
-    _text = TextEditingController(text: initial == null ? '' : amountToType(initial, exponent: _exponent));
+    _text = TextEditingController(
+      text: widget.initialText ?? (initial == null ? '' : amountToType(initial, exponent: _exponent)),
+    );
   }
 
   @override

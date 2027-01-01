@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Accounts\Testing\Accounts;
 use App\Modules\Assistant\Jobs\AnswerMessageJob;
 use App\Modules\Invoicing\Jobs\SendInvoiceMail;
 use App\Modules\Tenancy\Testing\Tenants;
@@ -242,6 +243,12 @@ it('notes that an invoice was paid, and says that it is an income', function () 
     expect(rows($rest['card']))->toMatchArray(['Status' => ['Paid in part', 'Paid']])->not->toHaveKey('Still owed');
     confirm($this, $rest['id'])->assertOk();
     expect(read($this, "invoices/{$invoice['id']}")['status'])->toBe('paid')->and(read($this, "accounts/{$this->cash->id}")['current_balance'])->toBe(egp(200000));
+});
+
+it('says what others see of a payment into a private account', function () {
+    $mine = Accounts::make($this->workspace, ['name' => 'Mine', 'currency' => 'EGP', 'visibility' => 'private'], as: $this->owner);
+    $part = proposed($this, 'pay_invoice', ['invoice_id' => ($this->issued)()['id'], 'account_id' => $mine->id]);
+    expect(rows($part['card'])['Who sees it'])->toContain('but not the account');
 });
 
 it('says that paying what is owed for an invoice pays the invoice', function () {
