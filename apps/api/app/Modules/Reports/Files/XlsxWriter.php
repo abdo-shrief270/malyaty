@@ -4,6 +4,8 @@ namespace App\Modules\Reports\Files;
 
 use App\Modules\Kernel\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use RuntimeException;
 use ZipArchive;
 
@@ -53,10 +55,13 @@ final class XlsxWriter
 
     public function write(ReportTable $table, string $currency): string
     {
-        $path = (string) tempnam(sys_get_temp_dir(), 'report-');
+        // Nobody else on the machine reads it.
+        $folder = sys_get_temp_dir().'/report-'.Str::random(24);
+        File::makeDirectory($folder, 0700);
+        $path = "{$folder}/report.xlsx";
         try {
             $zip = new ZipArchive;
-            if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
+            if ($zip->open($path, ZipArchive::CREATE) !== true) {
                 throw new RuntimeException('Could not make the workbook of a report.');
             }
             foreach ($this->parts($table, $currency) as $name => $content) {
@@ -68,7 +73,7 @@ final class XlsxWriter
 
             return (string) file_get_contents($path);
         } finally {
-            @unlink($path);
+            File::deleteDirectory($folder);
         }
     }
 
