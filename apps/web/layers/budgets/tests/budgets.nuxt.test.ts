@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as shell from '../../../tests/fixtures/data'
 import { fail } from '../../../tests/support/fake-api'
 import { isolateTests } from '../../../tests/support/nuxt'
 import { go, holdAnswers, loseAnswers, onFixtureDay, openPage, toShop, type Page } from '../../transactions/tests/support/view'
 import * as data from './fixtures/budgets'
-import { BudgetsApi, budgetViewer } from './support/budgets-api'
+import { BudgetsApi, budgetViewer, everyKey } from './support/budgets-api'
 import { wordsOf } from './support/words'
 
 // The plan of a month: limits, envelopes, percentages, the limits of projects, and the widget of the home page.
@@ -387,6 +388,22 @@ describe('the widget', () => {
     expect(textOf(view, 'budgets-widget-left')).toBe('EGP 4,880')
     expect(textOf(view, 'budgets-widget')).toMatch(/about EGP 488 a day.*Clothes ?EGP 220 over.*School ?All used.*Eating out ?EGP 150 left.*Website redesign/)
     expect(view.get('see-budgets').attributes('href')).toBe(PATH)
+  })
+
+  it.each<[string, () => BudgetsApi]>([
+    ['who may not see projects', () => new BudgetsApi(everyKey.filter((key) => !key.startsWith('projects.')))],
+    ['while projects are off', () => {
+      const api = new BudgetsApi()
+      const own = api.capabilities[shell.ids.personal]!
+      api.capabilities[shell.ids.personal] = { ...own, modules: { ...own.modules, projects: { state: 'available' } } }
+      return api
+    }],
+  ])('leaves the limits of projects out: %s', async (_name, make) => {
+    const api = make()
+    api.projectLimits = data.projectLimits
+    const view = await openPage(HOME, api)
+    expect(textOf(view, 'budgets-widget')).toContain('Eating out')
+    expect(textOf(view, 'budgets-widget')).not.toMatch(/project/i)
   })
 
   it('follows the way to plan', async () => {
