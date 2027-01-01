@@ -59,6 +59,6 @@ app does not offer it:
 
 ## Not in this release
 
-Loans and gam'eya, budgets, invoicing, credit cards, imports, the public API and the phone apps.
+Loans and gam'eya, budgets, credit cards, imports, the public API and the phone apps.
 The public pages say so. Before the apps go to the stores, `apps/mobile/store` and the listing texts need another look: they
 describe the full product (`docs/store-release.md`).
