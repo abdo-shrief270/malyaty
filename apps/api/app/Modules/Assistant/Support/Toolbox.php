@@ -25,6 +25,7 @@ final class Toolbox
         Tools\SaveLoan::class, Tools\SplitExpense::class,
         Tools\SavePlan::class, Tools\ListCreditCards::class, Tools\SaveCreditCard::class, Tools\RecordCreditCardFee::class, Tools\AddCreditCardReward::class,
         Tools\ListAssets::class, Tools\SaveAsset::class, Tools\LogAsset::class, Tools\SaveAssetReminder::class,
+        Tools\ShowWorth::class, Tools\SaveHolding::class, Tools\ShowZakat::class, Tools\SaveZakat::class, Tools\PayZakat::class,
         Tools\SwitchFeature::class, Tools\ChangeSettings::class,
         Tools\ShowAnswer::class,
     ];

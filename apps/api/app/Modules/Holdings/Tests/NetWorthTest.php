@@ -203,3 +203,13 @@ it('says which gold is not in the chart', function () {
     Metals::own($this->workspace, '2026-09-01', 620000);
     expect(($this->history)()['meta']['without_price'])->toBe([]);
 });
+
+it('goes back from another day than today', function () {
+    Accounts::make($this->workspace, ['opening_on' => '2026-08-01'], 100000);
+    $points = fn (string $query) => ($this->client)()->getJson("/api/v1/net-worth/history?{$query}");
+    expect($points('months=1&until=2026-09-30')->assertOk()->assertContract()->json('data.*.on'))->toBe(['2026-08-30', '2026-09-30'])
+        ->and($points('until=2026-07-31')->assertOk()->json('data'))->toBe([['on' => '2026-07-31', 'net' => money(0), 'assets' => money(0), 'liabilities' => money(0)]]);
+    foreach (['2026-10-16', 'yesterday'] as $day) {
+        $points("until={$day}")->assertApiError(422, 'validation_failed');
+    }
+});

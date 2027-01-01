@@ -71,6 +71,7 @@ final class ChangeTransaction extends WriteTool
             }
             $changes['lines'] = [['id' => $before['lines'][0]['id'] ?? null, ...$line, 'amount' => $changes['amount'] ?? $before['amount']]];
         }
+        $zakat = $before['type'] === 'expense' ? ZakatCards::years($api) : [];
         $after = $api->ask('PATCH', $path, $changes)['data'];
 
         $card = Card::of("change_{$after['type']}", 'pencil')->for(TransactionCards::summary($after))->amount($after['amount'], $after['type'] === 'income' ? 1 : 0)
@@ -89,6 +90,7 @@ final class ChangeTransaction extends WriteTool
         if (array_key_exists('cost_center_id', $line)) {
             $card->change('asset', AssetCards::of($before, $api), AssetCards::of($after, $api));
         }
+        ZakatCards::changed($card, $zakat, $api);
 
         return $card->hasRows() ? $card : throw Refusal::input('Nothing would change: it is like that already.');
     }

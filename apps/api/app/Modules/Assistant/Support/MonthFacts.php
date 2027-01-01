@@ -64,6 +64,7 @@ final class MonthFacts
             'balances' => $this->balances($api, $first, $last),
             'budgets' => $this->budgets($api, $month),
             'goals' => $this->goals($api, $first, $last, $today),
+            'net_worth' => $this->netWorth($api, $first, min($last->toDateString(), $today)),
         ];
         // These are about now, which says nothing about a month long ago.
         if ($first >= CarbonImmutable::parse($today)->startOfMonth()->subMonth()) {
@@ -91,6 +92,7 @@ final class MonthFacts
         foreach ($this->look($api, 'reports/by-category', ['type' => $type, ...$period])['data']['categories'] ?? [] as $entry) {
             $before[$entry['category']['id'] ?? ''] = $entry['amount'];
         }
+        $zakat = $type === 'expense' ? $this->zakatCategory($api) : null;
 
         return [
             'total' => $report['total'],
@@ -101,9 +103,59 @@ final class MonthFacts
                 'amount' => $entry['amount'],
                 'share' => (int) bcround(bcdiv((string) $entry['share'], '100', 2)).'%',
                 ...self::beside($entry['amount'], $before[$entry['category']['id'] ?? ''] ?? null),
-                'parts' => array_map(fn (array $child): array => ['name' => $child['category']['name'], 'amount' => $child['amount']], array_slice($entry['children'], 0, self::CHILDREN)),
-            ], array_slice($report['categories'], 0, self::CATEGORIES)),
+                'parts' => array_map(fn (array $child): array => ['name' => $child['category']['name'], 'amount' => $child['amount']], array_slice(array_values(array_filter($entry['children'], fn (array $child): bool => $child['category']['id'] !== $zakat)), 0, self::CHILDREN)),
+            ], array_slice(array_values(array_filter($report['categories'], fn (array $entry): bool => $entry['category'] === null || $entry['category']['id'] !== $zakat)), 0, self::CATEGORIES)),
         ];
+    }
+
+    /** Zakat is about faith: nobody asked for a word about it here. It stays in the total, without a line of its own. */
+    private function zakatCategory(InnerApi $api): ?string
+    {
+        if ($this->look($api, 'zakat/profile', []) === null) {
+            return null;
+        }
+        $cursor = null;
+        do {
+            $answer = $this->look($api, 'categories', ['limit' => 100, 'filter' => ['kind' => 'expense'], ...($cursor === null ? [] : ['cursor' => $cursor])]);
+            foreach ($answer['data'] ?? [] as $category) {
+                if ($category['system_key'] === 'zakat_paid') {
+                    return $category['id'];
+                }
+            }
+        } while (($cursor = $answer['meta']['next_cursor'] ?? null) !== null);
+
+        return null;
+    }
+
+    /**
+     * At the end of the month, or now, beside the end of the month before. Only for who sees all that is in it, and only whole.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function netWorth(InnerApi $api, CarbonImmutable $first, string $until): ?array
+    {
+        if (array_any(['accounts', 'dues', 'scheduled'], fn (string $part): bool => ! $this->context->can($part.'.view'))) {
+            return null;
+        }
+        $now = $this->netWorthOn($api, $until);
+        if ($now === null) {
+            return null;
+        }
+        $before = $this->netWorthOn($api, $first->subDay()->toDateString());
+
+        return [
+            'at_the_end_or_now' => $now['net'], 'owned' => $now['assets'], 'owed' => $now['liabilities'],
+            ...($before === null ? [] : ['at_the_end_of_the_month_before' => $before['net'], 'difference' => Money::fromArray($now['net'])->minus(Money::fromArray($before['net']))->toArray()]),
+        ];
+    }
+
+    /** @return array<string, mixed>|null null when a rate or a price is missing, or nothing was there yet */
+    private function netWorthOn(InnerApi $api, string $day): ?array
+    {
+        $answer = $this->look($api, 'net-worth/history', ['months' => 1, 'until' => $day]);
+        $point = $answer === null ? null : array_last($answer['data']);
+
+        return $point === null || $answer['meta']['missing_currencies'] !== [] || $answer['meta']['without_price'] !== [] || ($point['assets']['amount'] === 0 && $point['liabilities']['amount'] === 0) ? null : $point;
     }
 
     /**
