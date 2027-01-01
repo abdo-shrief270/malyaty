@@ -35,6 +35,7 @@ export function withFeedback<T extends FakeApi>(api: T): T & { mine: FeedbackIte
 /** The panel's side. */
 export class AdminFeedbackApi extends AdminApi {
   messages: AdminFeedbackDetail[] = data.messages
+  summary = data.summary
   /** The sender can be written to. */
   emailed = true
 
@@ -45,13 +46,19 @@ export class AdminFeedbackApi extends AdminApi {
       return this.messages.find((item) => item.id === id)
     }
     const found = (item: AdminFeedbackDetail | undefined, more: object = {}) => (item ? ok({ data: item, ...more }) : fail(404, 'not_found'))
+    const of = (query: URLSearchParams) => (item: AdminFeedbackDetail) => (query.get('filter[user_id]') ?? item.user?.id) === item.user?.id
     this.read('/admin/feedback', ({ query }) => {
       const is = (name: 'status' | 'kind', value: string) => (query.get(`filter[${name}]`) ?? value) === value
       const search = (query.get('search') ?? '').toLowerCase()
-      return page(this.messages.filter((item) => is('status', item.status) && is('kind', item.kind) && `${item.title} ${item.user?.name}`.toLowerCase().includes(search)))
+      return page(this.messages.filter((item) => of(query)(item) && is('status', item.status) && is('kind', item.kind) && `${item.title} ${item.user?.name}`.toLowerCase().includes(search)))
     })
     this.read('/admin/feedback/*', (_request, [id]) => found(this.messages.find((item) => item.id === id)))
-    this.read('/admin/feedback/summary', () => ok({ data: data.summary }))
+    this.read('/admin/feedback/summary', ({ query }) => {
+      if (!query.has('filter[user_id]')) return ok({ data: this.summary })
+      const theirs = this.messages.filter(of(query))
+      const count = (status: string) => theirs.filter((item) => item.status === status).length
+      return ok({ data: { counts: { new: count('new'), planned: count('planned'), done: count('done'), declined: count('declined') }, newest_new: null } })
+    })
     this.write('PATCH', '/admin/feedback/*', ({ body }, [id]) => found(change(id, body as Partial<AdminFeedbackDetail>)))
     this.write('POST', '/admin/feedback/*/answer', ({ body }, [id]) => found(change(id, { answer: String(body?.answer), answered_at: '2026-12-31T18:00:00Z' }), { meta: { emailed: this.emailed } }))
   }

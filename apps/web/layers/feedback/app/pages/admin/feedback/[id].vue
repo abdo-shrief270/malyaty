@@ -32,6 +32,10 @@ watch(record.data, (now, before) => {
   if (note.value.trim() === (before?.admin_note ?? '')) note.value = now.admin_note ?? ''
 })
 
+// The number in the navigation counts the new ones.
+const inNavigation = useFeedbackSummary()
+watch(() => item.value?.status, (now, before) => before && now && void inNavigation.refresh())
+
 // --- changes ----------------------------------------------------------------------------------------------------------
 type Part = 'status' | 'public' | 'note' | 'answer'
 const actions = { status: useAdminAction(), public: useAdminAction(), note: useAdminAction(), answer: useAdminAction() }

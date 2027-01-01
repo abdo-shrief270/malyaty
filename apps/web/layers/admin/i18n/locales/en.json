@@ -173,6 +173,17 @@
         "few": "{count} requests",
         "many": "{count} requests",
         "other": "{count} requests"
+      },
+      "messages": "Messages to you",
+      "note": {
+        "title": "Notes for support",
+        "label": "Only admins see this",
+        "save": "Save note",
+        "empty_hint": "Save it empty to remove it.",
+        "by": "{name}, {when}",
+        "about": "Save the support note about {name}",
+        "saved": "Note saved.",
+        "removed": "Note removed."
       }
     },
     "impersonate": {

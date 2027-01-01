@@ -117,7 +117,10 @@
         "label": "Only admins see this",
         "save": "Save note",
         "about": "Note on {title}"
-      }
+      },
+      "only_from": "Only messages from {name}",
+      "only_one": "Only messages from one user",
+      "show_all": "Show all messages"
     }
   }
 }

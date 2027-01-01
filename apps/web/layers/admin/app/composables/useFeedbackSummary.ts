@@ -6,7 +6,7 @@ let asking: Promise<FeedbackSummary> | null = null
 
 /**
  * How many messages from users there are, and the newest that is new: one answer for the count in the navigation and for
- * the overview. Call load() again after a message changed.
+ * the overview. Call refresh() after a message changed.
  */
 export function useFeedbackSummary() {
   const api = useAdminApi()
@@ -22,5 +22,12 @@ export function useFeedbackSummary() {
     return asking
   }
 
-  return { summary, load }
+  /** load() for an answer of now: one that is on its way may be of before the change. */
+  async function refresh(): Promise<void> {
+    await asking?.catch(() => undefined)
+    // The number stays as it was without an answer.
+    await load().catch(() => undefined)
+  }
+
+  return { summary, load, refresh }
 }
