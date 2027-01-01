@@ -116,6 +116,32 @@ void main() {
     expect(h.api.lastBody(route)['purchase_amount'], money(15000, 'KWD'));
   });
 
+  testWidgets('another kind counts in its own currency, and nothing typed for the one before stands in the way', (
+    tester,
+  ) async {
+    final h = await openNew(tester);
+    await tapKey(tester, 'group-savings');
+    await fill(tester, 'holding-name', 'ذهب');
+    await tapVisible(tester, find.byTooltip(t('amount.change_currency')));
+    await tapText(tester, 'KWD');
+    await fill(tester, 'holding-paid', '1000');
+    await tapKey(tester, 'group-gold');
+    await fill(tester, 'holding-grams', '10');
+    await tapKey(tester, 'holding-save');
+    expect(h.api.lastBody(route).containsKey('purchase_amount'), isFalse);
+  });
+
+  testWidgets('what could not be read in a field that is gone does not stand in the way', (tester) async {
+    final h = await openNew(tester);
+    await tapKey(tester, 'group-savings');
+    await fill(tester, 'holding-name', 'ذهب');
+    await fill(tester, 'holding-paid', '10.555');
+    await tapKey(tester, 'group-gold');
+    await fill(tester, 'holding-grams', '10');
+    await tapKey(tester, 'holding-save');
+    expect(h.api.sent(route), hasLength(1));
+  });
+
   testWidgets('whether only I see it is asked where there is somebody else', (tester) async {
     await openNew(tester);
     await tapText(tester, t('transactions.more'));

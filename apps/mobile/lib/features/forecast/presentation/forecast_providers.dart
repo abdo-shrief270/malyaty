@@ -6,6 +6,7 @@ import '../../../core/api/json.dart';
 import '../../../core/session/session_providers.dart';
 import '../../accounts/accounts_feature.dart' show accountsProvider;
 import '../../contacts/contacts_feature.dart' show contactsChangesProvider;
+import '../../currency/currency_feature.dart' show rateChangesProvider;
 import '../../goals/goals_feature.dart' show goalChangesProvider;
 import '../../projects/projects_feature.dart'
     show Loaded, WorkChange, WorkChanges, WorkRecordLoader, onlyOf, workOwnerProvider;
@@ -33,6 +34,8 @@ void followMoney(Ref ref, void Function() reload) {
     ..listen(scheduledChangesProvider, (_, _) => reload())
     ..listen(contactsChangesProvider, (_, _) => reload())
     ..listen(goalChangesProvider, (_, _) => reload())
+    // Balances in other currencies are added with their rates, and left out without one.
+    ..listen(rateChangesProvider, (_, _) => reload())
     ..listen(
       accountsProvider.select(
         (accounts) => accounts.value?.inUse

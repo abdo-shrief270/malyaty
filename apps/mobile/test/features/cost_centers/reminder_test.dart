@@ -142,6 +142,21 @@ void main() {
     });
   }
 
+  testWidgets('a hidden amount stays hidden until somebody wants to change it', (tester) async {
+    await open(
+      tester,
+      key: 'reminder-oil',
+      prepare: (h) => h
+        ..hideBalances()
+        ..changeReminder('car', 'oil', {'amount': money(123400)}),
+    );
+    await tapKey(tester, 'reminder-edit');
+    await scrollTo(tester, byKey('reminder-amount-hidden'));
+    expect(find.textContaining('1,234', findRichText: true), findsNothing);
+    await tapKey(tester, 'reminder-amount-hidden');
+    expect(fieldValue(tester, 'reminder-amount').text, contains('1,234'));
+  });
+
   testWidgets('a new one at an odometer, again and again', (tester) async {
     final h = await add(tester);
     await fill(tester, 'reminder-title', 'سير الكاتينة');

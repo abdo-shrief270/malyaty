@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:malyaty/features/credit_cards/credit_cards_feature.dart';
 import 'package:malyaty/features/credit_cards/domain/card.dart';
 import 'package:malyaty/features/credit_cards/domain/settings_draft.dart';
+import 'package:malyaty/features/scheduled/scheduled_feature.dart' show scheduledChangesProvider;
 import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
@@ -32,6 +33,8 @@ void main() {
     await fill(tester, 'settings-due_day', '٢٨');
     await tapKey(tester, 'settings-save');
     expect(h.api.lastBody(_save), settingsJson(limit: 6000000, dueDay: 28));
+    // What can be spent and the calendar listen to this, and go by the card's days.
+    expect(h.container.read(scheduledChangesProvider), isNotNull);
     expect(find.text(t('cards.settings.done')), findsOneWidget);
     expect(byKey('settings-save'), findsNothing);
   });

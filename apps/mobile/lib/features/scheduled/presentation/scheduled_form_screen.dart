@@ -435,7 +435,6 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
     if (missing.isNotEmpty) return _show(localValidation(missing));
     setState(() {
       _busy = true;
-      _unsureChange = false;
       _error = null;
     });
     // The answer may come after the user left the form or the workspace.
@@ -462,7 +461,8 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
           setState(() => _unsure = (failure: failure, isStuck: isStuck));
           return _scrollUp();
         }
-        setState(() => _unsureChange = item != null && isLost(failure));
+        // A refusal later does not tell what became of the change before it.
+        setState(() => _unsureChange = _unsureChange || (item != null && isLost(failure)));
         _show(failure);
       } else if (isHere() && failure is! UnauthenticatedFailure) {
         messages.say(
@@ -516,6 +516,8 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
           _suggest(now.title.characters.take(maxTitle).toString());
         }
         if (fields.any(planAmounts.contains)) _amountTouched = true;
+        // When it is asked again its field is empty.
+        if (!_asksFee) _unreadable.remove('fee');
       });
 
   Future<void> _pickAccount() async {
@@ -787,7 +789,7 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
         ],
         ..._when(context),
         const SectionGap(),
-        if (_kind == ScheduledKind.cardInstallment && _draft.plan.paidBefore == 0 && _amountShown) ...[
+        if (_asksFee && _amountShown) ...[
           _at(
             'fee',
             AmountField(
@@ -871,6 +873,9 @@ class _ScheduledFormState extends ConsumerState<_ScheduledForm> {
             onShow: () => setState(() => _amountShown = true),
           );
   }
+
+  /// The bank takes its fee with the first payment.
+  bool get _asksFee => _kind == ScheduledKind.cardInstallment && _draft.plan.paidBefore == 0;
 
   void _setUnreadable(String name, bool isUnreadable) =>
       isUnreadable ? _unreadable.add(name) : _unreadable.remove(name);

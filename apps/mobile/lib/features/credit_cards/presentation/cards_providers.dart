@@ -28,7 +28,12 @@ import '../domain/card.dart';
 class CardChanges extends WorkChanges<CreditCard> {
   CreditCardsApi get _api => ref.read(creditCardsApiProvider);
 
-  Future<CreditCard> save(String id, Json settings) => write(() => _api.save(id, settings), saved: (card) => card);
+  Future<CreditCard> save(String id, Json settings) => write(
+    () => _api.save(id, settings),
+    saved: (card) => card,
+    // What can be spent, the calendar and what is owed go by the card's days and its least payment.
+    also: () => ref.read(scheduledChangesProvider.notifier).reload(),
+  );
 
   /// Returns whether it waits for somebody's approval.
   Future<bool> record(String id, Json body, {required IdempotencyKey once}) => write(

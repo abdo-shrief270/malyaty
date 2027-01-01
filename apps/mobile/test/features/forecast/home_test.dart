@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:malyaty/features/currency/currency_feature.dart' show rateChangesProvider;
 import 'package:malyaty/features/forecast/forecast_feature.dart' show openAhead;
 import 'package:malyaty/features/goals/goals_feature.dart' show goalChangesProvider;
 import 'package:malyaty/features/scheduled/scheduled_feature.dart' show scheduledChangesProvider;
@@ -195,11 +196,15 @@ void main() {
 
   testWidgets('a write elsewhere asks again', (tester) async {
     final h = PlannedHarness();
+    h.api.json('PUT /exchange-rates/override', {'data': null});
     await h.pump(tester, small: true);
     for (final write in [
       () => h.container.read(transactionChangesProvider.notifier).reload(),
       () => h.container.read(scheduledChangesProvider.notifier).reload(),
       () => h.container.read(goalChangesProvider.notifier).reload(),
+      () => h.container
+          .read(rateChangesProvider.notifier)
+          .set(on: '2026-12-22', foreign: 'USD', base: 'USD', quote: 'EGP', rate: '50'),
     ]) {
       final asked = h.api.sent(safeRoute).length;
       h.inAccounts += 100000;
@@ -207,7 +212,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.api.sent(safeRoute).length, asked + 1);
     }
-    expect(inside('safe-amount', '30,000'), findsOneWidget);
+    expect(inside('safe-amount', '31,000'), findsOneWidget);
   });
 
   testWidgets('how it is worked out opens at that part', (tester) async {

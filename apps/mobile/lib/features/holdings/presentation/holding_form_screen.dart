@@ -248,7 +248,17 @@ class _HoldingFormState extends ConsumerState<_HoldingForm> with WritingState {
     );
   }
 
-  void _choose(HoldingType type) => change(_fields.toSet(), () => _type = type);
+  void _choose(HoldingType type) {
+    if (type == _type) return;
+    change(_fields.toSet(), () {
+      final (currency, wasSavings) = (_currency, _type.isSavings);
+      _type = type;
+      // What was typed in a field that is gone cannot be corrected any more.
+      _type.isSavings == wasSavings ? _unreadable.remove('worth') : _unreadable.clear();
+      // The same digits mean another amount now: the fields that stay read them again.
+      if (_currency != currency) _paid = _each = _worth = null;
+    });
+  }
 
   Future<void> _pickCurrency() async {
     final picked = await pickCurrency(context, current: _chosenCurrency);

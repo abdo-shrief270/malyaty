@@ -184,6 +184,21 @@ void main() {
     expect(body['paid_before'], 0);
   });
 
+  testWidgets('a fee that could not be read is no mistake once it is not asked', (tester) async {
+    final h = await add(tester, kind: 'installment');
+    await tapKey(tester, 'scheduled-account');
+    await tapText(tester, 'بطاقة المشتريات');
+    await fill(tester, 'scheduled-title', 'الثلاجة');
+    await fill(tester, 'plan-count', '6');
+    await fill(tester, 'scheduled-amount EGP 0', '500');
+    await fill(tester, 'scheduled-fee EGP 0', '1.234');
+    await fill(tester, 'plan-before', '2');
+    expect(byKey('scheduled-fee EGP 0'), findsNothing);
+    await fill(tester, 'plan-before', '0');
+    await tapKey(tester, 'scheduled-save');
+    expect(h.api.lastBody(_add)['paid_before'], 0);
+  });
+
   testWidgets('from a card neither the kind nor the account is asked, and a purchase takes the place of an amount', (
     tester,
   ) async {

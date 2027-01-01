@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_strings.dart';
 import '../../../core/api/json.dart';
+import '../../../core/privacy/balance_visibility.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../currency/currency_feature.dart' show AmountField, currenciesProvider, pickDay;
 import '../../holdings/holdings_feature.dart' show NumberField, WritingState, moneyProblem, openOwned;
 import '../../projects/projects_feature.dart' show ChosenMark, lastWorkDay;
+import '../../scheduled/scheduled_feature.dart' show HiddenAmount;
 import '../../transactions/transactions_feature.dart'
     show PickRow, baseCurrencyProvider, dayName, firstEntryDay, partError, todayOnPhone;
 import '../domain/cost_center.dart';
@@ -50,6 +52,9 @@ class _ReminderFormState extends ConsumerState<_ReminderForm> with WritingState 
   late final _distance = TextEditingController(text: _text(widget.reminder?.repeatDistance));
   late Money? _amount = widget.reminder?.amount;
   bool _unreadable = false;
+
+  /// The amount of something that exists stays hidden here too, until the person wants to change it.
+  late bool _amountShown = widget.reminder?.amount == null || !ref.read(balanceHiddenProvider);
   late final Json _before = _now();
   late final ({String odometer, String distance}) _typedBefore = (odometer: _odometer.text, distance: _distance.text);
 
@@ -264,16 +269,24 @@ class _ReminderFormState extends ConsumerState<_ReminderForm> with WritingState 
                 ],
               ],
               const SectionGap(),
-              AmountField(
-                key: const Key('reminder-amount'),
-                label: context.t('cost_centers.reminder.form.amount'),
-                currency: widget.reminder?.amount?.currency ?? ref.watch(baseCurrencyProvider),
-                initialAmount: widget.reminder?.amount?.amount,
-                help: context.t('cost_centers.reminder.form.amount_hint'),
-                error: partError(error, 'amount'),
-                onUnreadable: (unreadable) => _unreadable = unreadable,
-                onChanged: (amount) => change(const {'amount'}, () => _amount = amount),
-              ),
+              if (_amountShown)
+                AmountField(
+                  key: const Key('reminder-amount'),
+                  label: context.t('cost_centers.reminder.form.amount'),
+                  currency: widget.reminder?.amount?.currency ?? ref.watch(baseCurrencyProvider),
+                  initialAmount: widget.reminder?.amount?.amount,
+                  help: context.t('cost_centers.reminder.form.amount_hint'),
+                  error: partError(error, 'amount'),
+                  onUnreadable: (unreadable) => _unreadable = unreadable,
+                  onChanged: (amount) => change(const {'amount'}, () => _amount = amount),
+                )
+              else
+                HiddenAmount(
+                  key: const Key('reminder-amount-hidden'),
+                  title: context.t('cost_centers.reminder.form.amount'),
+                  amount: _amount,
+                  onShow: () => setState(() => _amountShown = true),
+                ),
             ],
           ),
         ],
