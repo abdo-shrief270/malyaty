@@ -476,10 +476,11 @@ import_rows [Imports] T
   status enum(new,duplicate,imported,skipped,error) | transaction_id?
 
 ai_jobs [Ai]   (workspace_id? null during onboarding, so not a tenant table)
-  user_id fk | kind enum(receipt,text,voice,assistant,onboarding)
+  user_id? fk | kind enum(receipt,text,voice,assistant,onboarding)
   status enum(done,failed) | model | input_tokens int | output_tokens int
-  cost_micros bigint? | error?
-  -- what it cost, never what was said
+  cost_micros bigint? (null: not known) | error?
+  -- what it cost, never what was said. Stays when the person or the workspace is
+  -- removed for good, with both null
 
 ai_settings [Ai]   (one row for the platform, none until the first change)
   is_enabled bool | monthly_limit_micros bigint? | updated_by fk users?

@@ -14,7 +14,8 @@ together.
 
 A workspace or a user that **support** closed or suspended has no `purge_after` and is never removed by itself.
 
-`PurgeWorkspace` deletes the files, then the row; the foreign keys take everything else along. `PurgeUser` empties the row
+`PurgeWorkspace` deletes the files, then the row; the foreign keys take everything else along. What Claude cost (`ai_jobs`)
+stays, so that the bill of a past month stays true: without the workspace, and without the person once their account goes. `PurgeUser` empties the row
 in `users` and keeps it, because the records in the workspaces of others point at it: they read "Deleted account".
 `ErasePrivateAccounts` removes their private accounts there. A payment of a shared due and a transfer to a shared account
 keep their amount and day, so that nobody else's numbers change.

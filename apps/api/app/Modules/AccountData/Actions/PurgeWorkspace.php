@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Removes a closed workspace for good, with everything in it. Every tenant table points at `workspaces` with a cascade, so
- * the rows go in one statement; a new module has nothing to do here unless it keeps something outside the database.
+ * the rows go in one statement; a new module has nothing to do here unless it keeps something outside the database. What
+ * Claude cost (`ai_jobs`) and what people wrote to us stay, and forget the workspace by their foreign keys.
  */
 final class PurgeWorkspace
 {

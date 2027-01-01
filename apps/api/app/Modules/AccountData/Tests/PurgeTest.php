@@ -62,6 +62,9 @@ it('removes a closed workspace with everything in it after thirty days, and noth
     $other = Tenants::workspace();
     Tenants::member($workspace);
     Tenants::role($workspace, 'Book keeper', ['tenancy.view']);
+    $claude = FakeClaude::install($workspace->owner);
+    $claude->says('Hello');
+    Tenants::as($this, $workspace->owner, $workspace)->postJson('/api/v1/assistant/conversations', ['text' => 'Hi'])->assertCreated();
     foreach ([$workspace, $other] as $one) {
         $account = Accounts::make($one);
         $entry = Transactions::expense($one, $account, 4500, ['lines' => [['category_id' => someCategory($one)->id]]]);
@@ -87,7 +90,8 @@ it('removes a closed workspace with everything in it after thirty days, and noth
 
     expect(mentions($workspace->id))->toBe([])
         ->and(Storage::disk('local')->directories('attachments'))->toBe(["attachments/{$other->id}"])
-        ->and(User::query()->whereKey($workspace->owner_id)->exists())->toBeTrue();
+        ->and(User::query()->whereKey($workspace->owner_id)->exists())->toBeTrue()
+        ->and(DB::table('ai_jobs')->get(['workspace_id', 'cost_micros'])->map(fn (object $call) => (array) $call)->all())->toBe([['workspace_id' => null, 'cost_micros' => 1600]]);
     Transactions::assertBalanced($other);
     assertDuesAddUp($other);
 });
@@ -140,7 +144,9 @@ it('leaves nothing of a deleted account but the row its records point at', funct
     ])->and($row->purged_at)->not->toBeNull()->and($row->trashed())->toBeTrue()
         ->and(Storage::disk('local')->allFiles('exports'))->toBe([])
         ->and(DB::table('user_devices')->where('user_id', $user->id)->exists())->toBeFalse()
-        ->and(DB::table('ai_consents')->count() + DB::table('ai_jobs')->count())->toBe(0);
+        ->and(DB::table('ai_consents')->count())->toBe(0)
+        // What Claude cost stays in the bill, and points at nobody.
+        ->and(DB::table('ai_jobs')->get()->map(fn (object $call) => [$call->user_id, $call->workspace_id, $call->cost_micros])->all())->toBe([[null, null, 1600]]);
 
     // What they recorded for everybody is still there, by nobody in particular.
     Tenants::as($this, $joined->owner, $joined)->getJson("/api/v1/transactions/{$lunch->id}")->assertOk()
@@ -336,7 +342,7 @@ it('has decided for every table what happens to a person in it', function () {
         'admin_impersonations.admin_id', 'admin_impersonations.user_id',
         // What support noted about a person goes with them. Who noted it about somebody else stays, by "Deleted account".
         'admin_user_notes.updated_by', 'admin_user_notes.user_id',
-        // The chats of a person hang on `ai_consents`, not on `users`.
+        // The chats of a person hang on `ai_consents`, not on `users`. What Claude cost stays, by nobody and nowhere.
         'ai_consents.user_id', 'ai_jobs.user_id',
         // Who last changed the limits of Claude. It stays, by "Deleted account".
         'ai_settings.updated_by',
@@ -371,6 +377,6 @@ it('takes every tenant table along with its workspace', function () {
             and not exists (select 1 from pg_constraint k where k.contype = 'f' and k.conrelid = c.table_name::regclass and k.confrelid = 'workspaces'::regclass and k.confdeltype = 'c')
         SQL))->pluck('table_name')->all();
 
-    // Not a tenant's: it only says where somebody was when they wrote to us, and forgets that with the workspace.
-    expect($loose)->toBe(['feedback_items']);
+    // Not a tenant's: they only say where somebody was when they asked Claude or wrote to us, and forget that with the workspace.
+    expect($loose)->toEqualCanonicalizing(['ai_jobs', 'feedback_items']);
 });

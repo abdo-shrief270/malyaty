@@ -33,9 +33,11 @@ final class PurgeUser
             $this->erasePrivateAccounts->handle($userId);
 
             // Their chats with Claude go with the consent.
-            foreach (['ai_consents', 'ai_jobs', 'onboarding_responses', 'data_exports', 'user_devices', 'user_ui_prefs', 'transaction_templates', 'workspace_members', 'product_events', 'admin_user_notes', 'announcement_people', 'sessions'] as $table) {
+            foreach (['ai_consents', 'onboarding_responses', 'data_exports', 'user_devices', 'user_ui_prefs', 'transaction_templates', 'workspace_members', 'product_events', 'admin_user_notes', 'announcement_people', 'sessions'] as $table) {
                 DB::table($table)->where('user_id', $userId)->delete();
             }
+            // What Claude cost stays in the bill, and no longer says for whom or where.
+            DB::table('ai_jobs')->where('user_id', $userId)->update(['user_id' => null, 'workspace_id' => null]);
             $user->tokens()->delete();
             DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             // Invitations to their address that they never accepted.
