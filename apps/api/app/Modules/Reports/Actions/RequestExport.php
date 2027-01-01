@@ -9,6 +9,7 @@ use App\Modules\Reports\Files\Format;
 use App\Modules\Reports\Files\ReportFiles;
 use App\Modules\Reports\Jobs\BuildExportJob;
 use App\Modules\Reports\Models\ReportExport;
+use App\Modules\Reports\Support\ExportTurns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 /** Asks for a report as a file, for the acting member and in the language of the app. */
 final class RequestExport
 {
-    public function __construct(private readonly WorkspaceContext $context, private readonly ReportFiles $files, private readonly ActivityLogger $activity) {}
+    public function __construct(private readonly WorkspaceContext $context, private readonly ReportFiles $files, private readonly ActivityLogger $activity, private readonly ExportTurns $turns) {}
 
     /**
      * @param  string  $report  a key of ReportFiles
@@ -32,7 +33,7 @@ final class RequestExport
 
         return DB::transaction(function () use ($file, $report, $params, $format): ReportExport {
             // They take turns, so two clicks make one file and nobody gets past the limit.
-            DB::select('select pg_advisory_xact_lock(hashtextextended(?, 0))', ['exports:'.$this->context->requireId('Asking for a file')]);
+            $this->turns->take();
 
             $asked = ['user_id' => (string) $this->context->userId(), 'report' => $report, 'format' => $format, 'locale' => app()->getLocale()];
             $waiting = ReportExport::query()->where($asked)->where('status', ReportExport::QUEUED)->get()

@@ -640,7 +640,7 @@ components:
             status:
               type: string
               enum: [queued, ready, failed]
-              description: "`failed` also when it took longer than five minutes. Ask for a new one then."
+              description: "`failed` also when it took longer than five minutes, and for one that was `ready` before something in it was made private by another member. Ask for a new one then."
             file_name: { type: string, description: What to save it as. }
             size: { type: [integer, "null"], description: In bytes. Null until it is ready. }
             created_at: { type: string, format: date-time }

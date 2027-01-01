@@ -48,7 +48,9 @@ final class BuildExport
         App::setLocale($export->locale);
         try {
             $file = $this->files->get($export->report);
-            $table = $file->table($file->question($export->params), $export->format->lines());
+            // As it is by now: what it says and what is in it goes with the rights of now (ReportFile::question()).
+            $export->params = $file->question($export->params);
+            $table = $file->table($export->params, $export->format->lines());
             $this->store($export, match ($export->format) {
                 Format::Csv => $this->csv->write($table),
                 Format::Xlsx => $this->xlsx->write($table, $this->context->requireWorkspace()->baseCurrency()),
@@ -62,28 +64,41 @@ final class BuildExport
         }
     }
 
-    /** Nothing came of it. */
+    /** Nothing came of it, and what there is of its file goes. What the disk keeps goes with the row (PruneExports). */
     public function fail(ReportExport $export): void
     {
-        ReportExport::query()->whereKey($export->id)->where('status', ReportExport::QUEUED)->update(['status' => ReportExport::FAILED]);
+        if ($this->change($export, ['status' => ReportExport::FAILED])) {
+            $export->deleteFile();
+        }
     }
 
     private function store(ReportExport $export, string $content): void
     {
-        $disk = (string) config('attachments.disk');
-        // In the folder of the workspace, which goes with it.
-        $path = FileStore::directory()."/{$export->workspace_id}/reports/".Str::random(40).'.'.$export->format->value;
+        $disk = $export->disk ?? (string) config('attachments.disk');
+        // In the folder of the workspace, which goes with it. A second try writes over what the first one left.
+        $path = $export->path ?? FileStore::directory()."/{$export->workspace_id}/reports/".Str::random(40).'.'.$export->format->value;
+        // Before there is a file, so that none is ever on the disk that no row knows. Not when it is not wanted any more.
+        if (! $this->change($export, ['disk' => $disk, 'path' => $path, 'params' => json_encode($export->params, JSON_THROW_ON_ERROR)])) {
+            return;
+        }
         if (! Storage::disk($disk)->put($path, $content)) {
             throw new RuntimeException("The disk [{$disk}] did not store a report.");
         }
 
-        // Only if it is still wanted: the account may be gone by now, and the file must not outlive it.
-        $isKept = ReportExport::query()->whereKey($export->id)->where('status', ReportExport::QUEUED)->update([
-            'status' => ReportExport::READY, 'disk' => $disk, 'path' => $path, 'size' => strlen($content),
-            'expires_at' => now()->addHours((int) config('reports.exports.hours')),
-        ]);
-        if ($isKept === 0) {
+        // Only if it is still wanted: the account may be gone by now, or something in it private, and the file must not outlive that.
+        $isKept = $this->change($export, ['status' => ReportExport::READY, 'size' => strlen($content), 'expires_at' => now()->addHours((int) config('reports.exports.hours'))]);
+        if (! $isKept) {
             Storage::disk($disk)->delete($path);
         }
+    }
+
+    /**
+     * While somebody waits for it. In one statement: it waits for whoever takes the file back at this moment, and then finds nothing.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function change(ReportExport $export, array $values): bool
+    {
+        return ReportExport::query()->whereKey($export->id)->where('status', ReportExport::QUEUED)->update($values) === 1;
     }
 }

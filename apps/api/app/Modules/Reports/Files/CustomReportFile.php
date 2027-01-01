@@ -7,6 +7,7 @@ use App\Modules\Categories\Models\Category;
 use App\Modules\Categories\Models\Tag;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Currency\Support\ExchangeRates;
+use App\Modules\Kernel\Http\Errors\ApiException;
 use App\Modules\Kernel\Money\Money;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Reports\Http\Requests\ReportRequest;
@@ -25,6 +26,9 @@ use Illuminate\Validation\Rule;
  */
 final class CustomReportFile implements ReportFile
 {
+    /** What it can be narrowed down by, and the right to see its name. */
+    private const array NAMED = ['account' => 'accounts.view', 'contact' => 'contacts.view', 'tag' => 'categories.view', 'category' => 'categories.view'];
+
     public function __construct(
         private readonly CustomReport $report,
         private readonly ReportGroups $groups,
@@ -50,8 +54,13 @@ final class CustomReportFile implements ReportFile
         $question = $this->read($data);
         $this->groups->get($question->by);
         $this->resolve->handle($question->ids, $question->type());
+        $named = array_keys(array_filter(self::NAMED, fn (string $permission, string $what): bool => isset($question->ids["{$what}_id"]) && $this->context->can($permission), ARRAY_FILTER_USE_BOTH));
+        // The file says what it is about, so it goes with the right to see that.
+        if (array_diff($data['named'] ?? [], $named) !== []) {
+            throw ApiException::forbidden();
+        }
 
-        return $question->toArray();
+        return [...$question->toArray(), 'named' => $named];
     }
 
     public function name(array $question): string
@@ -70,7 +79,7 @@ final class CustomReportFile implements ReportFile
 
         return new ReportTable(
             title: (string) __("reports::custom.titles.{$asked->show}", ['group' => mb_strtolower($report['by']['name'])]),
-            facts: $this->facts($asked),
+            facts: $this->facts($asked, $question['named']),
             columns: [
                 new Column($report['by']['name'], $isByMonth ? Kind::Month : Kind::Text),
                 ...($isFlow ? [$money('income'), $money('expense'), $money('left')] : [$money('amount'), new Column((string) __('reports::custom.columns.share'), Kind::Share)]),
@@ -102,18 +111,19 @@ final class CustomReportFile implements ReportFile
     }
 
     /**
-     * The days and what it is narrowed down by. question() has looked whether the member may see these.
+     * The days and what it is narrowed down by, as far as the member may see that.
      *
+     * @param  list<string>  $named
      * @return list<array{string, string}>
      */
-    private function facts(CustomQuestion $question): array
+    private function facts(CustomQuestion $question, array $named): array
     {
         $facts = [
             [(string) __('reports::custom.facts.from'), $this->words->day($question->period->from)],
             [(string) __('reports::custom.facts.to'), $this->words->day($question->period->to)],
         ];
         foreach (['account' => Account::class, 'contact' => Contact::class, 'tag' => Tag::class, 'category' => Category::class] as $what => $model) {
-            if (isset($question->ids["{$what}_id"])) {
+            if (in_array($what, $named, true)) {
                 $facts[] = [(string) __("reports::custom.facts.{$what}"), $model::query()->findOrFail($question->ids["{$what}_id"])->name];
             }
         }

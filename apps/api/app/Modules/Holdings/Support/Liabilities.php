@@ -38,12 +38,23 @@ final class Liabilities
      */
     public function on(array $days): array
     {
+        $userId = (string) $this->container->make(WorkspaceContext::class)->userId();
+
+        return array_map(fn (array $source): array => $source[1]($userId, $days), $this->seen());
+    }
+
+    /** @return list<string> the modules whose part the acting member sees */
+    public function parts(): array
+    {
+        return array_keys($this->seen());
+    }
+
+    /** @return array<string, array{string, Closure(string, list<string>): list<Liability>}> */
+    private function seen(): array
+    {
         $context = $this->container->make(WorkspaceContext::class);
         $modules = $this->container->make(ModuleGate::class);
 
-        return array_map(
-            fn (array $source): array => $source[1]((string) $context->userId(), $days),
-            array_filter($this->sources, fn (array $source, string $module): bool => $context->can($source[0]) && $modules->enabled($module), ARRAY_FILTER_USE_BOTH),
-        );
+        return array_filter($this->sources, fn (array $source, string $module): bool => $context->can($source[0]) && $modules->enabled($module), ARRAY_FILTER_USE_BOTH);
     }
 }

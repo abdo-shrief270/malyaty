@@ -123,6 +123,16 @@ final class NetWorth
     }
 
     /**
+     * What is in it for the acting member besides the holdings.
+     *
+     * @return list<string>
+     */
+    public function parts(): array
+    {
+        return array_values(array_unique([...array_diff(['accounts', 'dues'], $this->leavesOut()), ...$this->liabilities->parts()]));
+    }
+
+    /**
      * The days to pay of the cards with something to pay, by account. Empty when the module for them is off or the member may not see them.
      *
      * @return array<string, string>
