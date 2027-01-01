@@ -1,4 +1,7 @@
-/** Days, months and amounts as the pages of a card say them. A year is said only when it is another one. */
+/** So near that the month alone says which one is meant. */
+const NEAR = 330
+
+/** Days, months and amounts as the pages of a card say them. A year is said only of what is long ago or far ahead. */
 export function useCardText() {
   const { t, locale } = useI18n()
   const { today } = useExchangeRates()
@@ -7,7 +10,7 @@ export function useCardText() {
   const format = (date: string, options: Intl.DateTimeFormatOptions): string =>
     new Intl.DateTimeFormat(intlLocale(locale.value), {
       ...options,
-      ...(date.slice(0, 4) === today.value.slice(0, 4) ? {} : { year: 'numeric' }),
+      ...(Math.abs(daysBetween(today.value, date)) < NEAR ? {} : { year: 'numeric' }),
       numberingSystem: 'latn',
       calendar: 'gregory',
       timeZone: 'UTC',

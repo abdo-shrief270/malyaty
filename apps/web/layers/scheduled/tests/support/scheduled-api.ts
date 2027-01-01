@@ -148,9 +148,10 @@ function planOf({ kind, amount, direction = 'outflow', loan, paid_before: before
   const principal = loan ? Math.floor(loan.principal.amount / count) : amount!.amount
   const interest = loan ? Math.floor((principal * Math.round(Number(loan.annual_rate) * 100) * count) / 120_000) : 0
   const dayOf = (at: number): string => {
-    const day = new Date(`${start}T00:00:00Z`)
-    day.setUTCMonth(day.getUTCMonth() + at)
-    return day.toISOString().slice(0, 10)
+    // A shorter month has it on its last day.
+    const [year, month, day] = start.split('-').map(Number) as [number, number, number]
+    const last = new Date(Date.UTC(year, month + at, 0)).getUTCDate()
+    return new Date(Date.UTC(year, month - 1 + at, Math.min(day, last))).toISOString().slice(0, 10)
   }
   const payments: PlannedPayment[] = []
   for (let number = before + 1; number <= count; number += 1) {

@@ -351,7 +351,7 @@ const dayClasses = 'min-h-11 w-full rounded-field border bg-ground px-4 text-bod
   <form
     ref="element"
     class="grid items-start gap-5"
-    :class="planKind ? 'xl:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-[22px]' : 'max-w-xl'"
+    :class="planKind && !isFixed ? 'xl:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-[22px]' : 'max-w-xl'"
     novalidate
     autocomplete="off"
     data-testid="scheduled-form"

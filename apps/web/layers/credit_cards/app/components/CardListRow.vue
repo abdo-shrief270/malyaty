@@ -18,7 +18,8 @@ const caption = computed(() => {
 </script>
 
 <template>
-  <UiListRow class="relative" :data-card-id="card.account.id">
+  <!-- In the narrow widget of a phone the amount goes under the name. -->
+  <UiListRow class="relative [&>:first-child]:min-w-28" :data-card-id="card.account.id">
     <template #title>
       <NuxtLink :to="localePath(`/app/cards/${card.account.id}`)" class="after:absolute after:inset-0 after:rounded-nav hover:text-primary focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"><bdi>{{ card.account.name }}</bdi></NuxtLink>
     </template>

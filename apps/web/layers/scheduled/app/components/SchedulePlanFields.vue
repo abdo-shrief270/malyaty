@@ -44,7 +44,7 @@ const countLabel = computed(() => t(props.kind === 'gameya' ? 'scheduled.plan.co
         </div>
       </fieldset>
       <MoneyInput :key="`principal ${currency}`" v-model="draft.principal" :invalid="plan.invalid.principal" :currency="currency" :label="t(`scheduled.plan.principal.${draft.way}`)" :hint="t(`scheduled.plan.principal_hint.${draft.way}`)" name="principal" required :error="problem('principal', 'loan', 'loan.principal', 'loan.principal.amount', 'loan.principal.currency')" @update:invalid="plan.setInvalid('principal', $event)" />
-      <UiInput v-model="draft.rate" :label="t('scheduled.plan.rate')" :hint="t('scheduled.plan.rate_hint')" name="rate" inputmode="decimal" dir="ltr" required autocomplete="off" :error="problem('rate', 'loan.annual_rate')" />
+      <UiInput v-model="draft.rate" :label="t('scheduled.plan.rate')" :hint="t('scheduled.plan.rate_hint')" name="rate" inputmode="decimal" required autocomplete="off" :error="problem('rate', 'loan.annual_rate')" />
       <fieldset>
         <legend class="mb-1.5 text-body font-semibold text-ink">{{ t('scheduled.plan.method') }}</legend>
         <div class="grid gap-2 sm:grid-cols-2">

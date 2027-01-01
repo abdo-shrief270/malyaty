@@ -104,26 +104,26 @@ async function save(): Promise<void> {
           <UiInput v-model="draft.statementDay" :label="t('cards.settings.statement_day')" :hint="t('cards.settings.day_hint')" name="statement_day" inputmode="numeric" required autocomplete="off" :error="problem('statementDay')" />
           <UiInput v-model="draft.dueDay" :label="t('cards.settings.due_day')" :hint="t('cards.settings.due_hint')" name="due_day" inputmode="numeric" required autocomplete="off" :error="problem('dueDay')" />
         </div>
-        <UiInput v-model="draft.least" :label="t('cards.settings.least')" :hint="t('cards.settings.least_hint')" name="least" inputmode="decimal" dir="ltr" required autocomplete="off" :error="problem('least')" />
+        <UiInput v-model="draft.least" :label="t('cards.settings.least')" :hint="t('cards.settings.least_hint')" name="least" inputmode="decimal" required autocomplete="off" :error="problem('least')" />
       </div>
     </UiCard>
 
     <UiCard :title="t('cards.settings.costs')" :description="t('cards.settings.costs_text')">
       <div class="flex flex-col gap-4">
-        <UiInput v-model="draft.interest" :label="t('cards.settings.interest')" :hint="t('cards.settings.interest_hint')" name="interest" inputmode="decimal" dir="ltr" autocomplete="off" :error="problem('interest')" />
+        <UiInput v-model="draft.interest" :label="t('cards.settings.interest')" :hint="t('cards.settings.interest_hint')" name="interest" inputmode="decimal" autocomplete="off" :error="problem('interest')" />
         <MoneyInput v-model="draft.lateFee" v-model:invalid="invalid.lateFee" :currency="currency" :label="t('cards.settings.late_fee')" name="late_fee" :error="problem('lateFee')" />
         <div class="grid items-start gap-4 sm:grid-cols-2">
           <MoneyInput v-model="draft.annualFee" v-model:invalid="invalid.annualFee" :currency="currency" :label="t('cards.settings.annual_fee')" name="annual_fee" :error="problem('annualFee')" />
           <UiSelect v-if="draft.annualFee" v-model="draft.annualMonth" :label="t('cards.settings.annual_month')" :placeholder="t('cards.settings.choose_month')" :options="months" name="annual_month" required :error="problem('annualMonth')" />
         </div>
-        <UiInput v-model="draft.cashFee" :label="t('cards.settings.cash_fee')" :hint="t('cards.settings.cash_hint')" name="cash_fee" inputmode="decimal" dir="ltr" autocomplete="off" :error="problem('cashFee')" />
+        <UiInput v-model="draft.cashFee" :label="t('cards.settings.cash_fee')" :hint="t('cards.settings.cash_hint')" name="cash_fee" inputmode="decimal" autocomplete="off" :error="problem('cashFee')" />
       </div>
     </UiCard>
 
     <UiCard :title="t('cards.settings.back')">
       <div class="grid items-start gap-4 sm:grid-cols-2">
         <UiSelect v-model="draft.reward as string" :label="t('cards.settings.reward')" :options="rewards" name="reward" :error="form.fieldError('reward_type')" />
-        <UiInput v-if="draft.reward !== 'none'" v-model="draft.rewardRate" :label="t(`cards.settings.rate.${draft.reward}`)" :hint="t(`cards.settings.rate_hint.${draft.reward}`)" name="reward_rate" inputmode="decimal" dir="ltr" autocomplete="off" :error="problem('rewardRate')" />
+        <UiInput v-if="draft.reward !== 'none'" v-model="draft.rewardRate" :label="t(`cards.settings.rate.${draft.reward}`)" :hint="t(`cards.settings.rate_hint.${draft.reward}`)" name="reward_rate" inputmode="decimal" autocomplete="off" :error="problem('rewardRate')" />
       </div>
     </UiCard>
 

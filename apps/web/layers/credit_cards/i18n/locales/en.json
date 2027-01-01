@@ -79,8 +79,7 @@
     "spent": {
       "title": "Since the last statement",
       "empty": "Nothing was bought since then.",
-      "cashback": "About {amount} of it comes back to you.",
-      "closes": "The next statement comes on {date}."
+      "cashback": "About {amount} of it comes back to you."
     },
     "suggestions": {
       "title": "What the bank probably took",
@@ -155,8 +154,8 @@
       "costs_text": "Leave out what you do not know.",
       "interest": "Interest a month, in percent",
       "interest_hint": "On what is not paid in time.",
-      "late_fee": "For paying late",
-      "annual_fee": "Each year",
+      "late_fee": "Late fee",
+      "annual_fee": "Yearly fee",
       "annual_month": "In which month?",
       "choose_month": "Choose a month",
       "cash_fee": "For taking out cash, in percent",

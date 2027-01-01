@@ -26,13 +26,13 @@ describe('a card', () => {
     const api = new CardsApi()
     const view = await openPage('/en/app/cards', api)
     expect(view.text('page-title')).toBe('Gold card')
-    expect(text(view, 'card-to-pay')).toContain('To pay by 5 January 2027')
+    expect(text(view, 'card-to-pay')).toContain('To pay by 5 January')
     expect(text(view, 'card-to-pay')).toMatch(/EGP ?3,000/)
     expect(text(view, 'card-to-pay')).toContain('in 14 days. The least you can pay is EGP 150')
     expect(text(view, 'card-limit')).toContain('Your limit is EGP 50,000')
     for (const [figure, amount] of [['used', '3,750.25'], ['kept', '9,000'], ['available', '37,249.75']]) expect(bare(view.wrapper.get(`[data-figure="${figure}"]`).text())).toContain(amount)
     expect(text(view, 'card-instalments')).toContain('3 of 12 paid')
-    expect(text(view, 'card-instalments')).toContain('EGP 9,000 left, until September 2027')
+    expect(text(view, 'card-instalments')).toContain('EGP 9,000 left, until September')
     expect(text(view, 'card-instalments')).not.toContain('Oven')
     expect(Object.fromEntries(api.calls('GET', '/scheduled-items')[0]!.query)).toMatchObject({ 'filter[kind]': 'card_installment', 'filter[account_id]': ids.gold })
     expect(view.has('back')).toBe(false)
@@ -42,7 +42,7 @@ describe('a card', () => {
   it('has its statements, and says where what an older one left open went', async () => {
     const view = await openPage(page, new CardsApi())
     const rows = view.wrapper.findAll('[data-statement-id]').map((row) => bare(row.text()))
-    expect(rows[0]).toMatch(/^December ?due 5 Jan 2027 ?EGP ?3,000 ?To pay$/)
+    expect(rows[0]).toMatch(/^December ?due 5 Jan ?EGP ?3,000 ?To pay$/)
     expect(rows[1]).toMatch(/^November ?what was left is in the next one ?EGP ?5,250 ?Moved on$/)
     expect(rows[2]).toMatch(/^October ?paid 4 Nov ?EGP ?7,100 ?Paid$/)
     expect(rows[3]).toMatch(/^September ?nothing was to pay ?EGP ?0 ?Paid$/)
@@ -62,6 +62,14 @@ describe('a card', () => {
     expect(text(view, 'card-spending')).toContain('Pharmacy')
     expect(text(view, 'card-spent')).toContain('750.25')
     expect(text(view, 'card-cashback')).toContain('EGP 7.50')
+    expect(view.has('see-card-transactions')).toBe(false)
+  })
+
+  it('leads to all of it when there is more', async () => {
+    const api = new CardsApi()
+    api.transactions = Array.from({ length: 6 }, (_, at) => transaction(`01jtxnbought0000000000001${at}`, egp(1_000), { account: { id: ids.gold, name: 'Gold card', type: 'credit_card' }, occurred_on: '2026-12-20' }))
+    const view = await openPage(page, api)
+    expect(view.rows()).toHaveLength(5)
     expect(view.get('see-card-transactions').attributes('href')).toBe(`/en/app/transactions?account=${ids.gold}`)
   })
 
@@ -78,7 +86,7 @@ describe('a card', () => {
     [{ to_pay: { ...data.gold.to_pay!, due_on: '2026-12-23', days_left: 1, minimum: egp(0) } }, /tomorrow\. The least is paid already/],
     [{ to_pay: { ...data.gold.to_pay!, due_on: '2026-12-20', days_left: -2 }, overdue: egp(300_000) }, /Was to be paid by 20 December.*3,000 ?2 days late\./],
     [{ overdue: egp(25_000) }, /EGP 250 of it is late\./],
-    [{ to_pay: null }, /Nothing to pay now ?The next statement comes on 15 January 2027\./],
+    [{ to_pay: null }, /Nothing to pay now ?The next statement comes on 15 January\./],
   ])('says how urgent it is', async (changes, words) => {
     const api = new CardsApi()
     api.cards = [data.card(changes)]
@@ -158,7 +166,7 @@ describe('the list', () => {
   it('has every card with what is to pay', async () => {
     const view = await openPage('/en/app/cards', new CardsApi().withSilver())
     const rows = view.wrapper.findAll('[data-card-id]').map((row) => bare(row.text()))
-    expect(rows[0]).toMatch(/Gold card ?To pay by 5 January 2027 ?EGP ?3,000 ?in 14 days/)
+    expect(rows[0]).toMatch(/Gold card ?To pay by 5 January ?EGP ?3,000 ?in 14 days/)
     expect(rows[1]).toMatch(/Silver card ?You can still use EGP 49,800 ?EGP ?200 ?Used/)
     await leave(page)
     await arrive(page)
@@ -263,7 +271,7 @@ describe('paying', () => {
     expect(view.get('card-pay').attributes('href')).toBe(`${page}/pay`)
     await leave(`${page}/pay`)
     await arrive(`${page}/pay`)
-    expect(text(view, 'pay-text')).toContain('EGP 3,000 is to pay by 5 January 2027, and the least is EGP 150')
+    expect(text(view, 'pay-text')).toContain('EGP 3,000 is to pay by 5 January, and the least is EGP 150')
     expect(view.accountName('to')).toContain('Gold card')
     expect(view.field('amount')).toBe('3000')
     await view.submit('transaction-form')
