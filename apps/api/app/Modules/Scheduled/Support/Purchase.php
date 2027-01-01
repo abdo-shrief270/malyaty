@@ -40,7 +40,7 @@ final class Purchase
         }
         $isOnCard = isset($data['account_id']) ? $purchase->account_id === $data['account_id'] : $purchase->account->type === Account::CREDIT_CARD;
         $saysMore = $purchase->lines->contains(fn (TransactionLine $line): bool => array_filter(Arr::only($line->getAttributes(), TransactionLine::DIMENSIONS)) !== []);
-        if (! $isOnCard || $saysMore || $purchase->type !== Transaction::EXPENSE || ! $purchase->isPosted() || $purchase->scheduled_occurrence_id !== null) {
+        if (! $isOnCard || $saysMore || $purchase->type !== Transaction::EXPENSE || ! $purchase->isPosted() || $purchase->scheduled_occurrence_id !== null || $purchase->branch_id !== null) {
             throw Refused::field('purchase_id', 'purchase_does_not_fit');
         }
     }

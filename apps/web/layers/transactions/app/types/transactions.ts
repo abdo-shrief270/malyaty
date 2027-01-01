@@ -92,6 +92,7 @@ export interface EntryLineInput {
   note?: string | null
   /** Left out, it stays as it is. */
   project_id?: string | null
+  department_id?: string | null
   cost_center_id?: string | null
 }
 
@@ -106,6 +107,7 @@ export interface EntryInput {
   occurred_on?: string
   description?: string | null
   contact_id?: string | null
+  branch_id?: string | null
   tag_ids?: string[]
   lines?: EntryLineInput[]
   fx_typed?: TypedRate | null
@@ -123,7 +125,7 @@ export interface BulkInput {
   reason?: string
 }
 
-export type TemplatePayload = Pick<EntryInput, 'account_id' | 'from_account_id' | 'to_account_id' | 'amount' | 'received' | 'description' | 'contact_id' | 'tag_ids' | 'lines'> & { type: TransactionType }
+export type TemplatePayload = Pick<EntryInput, 'account_id' | 'from_account_id' | 'to_account_id' | 'amount' | 'received' | 'description' | 'contact_id' | 'branch_id' | 'tag_ids' | 'lines'> & { type: TransactionType }
 
 export interface TransactionTemplate {
   id: string

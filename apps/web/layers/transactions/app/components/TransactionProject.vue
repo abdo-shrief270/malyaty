@@ -43,5 +43,6 @@ const project = computed({
   <div v-else-if="id || isMixed" data-testid="project-kept">
     <p class="text-body font-semibold text-ink">{{ t('transactions.form.project') }}</p>
     <p class="text-body text-muted">{{ isMixed ? t('transactions.form.projects_mixed') : project?.name }}</p>
+    <p v-if="error" role="alert" class="text-caption font-semibold text-danger">{{ error }}</p>
   </div>
 </template>

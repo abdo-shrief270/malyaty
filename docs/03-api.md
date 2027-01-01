@@ -152,18 +152,19 @@ calendar-feeds             CRUD; public GET /ics/{token}
 ### Reports
 
 ```
-GET  /reports/by-category | /trend | /cash-flow | /net-worth
-GET  /reports/projects | /cost-centers | /departments | /branches
-POST /reports/custom
-POST /reports/export       returns an export id
-GET  /exports/{id}
+GET  /reports/by-category | /trend | /cash-flow            net worth over time: GET /net-worth/history
+GET  /reports/projects | /cost-centers
+GET  /reports/groups                                       what the caller can group by; modules add theirs
+POST /reports/custom       spending, income or both, by any of them (departments and branches with their modules)
+POST /reports/export       pdf | xlsx | csv, made in the background; returns an export id
+GET  /exports/{id}         GET /exports/{id}/download      the caller's own, for 24 hours
 ```
 
 ### Business
 
 ```
-branches                   CRUD
-departments                CRUD
+branches                   CRUD + PUT /branches/{id}/accounts   GET /branches/summary?from=&to=
+departments                CRUD + GET /departments/summary?from=&to=
 vendor-bills               CRUD + POST /vendor-bills/{id}/pay
 approval-policies          CRUD
 approvals                  GET (inbox), POST /approvals/{id}/approve | /reject

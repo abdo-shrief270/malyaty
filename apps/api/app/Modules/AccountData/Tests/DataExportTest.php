@@ -22,9 +22,11 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
+require_once __DIR__.'/../../Branches/Tests/Helpers.php';
 require_once __DIR__.'/../../CreditCards/Tests/Helpers.php';
 require_once __DIR__.'/../../Budgets/Tests/Helpers.php';
 require_once __DIR__.'/../../CostCenters/Tests/Helpers.php';
+require_once __DIR__.'/../../Departments/Tests/Helpers.php';
 require_once __DIR__.'/../../Goals/Tests/Helpers.php';
 require_once __DIR__.'/../../Invoicing/Tests/Helpers.php';
 require_once __DIR__.'/../../Scheduled/Tests/Helpers.php';
@@ -78,6 +80,17 @@ function rowsOf(string $csv): array
 
     return $rows;
 }
+
+it('writes cells that run nothing, wherever a spreadsheet splits the lines', function () {
+    $path = (string) tempnam(sys_get_temp_dir(), 'csv-');
+    $csv = new Csv($path, ['Name', 'Amount', 'Yours']);
+    $csv->add(["x;=cmd|'/Ccalc'!A0", '-10.50', true]);
+    $csv->add([' =1', "-5\n", 7]);
+    $csv->add(['a;b', null, "Milk\n+1"]);
+    $csv->close();
+    expect((string) file_get_contents($path))->toBe("\u{FEFF}Name,Amount,Yours\n\"x;'=cmd|'/Ccalc'!A0\",-10.50,yes\n\"' =1\",\"'-5\n\",7\n\"a;b\",,\"Milk\n'+1\"\n");
+    unlink($path);
+});
 
 it('gives the owner everything they see in their workspace, and nobody\'s private things', function () {
     $user = User::factory()->create(['name' => 'Nour', 'email' => 'nour@example.test', 'locale' => 'en']);
@@ -323,6 +336,22 @@ it('takes along cars with their logs and reminders, and no expense that somebody
         ->and($all['budgets'][0]['Name'])->toBe('Nissan Sunny');
     $own = tablesOf($workspace, $member, false);
     expect([$own['cost_centers'], $own['asset_reminders'], $own['asset_logs'][0]['Transaction ID'], $own['asset_logs'][0]['Car or asset']])->toBe([[], [], $log->transaction_id, 'Nissan Sunny']);
+});
+
+it('names the branch and the department of an entry, and lists both', function () {
+    $workspace = Tenants::workspace(User::factory()->create(['locale' => 'en']), ['type' => 'business', 'base_currency' => 'EGP']);
+    Features::enable($workspace, 'branches', 'departments');
+    $member = Tenants::member($workspace);
+    [$branch, $sales] = [companyBranch($workspace, data: ['code' => 'DT']), companyDepartment($workspace)];
+    $marketing = companyDepartment($workspace, 'Marketing', $sales, $member);
+    Transactions::expense($workspace, Accounts::make($workspace), data: ['branch_id' => $branch->id, 'lines' => [['department_id' => $marketing->id]]], as: $member);
+    app()->setLocale('en');
+    $all = tablesOf($workspace, $workspace->owner, true);
+    expect($all['transactions'][0])->toMatchArray(['Branch' => 'Downtown', 'Department' => 'Marketing'])
+        ->and($all['branches'])->toBe([['ID' => $branch->id, 'Name' => 'Downtown', 'Code' => 'DT', 'Archived' => 'no']])
+        ->and(array_column($all['departments'], 'Under', 'Name'))->toBe(['Sales' => '', 'Marketing' => 'Sales']);
+    $own = tablesOf($workspace, $member, false);
+    expect($own)->not->toHaveKey('branches')->and(array_column($own['departments'], 'Under', 'Name'))->toBe(['Marketing' => 'Sales'])->and($own['transactions'][0]['Branch'])->toBe('Downtown');
 });
 
 it('leaves out what the role does not show', function () {

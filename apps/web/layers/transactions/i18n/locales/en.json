@@ -78,7 +78,7 @@
       "day": "Date",
       "description": "What was it for?",
       "description_hint": "Such as: lunch with Omar, or the electricity bill.",
-      "more": "More: contact, tags, files",
+      "more": "More: contact{parts}, tags, files",
       "more_template": "More: contact and tags",
       "contact": "Contact",
       "tags": "Tags",
@@ -116,11 +116,13 @@
       "currency_changed": "The currency changed, so write the amount again.",
       "project": "Project",
       "projects_mixed": "Its parts are for different projects. Choosing one here is for all of them.",
-      "more_project": "More: contact, project, tags, files",
       "cost_center": "Car or other thing",
       "cost_centers_mixed": "Its parts are for different things. Choosing one here is for all of them.",
-      "more_cost_center": "More: contact, car, tags, files",
-      "more_project_cost_center": "More: contact, project, car, tags, files"
+      "branch": "Branch",
+      "branch_hint": "The branch of this account. Choose another one if it is not for that.",
+      "department": "Department",
+      "departments_mixed": "Its parts are for different departments. Choosing one here is for all of them.",
+      "more_parts": { "project": ", project", "cost_center": ", car", "department": ", department" }
     },
     "split": {
       "action": "Split",

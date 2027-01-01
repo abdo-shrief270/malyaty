@@ -2,7 +2,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { QueryValue } from '~/utils/api-client'
 
 /** The filters of the list, by their names in the address. */
-export const transactionFilters = ['account', 'type', 'status', 'category', 'uncategorised', 'tag', 'contact', 'project', 'cost_center', 'from', 'to', 'currency', 'min', 'max'] as const
+export const transactionFilters = ['account', 'type', 'status', 'category', 'uncategorised', 'tag', 'contact', 'project', 'cost_center', 'branch', 'department', 'from', 'to', 'currency', 'min', 'max'] as const
 export type TransactionFilter = (typeof transactionFilters)[number]
 
 const useSearch = () => useState<string>('transactions:search', () => '')
@@ -89,13 +89,15 @@ export function useTransactionFilters() {
     contact_id: id('contact'),
     project_id: id('project'),
     cost_center_id: id('cost_center'),
+    branch_id: id('branch'),
+    department_id: id('department'),
     occurred_on: { from: day('from'), to: day('to') },
     amount: amount.value,
     search: wanted.value,
   }))
 
   /** Filters behind the button: how many are set. */
-  const moreCount = computed(() => [id('account'), filter.value.category_id, id('tag'), id('contact'), id('project'), id('cost_center'), day('from') ?? day('to'), amount.value].filter(Boolean).length)
+  const moreCount = computed(() => [id('account'), filter.value.category_id, id('tag'), id('contact'), id('project'), id('cost_center'), id('branch'), id('department'), day('from') ?? day('to'), amount.value].filter(Boolean).length)
   const isFiltered = computed(() => moreCount.value > 0 || !!type.value || !!status.value || uncategorised.value || !!wanted.value)
 
   /** Counts the clearings, for whoever holds text that is not taken over yet. */

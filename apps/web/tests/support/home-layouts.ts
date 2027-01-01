@@ -10,10 +10,12 @@ export class HomeLayouts {
   prefs: Record<string, UiPrefs> = {}
   /** The widgets by workspace, as the API has them without preferences. */
   private readonly all: Record<string, Capabilities['widgets']> = {}
+  private readonly quick: Record<string, Pick<Capabilities, 'quick_actions' | 'quick_actions_more'>> = {}
 
   constructor(private readonly api: FakeApi) {
-    for (const [workspace, { widgets }] of Object.entries(api.capabilities)) {
+    for (const [workspace, { widgets, quick_actions, quick_actions_more }] of Object.entries(api.capabilities)) {
       this.all[workspace] = widgets
+      this.quick[workspace] = { quick_actions, quick_actions_more }
       this.prefs[workspace] = { ...data.uiPrefs, dashboard_layout: { order: [], hidden: [] } }
     }
     const of = ({ headers }: FakeRequest): string => headers['x-workspace-id'] ?? ''
@@ -29,6 +31,9 @@ export class HomeLayouts {
     this.prefs[workspace] = { hidden_modules, dashboard_layout: layout, nav_order, quick_actions }
     const place = (key: string): number => (layout.order.includes(key) ? layout.order.indexOf(key) : layout.order.length)
     const widgets = this.all[workspace]!.filter((widget) => !layout.hidden.includes(widget.key)).sort((a, b) => place(a.key) - place(b.key))
-    this.api.capabilities[workspace] = { ...this.api.capabilities[workspace]!, widgets }
+    const { quick_actions: offered, quick_actions_more: more } = this.quick[workspace]!
+    const every = [...offered, ...more]
+    const quick = quick_actions.length ? quick_actions.filter((key) => every.includes(key)) : offered
+    this.api.capabilities[workspace] = { ...this.api.capabilities[workspace]!, widgets, quick_actions: quick, quick_actions_more: every.filter((key) => !quick.includes(key)) }
   }
 }

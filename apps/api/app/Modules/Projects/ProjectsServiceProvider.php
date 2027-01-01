@@ -12,6 +12,8 @@ use App\Modules\Projects\Support\BillableWork;
 use App\Modules\Projects\Support\EntryProjects;
 use App\Modules\Projects\Support\ProjectUsage;
 use App\Modules\Projects\Widgets\ActiveProjects;
+use App\Modules\Reports\Support\ReportGroup;
+use App\Modules\Reports\Support\ReportGroups;
 use App\Modules\Transactions\Support\Dimensions;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
@@ -35,5 +37,10 @@ final class ProjectsServiceProvider extends ServiceProvider
         $this->app->make(ContactUsage::class)->register('projects', fn (string $id): bool => Project::query()->where('contact_id', $id)->exists());
         Event::listen(DueSettledAmountChanged::class, FollowMilestoneDue::class);
         $this->app->make(WidgetSources::class)->register('projects_active', ActiveProjects::class);
+        $this->app->make(ReportGroups::class)->register(new ReportGroup(
+            'project', 'projects::reports.group', 'projects::reports.none', 'transaction_lines.project_id',
+            fn (array $ids): array => Project::query()->whereKey($ids)->pluck('name', 'id')->all(),
+            ['projects.view', 'transactions.view'], 'projects',
+        ));
     }
 }

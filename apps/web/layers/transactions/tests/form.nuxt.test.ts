@@ -141,7 +141,7 @@ describe('recording', () => {
   })
 
   it('puts what the API refuses next to its field', async () => {
-    const api = withoutFiles().on('POST', '/transactions', fail(422, 'validation_failed', { fields: { 'lines.0.category_id': ['It is archived.'], branch_id: ['Not here.'] } }))
+    const api = withoutFiles().on('POST', '/transactions', fail(422, 'validation_failed', { fields: { 'lines.0.category_id': ['It is archived.'], vendor_id: ['Not here.'] } }))
     const view = await openPage(`${path}/new`, api)
     await view.fill({ amount: '10' })
     await save(view)
@@ -231,7 +231,7 @@ describe('when no answer comes', () => {
     const lost = loseAnswers('POST', '/transactions')
     await save(view)
     lost.stop()
-    api.on('POST', '/transactions', fail(422, 'validation_failed', { fields: { description: ['Too odd.'], branch_id: ['Not here.'] } }))
+    api.on('POST', '/transactions', fail(422, 'validation_failed', { fields: { description: ['Too odd.'], vendor_id: ['Not here.'] } }))
     await view.fill({ description: 'Tea' })
     await save(view)
     expect(view.wrapper.text()).toContain('Too odd.')

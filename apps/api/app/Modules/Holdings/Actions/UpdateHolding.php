@@ -9,6 +9,7 @@ use App\Modules\Holdings\Support\PayoutPlan;
 use App\Modules\Holdings\Support\Refused;
 use App\Modules\Kernel\Activity\ActivityLogger;
 use App\Modules\Kernel\Tenancy\WorkspaceContext;
+use App\Modules\Reports\Actions\WithdrawExports;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,6 +25,7 @@ final class UpdateHolding
         private readonly ExchangeRates $rates,
         private readonly HoldingInput $input,
         private readonly PayoutPlan $payouts,
+        private readonly WithdrawExports $files,
         private readonly ActivityLogger $activity,
     ) {}
 
@@ -44,6 +46,10 @@ final class UpdateHolding
             $isChanged = $holding->isDirty();
             $this->log($holding);
             $holding->save();
+            if ($holding->isPrivate() && ! $before->isPrivate()) {
+                // It is in their net worth of every month.
+                $this->files->handle((string) $holding->owner_user_id, 'net_worth');
+            }
             if ($isChanged || isset($data['plan_payouts'])) {
                 $this->payouts->follow($holding, $data['plan_payouts'] ?? null, $before);
             }

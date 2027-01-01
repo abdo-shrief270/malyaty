@@ -55,7 +55,7 @@ export function usePlanDraft(draft: PlanFields, kind: () => PlanKind | null) {
 export type PlanDraftForm = ReturnType<typeof usePlanDraft>
 
 /**
- * What was bought on a card and can be paid in instalments instead: recorded, and the member may cancel it. Not one with a project or a
+ * What was bought on a card and can be paid in instalments instead: recorded, and the member may cancel it. Not one with a branch, a project or a
  * cost center: a payment has none, and the API refuses it.
  */
 export function useCardPurchases(accountId: () => string | null) {
@@ -66,7 +66,7 @@ export function useCardPurchases(accountId: () => string | null) {
       const account = accountId()
       if (!account || !can('transactions.view')) return { data: [], meta: { next_cursor: null } }
       const page = await api.get<ApiPage<Transaction>>('/transactions', { query: { cursor, limit: 25, filter: { account_id: account, type: 'expense', status: 'posted' } } })
-      return { ...page, data: page.data.filter((one) => one.can.void && one.source !== 'scheduled' && one.lines.every((line) => !line.project_id && !line.cost_center_id && !line.department_id)) }
+      return { ...page, data: page.data.filter((one) => one.can.void && one.source !== 'scheduled' && !one.branch_id && one.lines.every((line) => !line.project_id && !line.cost_center_id && !line.department_id)) }
     },
     { watch: [accountId] },
   )

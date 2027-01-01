@@ -143,10 +143,9 @@ All depend only on Wave 1, except 202, which also follows 201 because
 certificate and deposit payouts are scheduled items. The rest can be in
 progress together (within the concurrency limit).
 
-Of 201 the API is built except for reminders, the web for salaries, other
-income, expenses, subscriptions, variable bills, loans, gam'eya and
-instalments, and the phone for the first five of these. The API and web of 202
-and 205 are built. Their mobile screens are not.
+Of 201 the API is built except for reminders, the web for every kind, and the
+phone app for salaries, other income, expenses, subscriptions and variable
+bills. The API and the web of 202 to 207 are built. Their mobile screens are not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|
@@ -160,8 +159,10 @@ and 205 are built. Their mobile screens are not.
 
 ### Wave 3 — Cards, forecast, planning
 
-The API of 301, 302, 303 and 306 and the what-if scenarios of 305 are built. The
-debt payoff planner, reminders and the web and mobile parts are not.
+The API and the web part of 301 to 306 are built: of 304 the custom report
+(also by project, cost center, branch and department), the net worth report and
+the files as PDF, XLSX and CSV, of 305 the what-if scenarios and the debt payoff
+planner. Reminders and the mobile parts are not.
 
 | WP | Name | Delivers | Tracks | Depends | Refs |
 |---|---|---|---|---|---|

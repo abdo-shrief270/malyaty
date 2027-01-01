@@ -5,6 +5,7 @@ use App\Modules\Kernel\Tenancy\WorkspaceContext;
 use App\Modules\Kernel\Testing\RestrictedDatabaseRole;
 use App\Modules\Tenancy\Testing\Tenants;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Helpers.php';
 
@@ -13,6 +14,7 @@ require_once __DIR__.'/Helpers.php';
  * import, when PostgreSQL still takes the tables for empty.
  */
 it('answers quickly over 50,000 transactions, also right after an import', function () {
+    Storage::fake('local');
     $workspace = Tenants::workspace(attributes: ['base_currency' => 'EGP']);
     $member = Tenants::member($workspace);
     $accounts = [Accounts::make($workspace), Accounts::make($workspace), Accounts::make($workspace, ['visibility' => 'private'], as: $member), Accounts::make($workspace, ['currency' => 'USD'])];
@@ -58,9 +60,10 @@ it('answers quickly over 50,000 transactions, also right after an import', funct
         SQL));
 
     $times = [];
-    $time = function (string $name, string $url, array $query = []) use ($workspace, &$times) {
+    $time = function (string $name, string $url, array $query = [], bool $isPost = false) use ($workspace, &$times) {
+        $client = Tenants::as($this, $workspace->owner, $workspace);
         $started = microtime(true);
-        $answer = Tenants::as($this, $workspace->owner, $workspace)->getJson("/api/v1/{$url}?".http_build_query($query))->assertOk();
+        $answer = $isPost ? $client->postJson("/api/v1/{$url}", $query)->assertSuccessful() : $client->getJson("/api/v1/{$url}?".http_build_query($query))->assertOk();
         $times[$name] = (int) round((microtime(true) - $started) * 1000);
 
         return $answer;
@@ -74,6 +77,11 @@ it('answers quickly over 50,000 transactions, also right after an import', funct
                     $answers[] = $time("{$when}: {$report}, {$span}, ".array_key_first([...$filter, 'all' => 1]), "reports/{$report}", [...$period, 'filter' => $filter, ...($report === 'trend' ? ['interval' => 'week'] : [])])->json('data');
                 }
             }
+            foreach (['category', 'month', 'contact', 'account', 'tag'] as $by) {
+                $answers[] = $time("{$when}: custom, {$span}, {$by}", 'reports/custom', [...$period, 'show' => 'flow', 'by' => $by], isPost: true)->json('data');
+            }
+            // Made at once in a test, so this is the time of the file as well.
+            $time("{$when}: file, {$span}", 'reports/export', [...$period, 'report' => 'custom', 'format' => 'xlsx', 'show' => 'spending', 'by' => 'tag'], isPost: true);
             $answers[] = $time("{$when}: cash-flow, {$span}", 'reports/cash-flow', $period)->json('data');
             $answers[] = $time("{$when}: cash-flow, {$span}, account_id", 'reports/cash-flow', [...$period, 'filter' => ['account_id' => $accounts[3]->id], 'interval' => 'week'])->json('data');
         }

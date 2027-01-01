@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currenciesOf, draftOf, draftOfTemplate, emptyDraft, entryChanges, entryInput, leftToSplit, newLine, sameDraft, templatePayload } from '../app/utils/entry-draft'
+import { currenciesOf, draftOf, draftOfTemplate, emptyDraft, entryChanges, entryInput, followDraft, leftToSplit, newLine, sameDraft, templatePayload } from '../app/utils/entry-draft'
 import { dayBefore, groupByDay, isEntryDay, shownStatus, transferSides, unitCost } from '../app/utils/transactions'
 import * as data from './fixtures/transactions'
 
@@ -69,6 +69,15 @@ describe('what is sent', () => {
   it('keeps the note of a part that is alone', () => {
     const [, lamps] = draftOf(find(ids.market)).lines
     expect(entryInput({ ...draftOf(find(ids.market)), lines: [lamps!] }, 'EGP', null).lines).toEqual([{ id: lamps!.id, category_id: lamps!.category, note: 'Two lamps' }])
+  })
+
+  it('follows the record in what nobody touched, also inside a part that was touched', () => {
+    const units = { project: 'p', costCenter: 'c', department: 'd' }
+    const filled = { ...emptyDraft('expense'), lines: [newLine({ id: 'a', ...units }), newLine({ id: 'b', ...units })], branch: 'x' }
+    const draft = { ...filled, lines: [{ ...filled.lines[0]!, note: 'Mine', department: 'other' }, { ...filled.lines[1]! }, newLine(units)] }
+    followDraft(draft, filled, { ...filled, lines: [newLine({ id: 'a' }), newLine({ id: 'b', project: 'q' })], branch: null })
+    expect(draft.branch).toBeNull()
+    expect(draft.lines.map(({ note, project, costCenter, department }) => [note, project, costCenter, department])).toEqual([['Mine', undefined, undefined, 'other'], ['', 'q', undefined, undefined], ['', 'p', 'c', 'd']])
   })
 
   it('leaves out of a template what is open', () => {

@@ -1,0 +1,58 @@
+{
+  "branches": {
+    "title": "Branches",
+    "add": "New branch",
+    "archived": "Archived",
+    "more_of": "More: {name}",
+    "accounts": "Accounts: {names}",
+    "without": "Without a branch:",
+    "empty": "Add your branches to see what comes in and goes out in each.",
+    "empty_viewer": "There are no branches yet.",
+    "flow": {
+      "in": "In",
+      "out": "Out",
+      "net": "Difference"
+    },
+    "picker": {
+      "none": "No branch",
+      "failed": "The branches could not be loaded."
+    },
+    "form": {
+      "name": "Name",
+      "code": "Code",
+      "code_hint": "If you use short codes, such as MD.",
+      "accounts": "Accounts of this branch",
+      "accounts_hint": "What you record in one of them starts with this branch. What is recorded already stays as it is.",
+      "in_other": "Now in {name}",
+      "add": "Add branch",
+      "added": "{name} was added.",
+      "missing_name": "Write a name.",
+      "unsure": "No answer came back, so the branch may be there already. Close this and look before you add it again."
+    },
+    "archive": {
+      "action": "Archive",
+      "title": "Archive {name}?",
+      "text": "It takes no new records. What is recorded for it stays, and you can bring it back.",
+      "done": "{name} was archived."
+    },
+    "remove": {
+      "of": "Delete {name}",
+      "title": "Delete {name}?",
+      "text": "This cannot be undone.",
+      "done": "{name} was deleted."
+    },
+    "in_use": {
+      "title": "{name} is in use",
+      "text": "Accounts or records belong to it, so it cannot be deleted. You can archive it: it takes no new records, and what is there stays.",
+      "archived": "Accounts or records belong to it, so it cannot be deleted. It is archived already.",
+      "ask": "Accounts or records belong to it, so it cannot be deleted. Ask somebody who may archive it."
+    },
+    "restore": {
+      "title": "Archived branches",
+      "text": "They take no new records.",
+      "action": "Bring back",
+      "of": "Bring back {name}",
+      "done": "{name} is back."
+    }
+  }
+}

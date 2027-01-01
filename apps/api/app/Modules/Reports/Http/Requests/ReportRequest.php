@@ -22,6 +22,14 @@ abstract class ReportRequest extends FormRequest
      */
     public function rules(): array
     {
+        return $this->periodRules();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    final public function periodRules(): array
+    {
         $day = ['bail', 'string', 'date_format:Y-m-d', 'after_or_equal:'.self::FIRST_DAY, 'before_or_equal:'.self::LAST_DAY];
 
         return [
@@ -69,7 +77,7 @@ abstract class ReportRequest extends FormRequest
      * @param  list<string>  $has  which of the filters this report has
      * @return array<string, mixed>
      */
-    protected static function filterRules(array $has): array
+    public static function filterRules(array $has): array
     {
         $id = ['nullable', 'bail', 'string', 'ulid'];
         $rules = ['type' => self::typeRules(), 'account_id' => $id, 'contact_id' => $id, 'tag_id' => $id, 'category_id' => $id];
